@@ -1,0 +1,60 @@
+<?php
+
+return [
+    'title' => 'Video Lessons',
+    'subtitle' => 'Watch video lessons and practical guides for using the platform.',
+    'back_to_list' => 'Back to video lessons',
+    'manage_title' => 'Manage Video Lessons',
+    'manage_subtitle' => 'Create, edit, and manage video lessons.',
+
+    'create' => 'Add Video',
+    'edit' => 'Edit',
+    'save' => 'Save',
+    'cancel' => 'Cancel',
+    'delete' => 'Delete',
+    'view' => 'View',
+    'confirm_delete' => 'Delete video lesson?',
+    'filter' => 'Filter',
+    'reset' => 'Reset',
+
+    'empty' => 'No video lessons available yet.',
+    'empty_manage' => 'No video lessons found for the current filters.',
+    'play' => 'Play video: :title',
+    'watch_lesson' => 'Watch lesson',
+    'youtube_author' => 'YouTube: :author',
+    'open_on_youtube' => 'Watch on YouTube',
+    'open_on_youtube_hint' => 'If the video does not open on this page, watch it on YouTube.',
+
+    'created' => 'Video lesson created.',
+    'updated' => 'Video lesson updated.',
+    'deleted' => 'Video lesson deleted.',
+
+    'locale' => 'Language',
+    'all_locales' => 'All languages',
+    'status' => 'Status',
+    'all_statuses' => 'All statuses',
+    'published' => 'Published',
+    'draft' => 'Draft',
+    'sort' => 'Order',
+    'creator' => 'Creator',
+    'thumbnail' => 'Image',
+    'youtube_channel' => 'YouTube channel',
+    'youtube_id' => 'YouTube ID',
+    'schedule' => 'Schedule',
+
+    'section_main' => 'Main Information',
+    'section_youtube' => 'YouTube Video',
+    'section_publish' => 'Publishing',
+    'section_settings' => 'Settings',
+
+    'field_title' => 'Title',
+    'field_slug' => 'Slug',
+    'field_description' => 'Description',
+    'field_youtube_url' => 'YouTube URL',
+    'field_sort_order' => 'Sort Order',
+    'field_is_published' => 'Published',
+    'field_published_at' => 'Published At',
+
+    'youtube_hint' => 'Enter a YouTube video link or short URL (e.g. https://www.youtube.com/watch?v=...)',
+    'youtube_invalid' => 'Enter a valid YouTube video URL.',
+];

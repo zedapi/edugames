@@ -1,0 +1,12 @@
+# Postfix settings edugames.uz depends on (EG-MAIL-02 R7/R9/R10).
+# Applied with `postconf -e '<key> = <value>'` followed by `systemctl reload postfix`;
+# scripts/verify-postfix-mail-safety.sh checks the live values against this file.
+#
+# maximal_queue_lifetime / bounce_queue_lifetime: a code or receipt that cannot be
+# delivered within a day is worthless, and a five-day retry keeps mailing an address
+# the user has already corrected (owner decision D7, 2026-10-23).
+maximal_queue_lifetime = 1d
+bounce_queue_lifetime = 1d
+# Non-repeating queue ids: the R9 sweep reads a queue id, then deletes it, and a
+# recycled short id would let it delete a different message.
+enable_long_queue_ids = yes

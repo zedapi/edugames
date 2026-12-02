@@ -1,0 +1,452 @@
+[
+    {
+        "question": "Informatika fani nimani o'rganadi",
+        "answer": "Axborotni",
+        "options": [
+            "O'simliklarni",
+            "Axborotni",
+            "Hayvonlarni",
+            "Moddalarni"
+        ]
+    },
+    {
+        "question": "Axborot nima",
+        "answer": "Ma’lumot",
+        "options": [
+            "O'yin",
+            "Rasm",
+            "Ma’lumot",
+            "Kompyuter"
+        ]
+    },
+    {
+        "question": "Ovozni kompyuterga kiritish uchun qaysi qurilma ishlatiladi",
+        "answer": "Mikrofon",
+        "options": [
+            "Karnay",
+            "Mikrofon",
+            "Monitor",
+            "Printer"
+        ]
+    },
+    {
+        "question": "Qaysi parol eng xavfsiz",
+        "answer": "K7#mPq2!vR",
+        "options": [
+            "123456",
+            "qwerty",
+            "Tug'ilgan sanangiz",
+            "K7#mPq2!vR"
+        ]
+    },
+    {
+        "question": "Ma’lumotlarni ekranga chiqaruvchi qurilma",
+        "answer": "Monitor",
+        "options": [
+            "Klaviatura",
+            "Sichqoncha",
+            "Monitor",
+            "Printer"
+        ]
+    },
+    {
+        "question": "Ma’lumot kiritish qurilmasi qaysi",
+        "answer": "Klaviatura",
+        "options": [
+            "Monitor",
+            "Printer",
+            "Klaviatura",
+            "Karnay"
+        ]
+    },
+    {
+        "question": "Sichqoncha nima uchun kerak",
+        "answer": "Ekrandagi ko'rsatkichni boshqarish uchun",
+        "options": [
+            "Chop etish uchun",
+            "Ovoz eshitish uchun",
+            "Ekrandagi ko'rsatkichni boshqarish uchun",
+            "Ma’lumotni saqlash uchun"
+        ]
+    },
+    {
+        "question": "Ma’lumotni qog'ozga chiqaruvchi qurilma",
+        "answer": "Printer",
+        "options": [
+            "Monitor",
+            "Printer",
+            "Sichqoncha",
+            "Kamera"
+        ]
+    },
+    {
+        "question": "Kompyuter xotirasi nima uchun kerak",
+        "answer": "Ma’lumotni saqlash",
+        "options": [
+            "O'chirish",
+            "Ko'rish",
+            "Ma’lumotni saqlash",
+            "Chop etish"
+        ]
+    },
+    {
+        "question": "Elektr o'chganda ham ma’lumotni uzoq muddat saqlaydigan qurilma qaysi",
+        "answer": "Qattiq disk",
+        "options": [
+            "Operativ xotira",
+            "Qattiq disk",
+            "Protsessor",
+            "Monitor"
+        ]
+    },
+    {
+        "question": "Operativ xotira nimaga xizmat qiladi",
+        "answer": "Vaqtincha saqlash",
+        "options": [
+            "Doimiy saqlash",
+            "Vaqtincha saqlash",
+            "Chop etish",
+            "Ko'rsatish"
+        ]
+    },
+    {
+        "question": "Kompyuterning “miyasi” nima",
+        "answer": "Protsessor",
+        "options": [
+            "Monitor",
+            "Qattiq disk",
+            "Protsessor",
+            "Klaviatura"
+        ]
+    },
+    {
+        "question": "Fayl nima",
+        "answer": "Saqlangan ma’lumot",
+        "options": [
+            "Papka",
+            "Dastur",
+            "Saqlangan ma’lumot",
+            "O'yin"
+        ]
+    },
+    {
+        "question": "Papka nima",
+        "answer": "Fayllar joyi",
+        "options": [
+            "Fayl turi",
+            "Dastur",
+            "Fayllar joyi",
+            "Qurilma"
+        ]
+    },
+    {
+        "question": "Windows bu nima",
+        "answer": "Operatsion tizim",
+        "options": [
+            "O'yin",
+            "Dastur",
+            "Operatsion tizim",
+            "Brauzer"
+        ]
+    },
+    {
+        "question": "Kompyuterni yoqish tugmasi qanday ataladi",
+        "answer": "Power",
+        "options": [
+            "Reset",
+            "Enter",
+            "Power",
+            "Shift"
+        ]
+    },
+    {
+        "question": "Matn yozish uchun qaysi dastur ishlatiladi",
+        "answer": "Word",
+        "options": [
+            "Paint",
+            "Word",
+            "Excel",
+            "PowerPoint"
+        ]
+    },
+    {
+        "question": "Rasm chizish uchun qaysi dastur",
+        "answer": "Paint",
+        "options": [
+            "Word",
+            "Paint",
+            "Excel",
+            "Chrome"
+        ]
+    },
+    {
+        "question": "Internet nima",
+        "answer": "Global tarmoq",
+        "options": [
+            "Kompyuter",
+            "Dastur",
+            "Global tarmoq",
+            "O'yin"
+        ]
+    },
+    {
+        "question": "Internetda ma’lumot qidirish uchun nima ishlatiladi",
+        "answer": "Brauzer",
+        "options": [
+            "Word",
+            "Paint",
+            "Brauzer",
+            "Kalkulyator"
+        ]
+    },
+    {
+        "question": "Brauzerga misol qaysi",
+        "answer": "Google Chrome",
+        "options": [
+            "Word",
+            "Excel",
+            "Google Chrome",
+            "Paint"
+        ]
+    },
+    {
+        "question": "Sayt manzili nima deb ataladi",
+        "answer": "URL",
+        "options": [
+            "IP",
+            "URL",
+            "HTML",
+            "CPU"
+        ]
+    },
+    {
+        "question": "Elektron pochta nima",
+        "answer": "Xat yuborish xizmati",
+        "options": [
+            "O'yin",
+            "Xat yuborish xizmati",
+            "Rasm",
+            "Dastur"
+        ]
+    },
+    {
+        "question": "Axborot necha ko'rinishda bo'ladi",
+        "answer": "3",
+        "options": [
+            "2",
+            "3",
+            "4",
+            "5"
+        ]
+    },
+    {
+        "question": "Axborotning matn ko'rinishi bu",
+        "answer": "Yozuv",
+        "options": [
+            "Rasm",
+            "Ovoz",
+            "Yozuv",
+            "Video"
+        ]
+    },
+    {
+        "question": "Axborotning ovoz ko'rinishi bu",
+        "answer": "Tovush",
+        "options": [
+            "Matn",
+            "Rasm",
+            "Tovush",
+            "Jadval"
+        ]
+    },
+    {
+        "question": "Axborotning rasm ko'rinishi bu",
+        "answer": "Tasvir",
+        "options": [
+            "Ovoz",
+            "Tasvir",
+            "Matn",
+            "Buyruq"
+        ]
+    },
+    {
+        "question": "Kompyuter o'chirilsa, qaysi xotira tozalanadi",
+        "answer": "Operativ xotira",
+        "options": [
+            "Qattiq disk",
+            "Fleshka",
+            "Operativ xotira",
+            "Disk"
+        ]
+    },
+    {
+        "question": "Fleshka nima",
+        "answer": "Ko'chma xotira",
+        "options": [
+            "Dastur",
+            "O'yin",
+            "Ko'chma xotira",
+            "Printer"
+        ]
+    },
+    {
+        "question": "Klaviaturadagi Enter tugmasi nima qiladi",
+        "answer": "Buyruqni bajaradi",
+        "options": [
+            "O'chiradi",
+            "Yozadi",
+            "Buyruqni bajaradi",
+            "Saqlaydi"
+        ]
+    },
+    {
+        "question": "Delete tugmasi nima qiladi",
+        "answer": "O'chiradi",
+        "options": [
+            "Saqlaydi",
+            "Ko'chiradi",
+            "O'chiradi",
+            "Ochadi"
+        ]
+    },
+    {
+        "question": "Kompyuter virusi nima",
+        "answer": "Zararli dastur",
+        "options": [
+            "O'yin",
+            "Zararli dastur",
+            "Fayl",
+            "Papka"
+        ]
+    },
+    {
+        "question": "Virusdan himoyalovchi dastur",
+        "answer": "Antivirus",
+        "options": [
+            "Brauzer",
+            "Word",
+            "Antivirus",
+            "Paint"
+        ]
+    },
+    {
+        "question": "Excel dasturi nima uchun",
+        "answer": "Jadval bilan ishlash",
+        "options": [
+            "Matn yozish",
+            "Rasm chizish",
+            "Jadval bilan ishlash",
+            "Internet"
+        ]
+    },
+    {
+        "question": "PowerPoint nima uchun",
+        "answer": "Taqdimot",
+        "options": [
+            "Matn",
+            "Taqdimot",
+            "Rasm",
+            "Hisoblash"
+        ]
+    },
+    {
+        "question": "Faylni saqlash tugmasi",
+        "answer": "Save",
+        "options": [
+            "Open",
+            "Save",
+            "Close",
+            "Edit"
+        ]
+    },
+    {
+        "question": "Kompyuter tili bilan aytganda 1 va 0 nima",
+        "answer": "Bit",
+        "options": [
+            "Bayt",
+            "Bit",
+            "Fayl",
+            "Kod"
+        ]
+    },
+    {
+        "question": "8 bit nima bo'ladi",
+        "answer": "1 bayt",
+        "options": [
+            "1 bit",
+            "1 fayl",
+            "1 bayt",
+            "1 papka"
+        ]
+    },
+    {
+        "question": "Kompyuterda o'yin ham nima hisoblanadi",
+        "answer": "Dastur",
+        "options": [
+            "Qurilma",
+            "Dastur",
+            "Axborot",
+            "Papka"
+        ]
+    },
+    {
+        "question": "Kompyuter bilan ishlashda eng muhim qoida",
+        "answer": "Xavfsizlik",
+        "options": [
+            "Tezlik",
+            "Xavfsizlik",
+            "O'yin",
+            "Internet"
+        ]
+    },
+    {
+        "question": "Parol nima",
+        "answer": "Himoya kaliti",
+        "options": [
+            "Login",
+            "Himoya kaliti",
+            "Fayl",
+            "Papka"
+        ]
+    },
+    {
+        "question": "Login nima",
+        "answer": "Foydalanuvchi nomi",
+        "options": [
+            "Parol",
+            "Fayl",
+            "Foydalanuvchi nomi",
+            "Kod"
+        ]
+    },
+    {
+        "question": "Kompyuter tarmog'i nima",
+        "answer": "Ulangan kompyuterlar",
+        "options": [
+            "Bitta kompyuter",
+            "Ulangan kompyuterlar",
+            "Dastur",
+            "Server"
+        ]
+    },
+    {
+        "question": "Wi-Fi nima",
+        "answer": "Simsiz internet",
+        "options": [
+            "Simli aloqa",
+            "Simsiz internet",
+            "Dastur",
+            "Qurilma"
+        ]
+    },
+    {
+        "question": "Informatika fani qaysi sinfdan o'qitiladi (odatda)",
+        "answer": "5-sinf",
+        "options": [
+            "1-sinf",
+            "3-sinf",
+            "5-sinf",
+            "7-sinf"
+        ]
+    }
+]

@@ -1,0 +1,194 @@
+<?php
+
+namespace App\Http\Controllers\Organizations;
+
+use App\Enums\SeatStatus;
+use App\Http\Controllers\Controller;
+use App\Models\Organization;
+use App\Models\OrganizationInvite;
+use App\Models\OrganizationJoinRequest;
+use App\Models\OrganizationMember;
+use App\Models\OrganizationSubscription;
+use App\Services\Billing\CheckoutService;
+use App\Services\Organizations\OrganizationLicenceService;
+use App\Services\Organizations\OrganizationQuoteService;
+use App\Services\Organizations\OrganizationUsageService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class OrganizationDashboardController extends Controller
+{
+    private const MEMBERS_PER_PAGE = 25;
+
+    private const INVOICES_PER_PAGE = 12;
+
+    public function __construct(
+        private readonly OrganizationUsageService $usage,
+        private readonly OrganizationQuoteService $quotes,
+        private readonly OrganizationLicenceService $licences,
+    ) {}
+
+    public function overview(Request $request): View
+    {
+        [$organization, $member, $licence] = $this->context($request);
+
+        return view('pages.dashboard.organization.overview', [
+            'title' => __('organization.console.overview.title'),
+            'organization' => $organization,
+            'member' => $member,
+            'licence' => $licence,
+            'canManage' => $member->managesOrganization(),
+            'seatSummary' => $this->seatSummary($organization, $licence),
+            'renewalAwaitsReview' => $member->managesOrganization() && $this->renewalAwaitsReview($organization, $licence),
+            'recentAudit' => $member->managesOrganization()
+                ? $organization->auditLogs()->with('actor:id,name')->limit(10)->get()
+                : collect(),
+        ]);
+    }
+
+    public function members(Request $request): View
+    {
+        [$organization, $member, $licence] = $this->context($request);
+        Gate::authorize('manage', $organization);
+
+        return view('pages.dashboard.organization.members', [
+            'title' => __('organization.console.members.title'),
+            'organization' => $organization,
+            'member' => $member,
+            'licence' => $licence,
+            'canManage' => true,
+            'seatSummary' => $this->seatSummary($organization, $licence),
+            'members' => OrganizationMember::query()
+                ->with(['user:id,name,email,last_login_at'])
+                ->where('organization_id', $organization->getKey())
+                ->orderByRaw("CASE WHEN seat_status = '".SeatStatus::Removed->value."' THEN 1 ELSE 0 END")
+                ->orderBy('id')
+                ->paginate(self::MEMBERS_PER_PAGE)
+                ->withQueryString(),
+            'pendingInvites' => OrganizationInvite::query()
+                ->where('organization_id', $organization->getKey())
+                ->where('status', OrganizationInvite::STATUS_PENDING)
+                ->orderByDesc('id')
+                ->get(),
+            'joinRequests' => OrganizationJoinRequest::query()
+                ->with('user:id,name,email')
+                ->where('organization_id', $organization->getKey())
+                ->where('status', OrganizationJoinRequest::STATUS_PENDING)
+                ->orderBy('id')
+                ->get(),
+        ]);
+    }
+
+    public function usage(Request $request): View
+    {
+        [$organization, $member, $licence] = $this->context($request);
+        Gate::authorize('manage', $organization);
+
+        return view('pages.dashboard.organization.usage', [
+            'title' => __('organization.console.usage.title'),
+            'organization' => $organization,
+            'member' => $member,
+            'licence' => $licence,
+            'canManage' => true,
+            'summary' => $this->usage->summary($organization),
+        ]);
+    }
+
+    public function exportUsage(Request $request): StreamedResponse
+    {
+        [$organization] = $this->context($request);
+        Gate::authorize('manage', $organization);
+
+        $csv = $this->usage->csv($organization);
+        $filename = 'edugames-usage-'.$organization->slug.'-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(static function () use ($csv): void {
+            echo $csv;
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    public function billing(Request $request, CheckoutService $checkout): View
+    {
+        [$organization, $member, $licence] = $this->context($request);
+        Gate::authorize('manageBilling', $organization);
+
+        $plan = $licence?->plan;
+        $maxSeats = $plan === null ? (int) ($licence->seats_paid ?? 0) : $this->quotes->maxOnlineSeats($plan);
+
+        return view('pages.dashboard.organization.billing', [
+            'title' => __('organization.console.billing.title'),
+            'organization' => $organization,
+            'member' => $member,
+            'licence' => $licence,
+            'canManage' => true,
+            'seatSummary' => $this->seatSummary($organization, $licence),
+            'renewalAwaitsReview' => $this->renewalAwaitsReview($organization, $licence),
+            'invoices' => $organization->invoices()
+                ->orderByDesc('id')
+                ->paginate(self::INVOICES_PER_PAGE)
+                ->withQueryString(),
+            // No plan is no headroom, never the global maximum.
+            'maxSeats' => $maxSeats,
+            // What may still be bought, not the band ceiling: `addSeatsQuote()` refuses
+            // `seats_paid + added` above the band, and an input that offers the ceiling
+            // sends the admin to a validation error for a figure the field allowed.
+            'seatHeadroom' => max(0, $maxSeats - (int) ($licence->seats_paid ?? 0)),
+            // The renewal figure can never drop below the seats already in use:
+            // `setSeatsNext()` clamps there, so the field states the same floor.
+            'minNextSeats' => max(1, (int) $plan?->seat_min, (int) ($licence->seats_used ?? 0)),
+            // A seat top-up is bought once, so the form offers the same one-time rails the
+            // team purchase page does and never lets an empty field pick the default rail.
+            'providerOptions' => $checkout->oneTimeProviderOptions(),
+        ]);
+    }
+
+    /**
+     * @return array{0: Organization, 1: OrganizationMember, 2: OrganizationSubscription|null}
+     */
+    private function context(Request $request): array
+    {
+        $member = OrganizationMember::query()
+            ->with('organization')
+            ->forConsole($request->user()?->getKey())
+            ->first();
+
+        abort_unless($member instanceof OrganizationMember, 404);
+
+        $organization = $member->organization;
+        abort_unless($organization instanceof Organization, 404);
+
+        Gate::authorize('view', $organization);
+
+        return [$organization, $member, $organization->currentLicence()];
+    }
+
+    private function renewalAwaitsReview(Organization $organization, ?OrganizationSubscription $licence): bool
+    {
+        $licence ??= $organization->licences()
+            ->orderByDesc('current_period_ends_at')
+            ->orderByDesc('id')
+            ->first();
+
+        return $licence instanceof OrganizationSubscription && $this->licences->renewalAwaitsReview($licence);
+    }
+
+    /**
+     * @return array{paid:int, used:int, available:int, percent:int}
+     */
+    private function seatSummary(Organization $organization, ?OrganizationSubscription $licence): array
+    {
+        $paid = (int) ($licence->seats_paid ?? 0);
+        $used = (int) ($licence->seats_used ?? 0);
+
+        return [
+            'paid' => $paid,
+            'used' => $used,
+            'available' => max(0, $paid - $used),
+            'percent' => $paid > 0 ? (int) min(100, round($used / $paid * 100)) : 0,
+        ];
+    }
+}

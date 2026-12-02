@@ -1,0 +1,218 @@
+{
+  "source": "math-es-word-problems-hard",
+  "cover": "covers/math-en-word-problems-hard.webp",
+  "game_key": "tug_of_war",
+  "title": "Matemáticas: Problemas — Difícil",
+  "description": "Problemas difíciles en español de velocidad, proporciones, porcentajes, ecuaciones y medias para alumnos de 8.º a 11.º curso.",
+  "language": "es",
+  "subject_code": "algebra",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Un tren recorre 270 km en 3 horas. ¿Cuál es su velocidad media?",
+      "options": [
+        "60 km/h",
+        "87 km/h",
+        "810 km/h",
+        "90 km/h"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "4 cuadernos cuestan 10 €. ¿Cuánto cuestan 7 cuadernos?",
+      "options": [
+        "17 €",
+        "70 €",
+        "17,50 €",
+        "14 €"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Un número más 18 es igual a 45. ¿Cuál es el número?",
+      "options": [
+        "27",
+        "37",
+        "63",
+        "23"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "El triple de un número menos 5 es 31. ¿Cuál es el número?",
+      "options": [
+        "9",
+        "11",
+        "12",
+        "13"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Un rectángulo tiene 34 cm de perímetro y 7 cm de ancho. ¿Cuánto mide de largo?",
+      "options": [
+        "17 cm",
+        "10 cm",
+        "27 cm",
+        "20 cm"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Una chaqueta de 80 € tiene un 25 % de descuento. ¿Cuál es el nuevo precio?",
+      "options": [
+        "65 €",
+        "55 €",
+        "20 €",
+        "60 €"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Un coche gasta 6 litros cada 100 km. ¿Cuánto gasta en 350 km?",
+      "options": [
+        "35 litros",
+        "21 litros",
+        "18 litros",
+        "24 litros"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Ana tiene el doble de edad que Luis. Entre los dos suman 39 años. ¿Cuántos años tiene Ana?",
+      "options": [
+        "26",
+        "30",
+        "24",
+        "13"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "4 pintores pintan una pared en 6 horas. ¿Cuánto tardarían 8 pintores al mismo ritmo?",
+      "options": [
+        "3 horas",
+        "2 horas",
+        "4 horas",
+        "12 horas"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "La suma de tres números consecutivos es 63. ¿Cuál es el mayor?",
+      "options": [
+        "23",
+        "22",
+        "20",
+        "21"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Un depósito de 600 litros está lleno al 35 %. ¿Cuántos litros contiene?",
+      "options": [
+        "350",
+        "240",
+        "210",
+        "180"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "La entrada cuesta 9 € para adultos y 6 € para niños. ¿Cuánto pagan 2 adultos y 3 niños?",
+      "options": [
+        "39 €",
+        "45 €",
+        "30 €",
+        "36 €"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Un precio de 200 € sube un 15 %. ¿Cuál es el nuevo precio?",
+      "options": [
+        "215 €",
+        "300 €",
+        "230 €",
+        "185 €"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Si 6x = 78, ¿cuánto vale x?",
+      "options": [
+        "72",
+        "14",
+        "12",
+        "13"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "En un mapa a escala 1 : 50 000, dos pueblos están a 8 cm. ¿Qué distancia real los separa?",
+      "options": [
+        "8 km",
+        "40 km",
+        "4 km",
+        "400 m"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Una cuerda de 24 m se corta en la razón 1 : 3. ¿Cuánto mide el trozo más largo?",
+      "options": [
+        "8 m",
+        "18 m",
+        "6 m",
+        "16 m"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "A 80 km/h, ¿cuánto se tarda en recorrer 200 km?",
+      "options": [
+        "2 horas",
+        "2,5 horas",
+        "3 horas",
+        "2 h 20 min"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Marta ahorra 15 € a la semana. ¿Cuántas semanas necesita para ahorrar 270 €?",
+      "options": [
+        "20",
+        "15",
+        "16",
+        "18"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuál es la media de 6, 9 y 15?",
+      "options": [
+        "10",
+        "30",
+        "9",
+        "12"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Un cuadrado tiene un área de 64 cm². ¿Cuál es su perímetro?",
+      "options": [
+        "32 cm",
+        "24 cm",
+        "64 cm",
+        "16 cm"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

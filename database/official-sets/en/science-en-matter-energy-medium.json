@@ -1,0 +1,217 @@
+{
+  "source": "science-en-matter-energy-medium",
+  "cover": "covers/science-en-matter-energy-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Science: Matter & Energy — Medium",
+  "description": "Questions in English about states of matter, heat, electricity and energy for grades 5–7.",
+  "language": "en",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "What are the three common states of matter?",
+      "options": [
+        "Rock, water, air",
+        "Solid, liquid, gas",
+        "Hot, warm, cold",
+        "Wood, metal, plastic"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What happens to ice when it melts?",
+      "options": [
+        "It disappears",
+        "It becomes water",
+        "It becomes gas",
+        "It gets harder"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is it called when water turns into vapor?",
+      "options": [
+        "Melting",
+        "Condensation",
+        "Evaporation",
+        "Freezing"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is it called when water vapor turns back into liquid?",
+      "options": [
+        "Melting",
+        "Evaporation",
+        "Condensation",
+        "Boiling"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "At what temperature does water freeze?",
+      "options": [
+        "10 °C",
+        "−10 °C",
+        "100 °C",
+        "0 °C"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "At what temperature does water boil at sea level?",
+      "options": [
+        "200 °C",
+        "0 °C",
+        "50 °C",
+        "100 °C"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which material is a good conductor of electricity?",
+      "options": [
+        "Plastic",
+        "Wood",
+        "Copper",
+        "Rubber"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which kind of energy comes directly from sunlight?",
+      "options": [
+        "Solar energy",
+        "Sound energy",
+        "Chemical energy in batteries",
+        "Energy from a wall socket"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What kind of energy does a moving car have?",
+      "options": [
+        "Kinetic energy",
+        "Sound energy",
+        "Potential energy",
+        "Light energy"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "A ball on a high shelf has ___ energy.",
+      "options": [
+        "potential",
+        "kinetic",
+        "sound",
+        "light"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which of these is a gas at room temperature?",
+      "options": [
+        "Water",
+        "Salt",
+        "Oxygen",
+        "Iron"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is the smallest unit of a chemical element?",
+      "options": [
+        "A grain",
+        "A crystal",
+        "A cell",
+        "An atom"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which material is a good insulator of heat?",
+      "options": [
+        "Aluminum",
+        "Iron",
+        "Wool",
+        "Copper"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Sound travels fastest through ___.",
+      "options": [
+        "air",
+        "solids",
+        "gases",
+        "a vacuum"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Light travels in ___ lines.",
+      "options": [
+        "curved",
+        "straight",
+        "zigzag",
+        "circular"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What do we call the energy stored in food?",
+      "options": [
+        "Sound energy",
+        "Kinetic energy",
+        "Light energy",
+        "Chemical energy"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What happens to most materials when they are heated?",
+      "options": [
+        "They expand",
+        "They disappear",
+        "They shrink",
+        "They freeze"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which is a renewable energy source?",
+      "options": [
+        "Natural gas",
+        "Oil",
+        "Coal",
+        "Wind"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which unit measures temperature?",
+      "options": [
+        "Degrees Celsius",
+        "Liters",
+        "Kilograms",
+        "Meters"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What do magnets attract?",
+      "options": [
+        "Glass",
+        "Iron",
+        "Wood",
+        "Plastic"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

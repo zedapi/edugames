@@ -1,0 +1,204 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\LibraryBook;
+use App\Models\LibraryBookSave;
+use App\Models\MediaAsset;
+use App\Models\User;
+use App\Services\Library\LibraryAccessService;
+use App\Services\Library\LibraryCatalogueService;
+use App\Support\LibrarySupport;
+use App\Support\Localization;
+use App\Support\MediaAssetUrl;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+class LibraryController extends Controller
+{
+    public function __construct(
+        private readonly LibraryCatalogueService $catalogue,
+        private readonly LibraryAccessService $access,
+    ) {}
+
+    /**
+     * The locale is positional: `Request` first, then `string $locale`, then the rest.
+     * The wrong order is a runtime 404 or 500 that an API-only test never reaches.
+     */
+    public function index(Request $request, string $locale): View
+    {
+        $this->ensureEnabled();
+
+        $filters = $this->catalogue->filters($request);
+        $books = $this->catalogue->paginate($filters);
+        $pageLocale = Localization::normalize($locale) ?? Localization::defaultLocale();
+
+        return view('pages.library.index', [
+            'title' => __('library.title'),
+            'seo' => [
+                'title' => __('library.seo.index_title'),
+                'description' => __('library.seo.index_description'),
+                'canonical' => url()->current(),
+            ],
+            'books' => $books,
+            'cards' => $books->getCollection()
+                ->map(fn (LibraryBook $book): array => $this->catalogue->cardPayload($book, $pageLocale, $request->user()))
+                ->all(),
+            'filters' => $filters,
+            // An empty page is not evidence of an empty catalogue: the language filter
+            // defaults to the request locale, so a book published only in another
+            // language leaves this page blank while the shelf itself is stocked.
+            'catalogueEmpty' => $books->total() === 0 && ! $this->catalogue->hasPublishedBooks(),
+            'options' => [
+                'grades' => $this->catalogue->gradeOptions($filters['language']),
+                'subjects' => $this->catalogue->subjectOptions($filters['language']),
+                'types' => $this->catalogue->typeOptions(),
+                'languages' => $this->catalogue->languageOptions(),
+            ],
+        ]);
+    }
+
+    public function show(Request $request, string $locale, string $slug): View
+    {
+        $this->ensureEnabled();
+
+        $pageLocale = Localization::normalize($locale) ?? Localization::defaultLocale();
+
+        // Resolved on `active_slug`, never on `slug`: `slug` is frozen and stays on the row
+        // after a soft delete, so resolving on it can match a withdrawn book.
+        $book = LibraryBook::query()
+            ->with(['subject', 'grades.grade', 'coverMedia'])
+            ->published()
+            ->where('active_slug', $slug)
+            ->firstOrFail();
+
+        $card = $this->catalogue->cardPayload($book, $pageLocale, $request->user());
+
+        return view('pages.library.show', [
+            'title' => $book->title,
+            'seo' => [
+                'title' => $book->title.' - '.__('library.title'),
+                'description' => $book->description
+                    ? \Illuminate\Support\Str::limit(strip_tags((string) $book->description), 155, '')
+                    : __('library.seo.index_description'),
+                'canonical' => url()->current(),
+                'type' => 'article',
+                'image' => $this->socialImage($book, $pageLocale),
+            ],
+            'book' => $book,
+            'card' => $card,
+            'isSaved' => $this->isSaved($book, $request->user()),
+            'related' => $this->related($book, $pageLocale, $request->user()),
+        ]);
+    }
+
+    /**
+     * The reader is a route on the full-screen layout, not a modal: Back works, the close
+     * control is a link to the detail page, and no focus trap is owed.
+     */
+    public function read(Request $request, string $locale, string $slug): View
+    {
+        $this->ensureEnabled();
+
+        $pageLocale = Localization::normalize($locale) ?? Localization::defaultLocale();
+
+        $book = LibraryBook::query()
+            ->with(['subject', 'pdfMedia'])
+            ->where('active_slug', $slug)
+            ->firstOrFail();
+
+        // Publication state is part of entitlement, not a listing filter: a withdrawn book
+        // is denied here for every viewer except a `library.manage` holder.
+        if (! $this->access->isReadable($request->user(), $book)) {
+            throw new NotFoundHttpException;
+        }
+
+        return view('pages.library.reader', [
+            'title' => $book->title,
+            'seo' => [
+                'title' => $book->title.' - '.__('library.title'),
+                'description' => __('library.seo.index_description'),
+                'canonical' => url(Localization::path('/library/'.$book->active_slug, $pageLocale)),
+            ],
+            'book' => $book,
+            'locale' => $pageLocale,
+            'detailUrl' => Localization::path('/library/'.$book->active_slug, $pageLocale),
+            'openUrl' => route('api.library.open', ['book' => $book->public_id]),
+            'progressUrl' => route('api.library.progress', ['book' => $book->public_id]),
+            'canStoreProgress' => $request->user() !== null,
+        ]);
+    }
+
+    /**
+     * The share card's image. A private cover has no `variants` and no `preview_url`, so
+     * the field every other module reads is null for every book — and a minted URL is no
+     * substitute, because a preview crawler fetches this long after the mint has expired.
+     * The same-origin media route resolves on every fetch and re-checks the book, so the
+     * card follows a withdrawal instead of outliving it. Absolute, because the tag is read
+     * outside this document.
+     */
+    private function socialImage(LibraryBook $book, string $locale): ?string
+    {
+        $asset = $book->coverMedia;
+
+        if (! $asset instanceof MediaAsset || ! MediaAssetUrl::cdnAssetIsServable($asset)) {
+            return null;
+        }
+
+        return Localization::configuredAbsoluteUrl(route('media.images.show', [
+            'locale' => $locale,
+            'mediaAsset' => $asset,
+        ], false));
+    }
+
+    /**
+     * The bookmark is an account feature, so the lookup is skipped entirely for a guest
+     * rather than resolved to a guest identity the toggle could never write against.
+     */
+    private function isSaved(LibraryBook $book, ?User $viewer): bool
+    {
+        if (! $viewer instanceof User) {
+            return false;
+        }
+
+        return LibraryBookSave::query()
+            ->where('book_id', $book->getKey())
+            ->where('identity_key', 'u:'.$viewer->getKey())
+            ->exists();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function related(LibraryBook $book, string $locale, ?User $viewer): array
+    {
+        if ($book->subject_id === null) {
+            return [];
+        }
+
+        return LibraryBook::query()
+            ->with(['subject', 'grades.grade', 'coverMedia'])
+            ->published()
+            ->where('language', $book->language)
+            ->where('subject_id', $book->subject_id)
+            ->whereKeyNot($book->getKey())
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(4)
+            ->get()
+            ->map(fn (LibraryBook $related): array => $this->catalogue->cardPayload($related, $locale, $viewer))
+            ->all();
+    }
+
+    /**
+     * The flag is resolved before any query, never after: a gate that ships disabled must
+     * cost nothing per request.
+     */
+    private function ensureEnabled(): void
+    {
+        if (! LibrarySupport::isEnabled()) {
+            throw new NotFoundHttpException;
+        }
+    }
+}

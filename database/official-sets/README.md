@@ -1,0 +1,145 @@
+# Official content sets
+
+Platform-authored game sets imported by `php artisan content:import-official-sets` (EG-CONTENT-01 S2) as the `qobilbek` account (users.id 2). Brief: `tasks/official-english-sets-20261013/brief.md`.
+
+## Layout
+
+- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German and Spanish sets.
+- `en/plan.md` — the approved list of sets, by phase.
+- `<lang>/<source>.json` (`en`, `ru`, `de`, `es`) — one file per set; the file name equals its `source`.
+- `covers/<name>.webp` — repository-managed 16:9 preview images shared by every language. A set's `cover` field (`covers/<name>.webp`) names one; RU/DE/ES sets reuse the English image of the same topic, and a topic with no matching image has no `cover`. A `<lang>/covers/` directory, if present, takes precedence for that language.
+- `ru/`, `de/`, `es/` mirror the 36-set English matrix one to one (same game, level, grades, CEFR and subject), see `ru-de-es-plan.md`. Language sets use the subject of that language: `rus_tili`, `DE_LANG`, `ES_LANG` (the last one added by migration `2026_10_14_120000_add_spanish_language_subject`).
+
+## Field mapping to the builder payload (`StoreGameContentSetRequest`)
+
+| File field | Builder field | Notes |
+|---|---|---|
+| `source` | `config.official_source` | Idempotency key: a re-import updates the set holding this key instead of creating a new one. |
+| `cover` | `cover_media_id` | Optional `covers/<name>.webp`, looked up in the set's language directory first, then in the shared directory above it; the file must stay inside the directory it was found in and pass the normal cover upload validation. Its content hash participates in idempotency, and sets with the same cover hash share one uploaded media asset. |
+| `game_key`, `title`, `description`, `language` | same | `visibility` is always `public`. |
+| `subject_code` | `subject_id` | Resolved through `education_subjects.code`. |
+| `grades` | `grade_ids` | **Grade numbers, not ids.** Resolved through `education_grades.number` (id = number + 1 today, never assume it). |
+| `level`, `cefr` | — | Repository metadata; surfaced to players only through `title` and `description`. |
+| `board_rows`, `point_step`, `categories` | same | Jeopardy only; `questions` count must equal `categories × board_rows`. |
+| test `prompt`, `options[4]`, `correct_option` | `questions.*.type=test`, `prompt`, `options.*.text`, `correct_option` | |
+| true/false `prompt`, `correct` | `questions.*.type=true_false`, `prompt`, `correct_bool` | Option labels come from `games.true_label`/`false_label` in the set language. |
+| match pair `left`, `right` | `questions.*.left_type=text`, `left_text`, `right_type=text`, `right_text` | |
+| jeopardy `category`, `points`, `prompt`, `answer` | `questions.*.category`, `points`, `content_type=text`, `prompt`, `answer` | `points` is a multiple of `point_step`, one cell per category × row. |
+| `note` | — | Reviewer-facing source note; never imported. |
+
+## Content rules (summary of the brief)
+
+- Exactly one correct answer; plausible, non-arguable distractors; no "all/none of the above".
+- Prompt ≤ 160 and option/answer ≤ 60 characters so a 360 px screen fits them.
+- One standard per language: American English, standard Russian (with «ё»), German of Germany, peninsular Spanish; decimal comma in ru/de/es. CEFR ceiling for language sets; facts that do not age.
+- No text copied from textbooks or other sites.
+
+## Editing an imported set
+
+Edit the file and re-import it; do not edit the set in the builder.
+- A builder edit survives only until the file changes. The next import then overwrites it.
+- A re-import keeps question ids by position, so in-progress rooms keep their questions. Even so, run content changes outside school hours.
+
+## Running
+
+- `php artisan content:import-official-sets database/official-sets/<lang>` prints the plan, including the owner, and writes nothing. Run it once per language directory.
+- Add `--apply` to write. `--owner` defaults to 2 (`qobilbek`).
+- Any invalid file aborts the whole batch.
+
+## Cover image production
+
+The seven FU-3 grammar covers were generated with Codex's built-in `image_gen` tool. These existing covers were supplied as style references only:
+
+- `covers/en-grammar-present-tenses-a2.webp`
+- `covers/en-grammar-past-simple-a2.webp`
+- `covers/en-grammar-conditionals-b1.webp`
+
+Every generation used this shared prompt:
+
+```text
+Use case: stylized-concept
+Asset type: official educational game-set cover
+Input images: style references only; do not copy their subjects or layouts
+Style/medium: polished friendly 3D clay-like classroom illustration, rounded forms, soft tactile materials, expressive child-safe design, same visual family as the references
+Composition/framing: wide cinematic 16:9 cover, one immediately readable focal concept, balanced foreground and background, generous safe margins, no border
+Lighting/mood: soft warm studio daylight, gentle global illumination, cheerful and inviting
+Color palette: bright classroom colors—sky blue, sunny yellow, coral, teal, violet and fresh green—with clean contrast
+Constraints: absolutely no words, no letters from any alphabet, no numbers, no captions, no labels, no logos, no watermark, no UI, no book or sign with writing; avoid gibberish text; do not imitate a branded character
+```
+
+The file-specific prompt appended to the shared prompt was:
+
+### `ru-grammar-cases-a2.webp`
+
+```text
+Scene/backdrop: playful classroom diorama built around one large rounded turquoise box on a warm wooden floor
+Subject: the same cute orange cat shown as five small toy-like poses around the box—inside the box, sitting on top, crouching under a raised box platform, standing next to the box, and beside a friendly child; the repeated cat clearly communicates one character in different spatial roles
+Composition detail: arrange the five positions as a clean visual sequence across the wide frame without panels or labels
+```
+
+The first result showed four cats, so it received this corrective edit:
+
+```text
+Use case: precise-object-edit
+Asset type: official educational game-set cover
+Input image: edit target
+Primary request: keep this exact bright 3D classroom scene and turquoise box, but adjust the cats so there are exactly five clearly visible, consistent orange cats demonstrating five distinct positions: one cat on top of the box, one cat inside the box, one cat underneath the raised box or lid area, one cat standing next to the box on the floor without touching the child, and one cat beside the child as the child's friend.
+Invariants: preserve the same composition, child, classroom, color palette, soft lighting, rounded 3D style and wide 16:9 framing.
+Constraints: exactly five cats, all clearly separated and fully readable; absolutely no words, letters, numbers, labels, logos or watermark; do not add panels or arrows.
+```
+
+### `ru-grammar-motion-verbs-b1.webp`
+
+```text
+Scene/backdrop: sunny miniature school-and-park neighborhood with smooth winding paths
+Subject: a cheerful child walking along a clear one-way path toward a school; a second looping path leads from the park and back; a bright toy-like bus travels on a separate one-way road
+Composition detail: use curved path shapes and simple directional arrows only, no road signs, no route numbers, no text
+```
+
+### `ru-grammar-noun-gender-a1.webp`
+
+```text
+Scene/backdrop: cozy bright classroom sorting corner
+Subject: three rounded display shelves clearly color-coded blue, coral red and fresh green; familiar everyday objects are neatly sorted into three groups—ball and toy car, flower and cup, apple and small clock—with no labels
+Composition detail: frontal three-quarter view, the three shelf groups are equal visual anchors, uncluttered and easy to scan
+```
+
+### `ru-grammar-participles-b2.webp`
+
+```text
+Scene/backdrop: whimsical sunny park classroom tableau frozen at a magical instant
+Subject: a girl absorbed in reading on a bench, a colorful kite suspended mid-flight, and a golden fallen leaf being gently picked up by another child; subtle sparkling motion trails freeze each action as a visible quality
+Composition detail: one cohesive scene, not separate panels; the reading, flying and fallen/picked-up actions must all be instantly readable
+```
+
+### `ru-grammar-verb-aspect-b1.webp`
+
+```text
+Scene/backdrop: a playful backyard workshop with one wooden fence spanning the wide frame
+Subject: split continuous scene showing the same cheerful boy painting the left half of the fence while it is visibly in progress, and the right half completely painted, dry and tidy; a simple green check mark floats near the finished side
+Composition detail: use a soft curved visual divide, paintbrush and open paint pot on the active side, neat finished fence on the completed side; no written signs
+```
+
+### `de-grammar-nebensaetze-b1.webp`
+
+```text
+Scene/backdrop: sunny miniature railway classroom landscape
+Subject: a friendly rounded main engine pulls several large colorful wagons, while a smaller contrasting wagon is securely hooked behind the main group by an oversized visible coupling; the chain of connected parts clearly communicates one main clause joined to a dependent clause
+Composition detail: diagonal three-quarter view with couplings prominent, smooth toy-like train, no station signs, no symbols or lettering on the wagons
+```
+
+### `es-grammar-ser-estar-a1.webp`
+
+```text
+Scene/backdrop: a clean split scene with the same friendly young woman represented twice
+Subject: on one side she is confidently teaching in a sunny classroom while holding plain colorful books, showing her enduring role; on the other side she is the exact same person temporarily tired and wrapped in a cozy cardigan beside a rainy window, holding a warm cup
+Composition detail: soft curved split, consistent face and outfit colors across both sides, permanent identity versus temporary condition must read visually without labels
+```
+
+The generated PNGs were center-cropped and encoded with ImageMagick:
+
+```bash
+convert <source.png> -resize '1672x941^' -gravity center -extent 1672x941 -strip -quality <quality> covers/<source>.webp
+```
+
+Quality was `75` except `ru-grammar-motion-verbs-b1.webp` (`68`) and `ru-grammar-noun-gender-a1.webp` (`83`) so every file stayed near the 100–150 KB target.

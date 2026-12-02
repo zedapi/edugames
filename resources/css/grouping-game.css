@@ -1,0 +1,884 @@
+@import '../css/components/game-view-controls.css';
+@import '../css/components/game-play-topbar.css';
+
+/* Row 1 is the page header, row 2 the scrolling board. The board is the only
+   scroller, so the header keeps its position however far the groups run on. */
+.grouping-game {
+    --gg-panel: var(--surface-bg, #fff);
+    --gg-text: var(--text-strong, #101828);
+    --gg-muted: var(--text-muted, #667085);
+    --gg-border: var(--surface-border, #e4e7ec);
+    --gg-surface-bg: rgb(255 255 255 / 82%);
+    --gg-pad: clamp(0.8rem, 1.8vw, 1.4rem);
+    --gg-consent-clearance: var(--gvc-consent-clearance);
+    --gg-controls-reserve: var(--gvc-reserve);
+    display: grid;
+    height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr);
+    color: var(--gg-text);
+}
+
+.grouping-game .view-controls {
+    --gvc-offset-bottom: calc(var(--gg-consent-clearance) + max(12px, env(safe-area-inset-bottom)));
+    /* Below 640px the picker opens as a fixed sheet, so it has to clear the whole
+       cluster the offset above already lifted. */
+    --game-bg-sheet-offset: calc(var(--gvc-offset-bottom) + (var(--gvc-size) * 2) + var(--gvc-gap) + 8px);
+}
+
+.gg-progress {
+    width: 3.25rem;
+    height: 0.35rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--gpt-accent) 18%, transparent);
+}
+
+.gg-progress span {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--gpt-accent);
+    transition: width 0.3s ease;
+}
+
+.gg-stage {
+    display: grid;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--gg-pad);
+    padding-bottom: calc(var(--gg-pad) + var(--gg-controls-reserve));
+}
+
+/* One play surface: the groups, the element pool and the check action are
+   regions inside it, so only the group tiles carry card chrome of their own. */
+.gg-surface {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 1rem;
+    border: 1px solid var(--gg-border);
+    border-radius: 1.4rem;
+    background: var(--gg-surface-bg);
+    padding: clamp(0.8rem, 1.5vw, 1.25rem);
+    box-shadow: var(--shadow-sm, 0 8px 24px rgb(15 23 42 / 5%));
+}
+
+.gg-groups {
+    display: grid;
+    min-width: 0;
+    flex: none;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: 0.9rem;
+}
+
+.gg-group {
+    --accent: #10b981;
+    position: relative;
+    isolation: isolate;
+    min-width: 0;
+    overflow: hidden;
+    border: 1.5px solid color-mix(in srgb, var(--accent) 38%, var(--gg-border));
+    border-radius: 1.2rem;
+    background: color-mix(in srgb, var(--accent) 6%, var(--gg-panel));
+    padding: 0.9rem;
+    box-shadow: 0 7px 20px rgb(15 23 42 / 4%);
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+/* The picture is the group's identity, so it is shown rather than hinted at. The
+   tile-wide scrim only takes the edge off the photo; the readable contrast for
+   the title and the drop hint comes from the plates on those two nodes instead,
+   so raising the picture through cannot cost legibility. */
+.gg-group::before {
+    position: absolute;
+    z-index: -2;
+    background-image: var(--group-image);
+    background-position: center center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    content: '';
+    inset: 0;
+    opacity: 0.78;
+}
+
+.gg-group::after {
+    position: absolute;
+    z-index: -1;
+    background:
+        linear-gradient(180deg, rgb(255 255 255 / 52%) 0%, rgb(255 255 255 / 26%) 42%, rgb(255 255 255 / 42%) 100%),
+        linear-gradient(145deg, color-mix(in srgb, var(--accent) 18%, transparent), transparent 65%);
+    content: '';
+    inset: 0;
+}
+
+.gg-group:not(.has-image)::after {
+    background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%);
+}
+
+.gg-group.has-image .gg-group__header {
+    border-radius: 0.8rem;
+    background: color-mix(in srgb, var(--gg-panel) 88%, transparent);
+    padding: 0.35rem 0.5rem;
+}
+
+.gg-group.has-image .gg-group__target {
+    background: color-mix(in srgb, var(--gg-panel) 84%, transparent);
+}
+
+.gg-group.has-image .gg-group__target:hover,
+.gg-group.has-image .gg-group__target:focus-visible {
+    background: color-mix(in srgb, var(--accent) 12%, color-mix(in srgb, var(--gg-panel) 84%, transparent));
+}
+
+.gg-group.is-over {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent);
+    transform: translateY(-2px);
+}
+
+.gg-group--blue { --accent: #3b82f6; }
+.gg-group--violet { --accent: #8b5cf6; }
+.gg-group--amber { --accent: #f59e0b; }
+.gg-group--rose { --accent: #f43f5e; }
+.gg-group--cyan { --accent: #06b6d4; }
+.gg-group--lime { --accent: #84cc16; }
+.gg-group--orange { --accent: #f97316; }
+
+.gg-group__header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.gg-group__icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: var(--accent);
+}
+
+.gg-group__target svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+
+.gg-group__title {
+    min-width: 0;
+    font-size: 0.98rem;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+.gg-group__count {
+    display: grid;
+    width: 1.85rem;
+    height: 1.85rem;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+
+.gg-group__target {
+    display: flex;
+    width: 100%;
+    min-height: 2.8rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    margin-top: 0.75rem;
+    border: 1px dashed color-mix(in srgb, var(--accent) 48%, var(--gg-border));
+    border-radius: 0.85rem;
+    background: color-mix(in srgb, var(--accent) 5%, transparent);
+    /* The plate is 84% opaque, so the photo behind it can still darken this text
+       to ~#d6d6d6 of effective background; the accent share is capped so the hint
+       clears 4.5:1 against that worst case in both schemes. */
+    color: color-mix(in srgb, var(--accent) 40%, var(--gg-text));
+    font-size: 0.75rem;
+    font-weight: 750;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.gg-group__target:hover,
+.gg-group__target:focus-visible {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 11%, transparent);
+    outline: none;
+}
+
+/* Not dimmed: with the instruction paragraph gone this hint is the only thing
+   telling a first-time player what to do, and it is disabled for the whole of
+   that first paint. */
+.gg-group__target:disabled {
+    cursor: default;
+}
+
+.gg-group.has-items .gg-group__target {
+    width: 2.5rem;
+    min-height: 2.5rem;
+    margin-left: auto;
+    border-style: solid;
+}
+
+.gg-group.has-items .gg-group__target span {
+    display: none;
+}
+
+/* Density follows the group's own width and how many cards it holds, so a group
+   with 40 elements stays readable instead of shrinking every card on the board. */
+.gg-group__placed {
+    display: grid;
+    max-height: min(52vh, 34rem);
+    min-height: 4.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(6.75rem, 8rem));
+    gap: 0.6rem;
+    justify-content: start;
+    margin-top: 0.65rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.gg-group[data-density='dense'] .gg-group__placed {
+    grid-template-columns: repeat(auto-fill, minmax(5.75rem, 6.75rem));
+    gap: 0.45rem;
+}
+
+.gg-group[data-density='compact'] .gg-group__placed {
+    grid-template-columns: repeat(auto-fill, minmax(4.85rem, 5.75rem));
+    gap: 0.38rem;
+}
+
+.gg-group[data-density='dense'] .gg-card.is-placed {
+    min-height: 4.25rem;
+    font-size: 0.78rem;
+}
+
+.gg-group[data-density='compact'] .gg-card.is-placed {
+    min-height: 3.6rem;
+    padding: 0.4rem 0.35rem;
+    font-size: 0.72rem;
+}
+
+.gg-group[data-density='compact'] .gg-card.is-placed img {
+    height: 2rem;
+}
+
+/* A region of the play surface, not a card of its own: a hairline rule separates
+   it from the groups, and the drop highlight is the only chrome it ever gains. */
+.gg-pool {
+    border-top: 1px solid var(--gg-border);
+    border-radius: 1rem;
+    flex: none;
+    padding-top: 0.9rem;
+    transition: background 0.2s, box-shadow 0.2s;
+}
+
+.gg-pool.is-over {
+    border-top-color: transparent;
+    background: rgb(20 184 166 / 10%);
+    box-shadow: 0 0 0 2px rgb(20 184 166 / 40%);
+}
+
+/* Nothing left to hand out: the pool shrinks to its header instead of holding a
+   tall empty card open above the check button. */
+.gg-pool.is-complete {
+    padding-top: 0.55rem;
+}
+
+.gg-pool.is-complete .gg-pool__header {
+    margin-bottom: 0;
+}
+
+.gg-pool.is-complete .gg-cards {
+    min-height: 0;
+}
+
+.gg-pool__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    margin-bottom: 0.75rem;
+}
+
+.gg-pool__title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--gg-muted);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.gg-pool__header button {
+    display: inline-flex;
+    min-height: 2.5rem;
+    align-items: center;
+    gap: 0.4rem;
+    border: 1px solid var(--gg-border);
+    border-radius: 0.75rem;
+    background: var(--gg-panel);
+    padding: 0.45rem 0.7rem;
+    color: var(--gg-text);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.gg-pool__header button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+
+.gg-cards {
+    display: grid;
+    min-height: 5.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 8.75rem));
+    gap: 0.65rem;
+    justify-content: start;
+}
+
+.gg-card {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    height: 6.5rem;
+    min-height: 6.5rem;
+    cursor: grab;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    overflow: hidden;
+    border: 2px solid var(--gg-border);
+    border-radius: 0.95rem;
+    background: var(--gg-panel);
+    padding: 0.6rem;
+    color: var(--gg-text);
+    font-size: 0.84rem;
+    font-weight: 750;
+    line-height: 1.3;
+    box-shadow: 0 4px 12px rgb(15 23 42 / 6%);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
+}
+
+.gg-card.is-placed {
+    height: auto;
+    min-height: 5rem;
+    padding: 0.5rem;
+}
+
+.gg-card.is-placed img {
+    height: 2.75rem;
+}
+
+.gg-card:hover,
+.gg-card:focus-visible,
+.gg-card.is-selected {
+    border-color: #14b8a6;
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(20 184 166 / 14%);
+    transform: translateY(-2px);
+}
+
+.gg-card.is-selected {
+    background: color-mix(in srgb, #14b8a6 7%, var(--gg-panel));
+}
+
+.gg-card.is-dragging {
+    cursor: grabbing;
+    opacity: 0.45;
+}
+
+.gg-card.is-correct {
+    border-color: #16a34a;
+    background: color-mix(in srgb, #22c55e 9%, var(--gg-panel));
+    box-shadow: 0 0 0 3px rgb(34 197 94 / 13%);
+}
+
+.gg-card.is-incorrect {
+    border-color: #ef4444;
+    background: color-mix(in srgb, #ef4444 8%, var(--gg-panel));
+    box-shadow: 0 0 0 3px rgb(239 68 68 / 12%);
+    animation: gg-shake 0.32s;
+}
+
+.gg-card img {
+    width: 100%;
+    height: 3.35rem;
+    border-radius: 0.65rem;
+    object-fit: cover;
+}
+
+.gg-card__label {
+    display: -webkit-box;
+    max-width: 100%;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.gg-card__unavailable {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    max-width: 100%;
+    padding-inline: 0.25rem;
+    text-align: center;
+}
+
+.gg-card__unavailable-caption {
+    color: var(--gg-text);
+    display: -webkit-box;
+    font-size: 0.8125rem;
+    max-width: 100%;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* The card's own ink is a tinted tone that reads below AA at this size, so the caption and the note
+   both take the panel's strong text colour instead. */
+.gg-card__image-unavailable {
+    color: var(--gg-text);
+    font-size: 0.8125rem;
+    font-style: italic;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+.gg-drag-ghost {
+    position: fixed;
+    z-index: 100050;
+    top: 0;
+    left: 0;
+    margin: 0;
+    pointer-events: none;
+    opacity: 0.92;
+    box-shadow: 0 18px 45px rgb(15 23 42 / 24%);
+    transform-origin: center;
+    /* Follow the pointer 1:1 — no inherited transition/animation lag. */
+    transition: none !important;
+    animation: none !important;
+    will-change: transform;
+}
+
+.grouping-game.is-pointer-dragging {
+    user-select: none;
+}
+
+.gg-spin {
+    animation: gg-spin 0.9s linear infinite;
+}
+
+@keyframes gg-spin {
+    to { transform: rotate(360deg); }
+}
+
+.gg-submit-bar__icon {
+    display: inline-flex;
+}
+
+.gg-submit-bar__icon svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+.gg-card__status {
+    position: absolute;
+    top: 0.4rem;
+    right: 0.4rem;
+    display: none;
+    width: 1.55rem;
+    height: 1.55rem;
+    place-items: center;
+    border-radius: 999px;
+    color: #fff;
+    font-size: 0.7rem;
+}
+
+.gg-card.is-correct .gg-card__status,
+.gg-card.is-incorrect .gg-card__status {
+    display: grid;
+}
+
+.gg-card.is-correct .gg-card__status { background: #16a34a; }
+.gg-card.is-incorrect .gg-card__status { background: #ef4444; }
+
+.gg-card__status svg {
+    width: 0.85rem;
+    height: 0.85rem;
+}
+
+/* The action carries no bar chrome of its own: it is the trailing row of the one
+   play surface and only sticks so a long board never hides it. */
+.gg-submit-bar {
+    position: sticky;
+    z-index: 20;
+    bottom: calc(var(--gg-consent-clearance) + max(12px, env(safe-area-inset-bottom)));
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex: none;
+    margin-top: auto;
+}
+
+.gg-submit-bar button {
+    display: inline-flex;
+    min-width: 10rem;
+    min-height: 2.8rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.85rem;
+    background: #0f766e;
+    padding: 0.65rem 1rem;
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 800;
+    box-shadow: 0 10px 24px rgb(15 23 42 / 20%);
+}
+
+.gg-submit-bar button:hover:not(:disabled),
+.gg-submit-bar button:focus-visible:not(:disabled) {
+    background: #0d655f;
+    outline: none;
+    box-shadow: 0 0 0 4px rgb(20 184 166 / 18%);
+}
+
+.gg-submit-bar button:disabled {
+    cursor: not-allowed;
+    background: #94a3b8;
+    box-shadow: none;
+    opacity: 0.7;
+}
+
+.gg-empty {
+    display: grid;
+    min-height: 0;
+    align-content: center;
+    padding: 4rem 1rem;
+    text-align: center;
+}
+
+.gg-empty__icon {
+    display: inline-flex;
+    margin-bottom: 1rem;
+    color: #f59e0b;
+}
+
+.gg-empty h2 {
+    font-size: 1.4rem;
+    font-weight: 800;
+}
+
+.gg-empty p {
+    margin-top: 0.5rem;
+    color: var(--gg-muted);
+}
+
+.gg-modal {
+    position: fixed;
+    /* Above the global mobile bottom nav (z-index 100000) so the completion
+       modal backdrop and its actions are never overpainted by the fixed nav.
+       Matches the established above-nav overlay tier (.material-modal ~100120). */
+    z-index: 100120;
+    display: grid;
+    background: rgb(3 12 23 / 68%);
+    inset: 0;
+    padding: 1rem;
+    place-items: center;
+    backdrop-filter: blur(8px);
+}
+
+.gg-modal[hidden] {
+    display: none;
+}
+
+.gg-modal__dialog {
+    width: min(100%, 28rem);
+    border: 1px solid rgb(255 255 255 / 30%);
+    border-radius: 1.75rem;
+    background: #fff;
+    padding: 2rem;
+    text-align: center;
+    box-shadow: 0 28px 80px rgb(0 0 0 / 30%);
+}
+
+.gg-confetti {
+    color: #f59e0b;
+    font-size: 2.4rem;
+}
+
+.gg-modal h2 {
+    margin-top: 0.8rem;
+    font-size: 1.55rem;
+    font-weight: 850;
+}
+
+.gg-modal p {
+    margin-top: 0.55rem;
+    color: #667085;
+}
+
+.gg-result {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1.25rem;
+}
+
+.gg-result span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 0.8rem;
+    background: #f3f6f9;
+    padding: 0.65rem 0.85rem;
+    font-size: 0.82rem;
+}
+
+.gg-result span i {
+    color: #0f8b8d;
+}
+
+.gg-modal__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.7rem;
+    margin-top: 1.4rem;
+}
+
+.gg-modal__actions button,
+.gg-modal__actions a {
+    display: inline-flex;
+    min-height: 2.85rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.9rem;
+    padding: 0.7rem;
+    font-size: 0.85rem;
+    font-weight: 750;
+}
+
+.gg-modal__actions button {
+    background: #0f766e;
+    color: #fff;
+}
+
+.gg-modal__actions a {
+    border: 1px solid #d5dde5;
+    color: #334155;
+}
+
+@keyframes gg-shake {
+    25% { transform: translateX(-4px); }
+    50% { transform: translateX(4px); }
+    75% { transform: translateX(-2px); }
+}
+
+.dark .grouping-game {
+    --gg-panel: #101f2c;
+    --gg-text: #eef7f6;
+    --gg-muted: #98a9b8;
+    --gg-border: #273846;
+    --gg-surface-bg: rgb(16 31 44 / 82%);
+}
+
+.dark .gg-modal__dialog {
+    background: #101f2c;
+    color: #eef7f6;
+}
+
+.dark .gg-modal p {
+    color: #98a9b8;
+}
+
+.dark .gg-result span {
+    background: #172a38;
+}
+
+.dark .gg-modal__actions a {
+    border-color: #344958;
+    color: #dce8e8;
+}
+
+/* Fullscreen is requested on <html> so the game background keeps painting; the
+   browser's default black backdrop would otherwise show through around it. */
+html:fullscreen,
+html:fullscreen body {
+    background-color: var(--page-bg);
+}
+
+html::backdrop {
+    background-color: var(--page-bg);
+}
+
+@media (max-width: 639.98px) {
+    .gg-progress {
+        display: none;
+    }
+
+    .gg-stage {
+        margin-bottom: var(--gg-controls-reserve);
+        padding-bottom: var(--gg-pad);
+    }
+
+    .gg-submit-bar {
+        bottom: 0;
+    }
+}
+
+@media (max-width: 760px) {
+    .gg-groups {
+        grid-template-columns: 1fr;
+    }
+
+    .gg-group__placed,
+    .gg-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        justify-content: stretch;
+    }
+
+    .gg-pool__header {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .gg-submit-bar button {
+        min-width: 8.5rem;
+    }
+
+    .gg-modal__actions {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 390px) {
+    .gg-group__placed,
+    .gg-cards {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .grouping-game * {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}
+
+@media print {
+    .gg-progress,
+    .gg-modal,
+    .gg-pool,
+    .gg-submit-bar,
+    .gg-group__target {
+        display: none !important;
+    }
+
+    /* Paper is white in both schemes, so the ink has to be forced too — a dark
+       mode print otherwise puts near-white text on a white sheet. */
+    .grouping-game {
+        display: block;
+        height: auto;
+        background: #fff;
+        color: #101828;
+    }
+
+    .grouping-game .gg-card,
+    .grouping-game .gg-group__title,
+    .grouping-game .gg-pool__title {
+        color: #101828;
+    }
+
+    .gg-stage {
+        display: block;
+        overflow: visible;
+        padding: 0;
+    }
+
+    .gg-surface {
+        border: 0;
+        background: #fff;
+        padding: 0;
+        box-shadow: none;
+    }
+
+    .gg-group {
+        break-inside: avoid;
+    }
+}
+
+/* Text-only elements get a deterministic playful tone (JS hashes the element id
+   into --tone), so a class set reads as a colourful board while every card keeps
+   its colour across re-render, drag and restart. Selected / correct / incorrect
+   states still win, so feedback is never lost to the palette. */
+.gg-card[data-tone='0'] { --tone: #0ea5e9; }
+.gg-card[data-tone='1'] { --tone: #8b5cf6; }
+.gg-card[data-tone='2'] { --tone: #f59e0b; }
+.gg-card[data-tone='3'] { --tone: #10b981; }
+.gg-card[data-tone='4'] { --tone: #ec4899; }
+.gg-card[data-tone='5'] { --tone: #6366f1; }
+.gg-card[data-tone='6'] { --tone: #14b8a6; }
+.gg-card[data-tone='7'] { --tone: #f97316; }
+
+.gg-card[data-tone] {
+    border-color: color-mix(in srgb, var(--tone) 40%, var(--gg-border));
+    background: color-mix(in srgb, var(--tone) 10%, var(--gg-panel));
+    color: color-mix(in srgb, var(--tone) 62%, var(--gg-text));
+}
+
+.dark .gg-card[data-tone] {
+    border-color: color-mix(in srgb, var(--tone) 38%, var(--gg-border));
+    background: color-mix(in srgb, var(--tone) 20%, var(--gg-panel));
+    color: color-mix(in srgb, var(--tone) 34%, #f8fafc);
+}
+
+.gg-card[data-tone]:hover,
+.gg-card[data-tone]:focus-visible,
+.gg-card[data-tone].is-selected {
+    border-color: #14b8a6;
+    color: var(--gg-text);
+}
+
+.dark .gg-card[data-tone]:hover,
+.dark .gg-card[data-tone]:focus-visible,
+.dark .gg-card[data-tone].is-selected {
+    color: #f8fafc;
+}
+
+.gg-card[data-tone].is-correct,
+.gg-card[data-tone].is-incorrect {
+    color: var(--gg-text);
+}
+
+.dark .gg-card[data-tone].is-correct,
+.dark .gg-card[data-tone].is-incorrect {
+    color: #f8fafc;
+}
+
+.dark .gg-group::after {
+    background:
+        linear-gradient(180deg, rgb(11 18 32 / 56%) 0%, rgb(11 18 32 / 28%) 42%, rgb(11 18 32 / 46%) 100%),
+        linear-gradient(145deg, color-mix(in srgb, var(--accent) 22%, transparent), transparent 65%);
+}
+
+.dark .gg-group:not(.has-image)::after {
+    background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
+}

@@ -1,0 +1,202 @@
+[
+    {
+        "question": "Yer sharining shakli qanday",
+        "answer": "Geoid",
+        "options": [
+            "Doira",
+            "Kvadrat",
+            "Geoid",
+            "Silindr"
+        ]
+    },
+    {
+        "question": "Yerning Quyosh atrofida aylanish muddati qancha",
+        "answer": "365 kun (taxminan 365,24)",
+        "options": [
+            "360 kun",
+            "365 kun (taxminan 365,24)",
+            "366 kun",
+            "370 kun"
+        ]
+    },
+    {
+        "question": "Yerning o'z o'qi atrofida aylanish muddati qancha",
+        "answer": "24 soat",
+        "options": [
+            "12 soat",
+            "18 soat",
+            "24 soat",
+            "36 soat"
+        ]
+    },
+    {
+        "question": "Ekvator Yer sharini nechta yarimsharga bo'ladi",
+        "answer": "2 ta",
+        "options": [
+            "2 ta",
+            "3 ta",
+            "4 ta",
+            "5 ta"
+        ]
+    },
+    {
+        "question": "Shimoliy qutbda qaysi iqlim mintaqasi joylashgan",
+        "answer": "Qutbiy",
+        "options": [
+            "Ekvatorial",
+            "Tropik",
+            "Mo'tadil",
+            "Qutbiy"
+        ]
+    },
+    {
+        "question": "Joyda ufq tomonlarini aniqlash uchun qaysi asbob ishlatiladi",
+        "answer": "Kompas",
+        "options": [
+            "Termometr",
+            "Kompas",
+            "Barometr",
+            "Gigrometr"
+        ]
+    },
+    {
+        "question": "Parallellar va meridianlar kesishgan joyda nima aniqlanadi",
+        "answer": "Geografik koordinata",
+        "options": [
+            "Fasllar",
+            "Vaqt zonasi",
+            "Geografik koordinata",
+            "Daryoning oqimi"
+        ]
+    },
+    {
+        "question": "O'zbekiston qaysi tabiiy-geografik mintaqada joylashgan",
+        "answer": "Markaziy Osiyo",
+        "options": [
+            "Sharqiy Osiyo",
+            "Markaziy Osiyo",
+            "Janubiy Osiyo",
+            "G'arbiy Osiyo"
+        ]
+    },
+    {
+        "question": "O'zbekistondagi eng sersuv daryo qaysi",
+        "answer": "Amudaryo",
+        "options": [
+            "Zarafshon",
+            "Sirdaryo",
+            "Amudaryo",
+            "Chirchiq"
+        ]
+    },
+    {
+        "question": "O'zbekistonning eng baland nuqtasi qaysi tog' tizmasida joylashgan",
+        "answer": "Hisor tizmasi",
+        "options": [
+            "Chotqol tizmasi",
+            "Hisor tizmasi",
+            "Nurota tizmasi",
+            "Qurama tizmasi"
+        ]
+    },
+    {
+        "question": "Qizilqum cho'li asosan qaysi ikki daryo oralig'ida joylashgan",
+        "answer": "Amudaryo va Sirdaryo",
+        "options": [
+            "Amudaryo va Sirdaryo",
+            "Zarafshon va Chirchiq",
+            "Sirdaryo va Ili",
+            "Amudaryo va Zarafshon"
+        ]
+    },
+    {
+        "question": "Orol dengizining qurishi natijasida hosil bo'lgan cho'l qanday ataladi",
+        "answer": "Orolqum",
+        "options": [
+            "Qoraqum",
+            "Orolqum",
+            "Taklamakon",
+            "Sahroi Kabir"
+        ]
+    },
+    {
+        "question": "O'zbekistonda aholisi eng ko'p bo'lgan shahar qaysi",
+        "answer": "Toshkent",
+        "options": [
+            "Samarqand",
+            "Namangan",
+            "Buxoro",
+            "Toshkent"
+        ]
+    },
+    {
+        "question": "Farg'ona vodiysi qaysi yo'nalishda cho'zilgan",
+        "answer": "Sharqdan g'arbga",
+        "options": [
+            "Shimoldan janubga",
+            "Sharqdan g'arbga",
+            "G'arbdan sharqqa",
+            "Janubdan shimolga"
+        ]
+    },
+    {
+        "question": "Litosfera plitalari to'qnashadigan hududlarda ko'pincha nima kuzatiladi",
+        "answer": "Zilzila va vulqonlar",
+        "options": [
+            "To'lqinlar",
+            "Zilzila va vulqonlar",
+            "Mussonlar",
+            "Qurg'oqchilik"
+        ]
+    },
+    {
+        "question": "Atmosfera bosimi qaysi asbob bilan o'lchanadi",
+        "answer": "Barometr",
+        "options": [
+            "Anemometr",
+            "Barometr",
+            "Gidrometr",
+            "Kompas"
+        ]
+    },
+    {
+        "question": "Dunyo vaqt zonalari asosan nimaga asoslanib belgilanadi",
+        "answer": "Meridianlar",
+        "options": [
+            "Parallellar",
+            "Meridianlar",
+            "Okean oqimlari",
+            "Tog' tizmalari"
+        ]
+    },
+    {
+        "question": "Issiq va sovuq havo massalari uchrashgan chegara nima deb ataladi",
+        "answer": "Front",
+        "options": [
+            "Barg",
+            "Front",
+            "Musson",
+            "Siklon"
+        ]
+    },
+    {
+        "question": "Shahar aholisining mamlakat umumiy aholisidagi ulushi ortishi qanday jarayon",
+        "answer": "Urbanizatsiya",
+        "options": [
+            "Eroziya",
+            "Urbanizatsiya",
+            "Industrializatsiya",
+            "Migratsiya"
+        ]
+    },
+    {
+        "question": "Yirik miqyosdagi suv aylanishida okeanlardan bug'langan suv asosan nima ko'rinishida quruqlikka qaytadi",
+        "answer": "Yog'in (yomg'ir/qor)",
+        "options": [
+            "Tuproq",
+            "Yog'in (yomg'ir/qor)",
+            "Lava",
+            "Quyosh nuri"
+        ]
+    }
+]

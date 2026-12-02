@@ -1,0 +1,98 @@
+{
+  "source": "it-es-computer-safety-easy",
+  "cover": "covers/it-en-computer-safety-easy.webp",
+  "game_key": "true_false",
+  "title": "Informática: Usar el ordenador con seguridad — Fácil",
+  "description": "¿Verdadero o falso? Normas sencillas para usar el ordenador con seguridad. Nivel fácil para alumnos de 1.º a 4.º curso.",
+  "language": "es",
+  "subject_code": "informatika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Debes guardar tu contraseña en secreto.",
+      "correct": true
+    },
+    {
+      "prompt": "Está bien darle tu contraseña a un desconocido.",
+      "correct": false
+    },
+    {
+      "prompt": "Si usas el ordenador mucho tiempo, debes hacer descansos.",
+      "correct": true
+    },
+    {
+      "prompt": "Es buena idea comer y beber encima del teclado.",
+      "correct": false
+    },
+    {
+      "prompt": "Cuando terminas, debes apagar el ordenador correctamente.",
+      "correct": true
+    },
+    {
+      "prompt": "Es seguro abrir correos de personas que no conoces.",
+      "correct": false
+    },
+    {
+      "prompt": "Antes de descargar un juego, debes pedir permiso a un adulto.",
+      "correct": true
+    },
+    {
+      "prompt": "Para desenchufar el ordenador hay que tirar del cable.",
+      "correct": false
+    },
+    {
+      "prompt": "Debes sentarte con la espalda recta delante del ordenador.",
+      "correct": true
+    },
+    {
+      "prompt": "Se puede tocar un enchufe con las manos mojadas.",
+      "correct": false
+    },
+    {
+      "prompt": "La pantalla debe estar a una distancia cómoda de tus ojos.",
+      "correct": true
+    },
+    {
+      "prompt": "Si algo en internet te asusta, debes contárselo a un adulto.",
+      "correct": true
+    },
+    {
+      "prompt": "Es buena idea hacer clic en todas las ventanas emergentes.",
+      "correct": false
+    },
+    {
+      "prompt": "Una contraseña difícil ayuda a proteger tu cuenta.",
+      "correct": true
+    },
+    {
+      "prompt": "Puedes decirle tu dirección de casa a cualquiera en internet.",
+      "correct": false
+    },
+    {
+      "prompt": "En un ordenador compartido, debes cerrar tu sesión al terminar.",
+      "correct": true
+    },
+    {
+      "prompt": "Los ordenadores funcionan mejor en un lugar muy caliente.",
+      "correct": false
+    },
+    {
+      "prompt": "Es bueno guardar tu trabajo a menudo.",
+      "correct": true
+    },
+    {
+      "prompt": "Un antivirus ayuda a proteger el ordenador.",
+      "correct": true
+    },
+    {
+      "prompt": "La contraseña 123456 es muy segura.",
+      "correct": false
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "source": "en-vocab-daily-routines-a2",
+  "cover": "covers/en-vocab-daily-routines-a2.webp",
+  "game_key": "match_pairs",
+  "title": "English Vocabulary: Daily Routines — Medium (A2)",
+  "description": "Match everyday routine phrases with their meanings. A2 English vocabulary for grades 5–7.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "left": "wake up",
+      "right": "stop sleeping"
+    },
+    {
+      "left": "get up",
+      "right": "leave your bed"
+    },
+    {
+      "left": "get dressed",
+      "right": "put on your clothes"
+    },
+    {
+      "left": "brush your teeth",
+      "right": "clean your teeth"
+    },
+    {
+      "left": "have breakfast",
+      "right": "eat the morning meal"
+    },
+    {
+      "left": "take a shower",
+      "right": "wash your body under water"
+    },
+    {
+      "left": "catch the bus",
+      "right": "get on the bus in time"
+    },
+    {
+      "left": "do homework",
+      "right": "finish school work at home"
+    },
+    {
+      "left": "have lunch",
+      "right": "eat the midday meal"
+    },
+    {
+      "left": "comb your hair",
+      "right": "make your hair neat"
+    },
+    {
+      "left": "set the alarm",
+      "right": "choose when the clock will ring"
+    },
+    {
+      "left": "make the bed",
+      "right": "tidy the sheets and blanket"
+    },
+    {
+      "left": "wash the dishes",
+      "right": "clean plates and cups"
+    },
+    {
+      "left": "walk the dog",
+      "right": "take the dog outside"
+    },
+    {
+      "left": "tidy your room",
+      "right": "put your things in order"
+    },
+    {
+      "left": "have dinner",
+      "right": "eat the evening meal"
+    },
+    {
+      "left": "pack your bag",
+      "right": "put things in your school bag"
+    },
+    {
+      "left": "feed the cat",
+      "right": "give the cat its food"
+    },
+    {
+      "left": "turn off the light",
+      "right": "make the room dark"
+    },
+    {
+      "left": "go to bed",
+      "right": "lie down to sleep at night"
+    }
+  ]
+}

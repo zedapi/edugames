@@ -1,0 +1,472 @@
+[
+    {
+        "question": "How many letters are there in the English alphabet?",
+        "answer": "26",
+        "options": [
+            "24",
+            "25",
+            "26",
+            "27"
+        ]
+    },
+    {
+        "question": "In \"I opened the book\", which word is a noun?",
+        "answer": "book",
+        "options": [
+            "I",
+            "opened",
+            "the",
+            "book"
+        ]
+    },
+    {
+        "question": "In \"They read every day\", which word is the verb?",
+        "answer": "read",
+        "options": [
+            "They",
+            "read",
+            "every",
+            "day"
+        ]
+    },
+    {
+        "question": "Plural form of 'child' is:",
+        "answer": "Children",
+        "options": [
+            "Childs",
+            "Children",
+            "Childes",
+            "Childrens"
+        ]
+    },
+    {
+        "question": "Choose the correct sentence:",
+        "answer": "I am a student",
+        "options": [
+            "I student",
+            "I am student",
+            "I am a student",
+            "I a student"
+        ]
+    },
+    {
+        "question": "Which word is an adjective?",
+        "answer": "Big",
+        "options": [
+            "Big",
+            "Run",
+            "House",
+            "Slowly"
+        ]
+    },
+    {
+        "question": "Past Simple form of 'go' is:",
+        "answer": "Went",
+        "options": [
+            "Go",
+            "Gone",
+            "Went",
+            "Going"
+        ]
+    },
+    {
+        "question": "Choose the correct indefinite article: ___ apple",
+        "answer": "An",
+        "options": [
+            "A",
+            "An",
+            "The",
+            "No article"
+        ]
+    },
+    {
+        "question": "Opposite of 'hot' is:",
+        "answer": "Cold",
+        "options": [
+            "Warm",
+            "Cold",
+            "Heat",
+            "Sunny"
+        ]
+    },
+    {
+        "question": "Which word is a pronoun?",
+        "answer": "They",
+        "options": [
+            "Book",
+            "Run",
+            "They",
+            "Beautiful"
+        ]
+    },
+    {
+        "question": "Choose the Present Simple form:",
+        "answer": "She likes tea",
+        "options": [
+            "She like tea",
+            "She likes tea",
+            "She liking tea",
+            "She liked tea"
+        ]
+    },
+    {
+        "question": "Which tense is used in: 'I am reading'",
+        "answer": "Present Continuous",
+        "options": [
+            "Present Simple",
+            "Past Simple",
+            "Present Continuous",
+            "Future Simple"
+        ]
+    },
+    {
+        "question": "Choose the correct preposition: I live ___ Tashkent",
+        "answer": "In",
+        "options": [
+            "At",
+            "On",
+            "In",
+            "To"
+        ]
+    },
+    {
+        "question": "Which word means 'tez'",
+        "answer": "Fast",
+        "options": [
+            "Slow",
+            "Fast",
+            "Late",
+            "Long"
+        ]
+    },
+    {
+        "question": "Choose the correct plural form:",
+        "answer": "Books",
+        "options": [
+            "Bookes",
+            "Books",
+            "Book",
+            "Book's"
+        ]
+    },
+    {
+        "question": "What is the past form of 'see'",
+        "answer": "Saw",
+        "options": [
+            "See",
+            "Seen",
+            "Saw",
+            "Seeing"
+        ]
+    },
+    {
+        "question": "Choose the correct sentence:",
+        "answer": "He is my friend",
+        "options": [
+            "He my friend",
+            "He is my friend",
+            "He are my friend",
+            "He friend"
+        ]
+    },
+    {
+        "question": "Which word is an adverb",
+        "answer": "Quickly",
+        "options": [
+            "Quick",
+            "Quickly",
+            "Quicker",
+            "Quickest"
+        ]
+    },
+    {
+        "question": "Opposite of 'big' is:",
+        "answer": "Small",
+        "options": [
+            "Tall",
+            "Short",
+            "Small",
+            "Long"
+        ]
+    },
+    {
+        "question": "Choose the correct form:",
+        "answer": "They are students",
+        "options": [
+            "They is students",
+            "They are students",
+            "They students",
+            "They be students"
+        ]
+    },
+    {
+        "question": "Which word is a preposition",
+        "answer": "On",
+        "options": [
+            "On",
+            "Run",
+            "Blue",
+            "Teacher"
+        ]
+    },
+    {
+        "question": "What does 'teacher' mean",
+        "answer": "O'qituvchi",
+        "options": [
+            "Talaba",
+            "O'qituvchi",
+            "Shifokor",
+            "Haydovchi"
+        ]
+    },
+    {
+        "question": "Choose the correct question:",
+        "answer": "Where are you from",
+        "options": [
+            "Where you are from",
+            "Where are you from",
+            "Where from you are",
+            "Where you from"
+        ]
+    },
+    {
+        "question": "Choose the correct article: ___ sun",
+        "answer": "The",
+        "options": [
+            "A",
+            "An",
+            "The",
+            "No article"
+        ]
+    },
+    {
+        "question": "What is the past form of 'eat'",
+        "answer": "Ate",
+        "options": [
+            "Eat",
+            "Ate",
+            "Eaten",
+            "Eating"
+        ]
+    },
+    {
+        "question": "Choose the correct form:",
+        "answer": "I have a car",
+        "options": [
+            "I has a car",
+            "I have a car",
+            "I having a car",
+            "I had a car"
+        ]
+    },
+    {
+        "question": "Which word is a conjunction",
+        "answer": "And",
+        "options": [
+            "And",
+            "Blue",
+            "Run",
+            "Teacher"
+        ]
+    },
+    {
+        "question": "Opposite of 'early' is:",
+        "answer": "Late",
+        "options": [
+            "Fast",
+            "Late",
+            "Quick",
+            "Soon"
+        ]
+    },
+    {
+        "question": "Choose the correct form:",
+        "answer": "She is reading now",
+        "options": [
+            "She read now",
+            "She reads now",
+            "She is reading now",
+            "She reading now"
+        ]
+    },
+    {
+        "question": "Which word is countable",
+        "answer": "Apple",
+        "options": [
+            "Water",
+            "Milk",
+            "Apple",
+            "Rice"
+        ]
+    },
+    {
+        "question": "Choose the correct preposition: I go ___ school",
+        "answer": "To",
+        "options": [
+            "At",
+            "In",
+            "To",
+            "On"
+        ]
+    },
+    {
+        "question": "What is the plural of 'man'",
+        "answer": "Men",
+        "options": [
+            "Mans",
+            "Mens",
+            "Men",
+            "Manes"
+        ]
+    },
+    {
+        "question": "Which tense: 'I will go tomorrow'",
+        "answer": "Future Simple",
+        "options": [
+            "Present Simple",
+            "Past Simple",
+            "Future Simple",
+            "Present Continuous"
+        ]
+    },
+    {
+        "question": "Choose the correct form:",
+        "answer": "We are happy",
+        "options": [
+            "We is happy",
+            "We are happy",
+            "We happy",
+            "We be happy"
+        ]
+    },
+    {
+        "question": "Opposite of 'old' is:",
+        "answer": "Young",
+        "options": [
+            "New",
+            "Young",
+            "Small",
+            "Early"
+        ]
+    },
+    {
+        "question": "Which word is uncountable",
+        "answer": "Milk",
+        "options": [
+            "Apple",
+            "Chair",
+            "Milk",
+            "Book"
+        ]
+    },
+    {
+        "question": "Choose the correct form:",
+        "answer": "Do you like coffee",
+        "options": [
+            "You like coffee",
+            "Do you like coffee",
+            "Like you coffee",
+            "You do like coffee"
+        ]
+    },
+    {
+        "question": "What does 'friend' mean",
+        "answer": "Do'st",
+        "options": [
+            "O'qituvchi",
+            "Do'st",
+            "Dushman",
+            "Qarindosh"
+        ]
+    },
+    {
+        "question": "Choose the correct form:",
+        "answer": "There are two cats",
+        "options": [
+            "There is two cats",
+            "There are two cats",
+            "There be two cats",
+            "There two cats"
+        ]
+    },
+    {
+        "question": "Opposite of 'fast' is:",
+        "answer": "Slow",
+        "options": [
+            "Late",
+            "Slow",
+            "Early",
+            "Quick"
+        ]
+    },
+    {
+        "question": "Which word is a number",
+        "answer": "Five",
+        "options": [
+            "Five",
+            "Book",
+            "Read",
+            "Blue"
+        ]
+    },
+    {
+        "question": "Choose the correct form:",
+        "answer": "My name is Ali",
+        "options": [
+            "My name Ali",
+            "My name is Ali",
+            "Name my Ali",
+            "I name Ali"
+        ]
+    },
+    {
+        "question": "Which word is a question word",
+        "answer": "What",
+        "options": [
+            "What",
+            "Book",
+            "Blue",
+            "Run"
+        ]
+    },
+    {
+        "question": "Choose the correct form:",
+        "answer": "She has a pen",
+        "options": [
+            "She have a pen",
+            "She has a pen",
+            "She having a pen",
+            "She had a pen"
+        ]
+    },
+    {
+        "question": "Opposite of 'open' is:",
+        "answer": "Close",
+        "options": [
+            "Close",
+            "Open",
+            "Big",
+            "Shut"
+        ]
+    },
+    {
+        "question": "Which word is a color",
+        "answer": "Red",
+        "options": [
+            "Red",
+            "Run",
+            "Fast",
+            "Chair"
+        ]
+    },
+    {
+        "question": "Choose the correct translation of 'Men ingliz tilini o'rganaman'",
+        "answer": "I learn English",
+        "options": [
+            "I learning English",
+            "I learn English",
+            "I learned English",
+            "I will learn English"
+        ]
+    }
+]

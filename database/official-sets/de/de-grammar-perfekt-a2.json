@@ -1,0 +1,218 @@
+{
+  "source": "de-grammar-perfekt-a2",
+  "cover": "covers/en-grammar-past-simple-a2.webp",
+  "game_key": "tug_of_war",
+  "title": "Deutsche Grammatik: Perfekt — Mittel (A2)",
+  "description": "Wähle die richtige Perfektform mit „haben“ oder „sein“. Deutsche Grammatik mittlerer Stufe (A2) für die Klassen 5–7.",
+  "language": "de",
+  "subject_code": "DE_LANG",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "prompt": "Gestern ___ ich mit dem Bus zur Schule gefahren.",
+      "options": [
+        "bin",
+        "ist",
+        "habe",
+        "hat"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Sie hat gestern Abend ein Buch ___.",
+      "options": [
+        "geliest",
+        "gelesen",
+        "gelest",
+        "lesen"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wir haben am Sonntag Fußball ___.",
+      "options": [
+        "spielte",
+        "gespielt",
+        "spielen",
+        "gespielen"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Meine Eltern haben ein neues Auto ___.",
+      "options": [
+        "kaufte",
+        "gekäuft",
+        "gekauft",
+        "gekaufen"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ich habe meine Hausaufgaben schon ___.",
+      "options": [
+        "gemachen",
+        "gemacht",
+        "machen",
+        "machte"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Er hat seinem Freund einen Brief ___.",
+      "options": [
+        "schrieb",
+        "geschrieben",
+        "geschriebt",
+        "geschreibt"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "___ du den Film schon gesehen?",
+      "options": [
+        "Hat",
+        "Bist",
+        "Hast",
+        "Ist"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Anna ___ nicht zur Party gekommen.",
+      "options": [
+        "hat",
+        "habt",
+        "bist",
+        "ist"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wir ___ nach der Reise sehr müde gewesen.",
+      "options": [
+        "sind",
+        "seid",
+        "haben",
+        "hat"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Ich ___ gestern Abend zu Hause geblieben.",
+      "options": [
+        "bin",
+        "ist",
+        "hat",
+        "habe"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Sie haben gestern laute Musik ___.",
+      "options": [
+        "gehörte",
+        "hörten",
+        "gehören",
+        "gehört"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Er hat heute Morgen seinen Schlüssel ___.",
+      "options": [
+        "verliert",
+        "verlort",
+        "geverloren",
+        "verloren"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "___ ihr das Konzert gut gefunden?",
+      "options": [
+        "Hat",
+        "Haben",
+        "Habt",
+        "Seid"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Meine Großeltern ___ nach Berlin gereist.",
+      "options": [
+        "haben",
+        "ist",
+        "hat",
+        "sind"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wir haben um acht Uhr zu Abend ___.",
+      "options": [
+        "geesst",
+        "gegesst",
+        "gegessen",
+        "essen"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ich habe Oma gestern ___.",
+      "options": [
+        "angeruft",
+        "anrufen",
+        "angerufen",
+        "geanrufen"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wann bist du heute ___?",
+      "options": [
+        "aufgestanden",
+        "aufgestehen",
+        "aufgestandet",
+        "geaufstanden"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Die Kinder ___ im Park gelaufen.",
+      "options": [
+        "ist",
+        "hat",
+        "haben",
+        "sind"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Er hat die Antwort nicht ___.",
+      "options": [
+        "gewusst",
+        "gewissen",
+        "gewisst",
+        "gewüsst"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wo ___ du deinen Geburtstag gefeiert?",
+      "options": [
+        "hat",
+        "hast",
+        "habt",
+        "bist"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

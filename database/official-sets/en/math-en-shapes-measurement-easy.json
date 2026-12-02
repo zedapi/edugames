@@ -1,0 +1,218 @@
+{
+  "source": "math-en-shapes-measurement-easy",
+  "cover": "covers/math-en-shapes-measurement-easy.webp",
+  "game_key": "tug_of_war",
+  "title": "Math in English: Shapes & Measurement — Easy",
+  "description": "Easy questions in English about shapes, length, weight and volume for grades 1–4.",
+  "language": "en",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "How many sides does a triangle have?",
+      "options": [
+        "4",
+        "5",
+        "3",
+        "6"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "How many corners does a square have?",
+      "options": [
+        "6",
+        "5",
+        "3",
+        "4"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which shape has no corners?",
+      "options": [
+        "A circle",
+        "A triangle",
+        "A rectangle",
+        "A square"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "How many centimeters are in 1 meter?",
+      "options": [
+        "50",
+        "1000",
+        "10",
+        "100"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "How many grams are in 1 kilogram?",
+      "options": [
+        "500",
+        "1000",
+        "10",
+        "100"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which tool measures length?",
+      "options": [
+        "A clock",
+        "A ruler",
+        "A thermometer",
+        "A scale"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which tool measures weight?",
+      "options": [
+        "A scale",
+        "A cup",
+        "A ruler",
+        "A clock"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "How many sides does a rectangle have?",
+      "options": [
+        "6",
+        "4",
+        "5",
+        "3"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "A square has sides of 5 cm. What is its perimeter?",
+      "options": [
+        "20 cm",
+        "10 cm",
+        "25 cm",
+        "15 cm"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "How many milliliters are in 1 liter?",
+      "options": [
+        "500",
+        "10",
+        "1000",
+        "100"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which is longer: 1 meter or 1 centimeter?",
+      "options": [
+        "We cannot tell",
+        "1 meter",
+        "They are equal",
+        "1 centimeter"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What shape is a ball?",
+      "options": [
+        "A sphere",
+        "A cylinder",
+        "A cube",
+        "A cone"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which shape has six square faces?",
+      "options": [
+        "A pyramid",
+        "A sphere",
+        "A cone",
+        "A cube"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "How many sides does a hexagon have?",
+      "options": [
+        "8",
+        "7",
+        "6",
+        "5"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "A rectangle is 4 cm long and 2 cm wide. What is its area?",
+      "options": [
+        "12 cm²",
+        "6 cm²",
+        "8 cm²",
+        "16 cm²"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which unit measures the distance between cities?",
+      "options": [
+        "Kilometers",
+        "Grams",
+        "Liters",
+        "Centimeters"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Half of 10 meters is ___.",
+      "options": [
+        "10 meters",
+        "2 meters",
+        "20 meters",
+        "5 meters"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "How many sides does a pentagon have?",
+      "options": [
+        "8",
+        "4",
+        "6",
+        "5"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What shape is an ice cream cone?",
+      "options": [
+        "A sphere",
+        "A cone",
+        "A cylinder",
+        "A cube"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which shape always has 4 equal sides?",
+      "options": [
+        "A circle",
+        "An oval",
+        "A square",
+        "A triangle"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

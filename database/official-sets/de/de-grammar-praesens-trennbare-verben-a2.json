@@ -1,0 +1,98 @@
+{
+  "source": "de-grammar-praesens-trennbare-verben-a2",
+  "cover": "covers/en-grammar-present-tenses-a2.webp",
+  "game_key": "true_false",
+  "title": "Deutsche Grammatik: Präsens und trennbare Verben — Mittel (A2)",
+  "description": "Ist der Satz grammatisch richtig? Übe das Präsens und trennbare Verben auf mittlerer Stufe (A2) für die Klassen 5–7.",
+  "language": "de",
+  "subject_code": "DE_LANG",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "prompt": "Ich stehe jeden Tag um sieben Uhr auf.",
+      "correct": true
+    },
+    {
+      "prompt": "Er aufsteht um acht Uhr.",
+      "correct": false
+    },
+    {
+      "prompt": "Der Zug kommt um zehn Uhr an.",
+      "correct": true
+    },
+    {
+      "prompt": "Er fahrt jeden Tag mit dem Rad zur Schule.",
+      "correct": false
+    },
+    {
+      "prompt": "Wir kaufen am Samstag im Supermarkt ein.",
+      "correct": true
+    },
+    {
+      "prompt": "Sie fernsehen jeden Abend.",
+      "correct": false
+    },
+    {
+      "prompt": "Mein Bruder liest gern Comics.",
+      "correct": true
+    },
+    {
+      "prompt": "Du spielst gern Fußball.",
+      "correct": true
+    },
+    {
+      "prompt": "Er sprecht gut Englisch.",
+      "correct": false
+    },
+    {
+      "prompt": "Ich rufe dich morgen an.",
+      "correct": true
+    },
+    {
+      "prompt": "Wir anfangen um neun Uhr.",
+      "correct": false
+    },
+    {
+      "prompt": "Du isst gern Pizza.",
+      "correct": true
+    },
+    {
+      "prompt": "Anna nehmt jeden Morgen den Bus.",
+      "correct": false
+    },
+    {
+      "prompt": "Wir räumen jetzt das Zimmer auf.",
+      "correct": true
+    },
+    {
+      "prompt": "Ich mache die Tür auf nicht.",
+      "correct": false
+    },
+    {
+      "prompt": "Die Kinder machen das Fenster zu.",
+      "correct": true
+    },
+    {
+      "prompt": "Wir sein heute zu Hause.",
+      "correct": false
+    },
+    {
+      "prompt": "Kommst du mit ins Kino?",
+      "correct": true
+    },
+    {
+      "prompt": "Mein Vater wascht am Sonntag das Auto.",
+      "correct": false
+    },
+    {
+      "prompt": "Ich mitbringe einen Kuchen.",
+      "correct": false
+    }
+  ]
+}

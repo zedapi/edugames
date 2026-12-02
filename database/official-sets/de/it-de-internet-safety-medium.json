@@ -1,0 +1,217 @@
+{
+  "source": "it-de-internet-safety-medium",
+  "cover": "covers/it-en-internet-safety-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Informatik: Sicherheit im Internet — Mittel",
+  "description": "Fragen auf mittlerem Niveau zu Passwörtern, Betrug, Privatsphäre und sicherem Verhalten im Internet für die Klassen 5–7.",
+  "language": "de",
+  "subject_code": "informatika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Was ist Phishing?",
+      "options": [
+        "Ein Trick, um an deine persönlichen Daten zu kommen",
+        "Ein Angelspiel im Internet",
+        "Ein besonders schnelles WLAN",
+        "Ein Programm zum Malen"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welches Passwort ist am sichersten?",
+      "options": [
+        "passwort",
+        "12345678",
+        "M4p!e#Baum92",
+        "lisa2014"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Was bedeutet „https“ am Anfang einer Webadresse?",
+      "options": [
+        "Die Verbindung ist verschlüsselt",
+        "Die Seite ist kostenlos",
+        "Die Seite ist nur für Kinder",
+        "Die Seite lädt schneller"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Jemand, den du nur aus dem Internet kennst, will dich treffen. Was tust du?",
+      "options": [
+        "Einem Erwachsenen, dem du vertraust, Bescheid sagen",
+        "Allein zum Treffen gehen",
+        "Ihm deine Adresse schicken",
+        "Es geheim halten"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Was ist eine Zwei-Faktor-Authentifizierung?",
+      "options": [
+        "Zwei Passwörter auf einem Zettel",
+        "Ein Bildschirm mit zwei Fenstern",
+        "Ein Virus aus zwei Teilen",
+        "Ein zweiter Schritt, der zeigt, dass du es bist"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Was ist Cybermobbing?",
+      "options": [
+        "Ein Onlinespiel mit Freunden",
+        "Eine Art Virenschutz",
+        "Ein sicheres Passwort",
+        "Jemanden im Internet beleidigen oder bloßstellen"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Angabe solltest du im Internet für dich behalten?",
+      "options": [
+        "Dein Lieblingsessen",
+        "Deine Lieblingsfarbe",
+        "Deine Wohnadresse",
+        "Dein Lieblingstier"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Bevor du ein Foto online stellst, solltest du …",
+      "options": [
+        "es möglichst groß machen",
+        "überlegen, wer es sehen kann",
+        "es an Fremde schicken",
+        "deine Adresse dazuschreiben"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Was ist ein Computervirus?",
+      "options": [
+        "Ein Fehler im Monitor",
+        "Schadsoftware, die sich selbst verbreitet",
+        "Ein Programm zum Aufräumen",
+        "Eine Art Webbrowser"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Was machst du mit einem verdächtigen E-Mail-Anhang?",
+      "options": [
+        "Nicht öffnen",
+        "Sofort öffnen",
+        "An Freunde weiterleiten",
+        "Herunterladen und starten"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Was ist eine Firewall?",
+      "options": [
+        "Ein Programm zum Brennen von DVDs",
+        "Ein Schutz, der unerwünschten Datenverkehr blockiert",
+        "Ein besonders schnelles Netzwerkkabel",
+        "Ein Bildschirmschoner"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Warum solltest du Apps regelmäßig aktualisieren?",
+      "options": [
+        "Damit der Akku schneller leer ist",
+        "Um alle Fotos zu löschen",
+        "Um Sicherheitslücken zu schließen",
+        "Damit das Gerät langsamer wird"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Woran erkennst du oft eine gefälschte Webseite?",
+      "options": [
+        "An einem Schloss-Symbol",
+        "An Tippfehlern in der Webadresse",
+        "An einer schnellen Ladezeit",
+        "An einem Impressum"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Was ist ein digitaler Fußabdruck?",
+      "options": [
+        "Ein Foto von deinem Fuß",
+        "Ein Passwort aus Zahlen",
+        "Die Datenspur, die du im Internet hinterlässt",
+        "Ein Schuhgeschäft im Internet"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "„Du hast gewonnen! Klick hier!“ Diese Nachricht ist wahrscheinlich …",
+      "options": [
+        "ein echter Gewinn",
+        "eine Nachricht der Schule",
+        "ein Software-Update",
+        "ein Betrugsversuch"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wer darf deine Passwörter kennen?",
+      "options": [
+        "Nur du und deine Eltern",
+        "Alle deine Freunde",
+        "Deine ganze Klasse",
+        "Jeder, der danach fragt"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Öffentliches WLAN in einem Café ist …",
+      "options": [
+        "immer völlig sicher",
+        "nur für Erwachsene erlaubt",
+        "schneller als jedes Heimnetz",
+        "weniger sicher für private Dinge"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Was regelt eine Privatsphäre-Einstellung?",
+      "options": [
+        "Wie hell der Bildschirm ist",
+        "Wie laut der Ton ist",
+        "Welche Farbe die App hat",
+        "Wer deine Inhalte sehen kann"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Du siehst online etwas, das dir Angst macht. Was tust du?",
+      "options": [
+        "Es an Freunde schicken",
+        "Schließen und einem Erwachsenen erzählen",
+        "Es immer wieder ansehen",
+        "Niemandem davon erzählen"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Ein starkes Passwort sollte … enthalten.",
+      "options": [
+        "nur deinen Vornamen",
+        "nur Zahlen",
+        "Buchstaben, Zahlen und Sonderzeichen",
+        "dein Geburtsdatum"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

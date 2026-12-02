@@ -1,0 +1,294 @@
+<?php
+
+use App\Models\LibraryBook;
+use App\Models\LibraryBookEvent;
+use App\Models\LibraryBookSave;
+use App\Models\LibraryReadingProgress;
+use App\Models\MediaAsset;
+use App\Models\Plan;
+use App\Models\PlanFeature;
+use App\Models\Subscription;
+use App\Models\User;
+use App\Services\Library\LibraryAccessService;
+use App\Services\Library\LibraryProgressService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    config()->set('edugames.library.enabled', true);
+    config()->set('edugames.media.cdn.enabled', true);
+    config()->set('edugames.media.cdn.internal_url', 'https://cdn.edugames.uz');
+    config()->set('edugames.media.cdn.base_url', 'https://cdn.edugames.uz');
+    config()->set('edugames.media.cdn.api_prefix', '/api/v1');
+    config()->set('edugames.media.cdn.hmac_secret', 'test-secret');
+    config()->set('edugames.media.cdn.ca_bundle', null);
+});
+
+function readerBook(array $overrides = []): LibraryBook
+{
+    $owner = User::factory()->create(['email_verified_at' => now()]);
+    $uuid = (string) Str::uuid();
+
+    $asset = MediaAsset::query()->create([
+        'uuid' => $uuid,
+        'user_id' => $owner->getKey(),
+        'disk' => 'cdn',
+        'path' => 'cdn/'.$uuid,
+        'original_name' => 'book.pdf',
+        'mime_type' => 'application/pdf',
+        'size_bytes' => 4096,
+        'kind' => 'library-pdf',
+        'metadata' => ['cdn' => ['uuid' => $uuid, 'status' => 'ready', 'scan_status' => 'clean', 'pages' => 40]],
+    ]);
+
+    $slug = $overrides['active_slug'] ?? 'kitob-'.Str::lower(Str::random(8));
+
+    return LibraryBook::query()->create(array_merge([
+        'public_id' => (string) Str::ulid(),
+        'slug' => $slug,
+        'active_slug' => $slug,
+        'book_type' => 'textbook',
+        'access_level' => 'free',
+        'language' => 'uz',
+        'title' => 'Adabiyot 5-sinf',
+        'pdf_media_id' => $asset->getKey(),
+        'pages_count' => 40,
+        'is_active' => true,
+        'created_by_id' => $owner->getKey(),
+    ], $overrides));
+}
+
+function fakePagesMint(?int $exp = null): void
+{
+    Http::fake([
+        'https://cdn.edugames.uz/api/v1/media/*/signed-url' => Http::response([
+            'data' => ['url' => 'https://cdn.edugames.uz/s/'.Str::uuid().'?exp='.($exp ?? time() + 600).'&sig=abc&c=300&sc=pages'],
+        ]),
+    ]);
+}
+
+function subscribeWithLibraryFeature(User $user, bool $withFeature): void
+{
+    $plan = Plan::query()->create([
+        'code' => 'reader-'.Str::lower(Str::random(6)),
+        'name' => 'Reader',
+        'price' => 1000,
+        'duration_days' => 30,
+        'is_active' => true,
+    ]);
+
+    if ($withFeature) {
+        PlanFeature::query()->create([
+            'plan_id' => $plan->getKey(),
+            'feature_key' => LibraryAccessService::FEATURE_KEY,
+            'unlimited' => true,
+        ]);
+    }
+
+    Subscription::query()->create([
+        'user_id' => $user->getKey(),
+        'plan_id' => $plan->getKey(),
+        'status' => 'active',
+        'starts_at' => now()->subDay(),
+        'current_period_ends_at' => now()->addMonth(),
+        'ends_at' => now()->addMonth(),
+    ]);
+}
+
+/**
+ * The gate must fail closed on every absent case: an unreadable access level, an inactive
+ * book, a missing subscription and a plan with no `library` row each deny.
+ */
+it('denies a book whose access level cannot be read', function (): void {
+    $book = readerBook(['access_level' => 'nonsense']);
+
+    expect(app(LibraryAccessService::class)->isEntitled(null, $book))->toBeFalse();
+});
+
+it('denies a withdrawn book to everyone but a manager', function (): void {
+    $book = readerBook(['is_active' => false]);
+
+    expect(app(LibraryAccessService::class)->isEntitled(null, $book))->toBeFalse()
+        ->and(app(LibraryAccessService::class)->isEntitled(User::factory()->create(), $book))->toBeFalse();
+});
+
+it('allows a guest a published free book', function (): void {
+    expect(app(LibraryAccessService::class)->isEntitled(null, readerBook()))->toBeTrue();
+});
+
+it('denies a paid book to a guest and to a plan carrying no library feature', function (): void {
+    $book = readerBook(['access_level' => 'paid']);
+    $user = User::factory()->create();
+    subscribeWithLibraryFeature($user, false);
+
+    expect(app(LibraryAccessService::class)->isEntitled(null, $book))->toBeFalse()
+        ->and(app(LibraryAccessService::class)->isEntitled($user->fresh(), $book))->toBeFalse();
+});
+
+it('allows a paid book only when the plan carries the library feature row', function (): void {
+    $book = readerBook(['access_level' => 'paid']);
+    $user = User::factory()->create();
+    subscribeWithLibraryFeature($user, true);
+
+    expect(app(LibraryAccessService::class)->isEntitled($user->fresh(), $book))->toBeTrue();
+});
+
+/**
+ * The CDN answers `403` on the bare `/s/{uuid}` for a `pages` credential, so the suffix
+ * has to be inserted before the query string. Appending it after produces a URL that
+ * looks right and answers nothing.
+ */
+it('builds a page url with the suffix before the query string', function (): void {
+    $book = readerBook();
+    fakePagesMint();
+
+    $response = $this->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open');
+
+    $template = $response->assertOk()->json('data.pageUrlTemplate');
+
+    expect($template)->toContain('/p/{n}.webp?')
+        ->and($template)->toContain('sc=pages')
+        ->and($template)->toContain('&s={s}')
+        ->and($template)->not->toContain('.webp&exp');
+});
+
+it('asks the cdn for the page scope and never for the document one', function (): void {
+    $book = readerBook();
+    fakePagesMint();
+
+    $this->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')
+        ->assertOk();
+
+    Http::assertSent(function ($request): bool {
+        return str_contains($request->url(), '/signed-url')
+            && ($request->data()['scope'] ?? null) === 'pages'
+            && ($request->data()['cache_seconds'] ?? null) === 300;
+    });
+});
+
+/**
+ * The renewal loop this pins: cached for its full remaining life, a mint is still served
+ * when it has seconds left, so a client that renews on "about to expire" asks again, gets
+ * the same dying URL back, and loops until the window rolls.
+ */
+it('stops serving a cached mint before the client would renew on it', function (): void {
+    $book = readerBook();
+    fakePagesMint(time() + 30);
+
+    $response = $this->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')->assertOk();
+
+    expect($response->json('data.renewAfter'))->toBeLessThan(time());
+
+    $this->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')->assertOk();
+
+    Http::assertSentCount(2);
+});
+
+it('refuses the reader session for a withdrawn book', function (): void {
+    $book = readerBook(['is_active' => false]);
+    fakePagesMint();
+
+    $this->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')
+        ->assertForbidden();
+
+    Http::assertNothingSent();
+});
+
+/**
+ * The controller already answers a session it cannot build with 503 and the reader retries
+ * on it. Letting the mint's exception out answered the same outage with a 500, which the
+ * client treats as permanent.
+ */
+it('answers a cdn outage with a retryable refusal rather than a server error', function (): void {
+    $book = readerBook();
+
+    Http::fake([
+        'https://cdn.edugames.uz/api/v1/media/*/signed-url' => Http::response(['detail' => 'boom'], 500),
+    ]);
+
+    $this->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')
+        ->assertStatus(503);
+});
+
+it('counts one view per identity per day however often the book is opened', function (): void {
+    $book = readerBook();
+    $user = User::factory()->create();
+    fakePagesMint();
+
+    $this->actingAs($user)->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')->assertOk();
+    $this->actingAs($user)->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')->assertOk();
+
+    expect(LibraryBookEvent::query()->where('book_id', $book->getKey())->count())->toBe(1)
+        ->and($book->fresh()->views_count)->toBe(1);
+});
+
+it('serves the reader page to a guest and hides it when the flag is off', function (): void {
+    $book = readerBook();
+
+    $this->get('/uz/library/'.$book->active_slug.'/read')->assertOk();
+
+    config()->set('edugames.library.enabled', false);
+
+    $this->get('/uz/library/'.$book->active_slug.'/read')->assertNotFound();
+});
+
+it('hides the reader page for a withdrawn book', function (): void {
+    $book = readerBook(['is_active' => false]);
+
+    $this->get('/uz/library/'.$book->active_slug.'/read')->assertNotFound();
+});
+
+it('toggles the bookmark as a row and refuses a guest', function (): void {
+    $book = readerBook();
+    $user = User::factory()->create();
+    $url = '/api/v1/library/'.$book->public_id.'/save';
+
+    $this->withHeaders(trustedBrowserApiHeaders())->postJson($url)->assertUnauthorized();
+
+    $this->actingAs($user)->withHeaders(trustedBrowserApiHeaders())
+        ->postJson($url)->assertOk()->assertJsonPath('data.saved', true);
+
+    $this->actingAs($user)->withHeaders(trustedBrowserApiHeaders())
+        ->postJson($url)->assertOk()->assertJsonPath('data.saved', false);
+
+    expect(LibraryBookSave::query()->where('book_id', $book->getKey())->count())->toBe(0)
+        ->and(LibraryBookEvent::query()->where('event_type', LibraryBookEvent::TYPE_UNSAVE)->count())->toBe(1);
+});
+
+/**
+ * An absent page count is not "unbounded": there is nothing to clamp against, so the
+ * write is refused rather than trusted.
+ */
+it('refuses progress for a book of unknown length', function (): void {
+    $book = readerBook(['pages_count' => null]);
+    $user = User::factory()->create();
+
+    expect(app(LibraryProgressService::class)->remember($book, $user, 12))->toBeNull();
+});
+
+it('clamps progress to the book and skips a write that moves nothing', function (): void {
+    $book = readerBook();
+    $user = User::factory()->create();
+    $progress = app(LibraryProgressService::class);
+
+    $progress->remember($book, $user, 900);
+    $row = LibraryReadingProgress::query()->where('book_id', $book->getKey())->firstOrFail();
+
+    expect($row->last_page)->toBe(40);
+
+    $before = $row->updated_at;
+    $progress->remember($book, $user, 40);
+
+    expect($row->fresh()->updated_at->eq($before))->toBeTrue();
+});

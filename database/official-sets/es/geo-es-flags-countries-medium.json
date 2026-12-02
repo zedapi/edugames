@@ -1,0 +1,217 @@
+{
+  "source": "geo-es-flags-countries-medium",
+  "cover": "covers/geo-en-flags-countries-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Geografía: Banderas y países — Medio",
+  "description": "Preguntas de nivel medio sobre banderas, capitales y lugares famosos del mundo para alumnos de 5.º a 7.º curso.",
+  "language": "es",
+  "subject_code": "geografiya",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "¿Qué país tiene una hoja de arce roja en su bandera?",
+      "options": [
+        "Japón",
+        "Turquía",
+        "Suiza",
+        "Canadá"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿De qué país es la bandera blanca con un círculo rojo en el centro?",
+      "options": [
+        "Japón",
+        "China",
+        "Canadá",
+        "Corea del Sur"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué país tiene la bandera conocida como «las barras y estrellas»?",
+      "options": [
+        "Estados Unidos",
+        "Francia",
+        "Italia",
+        "Brasil"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué bandera tiene franjas azul, blanca y verde, una media luna y 12 estrellas?",
+      "options": [
+        "Kazajistán",
+        "Turkmenistán",
+        "Tayikistán",
+        "Uzbekistán"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué bandera es azul celeste con un sol dorado y un águila?",
+      "options": [
+        "Kazajistán",
+        "Uzbekistán",
+        "Kirguistán",
+        "Mongolia"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué bandera es roja con un sol amarillo de 40 rayos en el centro?",
+      "options": [
+        "China",
+        "Vietnam",
+        "Kirguistán",
+        "Turquía"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué país tiene una bandera roja con una media luna y una estrella blancas?",
+      "options": [
+        "Pakistán",
+        "Argelia",
+        "Turquía",
+        "Malasia"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué bandera es verde con un rombo amarillo y un globo azul?",
+      "options": [
+        "Argentina",
+        "Brasil",
+        "México",
+        "Portugal"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué bandera tiene franjas verticales azul, blanca y roja?",
+      "options": [
+        "Francia",
+        "Países Bajos",
+        "Italia",
+        "Rusia"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué bandera tiene solo tres franjas verticales: verde, blanca y roja?",
+      "options": [
+        "Alemania",
+        "Italia",
+        "Francia",
+        "Irlanda"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué bandera tiene franjas horizontales negra, roja y dorada?",
+      "options": [
+        "Bélgica",
+        "Rusia",
+        "Alemania",
+        "España"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué bandera tiene franjas horizontales roja, amarilla y roja, con la amarilla el doble de ancha?",
+      "options": [
+        "Colombia",
+        "Portugal",
+        "Bélgica",
+        "España"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuál es la capital de Italia?",
+      "options": [
+        "Venecia",
+        "Milán",
+        "Nápoles",
+        "Roma"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿En qué país está la ciudad de Samarcanda?",
+      "options": [
+        "Kazajistán",
+        "Uzbekistán",
+        "Afganistán",
+        "Irán"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuál es el país más grande del mundo por superficie?",
+      "options": [
+        "Canadá",
+        "Estados Unidos",
+        "Rusia",
+        "China"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué país tiene forma de bota en el mapa?",
+      "options": [
+        "España",
+        "Chile",
+        "Italia",
+        "Grecia"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿En qué país viven los canguros en libertad?",
+      "options": [
+        "Egipto",
+        "Brasil",
+        "India",
+        "Australia"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿En qué país está el Taj Mahal?",
+      "options": [
+        "Pakistán",
+        "India",
+        "Nepal",
+        "Irán"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿En qué país está la ciudad de Kioto?",
+      "options": [
+        "Corea del Sur",
+        "Japón",
+        "Vietnam",
+        "China"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué bandera tiene un círculo rojo sobre fondo verde?",
+      "options": [
+        "Bangladés",
+        "Japón",
+        "Pakistán",
+        "Nigeria"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

@@ -1,0 +1,372 @@
+[
+    {
+        "question": "Turk alifbosida nechta harf bor",
+        "answer": "29",
+        "options": [
+            "26",
+            "27",
+            "28",
+            "29"
+        ]
+    },
+    {
+        "question": "“Merhaba” so'zining ma’nosi nima",
+        "answer": "Salom",
+        "options": [
+            "Xayr",
+            "Rahmat",
+            "Salom",
+            "Kechirasiz"
+        ]
+    },
+    {
+        "question": "“Ben” so'zi nimani bildiradi",
+        "answer": "Men",
+        "options": [
+            "Sen",
+            "U",
+            "Biz",
+            "Men"
+        ]
+    },
+    {
+        "question": "“Sen” qaysi shaxs olmoshi",
+        "answer": "2-shaxs birlik",
+        "options": [
+            "1-shaxs birlik",
+            "2-shaxs birlik",
+            "3-shaxs birlik",
+            "2-shaxs ko'plik"
+        ]
+    },
+    {
+        "question": "“Biz” so'zi nimani bildiradi",
+        "answer": "Biz",
+        "options": [
+            "Men",
+            "Sen",
+            "Ular",
+            "Biz"
+        ]
+    },
+    {
+        "question": "“Marketten ekmek aldım” gapida “ekmek” so'zi nimani anglatadi",
+        "answer": "Non",
+        "options": [
+            "Suv",
+            "Non",
+            "Choy",
+            "Go'sht"
+        ]
+    },
+    {
+        "question": "“Su” so'zining ma’nosi nima",
+        "answer": "Suv",
+        "options": [
+            "Choy",
+            "Sut",
+            "Suv",
+            "Sharbat"
+        ]
+    },
+    {
+        "question": "“Okul” so'zi nimani bildiradi",
+        "answer": "Maktab",
+        "options": [
+            "Bog'cha",
+            "Maktab",
+            "Universitet",
+            "Do'kon"
+        ]
+    },
+    {
+        "question": "“Öğretmen” kim",
+        "answer": "O'qituvchi",
+        "options": [
+            "Talaba",
+            "O'qituvchi",
+            "Shifokor",
+            "Haydovchi"
+        ]
+    },
+    {
+        "question": "“Ben üniversite öğrencisiyim” jumlasining ma’nosi",
+        "answer": "Men universitet talabasiman",
+        "options": [
+            "Men o'qituvchiman",
+            "Men universitet talabasiman",
+            "Men ishlayman",
+            "Men uydayman"
+        ]
+    },
+    {
+        "question": "“Ev” so'zi nimani bildiradi",
+        "answer": "Uy",
+        "options": [
+            "Bog'",
+            "Uy",
+            "Do'kon",
+            "Maktab"
+        ]
+    },
+    {
+        "question": "“Bugün” so'zi nimani anglatadi",
+        "answer": "Bugun",
+        "options": [
+            "Kecha",
+            "Bugun",
+            "Ertaga",
+            "Har kuni"
+        ]
+    },
+    {
+        "question": "“Yarın” so'zi nimani bildiradi",
+        "answer": "Ertaga",
+        "options": [
+            "Kecha",
+            "Bugun",
+            "Ertaga",
+            "Har doim"
+        ]
+    },
+    {
+        "question": "“Çok” so'zining ma’nosi",
+        "answer": "Ko'p",
+        "options": [
+            "Kam",
+            "Yaxshi",
+            "Ko'p",
+            "Yomon"
+        ]
+    },
+    {
+        "question": "“Az” so'zining ma’nosi",
+        "answer": "Kam",
+        "options": [
+            "Ko'p",
+            "Kam",
+            "Yangi",
+            "Katta"
+        ]
+    },
+    {
+        "question": "“Büyük” so'zi nimani anglatadi",
+        "answer": "Katta",
+        "options": [
+            "Kichik",
+            "Yangi",
+            "Eski",
+            "Katta"
+        ]
+    },
+    {
+        "question": "“Küçük” so'zi nimani bildiradi",
+        "answer": "Kichik",
+        "options": [
+            "Katta",
+            "Yangi",
+            "Kichik",
+            "Eski"
+        ]
+    },
+    {
+        "question": "“İyi” so'zining ma’nosi",
+        "answer": "Yaxshi",
+        "options": [
+            "Yomon",
+            "Sekin",
+            "Tez",
+            "Yaxshi"
+        ]
+    },
+    {
+        "question": "“Kötü” so'zining ma’nosi",
+        "answer": "Yomon",
+        "options": [
+            "Yaxshi",
+            "Yomon",
+            "Oson",
+            "Qiyin"
+        ]
+    },
+    {
+        "question": "“Kolay” so'zi nimani bildiradi",
+        "answer": "Oson",
+        "options": [
+            "Qiyin",
+            "Oson",
+            "Yaxshi",
+            "Yomon"
+        ]
+    },
+    {
+        "question": "“Zor” so'zining ma’nosi",
+        "answer": "Qiyin",
+        "options": [
+            "Oson",
+            "Yaxshi",
+            "Qiyin",
+            "Tez"
+        ]
+    },
+    {
+        "question": "“Ben çalışıyorum” qaysi zamon",
+        "answer": "Hozirgi zamon",
+        "options": [
+            "O'tgan zamon",
+            "Kelasi zamon",
+            "Hozirgi zamon",
+            "Shart zamon"
+        ]
+    },
+    {
+        "question": "“Geldim” qaysi zamon",
+        "answer": "O'tgan zamon",
+        "options": [
+            "Hozirgi zamon",
+            "Kelasi zamon",
+            "O'tgan zamon",
+            "Buyruq"
+        ]
+    },
+    {
+        "question": "“Gideceğim” qaysi zamon",
+        "answer": "Kelasi zamon",
+        "options": [
+            "O'tgan zamon",
+            "Hozirgi zamon",
+            "Kelasi zamon",
+            "Buyruq"
+        ]
+    },
+    {
+        "question": "“Nerede” so'zi qaysi savol",
+        "answer": "Qayerda",
+        "options": [
+            "Qachon",
+            "Qayerda",
+            "Kim",
+            "Nima"
+        ]
+    },
+    {
+        "question": "“Ne zaman” nimani so'raydi",
+        "answer": "Qachon",
+        "options": [
+            "Qayerda",
+            "Kim",
+            "Qachon",
+            "Nima"
+        ]
+    },
+    {
+        "question": "“Kim” so'zi nimani so'raydi",
+        "answer": "Kim",
+        "options": [
+            "Nima",
+            "Qachon",
+            "Kim",
+            "Qayerda"
+        ]
+    },
+    {
+        "question": "“Ne” so'zi nimani bildiradi",
+        "answer": "Nima",
+        "options": [
+            "Kim",
+            "Qayer",
+            "Nima",
+            "Qachon"
+        ]
+    },
+    {
+        "question": "“Kaç” so'zi nimani bildiradi",
+        "answer": "Necha",
+        "options": [
+            "Qanday",
+            "Necha",
+            "Qayer",
+            "Kim"
+        ]
+    },
+    {
+        "question": "“Saat kaç” savolining ma’nosi",
+        "answer": "Soat nechchi",
+        "options": [
+            "Bugun qaysi kun",
+            "Soat nechchi",
+            "Qayerga ketyapsan",
+            "Necha yoshdasan"
+        ]
+    },
+    {
+        "question": "“Benim adım Ali” ma’nosi",
+        "answer": "Mening ismim Ali",
+        "options": [
+            "Uning ismi Ali",
+            "Mening ismim Ali",
+            "Men Aliyman",
+            "Ali mening do'stim"
+        ]
+    },
+    {
+        "question": "“Nasılsın” savolining ma’nosi",
+        "answer": "Qalaysan",
+        "options": [
+            "Qayerdasan",
+            "Qachon kelasiz",
+            "Qalaysan",
+            "Kim u"
+        ]
+    },
+    {
+        "question": "“Teşekkür ederim” nimani bildiradi",
+        "answer": "Rahmat",
+        "options": [
+            "Salom",
+            "Xayr",
+            "Rahmat",
+            "Iltimos"
+        ]
+    },
+    {
+        "question": "“Lütfen” so'zining ma’nosi",
+        "answer": "Iltimos",
+        "options": [
+            "Rahmat",
+            "Salom",
+            "Xayr",
+            "Iltimos"
+        ]
+    },
+    {
+        "question": "“Hoşça kal” qachon ishlatiladi",
+        "answer": "Xayrlashganda",
+        "options": [
+            "Salomlashganda",
+            "Xayrlashganda",
+            "Savol berganda",
+            "Rahmat aytganda"
+        ]
+    },
+    {
+        "question": "“Günaydın” qachon aytiladi",
+        "answer": "Ertalab",
+        "options": [
+            "Kechasi",
+            "Ertalab",
+            "Tushda",
+            "Kechqurun"
+        ]
+    },
+    {
+        "question": "“İyi geceler” qachon aytiladi",
+        "answer": "Kechasi",
+        "options": [
+            "Ertalab",
+            "Kunduz",
+            "Kechasi",
+            "Tushda"
+        ]
+    }
+]

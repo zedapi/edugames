@@ -1,0 +1,218 @@
+{
+  "source": "math-es-shapes-measurement-easy",
+  "cover": "covers/math-en-shapes-measurement-easy.webp",
+  "game_key": "tug_of_war",
+  "title": "Matemáticas: Figuras y medidas — Fácil",
+  "description": "Preguntas fáciles en español sobre figuras, longitud, peso y capacidad para alumnos de 1.º a 4.º curso.",
+  "language": "es",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "¿Cuántos lados tiene un triángulo?",
+      "options": [
+        "4",
+        "5",
+        "6",
+        "3"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuántas esquinas tiene un cuadrado?",
+      "options": [
+        "8",
+        "4",
+        "3",
+        "5"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué figura no tiene esquinas?",
+      "options": [
+        "El triángulo",
+        "El rectángulo",
+        "El cuadrado",
+        "El círculo"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuántos centímetros hay en 1 metro?",
+      "options": [
+        "10",
+        "1000",
+        "50",
+        "100"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuántos gramos hay en 1 kilogramo?",
+      "options": [
+        "1000",
+        "10",
+        "500",
+        "100"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Con qué instrumento medimos la longitud?",
+      "options": [
+        "Con un reloj",
+        "Con una regla",
+        "Con un termómetro",
+        "Con una balanza"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Con qué instrumento medimos el peso?",
+      "options": [
+        "Con un vaso",
+        "Con un reloj",
+        "Con una balanza",
+        "Con una regla"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuántos lados tiene un rectángulo?",
+      "options": [
+        "6",
+        "5",
+        "4",
+        "3"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Un cuadrado tiene lados de 6 cm. ¿Cuál es su perímetro?",
+      "options": [
+        "36 cm",
+        "18 cm",
+        "12 cm",
+        "24 cm"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuántos mililitros hay en 1 litro?",
+      "options": [
+        "500",
+        "1000",
+        "100",
+        "10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué es más largo: 1 metro o 1 centímetro?",
+      "options": [
+        "1 metro",
+        "No se puede saber",
+        "Miden lo mismo",
+        "1 centímetro"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué forma tiene un balón de fútbol?",
+      "options": [
+        "Un cono",
+        "Una esfera",
+        "Un cilindro",
+        "Un cubo"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué cuerpo tiene seis caras cuadradas?",
+      "options": [
+        "El cono",
+        "La esfera",
+        "El cubo",
+        "La pirámide"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuántos lados tiene un hexágono?",
+      "options": [
+        "7",
+        "8",
+        "6",
+        "5"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Un rectángulo mide 5 cm de largo y 3 cm de ancho. ¿Cuál es su área?",
+      "options": [
+        "8 cm²",
+        "15 cm²",
+        "16 cm²",
+        "30 cm²"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué unidad usamos para medir la distancia entre dos ciudades?",
+      "options": [
+        "El kilómetro",
+        "El litro",
+        "El gramo",
+        "El centímetro"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "La mitad de 1 metro son ___.",
+      "options": [
+        "50 cm",
+        "10 cm",
+        "500 cm",
+        "5 cm"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuántos lados tiene un pentágono?",
+      "options": [
+        "4",
+        "6",
+        "8",
+        "5"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué forma tiene una lata de refresco?",
+      "options": [
+        "Un cilindro",
+        "Una esfera",
+        "Un cono",
+        "Un cubo"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué figura tiene siempre 4 lados iguales y 4 ángulos rectos?",
+      "options": [
+        "El óvalo",
+        "El triángulo",
+        "El cuadrado",
+        "El círculo"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "source": "es-vocab-colors-shapes-a1",
+  "cover": "covers/en-vocab-colors-shapes-a1.webp",
+  "game_key": "match_pairs",
+  "title": "Vocabulario de español: Colores y formas — Fácil (A1)",
+  "description": "Une cada color y cada forma con su significado. Vocabulario fácil de nivel A1 para alumnos de 1.º a 4.º curso.",
+  "language": "es",
+  "subject_code": "ES_LANG",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "left": "rojo",
+      "right": "el color de un tomate maduro"
+    },
+    {
+      "left": "amarillo",
+      "right": "el color de un plátano"
+    },
+    {
+      "left": "verde",
+      "right": "el color de la hierba"
+    },
+    {
+      "left": "azul",
+      "right": "el color del cielo despejado"
+    },
+    {
+      "left": "blanco",
+      "right": "el color de la nieve"
+    },
+    {
+      "left": "negro",
+      "right": "el color del carbón"
+    },
+    {
+      "left": "naranja",
+      "right": "el color de una zanahoria"
+    },
+    {
+      "left": "marrón",
+      "right": "el color del chocolate"
+    },
+    {
+      "left": "rosa",
+      "right": "rojo mezclado con blanco"
+    },
+    {
+      "left": "morado",
+      "right": "rojo mezclado con azul"
+    },
+    {
+      "left": "gris",
+      "right": "negro mezclado con blanco"
+    },
+    {
+      "left": "círculo",
+      "right": "una forma redonda, como una moneda"
+    },
+    {
+      "left": "cuadrado",
+      "right": "cuatro lados iguales y cuatro esquinas"
+    },
+    {
+      "left": "triángulo",
+      "right": "una forma con tres lados"
+    },
+    {
+      "left": "rectángulo",
+      "right": "dos lados largos y dos lados cortos"
+    },
+    {
+      "left": "estrella",
+      "right": "una forma con cinco puntas"
+    },
+    {
+      "left": "corazón",
+      "right": "una forma que significa amor"
+    },
+    {
+      "left": "óvalo",
+      "right": "una forma como la de un huevo"
+    },
+    {
+      "left": "cubo",
+      "right": "una caja con seis caras cuadradas"
+    },
+    {
+      "left": "cilindro",
+      "right": "la forma de una lata"
+    }
+  ]
+}

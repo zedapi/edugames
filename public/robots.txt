@@ -1,0 +1,50 @@
+# No blank line inside a group: a parser following the 1994 draft ends the group
+# there and drops every rule below it. No `Allow: /` either, since a parser that
+# takes the first matching rule instead of the longest would stop at it.
+User-agent: *
+# JSON data endpoints. They were 20.68% of Googlebot's fetches on the legacy host and
+# hold nothing indexable. The game question feeds live outside /api/ and stay crawlable.
+Disallow: /api/
+Disallow: /*/api/
+# POST/JSON game endpoints Googlebot lifts from page scripts. Anchored with $ so a
+# page slug that merely starts with the same word stays crawlable.
+Disallow: /*/play-token$
+Disallow: /*/results$
+Disallow: /*/rounds$
+Disallow: /*/restart$
+Disallow: /*/check$
+Disallow: /socket.io/
+# Reverb's websocket prefix: a GET there answers 101 or 502, never a page.
+Disallow: /app/
+
+# Repeated, not inherited: a crawler may take the first matching group only, and
+# Cloudflare prepends a second `User-agent: *` (docs/ai/edge-policy.md). bingbot was
+# 9 899 of 257 529 origin requests on 2026-10-31, all on uncached HTML. Bing honours
+# Crawl-delay, 1-30 s, one page per window; Google ignores it.
+User-agent: bingbot
+Crawl-delay: 10
+# The JSON question feed stays crawlable for everyone else; bingbot alone fetched
+# it 203 times on 2026-10-31 and indexes nothing it holds.
+Disallow: /*/questions$
+Disallow: /api/
+Disallow: /*/api/
+Disallow: /*/play-token$
+Disallow: /*/results$
+Disallow: /*/rounds$
+Disallow: /*/restart$
+Disallow: /*/check$
+Disallow: /socket.io/
+Disallow: /app/
+
+# SEO index crawlers: no search traffic comes from them and the owner holds no
+# subscription that reads this site (2026-10-31). SemrushBot was 6 529 requests that
+# day and AhrefsBot 2 080, both on uncached HTML. Semrush and Ahrefs both document
+# robots.txt as the control, and Semrush's tool-specific tokens are separate agents,
+# so the two seen in the log are named rather than assumed.
+User-agent: SemrushBot
+Disallow: /
+
+User-agent: AhrefsBot
+Disallow: /
+
+Sitemap: https://edugames.uz/sitemap.xml

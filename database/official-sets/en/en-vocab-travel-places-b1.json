@@ -1,0 +1,219 @@
+{
+  "source": "en-vocab-travel-places-b1",
+  "cover": "covers/en-vocab-travel-places-b1.webp",
+  "game_key": "tug_of_war",
+  "title": "English Vocabulary: Travel & Places — Hard (B1)",
+  "description": "B1 English vocabulary about travel, transport and places for grades 8–11.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B1",
+  "questions": [
+    {
+      "prompt": "Where do you go to catch a plane?",
+      "options": [
+        "A garage",
+        "A station",
+        "A harbor",
+        "An airport"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Where do trains stop to pick up passengers?",
+      "options": [
+        "A gallery",
+        "A station",
+        "A runway",
+        "A port"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which official document shows your nationality when you travel abroad?",
+      "options": [
+        "A passport",
+        "A receipt",
+        "A brochure",
+        "A boarding pass"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "The person who flies a plane is the ___.",
+      "options": [
+        "pilot",
+        "guide",
+        "sailor",
+        "conductor"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "A place where you pay to stay in a room is a ___.",
+      "options": [
+        "museum",
+        "library",
+        "hotel",
+        "hospital"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "If you book a room, you ___ it.",
+      "options": [
+        "cancel",
+        "rent out",
+        "refund",
+        "reserve"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What do you call the bags you take on a trip?",
+      "options": [
+        "Luggage",
+        "Jewelry",
+        "Groceries",
+        "Furniture"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "A trip by ship for pleasure is a ___.",
+      "options": [
+        "commute",
+        "cruise",
+        "hike",
+        "flight"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "A long walk in the mountains or countryside is a ___.",
+      "options": [
+        "drive",
+        "ride",
+        "cruise",
+        "hike"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "The money of another country is foreign ___.",
+      "options": [
+        "language",
+        "culture",
+        "currency",
+        "address"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "A ___ shows the roads and places of an area.",
+      "options": [
+        "map",
+        "passport",
+        "menu",
+        "receipt"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "\"Departure\" means ___.",
+      "options": [
+        "arriving",
+        "landing",
+        "waiting",
+        "leaving"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "\"Arrival\" means ___.",
+      "options": [
+        "coming to a place",
+        "staying at home",
+        "missing a flight",
+        "leaving a place"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "A person who visits places for pleasure is a ___.",
+      "options": [
+        "resident",
+        "citizen",
+        "neighbor",
+        "tourist"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "The place where ships load and unload is a ___.",
+      "options": [
+        "airport",
+        "port",
+        "station",
+        "garage"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "If your flight is \"delayed\", it is ___.",
+      "options": [
+        "early",
+        "late",
+        "full",
+        "canceled"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "A ___ is a building where you can see old and valuable objects.",
+      "options": [
+        "bakery",
+        "factory",
+        "museum",
+        "stadium"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "You show your ___ to get on the plane.",
+      "options": [
+        "library card",
+        "receipt",
+        "boarding pass",
+        "menu"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "A ticket to go somewhere and come back is a ___ ticket.",
+      "options": [
+        "one-way",
+        "single",
+        "round-trip",
+        "half"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Tiredness after a long flight across time zones is called ___.",
+      "options": [
+        "homesickness",
+        "jet lag",
+        "hay fever",
+        "seasickness"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

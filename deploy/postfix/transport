@@ -1,0 +1,5 @@
+# Hands bounce and feedback mail to the edugames-feedback pipe instead of a
+# mailbox (EG-MAIL-02 R10). Installed as /etc/postfix/transport and hashed with
+# `postmap`.
+bounce@edugames.uz    edugames-feedback:
+fbl@edugames.uz       edugames-feedback:

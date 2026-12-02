@@ -1,0 +1,865 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:withTrashed\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Console/Commands/RebuildSearchIndexCommand.php
+
+		-
+			message: '#^Offset ''description'' on \*NEVER\* on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Console/Commands/TelegramWebhookCommand.php
+
+		-
+			message: '#^Offset ''ok'' on array\{ok\: bool, description\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Console/Commands/TelegramWebhookCommand.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BlogCategory\:\:\$description\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/BlogController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BlogCategory\:\:\$title\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/BlogController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BlogPost\:\:\$excerpt\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/BlogController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BlogPost\:\:\$meta_description\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/BlogController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BlogPost\:\:\$meta_title\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/BlogController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BlogPost\:\:\$title\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/BlogController.php
+
+		-
+			message: '#^Cannot call method toAtomString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/BlogController.php
+
+		-
+			message: '#^Relation ''author'' is not found in App\\Models\\BlogPost model\.$#'
+			identifier: larastan.relationExistence
+			count: 3
+			path: app/Http/Controllers/BlogController.php
+
+		-
+			message: '#^Relation ''category'' is not found in App\\Models\\BlogPost model\.$#'
+			identifier: larastan.relationExistence
+			count: 4
+			path: app/Http/Controllers/BlogController.php
+
+		-
+			message: '#^Relation ''coverImage'' is not found in App\\Models\\BlogPost model\.$#'
+			identifier: larastan.relationExistence
+			count: 4
+			path: app/Http/Controllers/BlogController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$country_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/DashboardController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>original_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 4
+			path: app/Http/Controllers/GameContentController.php
+
+		-
+			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, App\\Models\\User\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/GameHubController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:each\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: mixed, Closure\(App\\Models\\ContentSet\)\: void given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/GameHubController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:withTrashed\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/GameMediaController.php
+
+		-
+			message: '#^Relation ''author'' is not found in App\\Models\\BlogPost model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Manage/BlogManagementController.php
+
+		-
+			message: '#^Relation ''category'' is not found in App\\Models\\BlogPost model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Manage/BlogManagementController.php
+
+		-
+			message: '#^Relation ''creator'' is not found in App\\Models\\VideoLesson model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Manage/VideoLessonManagementController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SavedItemShareLink\:\:\$savedItem\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/MaterialController.php
+
+		-
+			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, App\\Models\\User\|null given\.$#'
+			identifier: argument.type
+			count: 11
+			path: app/Http/Controllers/OnlineQuizController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:forLocale\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/SitemapController.php
+
+		-
+			message: '#^Offset 2 on array\{non\-empty\-string, non\-empty\-string, string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Http/Controllers/SupportController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\VideoLesson\:\:\$title\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/VideoLessonController.php
+
+		-
+			message: '#^Relation ''creator'' is not found in App\\Models\\VideoLesson model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/VideoLessonController.php
+
+		-
+			message: '#^Comparison operation "\>" between int\<1, max\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: app/Http/Requests/Games/StoreGameContentSetRequest.php
+
+		-
+			message: '#^Comparison operation "\>" between int\<1, max\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: app/Http/Requests/Games/UpdateGameContentSetRequest.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:withTrashed\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Jobs/RefreshSearchDocumentJob.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BlogCategory\:\:\$image\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/BlogCategory.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BlogPost\:\:\$coverImage\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/BlogPost.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/BlogPost.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>attempts" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/NotificationDeliveryAttempt.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\OnlineQuizQuestion\:\:\$subject\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/OnlineQuizQuestion.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>path" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/OnlineQuizQuestion.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Models/VideoLesson.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Http\\Request\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/VideoLesson.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Contracts\\Cache\\Repository\:\:lock\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/Analytics/DailyAnalyticsService.php
+
+		-
+			message: '#^Static method Redis\:\:pipeline\(\) invoked with 1 parameter, 0 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: app/Services/Analytics/DailyAnalyticsService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>total_count" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Analytics/DailyAnalyticsService.php
+
+		-
+			message: '#^Instanceof between Illuminate\\Contracts\\Auth\\StatefulGuard and Illuminate\\Contracts\\Auth\\StatefulGuard will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: app/Services/Auth/AdminImpersonationService.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Auth/AuthCodeService.php
+
+		-
+			message: '#^Offset ''at'' on array\{count\: int, at\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Auth/AuthCodeService.php
+
+		-
+			message: '#^Offset ''count'' on array\{count\: int, at\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Services/Auth/AuthCodeService.php
+
+		-
+			message: '#^Method App\\Services\\Auth\\UsernameService\:\:suggestAlternatives\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: app/Services/Auth/UsernameService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Payment\:\:\$provider_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Billing/AdminPaymentAnalyticsService.php
+
+		-
+			message: '#^Called ''count'' on Laravel collection, but could have been retrieved as a query\.$#'
+			identifier: larastan.noUnnecessaryCollectionCall
+			count: 1
+			path: app/Services/Billing/BillingInvariantMonitor.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:percentageAmountMinor\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>code" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type App\\Models\\Payment\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\Payment\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>childNodes" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Blog/BlogContentSanitizer.php
+
+		-
+			message: '#^Method App\\Services\\Blog\\BlogManagementService\:\:resolveMetaDescription\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: app/Services/Blog/BlogManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Blog\\BlogManagementService\:\:resolveMetaTitle\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: app/Services/Blog/BlogManagementService.php
+
+		-
+			message: '#^Offset 0 on array\{list\<string\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Blog/BlogManagementService.php
+
+		-
+			message: '#^Property App\\Services\\Blog\\BlogManagementService\:\:\$mediaUploads is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: app/Services/Blog/BlogManagementService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BarabanRoster\:\:\$students\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Games/BarabanRosterService.php
+
+		-
+			message: '#^Relation ''students'' is not found in App\\Models\\BarabanRoster model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/Games/BarabanRosterService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<non\-empty\-array\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Games/FreeGameLeaderboardService.php
+
+		-
+			message: '#^Parameter \#3 \$options of static method Redis\:\:set\(\) expects array\|int, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Games/FreeGameLeaderboardService.php
+
+		-
+			message: '#^Static method Redis\:\:set\(\) invoked with 5 parameters, 2\-3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: app/Services/Games/FreeGameLeaderboardService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>original_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 3
+			path: app/Services/Games/GameContentService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Contracts\\Cache\\Repository\:\:lock\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/Games/GameHubCacheService.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 3
+			path: app/Services/Games/GameHubCacheService.php
+
+		-
+			message: '#^Offset 0 on array\{list\<string\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Materials/CrosswordGeneratorService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Materials/CrosswordGeneratorService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{number\: mixed, clue\: mixed, word\: mixed\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 2
+			path: app/Services/Materials/CrosswordGeneratorService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{word\: mixed, clue\: mixed, x\: \(float\|int\), y\: \(float\|int\), direction\: mixed, length\: int\<0, max\>, number\: mixed\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Materials/CrosswordGeneratorService.php
+
+		-
+			message: '#^Method App\\Services\\Materials\\EducationCatalogService\:\:mapTopic\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: app/Services/Materials/EducationCatalogService.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: string$#'
+			identifier: match.unhandled
+			count: 1
+			path: app/Services/Materials/MathCrosswordGeneratorService.php
+
+		-
+			message: '#^Offset 0 on array\{list\<string\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Materials/MathCrosswordGeneratorService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Materials/MathCrosswordGeneratorService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{number\: int, clue\: string, word\: string, operation\: string\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 2
+			path: app/Services/Materials/MathCrosswordGeneratorService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{word\: mixed, clue\: '''', operation\: mixed, x\: \(float\|int\), y\: \(float\|int\), direction\: mixed, length\: int\<0, max\>, number\: mixed\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Materials/MathCrosswordGeneratorService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between int and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 2
+			path: app/Services/Materials/MathCrosswordGeneratorService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SavedItem\:\:\$archived\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SavedItem\:\:\$draft\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SavedItem\:\:\$private_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SavedItem\:\:\$public_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SavedItem\:\:\$published\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SavedItem\:\:\$total\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SavedItem\:\:\$trashed\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SavedItem\:\:\$views\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SavedItemShareLink\:\:\$savedItem\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:onlyTrashed\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Method App\\Services\\Materials\\SavedMaterialService\:\:summaryFor\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Offset 0 on array\{list\<string\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{uuid\: string, type\: string, title\: string, visibility\: string, status\: string, folder\: string\|null, tags\: array, subject\: string\|null, grade\: string\|null, language\: string\|null, views_count\: int, created_at\: mixed, updated_at\: mixed, last_opened_at\: mixed, author\: array\{name\: string, email\: string\}, metadata\: array\<string, mixed\>, payload\: array\}, Closure\(App\\Models\\SavedItem\)\: array\{uuid\: string, type\: string, title\: string, visibility\: string, status\: string, folder\: string\|null, tags\: array, subject\: string\|null, grade\: string\|null, language\: string\|null, views_count\: int, created_at\: mixed, updated_at\: mixed, last_opened_at\: mixed, author\: array\{name\: string, email\: string\}, metadata\: array\<string, mixed\>, payload\: array\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array, Closure\(App\\Models\\SavedItem\)\: array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Relation ''savedItem'' is not found in App\\Models\\SavedItemShareLink model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Relation ''user'' is not found in App\\Models\\SavedItem model\.$#'
+			identifier: larastan.relationExistence
+			count: 4
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>email" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/Materials/SavedMaterialService.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: string$#'
+			identifier: match.unhandled
+			count: 1
+			path: app/Services/Materials/WorksheetGeneratorService.php
+
+		-
+			message: '#^Offset ''mime'' on array\{0\: int\<0, max\>, 1\: int\<0, max\>, 2\: int, 3\: string, mime\: string, channels\?\: int, bits\?\: int\} in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.offset
+			count: 1
+			path: app/Services/Media/ImageUploadService.php
+
+		-
+			message: '#^Offset 0 on array\{0\: int\<0, max\>, 1\: int\<0, max\>, 2\: int, 3\: string, mime\: string, channels\?\: int, bits\?\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Media/ImageUploadService.php
+
+		-
+			message: '#^Offset 1 on array\{0\: int\<0, max\>, 1\: int\<0, max\>, 2\: int, 3\: string, mime\: string, channels\?\: int, bits\?\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Media/ImageUploadService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between non\-empty\-string and '''' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Services/Notifications/BrowserPushDeliveryService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>uuid" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/Notifications/BrowserPushDeliveryService.php
+
+		-
+			message: '#^Offset 1 on array\{non\-falsy\-string, string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Notifications/NotificationService.php
+
+		-
+			message: '#^Offset ''mime'' on array\{0\: int\<0, max\>, 1\: int\<0, max\>, 2\: int, 3\: string, mime\: string, channels\?\: int, bits\?\: int\} in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.offset
+			count: 2
+			path: app/Services/Profile/ProfileAvatarService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BlogPost\:\:\$content\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Search/SearchDocumentIndexer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BlogPost\:\:\$excerpt\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Search/SearchDocumentIndexer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BlogPost\:\:\$meta_description\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Search/SearchDocumentIndexer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BlogPost\:\:\$title\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Search/SearchDocumentIndexer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\VideoLesson\:\:\$description\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Search/SearchDocumentIndexer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\VideoLesson\:\:\$oembed_author_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Search/SearchDocumentIndexer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\VideoLesson\:\:\$oembed_title\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Search/SearchDocumentIndexer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\VideoLesson\:\:\$title\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Search/SearchDocumentIndexer.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/Search/SearchDocumentIndexer.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_verified" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Support/SupportTicketService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>unread_count" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Support/SupportTicketService.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Services/VideoLesson/YouTubeOEmbedService.php
+
+		-
+			message: '#^Comparison operation "\<\=" between int\<1, max\> and 0 is always false\.$#'
+			identifier: smallerOrEqual.alwaysFalse
+			count: 1
+			path: app/Support/LegacyFreeGameAnalyticsSqlImporter.php
+
+		-
+			message: '#^Match arm comparison between ''memory_rankings'' and ''memory_rankings'' is always true\.$#'
+			identifier: match.alwaysTrue
+			count: 1
+			path: app/Support/LegacyFreeGameAnalyticsSqlImporter.php
+
+		-
+			message: '#^Offset 0 on array\{0\: int\<0, max\>, 1\: int\<0, max\>, 2\: int, 3\: string, mime\: string, channels\?\: int, bits\?\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Support/LegacyGameMediaImporter.php
+
+		-
+			message: '#^Offset 1 on array\{0\: int\<0, max\>, 1\: int\<0, max\>, 2\: int, 3\: string, mime\: string, channels\?\: int, bits\?\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Support/LegacyGameMediaImporter.php
+
+		-
+			message: '#^Method App\\Support\\LegacyGameSetSqlImporter\:\:targetUsers\(\) should return array\<int, true\> but returns array\<int, bool\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Support/LegacyGameSetSqlImporter.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Support/LegacyGameSetSqlImporter.php
+
+		-
+			message: '#^Variable \$metadata on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: app/Support/LegacySavedItemsSqlImporter.php
+
+		-
+			message: '#^Offset ''last_staff_message…'' on \*NEVER\* on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Support/LegacySupportSqlImporter.php
+
+		-
+			message: '#^Offset ''last_user_message_at'' on \*NEVER\* on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Support/LegacySupportSqlImporter.php
+
+		-
+			message: '#^Offset ''updated_at'' on \*NEVER\* on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Support/LegacySupportSqlImporter.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Support/LegacySupportSqlImporter.php
+
+		-
+			message: '#^Parameter \#1 \$array \(non\-empty\-list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Support/LegacyTopicTasksSqlImporter.php
+
+		-
+			message: '#^Offset 0 on non\-empty\-list\<string\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Support/Localization.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: app/Support/MediaAssetUrl.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''â'' \(''â'', ''â''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: app/Support/TextEncoding.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''â'' \(''â'', ''â''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: app/Support/TextEncoding.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''â'' \(''â'', ''â''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: app/Support/TextEncoding.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''â'' \(''â'', ''â''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: app/Support/TextEncoding.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''â'' \(''â'', ''â''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: app/Support/TextEncoding.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''â'' \(''â'', ''â''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: app/Support/TextEncoding.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''â¦'' \(''â¦'', ''â¦''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: app/Support/TextEncoding.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Support/TextEncoding.php
+
+		-
+			message: '#^Offset 0 on array\{list\<string\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Support/TextEncoding.php
+
+		-
+			message: '#^Offset ''mime'' on array\{0\: int\<0, max\>, 1\: int\<0, max\>, 2\: int, 3\: string, mime\: string, channels\?\: int, bits\?\: int\} in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.offset
+			count: 1
+			path: app/Support/UploadPolicy.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/View/Components/Profile/AddressCard.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/View/Components/Profile/PersonalInfoCard.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/View/Components/Profile/ProfileCard.php

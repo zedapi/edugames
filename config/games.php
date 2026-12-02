@@ -1,0 +1,478 @@
+<?php
+
+use App\Support\UploadPolicy;
+
+// An unset, zero, negative or unparsable window is absent, not "prune harder": it falls
+// back to the documented 90 days rather than the 30-day floor a bare max() would pick.
+$onlineHistoryRetentionDays = (int) env('ONLINE_GAME_HISTORY_RETENTION_DAYS', 90);
+$onlineHistoryRetentionDays = $onlineHistoryRetentionDays > 0 ? max(30, $onlineHistoryRetentionDays) : 90;
+
+return [
+    'default_game' => 'tug_of_war',
+
+    'hub_per_page' => 24,
+
+    // The old site's only tug-of-war game (/game/arqon) was the math demo.
+    'legacy_demo_plays' => [
+        'tug_of_war' => [
+            'math' => ['free_game_key' => 'tug_of_war', 'until' => '2026-10-09'],
+        ],
+    ],
+
+    'supported_games' => [
+        'tug_of_war' => [
+            'label' => 'games.tug_of_war_hub_title',
+            'description' => 'games.tug_of_war_description',
+            'image' => 'images/games/b12d909c-863c-54ce-8bbb-5a06231abc40.webp',
+            'hub_route_name' => 'games.tug-of-war.hub',
+            'play_route_name' => 'games.tug-of-war.play',
+        ],
+        'baraban' => [
+            'label' => 'baraban.catalog_title',
+            'description' => 'baraban.catalog_description',
+            'image' => 'images/games/5ab70730-bfd3-5af9-b7a0-610cb8134c7e.webp',
+            'hub_route_name' => 'games.baraban.hub',
+            'play_route_name' => 'games.baraban.play',
+        ],
+        'match_pairs' => [
+            'label' => 'games.match_pairs_hub_title',
+            'description' => 'games.match_pairs_description',
+            'image' => 'images/games/47988719-cbb8-56b1-83c8-d2563fad860d.webp',
+            'hub_route_name' => 'games.match-pairs.hub',
+            'play_route_name' => 'games.match-pairs.play',
+        ],
+        'grouping' => [
+            'label' => 'grouping.title',
+            'description' => 'grouping.description',
+            'image' => 'images/games/45d96247-db9a-542a-aa4e-7ac0ff7cb19b.webp',
+            'hub_route_name' => 'games.grouping.hub',
+            'play_route_name' => 'games.grouping.play',
+        ],
+        'jeopardy' => [
+            'label' => 'jeopardy.hub_title',
+            'description' => 'jeopardy.hub_description',
+            'image' => 'images/games/ac598e37-6d8a-5bc9-a3c5-961d2ef8a15e.webp',
+            'hub_route_name' => 'games.jeopardy.hub',
+            'play_route_name' => 'games.jeopardy.play',
+        ],
+        'tickets' => [
+            'label' => 'tickets.hub_title',
+            'description' => 'tickets.hub_description',
+            'image' => 'images/games/284d4466-5e63-50f3-a9a0-6994b2dfe18c.webp',
+            'hub_route_name' => 'games.tickets.hub',
+            'play_route_name' => 'games.tickets.play',
+        ],
+        'true_false' => [
+            'label' => 'true_false.hub_title',
+            'description' => 'true_false.hub_description',
+            'image' => 'images/games/ea2d78f1-b624-5827-a24d-1eac104cc0b0.webp',
+            'hub_route_name' => 'games.true-false.hub',
+            'play_route_name' => 'games.true-false.play',
+        ],
+    ],
+
+    // Which games a set authored for one game may also be *played* as. This is
+    // policy data, not code: a reviewer must be able to read the whole matrix in
+    // one place. It never affects authoring — `supportsGame()` stays strict, so
+    // a projected set is still only editable in its own builder.
+    //
+    // protection: how the answer key reaches the browser during play.
+    //   server_graded > digest > plaintext. A projection of a private set into a
+    //   strictly weaker posture is refused for anyone who is not the owner; a public
+    //   set opens in every target (owner decision E1, 2026-10-12).
+    //     server_graded - answer never sent; graded by a check endpoint
+    //     digest        - salted hash; only real for open-text answers
+    //     plaintext     - host-driven reveal; showing the answer is the feature
+    //
+    // min_items: the fewest items the target can play once its incompatible items are left out.
+    //
+    // requires: extra preconditions the playable items must satisfy.
+    //   distractors       - >= 3 items, and >= 2 distinct answers among non-boolean items
+    //   groupable_answers - buckets, distinct answers or true/false statements form a legal group count
+    //   board_shape       - a legal jeopardy board fits; leftover items rotate between boards
+    'projection' => [
+        'tug_of_war' => [
+            'protection' => 'digest',
+            'min_items' => 3,
+            'accepts_from' => [
+                'baraban' => [],
+                'true_false' => [],
+                'match_pairs' => ['distractors'],
+                'grouping' => ['distractors'],
+                'jeopardy' => ['distractors'],
+                'tickets' => ['distractors'],
+            ],
+        ],
+        'baraban' => [
+            'protection' => 'digest',
+            'min_items' => 3,
+            'accepts_from' => [
+                'tug_of_war' => [],
+                'true_false' => [],
+                'match_pairs' => ['distractors'],
+                'grouping' => ['distractors'],
+                'jeopardy' => ['distractors'],
+                'tickets' => ['distractors'],
+            ],
+        ],
+        'true_false' => [
+            'protection' => 'server_graded',
+            'min_items' => 3,
+            'accepts_from' => [
+                'tug_of_war' => ['distractors'],
+                'baraban' => ['distractors'],
+                'match_pairs' => ['distractors'],
+                'grouping' => ['distractors'],
+                'jeopardy' => ['distractors'],
+                'tickets' => ['distractors'],
+            ],
+        ],
+        // true_false is never a source: its answer side holds two values, so pairs cannot be unique.
+        'match_pairs' => [
+            'protection' => 'plaintext',
+            'min_items' => 3,
+            'accepts_from' => [
+                'grouping' => [],
+                'tug_of_war' => [],
+                'baraban' => [],
+                'jeopardy' => [],
+                'tickets' => [],
+            ],
+        ],
+        'grouping' => [
+            'protection' => 'server_graded',
+            'min_items' => 4,
+            'accepts_from' => [
+                'match_pairs' => ['groupable_answers'],
+                'jeopardy' => ['groupable_answers'],
+                'tickets' => ['groupable_answers'],
+                'tug_of_war' => ['groupable_answers'],
+                'baraban' => ['groupable_answers'],
+                'true_false' => ['groupable_answers'],
+            ],
+        ],
+        'jeopardy' => [
+            'protection' => 'plaintext',
+            'min_items' => 6,
+            'accepts_from' => [
+                'grouping' => ['board_shape'],
+                'tickets' => ['board_shape'],
+                'match_pairs' => ['board_shape'],
+                'tug_of_war' => ['board_shape'],
+                'baraban' => ['board_shape'],
+                'true_false' => ['board_shape'],
+            ],
+        ],
+        'tickets' => [
+            'protection' => 'plaintext',
+            'min_items' => 3,
+            'accepts_from' => [
+                'tug_of_war' => [],
+                'baraban' => [],
+                'grouping' => [],
+                'jeopardy' => [],
+                'match_pairs' => [],
+                'true_false' => [],
+            ],
+        ],
+    ],
+
+    'catalog' => [
+        'tug_of_war' => [
+            'guest_playable' => true,
+            'label' => 'games.tug_of_war_hub_title',
+            'description' => 'games.tug_of_war_description',
+            'image' => 'images/games/b12d909c-863c-54ce-8bbb-5a06231abc40.webp',
+            'route_name' => 'games.tug-of-war.hub',
+        ],
+        'baraban' => [
+            'guest_playable' => true,
+            'label' => 'baraban.catalog_title',
+            'description' => 'baraban.catalog_description',
+            'image' => 'images/games/5ab70730-bfd3-5af9-b7a0-610cb8134c7e.webp',
+            'route_name' => 'games.baraban.hub',
+        ],
+        'match_pairs' => [
+            'guest_playable' => true,
+            'label' => 'games.match_pairs_hub_title',
+            'description' => 'games.match_pairs_description',
+            'image' => 'images/games/47988719-cbb8-56b1-83c8-d2563fad860d.webp',
+            'route_name' => 'games.match-pairs.hub',
+        ],
+        'grouping' => [
+            'guest_playable' => true,
+            'label' => 'grouping.title',
+            'description' => 'grouping.description',
+            'image' => 'images/games/45d96247-db9a-542a-aa4e-7ac0ff7cb19b.webp',
+            'route_name' => 'games.grouping.hub',
+        ],
+        'jeopardy' => [
+            'guest_playable' => true,
+            'label' => 'jeopardy.hub_title',
+            'description' => 'jeopardy.hub_description',
+            'image' => 'images/games/ac598e37-6d8a-5bc9-a3c5-961d2ef8a15e.webp',
+            'route_name' => 'games.jeopardy.hub',
+        ],
+        'tickets' => [
+            'guest_playable' => true,
+            'label' => 'tickets.hub_title',
+            'description' => 'tickets.hub_description',
+            'image' => 'images/games/284d4466-5e63-50f3-a9a0-6994b2dfe18c.webp',
+            'route_name' => 'games.tickets.hub',
+        ],
+        'true_false' => [
+            'guest_playable' => true,
+            'label' => 'true_false.hub_title',
+            'description' => 'true_false.hub_description',
+            'image' => 'images/games/ea2d78f1-b624-5827-a24d-1eac104cc0b0.webp',
+            'route_name' => 'games.true-false.hub',
+        ],
+        'colors' => [
+            'guest_playable' => true,
+            'label' => 'games.colors_title',
+            'description' => 'games.colors_description',
+            'image' => 'images/games/e6c11fe0-ce0c-53c5-a5e9-9d40c253faca.webp',
+            'route_name' => 'games.free.show',
+            'route_params' => ['game' => 'colors'],
+        ],
+        'memory' => [
+            'guest_playable' => true,
+            'label' => 'games.memory_title',
+            'description' => 'games.memory_description',
+            'image' => 'images/games/d622881f-09d9-5ce2-ae0d-9b575a7bf957.webp',
+            'route_name' => 'games.free.show',
+            'route_params' => ['game' => 'memory'],
+        ],
+        'mental-arithmetic' => [
+            'guest_playable' => true,
+            'label' => 'games.mental_arithmetic_title',
+            'description' => 'games.mental_arithmetic_description',
+            'image' => 'images/games/cde61391-feb9-51f3-aeed-06a12a4a1168.webp',
+            'route_name' => 'games.free.show',
+            'route_params' => ['game' => 'mental-arithmetic'],
+        ],
+        'flags' => [
+            'guest_playable' => true,
+            'label' => 'games.flags_title',
+            'description' => 'games.flags_description',
+            'image' => 'images/games/feef7752-34fb-5a27-a7e9-bf0adc141454.webp',
+            'route_name' => 'games.free.show',
+            'route_params' => ['game' => 'flags'],
+        ],
+        'online_tug_of_war' => [
+            'guest_playable' => true,
+            'label' => 'games.online_title',
+            'description' => 'games.online_description',
+            'image' => 'images/games/c545d98f-daf5-54c5-9ae5-242f9104753b.webp',
+            'route_name' => 'games.online',
+        ],
+        'online_quiz' => [
+            'guest_playable' => false,
+            'label' => 'games.online_quiz_title',
+            'description' => 'games.online_quiz_description',
+            'image' => 'images/games/13a179b2-a9e7-51d6-a963-e720c87783c1.webp',
+            'route_name' => 'games.online-quiz.hub',
+            'guest_route_name' => 'games.online-quiz.live',
+        ],
+    ],
+
+    'free_games' => [
+        'colors' => [
+            'view' => 'pages.games.free.colors',
+            'label' => 'games.colors_title',
+            'description' => 'games.colors_description',
+            'image' => 'images/games/e6c11fe0-ce0c-53c5-a5e9-9d40c253faca.webp',
+            'asset_base' => 'assets/free-games/colors',
+            'leaderboard_route' => 'games.free.rankings',
+        ],
+        'flags' => [
+            'view' => 'pages.games.free.flags',
+            'label' => 'games.flags_title',
+            'description' => 'games.flags_description',
+            'image' => 'images/games/feef7752-34fb-5a27-a7e9-bf0adc141454.webp',
+            'asset_base' => 'assets/free-games/flags',
+            'leaderboard_route' => 'games.free.rankings',
+            'question_counts' => [20, 30, 50, 200],
+        ],
+        'memory' => [
+            'view' => 'pages.games.free.memory',
+            'label' => 'games.memory_title',
+            'description' => 'games.memory_description',
+            'image' => 'images/games/d622881f-09d9-5ce2-ae0d-9b575a7bf957.webp',
+            'asset_base' => 'assets/free-games/memory',
+            'leaderboard_route' => 'games.free.rankings',
+        ],
+        'mental-arithmetic' => [
+            'view' => 'pages.games.free.mental-arithmetic',
+            'label' => 'games.mental_arithmetic_title',
+            'description' => 'games.mental_arithmetic_description',
+            'image' => 'images/games/cde61391-feb9-51f3-aeed-06a12a4a1168.webp',
+            'asset_base' => 'assets/free-games/mental-arithmetic',
+            'leaderboard_route' => 'games.free.rankings',
+        ],
+    ],
+
+    // Upload ceilings below follow the admin-managed image limit
+    // (Settings → Limits → edugames.media.photo_max_kb).
+    'cover' => [
+        'max_kb' => UploadPolicy::configuredImageMaxKb(),
+        'mimetypes' => UploadPolicy::displayImageMimetypes(),
+        'max_width' => 4096,
+        'max_height' => 4096,
+    ],
+
+    'questions' => [
+        // A set needs at least 5 questions before it can be created/activated.
+        'min' => 5,
+        'max' => 100,
+        // How many questions one set may hold on the free plan, across every
+        // creation surface: the seven games and online-quiz subjects. The
+        // `game_set` plan feature carries the *set* allowance, not a question
+        // count, so the per-set ceiling lives here. GameSetQuota raises it to
+        // the smallest shape a surface can publish, which only jeopardy needs.
+        'free_max' => 10,
+        // The same per-set ceiling on every other plan.
+        'paid_max' => 60,
+        'image_max_kb' => UploadPolicy::configuredImageMaxKb(),
+        'image_mimetypes' => UploadPolicy::displayImageMimetypes(),
+        'image_max_width' => 4096,
+        'image_max_height' => 4096,
+    ],
+
+    'builder' => [
+        'image_reuse_enabled' => (bool) env('GAMES_IMAGE_REUSE_ENABLED', false),
+    ],
+
+    'jeopardy' => [
+        'min_categories' => 3,
+        'max_categories' => 5,
+        'min_rows' => 3,
+        'projection_min_rows' => 2,
+        'default_rows' => 5,
+        'max_rows' => 6,
+        'point_step' => 100,
+        'max_teams' => 6,
+    ],
+
+    'grouping' => [
+        'min_groups' => 2,
+        'max_groups' => 8,
+        'min_elements' => 2,
+        'max_elements' => 100,
+    ],
+
+    'tickets' => [
+        'min_tickets' => 1,
+        'max_tickets' => 60,
+        'min_questions_per_ticket' => 1,
+        'max_questions_per_ticket' => 5,
+    ],
+
+    'online_quiz' => [
+        'min_questions' => 5,
+    ],
+
+    'stats' => [
+        'store' => env('CACHE_STORE', 'database'),
+        'ttl_buffer_minutes' => 180,
+        // Lease for the daily analytics fold, not for a single statement: the whole
+        // Redis-to-MySQL pass runs under it, row by row and day by day. A lease shorter
+        // than the pass expires under the holder and lets a second worker into the same
+        // day. DailyAnalyticsService::flushLockSeconds() clamps to this floor.
+        'lock_seconds' => 120,
+    ],
+
+    'hub_cache' => [
+        'store' => env('CACHE_STORE', 'database'),
+        'ttl_seconds' => 1800,
+        'lock_seconds' => 10,
+    ],
+
+    'free_game_rankings' => [
+        // A guest row belongs to a browser, not to an account, so account deletion never reaches
+        // it and nothing else bounds its growth. `free-games:prune-rankings` is that bound.
+        'guest_retention_days' => (int) env('FREE_GAME_GUEST_RANKING_RETENTION_DAYS', 365),
+
+        // The Redis copy is an accelerator over the same rows. Without a TTL its hashes outlive
+        // every row that produced them; the sorted set carries the same window so an expiry
+        // rebuilds the whole board from the database instead of serving a partial one.
+        'cache_ttl_days' => (int) env('FREE_GAME_LEADERBOARD_CACHE_DAYS', 30),
+    ],
+
+    'online_history' => [
+        // The realtime server writes both tables and nothing in the app reads them, so the
+        // sweep ships disabled until the owner decides expose-or-stop-persisting.
+        'prune_enabled' => (bool) env('ONLINE_GAME_HISTORY_PRUNE_ENABLED', false),
+        'retention_days' => $onlineHistoryRetentionDays,
+    ],
+
+    'drafts' => [
+        'server_debounce_ms' => 7000,
+    ],
+
+    // Curated, static backgrounds a teacher can pick for the content-set games
+    // (every game except tug-of-war). This is policy data, not code: adding a
+    // background is one entry here and every game picks it up.
+    //
+    // Referenced only by key. The identifier that arrives from storage or a
+    // query string is validated against this allowlist before use (see
+    // App\Support\GameBackground) and is never interpolated into CSS. An
+    // unknown identifier falls back to `default`.
+    //
+    // Gradients need no image files, cost ~0 bytes over school wifi and carry
+    // no licensing risk; `classroom` is the one bundled photo. Each entry
+    // carries its own scrim opacity for light and dark theme (`wash_light` /
+    // `wash_dark`) so a busy photo gets more wash than a soft gradient — the
+    // wash is what keeps text on translucent game panels at WCAG AA.
+    'backgrounds' => [
+        'default' => 'plain',
+
+        'options' => [
+            'plain' => [
+                'type' => 'plain',
+            ],
+            'classroom' => [
+                'type' => 'image',
+                'image' => 'images/games/29b63230-6348-5dfe-9a39-1e0c3122e1cb.webp',
+                'position' => 'center',
+                'wash_light' => 0.36,
+                'wash_dark' => 0.60,
+            ],
+            'sky' => [
+                'type' => 'gradient',
+                'light' => 'linear-gradient(135deg, #dbe7ff 0%, #eef2ff 50%, #d7e9ff 100%)',
+                'dark' => 'linear-gradient(135deg, #0a1122 0%, #101d38 55%, #0b1526 100%)',
+                'wash_light' => 0.30,
+                'wash_dark' => 0.42,
+            ],
+            'mint' => [
+                'type' => 'gradient',
+                'light' => 'linear-gradient(135deg, #d8f3e3 0%, #eafaf0 50%, #d6f0ea 100%)',
+                'dark' => 'linear-gradient(135deg, #07160f 0%, #0e2419 55%, #0a1c16 100%)',
+                'wash_light' => 0.30,
+                'wash_dark' => 0.42,
+            ],
+            'sunrise' => [
+                'type' => 'gradient',
+                'light' => 'linear-gradient(135deg, #ffe6d6 0%, #fff2e8 50%, #ffe0e6 100%)',
+                'dark' => 'linear-gradient(135deg, #1a0f0c 0%, #2a1712 55%, #1e1113 100%)',
+                'wash_light' => 0.32,
+                'wash_dark' => 0.44,
+            ],
+            'lavender' => [
+                'type' => 'gradient',
+                'light' => 'linear-gradient(135deg, #e9e2ff 0%, #f3eeff 50%, #e6e0ff 100%)',
+                'dark' => 'linear-gradient(135deg, #120e22 0%, #1d1638 55%, #140f26 100%)',
+                'wash_light' => 0.30,
+                'wash_dark' => 0.42,
+            ],
+            'slate' => [
+                'type' => 'gradient',
+                'light' => 'linear-gradient(135deg, #eef1f6 0%, #f7f9fc 50%, #e9edf3 100%)',
+                'dark' => 'linear-gradient(135deg, #0b0f16 0%, #141a24 55%, #0d121b 100%)',
+                'wash_light' => 0.28,
+                'wash_dark' => 0.40,
+            ],
+        ],
+    ],
+];

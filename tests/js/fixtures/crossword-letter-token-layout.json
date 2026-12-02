@@ -1,0 +1,188 @@
+{
+  "legacyStored": {
+    "grid": {
+      "width": 17,
+      "height": 9,
+      "cells": [
+        [null, null, null, "O'", "R", "G", "A", "N", "I", "S", "H", null, "M", null, null, null, null],
+        [null, null, null, null, null, null, null, null, "N", null, null, "T", "A", "H", "L", "I", "L"],
+        [null, null, "K", "O", "M", "P", "Y", "U", "T", "E", "R", null, "S", null, null, null, null],
+        [null, null, null, null, "A'", null, null, null, "E", null, null, null, "H", null, null, null, null],
+        ["M", "O", "D", "E", "L", null, null, "A", "L", "G", "O", "R", "I", "T", "M", null, null],
+        [null, null, null, null, "U", null, null, null, "L", null, null, null, "N", null, null, null, null],
+        [null, null, null, null, "M", null, null, null, "E", null, null, "D", "A", "S", "T", "U", "R"],
+        [null, null, null, null, "O", null, null, null, "K", null, null, null, null, null, null, null, null],
+        [null, null, null, null, "T", null, null, null, "T", "I", "Z", "I", "M", null, null, null, null]
+      ],
+      "words": [
+        { "word": "O'RGANISH", "clue": "Yangi bilimlarni qabul qilish jarayoni", "x": 3, "y": 0, "direction": "across", "number": 1, "length": 8 },
+        { "word": "INTELLEKT", "clue": "Fikrlash qobiliyati", "x": 8, "y": 0, "direction": "down", "number": 2, "length": 9 },
+        { "word": "MASHINA", "clue": "Avtomatik ishlarni bajaruvchi qurilma", "x": 12, "y": 0, "direction": "down", "number": 3, "length": 7 },
+        { "word": "TAHLIL", "clue": "Ma'lumotlarni o'rganish jarayoni", "x": 11, "y": 1, "direction": "across", "number": 4, "length": 6 },
+        { "word": "KOMPYUTER", "clue": "Hisoblash uchun ishlatiladigan qurilma", "x": 2, "y": 2, "direction": "across", "number": 5, "length": 9 },
+        { "word": "MA'LUMOT", "clue": "O'qish uchun zarur bo'lgan faktlar", "x": 4, "y": 2, "direction": "down", "number": 6, "length": 7 },
+        { "word": "MODEL", "clue": "Nazariy tasvir yoki ko'rsatma", "x": 0, "y": 4, "direction": "across", "number": 7, "length": 5 },
+        { "word": "ALGORITM", "clue": "Bir muammoga yechim topish usuli", "x": 7, "y": 4, "direction": "across", "number": 8, "length": 8 },
+        { "word": "DASTUR", "clue": "Kompyuterda bajariladigan buyruqlar to'plami", "x": 11, "y": 6, "direction": "across", "number": 9, "length": 6 },
+        { "word": "TIZIM", "clue": "Bir-biri bilan bog'liq elementlar to'plami", "x": 8, "y": 8, "direction": "across", "number": 10, "length": 5 }
+      ],
+      "unplacedWords": []
+    },
+    "clues": {
+      "across": [
+        {
+          "number": 1,
+          "clue": "Yangi bilimlarni qabul qilish jarayoni",
+          "word": "O'RGANISH"
+        },
+        {
+          "number": 4,
+          "clue": "Ma'lumotlarni o'rganish jarayoni",
+          "word": "TAHLIL"
+        },
+        {
+          "number": 5,
+          "clue": "Hisoblash uchun ishlatiladigan qurilma",
+          "word": "KOMPYUTER"
+        },
+        {
+          "number": 7,
+          "clue": "Nazariy tasvir yoki ko'rsatma",
+          "word": "MODEL"
+        },
+        {
+          "number": 8,
+          "clue": "Bir muammoga yechim topish usuli",
+          "word": "ALGORITM"
+        },
+        {
+          "number": 9,
+          "clue": "Kompyuterda bajariladigan buyruqlar to'plami",
+          "word": "DASTUR"
+        },
+        {
+          "number": 10,
+          "clue": "Bir-biri bilan bog'liq elementlar to'plami",
+          "word": "TIZIM"
+        }
+      ],
+      "down": [
+        {
+          "number": 2,
+          "clue": "Fikrlash qobiliyati",
+          "word": "INTELLEKT"
+        },
+        {
+          "number": 3,
+          "clue": "Avtomatik ishlarni bajaruvchi qurilma",
+          "word": "MASHINA"
+        },
+        {
+          "number": 6,
+          "clue": "O'qish uchun zarur bo'lgan faktlar",
+          "word": "MA'LUMOT"
+        }
+      ]
+    },
+    "metadata": {
+      "topic": "sun'iy intellekt",
+      "wordCount": 10,
+      "placedWordCount": 10,
+      "density": 0.3987,
+      "generatedAt": "2026-10-08T18:59:11+00:00"
+    }
+  },
+  "servedBeforeFix": {
+    "grid": {
+      "width": 17,
+      "height": 9,
+      "cells": [
+        [null, null, null, "O'", "R", "G", "A", "N", "I", "SH", null, null, null, null, null, null, null],
+        [null, null, null, null, null, null, null, null, "N", null, null, "T", "A", "H", "L", "I", "L"],
+        [null, null, "K", "O", "M", "P", "Y", "U", "T", "E", "R", null, "A", null, null, null, null],
+        [null, null, null, null, "A'", null, null, null, "E", null, null, null, "SH", null, null, null, null],
+        ["M", "O", "D", "E", "L", null, null, "A", "L", "G", "O", "R", "I", "T", "M", null, null],
+        [null, null, null, null, "U", null, null, null, "L", null, null, null, "N", null, null, null, null],
+        [null, null, null, null, "M", null, null, null, "E", null, null, "D", "A", "S", "T", "U", "R"],
+        [null, null, null, null, "O", null, null, null, "K", null, null, null, null, null, null, null, null],
+        [null, null, null, null, "T", null, null, null, "T", "I", "Z", "I", "M", null, null, null, null]
+      ],
+      "words": [
+        { "word": "O'RGANISH", "clue": "Yangi bilimlarni qabul qilish jarayoni", "x": 3, "y": 0, "direction": "across", "number": 1, "length": 8 },
+        { "word": "INTELLEKT", "clue": "Fikrlash qobiliyati", "x": 8, "y": 0, "direction": "down", "number": 2, "length": 9 },
+        { "word": "MASHINA", "clue": "Avtomatik ishlarni bajaruvchi qurilma", "x": 12, "y": 1, "direction": "down", "number": 3, "length": 7 },
+        { "word": "TAHLIL", "clue": "Ma'lumotlarni o'rganish jarayoni", "x": 11, "y": 1, "direction": "across", "number": 4, "length": 6 },
+        { "word": "KOMPYUTER", "clue": "Hisoblash uchun ishlatiladigan qurilma", "x": 2, "y": 2, "direction": "across", "number": 5, "length": 9 },
+        { "word": "MA'LUMOT", "clue": "O'qish uchun zarur bo'lgan faktlar", "x": 4, "y": 2, "direction": "down", "number": 6, "length": 7 },
+        { "word": "MODEL", "clue": "Nazariy tasvir yoki ko'rsatma", "x": 0, "y": 4, "direction": "across", "number": 7, "length": 5 },
+        { "word": "ALGORITM", "clue": "Bir muammoga yechim topish usuli", "x": 7, "y": 4, "direction": "across", "number": 8, "length": 8 },
+        { "word": "DASTUR", "clue": "Kompyuterda bajariladigan buyruqlar to'plami", "x": 11, "y": 6, "direction": "across", "number": 9, "length": 6 },
+        { "word": "TIZIM", "clue": "Bir-biri bilan bog'liq elementlar to'plami", "x": 8, "y": 8, "direction": "across", "number": 10, "length": 5 }
+      ],
+      "unplacedWords": []
+    },
+    "clues": {
+      "across": [
+        {
+          "number": 1,
+          "clue": "Yangi bilimlarni qabul qilish jarayoni",
+          "word": "O'RGANISH"
+        },
+        {
+          "number": 4,
+          "clue": "Ma'lumotlarni o'rganish jarayoni",
+          "word": "TAHLIL"
+        },
+        {
+          "number": 5,
+          "clue": "Hisoblash uchun ishlatiladigan qurilma",
+          "word": "KOMPYUTER"
+        },
+        {
+          "number": 7,
+          "clue": "Nazariy tasvir yoki ko'rsatma",
+          "word": "MODEL"
+        },
+        {
+          "number": 8,
+          "clue": "Bir muammoga yechim topish usuli",
+          "word": "ALGORITM"
+        },
+        {
+          "number": 9,
+          "clue": "Kompyuterda bajariladigan buyruqlar to'plami",
+          "word": "DASTUR"
+        },
+        {
+          "number": 10,
+          "clue": "Bir-biri bilan bog'liq elementlar to'plami",
+          "word": "TIZIM"
+        }
+      ],
+      "down": [
+        {
+          "number": 2,
+          "clue": "Fikrlash qobiliyati",
+          "word": "INTELLEKT"
+        },
+        {
+          "number": 3,
+          "clue": "Avtomatik ishlarni bajaruvchi qurilma",
+          "word": "MASHINA"
+        },
+        {
+          "number": 6,
+          "clue": "O'qish uchun zarur bo'lgan faktlar",
+          "word": "MA'LUMOT"
+        }
+      ]
+    },
+    "metadata": {
+      "topic": "sun'iy intellekt",
+      "wordCount": 10,
+      "placedWordCount": 10,
+      "density": 0.3987,
+      "generatedAt": "2026-10-08T18:59:11+00:00"
+    }
+  }
+}

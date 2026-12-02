@@ -1,0 +1,219 @@
+{
+  "source": "de-vocab-travel-places-b1",
+  "cover": "covers/en-vocab-travel-places-b1.webp",
+  "game_key": "tug_of_war",
+  "title": "Deutscher Wortschatz: Reisen und Orte — Schwer (B1)",
+  "description": "Schwerer Wortschatz rund ums Reisen, Verkehrsmittel und Orte auf Niveau B1 für die Klassen 8–11.",
+  "language": "de",
+  "subject_code": "DE_LANG",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B1",
+  "questions": [
+    {
+      "prompt": "Wo steigst du in ein Flugzeug ein?",
+      "options": [
+        "am Bahnhof",
+        "in der Werkstatt",
+        "im Hafen",
+        "am Flughafen"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wo halten Züge, damit die Fahrgäste ein- und aussteigen können?",
+      "options": [
+        "im Hafen",
+        "in der Galerie",
+        "am Bahnhof",
+        "auf der Landebahn"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welches Dokument zeigt bei Reisen ins Ausland deine Staatsangehörigkeit?",
+      "options": [
+        "der Prospekt",
+        "der Reisepass",
+        "die Bordkarte",
+        "die Quittung"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Die Person, die ein Flugzeug fliegt, ist der ___.",
+      "options": [
+        "Schaffner",
+        "Matrose",
+        "Reiseleiter",
+        "Pilot"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Ein Ort, an dem man gegen Bezahlung in einem Zimmer übernachtet, ist ein ___.",
+      "options": [
+        "Hotel",
+        "Kino",
+        "Rathaus",
+        "Museum"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wenn du ein Zimmer im Voraus buchst, ___ du es.",
+      "options": [
+        "kündigst",
+        "reservierst",
+        "vermietest",
+        "stornierst"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie nennt man alle Koffer und Taschen, die man auf eine Reise mitnimmt?",
+      "options": [
+        "das Gepäck",
+        "die Möbel",
+        "die Einkäufe",
+        "der Schmuck"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Eine Urlaubsreise auf einem großen Schiff heißt ___.",
+      "options": [
+        "Kreuzfahrt",
+        "Rundflug",
+        "Radtour",
+        "Wanderung"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Eine lange Tour zu Fuß in den Bergen ist eine ___.",
+      "options": [
+        "Autofahrt",
+        "Wanderung",
+        "Bootsfahrt",
+        "Kreuzfahrt"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Der Euro, der Dollar und der Yen sind ___.",
+      "options": [
+        "Währungen",
+        "Hauptstädte",
+        "Sprachen",
+        "Fahrkarten"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Auf einer ___ siehst du die Straßen und Orte einer Gegend.",
+      "options": [
+        "Eintrittskarte",
+        "Speisekarte",
+        "Landkarte",
+        "Postkarte"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "„Abfahrt“ bedeutet, dass ein Zug ___.",
+      "options": [
+        "wartet",
+        "ausfällt",
+        "ankommt",
+        "losfährt"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "„Ankunft“ bedeutet, dass man an einem Ort ___.",
+      "options": [
+        "abfährt",
+        "einkauft",
+        "ankommt",
+        "wartet"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Eine Person, die zum Vergnügen andere Orte besucht, ist ein ___.",
+      "options": [
+        "Einwohner",
+        "Nachbar",
+        "Bürger",
+        "Tourist"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wo werden Schiffe be- und entladen?",
+      "options": [
+        "im Hafen",
+        "in der Garage",
+        "am Flughafen",
+        "am Bahnhof"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Dein Flug hat „Verspätung“. Das heißt, er startet ___.",
+      "options": [
+        "gar nicht",
+        "früher als geplant",
+        "später als geplant",
+        "voll besetzt"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ein Gebäude, in dem man alte und wertvolle Gegenstände ansehen kann, ist ein ___.",
+      "options": [
+        "Stadion",
+        "Museum",
+        "Parkhaus",
+        "Kaufhaus"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Um ins Flugzeug einzusteigen, zeigst du deine ___.",
+      "options": [
+        "Kundenkarte",
+        "Quittung",
+        "Bordkarte",
+        "Speisekarte"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Du fährst nach Berlin und wieder zurück. Welche Fahrkarte kaufst du?",
+      "options": [
+        "eine Einzelfahrkarte",
+        "eine Rückfahrkarte",
+        "eine Platzreservierung",
+        "eine Bordkarte"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Müdigkeit nach einem langen Flug über viele Zeitzonen nennt man ___.",
+      "options": [
+        "Heuschnupfen",
+        "Seekrankheit",
+        "Heimweh",
+        "Jetlag"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

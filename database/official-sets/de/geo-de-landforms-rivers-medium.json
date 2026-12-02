@@ -1,0 +1,217 @@
+{
+  "source": "geo-de-landforms-rivers-medium",
+  "cover": "covers/geo-en-landforms-rivers-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Geografie: Landschaftsformen und Flüsse — Mittel",
+  "description": "Fragen auf mittlerem Niveau zu Bergen, Tälern, Inseln, Flüssen und Wüsten für die Klassen 5–7.",
+  "language": "de",
+  "subject_code": "geografiya",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Wie nennt man eine sehr hohe Erhebung mit steilen Hängen?",
+      "options": [
+        "Einen Hügel",
+        "Einen Berg",
+        "Ein Tal",
+        "Eine Ebene"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie heißt ein großes, flaches Gebiet fast ohne Höhenunterschiede?",
+      "options": [
+        "Ein Gebirge",
+        "Eine Ebene",
+        "Ein Tal",
+        "Eine Schlucht"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie nennt man Land, das ringsum von Wasser umgeben ist?",
+      "options": [
+        "Eine Insel",
+        "Eine Halbinsel",
+        "Eine Bucht",
+        "Ein Kap"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie nennt man Land, das auf drei Seiten von Wasser umgeben ist?",
+      "options": [
+        "Eine Insel",
+        "Eine Oase",
+        "Eine Halbinsel",
+        "Ein Gebirge"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie heißt das tiefer gelegene Land zwischen Bergen oder Hügeln?",
+      "options": [
+        "Ein Tal",
+        "Ein Gipfel",
+        "Eine Hochebene",
+        "Ein Grat"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie nennt man die Stelle, an der ein Fluss entspringt?",
+      "options": [
+        "Die Quelle",
+        "Die Mündung",
+        "Das Delta",
+        "Das Ufer"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie heißt die Stelle, an der ein Fluss ins Meer oder in einen See fließt?",
+      "options": [
+        "Die Quelle",
+        "Das Flussbett",
+        "Die Mündung",
+        "Die Furt"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welcher ist der längste Fluss Afrikas?",
+      "options": [
+        "Der Kongo",
+        "Der Niger",
+        "Der Sambesi",
+        "Der Nil"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welcher Fluss fließt durch Wien und Budapest bis ins Schwarze Meer?",
+      "options": [
+        "Die Donau",
+        "Der Rhein",
+        "Die Elbe",
+        "Die Oder"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie nennt man eine riesige Salzwasserfläche zwischen Kontinenten?",
+      "options": [
+        "Einen See",
+        "Einen Ozean",
+        "Einen Teich",
+        "Einen Fluss"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Ein Berg, aus dem glühende Lava austreten kann, heißt …",
+      "options": [
+        "Gletscher",
+        "Düne",
+        "Vulkan",
+        "Hochebene"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Eine langsam fließende Masse aus Eis im Gebirge heißt …",
+      "options": [
+        "Eisberg",
+        "Lawine",
+        "Hagel",
+        "Gletscher"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Ein vom Wind aufgehäufter Sandhügel heißt …",
+      "options": [
+        "Deich",
+        "Düne",
+        "Krater",
+        "Oase"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie nennt man eine hoch gelegene, weitgehend flache Landfläche?",
+      "options": [
+        "Ein Tiefland",
+        "Ein Tal",
+        "Eine Senke",
+        "Eine Hochebene"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie heißt ein tiefes, enges Tal mit steilen Wänden, das ein Fluss eingeschnitten hat?",
+      "options": [
+        "Eine Ebene",
+        "Eine Bucht",
+        "Eine Düne",
+        "Eine Schlucht"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welcher ist der höchste Berg der Erde?",
+      "options": [
+        "Der Kilimandscharo",
+        "Die Zugspitze",
+        "Der Mount Everest",
+        "Der Montblanc"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ein Teil des Meeres, der bogenförmig ins Land hineinreicht, heißt …",
+      "options": [
+        "Halbinsel",
+        "Kap",
+        "Bucht",
+        "Insel"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ein fächerförmiges Schwemmland an einer Flussmündung heißt …",
+      "options": [
+        "Quelle",
+        "Klippe",
+        "Gipfel",
+        "Delta"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche ist die größte Wüste Afrikas?",
+      "options": [
+        "Die Kalahari",
+        "Die Sahara",
+        "Die Namib",
+        "Die Gobi"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Ein Fluss, der in einen größeren Fluss mündet, heißt …",
+      "options": [
+        "Nebenfluss",
+        "Hauptfluss",
+        "Kanal",
+        "Stausee"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

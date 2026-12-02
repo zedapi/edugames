@@ -1,0 +1,147 @@
+{
+  "source": "geo-en-climate-biomes-hard",
+  "cover": "covers/geo-en-climate-biomes-hard.webp",
+  "game_key": "jeopardy",
+  "title": "Geography: Climate Zones & Biomes — Hard",
+  "description": "A Jeopardy board in English about climate zones, biomes, weather science, climate change and the water cycle for grades 8–11.",
+  "language": "en",
+  "subject_code": "geografiya",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Climate Zones",
+    "Biomes",
+    "Weather Science",
+    "Climate Change",
+    "Water Cycle"
+  ],
+  "questions": [
+    {
+      "category": "Climate Zones",
+      "points": 100,
+      "prompt": "What is the climate zone near the Equator called?",
+      "answer": "Tropical"
+    },
+    {
+      "category": "Climate Zones",
+      "points": 200,
+      "prompt": "Which zone has cold winters and warm summers?",
+      "answer": "Temperate"
+    },
+    {
+      "category": "Climate Zones",
+      "points": 300,
+      "prompt": "Which zones are near the North and South Poles?",
+      "answer": "The polar zones"
+    },
+    {
+      "category": "Climate Zones",
+      "points": 400,
+      "prompt": "Which imaginary line circles Earth at 0° latitude?",
+      "answer": "The Equator"
+    },
+    {
+      "category": "Biomes",
+      "points": 100,
+      "prompt": "Which biome has very little rain and lots of sand or rock?",
+      "answer": "Desert"
+    },
+    {
+      "category": "Biomes",
+      "points": 200,
+      "prompt": "Which wet biome near the Equator has the most species?",
+      "answer": "Tropical rainforest"
+    },
+    {
+      "category": "Biomes",
+      "points": 300,
+      "prompt": "Which cold, treeless biome has frozen ground called permafrost?",
+      "answer": "Tundra"
+    },
+    {
+      "category": "Biomes",
+      "points": 400,
+      "prompt": "Which African grassland biome has scattered trees?",
+      "answer": "Savanna"
+    },
+    {
+      "category": "Weather Science",
+      "points": 100,
+      "prompt": "Which instrument measures air pressure?",
+      "answer": "A barometer"
+    },
+    {
+      "category": "Weather Science",
+      "points": 200,
+      "prompt": "What is the layer of air around Earth called?",
+      "answer": "The atmosphere"
+    },
+    {
+      "category": "Weather Science",
+      "points": 300,
+      "prompt": "What is the long-term pattern of weather in a place called?",
+      "answer": "Climate"
+    },
+    {
+      "category": "Weather Science",
+      "points": 400,
+      "prompt": "Which instrument measures wind speed?",
+      "answer": "An anemometer"
+    },
+    {
+      "category": "Climate Change",
+      "points": 100,
+      "prompt": "Which gas from burning fuel is a main greenhouse gas?",
+      "answer": "Carbon dioxide"
+    },
+    {
+      "category": "Climate Change",
+      "points": 200,
+      "prompt": "Which effect keeps Earth warm by trapping heat?",
+      "answer": "The greenhouse effect"
+    },
+    {
+      "category": "Climate Change",
+      "points": 300,
+      "prompt": "What is the rise in Earth's average temperature called?",
+      "answer": "Global warming"
+    },
+    {
+      "category": "Climate Change",
+      "points": 400,
+      "prompt": "Name a renewable energy source that cuts emissions.",
+      "answer": "Solar or wind power"
+    },
+    {
+      "category": "Water Cycle",
+      "points": 100,
+      "prompt": "What is water falling from clouds called?",
+      "answer": "Precipitation"
+    },
+    {
+      "category": "Water Cycle",
+      "points": 200,
+      "prompt": "Which process turns liquid water into vapor?",
+      "answer": "Evaporation"
+    },
+    {
+      "category": "Water Cycle",
+      "points": 300,
+      "prompt": "Which process forms clouds from water vapor?",
+      "answer": "Condensation"
+    },
+    {
+      "category": "Water Cycle",
+      "points": 400,
+      "prompt": "What is water released from plant leaves called?",
+      "answer": "Transpiration"
+    }
+  ]
+}

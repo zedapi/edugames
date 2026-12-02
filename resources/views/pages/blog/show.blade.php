@@ -1,0 +1,118 @@
+@extends('layouts.app')
+
+@section('content')
+    @php
+        $formatBlogDate = static function ($date, bool $withTime = false): string {
+            if (! $date) {
+                return '-';
+            }
+
+            $formatted = $date->format('j').'-'.__('blog.months.'.((int) $date->format('n'))).', '.$date->format('Y');
+
+            return $withTime ? $formatted.' '.$date->format('H:i') : $formatted;
+        };
+    @endphp
+
+    <div class="space-y-6">
+        <article class="overflow-hidden rounded-[10px] border border-gray-200 bg-white shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03]">
+            @if ($post->cover_url)
+                <div class="border-b border-gray-100 bg-gray-50 px-3 py-3 dark:border-gray-800 dark:bg-gray-900/40 sm:px-6 sm:py-4">
+                    <img src="{{ $post->cover_url }}" alt="{{ $post->title }}" class="mx-auto max-h-56 w-auto max-w-full rounded-[10px] object-contain sm:max-h-72 lg:max-h-80" />
+                </div>
+            @endif
+
+            <div class="px-5 py-6 sm:px-7 sm:py-7 lg:px-10">
+                <div class="flex items-start gap-4">
+                    <span class="dashboard-page-icon mt-0.5">
+                        <x-menu.icon name="article" class="h-6 w-6" aria-hidden="true" />
+                    </span>
+                    <div class="min-w-0">
+                        <h1 class="hyphens-auto break-words text-2xl font-semibold leading-tight text-gray-900 sm:text-3xl dark:text-white/90">
+                            {{ $post->title }}
+                        </h1>
+                        @if ($post->excerpt)
+                            <p class="mt-3 text-base leading-7 text-gray-500 dark:text-gray-400">
+                                {{ $post->excerpt }}
+                            </p>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-500 dark:text-gray-400">
+                    @if ($post->author?->name)
+                        <span class="inline-flex items-center gap-1.5">
+                            <x-menu.icon name="user-profile" class="h-4 w-4 text-gray-400" aria-hidden="true" />
+                            {{ __('blog.written_by') }} {{ $post->author->name }}
+                        </span>
+                    @endif
+                    <time datetime="{{ $post->published_at?->toIso8601String() }}" class="inline-flex items-center gap-1.5">
+                        <x-menu.icon name="calendar" class="h-4 w-4 text-gray-400" aria-hidden="true" />
+                        {{ $formatBlogDate($post->published_at, true) }}
+                    </time>
+                    <span class="inline-flex items-center gap-1.5">
+                        <x-menu.icon name="eye" class="h-4 w-4 text-gray-400" aria-hidden="true" />
+                        {{ number_format($post->views_count) }} {{ __('blog.views') }}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <x-menu.icon name="clock" class="h-4 w-4 text-gray-400" aria-hidden="true" />
+                        {{ $post->reading_time_minutes === 1 ? __('blog.minute_read') : __('blog.minutes_read', ['count' => $post->reading_time_minutes]) }}
+                    </span>
+                </div>
+
+                <div class="blog-content mt-7 text-gray-700 dark:text-gray-300">
+                    {!! $post->content !!}
+                </div>
+            </div>
+        </article>
+
+        @if ($relatedPosts->isNotEmpty())
+            <section class="rounded-[10px] border border-gray-200 bg-white p-5 shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03] sm:p-6">
+                <div class="flex items-center justify-between gap-3">
+                    <h2 class="text-lg font-semibold text-gray-900 dark:text-white/90">{{ __('blog.related_posts') }}</h2>
+                    <a href="{{ route('blog.index', ['locale' => app()->getLocale()]) }}" class="text-sm font-medium text-brand-500 hover:text-brand-600">
+                        {{ __('blog.browse_blog') }}
+                    </a>
+                </div>
+
+                <div class="blog-related-list mt-4 grid gap-3 md:grid-cols-3">
+                    @foreach ($relatedPosts as $related)
+                        <a href="{{ $related->publicUrl() }}" class="blog-related-item group flex min-w-0 gap-3 rounded-[10px] border border-gray-200 p-4 transition hover:border-brand-200 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-800 dark:hover:border-brand-500/30 dark:hover:bg-white/[0.04]">
+                            <span class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-50 text-brand-600 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/20">
+                                <x-menu.icon name="article" class="h-5 w-5" aria-hidden="true" />
+                            </span>
+                            <span class="min-w-0">
+                                <span class="line-clamp-2 text-sm font-semibold leading-6 text-gray-900 transition group-hover:text-brand-600 dark:text-white/90 dark:group-hover:text-brand-300">{{ $related->title }}</span>
+                                <span class="mt-1 line-clamp-2 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $related->excerpt }}</span>
+                                <span class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <x-menu.icon name="clock" class="h-3.5 w-3.5 text-gray-400" aria-hidden="true" />
+                                        {{ $related->reading_time_minutes === 1 ? __('blog.minute_read') : __('blog.minutes_read', ['count' => $related->reading_time_minutes]) }}
+                                    </span>
+                                </span>
+                            </span>
+                        </a>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+    </div>
+@endsection
+
+@push('scripts')
+    <script type="application/ld+json">
+        {!! json_encode([
+            '@context' => 'https://schema.org',
+            '@type' => 'Article',
+            'headline' => $post->title,
+            'description' => $post->meta_description ?: $post->excerpt,
+            'datePublished' => $post->published_at?->toAtomString(),
+            'dateModified' => $post->updated_at?->toAtomString(),
+            'author' => $post->author?->name ? [
+                '@type' => 'Person',
+                'name' => $post->author->name,
+            ] : null,
+            'image' => $post->cover_url ? [$post->cover_url] : null,
+            'mainEntityOfPage' => url()->current(),
+        ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_PRETTY_PRINT) !!}
+    </script>
+@endpush

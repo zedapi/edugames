@@ -1,0 +1,217 @@
+{
+  "source": "science-es-human-body-medium",
+  "cover": "covers/science-en-human-body-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Ciencias: El cuerpo humano — Medio",
+  "description": "Preguntas de nivel medio sobre los órganos, los huesos, la sangre y los sentidos para alumnos de 5.º a 7.º curso.",
+  "language": "es",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "¿Qué órgano bombea la sangre por todo el cuerpo?",
+      "options": [
+        "El estómago",
+        "El corazón",
+        "Los pulmones",
+        "El hígado"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Con qué órganos respiramos?",
+      "options": [
+        "Los pulmones",
+        "Los riñones",
+        "Los intestinos",
+        "Los huesos"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué huesos protegen el cerebro?",
+      "options": [
+        "Los del cráneo",
+        "Los de la pelvis",
+        "Las vértebras",
+        "Las costillas"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuántos huesos tiene aproximadamente una persona adulta?",
+      "options": [
+        "106",
+        "206",
+        "300",
+        "150"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué gas del aire necesita el cuerpo para vivir?",
+      "options": [
+        "El oxígeno",
+        "El dióxido de carbono",
+        "El nitrógeno",
+        "El helio"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué órgano controla los pensamientos y los movimientos?",
+      "options": [
+        "El corazón",
+        "La piel",
+        "El cerebro",
+        "El estómago"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué vasos sanguíneos llevan la sangre desde el corazón al resto del cuerpo?",
+      "options": [
+        "Las arterias",
+        "Las venas",
+        "Los nervios",
+        "Los tendones"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Dónde se absorbe la mayor parte de los nutrientes de los alimentos?",
+      "options": [
+        "En el esófago",
+        "En el intestino delgado",
+        "En la boca",
+        "En el estómago"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuál es el órgano más grande del cuerpo humano?",
+      "options": [
+        "El hígado",
+        "El cerebro",
+        "El corazón",
+        "La piel"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué transportan los glóbulos rojos por el cuerpo?",
+      "options": [
+        "Sonido",
+        "Luz",
+        "Oxígeno",
+        "Saliva"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Con qué órgano de los sentidos percibimos los olores?",
+      "options": [
+        "Los oídos",
+        "La nariz",
+        "Los ojos",
+        "La piel"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué une los músculos con los huesos?",
+      "options": [
+        "Los nervios",
+        "Las venas",
+        "Las uñas",
+        "Los tendones"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué órganos filtran la sangre y producen la orina?",
+      "options": [
+        "Los riñones",
+        "Los pulmones",
+        "Los huesos",
+        "El corazón"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué sistema del cuerpo nos defiende de los microbios?",
+      "options": [
+        "El aparato digestivo",
+        "El sistema muscular",
+        "El esqueleto",
+        "El sistema inmunitario"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué vitamina puede fabricar la piel con la luz del sol?",
+      "options": [
+        "La vitamina C",
+        "La vitamina A",
+        "La vitamina D",
+        "La vitamina K"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuál es la temperatura normal del cuerpo humano?",
+      "options": [
+        "Unos 30 °C",
+        "Unos 40 °C",
+        "Unos 33 °C",
+        "Unos 37 °C"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué dientes usamos para triturar los alimentos?",
+      "options": [
+        "Los colmillos",
+        "Las muelas",
+        "Los incisivos",
+        "Las encías"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Dónde empieza la digestión?",
+      "options": [
+        "En el estómago",
+        "En el hígado",
+        "En la boca",
+        "En el corazón"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cómo se llama el número de latidos del corazón por minuto?",
+      "options": [
+        "El grupo sanguíneo",
+        "El reflejo",
+        "La respiración",
+        "El pulso"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué hueso es el más largo del cuerpo humano?",
+      "options": [
+        "El húmero",
+        "La clavícula",
+        "El fémur",
+        "El radio"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

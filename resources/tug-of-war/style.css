@@ -1,0 +1,3158 @@
+@import '../../public/fonts/app-onest/fonts.css';
+@import '../css/components/game-view-controls.css';
+@import '../css/components/game-play-topbar.css';
+
+:root {
+  --telegram-blue: #0088cc;
+  --telegram-blue-dark: #006ba3;
+  --telegram-blue-light: #40a7e3;
+  --telegram-bg: #17212b;
+  --telegram-secondary: #242f3d;
+
+  --blue-team: #2196f3;
+  --red-team: #e53935;
+
+  --success: #2ecc71;
+  --danger: #e74c3c;
+  --warning: #f39c12;
+
+  --bg-primary: #f5f5f5;
+  --bg-secondary: #ffffff;
+  --bg-page: #f0f3f7;
+
+  --surface-muted: rgba(15, 23, 42, 0.06);
+  --surface-border: rgba(15, 23, 42, 0.1);
+  --surface-inset: #f8fafc;
+
+  --text-primary: #212121;
+  --text-secondary: #757575;
+
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.1);
+  --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.12);
+
+  /* One radius scale for the whole board: inner controls 12, cards 16, panels 20. */
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+
+  --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  /* For anything whose type size or spacing is recomputed from a class or a custom
+     property: `all` animates the recompute itself, so the text visibly resizes. */
+  --transition-cues:
+    background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+  --board-max-width: 1380px;
+  --board-max-height: 660px;
+  --board-gap: clamp(10px, 0.9vw, 16px);
+  --board-side-column: clamp(260px, 24vw, 340px);
+  --panel-radius: var(--radius-lg);
+
+
+  --title-size: clamp(18px, 2.2vw, 30px);
+  --panel-title-size: clamp(14px, 1.4vw, 16px);
+  --problem-size: clamp(26px, 3.8vh, 42px);
+  --question-size: clamp(13px, 1.95vh, 18px);
+  --option-size: clamp(11px, 1.45vh, 13px);
+  --input-size: clamp(16px, 2.4vh, 26px);
+  --key-size: clamp(18px, 2.6vh, 24px);
+  --arena-media-padding: clamp(8px, 1.2vw, 14px);
+  --arena-pull-travel: clamp(16px, 10%, 96px);
+  --arena-video-shift: 0px;
+  --arena-win-video-shift: -6px;
+}
+
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+
+#backgroundMusic {
+  display: none;
+}
+
+body {
+  font-family: Onest, 'Segoe UI', sans-serif;
+  background: var(--bg-page);
+  color: var(--text-primary);
+
+  height: 100svh;
+  overflow: hidden;
+
+  display: block;
+
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+.topbar-team {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1vw, 14px);
+  min-width: 0;
+}
+
+.topbar-team--left {
+  color: var(--blue-team);
+}
+
+.topbar-team--right {
+  justify-content: flex-end;
+  color: var(--red-team);
+}
+
+.game-play-topbar__start,
+.game-play-topbar__end {
+  justify-self: stretch;
+}
+
+.game-play-topbar .topbar-team {
+  flex: 1 1 auto;
+}
+
+.topbar-team__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--panel-title-size);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.topbar-team--right .topbar-team__name {
+  text-align: end;
+}
+
+body [hidden] {
+  display: none !important;
+}
+
+/* The bar must stay above the setup modal (z-index 100120) so the language and
+   view settings stay reachable while the teacher prepares the round. */
+.view-controls {
+  --gvc-z: 100140;
+  /* The picker sits in the settings panel, which wraps onto its own row below
+     640px, so the sheet has to clear two control rows rather than one. */
+  --game-bg-sheet-offset: calc(var(--gvc-offset-bottom) + (var(--gvc-size) * 2) + var(--gvc-gap) + 8px);
+}
+
+.view-controls.is-audio-compact .view-group--audio {
+  gap: 0;
+}
+
+.view-controls.is-audio-compact.audio-open #audioToggleBtn {
+  background: #dbeafe;
+}
+
+.view-controls.is-audio-compact .view-group--audio .audio-inline-item {
+  width: 0;
+  min-width: 0;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  margin-left: 0;
+  padding-left: 0;
+  padding-right: 0;
+  transform: translateX(-6px);
+  pointer-events: none;
+  box-shadow: none;
+  border-width: 0;
+  transition:
+    width 0.22s ease,
+    min-width 0.22s ease,
+    max-width 0.22s ease,
+    opacity 0.18s ease,
+    transform 0.22s ease,
+    margin 0.22s ease;
+}
+
+.view-controls.is-audio-compact.audio-open
+  .view-group--audio
+  #volumeDownBtn.audio-inline-item,
+.view-controls.is-audio-compact.audio-open
+  .view-group--audio
+  #volumeUpBtn.audio-inline-item {
+  width: 34px;
+  min-width: 34px;
+  max-width: 34px;
+  opacity: 1;
+  margin-left: 6px;
+  padding-left: 0;
+  padding-right: 0;
+  transform: translateX(0);
+  pointer-events: auto;
+  border-width: 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.view-controls.is-audio-compact.audio-open
+  .view-group--audio
+  #volumeLabel.audio-inline-item {
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  opacity: 1;
+  margin-left: 6px;
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+
+
+
+
+.lang-menu .lang-btn.active {
+  border-color: var(--telegram-blue);
+  background: rgba(0, 136, 204, 0.12);
+  color: var(--telegram-blue-dark);
+}
+
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100120;
+}
+
+body.tug-modal-open {
+  overflow: hidden;
+}
+
+.modal-content {
+  --modal-scale: 1;
+  background: var(--bg-secondary);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  width: min(860px, 92vw);
+  height: auto;
+  max-height: min(92dvh, 640px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  transform: scale(var(--modal-scale));
+  transform-origin: center;
+  animation: slideUp 0.35s ease;
+}
+
+.start-modal {
+  padding: 36px clamp(24px, 3vw, 32px) 36px;
+}
+
+.start-modal h2 {
+  text-align: center;
+  font-size: clamp(28px, 3vw, 32px);
+  font-weight: 700;
+  text-transform: none;
+  color: var(--telegram-blue);
+  line-height: 1.15;
+  letter-spacing: 0;
+  margin-bottom: 28px;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(var(--modal-scale));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(var(--modal-scale));
+  }
+}
+
+
+.setup-stepper {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(8px, 1.2vw, 14px);
+  margin: 0 0 32px;
+}
+
+.stepper-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 76px;
+  opacity: 1;
+  transition: var(--transition);
+}
+
+.stepper-item.active {
+  opacity: 1;
+}
+
+.stepper-item.done {
+  opacity: 0.95;
+}
+
+.stepper-dot {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 2px solid #e2e8f0;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.stepper-number,
+.stepper-check {
+  grid-area: 1 / 1;
+}
+
+.stepper-check {
+  display: none;
+  place-items: center;
+}
+
+.stepper-check svg {
+  width: 16px;
+  height: 16px;
+}
+
+.stepper-item.active .stepper-dot {
+  background: var(--telegram-blue);
+  border-color: var(--telegram-blue);
+  color: #fff;
+}
+
+.stepper-item.done .stepper-dot {
+  background: rgba(0, 136, 204, 0.15);
+  border-color: rgba(0, 136, 204, 0.5);
+  color: var(--telegram-blue-dark);
+}
+
+.stepper-item.done .stepper-number {
+  display: none;
+}
+
+.stepper-item.done .stepper-check {
+  display: grid;
+}
+
+.stepper-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.stepper-item.active .stepper-label {
+  color: var(--text-primary);
+}
+
+.stepper-item.done .stepper-label {
+  color: #475569;
+}
+
+.stepper-line {
+  width: clamp(54px, 7vw, 92px);
+  height: 2px;
+  margin-top: 17px;
+  background: #e2e8f0;
+  border-radius: 999px;
+}
+
+.stepper-line.done {
+  background: rgba(0, 136, 204, 0.45);
+}
+
+
+.setup-steps {
+  position: relative;
+  min-height: 0;
+  display: block;
+}
+
+.setup-step {
+  width: 100%;
+  opacity: 0;
+  transform: translateX(16px);
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  display: none;
+  position: static;
+}
+
+.setup-step.active {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+  display: block;
+  position: static;
+}
+
+.setup-step h3 {
+  text-align: center;
+  font-size: clamp(20px, 2vw, 22px);
+  color: var(--text-primary);
+  line-height: 1.2;
+  margin-bottom: 10px;
+}
+
+.setup-hint {
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.45;
+  margin-bottom: 18px;
+}
+
+.setup-status-hint {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(2, 132, 199, 0.08);
+  border: 1px solid rgba(2, 132, 199, 0.16);
+  color: #0f4c81;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.setup-status-hint[data-tone="warning"] {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.2);
+  color: #92400e;
+}
+
+.setup-status-hint[data-tone="danger"] {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.18);
+  color: #b91c1c;
+}
+
+
+.operation-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.operation-btn {
+  position: relative;
+  min-height: 68px;
+  padding: 12px 52px 12px 16px;
+  border-radius: 16px;
+  border: 2px solid rgba(226, 232, 240, 0.9);
+  background: #fff;
+  cursor: pointer;
+  transition: var(--transition);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  box-shadow: none;
+}
+
+.op-symbol {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  line-height: 1;
+  color: #0f172a;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.operation-btn[data-op="*"] .op-symbol,
+.operation-btn[data-op="/"] .op-symbol {
+  font-size: 28px;
+}
+
+.operation-btn[data-op="compare"] .op-symbol {
+  font-size: 22px;
+}
+
+.op-text {
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.25;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.operation-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.operation-btn.active {
+  border-color: var(--telegram-blue);
+  background: rgba(0, 136, 204, 0.1);
+}
+
+.operation-btn.shake {
+  animation: shakeInput 0.35s;
+}
+
+.operation-btn.active .op-symbol {
+  background: rgba(0, 136, 204, 0.12);
+  color: var(--telegram-blue-dark);
+}
+
+.operation-btn--compare {
+  grid-column: span 2;
+}
+
+
+.difficulty-selector {
+  margin-top: 6px;
+}
+
+.difficulty-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+.difficulty-btn {
+  position: relative;
+  min-height: 76px;
+  padding: 16px 44px 16px 18px;
+  border: 2px solid rgba(226, 232, 240, 0.95);
+  background: #fff;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #334155;
+  box-shadow: none;
+}
+
+.difficulty-btn svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.difficulty-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(96, 165, 250, 0.55);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+}
+
+.difficulty-btn.active {
+  border-color: var(--telegram-blue);
+  background: #eff6ff;
+  color: #0f172a;
+  box-shadow: none;
+}
+
+.difficulty-btn.active > svg {
+  color: var(--telegram-blue);
+}
+
+.setup-card-check {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--telegram-blue);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: scale(0.86);
+  transition: var(--transition);
+  pointer-events: none;
+}
+
+.setup-card-check svg {
+  width: 14px;
+  height: 14px;
+}
+
+.difficulty-btn.active .setup-card-check,
+.operation-btn.active .setup-card-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.difficulty-buttons--digits .difficulty-btn {
+  flex-direction: column;
+  gap: 6px;
+  min-height: 96px;
+  text-align: center;
+}
+
+.digit-range {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(24px, 3vw, 30px);
+  font-weight: 800;
+  line-height: 1;
+  color: #0f172a;
+}
+
+.digit-btn.active .digit-range {
+  color: var(--telegram-blue-dark);
+}
+
+.digit-label {
+  font-size: 15px;
+  line-height: 1.25;
+  color: #475569;
+}
+
+.digit-btn.active .digit-label {
+  color: #334155;
+}
+
+.difficulty-btn--infinite {
+  grid-column: span 2;
+}
+
+
+.team-setup {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  justify-content: center;
+}
+
+.team-box {
+  flex: 1;
+  min-width: 0;
+  background: #fff;
+  padding: 18px;
+  border-radius: 18px;
+  text-align: center;
+  transition: var(--transition);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+.team-left {
+  border: 2px solid var(--blue-team);
+}
+
+.team-right {
+  border: 2px solid var(--red-team);
+}
+
+.team-box__top {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.team-icon {
+  display: grid;
+  place-items: center;
+}
+
+.team-icon svg {
+  width: 32px;
+  height: 32px;
+}
+
+.team-left .team-icon {
+  color: var(--blue-team);
+}
+
+.team-right .team-icon {
+  color: var(--red-team);
+}
+
+.team-color-dot {
+  position: absolute;
+  right: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+}
+
+.team-left .team-color-dot {
+  background: var(--blue-team);
+}
+
+.team-right .team-color-dot {
+  background: var(--red-team);
+}
+
+.team-box h3 {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: none;
+  margin-bottom: 12px;
+}
+
+.team-box input {
+  width: 100%;
+  padding: 13px 14px;
+  font-size: 16px;
+  border-radius: 14px;
+  border: 1px solid #d5dee8;
+  text-align: center;
+  font-family: inherit;
+  transition: var(--transition);
+  background: #fff;
+  font-weight: 700;
+}
+
+.team-box input:focus {
+  outline: none;
+  border-color: var(--telegram-blue);
+  box-shadow: 0 0 0 3px rgba(0, 136, 204, 0.1);
+}
+
+.vs-divider {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--telegram-blue);
+  padding: 0;
+  background: rgba(0, 136, 204, 0.08);
+  border: 1px solid rgba(0, 136, 204, 0.16);
+  border-radius: 999px;
+  min-width: 48px;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none;
+}
+
+
+.setup-nav {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  margin-top: clamp(48px, 6svh, 56px);
+}
+
+.primary-btn,
+.secondary-btn {
+  min-height: 46px;
+  padding: 11px 16px;
+  font-size: 16px;
+  font-weight: 800;
+  font-family: inherit;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: var(--transition);
+  border: none;
+  box-shadow: var(--shadow-md);
+}
+
+.primary-btn {
+  color: #fff;
+  background: linear-gradient(
+    135deg,
+    var(--telegram-blue),
+    var(--telegram-blue-dark)
+  );
+}
+
+.secondary-btn {
+  color: var(--text-primary);
+  background: #fff;
+  border: 2px solid rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-sm);
+}
+
+.setup-nav .primary-btn,
+.setup-nav .secondary-btn {
+  min-height: 56px;
+  border-radius: 16px;
+}
+
+.setup-nav .secondary-btn {
+  width: 152px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.setup-nav .nav-btn {
+  width: 196px;
+  min-width: 196px;
+}
+
+.setup-nav .primary-btn {
+  box-shadow: 0 10px 22px rgba(0, 107, 163, 0.18);
+}
+
+.setup-nav #startGameBtn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.primary-btn:hover,
+.secondary-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.primary-btn:active,
+.secondary-btn:active {
+  transform: translateY(0);
+  box-shadow: var(--shadow-sm);
+}
+
+.secondary-btn:disabled,
+.primary-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: var(--shadow-sm);
+}
+
+.nav-btn {
+  min-width: 180px;
+}
+
+
+.countdown-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.82);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 998;
+  font-size: clamp(56px, 10vw, 90px);
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 0 22px rgba(0, 136, 204, 0.9);
+}
+
+.countdown-overlay.go {
+  color: var(--success);
+  text-transform: uppercase;
+}
+
+
+.game-shell {
+  width: 100%;
+  height: calc(100% - var(--game-play-topbar-block));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    clamp(12px, 2vh, 20px)
+    clamp(10px, 1.8vw, 18px)
+    var(--gvc-reserve, calc(56px + max(12px, env(safe-area-inset-bottom))));
+  overflow: hidden;
+}
+
+
+.game-stage {
+  --game-scale: 1;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(var(--game-scale));
+  transform-origin: center;
+  transition: transform 0.25s ease;
+  will-change: transform;
+}
+
+.game-board {
+  width: var(--board-max-width);
+  max-width: 100%;
+  height: var(--board-max-height);
+  max-height: 100%;
+
+  display: grid;
+  gap: var(--board-gap);
+  align-items: stretch;
+
+
+  grid-template-columns:
+    var(--board-side-column)
+    minmax(420px, 1fr)
+    var(--board-side-column);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'left arena right';
+}
+
+.panel-left {
+  grid-area: left;
+}
+
+.panel-right {
+  grid-area: right;
+}
+
+.arena-container {
+  grid-area: arena;
+}
+
+
+.calculator-panel,
+.arena-container {
+  min-height: 0;
+  overflow: hidden;
+}
+
+
+.calculator-panel {
+  position: relative;
+  isolation: isolate;
+  background: var(--bg-secondary);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--shadow-md);
+  border: 2px solid transparent;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  /* Size container: the math panel sizes its question, answer and keypad from
+     the panel's own height (cqh) instead of viewport height, so one rule holds
+     at every board shape and no per-breakpoint retuning is needed. */
+  container-type: size;
+}
+
+.calculator-panel.finished {
+  opacity: 0.75;
+}
+
+/* Team identity now lives on the panel edge instead of a coloured header strip,
+   which keeps the answer column free of a second stacked surface. */
+.panel-left {
+  border-color: rgba(33, 150, 243, 0.55);
+}
+
+.panel-right {
+  border-color: rgba(229, 57, 53, 0.5);
+}
+
+.problem-display,
+.quiz-keypad,
+.math-answer-display,
+.math-keypad,
+.compare-keypad {
+  position: relative;
+  z-index: 1;
+}
+
+.score-badge {
+  position: relative;
+  display: inline-block;
+  padding: 2px 4px;
+  font-size: clamp(24px, 4.4vh, 40px);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  min-width: 1.4em;
+  text-align: center;
+  flex: 0 0 auto;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.score-badge.is-bumped {
+  animation: scorePop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* The +1 flies out of the score itself, so the teacher sees which side just
+   scored without reading both numbers. A pseudo-element keeps it out of the
+   score's text content, which the live region announces on every change. */
+.score-badge.is-bumped::after {
+  content: '+1';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  font-size: 0.5em;
+  font-weight: 900;
+  line-height: 1;
+  pointer-events: none;
+  animation: scoreGainRise 0.8s ease-out forwards;
+}
+
+@keyframes scorePop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes scoreGainRise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10%) scale(0.8);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -120%) scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .score-badge.is-bumped,
+  .score-badge.is-bumped::after {
+    animation: none;
+  }
+
+  .score-badge.is-bumped::after {
+    content: none;
+  }
+}
+
+/* The result of a finished round is announced next to the winning team's score,
+   so the question panels stay empty instead of repeating the copy. */
+.score-result {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 12ch;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--surface-border);
+  color: currentColor;
+  font-size: clamp(11px, 1.5vh, 13px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.score-result svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.score-result[hidden] {
+  display: none;
+}
+
+.problem-display {
+  padding: clamp(12px, 2vh, 18px) clamp(12px, 1.4vw, 18px) clamp(10px, 1.6vh, 14px);
+  text-align: center;
+  font-size: var(--question-size);
+  font-weight: 600;
+  /* Sized from the panel itself (cqh), not the viewport: the question card
+     always takes the same share of the column, so the options below it never
+     have to scroll, and both panels stay identically sized. */
+  height: clamp(92px, 32cqh, 300px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  line-height: 1.28;
+  white-space: normal;
+  position: relative;
+  isolation: isolate;
+  margin: clamp(8px, 1.2vh, 12px) clamp(8px, 0.9vw, 12px) 0;
+  border-radius: var(--radius-md);
+}
+
+/* Text-only questions own the whole card, so the label is centred on both axes
+   and JS grows the type until the wrapped block fills the box. */
+.problem-display > span {
+  display: block;
+  white-space: normal;
+  width: 100%;
+  flex: 0 1 auto;
+  overflow-wrap: normal;
+}
+
+.problem-display[data-has-image="true"] {
+  justify-content: flex-start;
+}
+
+.problem-display[data-has-image="true"] > span {
+  flex: 0 0 auto;
+}
+
+.problem-image {
+  display: block;
+  width: min(100%, 300px);
+  max-width: 100%;
+  max-height: max(72px, calc(100% - 38px));
+  height: auto;
+  margin: 0 auto;
+  min-height: 0;
+  flex: 1 1 auto;
+  border-radius: var(--radius-md);
+  object-fit: contain;
+}
+.problem-image-unavailable {
+  /* The panel's own team colour is a 2.7:1 accent on its tint, so the note takes a readable
+     foreground of its own rather than inheriting it. */
+  color: #102a43;
+  font-size: 0.9375rem;
+  font-style: italic;
+  margin: 0 auto;
+  max-width: min(100%, 300px);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+html.dark .problem-image-unavailable {
+  color: #e8eef5;
+}
+
+
+.problem-display .quiz-rich-text {
+  display: block;
+  line-height: 1.2;
+}
+
+.problem-display .quiz-formula-inline {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.problem-display .quiz-formula-block {
+  display: block;
+  margin: 3px 0;
+}
+
+/* The finished round is announced in the panel body, so the question row above
+   it collapses out of the way instead of carrying a second copy of the result. */
+.problem-display.is-game-over {
+  display: none;
+}
+
+.panel-result {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1.4cqh, 14px);
+  padding: clamp(12px, 3cqh, 28px) clamp(12px, 1.4vw, 20px);
+  text-align: center;
+}
+
+.panel-result[hidden] {
+  display: none;
+}
+
+.panel-result svg {
+  width: clamp(28px, 7cqh, 56px);
+  height: clamp(28px, 7cqh, 56px);
+  color: var(--warning, #f59e0b);
+}
+
+.panel-result__team {
+  font-size: clamp(22px, 7cqh, 46px);
+  font-weight: 900;
+  line-height: 1.08;
+  word-break: break-word;
+}
+
+.panel-result__team:empty {
+  display: none;
+}
+
+.panel-result__status {
+  font-size: clamp(14px, 3.6cqh, 24px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+
+/* The result copy carries the WINNER's colour on both panels: both print the
+   winner's name, so the blue panel reading blue said "Qizil jamoa" in blue.
+   A draw names no team and keeps each panel's own colour. */
+.panel-result[data-winner="left"] .panel-result__team,
+.panel-result[data-winner="left"] .panel-result__status,
+.panel-left .panel-result[data-winner="draw"] .panel-result__status {
+  color: var(--blue-team);
+}
+
+.panel-result[data-winner="right"] .panel-result__team,
+.panel-result[data-winner="right"] .panel-result__status,
+.panel-right .panel-result[data-winner="draw"] .panel-result__status {
+  color: var(--red-team);
+}
+
+.problem-display.correct {
+  background: #2e7d32 !important;
+  color: #fff !important;
+}
+
+.problem-display.wrong {
+  background: #b71c1c !important;
+  color: #fff !important;
+}
+
+.panel-left .problem-display {
+  background: #e3f2fd;
+  color: var(--blue-team);
+  box-shadow: inset 0 0 0 1px rgba(33, 150, 243, 0.35);
+}
+
+.panel-right .problem-display {
+  background: #ffebee;
+  color: var(--red-team);
+  box-shadow: inset 0 0 0 1px rgba(229, 57, 53, 0.3);
+}
+
+body[data-game-mode="math"] .problem-display {
+  flex: 0 0 auto;
+  height: clamp(44px, 18cqh, 132px);
+  min-height: 0;
+  max-height: none;
+  padding: clamp(6px, 2cqh, 14px) 12px;
+  justify-content: center;
+  gap: 0;
+}
+
+body[data-game-mode="math"] .problem-display > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  font-size: clamp(17px, 8.4cqh, 38px);
+  font-weight: 900;
+  line-height: 1.08;
+}
+
+.answer-input,
+.math-answer-display {
+  width: calc(100% - 28px);
+  margin: 8px 14px 10px;
+  padding: 8px 10px;
+  font-size: var(--input-size);
+  font-weight: 900;
+  font-family: Onest, sans-serif;
+  text-align: center;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--surface-border);
+  transition: var(--transition);
+  flex: 0 0 auto;
+}
+
+.math-answer-display {
+  min-height: 58px;
+  background: var(--surface-inset);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* `is-empty` carries its own font-size, weight, letter-spacing and border style,
+     so the inherited `all` animated the type on every keystroke. */
+  transition: var(--transition-cues);
+}
+
+/* The empty answer field showed a bare "0", which read as a score. It now
+   states what the field is for and only turns into a value on the first key. */
+.math-answer-display.is-empty {
+  color: var(--text-secondary);
+  font-weight: 700;
+  font-size: clamp(12px, 3.4cqh, 17px);
+  letter-spacing: 0.02em;
+  border-style: dashed;
+}
+
+.panel-left .math-answer-display:not(.is-empty) {
+  color: var(--blue-team);
+  border-color: rgba(33, 150, 243, 0.45);
+}
+
+.panel-right .math-answer-display:not(.is-empty) {
+  color: var(--red-team);
+  border-color: rgba(229, 57, 53, 0.4);
+}
+
+body[data-game-mode="math"] .math-answer-display {
+  flex: 0 0 auto;
+  width: calc(100% - 28px);
+  margin: clamp(4px, 1.6cqh, 10px) 14px clamp(5px, 2cqh, 12px);
+  height: clamp(30px, 11cqh, 62px);
+  min-height: 0;
+  padding: 0 10px;
+  border-radius: clamp(10px, 2.4cqh, 16px);
+  border-width: 3px;
+  font-size: clamp(15px, 7cqh, 32px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+body[data-game-mode="math"] .math-answer-display.is-empty {
+  font-size: clamp(12px, min(8cqw, 4.4cqh), 22px);
+  line-height: 1.1;
+}
+
+.answer-input:focus {
+  outline: none;
+  border-color: var(--telegram-blue);
+  box-shadow: 0 0 0 3px rgba(0, 136, 204, 0.15);
+}
+
+.answer-input.correct,
+.math-answer-display.correct {
+  background: #d4edda;
+  border-color: var(--success);
+}
+
+.answer-input.incorrect,
+.math-answer-display.wrong {
+  background: #f8d7da;
+  border-color: var(--danger);
+}
+
+.answer-input.shake,
+.math-answer-display.shake {
+  animation: shakeInput 0.4s;
+}
+
+@keyframes shakeInput {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
+}
+
+.keypad,
+.math-keypad {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  padding: 10px 12px 12px;
+  background: var(--bg-primary);
+}
+
+body[data-game-mode="math"] .math-keypad {
+  gap: clamp(3px, 1.4cqh, 10px);
+  padding: 0 14px clamp(6px, 2.4cqh, 14px);
+  background: #fff;
+}
+
+.compare-keypad {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 12px 14px;
+  align-content: end;
+}
+
+body[data-game-mode="math"] .compare-keypad {
+  gap: clamp(7px, 1.5vh, 12px);
+  padding: 0 14px 14px;
+  background: #fff;
+}
+
+.key-btn {
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  background: #fff;
+  box-shadow: none;
+  transition: var(--transition);
+
+  font-size: var(--key-size);
+  font-weight: 900;
+  font-family: inherit;
+
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+.key-btn svg {
+  width: 1em;
+  height: 1em;
+  stroke-width: 2.2;
+}
+
+body[data-game-mode="math"] .key-btn {
+  border-radius: clamp(7px, 2.2cqh, var(--radius-sm));
+  font-size: clamp(13px, 6.4cqh, 30px);
+}
+
+/* Short panels: the keypad is the element that must stay usable, so the
+   question and answer give up height first instead of letting the four key
+   rows collapse into strips. */
+@container (max-height: 380px) {
+  body[data-game-mode="math"] .problem-display {
+    height: clamp(36px, 15cqh, 80px);
+    padding: clamp(4px, 1.4cqh, 10px) 10px;
+  }
+
+  body[data-game-mode="math"] .math-answer-display {
+    height: clamp(24px, 9cqh, 44px);
+    margin: clamp(3px, 1.2cqh, 8px) 12px clamp(4px, 1.4cqh, 9px);
+    width: calc(100% - 24px);
+  }
+}
+
+.key-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.key-btn:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.key-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.key-clear {
+  background: linear-gradient(135deg, var(--danger), #c0392b);
+  color: #fff;
+}
+
+.key-submit {
+  background: linear-gradient(
+    135deg,
+    var(--telegram-blue),
+    var(--telegram-blue-dark)
+  );
+  color: #fff;
+}
+
+.compare-btn {
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  background: #ffffff;
+  box-shadow: none;
+  transition: var(--transition);
+  font-size: clamp(30px, 4.2vh, 44px);
+  font-weight: 900;
+  color: #334155;
+  min-height: 110px;
+  display: grid;
+  place-items: center;
+}
+
+body[data-game-mode="math"] .compare-btn {
+  min-height: clamp(38px, 21cqh, 100px);
+  border-radius: clamp(10px, 2.6cqh, var(--radius-md));
+  font-size: clamp(19px, 10.5cqh, 44px);
+}
+
+body[data-game-mode="math"] .compare-btn[data-compare="<"] {
+  box-shadow:
+    0 8px 18px rgba(15, 23, 42, 0.08),
+    inset 0 -8px 0 rgba(229, 57, 53, 0.42);
+}
+
+body[data-game-mode="math"] .compare-btn[data-compare="="] {
+  box-shadow:
+    0 8px 18px rgba(15, 23, 42, 0.08),
+    inset 0 -8px 0 rgba(148, 163, 184, 0.38);
+}
+
+body[data-game-mode="math"] .compare-btn[data-compare=">"] {
+  box-shadow:
+    0 8px 18px rgba(15, 23, 42, 0.08),
+    inset 0 -8px 0 rgba(2, 132, 199, 0.42);
+}
+
+.compare-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.compare-btn:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.compare-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: var(--shadow-sm);
+}
+
+.compare-btn.correct {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.compare-btn.wrong {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.compare-btn.shake {
+  animation: shakeInput 0.35s;
+}
+
+.quiz-keypad {
+  --quiz-option-font: var(--option-size);
+  --quiz-option-min-font: 9px;
+  --quiz-option-gap: 12px;
+  --quiz-option-pad-x: 12px;
+  --quiz-option-pad-y: 10px;
+  --quiz-option-badge: 36px;
+  --quiz-option-badge-font: 14px;
+  /* Row floor follows the panel height, so four options always fit the space
+     left under the question card instead of overflowing into a scroller. */
+  --quiz-row-min: clamp(30px, 9cqh, 62px);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(4, minmax(var(--quiz-row-min), 1fr));
+  grid-auto-rows: minmax(var(--quiz-row-min), auto);
+  gap: 10px;
+  padding: 12px 12px 14px;
+  background: transparent;
+  align-content: start;
+  counter-reset: answer;
+}
+
+.quiz-btn {
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  background: #ffffff;
+  box-shadow: none;
+  transition: var(--transition-cues);
+
+  font-size: var(--quiz-option-font);
+  font-weight: 600;
+  font-family: inherit;
+  line-height: 1.15;
+
+  padding: var(--quiz-option-pad-y) var(--quiz-option-pad-x);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--quiz-option-gap);
+  text-align: center;
+
+  min-height: var(--quiz-row-min, 44px);
+  height: auto;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+
+/* Mirrors the A/B/C/D badge so the label centres on the button's true middle
+   instead of the space left over beside the badge. */
+.quiz-btn::after {
+  content: '';
+  width: var(--quiz-option-badge);
+  flex-shrink: 0;
+}
+
+.quiz-keypad[data-option-count="2"] {
+  grid-template-rows: repeat(2, minmax(var(--quiz-row-min), 1fr));
+  align-content: stretch;
+}
+
+.quiz-keypad[data-option-count="3"] {
+  grid-template-rows: repeat(3, minmax(var(--quiz-row-min), 1fr));
+  align-content: stretch;
+}
+
+.quiz-keypad[data-option-count="4"] {
+  grid-template-rows: repeat(4, minmax(var(--quiz-row-min), 1fr));
+  align-content: stretch;
+}
+
+.quiz-keypad[data-layout="stack"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(var(--quiz-row-min), 1fr);
+}
+
+.quiz-btn-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.24;
+  display: block;
+  text-align: center;
+  overflow-wrap: normal;
+}
+
+/* Last resort for a single word that cannot fit at the smallest allowed size. */
+.problem-display > span.is-force-wrap,
+.quiz-btn-text.is-force-wrap {
+  overflow-wrap: anywhere;
+}
+
+.quiz-btn--dense .quiz-btn-text {
+  line-height: 1.16;
+}
+
+.quiz-btn--compact .quiz-btn-text {
+  line-height: 1.12;
+}
+
+.quiz-btn .quiz-rich-text {
+  display: inline;
+}
+
+.quiz-btn .quiz-formula-inline {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.quiz-btn .quiz-formula-block {
+  display: block;
+  margin: 2px 0;
+}
+
+.problem-display .MathJax,
+.problem-display .MathJax_CHTML,
+.problem-display .mjx-chtml,
+.quiz-btn .MathJax,
+.quiz-btn .MathJax_CHTML,
+.quiz-btn .mjx-chtml {
+  font-size: 1em !important;
+  color: inherit !important;
+}
+
+.quiz-btn::before {
+  counter-increment: answer;
+  content: counter(answer, upper-alpha);
+  width: var(--quiz-option-badge);
+  height: var(--quiz-option-badge);
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: var(--telegram-blue);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: var(--quiz-option-badge-font);
+  flex-shrink: 0;
+}
+
+.quiz-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--telegram-blue-light);
+  box-shadow: var(--shadow-sm);
+}
+
+.quiz-btn:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.quiz-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.quiz-btn.correct {
+  background: var(--success);
+  color: #fff;
+}
+
+.quiz-btn.wrong {
+  background: var(--danger);
+  color: #fff;
+}
+
+.quiz-btn.correct::before,
+.quiz-btn.wrong::before {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.quiz-btn.shake {
+  animation: shakeInput 0.4s;
+}
+
+
+.arena-container {
+  position: relative;
+  background: var(--bg-secondary);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--shadow-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+
+/* The clock is the round's second deadline signal, so it floats on the arena's
+   top edge — centred, large, and readable from the back of a classroom. */
+.timer-display {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: clamp(5px, 0.9vh, 9px) clamp(14px, 1.6vw, 22px);
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  border: 2px solid var(--surface-border);
+  box-shadow: var(--shadow-md);
+  font-size: clamp(18px, 3.2vh, 30px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--telegram-blue);
+  transition: color 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+}
+
+.timer-display svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+
+.timer-display.warning {
+  color: #b26a00;
+  background: #fff8e1;
+  border-color: var(--warning);
+}
+
+.timer-display.critical {
+  color: #ff1744;
+  background: #ffebee;
+  border-color: var(--danger);
+  animation: timerPulse 0.9s ease-in-out infinite;
+}
+
+@keyframes timerPulse {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timer-display.critical {
+    animation: none;
+  }
+}
+
+.arena {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+
+  width: 100%;
+  background-color: #ffffff;
+  border-radius: var(--radius-md);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.center-line {
+  position: absolute;
+  left: 48.5%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #333 0,
+    #333 8px,
+    transparent 8px,
+    transparent 16px
+  );
+  transform: translateX(-50%);
+  z-index: 2;
+  opacity: 0.7;
+}
+
+.rope-container {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(100% - (var(--arena-pull-travel) * 2));
+  height: calc(100% - (var(--arena-media-padding) * 2));
+  max-height: calc(100% - (var(--arena-media-padding) * 2));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.rope-container video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  object-position: center center;
+  transform: translateY(var(--arena-video-shift));
+}
+
+
+#win-video,
+.win-video-wrap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(100% - (var(--arena-pull-travel) * 2));
+  height: calc(100% - (var(--arena-media-padding) * 2));
+  z-index: 3;
+  pointer-events: none;
+}
+
+.win-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center center;
+  transform: translateY(var(--arena-win-video-shift));
+}
+
+
+/* Viewport-wide dim: the overlay sits outside the scaled .game-stage so this
+   covers the whole screen (including the shell padding) instead of only the
+   board box. Stays under the view controls so Home/settings remain reachable
+   on the result screen. */
+.winner-overlay {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: safe center;
+  justify-content: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(18px, 2.5vw, 26px);
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: none;
+  z-index: 1000;
+}
+
+/* When the game is over, the live timer sits behind the winner trophy and
+   is only half visible — hide it so the result screen stays clean. */
+body.is-tug-game-over .timer-display {
+  visibility: hidden;
+}
+
+.winner-card {
+  position: relative;
+  width: min(560px, 100%);
+  color: #fff;
+  pointer-events: auto;
+}
+
+.winner-card__shell {
+  border-radius: 28px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: clamp(12px, 2vw, 20px);
+}
+
+.winner-team-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "main";
+  align-items: stretch;
+  gap: 0;
+}
+
+.winner-card__main {
+  grid-area: main;
+  display: grid;
+  gap: 14px;
+  align-content: center;
+}
+
+.winner-card__hero {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.winner-card__copy {
+  display: grid;
+  gap: 6px;
+}
+
+.winner-eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 3px 16px rgba(15, 23, 42, 0.55);
+}
+
+.trophy-animation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  background: transparent;
+  box-shadow: none;
+  color: #fff;
+  backdrop-filter: none;
+}
+
+.trophy-animation svg {
+  width: clamp(58px, 5.6vw, 76px);
+  height: clamp(58px, 5.6vw, 76px);
+}
+
+.winner-title {
+  font-size: clamp(30px, 4vw, 44px);
+  font-weight: 900;
+  line-height: 1.04;
+  text-shadow: 0 8px 22px rgba(15, 23, 42, 0.52);
+}
+
+.winner-message {
+  font-size: clamp(15px, 2vw, 18px);
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 3px 14px rgba(15, 23, 42, 0.5);
+}
+
+.winner-save-notice {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  width: fit-content;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 auto;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(120, 53, 15, 0.86);
+  border: 1px solid rgba(253, 230, 138, 0.45);
+  color: #fef3c7;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.winner-save-notice[hidden] {
+  display: none;
+}
+
+.winner-save-notice[data-state="pending"] {
+  background: rgba(15, 23, 42, 0.82);
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #e2e8f0;
+  font-weight: 500;
+}
+
+.winner-save-notice__state {
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.winner-save-notice[data-state="pending"] .winner-save-notice__state--pending,
+.winner-save-notice[data-state="failed"] .winner-save-notice__state--failed,
+.winner-save-notice[data-state="earlier"] .winner-save-notice__state--earlier {
+  display: inline-flex;
+}
+
+.winner-save-notice svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.winner-scoreline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2vw, 20px);
+  flex-wrap: wrap;
+}
+
+.winner-scoreline__team {
+  min-width: clamp(96px, 12vw, 112px);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.winner-scoreline__value {
+  width: clamp(72px, 8vw, 82px);
+  height: clamp(72px, 8vw, 82px);
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  font-size: clamp(34px, 3.4vw, 42px);
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  background: transparent;
+  border: 2px solid transparent;
+  box-shadow: none;
+}
+
+.winner-scoreline__team--left .winner-scoreline__value {
+  border-color: rgba(34, 193, 255, 0.95);
+}
+
+.winner-scoreline__team--right .winner-scoreline__value {
+  border-color: rgba(255, 88, 88, 0.95);
+}
+
+.winner-scoreline__label {
+  font-size: clamp(14px, 1.6vw, 16px);
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.96);
+  text-align: center;
+  text-shadow: 0 2px 10px rgba(15, 23, 42, 0.34);
+}
+
+.winner-scoreline__divider {
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 900;
+  color: rgba(255, 255, 255, 0.72);
+  line-height: 1;
+}
+
+.winner-share-warning {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 193, 71, 0.5);
+  border-radius: 18px;
+  background: rgba(255, 193, 71, 0.12);
+  color: #fff;
+  text-align: center;
+}
+
+.winner-share-warning__text {
+  margin: 0;
+  font-size: clamp(13px, 1.4vw, 15px);
+  line-height: 1.5;
+}
+
+.winner-share-warning__btn {
+  max-width: 320px;
+}
+
+.winner-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.winner-action-btn {
+  min-height: 50px;
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: transparent !important;
+  color: #fff;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.winner-action-btn:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.winner-action-btn svg,
+.primary-btn svg,
+.secondary-btn svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+.secondary-btn--ghost.is-copied {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: rgba(74, 222, 128, 0.42);
+  color: #dcfce7;
+}
+
+.winner-action-btn--link {
+  text-decoration: none;
+}
+
+/* A lone action (e.g. Instagram) spans the full row so it stays centered. */
+.winner-action-btn--full {
+  grid-column: 1 / -1;
+}
+
+/* Confetti */
+.confetti {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  animation: confettiFall 3s linear;
+  pointer-events: none;
+  z-index: 6;
+}
+
+@keyframes confettiFall {
+  to {
+    transform: translateY(110vh) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+
+@media (max-width: 1100px) {
+  :root {
+    --board-max-width: 1240px;
+    --board-gap: clamp(8px, 0.8vw, 12px);
+    --board-side-column: clamp(220px, 26vw, 320px);
+    --question-size: clamp(14px, 2vh, 20px);
+  }
+
+  .game-shell {
+    padding-bottom: var(--gvc-reserve, calc(56px + max(12px, env(safe-area-inset-bottom))));
+  }
+
+  .game-board {
+    grid-template-columns:
+      var(--board-side-column)
+      minmax(320px, 1fr)
+      var(--board-side-column);
+  }
+
+  .problem-display {
+    padding: 15px 15px 12px;
+  }
+
+  .quiz-keypad {
+    gap: 9px;
+    padding: 10px 10px 12px;
+  }
+}
+
+/* Stacked (arena-on-top) composition. Triggered when the viewport is narrow
+   OR when its aspect ratio is 7/5 (1.4) or squarer. The aspect branch is what
+   fixes 4:3 / 5:4 "square" desktop monitors and portrait tablets: they are wide
+   enough (>820px) to miss the width breakpoints, but the ultra-wide 3-column
+   board wastes their vertical space, so they need the stacked layout too. */
+@media (max-width: 820px),
+  (max-aspect-ratio: 7/5) {
+  :root {
+    --board-max-height: 100%;
+    --arena-video-shift: -10px;
+    --arena-win-video-shift: -8px;
+    --panel-radius: 20px;
+  }
+
+  .score-badge {
+    font-size: clamp(20px, 3.6vh, 30px);
+  }
+
+  .game-board {
+    grid-template-columns: 1fr 1fr;
+
+    grid-template-rows: 0.9fr 1.1fr;
+    grid-template-areas:
+      'arena arena'
+      'left right';
+  }
+
+
+  .calculator-panel {
+    height: 100%;
+  }
+
+  .quiz-keypad {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(var(--quiz-row-min), 1fr));
+    align-content: stretch;
+    grid-auto-rows: minmax(var(--quiz-row-min), 1fr);
+    gap: clamp(8px, 1.6vw, 10px);
+    padding: 10px 10px 12px;
+  }
+
+  .quiz-btn {
+    min-height: 0;
+    padding: clamp(8px, 1.8vh, 10px) 8px;
+    border-radius: var(--radius-md);
+  }
+
+  .quiz-keypad[data-option-count="2"] {
+    grid-template-rows: minmax(var(--quiz-row-min), 1fr);
+  }
+
+  .quiz-keypad[data-option-count="3"] {
+    grid-template-rows: repeat(2, minmax(var(--quiz-row-min), 1fr));
+  }
+
+  .quiz-keypad[data-option-count="4"] {
+    grid-template-rows: repeat(2, minmax(var(--quiz-row-min), 1fr));
+  }
+
+  .quiz-keypad[data-layout="stack"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(var(--quiz-row-min), 1fr);
+  }
+
+  .winner-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Setup-modal compaction — width-only, because the modal is a fixed
+   max(740px, 94vw) box: a wide-but-square desktop (e.g. 1280×1024) has room for
+   the full desktop modal layout even though its board switches to stacked
+   above, so these must not fire on the aspect branch. */
+@media (max-width: 820px) {
+  .modal-content {
+    width: min(860px, 94vw);
+    max-height: min(92dvh, 640px);
+  }
+
+  .start-modal {
+    padding: 28px clamp(16px, 3vw, 22px) 30px;
+  }
+
+  .start-modal h2 {
+    margin-bottom: 24px;
+  }
+
+  .setup-stepper {
+    gap: 8px;
+    margin: 0 0 28px;
+  }
+
+  .stepper-item {
+    min-width: clamp(58px, 18vw, 76px);
+  }
+
+  .setup-steps {
+    min-height: 0;
+  }
+
+  .difficulty-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+  }
+
+  .difficulty-btn {
+    max-width: none;
+    min-height: 70px;
+    padding: 12px 40px 12px 14px;
+  }
+
+  .difficulty-btn--infinite {
+    grid-column: auto;
+  }
+
+  .social-links {
+    justify-content: center;
+  }
+
+  .team-setup {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .vs-divider {
+    min-width: 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .nav-btn {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .setup-nav {
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: clamp(36px, 5svh, 44px);
+  }
+
+  .primary-btn,
+  .secondary-btn {
+    min-height: 48px;
+    padding: 10px 14px;
+    font-size: clamp(14px, 2.8vw, 16px);
+  }
+}
+
+@media (max-width: 1024px) {
+  .score-result {
+    flex: none;
+    max-width: none;
+    padding: 4px;
+  }
+
+  .score-result > span {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --board-gap: 10px;
+    --question-size: clamp(13px, 2.2vh, 18px);
+    --arena-media-padding: 7px;
+    --arena-video-shift: -12px;
+    --arena-win-video-shift: -10px;
+    --panel-radius: 18px;
+  }
+
+  .game-shell {
+    padding: 10px 10px var(--gvc-reserve, calc(56px + max(12px, env(safe-area-inset-bottom))));
+  }
+
+  .game-board {
+    grid-template-rows: 0.82fr 1.18fr;
+    gap: 10px;
+  }
+
+  .calculator-panel {
+    border-radius: var(--panel-radius);
+  }
+
+  /* Narrow screens have no room for an ellipsised team name next to the brand,
+     so the label wraps instead of being cut to a single letter. */
+  .topbar-team__name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: clamp(9px, 2.4vw, 12px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+  }
+
+  .score-badge {
+    font-size: clamp(18px, 5vw, 26px);
+  }
+
+  .timer-display {
+    font-size: clamp(15px, 4vw, 22px);
+    padding: 4px 12px;
+  }
+
+  .problem-display {
+    padding: 12px 10px 10px;
+    gap: 8px;
+    border-radius: var(--radius-md);
+  }
+
+  .problem-image {
+    max-height: clamp(68px, 12svh, 108px);
+    border-radius: var(--radius-sm);
+  }
+
+  .quiz-keypad {
+    gap: 8px;
+    padding: 8px 8px 10px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(var(--quiz-row-min), 1fr);
+  }
+
+  .quiz-btn {
+    border-radius: var(--radius-md);
+  }
+
+  .lang-menu {
+    min-width: 144px;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --option-size: clamp(11px, 1.8vh, 14px);
+    --arena-media-padding: 6px;
+    --arena-video-shift: -14px;
+    --arena-win-video-shift: -10px;
+  }
+
+  .modal-content {
+    width: min(96vw, 560px);
+    max-height: min(94dvh, 620px);
+  }
+
+  .start-modal {
+    padding: 22px 12px 22px;
+  }
+
+  .start-modal h2 {
+    font-size: clamp(24px, 7vw, 28px);
+    margin-bottom: 18px;
+    line-height: 1.12;
+  }
+
+  .setup-stepper {
+    margin: 0 0 22px;
+    gap: 6px;
+  }
+
+  .stepper-item {
+    min-width: 0;
+    flex: 1 1 0;
+    gap: 4px;
+  }
+
+  .stepper-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .stepper-line {
+    flex: 0 1 auto;
+    min-width: 16px;
+    margin-top: 15px;
+  }
+
+  .stepper-dot {
+    width: 32px;
+    height: 32px;
+  }
+
+  .stepper-label {
+    font-size: 11px;
+  }
+
+  .setup-step h3 {
+    margin-bottom: 8px;
+    font-size: clamp(18px, 5.4vw, 21px);
+  }
+
+  .setup-hint {
+    margin-bottom: 10px;
+    font-size: clamp(12px, 3.4vw, 14px);
+  }
+
+  .setup-steps {
+    min-height: 0;
+  }
+
+  .difficulty-buttons {
+    gap: 8px;
+  }
+
+  .difficulty-btn {
+    min-height: 64px;
+    padding: 10px 36px 10px 10px;
+    border-radius: 14px;
+    font-size: 14px;
+  }
+
+  .difficulty-buttons--digits .difficulty-btn {
+    min-height: 78px;
+  }
+
+  .digit-range {
+    font-size: clamp(22px, 7vw, 26px);
+  }
+
+  .setup-nav {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-top: 32px;
+  }
+
+  .setup-nav .primary-btn,
+  .setup-nav .secondary-btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .view-controls.is-audio-compact.audio-open
+    .view-group--audio
+    #volumeDownBtn.audio-inline-item,
+  .view-controls.is-audio-compact.audio-open
+    .view-group--audio
+    #volumeUpBtn.audio-inline-item {
+    width: 30px;
+    min-width: 30px;
+    max-width: 30px;
+    margin-left: 4px;
+  }
+
+  .view-controls.is-audio-compact.audio-open
+    .view-group--audio
+    #volumeLabel.audio-inline-item {
+    width: 36px;
+    min-width: 36px;
+    max-width: 36px;
+    margin-left: 4px;
+  }
+
+
+  .lang-flag {
+    width: 22px;
+    height: 16px;
+  }
+
+  .lang-menu {
+    min-width: 140px;
+  }
+
+  .operation-buttons {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .operation-btn--compare {
+    grid-column: auto;
+  }
+
+  .operation-btn {
+    min-height: 64px;
+    padding: 10px 40px 10px 10px;
+    gap: 10px;
+  }
+
+  .op-symbol {
+    width: 38px;
+    height: 38px;
+    font-size: 22px;
+  }
+
+  .quiz-keypad {
+    gap: 8px;
+    padding: 10px 10px 12px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(var(--quiz-row-min), 1fr);
+  }
+
+  .quiz-btn {
+    padding: 8px 8px;
+  }
+
+  .problem-display {
+    min-height: clamp(104px, 16svh, 140px);
+    max-height: clamp(118px, 20svh, 156px);
+    padding: 12px 10px 10px;
+  }
+
+  .winner-overlay {
+    padding: 8px;
+  }
+
+  .winner-card__shell {
+    padding: 10px;
+  }
+
+  .winner-card__main {
+    gap: 10px;
+  }
+
+  .winner-card__hero {
+    gap: 4px;
+  }
+
+  /* Bigger celebration trophy on phones. */
+  .trophy-animation {
+    font-size: clamp(78px, 18vw, 108px);
+  }
+
+  .winner-title {
+    font-size: clamp(26px, 7vw, 34px);
+  }
+
+  .winner-scoreline {
+    gap: 8px;
+  }
+
+  .winner-stats {
+    grid-template-columns: 1fr;
+  }
+
+  /* Keep actions in two compact columns so the result panel stays short. */
+  .winner-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .winner-action-btn {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 390px) {
+  :root {
+    --option-size: clamp(10px, 3.1vw, 12px);
+  }
+
+  .game-shell {
+    padding-bottom: var(--gvc-reserve, calc(56px + max(12px, env(safe-area-inset-bottom))));
+  }
+
+  .lang-menu {
+    min-width: 132px;
+  }
+
+  .quiz-keypad {
+    gap: 6px;
+    padding: 8px 7px 9px;
+  }
+
+  .problem-display {
+    min-height: 102px;
+    max-height: 132px;
+  }
+
+}
+
+/* B — tall square / near-square landscape monitors (5:4 @ 1280×1024, 4:3 at
+   high resolutions). Gated on min-height so only screens with room to spare get
+   the taller board box and arena-favoring split that make the rope prominent.
+   Shorter square screens (e.g. 1024×768) stay on the panel-favoring stacked
+   defaults above so their answer panels are not starved. */
+@media (min-width: 821px) and (min-aspect-ratio: 1/1) and (max-aspect-ratio: 7/5) and (min-height: 860px) {
+  :root {
+    --board-max-width: 1120px;
+    --board-max-height: 960px;
+    --arena-video-shift: -6px;
+    --arena-win-video-shift: -6px;
+  }
+
+  .game-board {
+    grid-template-rows: 1.06fr 0.94fr;
+  }
+}
+
+/* C — portrait tablets and large portrait displays wide enough (>600px) to
+   escape the phone width blocks. Tall board box with the answer panels taking
+   the larger share so options stay comfortable under the arena. */
+@media (orientation: portrait) and (min-width: 601px) {
+  :root {
+    --board-max-width: 920px;
+    --board-max-height: 1180px;
+    --arena-video-shift: -6px;
+    --arena-win-video-shift: -6px;
+  }
+
+  .game-board {
+    grid-template-rows: 0.94fr 1.06fr;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .quiz-btn {
+    transition-duration: 0.2s;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .modal-overlay {
+    padding: max(12px, env(safe-area-inset-top)) 0 var(--gvc-reserve, calc(56px + max(12px, env(safe-area-inset-bottom))));
+  }
+
+  .modal-overlay > .modal-content {
+    max-height: min(100%, 620px);
+  }
+}
+
+@media print {
+  .modal-overlay {
+    display: none !important;
+  }
+}
+
+
+@media (max-height: 820px) {
+  .modal-content {
+    max-height: min(92dvh, 620px);
+  }
+
+  .start-modal {
+    padding: 28px clamp(16px, 2.2vw, 24px) 30px;
+  }
+
+  .start-modal h2 {
+    margin-bottom: 22px;
+  }
+
+  .setup-stepper {
+    margin: 0 0 24px;
+  }
+
+  .setup-steps {
+    min-height: 0;
+  }
+
+  .team-icon svg {
+    width: 30px;
+    height: 30px;
+  }
+
+  .team-box {
+    padding: 12px 12px;
+  }
+
+  .setup-nav {
+    margin-top: clamp(36px, 5svh, 48px);
+  }
+}
+
+@media (max-width: 480px) and (max-height: 760px) {
+  .modal-content {
+    max-height: min(94dvh, 600px);
+    overflow: auto;
+  }
+
+  .start-modal {
+    padding: 18px 10px 18px;
+  }
+
+  .setup-steps {
+    min-height: 0;
+  }
+
+  .difficulty-btn {
+    min-height: 62px;
+    padding: 8px 34px 8px 8px;
+  }
+
+  .setup-nav {
+    margin-top: 28px;
+  }
+}
+
+@media (max-width: 480px) and (max-height: 680px) {
+  .setup-steps {
+    min-height: 0;
+  }
+
+  .start-modal h2 {
+    margin-bottom: 16px;
+  }
+}
+
+
+@media (max-height: 620px) {
+  .modal-content {
+    overflow: auto;
+  }
+}
+
+
+@media (hover: none) and (pointer: coarse) {
+  .key-btn:hover,
+  .primary-btn:hover,
+  .secondary-btn:hover,
+  .difficulty-btn:hover,
+  .team-box:hover,
+  .operation-btn:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  .key-btn:active,
+  .primary-btn:active,
+  .secondary-btn:active {
+    transform: scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timer-display.critical {
+    animation: none !important;
+  }
+}
+
+/* Dark theme: the page follows the global `edugames:theme` choice applied by
+   `partials.theme-boot`, so every surface that hardcodes a light colour gets a
+   dark counterpart here. The arena keeps its light plate because the rope clip
+   is an opaque light video. */
+html.dark {
+  --bg-primary: #16233b;
+  --bg-secondary: #0f1b30;
+  --bg-page: #0b1220;
+
+  --surface-muted: rgba(148, 163, 184, 0.16);
+  --surface-border: rgba(148, 163, 184, 0.22);
+  --surface-inset: #16233b;
+
+  --text-primary: #e6eefc;
+  --text-secondary: #9eb4d6;
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+html.dark .timer-display:not(.warning):not(.critical),
+html.dark .start-modal h2,
+html.dark .stepper-dot,
+html.dark .stepper-item.done .stepper-dot,
+html.dark .stepper-item.done .stepper-dot {
+  color: #93c5fd;
+}
+
+html.dark .topbar-team--left {
+  color: #93c5fd;
+}
+
+html.dark .topbar-team--right {
+  color: #fca5a5;
+}
+
+html.dark .panel-left {
+  border-color: rgba(147, 197, 253, 0.35);
+}
+
+html.dark .panel-right {
+  border-color: rgba(252, 165, 165, 0.32);
+}
+
+html.dark .stepper-dot {
+  border-color: var(--surface-border);
+}
+
+html.dark .stepper-item.active .stepper-dot {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+
+html.dark .stepper-item.done .stepper-dot {
+  background: rgba(37, 99, 235, 0.24);
+  border-color: rgba(96, 165, 250, 0.45);
+}
+
+html.dark .stepper-line {
+  background: var(--surface-border);
+}
+
+html.dark .setup-status-hint {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.26);
+  color: #bae6fd;
+}
+
+html.dark .setup-status-hint[data-tone="warning"] {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.3);
+  color: #fde68a;
+}
+
+html.dark .setup-status-hint[data-tone="danger"] {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #fecaca;
+}
+
+html.dark .difficulty-btn,
+html.dark .operation-btn,
+html.dark .quiz-btn,
+html.dark .key-btn,
+html.dark .compare-btn,
+html.dark .op-symbol,
+html.dark .team-box input,
+html.dark .math-answer-display {
+  background: var(--surface-inset);
+  color: var(--text-primary);
+}
+
+html.dark .difficulty-btn,
+html.dark .operation-btn,
+html.dark .team-box input,
+html.dark .math-answer-display {
+  border-color: var(--surface-border);
+}
+
+html.dark .team-box {
+  background: var(--surface-inset);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+}
+
+html.dark .difficulty-btn.active,
+html.dark .operation-btn.active {
+  background: rgba(37, 99, 235, 0.18);
+  border-color: #38bdf8;
+  color: var(--text-primary);
+}
+
+html.dark .difficulty-btn.active > svg,
+html.dark .operation-btn.active .op-symbol,
+html.dark .digit-btn.active .digit-range {
+  color: #93c5fd;
+}
+
+html.dark .digit-range {
+  color: var(--text-primary);
+}
+
+html.dark .digit-label,
+html.dark .digit-btn.active .digit-label {
+  color: var(--text-secondary);
+}
+
+html.dark .setup-card-check {
+  background: #38bdf8;
+  color: #07111f;
+}
+
+html.dark .vs-divider {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.24);
+  color: #93c5fd;
+}
+
+html.dark .panel-left .problem-display {
+  background: rgba(33, 150, 243, 0.16);
+  color: #93c5fd;
+}
+
+html.dark .panel-right .problem-display {
+  background: rgba(229, 57, 53, 0.16);
+  color: #fca5a5;
+}
+
+html.dark .panel-result[data-winner="left"] .panel-result__team,
+html.dark .panel-result[data-winner="left"] .panel-result__status,
+html.dark .panel-left .panel-result[data-winner="draw"] .panel-result__status,
+html.dark .panel-left .math-answer-display:not(.is-empty) {
+  color: #93c5fd;
+}
+
+html.dark .panel-result[data-winner="right"] .panel-result__team,
+html.dark .panel-result[data-winner="right"] .panel-result__status,
+html.dark .panel-right .panel-result[data-winner="draw"] .panel-result__status,
+html.dark .panel-right .math-answer-display:not(.is-empty) {
+  color: #fca5a5;
+}
+
+html.dark .compare-btn.correct {
+  background: rgba(34, 197, 94, 0.2);
+  color: #86efac;
+}
+
+html.dark .compare-btn.wrong {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+}
+
+html.dark .lang-menu .lang-btn.active {
+  background: rgba(37, 99, 235, 0.22);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #bfdbfe;
+}
+
+.a11y-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.demo-about {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-color, rgba(148, 163, 184, 0.28));
+  text-align: left;
+}
+
+.demo-about__title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.demo-about__lead,
+.demo-about__meta {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+
+.demo-about__samples {
+  margin-top: 16px;
+}
+
+.demo-about__subtitle {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.demo-about__subtitle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.demo-about__samples[open] .demo-about__subtitle {
+  margin-bottom: 10px;
+}
+
+.demo-about__list {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 10px;
+}
+
+.demo-about__item {
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.demo-about__question {
+  display: block;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.demo-about__options {
+  display: block;
+  margin-top: 2px;
+}
+
+@media (max-height: 540px) {
+  .winner-overlay {
+    padding-top: 64px;
+  }
+
+  .winner-card {
+    position: static;
+  }
+
+  .winner-save-notice {
+    top: 8px;
+    bottom: auto;
+    left: 8px;
+    right: 8px;
+    max-width: calc(100% - 16px);
+    padding: 6px 10px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+}
+
+.game-play-topbar {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --gpt-height: clamp(68px, min(4.3vw, 8.5svh), 110px);
+  }
+
+  .game-play-topbar {
+    --gpt-logo-height: min(calc(var(--gpt-height) - 24px), 64px);
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --panel-title-size: clamp(19px, 1.5vw, 26px);
+  }
+}
+
+.topbar-team--left .topbar-team__name {
+  color: #1565c0;
+}
+
+.topbar-team--right .topbar-team__name {
+  color: #c62828;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-stage {
+    transition: none;
+  }
+}

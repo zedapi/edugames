@@ -1,0 +1,19 @@
+# Daily at 02:30, which is before every pruning command the application
+# schedules (the earliest is games:prune-drafts at 03:15): a prune that removes
+# more than it should is recoverable from the same night's backup, and one taken
+# after the prunes is not. Persistent=true runs a tick the host missed while off.
+#
+# The files half (storage/app) is not on this timer. Schedule it separately or
+# cover it with filesystem snapshots: scripts/backup-database.sh --what=files.
+
+[Unit]
+Description=EduGames encrypted database backup (daily)
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=edugames-backup.service
+
+[Install]
+WantedBy=timers.target

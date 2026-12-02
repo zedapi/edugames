@@ -1,0 +1,20 @@
+# One scheduler tick for edugames.uz (docs/production-operations.md, "Scheduler").
+#
+# Fired by edugames-scheduler.timer; it has no [Install] section on purpose, so
+# `systemctl enable` is applied to the timer and never to this unit. Exactly one
+# trigger runs per environment: enabling the timer means removing the crontab
+# line, never keeping both.
+
+[Unit]
+Description=edugames.uz (production) scheduler tick
+After=network-online.target redis-edugames.service mysqld.service
+
+[Service]
+Type=oneshot
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/edugames/current
+ExecStart=/www/server/php/83/bin/php -d error_reporting=0 artisan schedule:run
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=edugames-scheduler

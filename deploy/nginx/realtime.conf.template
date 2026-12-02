@@ -1,0 +1,151 @@
+# Realtime reverse proxy: Reverb and the two Socket.IO servers.
+#
+# A TEMPLATE, not an includable file. `scripts/install-realtime-nginx.sh`
+# renders the placeholders from a host's `shared/.env` and installs the result;
+# `deploy/release.sh` runs it on every deploy and writes only when the rendered
+# bytes differ. The Reverb app key is a host value, so it is never committed —
+# that is why this file is a template and not the snippet it used to be.
+#
+# Include the rendered file inside the server block, BEFORE the `location /`
+# front-controller fallback, or the front controller answers the handshake with
+# a 404 page and the browser reports a failed upgrade with no server-side clue.
+# Add that `include` line only once the first render has succeeded: nginx treats
+# an include of a missing file as a fatal error, so the two have to land in that
+# order (docs/cutover-checklist.md, step 17).
+# Position among the other snippets does not matter: every location here is
+# `=` or `^~`, so none competes with a regex location of the server block.
+#
+# Include order on the live vhost: cloudflare-only.conf, deny.conf,
+# canonical-path.conf, legacy-paths.conf, legacy-admin-host.conf, cache.conf,
+# gzip.conf, realtime.conf, location / (docs/production-operations.md,
+# "Static assets and Cloudflare"). realip.conf is in the http context here.
+#
+# REQUIRES deploy/nginx/realtime-upgrade-map.conf in the http context: without
+# it $connection_upgrade is empty and `nginx -t` passes while every handshake
+# fails. Check `nginx -T | grep connection_upgrade` after installing.
+#
+# Rendered from these keys of the host's `shared/.env`, so a host that overrides
+# any of them changes this file on its next deploy:
+#
+#     REVERB_APP_KEY, REVERB_PUBLISH_PORT, REVERB_SERVER_PATH,
+#     GAME_ONLINE_PORT, GAME_ONLINE_SOCKET_PATH,
+#     ONLINE_QUIZ_PORT, ONLINE_QUIZ_SOCKET_PATH
+#
+# The matching endpoint keys — without them the pages render and only the
+# browser console shows the failure, because SetSecurityHeaders drops a loopback
+# endpoint from connect-src rather than publishing it:
+#
+#     GAME_ONLINE_SOCKET_URL=https://<host>
+#     ONLINE_QUIZ_SOCKET_URL=https://<host>
+#     REVERB_HOST=<host>
+#     REVERB_PORT=443
+#     REVERB_SCHEME=https
+#     REVERB_PUBLISH_HOST=127.0.0.1
+#     REVERB_PUBLISH_SCHEME=http
+#
+# Deliberately NOT proxied: Reverb's /apps/ HTTP API, which publishes events and
+# is authenticated by REVERB_APP_SECRET alone. Laravel reaches it over loopback
+# through the REVERB_PUBLISH_* keys. Exposing it would let anyone holding the
+# secret — or finding it — broadcast to every channel. The two Socket.IO
+# /healthz endpoints are loopback probes for the same reason: a public one
+# advertises the process topology.
+
+# Reverb (Laravel broadcasting). Pusher protocol: the browser opens
+# wss://<host>__REVERB_SERVER_PATH__/app/<REVERB_APP_KEY>, and that one URI is the
+# only thing this prefix can serve. Everything else under it is refused by
+# nginx, with or without an Upgrade header — including every key-shaped probe,
+# which the previous shape-matching guard still forwarded to the broadcast
+# server for a `101` and an `X-Powered-By: Laravel Reverb` banner.
+# `route:list` carries no route under /app, so this prefix claims nothing the
+# application owns. Requires that no server-level `error_page 404` captures
+# these refusals — one would turn every probe into a full PHP boot.
+#
+# X-Edge-Guard is what makes the refusal provable. Without it a verifier cannot
+# tell this 404 from the front controller's own 404, so deleting these locations
+# leaves every check green (reports/reverb-channel-hardening-20261104/
+# 2026-11-04-security-02.md SEC-10). It names no product and no version.
+location ^~ __REVERB_SERVER_PATH__/app/ {
+    add_header X-Edge-Guard "realtime" always;
+    return 404;
+}
+
+# The exact key, rendered. A wrong key never reaches the broadcast server, so
+# the banner and the `4001` close frame are no longer reachable by a scanner;
+# a client that reads the key out of the page still reaches Reverb, where the
+# private-channel HMAC is the real boundary (routes/channels.php).
+# Rotating REVERB_APP_KEY without re-rendering this file refuses every
+# handshake, which is why the installer runs on every deploy.
+location = __REVERB_SERVER_PATH__/app/__REVERB_APP_KEY__ {
+    add_header X-Edge-Guard "realtime" always;
+
+    # nginx selects a location on the normalised, percent-decoded URI, while
+    # `proxy_pass` forwards the request line unchanged. Without this test
+    # `/app//<key>`, `/app/./<key>` and `/app/x/../<key>` all normalise onto
+    # this location and reach the broadcast server, where its own router answers
+    # them 404 — measured, and the reason the exact match alone does not close
+    # the raw-form case. `$request_uri` is the untouched request line, so this
+    # is the only place the raw form can be seen.
+    if ($request_uri !~ "^__REVERB_SERVER_PATH__/app/__REVERB_APP_KEY_RE__(\?|$)") {
+        return 404;
+    }
+
+    # The handshake is the only thing this URI can serve. Reverb's own test is
+    # `$request->getHeader('Upgrade')[0] ?? null === 'websocket'`, which parses
+    # as `[0] ?? (null === 'websocket')` and so takes the websocket branch for
+    # any non-empty value; a header-less request takes the other branch and is
+    # answered `500`. Refusing anything but the RFC 6455 token here keeps both
+    # out of the broadcast server. `return` is an ngx_http_rewrite_module
+    # directive, so this is one of the documented safe uses of `if`.
+    if ($http_upgrade !~* "^websocket$") {
+        return 404;
+    }
+
+    proxy_pass http://127.0.0.1:__REVERB_PUBLISH_PORT__;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    # Measured on the `101`, where most response-header directives do not run.
+    proxy_hide_header X-Powered-By;
+
+    # An idle websocket carries no bytes between pings. The nginx default of
+    # 60s closes it mid-session and the client reconnects in a loop, which
+    # reads as a flapping server rather than a proxy timeout.
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_buffering off;
+}
+
+# Online tug-of-war (npm run game-online:ws). GAME_ONLINE_SOCKET_PATH.
+location ^~ __GAME_ONLINE_SOCKET_PATH__/ {
+    proxy_pass http://127.0.0.1:__GAME_ONLINE_PORT__;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_buffering off;
+}
+
+# Online quiz (npm run online-quiz:ws). ONLINE_QUIZ_SOCKET_PATH.
+location ^~ __ONLINE_QUIZ_SOCKET_PATH__/ {
+    proxy_pass http://127.0.0.1:__ONLINE_QUIZ_PORT__;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_buffering off;
+}

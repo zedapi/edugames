@@ -1,0 +1,43 @@
+# AI material generation worker 2 of 3 for edugames.uz (owner decision OD-4,
+# tasks/ai-generation-queue-20261118/brief.md).
+#
+# Install with the other units under deploy/systemd/:
+#
+#     install -m 0644 deploy/systemd/*.service deploy/systemd/*.timer /etc/systemd/system/
+#     systemctl daemon-reload
+#     systemctl enable --now edugames-ai-generation-2.service
+#
+# Three concrete units rather than one template, because scripts/verify-units.sh
+# proves every unit under deploy/systemd/ is active and enabled and cannot do that
+# for a template file that is never itself started.
+#
+# This queue carries nothing but paid generations, so it is separate from
+# edugames-queue.service: a generation holds its worker for minutes and must never
+# delay a mail, a Telegram update or a search re-index.
+#
+# --timeout is the job's own ceiling; the job overrides it anyway, and both stay
+# below AI_GENERATION_QUEUE_RETRY_AFTER (400) so a slow generation is never
+# re-delivered while it still runs. --tries=1 because a retry is a second charge.
+# TimeoutStopSec stays above the job timeout so `queue:restart` during a release
+# does not kill a generation the teacher has already paid for.
+
+[Unit]
+Description=edugames.uz (production) AI material generation worker 2
+After=network-online.target redis-edugames.service mysqld.service
+Wants=network-online.target redis-edugames.service
+
+[Service]
+Type=simple
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/edugames/current
+ExecStart=/www/server/php/83/bin/php -d error_reporting=0 artisan queue:work ai-generation --queue=ai-generation --sleep=3 --tries=1 --timeout=130 --max-time=3600
+Restart=always
+RestartSec=5
+TimeoutStopSec=160
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=edugames-ai-generation-2
+
+[Install]
+WantedBy=multi-user.target

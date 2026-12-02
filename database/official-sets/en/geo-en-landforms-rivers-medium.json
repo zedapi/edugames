@@ -1,0 +1,217 @@
+{
+  "source": "geo-en-landforms-rivers-medium",
+  "cover": "covers/geo-en-landforms-rivers-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Geography: Landforms & Rivers — Medium",
+  "description": "Questions in English about mountains, valleys, islands, rivers and deserts for grades 5–7.",
+  "language": "en",
+  "subject_code": "geografiya",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "What is a very high landform with steep sides?",
+      "options": [
+        "A mountain",
+        "A beach",
+        "A valley",
+        "A plain"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is a large area of flat land?",
+      "options": [
+        "A cliff",
+        "A canyon",
+        "A plain",
+        "A mountain"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What do we call land with water all around it?",
+      "options": [
+        "A peninsula",
+        "A valley",
+        "A plateau",
+        "An island"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is land surrounded by water on three sides?",
+      "options": [
+        "A delta",
+        "An island",
+        "A desert",
+        "A peninsula"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is the low land between hills or mountains?",
+      "options": [
+        "A cliff",
+        "A valley",
+        "A peak",
+        "A plateau"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Where does a river begin?",
+      "options": [
+        "At its bank",
+        "At its source",
+        "At its mouth",
+        "At its delta"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Where does a river end and meet the sea or a lake?",
+      "options": [
+        "At its bed",
+        "At its source",
+        "At its bank",
+        "At its mouth"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is the longest river in Africa?",
+      "options": [
+        "The Nile",
+        "The Congo",
+        "The Zambezi",
+        "The Niger"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which river flows through Uzbekistan toward the Aral Sea?",
+      "options": [
+        "The Ganges",
+        "The Danube",
+        "The Amu Darya",
+        "The Volga"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is a huge body of salt water called?",
+      "options": [
+        "A pond",
+        "An ocean",
+        "A stream",
+        "A river"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "A mountain that can erupt is a ___.",
+      "options": [
+        "dune",
+        "canyon",
+        "glacier",
+        "volcano"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "A slowly moving river of ice is a ___.",
+      "options": [
+        "dune",
+        "delta",
+        "glacier",
+        "geyser"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "A hill of sand made by the wind is a ___.",
+      "options": [
+        "ridge",
+        "delta",
+        "glacier",
+        "dune"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is a high, flat area of land?",
+      "options": [
+        "A valley",
+        "A plateau",
+        "A delta",
+        "A bay"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What do we call a deep valley with steep sides cut by a river?",
+      "options": [
+        "A dune",
+        "A plain",
+        "A canyon",
+        "A bay"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which is the highest mountain in the world?",
+      "options": [
+        "Kilimanjaro",
+        "Mount Everest",
+        "Mont Blanc",
+        "Elbrus"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "A ___ is a part of the sea that curves into the land.",
+      "options": [
+        "bay",
+        "peninsula",
+        "plateau",
+        "valley"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Land at a river mouth formed from mud and sand is a ___.",
+      "options": [
+        "delta",
+        "canyon",
+        "cliff",
+        "dune"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which is the largest desert in Africa?",
+      "options": [
+        "The Sahara",
+        "The Kyzylkum",
+        "The Kalahari",
+        "The Gobi"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "A small river that flows into a bigger river is a ___.",
+      "options": [
+        "delta",
+        "glacier",
+        "tributary",
+        "canyon"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

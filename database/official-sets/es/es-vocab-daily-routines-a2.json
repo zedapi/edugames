@@ -1,0 +1,98 @@
+{
+  "source": "es-vocab-daily-routines-a2",
+  "cover": "covers/en-vocab-daily-routines-a2.webp",
+  "game_key": "match_pairs",
+  "title": "Vocabulario de español: La rutina diaria — Medio (A2)",
+  "description": "Une las acciones de la rutina diaria con su significado. Vocabulario de nivel A2 para alumnos de 5.º a 7.º curso.",
+  "language": "es",
+  "subject_code": "ES_LANG",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "left": "despertarse",
+      "right": "dejar de dormir"
+    },
+    {
+      "left": "levantarse",
+      "right": "salir de la cama"
+    },
+    {
+      "left": "vestirse",
+      "right": "ponerse la ropa"
+    },
+    {
+      "left": "lavarse los dientes",
+      "right": "limpiarse los dientes con un cepillo"
+    },
+    {
+      "left": "desayunar",
+      "right": "tomar la primera comida del día"
+    },
+    {
+      "left": "ducharse",
+      "right": "lavarse el cuerpo bajo el agua"
+    },
+    {
+      "left": "coger el autobús",
+      "right": "subir al autobús para ir a un sitio"
+    },
+    {
+      "left": "hacer los deberes",
+      "right": "hacer en casa las tareas del colegio"
+    },
+    {
+      "left": "peinarse",
+      "right": "ordenarse el pelo con un peine"
+    },
+    {
+      "left": "poner el despertador",
+      "right": "elegir a qué hora va a sonar el reloj"
+    },
+    {
+      "left": "hacer la cama",
+      "right": "colocar bien las sábanas y la manta"
+    },
+    {
+      "left": "fregar los platos",
+      "right": "lavar los platos y los vasos"
+    },
+    {
+      "left": "pasear al perro",
+      "right": "salir a la calle con el perro"
+    },
+    {
+      "left": "ordenar la habitación",
+      "right": "poner tus cosas en su sitio"
+    },
+    {
+      "left": "cenar",
+      "right": "tomar la comida de la noche"
+    },
+    {
+      "left": "preparar la mochila",
+      "right": "meter tus libros en la mochila"
+    },
+    {
+      "left": "dar de comer al gato",
+      "right": "darle al gato su comida"
+    },
+    {
+      "left": "apagar la luz",
+      "right": "dejar la habitación a oscuras"
+    },
+    {
+      "left": "acostarse",
+      "right": "meterse en la cama para dormir"
+    },
+    {
+      "left": "merendar",
+      "right": "tomar algo ligero por la tarde"
+    }
+  ]
+}

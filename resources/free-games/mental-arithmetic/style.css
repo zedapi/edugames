@@ -1,0 +1,1728 @@
+@import '../../css/components/game-view-controls.css';
+@import '../../css/components/game-play-topbar.css';
+
+/* =========================================================================
+   Mental Arithmetic (flash anzan) — free game styling.
+   Builds on shared/page.css; kid-friendly vivid palette. All dark-mode rules
+   live under a .dark ancestor. Responsive + reduced-motion aware.
+   ========================================================================= */
+
+.ma-page {
+    --ma-radius: 20px;
+    /* #d97706 is only 3.1:1 on the muted surface; these are the same inks the
+       topbar record pill already uses. */
+    --ma-gold: #b54708;
+    --ma-danger: var(--game-danger);
+    --game-danger-rgb: 240, 68, 56;
+    /* The shared success green measures 2.6:1 on the white board, and the group
+       answer reveal paints the whole class's number in it — so this page carries
+       a per-theme success token instead. */
+    --game-success: #047857;
+    --game-success-rgb: 4, 120, 87;
+
+    /* =====================================================================
+       TWO SCALES, ONE PAGE.
+
+       The play stage is authored against a FIXED design canvas
+       (--ma-canvas-w × --ma-canvas-h) and fitted to the shell by a single
+       transform on .ma-stage, so its tokens are fixed sizes: a viewport clamp
+       here would fight the fit and reintroduce the clipping this replaces.
+       Only the flow fallback below 768px re-fluidises them.
+
+       Everything outside the canvas — the settings form, the topbar and the
+       modals — is never scaled and keeps the mobile-first clamp scale.
+       ===================================================================== */
+    --ma-canvas-w: 1000px;
+    --ma-canvas-h: 600px;
+
+    --fs-flash: 16rem;
+    --fs-flash-expr: 9rem;
+    --fs-countdown: 12rem;
+    --fs-countdown-word: 7rem;
+
+    --fs-answer-input: 2.8rem;
+    --fs-answer-prompt: 1.15rem;
+    --fs-key: 2rem;
+    --fs-feedback-icon: 6rem;
+    --fs-feedback-title: 2.6rem;
+    --fs-feedback-detail: 2rem;
+    --fs-feedback-chain: 1.3rem;
+    --fs-progress: 1rem;
+
+    --fs-percent: clamp(1.9rem, 5vw, 2.55rem);
+    --fs-percent-neutral: clamp(1.3rem, 3.6vw, 1.65rem);
+    --fs-modal-title: clamp(1.12rem, 3vw, 1.32rem);
+    --fs-row: clamp(0.9rem, 2.1vw, 0.98rem);
+    --fs-row-label: clamp(0.8rem, 1.9vw, 0.84rem);
+    --fs-review: clamp(0.86rem, 2vw, 0.92rem);
+    --fs-review-title: clamp(0.8rem, 1.9vw, 0.86rem);
+    --fs-timestamp: clamp(0.76rem, 1.8vw, 0.8rem);
+    --fs-leaderboard-title: clamp(0.98rem, 2.4vw, 1.05rem);
+
+    --fs-settings-title: clamp(1rem, 2.6vw, 1.12rem);
+    --fs-section-title: clamp(0.86rem, 2vw, 0.92rem);
+    --fs-section-icon: clamp(0.82rem, 1.9vw, 0.86rem);
+    --fs-chip: clamp(0.86rem, 2vw, 0.9rem);
+    --fs-chip-sm: clamp(0.82rem, 1.9vw, 0.86rem);
+    --fs-method-name: clamp(0.88rem, 2vw, 0.92rem);
+    --fs-hint: clamp(0.78rem, 1.9vw, 0.82rem);
+    --fs-start-btn: clamp(0.98rem, 2.4vw, 1.02rem);
+
+    --fs-stat-label: clamp(0.6rem, 1.6vw, 0.62rem);
+
+    /* Settings density steps with the viewport height, not its width: the panel
+       has to clear a 768px-tall laptop and still breathe on a 1080p screen. */
+    --ma-pad: 12px;
+    --ma-gap: 8px;
+    --ma-sec-pad: 10px 12px;
+    --ma-sec-gap: 7px;
+    --ma-chip-h: 38px;
+    --ma-chip-h-sm: 34px;
+
+    --ma-view-controls-gap: 12px;
+    --ma-consent-clearance: 0px;
+    --ma-controls-reserve: calc(52px + var(--ma-consent-clearance) + max(var(--ma-view-controls-gap), env(safe-area-inset-bottom)));
+}
+
+.dark .ma-page {
+    --game-success: #34d399;
+    --game-success-rgb: 52, 211, 153;
+    --ma-gold: #fbbf24;
+}
+
+/* Standalone page shell: row 1 the header, row 2 the play surface. The page
+   itself never scrolls — the shell is the only scroller, and only while the
+   settings form is on screen. */
+.ma-app {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0;
+    height: 100dvh;
+    color: var(--game-text);
+}
+
+/* The consent banner lifts itself by --app-bottom-nav-height even though this
+   layout has no bottom nav, so the control cluster has to clear both bands. */
+#cookieConsentBanner:not([hidden]) ~ .ma-app {
+    --ma-consent-clearance: calc(var(--app-bottom-nav-height, 0px) + var(--app-cookie-consent-reserve, 0px));
+}
+
+.ma-page .view-controls {
+    --gvc-offset-bottom: calc(var(--ma-consent-clearance) + max(var(--ma-view-controls-gap), env(safe-area-inset-bottom)));
+    /* Below 640px the background picker opens as a fixed sheet and has to clear
+       the whole cluster the offset above already lifted. */
+    --game-bg-sheet-offset: calc(var(--gvc-offset-bottom) + (var(--gvc-size) * 2) + var(--gvc-gap) + 8px);
+}
+
+/* Leaderboard status/empty toggling reuses the .hidden utility (Tailwind). */
+.free-game-page .leaderboard-status.hidden {
+    display: none;
+}
+
+.ma-page .leaderboard-rank svg {
+    width: 15px;
+    height: 15px;
+}
+
+.ma-identity:focus-visible {
+    outline: 2px solid var(--game-accent);
+    outline-offset: 2px;
+}
+
+.ma-identity {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 240px;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 12px;
+    background: var(--game-surface-muted);
+    color: var(--game-text);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.ma-identity:hover:not(:disabled) {
+    border-color: rgba(var(--game-accent-rgb), 0.32);
+}
+
+.ma-identity:disabled {
+    cursor: default;
+}
+
+.ma-identity:disabled .ma-identity__edit {
+    display: none;
+}
+
+.ma-identity__leading,
+.ma-identity__edit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: rgba(var(--game-accent-rgb), 0.1);
+    color: var(--game-text-muted);
+}
+
+.ma-identity__leading svg,
+.ma-identity__edit svg {
+    width: 15px;
+    height: 15px;
+}
+
+.ma-identity__content {
+    display: grid;
+    min-width: 0;
+}
+
+.ma-identity__label {
+    color: var(--game-text-muted);
+    font-size: var(--fs-stat-label);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.ma-identity__name {
+    overflow: hidden;
+    color: var(--game-text);
+    font-size: 0.92rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ma-identity__name.is-placeholder {
+    color: var(--game-text-muted);
+    font-weight: 600;
+}
+
+.dark .ma-identity {
+    border-color: rgba(148, 163, 184, 0.26);
+    background: rgba(2, 6, 23, 0.52);
+}
+
+.dark .ma-identity__leading,
+.dark .ma-identity__edit {
+    color: #cbd5e1;
+    background: rgba(56, 189, 248, 0.14);
+}
+
+/* Name editing belongs to the pre-game screen only. */
+.ma-app[data-screen="play"] .ma-identity {
+    visibility: hidden;
+}
+
+.ma-app[data-screen="settings"] .ma-stat--score,
+.ma-app[data-screen="settings"] .ma-stat--record,
+.ma-app[data-screen="play"][data-method="group"] .ma-stat {
+    display: none;
+}
+
+/* ---- Leaderboard modal (opened by the topbar trophy / summary Reyting) ---- */
+.ma-leaderboard-card {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 460px);
+    max-height: min(100%, 640px);
+    padding-top: 20px;
+    text-align: left;
+}
+
+.ma-leaderboard-modal__head {
+    padding-right: 44px;
+    padding-bottom: 12px;
+    border-bottom: 1px dashed rgba(148, 163, 184, 0.4);
+}
+
+.ma-leaderboard-modal__head .leaderboard-title {
+    font-size: var(--fs-leaderboard-title);
+}
+
+.ma-leaderboard-card .leaderboard-status {
+    margin-top: 12px;
+}
+
+.ma-leaderboard-scroll {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin-top: 12px;
+}
+
+/* Empty leaderboard: the script toggles `display: block` inline, so the state is
+   built to read as a centred stack rather than as a flex row. */
+.ma-empty {
+    padding: 26px 12px;
+    text-align: center;
+}
+
+.ma-empty__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    margin-bottom: 10px;
+    border-radius: 999px;
+    background: rgba(217, 119, 6, 0.12);
+    color: #b45309;
+}
+
+.ma-empty__icon svg {
+    width: 22px;
+    height: 22px;
+}
+
+.ma-empty__text {
+    display: block;
+    max-width: 30ch;
+    margin-inline: auto;
+    line-height: 1.5;
+}
+
+.dark .ma-leaderboard-modal__head {
+    border-bottom-color: rgba(148, 163, 184, 0.28);
+}
+
+.dark .ma-empty__icon {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fbbf24;
+}
+
+/* =========================================================================
+   Shell / stage — the containment contract for zoom.
+
+   .ma-shell is the measured box. It never scales, it owns the pinned chrome
+   (the example counter) and it is the only scroller. .ma-stage is the ONLY
+   element carrying a transform: JS sets --game-scale to fit-to-shell × the
+   user's zoom and trims the leftover layout box with margin-bottom, so a
+   scaled board can never paint over the header or the control cluster.
+   ========================================================================= */
+.ma-shell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: clamp(10px, 2vh, 22px) clamp(10px, 1.8vw, 20px) var(--ma-controls-reserve);
+    overflow: hidden;
+}
+
+.ma-app[data-screen="settings"] .ma-shell {
+    align-items: flex-start;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+}
+
+.ma-stage {
+    flex: none;
+    transform: scale(var(--game-scale, 1));
+    transform-origin: top center;
+    transition: transform 0.2s ease;
+    will-change: transform;
+}
+
+.ma-stage[hidden] {
+    display: none;
+}
+
+/* Fixed design canvas: its intrinsic size is what the fit measures, so every
+   viewport gets the same composition at a predictable scale. */
+.ma-board {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--ma-canvas-w);
+    min-height: var(--ma-canvas-h);
+    padding: 28px;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: var(--ma-radius);
+    background: var(--game-surface);
+    box-shadow: var(--game-shadow-soft);
+}
+
+.dark .ma-board {
+    border-color: rgba(148, 163, 184, 0.22);
+}
+
+.ma-app:fullscreen {
+    background: var(--game-surface);
+}
+
+.ma-app:fullscreen .view-controls {
+    --gvc-offset-inline: max(var(--ma-view-controls-gap), env(safe-area-inset-left));
+    --gvc-offset-bottom: max(var(--ma-view-controls-gap), env(safe-area-inset-bottom));
+}
+
+/* ---- Settings panel: a form, so it is never scaled — the shell scrolls it.
+   The block auto margins centre the panel while it fits and collapse to zero
+   once it does not, so a tall form still scrolls from its first row. ---- */
+.ma-settings {
+    display: grid;
+    gap: var(--ma-gap);
+    width: min(1180px, 100%);
+    margin-inline: auto;
+    margin-block: auto;
+    padding: var(--ma-pad);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: var(--ma-radius);
+    background: var(--game-surface);
+    box-shadow: var(--game-shadow);
+}
+
+.dark .ma-settings {
+    background: var(--game-surface);
+    border-color: rgba(148, 163, 184, 0.2);
+}
+
+.ma-settings__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: var(--ma-gap);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.ma-settings__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: rgba(var(--game-accent-rgb), 0.12);
+    color: var(--game-accent-strong);
+}
+
+.ma-settings__icon svg {
+    width: 19px;
+    height: 19px;
+}
+
+.ma-settings__heading {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+}
+
+.ma-settings__title {
+    margin: 0;
+    font-size: var(--fs-settings-title);
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--game-text);
+}
+
+.ma-settings__subtitle {
+    margin: 0;
+    font-size: var(--fs-hint);
+    line-height: 1.35;
+    color: var(--game-text-muted);
+}
+
+.dark .ma-settings__head {
+    border-bottom-color: rgba(148, 163, 184, 0.2);
+}
+
+.dark .ma-settings__icon {
+    color: #93c5fd;
+    background: rgba(56, 189, 248, 0.14);
+}
+
+/* Sectioned settings grid — flat cards, per-group accent chips.
+   Base = 2 columns (tablet/compact shell). The desktop 12-column composition
+   lives in the min-width:1280px block further down. */
+/* Cards stretch to their row so a group that wraps its chips onto a second line
+   does not leave its neighbour floating with a ragged bottom edge. */
+.ma-settings__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ma-gap);
+    align-items: stretch;
+}
+
+.ma-section {
+    --sec: var(--game-accent-strong);
+    --sec-ink: var(--game-accent-strong);
+    --sec-rgb: var(--game-accent-rgb);
+    display: grid;
+    gap: var(--ma-sec-gap);
+    align-content: start;
+    padding: var(--ma-sec-pad);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 14px;
+    background: var(--game-surface);
+    box-shadow: none;
+}
+
+.ma-section[hidden] {
+    display: none;
+}
+
+/* Rejim is the one choice that changes what the whole session is, so it leads
+   the form on its own row and carries the brand tint the groups below do not. */
+.ma-section--wide {
+    grid-column: 1 / -1;
+    border-color: rgba(var(--game-accent-rgb), 0.24);
+    background:
+        linear-gradient(135deg, rgba(var(--game-accent-rgb), 0.08), rgba(var(--game-accent-rgb), 0.02) 62%),
+        var(--game-surface);
+}
+
+.ma-section[data-accent="purple"] { --sec: #7c3aed; --sec-ink: #7c3aed; --sec-rgb: 124, 58, 237; }
+.ma-section[data-accent="blue"] { --sec: #2563eb; --sec-ink: #2563eb; --sec-rgb: 37, 99, 235; }
+.ma-section[data-accent="green"] { --sec: #16a34a; --sec-ink: #16a34a; --sec-rgb: 22, 163, 74; }
+.ma-section[data-accent="orange"] { --sec: #ea580c; --sec-ink: #ea580c; --sec-rgb: 234, 88, 12; }
+.ma-section[data-accent="cyan"] { --sec: #0e7490; --sec-ink: #0e7490; --sec-rgb: 14, 116, 144; }
+
+.dark .ma-section {
+    border-color: rgba(148, 163, 184, 0.2);
+    background: rgba(2, 6, 23, 0.34);
+}
+
+.dark .ma-section[data-accent="purple"] { --sec-ink: #a78bfa; }
+.dark .ma-section[data-accent="blue"] { --sec-ink: #60a5fa; }
+.dark .ma-section[data-accent="green"] { --sec-ink: #4ade80; }
+.dark .ma-section[data-accent="orange"] { --sec-ink: #fb923c; }
+.dark .ma-section[data-accent="cyan"] { --sec-ink: #22d3ee; }
+.dark .ma-section[data-accent="brand"] { --sec-ink: var(--game-accent); }
+
+.ma-section__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ma-section__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 27px;
+    height: 27px;
+    flex-shrink: 0;
+    border-radius: 9px;
+    background: rgba(var(--sec-rgb), 0.14);
+    color: var(--sec-ink);
+    font-size: var(--fs-section-icon);
+}
+
+.ma-section__icon svg {
+    width: 1.2em;
+    height: 1.2em;
+}
+
+.ma-section__title {
+    font-size: var(--fs-section-title);
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--game-text);
+}
+
+/* Chip presets (operations / digits / chain / rounds / speed / formulas) */
+.ma-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.ma-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--ma-chip-h);
+    min-width: 44px;
+    padding: 0 12px;
+    border: 1.5px solid rgba(148, 163, 184, 0.26);
+    border-radius: 11px;
+    background: var(--game-surface-muted);
+    color: var(--game-text-soft);
+    font-size: var(--fs-chip);
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform 0.1s ease, border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.ma-chip[hidden] {
+    display: none;
+}
+
+/* One accent for every selected chip (site brand). Per-group colors live only on
+   the section icons (--sec-ink / --sec-rgb), not on the chips. */
+.ma-chip:hover:not(.is-active):not(:disabled):not(:has(input:checked)) {
+    border-color: rgba(var(--game-accent-rgb), 0.5);
+    background: rgba(var(--game-accent-rgb), 0.06);
+    color: var(--game-accent-strong);
+}
+
+.ma-chip:active:not(:disabled) {
+    transform: scale(0.95);
+}
+
+.ma-chip.is-active {
+    border-color: var(--game-accent);
+    background: var(--game-accent);
+    color: #fff;
+    box-shadow: 0 10px 20px -14px rgba(var(--game-accent-rgb), 0.95);
+}
+
+.ma-chip.is-active:hover:not(:disabled),
+.ma-chip--radio:has(input:checked):hover {
+    border-color: var(--game-accent-strong);
+    background: var(--game-accent-strong);
+    color: #fff;
+}
+
+.ma-chip:disabled,
+.ma-chip[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.ma-chip--sm {
+    min-height: var(--ma-chip-h-sm);
+    min-width: 38px;
+    padding: 0 10px;
+    font-size: var(--fs-chip-sm);
+}
+
+.ma-chip--radio {
+    position: relative;
+}
+
+.ma-chip--radio input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.ma-chip--radio:has(input:checked) {
+    border-color: var(--game-accent);
+    background: var(--game-accent);
+    color: #fff;
+    box-shadow: 0 10px 20px -14px rgba(var(--game-accent-rgb), 0.95);
+}
+
+.ma-digits .ma-chip {
+    min-width: 50px;
+}
+
+/* :focus-within would also fire on a plain mouse click, which put a ring on
+   every chip the teacher touched. */
+.ma-chip:focus-visible,
+.ma-chip--radio:has(input:focus-visible) {
+    outline: 2px solid var(--game-accent);
+    outline-offset: 2px;
+}
+
+.dark .ma-chip:not(.is-active):not(:has(input:checked)) {
+    border-color: rgba(148, 163, 184, 0.3);
+    background: rgba(148, 163, 184, 0.08);
+}
+
+.dark .ma-chip:hover:not(.is-active):not(:disabled):not(:has(input:checked)) {
+    border-color: rgba(96, 165, 250, 0.65);
+    background: rgba(96, 165, 250, 0.14);
+    color: #bfdbfe;
+}
+
+/* Law sub-groups (5 / 10 formula chips) */
+.ma-subfield {
+    display: grid;
+    gap: 8px;
+    padding-top: 4px;
+}
+
+.ma-subfield[hidden] {
+    display: none;
+}
+
+.ma-subfield__label {
+    font-size: var(--fs-hint);
+    font-weight: 700;
+    color: var(--game-text-muted);
+}
+
+/* Rejim — compact segmented control (single row) with one shared hint line
+   below for the selected mode. Selected segment uses the single brand accent. */
+.ma-method--segmented {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    padding: 5px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 14px;
+    background: var(--game-surface-muted);
+}
+
+.ma-method__opt {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--ma-chip-h);
+    padding: 0 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ma-method__opt input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.ma-method__opt:hover:not(:has(input:checked)) {
+    background: rgba(var(--game-accent-rgb), 0.1);
+}
+
+.ma-method__opt:hover:not(:has(input:checked)) .ma-method__name {
+    color: var(--game-accent-strong);
+}
+
+.ma-method__opt:has(input:checked) {
+    background: var(--game-accent);
+    box-shadow: 0 10px 20px -14px rgba(var(--game-accent-rgb), 0.95);
+}
+
+.ma-method__opt:has(input:checked):hover {
+    background: var(--game-accent-strong);
+}
+
+.ma-method__opt:has(input:focus-visible) {
+    outline: 2px solid var(--game-accent);
+    outline-offset: 2px;
+}
+
+.ma-method__name {
+    font-size: var(--fs-method-name);
+    font-weight: 800;
+    color: var(--game-text-soft);
+    text-align: center;
+}
+
+.ma-method__opt:has(input:checked) .ma-method__name {
+    color: #fff;
+}
+
+.ma-method__hint {
+    margin: 6px 0 0;
+    font-size: var(--fs-hint);
+    line-height: 1.4;
+    color: var(--game-text-muted);
+}
+
+.dark .ma-method--segmented {
+    border-color: rgba(148, 163, 184, 0.24);
+    background: rgba(2, 6, 23, 0.4);
+}
+
+.dark .ma-method__opt:hover:not(:has(input:checked)) {
+    background: rgba(96, 165, 250, 0.14);
+}
+
+.dark .ma-method__opt:hover:not(:has(input:checked)) .ma-method__name {
+    color: #bfdbfe;
+}
+
+.ma-settings__foot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--ma-gap);
+}
+
+.ma-alert--summary {
+    max-width: none;
+    margin-top: 10px;
+}
+
+.ma-start-btn {
+    width: 100%;
+    max-width: 300px;
+    min-height: 48px;
+    font-size: var(--fs-start-btn);
+}
+
+/* =========================================================================
+   Stage screens (countdown / flash / answer / feedback)
+   ========================================================================= */
+/* Pinned to the shell, not to the scaled stage: at 70% zoom a stage child would
+   drift a third of the way into the board instead of holding its corner. */
+.ma-progress {
+    position: absolute;
+    top: clamp(8px, 1.4vh, 16px);
+    right: clamp(10px, 1.4vw, 20px);
+    z-index: 3;
+    padding: 6px 14px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.78);
+    color: #fff;
+    font-size: var(--fs-progress);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+}
+
+/* The slate pill is the page background in dark mode, so the counter needs its
+   own surface there instead of vanishing into the board. */
+.dark .ma-progress {
+    border-color: rgba(148, 163, 184, 0.28);
+    background: rgba(148, 163, 184, 0.16);
+    color: var(--game-text);
+}
+
+/* Countdown */
+.ma-countdown {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    z-index: 4;
+}
+
+.ma-countdown[hidden] {
+    display: none;
+}
+
+.ma-countdown__num {
+    font-size: var(--fs-countdown);
+    font-weight: 800;
+    line-height: 1;
+    color: var(--game-accent-strong);
+    text-shadow: 0 12px 30px rgba(var(--game-accent-rgb), 0.35);
+}
+
+/* The last beat is a word, not a digit: at the digit token uz "Boshlandi" is
+   wider than the board and the shell clips it on both sides. */
+.ma-countdown__num.is-word {
+    font-size: var(--fs-countdown-word);
+    max-width: 100%;
+    text-align: center;
+}
+
+.ma-countdown__num.is-pop {
+    animation: ma-count-pop 0.7s ease;
+}
+
+@keyframes ma-count-pop {
+    0% { opacity: 0; transform: scale(0.4); }
+    35% { opacity: 1; transform: scale(1.12); }
+    70% { transform: scale(1); }
+    100% { opacity: 0.25; transform: scale(0.85); }
+}
+
+/* Flash */
+.ma-flash {
+    display: grid;
+    place-items: center;
+    gap: 34px;
+    width: 100%;
+}
+
+.ma-flash[hidden] {
+    display: none;
+}
+
+.ma-term {
+    min-height: var(--fs-flash);
+    max-width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--fs-flash);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Expression flashes ("36 × 5", "999 ÷ 9", the "= 180" reveal) are far wider than
+   a single term — clamp them a notch smaller so they never overflow the stage at
+   320px or under zoom. */
+.ma-term.is-expr,
+.ma-term.is-expr.is-pop {
+    font-size: var(--fs-flash-expr);
+}
+
+.ma-term.is-pop {
+    animation: ma-term-pop 0.14s ease;
+}
+
+@keyframes ma-term-pop {
+    0% { transform: scale(0.6); opacity: 0.2; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+.ma-dots {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 9px;
+    max-width: 72%;
+}
+
+.ma-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: rgba(148, 163, 184, 0.4);
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.ma-dot.is-done {
+    background: var(--game-accent);
+}
+
+.ma-dot.is-active {
+    background: var(--game-accent-strong);
+    transform: scale(1.4);
+}
+
+/* Answer — the entry field and the pad read as one panel so the eye moves from
+   the prompt to the keys without a second surface in between. */
+.ma-answer {
+    display: grid;
+    gap: 14px;
+    width: min(100%, 440px);
+    justify-items: center;
+    padding: 22px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: var(--ma-radius);
+    background: var(--game-surface-muted);
+}
+
+.ma-answer[hidden] {
+    display: none;
+}
+
+.ma-answer__prompt {
+    margin: 0;
+    font-size: var(--fs-answer-prompt);
+    font-weight: 700;
+    color: var(--game-text-soft);
+    text-align: center;
+}
+
+.ma-answer__input-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+}
+
+.ma-answer__input {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 72px;
+    padding: 0 16px;
+    border: 2px solid rgba(148, 163, 184, 0.3);
+    border-radius: 16px;
+    background: var(--game-surface);
+    color: var(--game-text);
+    font-size: var(--fs-answer-input);
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.ma-answer__input:focus {
+    outline: none;
+    border-color: var(--game-accent);
+    box-shadow: 0 0 0 4px rgba(var(--game-accent-rgb), 0.14);
+}
+
+.dark .ma-answer {
+    border-color: rgba(148, 163, 184, 0.2);
+    background: rgba(2, 6, 23, 0.34);
+}
+
+.dark .ma-answer__input {
+    background: rgba(2, 6, 23, 0.55);
+}
+
+.ma-keypad {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+}
+
+.ma-key {
+    min-height: 64px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 14px;
+    background: var(--game-surface);
+    color: var(--game-text);
+    font-size: var(--fs-key);
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform 0.1s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.ma-key:hover {
+    border-color: rgba(var(--game-accent-rgb), 0.4);
+    background: var(--game-surface-muted);
+}
+
+.ma-key:active {
+    transform: scale(0.94);
+    background: rgba(var(--game-accent-rgb), 0.14);
+    border-color: rgba(var(--game-accent-rgb), 0.5);
+}
+
+.ma-key:focus-visible {
+    outline: 2px solid var(--game-accent);
+    outline-offset: 2px;
+}
+
+.ma-key--sign,
+.ma-key--del {
+    color: var(--game-accent-strong);
+    background: rgba(var(--game-accent-rgb), 0.08);
+    border-color: rgba(var(--game-accent-rgb), 0.2);
+}
+
+.ma-key--del {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ma-key--del svg {
+    width: 1em;
+    height: 1em;
+}
+
+.ma-key--ok {
+    grid-column: 1 / -1;
+    border-color: transparent;
+    background: linear-gradient(135deg, var(--game-accent), var(--game-accent-strong));
+    color: #fff;
+    box-shadow: 0 16px 28px -20px rgba(var(--game-accent-rgb), 0.85);
+}
+
+.ma-key--ok:hover {
+    border-color: transparent;
+    background: linear-gradient(135deg, var(--game-accent-strong), var(--game-accent-strong));
+}
+
+.dark .ma-key {
+    background: rgba(2, 6, 23, 0.5);
+}
+
+.dark .ma-key--sign,
+.dark .ma-key--del {
+    color: #93c5fd;
+    background: rgba(96, 165, 250, 0.14);
+    border-color: rgba(96, 165, 250, 0.28);
+}
+
+.dark .ma-key:hover {
+    border-color: rgba(96, 165, 250, 0.4);
+    background: rgba(96, 165, 250, 0.14);
+}
+
+/* Feedback — same panel shape as the answer screen, tinted by verdict, so the
+   two states of one turn read as one component rather than two screens. */
+.ma-feedback {
+    display: grid;
+    place-items: center;
+    gap: 16px;
+    width: min(100%, 720px);
+    padding: 36px 40px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: var(--ma-radius);
+    background: var(--game-surface-muted);
+    text-align: center;
+}
+
+.ma-feedback[hidden] {
+    display: none;
+}
+
+.ma-feedback[data-state="correct"] {
+    border-color: rgba(var(--game-success-rgb), 0.34);
+    background: rgba(var(--game-success-rgb), 0.09);
+    animation: ma-flash-good 0.5s ease;
+}
+
+.ma-feedback[data-state="wrong"] {
+    border-color: rgba(var(--game-danger-rgb), 0.34);
+    background: rgba(var(--game-danger-rgb), 0.08);
+    animation: ma-shake 0.5s ease;
+}
+
+@keyframes ma-flash-good {
+    0% { transform: scale(0.9); opacity: 0.4; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes ma-shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-12px); }
+    40% { transform: translateX(12px); }
+    60% { transform: translateX(-8px); }
+    80% { transform: translateX(8px); }
+}
+
+.ma-feedback__icon {
+    display: grid;
+    place-items: center;
+    width: var(--fs-feedback-icon);
+    height: var(--fs-feedback-icon);
+    border-radius: 999px;
+    background: color-mix(in srgb, currentColor 14%, transparent);
+    line-height: 1;
+}
+
+.ma-feedback__icon svg {
+    width: 60%;
+    height: 60%;
+}
+
+.ma-feedback[data-state="correct"] .ma-feedback__icon {
+    color: var(--game-success);
+}
+
+.ma-feedback[data-state="wrong"] .ma-feedback__icon {
+    color: var(--game-danger);
+}
+
+.ma-feedback__title {
+    font-size: var(--fs-feedback-title);
+    font-weight: 800;
+    color: var(--game-text);
+}
+
+.ma-feedback__detail {
+    font-size: var(--fs-feedback-detail);
+    font-weight: 800;
+    color: var(--game-danger);
+    font-variant-numeric: tabular-nums;
+}
+
+.ma-feedback__chain {
+    max-width: 100%;
+    font-size: var(--fs-feedback-chain);
+    font-weight: 700;
+    line-height: 1.45;
+    color: var(--game-text-soft);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.dark .ma-feedback {
+    border-color: rgba(148, 163, 184, 0.2);
+    background: rgba(2, 6, 23, 0.34);
+}
+
+.dark .ma-feedback[data-state="correct"] {
+    border-color: rgba(var(--game-success-rgb), 0.4);
+    background: rgba(var(--game-success-rgb), 0.12);
+}
+
+.dark .ma-feedback[data-state="wrong"] {
+    border-color: rgba(var(--game-danger-rgb), 0.4);
+    background: rgba(var(--game-danger-rgb), 0.12);
+}
+
+/* =========================================================================
+   Summary modal extras
+   ========================================================================= */
+/* Summary modal: bounded height + internal scroll so it never clips inside
+   .game-surface (incl. card-fullscreen and short viewports). The action row is
+   pinned as a flex footer that stays visible while the body scrolls. */
+.ma-summary-card {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 520px);
+    max-height: 100%;
+    padding-top: 22px;
+    padding-bottom: 16px;
+    text-align: center;
+}
+
+.ma-summary-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 2px 2px 4px;
+    margin: -2px -2px 0;
+    scrollbar-width: thin;
+}
+
+.ma-summary-buttons {
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.dark .ma-summary-buttons {
+    border-top-color: rgba(148, 163, 184, 0.24);
+}
+
+.ma-summary-buttons .restart-btn,
+.ma-summary-buttons .home-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 7px;
+    padding: 0 12px;
+    white-space: nowrap;
+}
+
+/* Reyting stays a small secondary action (does not grow with the others). */
+.ma-summary-buttons .ma-summary-leaderboard-btn {
+    flex: 0 1 auto;
+}
+
+.ma-summary-leaderboard-btn svg {
+    color: var(--ma-gold);
+}
+
+.dark .ma-summary-leaderboard-btn svg {
+    color: #fbbf24;
+}
+
+/* The result tile follows the verdict the card already carries, so a run below
+   the pass mark stops opening under a brand-blue tick. */
+.ma-result-icon [data-result-icon="fail"],
+.ma-result-icon [data-result-icon="partial"],
+.ma-result-icon [data-result-icon="neutral"] {
+    display: none;
+}
+
+/* The middle band keeps the neutral brand tile, so the danger ink and the
+   warning triangle stay reserved for the low band. */
+.ma-page .modal-card[data-result="partial"] .ma-result-icon [data-result-icon="pass"],
+.ma-page .modal-card[data-result="neutral"] .ma-result-icon [data-result-icon="pass"] {
+    display: none;
+}
+
+.ma-page .modal-card[data-result="partial"] .ma-result-icon [data-result-icon="partial"] {
+    display: block;
+}
+
+.ma-page .modal-card[data-result="neutral"] .ma-result-icon [data-result-icon="neutral"] {
+    display: block;
+}
+
+/* The shared default tile keeps --game-accent-strong in dark, which is 2.7:1 on
+   the dark card; this is the ink the dark score pill already uses. */
+.dark .ma-page .modal-card[data-result="partial"] .ma-result-icon {
+    color: #60a5fa;
+}
+
+.ma-page .modal-card[data-result="wrong"] .ma-result-icon {
+    background: linear-gradient(145deg, rgba(var(--game-danger-rgb), 0.18), rgba(var(--game-danger-rgb), 0.08));
+    color: var(--game-danger);
+    box-shadow: 0 18px 34px -24px rgba(var(--game-danger-rgb), 0.6);
+}
+
+.ma-page .modal-card[data-result="wrong"] .ma-result-icon [data-result-icon="pass"] {
+    display: none;
+}
+
+.ma-page .modal-card[data-result="wrong"] .ma-result-icon [data-result-icon="fail"] {
+    display: block;
+}
+
+.ma-page .modal-card[data-result="victory"] .ma-result-icon {
+    background: linear-gradient(145deg, rgba(var(--game-success-rgb), 0.2), rgba(var(--game-success-rgb), 0.08));
+    color: var(--game-success);
+    box-shadow: 0 18px 34px -24px rgba(var(--game-success-rgb), 0.6);
+}
+
+/* Summary title + percent join the scale (scoped; shared/page.css untouched). */
+.ma-page .modal-title {
+    font-size: var(--fs-modal-title);
+}
+
+.ma-page .modal-score {
+    font-size: var(--fs-percent);
+}
+
+/* Group (demonstration) summary: neutral header, no percent bar/tiles. */
+.modal-card[data-result="neutral"] .modal-score {
+    color: var(--game-text);
+    font-size: var(--fs-percent-neutral);
+    letter-spacing: -0.01em;
+}
+
+.ma-progressbar {
+    height: 12px;
+    margin-top: 14px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(148, 163, 184, 0.3);
+}
+
+.ma-progressbar[hidden] {
+    display: none;
+}
+
+.ma-progressbar__fill {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, rgb(var(--game-success-rgb)), var(--game-success));
+    transition: width 0.6s ease;
+}
+
+.ma-progressbar__fill[data-tone="fair"] {
+    background: var(--game-warning);
+}
+
+.ma-progressbar__fill[data-tone="bad"] {
+    background: linear-gradient(90deg, #f97316, #ef4444);
+}
+
+/* Summary body columns. Stacked (single column) below 1024px; a 2-column grid
+   (stats table | review list) from 1024px up so wide monitors fill the extra
+   width instead of forcing a long scroll. The wrapper owns the top gap so the
+   children keep flush edges in both layouts. */
+.ma-summary-cols {
+    display: grid;
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.ma-summary-cols > .ma-summary-table,
+.ma-summary-cols > .ma-review {
+    margin-top: 0;
+}
+
+/* Summary — compact table-like grid rows (label | value). Self-contained rows
+   stay tidy when class mode hides the answer/score rows (grid gap collapses). */
+.ma-summary-table {
+    display: grid;
+    gap: 6px;
+    margin-top: 16px;
+    text-align: left;
+}
+
+.ma-summary-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 13px;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 12px;
+    background: var(--game-surface-muted);
+}
+
+.ma-summary-row__label {
+    color: var(--game-text-muted);
+    font-size: var(--fs-row-label);
+    font-weight: 700;
+}
+
+.ma-summary-row__value {
+    color: var(--game-text);
+    font-size: var(--fs-row);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.ma-summary-row__value--gold {
+    color: var(--ma-gold);
+}
+
+.dark .ma-summary-row {
+    border-color: rgba(148, 163, 184, 0.2);
+    background: rgba(2, 6, 23, 0.4);
+}
+
+.ma-review {
+    margin-top: 16px;
+    text-align: left;
+}
+
+.ma-review__title {
+    font-size: var(--fs-review-title);
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: var(--game-text-muted);
+    margin-bottom: 8px;
+}
+
+.ma-review__list {
+    display: grid;
+    gap: 6px;
+    max-height: 220px;
+    overflow: auto;
+    padding-right: 4px;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(var(--game-accent-rgb), 0.34) transparent;
+}
+
+.ma-review__row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px;
+    background: var(--game-surface-muted);
+}
+
+.ma-review__row.is-correct {
+    border-color: rgba(var(--game-success-rgb), 0.4);
+    background: rgba(var(--game-success-rgb), 0.08);
+}
+
+.ma-review__row.is-wrong {
+    border-color: rgba(var(--game-danger-rgb), 0.4);
+    background: rgba(var(--game-danger-rgb), 0.08);
+}
+
+.ma-review__expr {
+    flex: 1 1 auto;
+    font-size: var(--fs-review);
+    font-weight: 700;
+    color: var(--game-text);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.ma-review__answer {
+    flex-shrink: 0;
+    font-size: var(--fs-review);
+    font-weight: 800;
+    color: var(--game-text-soft);
+    font-variant-numeric: tabular-nums;
+}
+
+.ma-review__mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 22px;
+}
+
+.ma-review__mark svg {
+    width: 15px;
+    height: 15px;
+}
+
+.ma-review__row.is-correct .ma-review__mark {
+    color: var(--game-success);
+}
+
+.ma-review__row.is-wrong .ma-review__mark {
+    color: var(--game-danger);
+}
+
+.dark .ma-review__row {
+    background: rgba(2, 6, 23, 0.4);
+    border-color: rgba(148, 163, 184, 0.2);
+}
+
+/* The neutral dark row above outranks the verdict tints, so each state needs its
+   own dark rule or the review list loses its colour coding entirely. */
+.dark .ma-review__row.is-correct {
+    border-color: rgba(var(--game-success-rgb), 0.42);
+    background: rgba(var(--game-success-rgb), 0.14);
+}
+
+.dark .ma-review__row.is-wrong {
+    border-color: rgba(var(--game-danger-rgb), 0.42);
+    background: rgba(var(--game-danger-rgb), 0.14);
+}
+
+.ma-timestamp {
+    margin-top: 10px;
+    font-size: var(--fs-timestamp);
+    color: var(--game-text-muted);
+}
+
+/* Confetti */
+.ma-confetti {
+    position: absolute;
+    top: -12px;
+    z-index: 6;
+    width: 9px;
+    height: 14px;
+    border-radius: 2px;
+    pointer-events: none;
+    animation: ma-confetti-fall 1.5s ease-in forwards;
+}
+
+@keyframes ma-confetti-fall {
+    0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+    100% { transform: translate(var(--x, 0), 120%) rotate(540deg); opacity: 0; }
+}
+
+/* =========================================================================
+   Responsive
+   ========================================================================= */
+/* Vertical room, not width, decides how much the form may breathe: the same
+   panel has to clear a 768px-tall laptop and still look composed on 1080p. */
+@media (min-height: 860px) {
+    .ma-page {
+        --ma-pad: 18px;
+        --ma-gap: 12px;
+        --ma-sec-pad: 14px 16px;
+        --ma-sec-gap: 9px;
+        --ma-chip-h: 42px;
+        --ma-chip-h-sm: 38px;
+    }
+}
+
+/* From lg the Rejim card puts its hint beside the segmented control instead of
+   under it, which is the row that otherwise costs the form the most height. */
+@media (min-width: 1024px) {
+    .ma-section--wide {
+        grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+        align-items: center;
+        column-gap: 16px;
+    }
+
+    .ma-section--wide .ma-section__head {
+        grid-column: 1 / -1;
+    }
+
+    .ma-method__hint {
+        margin: 0;
+    }
+}
+
+/* Desktop / notebook (xl and up): 12-column compact composition so the topbar,
+   every default settings group and the Boshlash CTA fit without a page scroll on
+   1366×768+ screens. Rejim spans the row; Amallar + Mashq turi share the next
+   row; the four numeric groups sit four-across on the last row. With the
+   addsub-only groups hidden the remaining four sit four-across on one row. */
+@media (min-width: 1280px) {
+    .ma-settings__grid {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+
+    .ma-col-3 { grid-column: span 3; }
+    .ma-col-9 { grid-column: span 9; }
+
+    /* The 5- and 10-formula groups share the wide law card instead of stacking:
+       that stacked row is the only thing that pushed Aralash past one screen. */
+    .ma-section:has(> .ma-subfield) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 16px;
+    }
+
+    .ma-section:has(> .ma-subfield) > .ma-section__head,
+    .ma-section:has(> .ma-subfield) > .ma-chips {
+        grid-column: 1 / -1;
+    }
+
+    .ma-section:has(> .ma-subfield[hidden]) > .ma-subfield {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (min-width: 1024px) {
+    /* Summary modal widens and lays the stats table beside the review list, so
+       everything fits with little or no scrolling. The action row (a flex footer
+       outside .ma-summary-scroll) keeps spanning the full width below. */
+    .ma-summary-card {
+        width: min(92%, 880px);
+    }
+
+    .ma-summary-cols {
+        grid-template-columns: 1fr 1.2fr;
+        align-items: start;
+    }
+
+    /* Review column scrolls on its own only when very long, keeping the modal
+       body itself scroll-free in the common case. */
+    .ma-summary-cols .ma-review:not([hidden]) {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .ma-summary-cols .ma-review__list {
+        max-height: min(46vh, 420px);
+    }
+}
+
+/* Below 768px the canvas is abandoned for a fluid flow board: scaling a 1000px
+   design down to a 360px phone would leave the keypad untappable, so --ma-flow
+   tells the fitter to stand down and the shell scrolls instead. The stage tokens
+   go back to viewport clamps for exactly this mode. */
+@media (max-width: 767.98px) {
+    .ma-page {
+        --ma-flow: 1;
+        --fs-flash: clamp(4rem, 30vmin, 11rem);
+        --fs-flash-expr: clamp(2.4rem, 18vmin, 6rem);
+        --fs-countdown: clamp(4rem, 26vmin, 9rem);
+        --fs-countdown-word: clamp(2.6rem, 16vw, 6rem);
+        --fs-answer-input: clamp(1.9rem, 6.5vw, 2.4rem);
+        --fs-answer-prompt: clamp(0.92rem, 3.6vw, 1.05rem);
+        --fs-key: clamp(1.4rem, 5vw, 1.75rem);
+        --fs-feedback-icon: clamp(3rem, 12vmin, 5rem);
+        --fs-feedback-title: clamp(1.4rem, 6vmin, 2.2rem);
+        --fs-feedback-detail: clamp(1.2rem, 5vmin, 1.8rem);
+        --fs-feedback-chain: clamp(0.95rem, 3.5vmin, 1.25rem);
+        --fs-method-name: clamp(0.8rem, 3.4vw, 0.92rem);
+        --ma-pad: 14px;
+        --ma-gap: 6px;
+        --ma-sec-pad: 8px 10px;
+        --ma-sec-gap: 6px;
+    }
+
+    .ma-shell {
+        align-items: flex-start;
+        overflow: hidden auto;
+        overscroll-behavior: contain;
+    }
+
+    .ma-stage {
+        width: 100%;
+    }
+
+    .ma-board {
+        width: 100%;
+        min-height: min(78dvh, 560px);
+        padding: 12px;
+    }
+
+    /* Two segments now share a phone row, so the inline padding gives way
+       before the longest label clips at 320px. */
+    .ma-method__opt {
+        padding: 0 6px;
+    }
+
+    .ma-flash {
+        gap: 22px;
+    }
+
+    .ma-answer {
+        width: 100%;
+        padding: 14px;
+    }
+
+    .ma-key {
+        min-height: 58px;
+    }
+
+    .ma-feedback {
+        padding: 18px 16px;
+    }
+}
+
+@media (max-width: 424.98px) {
+    .ma-settings__grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 639.98px) {
+    /* The name still has to reach a screen reader once the label is off screen,
+       so it is clipped rather than removed from the tree. */
+    .ma-identity__content {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    .ma-identity {
+        justify-content: center;
+        width: 40px;
+        min-width: 40px;
+        padding: 0;
+    }
+
+    .ma-identity__edit {
+        display: none;
+    }
+}
+
+/* Touch devices: larger keypad + touch targets. --fs-key is bumped (flat) so the
+   digits stay bold and big on phones/tablets. */
+@media (hover: none) and (pointer: coarse) {
+    .ma-page {
+        --fs-key: 1.95rem;
+        --ma-chip-h: 46px;
+        --ma-chip-h-sm: 42px;
+    }
+
+    .ma-key {
+        min-height: 64px;
+    }
+}
+
+/* Short viewports need no height guard on the canvas: the fit divides the design
+   height by the space the shell actually offers. The flow board keeps one. */
+@media (max-width: 767.98px) and (max-height: 650px) {
+    .ma-page {
+        --fs-flash: clamp(3rem, 22vmin, 9rem);
+        --fs-flash-expr: clamp(2.4rem, 15vmin, 6.5rem);
+        --fs-countdown: clamp(4rem, 22vmin, 10rem);
+        --fs-countdown-word: clamp(2.4rem, 14vw, 5.5rem);
+    }
+
+    .ma-board {
+        min-height: min(70dvh, 360px);
+    }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    .ma-term.is-pop,
+    .ma-countdown__num.is-pop,
+    .ma-feedback[data-state="correct"],
+    .ma-feedback[data-state="wrong"],
+    .ma-confetti {
+        animation: none;
+    }
+
+    .ma-progressbar__fill,
+    .ma-stage,
+    .ma-dot,
+    .ma-chip,
+    .ma-key,
+    .ma-identity,
+    .ma-method__opt {
+        transition: none;
+    }
+
+    .ma-chip:active:not(:disabled),
+    .ma-key:active {
+        transform: none;
+    }
+
+    .ma-confetti {
+        display: none;
+    }
+}

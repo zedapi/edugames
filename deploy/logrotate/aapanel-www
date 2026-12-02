@@ -1,0 +1,63 @@
+# Log rotation for this host's nginx logs, as aaPanel configures them.
+#
+# This is the expected content of /etc/logrotate.d/aapanel-www, the single
+# logrotate entry that covers /www/wwwlogs/*.log on this host. aaPanel writes
+# that file itself and may rewrite it on upgrade, so this copy is a reference to
+# compare against, not a file to install over it:
+#
+#     sudo deploy/logrotate/install-retention.sh      # raises only `rotate`
+#     deploy/logrotate/verify-log-retention.sh        # fails on any drift
+#     logrotate -d /etc/logrotate.d/aapanel-www       # dry run, rotates nothing
+#
+# Never add a second entry matching /www/wwwlogs/*.log, including a backup copy
+# left inside /etc/logrotate.d/ — logrotate's default `tabooext` does not skip
+# `.bak`. Two entries over one glob race each other and which archive survives
+# is non-deterministic; the verify script treats any second entry as a failure.
+#
+# Finding: ARCH-11 in reports/legacy-traffic-brief/2026-09-08-audit.md asked for
+# a committed rotation policy, because nothing committed rotated these logs and
+# the access log grew without bound on a host whose disk exhaustion takes MySQL
+# down with it. Until 2026-11-12 the committed file described /var/log/nginx/*.log
+# with `create 0640 www-data adm` and /run/nginx.pid — no such path, account or
+# pid file exists here — and it was never installed at all.
+#
+# One entry covers the whole directory, so the window below applies to every
+# site on this host, not only edugames.uz.
+#
+# `rotate 14` is 14 days only because `daily` is above it and logrotate is
+# invoked once a day: `maxsize` rotates before the frequency interval, so a
+# second invocation in one day, or `weekly` here, would make 14 generations
+# fewer days or more. The verify script measures all three.
+#
+# 14 days is the retention window (owner decision 2026-11-12): long enough to
+# investigate a spike or an abuse pattern the week after it happened, short
+# enough that the compressed archive stays small. This is an operational log,
+# not the audit trail — the application's own retention windows are unaffected.
+#
+# `create 0600 www www` and `su www www` are the nginx worker account on this
+# host (`user www www` in /www/server/nginx/conf/nginx.conf); the mode keeps the
+# log readable and writable by exactly the account that writes it.
+
+/www/wwwlogs/*.log {
+    daily
+    rotate 14
+    maxsize 200M
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0600 www www
+    su www www
+    sharedscripts
+
+    # `USR1` makes the master process reopen its log files. It is not a config
+    # reload: no worker is replaced and no connection is dropped, which is why
+    # it is the correct signal here and `nginx -s reload` is not.
+    #
+    # `delaycompress` above exists for the same reason: workers keep writing to
+    # the old file descriptor for a moment after the rename, so compressing on
+    # the same pass would truncate the tail of that log.
+    postrotate
+        [ -f /www/server/nginx/logs/nginx.pid ] && kill -USR1 $(cat /www/server/nginx/logs/nginx.pid) || true
+    endscript
+}

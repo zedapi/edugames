@@ -1,0 +1,219 @@
+{
+  "source": "de-vocab-animals-a1",
+  "cover": "covers/en-vocab-animals-a1.webp",
+  "game_key": "tug_of_war",
+  "title": "Deutscher Wortschatz: Tiere — Leicht (A1)",
+  "description": "Leichte Fragen zu Tiernamen, Tierlauten und Tierkindern auf Niveau A1 für die Klassen 1–4.",
+  "language": "de",
+  "subject_code": "DE_LANG",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "prompt": "Welches Tier macht „Muh“?",
+      "options": [
+        "die Ente",
+        "der Hund",
+        "die Katze",
+        "die Kuh"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welches Tier hat einen sehr langen Hals?",
+      "options": [
+        "die Maus",
+        "der Frosch",
+        "der Hase",
+        "die Giraffe"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welches Tier kann fliegen?",
+      "options": [
+        "der Vogel",
+        "der Fisch",
+        "das Pferd",
+        "das Schaf"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie heißt eine junge Katze?",
+      "options": [
+        "der Welpe",
+        "das Kätzchen",
+        "das Küken",
+        "das Kalb"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welches Tier lebt im Wasser und hat Flossen?",
+      "options": [
+        "der Fisch",
+        "die Ziege",
+        "der Löwe",
+        "der Bär"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welches Tier hat eine große Mähne und brüllt?",
+      "options": [
+        "der Hase",
+        "das Huhn",
+        "der Löwe",
+        "das Schaf"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welches Tier gibt uns Wolle?",
+      "options": [
+        "das Schwein",
+        "das Schaf",
+        "die Ente",
+        "die Kuh"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welches Tier hat lange Ohren und hoppelt?",
+      "options": [
+        "der Fisch",
+        "die Kuh",
+        "der Hase",
+        "die Schlange"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welches Tier hat schwarze und weiße Streifen?",
+      "options": [
+        "das Schwein",
+        "das Zebra",
+        "der Frosch",
+        "das Kamel"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welche Farbe hat ein Frosch meistens?",
+      "options": [
+        "grün",
+        "rosa",
+        "lila",
+        "orange"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welches Tier legt Eier?",
+      "options": [
+        "das Huhn",
+        "der Hund",
+        "das Pferd",
+        "die Katze"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welches Tier hat einen Rüssel?",
+      "options": [
+        "die Ziege",
+        "der Elefant",
+        "der Löwe",
+        "der Affe"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welches Tier macht „Wau, wau“?",
+      "options": [
+        "die Kuh",
+        "das Schaf",
+        "die Ente",
+        "der Hund"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welches Tier hat Höcker und lebt in der Wüste?",
+      "options": [
+        "der Frosch",
+        "der Delfin",
+        "der Pinguin",
+        "das Kamel"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welches Tier ist sehr langsam und hat einen Panzer?",
+      "options": [
+        "die Schildkröte",
+        "der Tiger",
+        "der Hase",
+        "das Pferd"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welches Tier klettert auf Bäume und mag Bananen?",
+      "options": [
+        "die Schlange",
+        "der Hai",
+        "der Frosch",
+        "der Affe"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie viele Beine hat eine Spinne?",
+      "options": [
+        "zwei",
+        "vier",
+        "acht",
+        "sechs"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welcher Vogel lebt in der Kälte und kann nicht fliegen?",
+      "options": [
+        "der Papagei",
+        "der Pinguin",
+        "die Eule",
+        "der Adler"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welches Tier ruft am Morgen „Kikeriki“?",
+      "options": [
+        "die Kuh",
+        "das Schwein",
+        "der Hahn",
+        "die Katze"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie heißt ein junger Hund?",
+      "options": [
+        "das Kätzchen",
+        "das Lamm",
+        "der Welpe",
+        "das Fohlen"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

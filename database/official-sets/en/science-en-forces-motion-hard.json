@@ -1,0 +1,218 @@
+{
+  "source": "science-en-forces-motion-hard",
+  "cover": "covers/science-en-forces-motion-hard.webp",
+  "game_key": "tug_of_war",
+  "title": "Science: Forces & Motion — Hard",
+  "description": "Hard questions in English about forces, Newton's laws, speed and simple machines for grades 8–11.",
+  "language": "en",
+  "subject_code": "fizika",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "What is a force?",
+      "options": [
+        "A kind of matter",
+        "A push or a pull",
+        "A type of light",
+        "A unit of speed"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which force pulls objects toward Earth?",
+      "options": [
+        "Friction",
+        "Tension",
+        "Magnetism",
+        "Gravity"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which unit measures force?",
+      "options": [
+        "Watt",
+        "Pascal",
+        "Newton",
+        "Joule"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which force slows down a box sliding on the floor?",
+      "options": [
+        "Thrust",
+        "Gravity",
+        "Lift",
+        "Friction"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Speed = distance ÷ ___.",
+      "options": [
+        "force",
+        "time",
+        "energy",
+        "mass"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Newton's first law is also called the law of ___.",
+      "options": [
+        "inertia",
+        "pressure",
+        "reflection",
+        "acceleration"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "In F = m × a, what is \"a\"?",
+      "options": [
+        "Area",
+        "Acceleration",
+        "Amplitude",
+        "Altitude"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "A car goes from 0 to 20 m/s in 4 s. What is its acceleration?",
+      "options": [
+        "5 m/s²",
+        "80 m/s²",
+        "4 m/s²",
+        "20 m/s²"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "A force of 12 N acts on a 3 kg mass. What is the acceleration?",
+      "options": [
+        "9 m/s²",
+        "36 m/s²",
+        "4 m/s²",
+        "15 m/s²"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is the weight of a 10 kg object on Earth (g ≈ 10 m/s²)?",
+      "options": [
+        "10 N",
+        "100 N",
+        "1000 N",
+        "1 N"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which law says every action has an equal and opposite reaction?",
+      "options": [
+        "Newton's first law",
+        "Newton's second law",
+        "Newton's third law",
+        "Ohm's law"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Air resistance is a type of ___.",
+      "options": [
+        "gravity",
+        "tension",
+        "magnetism",
+        "friction"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What does a speedometer measure?",
+      "options": [
+        "Speed",
+        "Force",
+        "Distance",
+        "Mass"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "An object at rest stays at rest unless a ___ acts on it.",
+      "options": [
+        "force",
+        "light",
+        "temperature",
+        "shadow"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What happens to friction on an icy road?",
+      "options": [
+        "It decreases",
+        "It doubles",
+        "It stays the same",
+        "It increases"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Momentum = mass × ___.",
+      "options": [
+        "force",
+        "time",
+        "velocity",
+        "area"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which simple machine is a ramp?",
+      "options": [
+        "A pulley",
+        "An inclined plane",
+        "A lever",
+        "A wheel and axle"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "A seesaw is an example of a ___.",
+      "options": [
+        "wedge",
+        "screw",
+        "lever",
+        "pulley"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "A runner covers 100 m in 10 s. What is the average speed?",
+      "options": [
+        "1000 m/s",
+        "1 m/s",
+        "100 m/s",
+        "10 m/s"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "On the Moon, your mass ___.",
+      "options": [
+        "becomes zero",
+        "becomes one sixth",
+        "doubles",
+        "stays the same"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

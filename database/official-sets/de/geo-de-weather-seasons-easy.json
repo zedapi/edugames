@@ -1,0 +1,98 @@
+{
+  "source": "geo-de-weather-seasons-easy",
+  "cover": "covers/geo-en-weather-seasons-easy.webp",
+  "game_key": "match_pairs",
+  "title": "Geografie: Wetter und Jahreszeiten — Leicht",
+  "description": "Ordne Wörter zu Wetter und Jahreszeiten ihrer Bedeutung zu. Leichtes Deutsch für die Klassen 1–4.",
+  "language": "de",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "left": "sonnig",
+      "right": "die Sonne scheint den ganzen Tag"
+    },
+    {
+      "left": "regnerisch",
+      "right": "Wasser tropft aus den Wolken"
+    },
+    {
+      "left": "der Schnee",
+      "right": "weiße Flocken fallen vom Himmel"
+    },
+    {
+      "left": "windig",
+      "right": "die Luft bewegt sich stark"
+    },
+    {
+      "left": "bewölkt",
+      "right": "der Himmel ist grau und voller Wolken"
+    },
+    {
+      "left": "der Nebel",
+      "right": "eine dichte Wolke direkt am Boden"
+    },
+    {
+      "left": "das Gewitter",
+      "right": "ein Unwetter mit Blitz und Donner"
+    },
+    {
+      "left": "heiß",
+      "right": "es ist sehr warm, man schwitzt"
+    },
+    {
+      "left": "kalt",
+      "right": "es ist sehr kühl, man friert"
+    },
+    {
+      "left": "der Winter",
+      "right": "die kälteste Jahreszeit"
+    },
+    {
+      "left": "der Sommer",
+      "right": "die wärmste Jahreszeit"
+    },
+    {
+      "left": "der Frühling",
+      "right": "die Jahreszeit, in der die Blumen zu blühen beginnen"
+    },
+    {
+      "left": "der Herbst",
+      "right": "die Jahreszeit, in der die Blätter fallen"
+    },
+    {
+      "left": "der Regenbogen",
+      "right": "ein bunter Bogen am Himmel nach dem Regen"
+    },
+    {
+      "left": "der Regenschirm",
+      "right": "hält dich im Regen trocken"
+    },
+    {
+      "left": "das Thermometer",
+      "right": "misst die Temperatur"
+    },
+    {
+      "left": "der Hagel",
+      "right": "kleine Eiskörner prasseln vom Himmel"
+    },
+    {
+      "left": "die Pfütze",
+      "right": "eine kleine Wasserstelle auf dem Weg"
+    },
+    {
+      "left": "der Donner",
+      "right": "das laute Krachen am Himmel"
+    },
+    {
+      "left": "der Blitz",
+      "right": "ein greller, zackiger Lichtstrahl"
+    }
+  ]
+}

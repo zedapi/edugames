@@ -1,0 +1,99 @@
+{
+  "source": "de-vocab-colors-shapes-a1",
+  "cover": "covers/en-vocab-colors-shapes-a1.webp",
+  "game_key": "match_pairs",
+  "title": "Deutscher Wortschatz: Farben und Formen — Leicht (A1)",
+  "description": "Ordne Farben und Formen der passenden Beschreibung zu. Leichter deutscher Wortschatz auf Niveau A1 für die Klassen 1–4.",
+  "language": "de",
+  "subject_code": "DE_LANG",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "left": "rot",
+      "right": "die Farbe einer reifen Tomate"
+    },
+    {
+      "left": "gelb",
+      "right": "die Farbe einer Banane"
+    },
+    {
+      "left": "grün",
+      "right": "die Farbe von Gras"
+    },
+    {
+      "left": "blau",
+      "right": "die Farbe des Himmels an einem klaren Tag"
+    },
+    {
+      "left": "weiß",
+      "right": "die Farbe von Schnee"
+    },
+    {
+      "left": "schwarz",
+      "right": "die Farbe von Kohle"
+    },
+    {
+      "left": "orange",
+      "right": "die Farbe einer Karotte"
+    },
+    {
+      "left": "braun",
+      "right": "die Farbe von Schokolade"
+    },
+    {
+      "left": "rosa",
+      "right": "Rot und Weiß gemischt"
+    },
+    {
+      "left": "lila",
+      "right": "Rot und Blau gemischt"
+    },
+    {
+      "left": "grau",
+      "right": "Schwarz und Weiß gemischt"
+    },
+    {
+      "left": "der Kreis",
+      "right": "flach und ganz rund, wie eine Münze"
+    },
+    {
+      "left": "das Quadrat",
+      "right": "vier gleich lange Seiten und vier Ecken"
+    },
+    {
+      "left": "das Dreieck",
+      "right": "eine Form mit drei Ecken"
+    },
+    {
+      "left": "das Rechteck",
+      "right": "vier Ecken, zwei lange und zwei kurze Seiten"
+    },
+    {
+      "left": "der Stern",
+      "right": "eine Form mit fünf Spitzen"
+    },
+    {
+      "left": "das Herz",
+      "right": "eine Form, die für Liebe steht"
+    },
+    {
+      "left": "das Oval",
+      "right": "eine Form wie ein Ei"
+    },
+    {
+      "left": "der Würfel",
+      "right": "ein Körper mit sechs quadratischen Flächen"
+    },
+    {
+      "left": "die Kugel",
+      "right": "ein Körper, der rund ist wie ein Ball"
+    }
+  ]
+}

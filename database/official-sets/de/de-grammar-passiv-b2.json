@@ -1,0 +1,219 @@
+{
+  "source": "de-grammar-passiv-b2",
+  "cover": "covers/en-grammar-passive-voice-b2.webp",
+  "game_key": "tug_of_war",
+  "title": "Deutsche Grammatik: Passiv — Schwer (B2)",
+  "description": "Wähle die richtige Passivform im Präsens, Präteritum, Perfekt und mit Modalverben. Schwere deutsche Grammatik auf Niveau B2 für die Klassen 8–11.",
+  "language": "de",
+  "subject_code": "DE_LANG",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B2",
+  "questions": [
+    {
+      "prompt": "Die Vase ___ gestern von der Katze umgeworfen.",
+      "options": [
+        "hat",
+        "hatte",
+        "wird",
+        "wurde"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "In Österreich ___ Deutsch gesprochen.",
+      "options": [
+        "ist",
+        "werden",
+        "hat",
+        "wird"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Die Briefe ___ jeden Morgen gebracht.",
+      "options": [
+        "haben",
+        "werden",
+        "wurde",
+        "wird"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Diese Brücke ___ im Jahr 1990 gebaut.",
+      "options": [
+        "hat",
+        "worden",
+        "wird",
+        "wurde"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Der Kuchen wurde von meiner Großmutter ___.",
+      "options": [
+        "backen",
+        "backte",
+        "gebacken",
+        "gebackt"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Die Ergebnisse ___ morgen bekannt gegeben.",
+      "options": [
+        "werden",
+        "wurden",
+        "wird",
+        "haben"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Der Dieb ___ gestern Abend von der Polizei gefasst.",
+      "options": [
+        "hatte",
+        "wurde",
+        "hat",
+        "wird"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Die „Mona Lisa“ wurde von Leonardo da Vinci ___.",
+      "options": [
+        "gemalt",
+        "gemalen",
+        "malte",
+        "malen"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Mein Fahrrad ist gestohlen ___.",
+      "options": [
+        "werden",
+        "geworden",
+        "worden",
+        "wurde"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Das Zimmer ___ jeden Tag geputzt.",
+      "options": [
+        "wird",
+        "werden",
+        "hat",
+        "wurden"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Diese Autos ___ in Deutschland hergestellt.",
+      "options": [
+        "hat",
+        "haben",
+        "wird",
+        "werden"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Die E-Mails sind schon ___ worden.",
+      "options": [
+        "verschickt",
+        "verschickten",
+        "verschickte",
+        "verschicken"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welcher Satz steht im Passiv?",
+      "options": [
+        "Das Lied wurde von Anna gesungen.",
+        "Anna wird ein Lied singen.",
+        "Anna hat das Lied gesungen.",
+        "Anna singt gut."
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Aktiv: „Man putzt das Büro.“ Wie lautet das Passiv?",
+      "options": [
+        "Das Büro wurde putzen.",
+        "Das Büro wird geputzt.",
+        "Das Büro putzt.",
+        "Das Büro hat geputzt."
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Aktiv: „Tom schrieb den Bericht.“ Wie lautet das Passiv?",
+      "options": [
+        "Der Bericht wird von Tom geschrieben.",
+        "Tom wurde den Bericht geschrieben.",
+        "Der Bericht wurde von Tom geschrieben.",
+        "Der Bericht schrieb Tom."
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Das Museum ___ jedes Jahr von vielen Menschen besucht.",
+      "options": [
+        "wurden",
+        "wird",
+        "hat",
+        "werden"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Die Hausaufgaben müssen bis Freitag ___ werden.",
+      "options": [
+        "gemachen",
+        "machen",
+        "gemacht",
+        "gemachte"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Die Entscheidung ___ gestern in der Sitzung getroffen.",
+      "options": [
+        "hatte",
+        "wurde",
+        "wird",
+        "hat"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "In unserer Stadt ___ gerade ein neues Krankenhaus gebaut.",
+      "options": [
+        "hat",
+        "ist",
+        "wird",
+        "werden"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Im Museum darf nicht fotografiert ___.",
+      "options": [
+        "wurde",
+        "wird",
+        "worden",
+        "werden"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

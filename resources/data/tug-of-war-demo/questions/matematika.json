@@ -1,0 +1,122 @@
+[
+    {
+        "question": "7 + 5 = ",
+        "answer": "12",
+        "options": [
+            "10",
+            "11",
+            "12",
+            "13"
+        ]
+    },
+    {
+        "question": "9 x 3 = ",
+        "answer": "27",
+        "options": [
+            "18",
+            "21",
+            "24",
+            "27"
+        ]
+    },
+    {
+        "question": "45 - 19 = ",
+        "answer": "26",
+        "options": [
+            "24",
+            "25",
+            "26",
+            "27"
+        ]
+    },
+    {
+        "question": "48 / 6 = ",
+        "answer": "8",
+        "options": [
+            "6",
+            "7",
+            "8",
+            "9"
+        ]
+    },
+    {
+        "question": "Perimetri 20 sm bo'lgan kvadratning tomoni nechaga teng",
+        "answer": "5",
+        "options": [
+            "4",
+            "5",
+            "6",
+            "10"
+        ]
+    },
+    {
+        "question": "3(4 + 2) = ",
+        "answer": "18",
+        "options": [
+            "12",
+            "15",
+            "18",
+            "24"
+        ]
+    },
+    {
+        "question": "0.5 ning 10 ga ko'paytmasi nechaga teng",
+        "answer": "5",
+        "options": [
+            "0.5",
+            "5",
+            "10",
+            "50"
+        ]
+    },
+    {
+        "question": "Eng kichik tub son qaysi",
+        "answer": "2",
+        "options": [
+            "1",
+            "2",
+            "3",
+            "5"
+        ]
+    },
+    {
+        "question": "100 ning 25 foizi nechaga teng",
+        "answer": "25",
+        "options": [
+            "20",
+            "25",
+            "30",
+            "40"
+        ]
+    },
+    {
+        "question": "2^4 = ",
+        "answer": "16",
+        "options": [
+            "8",
+            "12",
+            "16",
+            "24"
+        ]
+    },
+    {
+        "question": "6 va 8 sonlarining EKUBi nechaga teng",
+        "answer": "2",
+        "options": [
+            "2",
+            "4",
+            "8",
+            "24"
+        ]
+    },
+    {
+        "question": "Uchburchak ichki burchaklari yig'indisi nechaga teng",
+        "answer": "180",
+        "options": [
+            "90",
+            "180",
+            "270",
+            "360"
+        ]
+    }
+]

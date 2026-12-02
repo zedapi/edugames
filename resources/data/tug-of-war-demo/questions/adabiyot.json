@@ -1,0 +1,402 @@
+[
+    {
+        "question": "O'zbek adabiyoti fani nimani o'rganadi",
+        "answer": "Adabiy asarlarni",
+        "options": [
+            "Tarixni",
+            "Adabiy asarlarni",
+            "Tabiatni",
+            "Sonlarni"
+        ]
+    },
+    {
+        "question": "Alisher Navoiy forsiy she’rlarini qaysi taxallus bilan yozgan",
+        "answer": "Foniy",
+        "options": [
+            "Foniy",
+            "Nodira",
+            "Uvaysiy",
+            "Mashrab"
+        ]
+    },
+    {
+        "question": "Alisher Navoiy qaysi asrda yashagan",
+        "answer": "XV asr",
+        "options": [
+            "XIII asr",
+            "XIV asr",
+            "XV asr",
+            "XVI asr"
+        ]
+    },
+    {
+        "question": "«Farhod va Shirin» dostoni Alisher Navoiyning qaysi asari tarkibiga kiradi",
+        "answer": "Xamsa",
+        "options": [
+            "Boburnoma",
+            "Xamsa",
+            "Shohnoma",
+            "Xazoyin ul-maoniy"
+        ]
+    },
+    {
+        "question": "«Xamsa» nechta dostondan iborat",
+        "answer": "5",
+        "options": [
+            "3",
+            "4",
+            "5",
+            "6"
+        ]
+    },
+    {
+        "question": "Zahiriddin Muhammad Bobur kim bo'lgan",
+        "answer": "Shoir, sarkarda va davlat arbobi",
+        "options": [
+            "Faqat shoir",
+            "Faqat olim",
+            "Shoir, sarkarda va davlat arbobi",
+            "Savdogar"
+        ]
+    },
+    {
+        "question": "Boburning mashhur nasriy asari qaysi",
+        "answer": "Boburnoma",
+        "options": [
+            "Xamsa",
+            "Boburnoma",
+            "Shohnoma",
+            "O'tkan kunlar"
+        ]
+    },
+    {
+        "question": "Bobur qaysi davlat asoschisi",
+        "answer": "Boburiylar",
+        "options": [
+            "Temuriylar",
+            "Boburiylar",
+            "Xorazmshohlar",
+            "Qoraxoniylar"
+        ]
+    },
+    {
+        "question": "«Boburnoma» qaysi janrga mansub",
+        "answer": "Memuar",
+        "options": [
+            "She’r",
+            "Roman",
+            "Memuar",
+            "Drama"
+        ]
+    },
+    {
+        "question": "Bobur qayerda tug'ilgan",
+        "answer": "Andijon",
+        "options": [
+            "Samarqand",
+            "Buxoro",
+            "Andijon",
+            "Toshkent"
+        ]
+    },
+    {
+        "question": "Abdulla Qodiriy kim",
+        "answer": "Yozuvchi",
+        "options": [
+            "Shoir",
+            "Yozuvchi",
+            "Olim",
+            "Tarixchi"
+        ]
+    },
+    {
+        "question": "Birinchi o'zbek romani hisoblangan asar qaysi",
+        "answer": "O'tkan kunlar",
+        "options": [
+            "Mehrobdan chayon",
+            "O'tkan kunlar",
+            "Shum bola",
+            "Kecha va kunduz"
+        ]
+    },
+    {
+        "question": "«O'tkan kunlar» asari qaysi janrda yozilgan",
+        "answer": "Roman",
+        "options": [
+            "She’r",
+            "Qissa",
+            "Roman",
+            "Drama"
+        ]
+    },
+    {
+        "question": "Abdulla Qodiriy qaysi asrda yashagan",
+        "answer": "XX asr",
+        "options": [
+            "XIX asr",
+            "XX asr",
+            "XVIII asr",
+            "XVII asr"
+        ]
+    },
+    {
+        "question": "Abdulla Qodiriy qaysi mavzuda asar yozgan",
+        "answer": "Jamiyat haqida",
+        "options": [
+            "Tabiat haqida",
+            "Jamiyat haqida",
+            "Matematika",
+            "Kimyo"
+        ]
+    },
+    {
+        "question": "Cho'lpon kim",
+        "answer": "Shoir va yozuvchi",
+        "options": [
+            "Faqat shoir",
+            "Shoir va yozuvchi",
+            "Tarixchi",
+            "Olim"
+        ]
+    },
+    {
+        "question": "Cho'lponning mashhur asari qaysi",
+        "answer": "Kecha va kunduz",
+        "options": [
+            "Shum bola",
+            "Kecha va kunduz",
+            "O'tkan kunlar",
+            "Boburnoma"
+        ]
+    },
+    {
+        "question": "«Kecha va kunduz» qaysi janrga mansub",
+        "answer": "Roman",
+        "options": [
+            "She’r",
+            "Qissa",
+            "Roman",
+            "Doston"
+        ]
+    },
+    {
+        "question": "Cho'lpon qaysi asrda yashagan",
+        "answer": "XX asr",
+        "options": [
+            "XIX asr",
+            "XX asr",
+            "XV asr",
+            "XVI asr"
+        ]
+    },
+    {
+        "question": "Cho'lpon ijodida qaysi mavzu ko'p uchraydi",
+        "answer": "Vatan",
+        "options": [
+            "Sport",
+            "Vatan",
+            "Texnika",
+            "Tabiat"
+        ]
+    },
+    {
+        "question": "G'afur G'ulom kim",
+        "answer": "Yozuvchi va shoir",
+        "options": [
+            "Faqat shoir",
+            "Faqat yozuvchi",
+            "Yozuvchi va shoir",
+            "Olim"
+        ]
+    },
+    {
+        "question": "G'afur G'ulomning mashhur asari qaysi",
+        "answer": "Shum bola",
+        "options": [
+            "Alpomish",
+            "Shum bola",
+            "Xamsa",
+            "Boburnoma"
+        ]
+    },
+    {
+        "question": "«Shum bola» qaysi janrga mansub",
+        "answer": "Qissa",
+        "options": [
+            "Roman",
+            "Qissa",
+            "Doston",
+            "Drama"
+        ]
+    },
+    {
+        "question": "«Shum bola» asarining bosh qahramoni kim",
+        "answer": "Bola",
+        "options": [
+            "Shoir",
+            "Podsho",
+            "Bola",
+            "Olim"
+        ]
+    },
+    {
+        "question": "G'afur G'ulom qaysi asr adibi",
+        "answer": "XX asr",
+        "options": [
+            "XIX asr",
+            "XX asr",
+            "XVIII asr",
+            "XVII asr"
+        ]
+    },
+    {
+        "question": "Oybek kim",
+        "answer": "Yozuvchi",
+        "options": [
+            "Shoir",
+            "Yozuvchi",
+            "Tarixchi",
+            "Olim"
+        ]
+    },
+    {
+        "question": "Oybekning mashhur romani qaysi",
+        "answer": "Navoiy",
+        "options": [
+            "Qutlug' qon",
+            "Navoiy",
+            "Kecha va kunduz",
+            "Shum bola"
+        ]
+    },
+    {
+        "question": "«Navoiy» romani kim haqida",
+        "answer": "Alisher Navoiy haqida",
+        "options": [
+            "Bobur haqida",
+            "Amir Temur haqida",
+            "Alisher Navoiy haqida",
+            "Ulug'bek haqida"
+        ]
+    },
+    {
+        "question": "Oybek qaysi asrda yashagan",
+        "answer": "XX asr",
+        "options": [
+            "XIX asr",
+            "XX asr",
+            "XV asr",
+            "XVI asr"
+        ]
+    },
+    {
+        "question": "Oybek asarlari qaysi tilda yozilgan",
+        "answer": "O'zbek tilida",
+        "options": [
+            "Rus tilida",
+            "Arab tilida",
+            "O'zbek tilida",
+            "Fors tilida"
+        ]
+    },
+    {
+        "question": "Erkin Vohidov kim",
+        "answer": "Shoir",
+        "options": [
+            "Yozuvchi",
+            "Shoir",
+            "Olim",
+            "Tarixchi"
+        ]
+    },
+    {
+        "question": "Erkin Vohidovning mashhur she’ri qaysi",
+        "answer": "O'zbegim",
+        "options": [
+            "O'zbegim",
+            "Xamsa",
+            "Boburnoma",
+            "Shum bola"
+        ]
+    },
+    {
+        "question": "Abdulla Oripov kim",
+        "answer": "Shoir",
+        "options": [
+            "Yozuvchi",
+            "Shoir",
+            "Tarixchi",
+            "Olim"
+        ]
+    },
+    {
+        "question": "Abdulla Oripov qaysi asar bilan mashhur",
+        "answer": "O'zbekiston",
+        "options": [
+            "O'zbekiston",
+            "Navoiy",
+            "Alpomish",
+            "Boburnoma"
+        ]
+    },
+    {
+        "question": "Abdulla Oripov qaysi asr shoiri",
+        "answer": "XX asr",
+        "options": [
+            "XIX asr",
+            "XX asr",
+            "XV asr",
+            "XVI asr"
+        ]
+    },
+    {
+        "question": "«Alpomish» qanday asar",
+        "answer": "Doston",
+        "options": [
+            "She’r",
+            "Qissa",
+            "Roman",
+            "Doston"
+        ]
+    },
+    {
+        "question": "«Alpomish» qaysi turdagi adabiyotga kiradi",
+        "answer": "Xalq og'zaki ijodi",
+        "options": [
+            "Yozma adabiyot",
+            "Xalq og'zaki ijodi",
+            "Ilmiy asar",
+            "Drama"
+        ]
+    },
+    {
+        "question": "Xalq og'zaki ijodiga qaysi kiradi",
+        "answer": "Ertak",
+        "options": [
+            "Roman",
+            "Ertak",
+            "Hikoya",
+            "Drama"
+        ]
+    },
+    {
+        "question": "Ertaklar odatda qanday boshlanadi",
+        "answer": "Bor ekan, yo'q ekan",
+        "options": [
+            "Bir kuni",
+            "Bor ekan, yo'q ekan",
+            "Ertalab",
+            "Kechasi"
+        ]
+    },
+    {
+        "question": "O'zbek adabiyotini o'rganish nima uchun kerak",
+        "answer": "Ma’naviyat uchun",
+        "options": [
+            "Faqat baho uchun",
+            "Ma’naviyat uchun",
+            "O'yin uchun",
+            "Hisoblash uchun"
+        ]
+    }
+]

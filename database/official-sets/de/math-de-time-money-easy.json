@@ -1,0 +1,218 @@
+{
+  "source": "math-de-time-money-easy",
+  "cover": "covers/math-en-time-money-easy.webp",
+  "game_key": "tug_of_war",
+  "title": "Mathe: Uhrzeit und Geld — Leicht",
+  "description": "Leichte Fragen zu Uhrzeit, Kalender, Euro und Cent für die Klassen 1–4.",
+  "language": "de",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Wie viele Minuten hat eine Stunde?",
+      "options": [
+        "30",
+        "60",
+        "100",
+        "24"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie viele Stunden hat ein Tag?",
+      "options": [
+        "7",
+        "12",
+        "24",
+        "60"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie viele Tage hat eine Woche?",
+      "options": [
+        "5",
+        "7",
+        "12",
+        "10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie viele Monate hat ein Jahr?",
+      "options": [
+        "10",
+        "12",
+        "7",
+        "24"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie viele Sekunden hat eine Minute?",
+      "options": [
+        "60",
+        "10",
+        "100",
+        "30"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Der kleine Zeiger zeigt auf die 3, der große auf die 12. Wie spät ist es?",
+      "options": [
+        "Viertel nach drei",
+        "zwölf Uhr",
+        "halb drei",
+        "drei Uhr"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "„Halb acht“ ist ___.",
+      "options": [
+        "7:30",
+        "8:30",
+        "7:15",
+        "7:45"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "„Viertel nach zwei“ ist ___.",
+      "options": [
+        "2:30",
+        "2:45",
+        "1:45",
+        "2:15"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welcher Tag kommt nach Montag?",
+      "options": [
+        "Dienstag",
+        "Sonntag",
+        "Mittwoch",
+        "Freitag"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welcher Monat kommt nach März?",
+      "options": [
+        "Mai",
+        "Februar",
+        "Juni",
+        "April"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Du hast 50 Cent und noch einmal 50 Cent. Wie viel Geld hast du?",
+      "options": [
+        "50 Cent",
+        "1 Euro",
+        "10 Cent",
+        "2 Euro"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie viele Cent sind 1 Euro?",
+      "options": [
+        "100",
+        "1000",
+        "10",
+        "50"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Ein Stift kostet 3 €. Wie viel kosten 2 Stifte?",
+      "options": [
+        "5 €",
+        "9 €",
+        "6 €",
+        "3 €"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Du hast 10 € und gibst 4 € aus. Wie viel Geld bleibt übrig?",
+      "options": [
+        "14 €",
+        "5 €",
+        "6 €",
+        "4 €"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welche Münze ist am meisten wert?",
+      "options": [
+        "die 1-Euro-Münze",
+        "die 50-Cent-Münze",
+        "die 20-Cent-Münze",
+        "die 2-Euro-Münze"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie viele Tage hat ein Schaltjahr?",
+      "options": [
+        "365",
+        "364",
+        "366",
+        "360"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Die Schule beginnt um 8 Uhr und endet um 13 Uhr. Wie viele Stunden sind das?",
+      "options": [
+        "5",
+        "7",
+        "4",
+        "6"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "„Viertel vor neun“ ist ___.",
+      "options": [
+        "8:15",
+        "9:15",
+        "9:45",
+        "8:45"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Ein Spielzeug kostet 15 €. Du bezahlst mit einem 20-Euro-Schein. Wie viel Rückgeld bekommst du?",
+      "options": [
+        "35 €",
+        "15 €",
+        "5 €",
+        "10 €"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie viele Wochen hat ein Jahr ungefähr?",
+      "options": [
+        "etwa 30",
+        "etwa 52",
+        "etwa 100",
+        "etwa 12"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

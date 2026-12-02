@@ -1,0 +1,32 @@
+/* Local application font: Onest. */
+@font-face {
+  font-family: 'Onest';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./Onest-Regular.woff2') format('woff2'), url('./Onest-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Onest';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./Onest-Medium.woff2') format('woff2'), url('./Onest-Medium.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Onest';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./Onest-SemiBold.woff2') format('woff2'), url('./Onest-SemiBold.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Onest';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./Onest-Bold.woff2') format('woff2'), url('./Onest-Bold.ttf') format('truetype');
+}

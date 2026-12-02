@@ -1,0 +1,147 @@
+{
+  "source": "math-es-algebra-basics-hard",
+  "cover": "covers/math-en-algebra-basics-hard.webp",
+  "game_key": "jeopardy",
+  "title": "Matemáticas: Álgebra básica — Difícil",
+  "description": "Un tablero de Jeopardy en español: ecuaciones, potencias, porcentajes, geometría y problemas para alumnos de 8.º a 11.º curso.",
+  "language": "es",
+  "subject_code": "algebra",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Ecuaciones",
+    "Potencias",
+    "Porcentajes",
+    "Geometría",
+    "Problemas"
+  ],
+  "questions": [
+    {
+      "category": "Ecuaciones",
+      "points": 100,
+      "prompt": "Resuelve: x + 9 = 21",
+      "answer": "x = 12"
+    },
+    {
+      "category": "Ecuaciones",
+      "points": 200,
+      "prompt": "Resuelve: 4x = 36",
+      "answer": "x = 9"
+    },
+    {
+      "category": "Ecuaciones",
+      "points": 300,
+      "prompt": "Resuelve: 3x − 4 = 17",
+      "answer": "x = 7"
+    },
+    {
+      "category": "Ecuaciones",
+      "points": 400,
+      "prompt": "Resuelve: 2(x + 3) = x + 11",
+      "answer": "x = 5"
+    },
+    {
+      "category": "Potencias",
+      "points": 100,
+      "prompt": "¿Cuánto es 3⁴?",
+      "answer": "81"
+    },
+    {
+      "category": "Potencias",
+      "points": 200,
+      "prompt": "Simplifica: a² · a⁵",
+      "answer": "a⁷"
+    },
+    {
+      "category": "Potencias",
+      "points": 300,
+      "prompt": "¿Cuánto vale 7⁰?",
+      "answer": "1"
+    },
+    {
+      "category": "Potencias",
+      "points": 400,
+      "prompt": "¿Cuánto es (2³)²?",
+      "answer": "64 (2⁶)"
+    },
+    {
+      "category": "Porcentajes",
+      "points": 100,
+      "prompt": "¿Cuánto es el 10 % de 250?",
+      "answer": "25"
+    },
+    {
+      "category": "Porcentajes",
+      "points": 200,
+      "prompt": "¿Cuánto es el 25 % de 120?",
+      "answer": "30"
+    },
+    {
+      "category": "Porcentajes",
+      "points": 300,
+      "prompt": "Un precio de 60 € baja un 20 %. ¿Cuál es el nuevo precio?",
+      "answer": "48 €"
+    },
+    {
+      "category": "Porcentajes",
+      "points": 400,
+      "prompt": "18 es el 30 % de un número. ¿Cuál es ese número?",
+      "answer": "60"
+    },
+    {
+      "category": "Geometría",
+      "points": 100,
+      "prompt": "¿Cuánto suman los ángulos interiores de un triángulo?",
+      "answer": "180°"
+    },
+    {
+      "category": "Geometría",
+      "points": 200,
+      "prompt": "¿Cuál es el área de un rectángulo de 9 cm por 4 cm?",
+      "answer": "36 cm²"
+    },
+    {
+      "category": "Geometría",
+      "points": 300,
+      "prompt": "Los catetos de un triángulo rectángulo miden 6 cm y 8 cm. ¿Cuánto mide la hipotenusa?",
+      "answer": "10 cm"
+    },
+    {
+      "category": "Geometría",
+      "points": 400,
+      "prompt": "¿Cuál es el área de un círculo de radio 3 cm? (Deja π en la respuesta.)",
+      "answer": "9π cm²"
+    },
+    {
+      "category": "Problemas",
+      "points": 100,
+      "prompt": "El doble de un número es 34. ¿Cuál es el número?",
+      "answer": "17"
+    },
+    {
+      "category": "Problemas",
+      "points": 200,
+      "prompt": "Tres cuadernos cuestan 7,50 €. ¿Cuánto cuesta uno?",
+      "answer": "2,50 €"
+    },
+    {
+      "category": "Problemas",
+      "points": 300,
+      "prompt": "La suma de dos números consecutivos es 41. ¿Cuáles son?",
+      "answer": "20 y 21"
+    },
+    {
+      "category": "Problemas",
+      "points": 400,
+      "prompt": "Un rectángulo es el triple de largo que de ancho y su perímetro es 48 cm. ¿Cuánto mide de ancho?",
+      "answer": "6 cm"
+    }
+  ]
+}

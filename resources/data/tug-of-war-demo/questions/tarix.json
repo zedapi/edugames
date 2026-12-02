@@ -1,0 +1,442 @@
+[
+    {
+        "question": "O'zbekiston qaysi qit’ada joylashgan",
+        "answer": "Osiyo",
+        "options": [
+            "Yevropa",
+            "Osiyo",
+            "Afrika",
+            "Amerika"
+        ]
+    },
+    {
+        "question": "O'zbekiston poytaxti qaysi shahar",
+        "answer": "Toshkent",
+        "options": [
+            "Samarqand",
+            "Buxoro",
+            "Toshkent",
+            "Xiva"
+        ]
+    },
+    {
+        "question": "O'zbekiston Respublikasi qachon mustaqil bo'lgan",
+        "answer": "1991-yil",
+        "options": [
+            "1989-yil",
+            "1990-yil",
+            "1991-yil",
+            "1992-yil"
+        ]
+    },
+    {
+        "question": "O'zbekiston davlat mustaqilligi 1991-yilning qaysi oyida e’lon qilingan",
+        "answer": "Avgust",
+        "options": [
+            "Avgust",
+            "Sentyabr",
+            "Oktyabr",
+            "Dekabr"
+        ]
+    },
+    {
+        "question": "O'zbekistonning birinchi Prezidenti kim",
+        "answer": "Islom Karimov",
+        "options": [
+            "Shavkat Mirziyoyev",
+            "Islom Karimov",
+            "Abdulla Qodiriy",
+            "Amir Temur"
+        ]
+    },
+    {
+        "question": "Shavkat Mirziyoyev O'zbekiston Prezidenti etib birinchi marta qaysi yili saylangan",
+        "answer": "2016-yil",
+        "options": [
+            "2014-yil",
+            "2016-yil",
+            "2017-yil",
+            "2021-yil"
+        ]
+    },
+    {
+        "question": "O'zbekiston davlat bayrog'ida nechta rang bor",
+        "answer": "4 ta",
+        "options": [
+            "2 ta",
+            "3 ta",
+            "4 ta",
+            "5 ta"
+        ]
+    },
+    {
+        "question": "O'zbekiston davlat ramzlari nechta",
+        "answer": "3 ta",
+        "options": [
+            "2 ta",
+            "3 ta",
+            "4 ta",
+            "5 ta"
+        ]
+    },
+    {
+        "question": "O'zbekiston davlat gerbida qaysi qush tasvirlangan",
+        "answer": "Humo qushi",
+        "options": [
+            "Burgut",
+            "Humo qushi",
+            "Lochin",
+            "Qaldirg'och"
+        ]
+    },
+    {
+        "question": "O'zbekiston davlat madhiyasi so'zlarining muallifi kim",
+        "answer": "Abdulla Oripov",
+        "options": [
+            "Erkin Vohidov",
+            "Abdulla Oripov",
+            "Alisher Navoiy",
+            "Cho'lpon"
+        ]
+    },
+    {
+        "question": "Qadimgi Sug'diyona qaysi hududda joylashgan",
+        "answer": "Zarafshon va Qashqadaryo vohalarida",
+        "options": [
+            "Farg'ona vodiysida",
+            "Zarafshon va Qashqadaryo vohalarida",
+            "Amudaryo quyi oqimida",
+            "Toshkent vohasida"
+        ]
+    },
+    {
+        "question": "Qadimgi Xorazm qayerda joylashgan",
+        "answer": "Amudaryo quyi oqimida",
+        "options": [
+            "Sirdaryo bo'yida",
+            "Amudaryo quyi oqimida",
+            "Zarafshon vodiysida",
+            "Farg'ona vodiysida"
+        ]
+    },
+    {
+        "question": "O'zbekiston hududida eng qadimgi odamlar qayerdan topilgan",
+        "answer": "Teshiktosh g'ori",
+        "options": [
+            "Afrosiyob",
+            "Teshiktosh g'ori",
+            "Toproqqal’a",
+            "Xiva"
+        ]
+    },
+    {
+        "question": "Teshiktosh yodgorligi qaysi viloyatda joylashgan",
+        "answer": "Surxondaryo",
+        "options": [
+            "Qashqadaryo",
+            "Surxondaryo",
+            "Samarqand",
+            "Buxoro"
+        ]
+    },
+    {
+        "question": "Qadimgi shahar Afrosiyob qayerda joylashgan",
+        "answer": "Samarqandda",
+        "options": [
+            "Buxoroda",
+            "Xivada",
+            "Samarqandda",
+            "Toshkentda"
+        ]
+    },
+    {
+        "question": "Amir Temur qaysi yilda tug'ilgan",
+        "answer": "1336-yil",
+        "options": [
+            "1326-yil",
+            "1336-yil",
+            "1346-yil",
+            "1356-yil"
+        ]
+    },
+    {
+        "question": "Amir Temur qayerda tug'ilgan",
+        "answer": "Kesh (Shahrisabz)",
+        "options": [
+            "Samarqand",
+            "Buxoro",
+            "Kesh (Shahrisabz)",
+            "Toshkent"
+        ]
+    },
+    {
+        "question": "Amir Temur poytaxt qilib qaysi shaharni tanlagan",
+        "answer": "Samarqand",
+        "options": [
+            "Buxoro",
+            "Samarqand",
+            "Xiva",
+            "Toshkent"
+        ]
+    },
+    {
+        "question": "Temuriylar davrida ilm-fan rivojlangan shahar",
+        "answer": "Samarqand",
+        "options": [
+            "Xiva",
+            "Samarqand",
+            "Qo'qon",
+            "Urganch"
+        ]
+    },
+    {
+        "question": "Ulug'bek kim bo'lgan",
+        "answer": "Olim va hukmdor",
+        "options": [
+            "Shoir",
+            "Sarkarda",
+            "Olim va hukmdor",
+            "Savdogar"
+        ]
+    },
+    {
+        "question": "Ulug'bek rasadxonasi qayerda joylashgan",
+        "answer": "Samarqandda",
+        "options": [
+            "Buxoroda",
+            "Samarqandda",
+            "Xivada",
+            "Toshkentda"
+        ]
+    },
+    {
+        "question": "Alisher Navoiy qaysi sohada mashhur",
+        "answer": "Adabiyotda",
+        "options": [
+            "Tarixda",
+            "Adabiyotda",
+            "Geografiyada",
+            "Kimyoda"
+        ]
+    },
+    {
+        "question": "Alisher Navoiy qaysi asrda yashagan",
+        "answer": "XV asr",
+        "options": [
+            "XIV asr",
+            "XV asr",
+            "XVI asr",
+            "XVII asr"
+        ]
+    },
+    {
+        "question": "Zahiriddin Muhammad Bobur qaysi davlat asoschisi",
+        "answer": "Boburiylar",
+        "options": [
+            "Temuriylar",
+            "Boburiylar",
+            "Xorazmshohlar",
+            "Qoraxoniylar"
+        ]
+    },
+    {
+        "question": "Boburning mashhur asari qaysi",
+        "answer": "Boburnoma",
+        "options": [
+            "Xamsa",
+            "Boburnoma",
+            "Shohnoma",
+            "Devon"
+        ]
+    },
+    {
+        "question": "Xiva xonligi qaysi hududda joylashgan",
+        "answer": "Xorazmda",
+        "options": [
+            "Farg'onada",
+            "Xorazmda",
+            "Buxoroda",
+            "Toshkentda"
+        ]
+    },
+    {
+        "question": "Buxoro amirligi qaysi shaharda joylashgan",
+        "answer": "Buxoro",
+        "options": [
+            "Samarqand",
+            "Xiva",
+            "Buxoro",
+            "Qo'qon"
+        ]
+    },
+    {
+        "question": "Qo'qon xonligi qaysi vodiqda joylashgan",
+        "answer": "Farg'ona vodiysida",
+        "options": [
+            "Zarafshon vodiysida",
+            "Farg'ona vodiysida",
+            "Qashqadaryo vodiysida",
+            "Amudaryo bo'yida"
+        ]
+    },
+    {
+        "question": "O'zbekiston qachon BMTga a’zo bo'lgan",
+        "answer": "1992-yil",
+        "options": [
+            "1991-yil",
+            "1992-yil",
+            "1993-yil",
+            "1995-yil"
+        ]
+    },
+    {
+        "question": "O'zbekiston milliy valyutasi nima",
+        "answer": "So'm",
+        "options": [
+            "Rubl",
+            "So'm",
+            "Tenge",
+            "Dollar"
+        ]
+    },
+    {
+        "question": "O'zbekiston Konstitutsiyasi qachon qabul qilingan",
+        "answer": "1992-yil",
+        "options": [
+            "1991-yil",
+            "1992-yil",
+            "1993-yil",
+            "1994-yil"
+        ]
+    },
+    {
+        "question": "O'zbekiston Konstitutsiyasi qaysi oyda qabul qilingan",
+        "answer": "Dekabr",
+        "options": [
+            "Sentyabr",
+            "Oktyabr",
+            "Noyabr",
+            "Dekabr"
+        ]
+    },
+    {
+        "question": "O'zbekiston Konstitutsiyasi nechta moddadan iborat",
+        "answer": "128",
+        "options": [
+            "120",
+            "126",
+            "128",
+            "130"
+        ]
+    },
+    {
+        "question": "O'zbekiston hududidan qaysi buyuk ipak yo'li o'tgan",
+        "answer": "Buyuk Ipak yo'li",
+        "options": [
+            "Temir yo'l",
+            "Buyuk Ipak yo'li",
+            "Shoh yo'li",
+            "Savdo yo'li"
+        ]
+    },
+    {
+        "question": "Buyuk Ipak yo'li nimaga xizmat qilgan",
+        "answer": "Savdo-sotiqqa",
+        "options": [
+            "Urushga",
+            "Savdo-sotiqqa",
+            "Sayohatga",
+            "Himoyaga"
+        ]
+    },
+    {
+        "question": "Samarqand qaysi viloyatda joylashgan",
+        "answer": "Samarqand viloyati",
+        "options": [
+            "Buxoro viloyati",
+            "Samarqand viloyati",
+            "Qashqadaryo viloyati",
+            "Jizzax viloyati"
+        ]
+    },
+    {
+        "question": "Xiva qaysi viloyatda joylashgan",
+        "answer": "Xorazm viloyati",
+        "options": [
+            "Buxoro viloyati",
+            "Xorazm viloyati",
+            "Navoiy viloyati",
+            "Surxondaryo viloyati"
+        ]
+    },
+    {
+        "question": "Buxoro qaysi viloyatda joylashgan",
+        "answer": "Buxoro viloyati",
+        "options": [
+            "Navoiy viloyati",
+            "Buxoro viloyati",
+            "Samarqand viloyati",
+            "Xorazm viloyati"
+        ]
+    },
+    {
+        "question": "O'zbekiston hududida nechta viloyat bor",
+        "answer": "12",
+        "options": [
+            "10",
+            "11",
+            "12",
+            "14"
+        ]
+    },
+    {
+        "question": "O'zbekiston hududida qaysi dengiz joylashgan",
+        "answer": "Orol dengizi",
+        "options": [
+            "Kaspiy",
+            "Orol dengizi",
+            "Qora dengiz",
+            "Boltiq dengizi"
+        ]
+    },
+    {
+        "question": "Orol dengizi muammosi nimaga olib keldi",
+        "answer": "Ekologik muammoga",
+        "options": [
+            "Iqlim yaxshilanishiga",
+            "Ekologik muammoga",
+            "Savdo rivojiga",
+            "Aholi ko'payishiga"
+        ]
+    },
+    {
+        "question": "O'zbekiston tarixini o'rganish nimaga kerak",
+        "answer": "O'tmishdan saboq olish uchun",
+        "options": [
+            "Faqat yodlash uchun",
+            "O'tmishdan saboq olish uchun",
+            "Baholar uchun",
+            "O'yin uchun"
+        ]
+    },
+    {
+        "question": "Tarixiy shaxs kim",
+        "answer": "Tarixda iz qoldirgan inson",
+        "options": [
+            "Oddiy odam",
+            "Tarixda iz qoldirgan inson",
+            "O'quvchi",
+            "Bola"
+        ]
+    },
+    {
+        "question": "Muzey nima",
+        "answer": "Tarixiy buyumlar saqlanadigan joy",
+        "options": [
+            "Do'kon",
+            "Kutubxona",
+            "Tarixiy buyumlar saqlanadigan joy",
+            "Maktab"
+        ]
+    }
+]

@@ -1,0 +1,98 @@
+{
+  "source": "it-en-computer-safety-easy",
+  "cover": "covers/it-en-computer-safety-easy.webp",
+  "game_key": "true_false",
+  "title": "Computers: Using a Computer Safely — Easy",
+  "description": "True or false? Easy rules in English for using a computer safely, for grades 1–4.",
+  "language": "en",
+  "subject_code": "informatika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "You should keep your password secret.",
+      "correct": true
+    },
+    {
+      "prompt": "It is OK to share your password with strangers.",
+      "correct": false
+    },
+    {
+      "prompt": "You should take breaks when you use a computer for a long time.",
+      "correct": true
+    },
+    {
+      "prompt": "It is a good idea to eat and drink over the keyboard.",
+      "correct": false
+    },
+    {
+      "prompt": "Shut down the computer properly when you finish.",
+      "correct": true
+    },
+    {
+      "prompt": "It is safe to open emails from people you don't know.",
+      "correct": false
+    },
+    {
+      "prompt": "Ask an adult before you download a game.",
+      "correct": true
+    },
+    {
+      "prompt": "You should unplug a computer by pulling the cable.",
+      "correct": false
+    },
+    {
+      "prompt": "Sit up straight when you use a computer.",
+      "correct": true
+    },
+    {
+      "prompt": "It is fine to touch a socket with wet hands.",
+      "correct": false
+    },
+    {
+      "prompt": "Keep the screen at a comfortable distance from your eyes.",
+      "correct": true
+    },
+    {
+      "prompt": "Tell a grown-up if something online upsets you.",
+      "correct": true
+    },
+    {
+      "prompt": "Clicking every pop-up window is a good idea.",
+      "correct": false
+    },
+    {
+      "prompt": "A strong password helps protect your account.",
+      "correct": true
+    },
+    {
+      "prompt": "You can give your home address to anyone online.",
+      "correct": false
+    },
+    {
+      "prompt": "Log out when you finish on a shared computer.",
+      "correct": true
+    },
+    {
+      "prompt": "Computers work best in a very hot place.",
+      "correct": false
+    },
+    {
+      "prompt": "It is good to save your work often.",
+      "correct": true
+    },
+    {
+      "prompt": "Antivirus software helps protect a computer.",
+      "correct": true
+    },
+    {
+      "prompt": "A password like 123456 is very strong.",
+      "correct": false
+    }
+  ]
+}

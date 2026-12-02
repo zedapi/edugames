@@ -1,0 +1,41 @@
+<?php
+
+return [
+    'title' => 'Grouping', 'description' => 'An interactive game for sorting text and images into the correct groups.',
+    'create_title' => 'Create a grouping set', 'edit_title' => 'Edit :title', 'play_title' => 'Grouping: :title', 'play' => 'Start game',
+    'groups' => 'Groups', 'group' => 'Group', 'group_name' => 'Group name', 'element_content' => 'Element content', 'elements' => 'Elements',
+    'element_count' => '{1}:count element|[2,*]:count elements', 'group_count' => '{1}:count group|[2,*]:count groups',
+    'show_title' => 'Grouping set', 'show_help' => 'Review the elements and start when ready.', 'empty' => 'This set has no playable elements.',
+    'colors' => ['emerald' => 'Emerald', 'blue' => 'Blue', 'violet' => 'Violet', 'amber' => 'Amber', 'rose' => 'Rose', 'cyan' => 'Cyan', 'lime' => 'Lime', 'orange' => 'Orange'],
+    'builder' => [
+        'remove_background' => 'Remove background',
+        'details' => 'Set details', 'details_help' => 'Choose the grade, subject, and visibility.', 'groups_help' => 'Create at least two groups. Background images are optional.',
+        'elements_help' => 'Assign every text or image to its correct group.', 'add_group' => 'Add group', 'remove_group' => 'Remove group', 'add_element' => 'Add element',
+        'remove_element' => 'Remove element', 'group_placeholder' => 'Example: Domestic animals', 'text_placeholder' => 'Example: Cat', 'text' => 'Text', 'image' => 'Image',
+        'background' => 'Group background', 'upload_background' => 'Upload background', 'upload_image' => 'Upload image', 'optional_caption' => 'Image caption (optional)',
+        'color' => 'Color', 'save' => 'Save set', 'update' => 'Save changes', 'cancel' => 'Cancel', 'uploading' => 'Uploading…', 'image_ready' => 'Image ready',
+    ],
+    'play_ui' => [
+        'progress' => 'Placed', 'correct' => 'Correct', 'mistakes' => 'Incorrect', 'remaining' => 'Unplaced', 'restart' => 'Restart',
+        'check' => 'Check answers', 'checking' => 'Checking…', 'assign_all' => 'Place every element into a group before checking.',
+        'ready_check' => 'Every element is placed. Check your answers when ready.', 'drop_here' => 'Place selected element here', 'return_selected' => 'Return selected',
+        'selected' => 'Element selected. Now choose a group.', 'moved' => 'Element moved to the group.', 'returned' => 'Element returned to the pool.',
+        'results_summary' => ':correct of :total elements are correct.', 'correct_state' => 'Correctly placed', 'incorrect_state' => 'Incorrectly placed',
+        'wrong' => 'Some elements are incorrect. Move the red cards to another group.', 'right' => 'All answers are correct!',
+        'request_failed' => 'Answers could not be checked. Check your connection and try again.',
+        'home' => 'Home', 'fullscreen' => 'Fullscreen', 'exit_fullscreen' => 'Exit fullscreen', 'settings' => 'View settings', 'sound_on' => 'Sound on', 'sound_off' => 'Sound off',
+        'complete_title' => 'Every element is grouped correctly', 'complete_text' => 'You completed the activity.', 'again' => 'Play again', 'back' => 'Back to set',
+        'empty_title' => 'Game is not ready', 'empty_text' => 'At least two groups and two elements are required.',
+    ],
+    'validation' => [
+        'group_unique' => 'Group names must be unique.', 'group_invalid' => 'Select an existing group for the element.', 'text_required' => 'Enter the text element content.',
+        'groups_min' => 'Add at least :min groups.',
+        'groups_max' => 'A set can have at most :max groups.',
+        'group_name_required' => 'Enter the group name.',
+        'group_name_max' => 'The group name may not be longer than :max characters.',
+        'elements_min' => 'Add at least :min elements.',
+        'text_max' => 'The element text may not be longer than :max characters.',
+        'image_required' => 'Upload an image for the image element.', 'media_invalid' => 'The image belongs to another user or content set.',
+        'complete_submission' => 'Place every element into an available group before checking.',
+    ],
+];

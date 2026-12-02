@@ -1,0 +1,60 @@
+<?php
+
+return [
+    'title' => 'Lecciones en vídeo',
+    'subtitle' => 'Vea lecciones en vídeo y guías prácticas sobre cómo usar la plataforma.',
+    'back_to_list' => 'Volver a lecciones en vídeo',
+    'manage_title' => 'Gestionar lecciones en vídeo',
+    'manage_subtitle' => 'Crea, edita y gestiona lecciones en vídeo.',
+
+    'create' => 'Añadir vídeo',
+    'edit' => 'Editar',
+    'save' => 'Guardar',
+    'cancel' => 'Cancelar',
+    'delete' => 'Eliminar',
+    'view' => 'Ver',
+    'confirm_delete' => '¿Eliminar lección en vídeo?',
+    'filter' => 'Filtrar',
+    'reset' => 'Restablecer',
+
+    'empty' => 'Aún no hay lecciones en vídeo disponibles.',
+    'empty_manage' => 'No se encontraron lecciones en vídeo para los filtros actuales.',
+    'play' => 'Reproducir vídeo: :title',
+    'youtube_author' => 'YouTube: :author',
+    'open_on_youtube' => 'Ver en YouTube',
+    'open_on_youtube_hint' => 'Si el vídeo no se abre en esta página, mírelo en YouTube.',
+    'watch_lesson' => 'Ver la lección',
+
+    'created' => 'Lección en vídeo creada.',
+    'updated' => 'Lección en vídeo actualizada.',
+    'deleted' => 'Lección en vídeo eliminada.',
+
+    'locale' => 'Idioma',
+    'all_locales' => 'Todos los idiomas',
+    'status' => 'Estado',
+    'all_statuses' => 'Todos los estados',
+    'published' => 'Publicado',
+    'draft' => 'Borrador',
+    'sort' => 'Orden',
+    'creator' => 'Creador',
+    'thumbnail' => 'Miniatura',
+    'youtube_channel' => 'Canal de YouTube',
+    'youtube_id' => 'YouTube ID',
+    'schedule' => 'Programación',
+
+    'section_main' => 'Información principal',
+    'section_youtube' => 'Vídeo de YouTube',
+    'section_publish' => 'Publicación',
+    'section_settings' => 'Configuración',
+
+    'field_title' => 'Título',
+    'field_slug' => 'Slug',
+    'field_description' => 'Descripción',
+    'field_youtube_url' => 'Enlace de YouTube',
+    'field_sort_order' => 'Orden de clasificación',
+    'field_is_published' => 'Publicado',
+    'field_published_at' => 'Publicado el',
+
+    'youtube_hint' => 'Introduce un enlace de YouTube (p. ej. https://www.youtube.com/watch?v=...)',
+    'youtube_invalid' => 'Introduce un enlace válido de vídeo de YouTube.',
+];

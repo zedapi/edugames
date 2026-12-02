@@ -1,0 +1,41 @@
+# Encrypted database backup for edugames.uz (docs/production-operations.md,
+# "Backup and Restore").
+#
+#     install -m 0644 deploy/systemd/edugames-backup.service deploy/systemd/edugames-backup.timer /etc/systemd/system/
+#     install -m 0600 /dev/null /etc/edugames-backup.env   # then fill it in
+#     systemctl daemon-reload
+#     systemctl enable --now edugames-backup.timer
+#
+# Runs as root, unlike the other units: the MySQL credentials live in a 0600
+# root-owned defaults file, and widening that file so the web user could read it
+# would put the database password inside the web user's reach for the sake of a
+# nightly job. The sandbox below gives back most of what root takes — the unit
+# can write only to the backup directory.
+#
+# /etc/edugames-backup.env holds BACKUP_DIR, BACKUP_DATABASE, BACKUP_RECIPIENT,
+# MYSQL_DEFAULTS_FILE, BACKUP_REMOTE and BACKUP_RETENTION_DAYS. Change
+# ReadWritePaths below in the same pass if BACKUP_DIR is not the default.
+
+[Unit]
+Description=EduGames encrypted database backup
+After=network-online.target mysqld.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/edugames-backup.env
+WorkingDirectory=/www/wwwroot/edugames/current
+# Invoked through bash rather than directly: this repository records no file
+# under scripts/ as executable (every blob is 100644), so an ExecStart= pointing
+# at the script itself fails 203/EXEC on a fresh checkout.
+ExecStart=/bin/bash /www/wwwroot/edugames/current/scripts/backup-database.sh --what=db
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+# read-only, not true: the off-host rsync in the script authenticates with a key under
+# /root, and a hidden home makes every nightly copy fail before retention and the status file.
+ProtectHome=read-only
+ReadWritePaths=/srv/backups/edugames
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=edugames-backup

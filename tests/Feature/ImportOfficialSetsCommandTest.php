@@ -1,0 +1,664 @@
+<?php
+
+use App\Models\ContentSet;
+use App\Models\EducationGrade;
+use App\Models\EducationSubject;
+use App\Models\EducationSubjectLevel;
+use App\Models\FeatureUsage;
+use App\Models\MediaAsset;
+use App\Models\User;
+use App\Services\Games\OfficialSetImporter;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    $this->setsDir = storage_path('framework/testing/official-sets-'.Str::random(8));
+    File::ensureDirectoryExists($this->setsDir);
+
+    $subject = EducationSubject::query()->create([
+        'source_uuid' => 'official-subject-english',
+        'code' => 'ENGLISH',
+        'category' => 'curriculum',
+        'name' => 'Ingliz tili (English)',
+        'name_en' => 'English',
+        'slug' => 'english',
+        'is_active' => true,
+        'sort_order' => 1,
+    ]);
+
+    EducationGrade::query()->where('number', '>=', 1)->get()->each(function (EducationGrade $grade) use ($subject): void {
+        EducationSubjectLevel::query()->create([
+            'subject_id' => $subject->id,
+            'grade_id' => $grade->id,
+            'grade_number' => $grade->number,
+        ]);
+    });
+
+    $this->owner = User::factory()->create();
+});
+
+afterEach(fn () => File::deleteDirectory($this->setsDir));
+
+function officialSet(string $source, array $overrides = []): array
+{
+    return array_replace([
+        'source' => $source,
+        'game_key' => 'tug_of_war',
+        'title' => 'English Vocabulary: Animals — Easy (A1)',
+        'description' => 'Twelve easy questions about animal names for grades 1-4.',
+        'language' => 'en',
+        'subject_code' => 'ENGLISH',
+        'grades' => [1, 2, 3, 4],
+        'level' => 'easy',
+        'cefr' => 'A1',
+        'questions' => array_map(fn (int $n): array => [
+            'prompt' => "Which animal is number {$n}?",
+            'options' => ["Cat {$n}", "Dog {$n}", "Cow {$n}", "Hen {$n}"],
+            'correct_option' => $n % 4,
+        ], range(1, 12)),
+    ], $overrides);
+}
+
+function writeOfficialSet(string $dir, array $set, ?string $name = null): void
+{
+    File::put($dir.'/'.($name ?? $set['source']).'.json', json_encode($set, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+}
+
+function writeOfficialCover(string $dir, string $name = 'animals.webp'): string
+{
+    $covers = $dir.'/covers';
+    File::ensureDirectoryExists($covers);
+    File::copy(base_path('database/official-sets/covers/en-vocab-animals-a1.webp'), $covers.'/'.$name);
+
+    return 'covers/'.$name;
+}
+
+function officialSetsFor(User $owner)
+{
+    return ContentSet::withTrashed()->where('owner_id', $owner->getKey())->get();
+}
+
+it('reports a dry run without writing anything', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id])
+        ->expectsOutputToContain('Dry run')
+        ->assertSuccessful();
+
+    expect(officialSetsFor($this->owner))->toHaveCount(0);
+});
+
+it('imports a tug of war set past the free question cap without spending the owner quota', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+        ->assertSuccessful();
+
+    $set = officialSetsFor($this->owner)->sole();
+    $expectedGradeIds = EducationGrade::query()->whereIn('number', [1, 2, 3, 4])->orderBy('number')->pluck('id')->all();
+
+    expect($set->visibility)->toBe('public')
+        ->and($set->language)->toBe('en')
+        ->and($set->items()->count())->toBe(12)
+        ->and(data_get($set->config, OfficialSetImporter::SOURCE_KEY))->toBe('en-vocab-animals-a1')
+        ->and(data_get($set->config, 'grade_ids'))->toBe($expectedGradeIds)
+        ->and($expectedGradeIds)->not->toBe([1, 2, 3, 4])
+        ->and(FeatureUsage::query()->where('user_id', $this->owner->id)->count())->toBe(0);
+
+    $first = $set->items()->orderBy('sort_order')->first();
+    expect($first->options()->where('is_correct', true)->value('text'))->toBe('Dog 1');
+});
+
+it('imports a declared cover and reuses it when only set content changes', function (): void {
+    $cover = writeOfficialCover($this->setsDir);
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+        ->assertSuccessful();
+
+    $set = officialSetsFor($this->owner)->sole();
+    $coverId = $set->cover_media_id;
+
+    expect($coverId)->not->toBeNull()
+        ->and($set->coverMedia->kind)->toBe('content-set-cover')
+        ->and($set->coverMedia->mime_type)->toBe('image/webp')
+        ->and(data_get($set->config, OfficialSetImporter::COVER_HASH_KEY))->toBe(hash_file('sha256', $this->setsDir.'/'.$cover))
+        ->and(MediaAsset::query()->count())->toBe(1);
+
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', [
+        'cover' => $cover,
+        'title' => 'English Vocabulary: Farm Animals — Easy (A1)',
+    ]));
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+        ->assertSuccessful();
+
+    expect($set->fresh()->cover_media_id)->toBe($coverId)
+        ->and(MediaAsset::query()->count())->toBe(1);
+});
+
+it('reads a cover from the shared directory above the language directory', function (): void {
+    $languageDir = $this->setsDir.'/en';
+    File::ensureDirectoryExists($languageDir);
+    $cover = writeOfficialCover($this->setsDir);
+    writeOfficialSet($languageDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
+
+    $this->artisan('content:import-official-sets', ['path' => $languageDir, '--owner' => $this->owner->getKey(), '--apply' => true])
+        ->assertSuccessful();
+
+    expect(ContentSet::query()->where('config->'.OfficialSetImporter::SOURCE_KEY, 'en-vocab-animals-a1')->firstOrFail()->cover_media_id)->not->toBeNull();
+});
+
+it('uploads a cover shared by several sets once and points every set at it', function (): void {
+    $cover = writeOfficialCover($this->setsDir);
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-pets-a1', ['cover' => $cover, 'title' => 'English Vocabulary: Pets — Easy (A1)']));
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->getKey(), '--apply' => true])
+        ->assertSuccessful();
+
+    $coverIds = ContentSet::query()->whereNotNull('config->'.OfficialSetImporter::SOURCE_KEY)->pluck('cover_media_id');
+
+    expect($coverIds)->toHaveCount(2)
+        ->and($coverIds->unique())->toHaveCount(1)
+        ->and(MediaAsset::query()->where('kind', 'content-set-cover')->count())->toBe(1);
+});
+
+it('never shares a cover the builder replaced after the import', function (): void {
+    $cover = writeOfficialCover($this->setsDir);
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
+    $import = fn () => $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->getKey(), '--apply' => true])->assertSuccessful();
+    $import();
+
+    $first = ContentSet::query()->where('config->'.OfficialSetImporter::SOURCE_KEY, 'en-vocab-animals-a1')->firstOrFail();
+    $manual = $first->coverMedia->replicate()->fill(['uuid' => (string) Str::uuid()]);
+    $manual->save();
+    $first->forceFill(['cover_media_id' => $manual->getKey()])->save();
+
+    expect(app(OfficialSetImporter::class)->plan($this->setsDir.'/en-vocab-animals-a1.json', $this->owner)['status'])
+        ->toBe(OfficialSetImporter::STATUS_UPDATE);
+
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-pets-a1', ['cover' => $cover, 'title' => 'English Vocabulary: Pets — Easy (A1)']));
+    $import();
+
+    $second = ContentSet::query()->where('config->'.OfficialSetImporter::SOURCE_KEY, 'en-vocab-pets-a1')->firstOrFail();
+
+    expect($second->cover_media_id)->not->toBeNull()->not->toBe($manual->getKey())
+        ->and($first->fresh()->cover_media_id)->toBe($second->cover_media_id);
+});
+
+it('never borrows another owner\'s cover for a shared image', function (): void {
+    $other = User::factory()->create();
+    $cover = writeOfficialCover($this->setsDir);
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $other->getKey(), '--apply' => true])->assertSuccessful();
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->getKey(), '--apply' => true])->assertSuccessful();
+
+    $mine = ContentSet::query()->where('owner_id', $this->owner->getKey())->firstOrFail();
+
+    expect($mine->coverMedia)->not->toBeNull()
+        ->and((int) $mine->coverMedia->user_id)->toBe((int) $this->owner->getKey());
+});
+
+it('prefers the language directory\'s own cover over the shared one', function (): void {
+    $languageDir = $this->setsDir.'/en';
+    File::ensureDirectoryExists($languageDir.'/covers');
+    File::ensureDirectoryExists($this->setsDir.'/covers');
+    File::copy(base_path('database/official-sets/covers/en-vocab-animals-a1.webp'), $languageDir.'/covers/animals.webp');
+    File::copy(base_path('database/official-sets/covers/en-vocab-colors-shapes-a1.webp'), $this->setsDir.'/covers/animals.webp');
+    writeOfficialSet($languageDir, officialSet('en-vocab-animals-a1', ['cover' => 'covers/animals.webp']));
+
+    $plan = app(OfficialSetImporter::class)->plan($languageDir.'/en-vocab-animals-a1.json', $this->owner);
+
+    expect($plan['cover_hash'])->toBe(hash_file('sha256', $languageDir.'/covers/animals.webp'));
+});
+
+it('rejects a cover that escapes only the shared directory', function (): void {
+    $languageDir = $this->setsDir.'/en';
+    File::ensureDirectoryExists($languageDir);
+    $outside = dirname($this->setsDir).'/outside-'.Str::random(6).'.webp';
+    File::copy(base_path('database/official-sets/covers/en-vocab-animals-a1.webp'), $outside);
+    writeOfficialSet($languageDir, officialSet('en-vocab-animals-a1', ['cover' => '../'.basename($outside)]));
+
+    try {
+        expect(app(OfficialSetImporter::class)->plan($languageDir.'/en-vocab-animals-a1.json', $this->owner)['errors'])
+            ->toBe(['cover must stay inside the official set directory.']);
+    } finally {
+        File::delete($outside);
+    }
+});
+
+it('paces real cover uploads under the CDN rate limit and never paces a reused cover', function (): void {
+    $waits = [];
+    $pacer = new App\Support\CdnUploadPacer(1, function (float $seconds) use (&$waits): void {
+        $waits[] = $seconds;
+    });
+    $importer = app(OfficialSetImporter::class)->usePacer($pacer);
+
+    File::ensureDirectoryExists($this->setsDir.'/covers');
+    File::copy(base_path('database/official-sets/covers/en-vocab-animals-a1.webp'), $this->setsDir.'/covers/one.webp');
+    File::copy(base_path('database/official-sets/covers/en-vocab-colors-shapes-a1.webp'), $this->setsDir.'/covers/two.webp');
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => 'covers/one.webp']));
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-pets-a1', ['cover' => 'covers/one.webp', 'title' => 'English Vocabulary: Pets — Easy (A1)']));
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-shapes-a1', ['cover' => 'covers/two.webp', 'title' => 'English Vocabulary: Shapes — Easy (A1)']));
+
+    foreach (glob($this->setsDir.'/*.json') as $file) {
+        $importer->apply($this->owner, $importer->plan($file, $this->owner));
+    }
+
+    expect($waits)->toHaveCount(1)
+        ->and(MediaAsset::query()->where('kind', 'content-set-cover')->count())->toBe(2);
+});
+
+it('rejects a cover path that escapes the official set directory', function (): void {
+    $outside = $this->setsDir.'-outside.webp';
+    File::copy(
+        base_path('database/official-sets/covers/en-vocab-animals-a1.webp'),
+        $outside,
+    );
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => '../'.basename($outside)]));
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+        ->expectsOutputToContain('cover must stay inside the official set directory')
+        ->assertFailed();
+    File::delete($outside);
+
+    expect(officialSetsFor($this->owner))->toHaveCount(0)
+        ->and(MediaAsset::query()->count())->toBe(0);
+});
+
+it('rejects a non-image cover without importing a valid sibling set', function (): void {
+    File::ensureDirectoryExists($this->setsDir.'/covers');
+    File::put($this->setsDir.'/covers/not-an-image.webp', 'not an image');
+    writeOfficialSet($this->setsDir, officialSet('a-valid-set'));
+    writeOfficialSet($this->setsDir, officialSet('b-invalid-cover', ['cover' => 'covers/not-an-image.webp']));
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+        ->expectsOutputToContain('cover_image')
+        ->expectsOutputToContain('nothing was written')
+        ->assertFailed();
+
+    expect(officialSetsFor($this->owner))->toHaveCount(0)
+        ->and(MediaAsset::query()->count())->toBe(0);
+});
+
+it('applies the validated cover snapshot even if the source path changes afterward', function (): void {
+    $cover = writeOfficialCover($this->setsDir);
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
+    $original = File::get($this->setsDir.'/'.$cover);
+    $importer = app(OfficialSetImporter::class);
+    $plan = $importer->plan($this->setsDir.'/en-vocab-animals-a1.json', $this->owner);
+
+    File::copy(
+        base_path('database/official-sets/covers/en-vocab-colors-shapes-a1.webp'),
+        $this->setsDir.'/'.$cover,
+    );
+
+    $set = $importer->apply($this->owner, $plan);
+    $asset = $set->coverMedia;
+
+    expect($asset)->not->toBeNull()
+        ->and(hash('sha256', Storage::disk('local')->get($asset->path)))->toBe(hash('sha256', $original))
+        ->and(data_get($set->config, OfficialSetImporter::COVER_HASH_KEY))->toBe(hash('sha256', $original));
+});
+
+it('imports every supported game type with the builder item shapes', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-grammar-tf', [
+        'game_key' => 'true_false',
+        'questions' => array_map(fn (int $n): array => ['prompt' => "Statement number {$n} is grammatical.", 'correct' => $n % 2 === 0], range(1, 5)),
+    ]));
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-pairs', [
+        'game_key' => 'match_pairs',
+        'questions' => array_map(fn (int $n): array => ['left' => "word {$n}", 'right' => "meaning {$n}"], range(1, 5)),
+    ]));
+    writeOfficialSet($this->setsDir, officialSet('en-board', [
+        'game_key' => 'jeopardy',
+        'board_rows' => 3,
+        'point_step' => 100,
+        'categories' => ['Nouns', 'Verbs', 'Adjectives'],
+        'questions' => collect(['Nouns', 'Verbs', 'Adjectives'])
+            ->flatMap(fn (string $category): array => array_map(fn (int $row): array => [
+                'category' => $category,
+                'points' => $row * 100,
+                'prompt' => "{$category} clue {$row}",
+                'answer' => "{$category} answer {$row}",
+            ], [1, 2, 3]))
+            ->all(),
+    ]));
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+        ->assertSuccessful();
+
+    $sets = officialSetsFor($this->owner)->keyBy(fn (ContentSet $set): string => data_get($set->config, OfficialSetImporter::SOURCE_KEY));
+
+    expect($sets->keys()->sort()->values()->all())->toBe(['en-board', 'en-grammar-tf', 'en-vocab-pairs'])
+        ->and($sets['en-grammar-tf']->items()->count())->toBe(5)
+        ->and($sets['en-vocab-pairs']->items()->count())->toBe(5)
+        ->and($sets['en-board']->items()->count())->toBe(9)
+        ->and(data_get($sets['en-board']->config, 'categories'))->toBe(['Nouns', 'Verbs', 'Adjectives']);
+
+    $labels = $sets['en-grammar-tf']->items()->orderBy('sort_order')->first()->options()->orderBy('sort_order')->pluck('text')->all();
+    expect($labels)->toBe([__('games.true_label', [], 'en'), __('games.false_label', [], 'en')]);
+});
+
+it('leaves an unchanged set untouched and updates a changed one in place', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])->assertSuccessful();
+    $set = officialSetsFor($this->owner)->sole();
+
+    $this->travel(5)->minutes();
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+        ->expectsOutputToContain('Imported 0 set(s)')
+        ->assertSuccessful();
+
+    expect(officialSetsFor($this->owner))->toHaveCount(1)
+        ->and($set->fresh()->updated_at->equalTo($set->updated_at))->toBeTrue();
+
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['title' => 'English Vocabulary: Farm Animals — Easy (A1)']));
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])->assertSuccessful();
+
+    expect(officialSetsFor($this->owner))->toHaveCount(1)
+        ->and($set->fresh()->title)->toBe('English Vocabulary: Farm Animals — Easy (A1)')
+        ->and(data_get($set->fresh()->config, OfficialSetImporter::SOURCE_KEY))->toBe('en-vocab-animals-a1');
+});
+
+it('writes nothing when any file in the batch is invalid', function (array $broken): void {
+    writeOfficialSet($this->setsDir, officialSet('a-valid-set'));
+    writeOfficialSet($this->setsDir, officialSet('b-broken-set', $broken), 'b-broken-set');
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+        ->expectsOutputToContain('nothing was written')
+        ->assertFailed();
+
+    expect(officialSetsFor($this->owner))->toHaveCount(0);
+})->with([
+    'correct option out of range' => [['questions' => array_map(fn (int $n): array => ['prompt' => "Q {$n}?", 'options' => ['a', 'b', 'c', 'd'], 'correct_option' => 4], range(1, 5))]],
+    'duplicate prompt' => [['questions' => array_map(fn (int $n): array => ['prompt' => 'Same question?', 'options' => ["a{$n}", 'b', 'c', 'd'], 'correct_option' => 0], range(1, 5))]],
+    'three options' => [['questions' => array_map(fn (int $n): array => ['prompt' => "Q {$n}?", 'options' => ['a', 'b', 'c'], 'correct_option' => 0], range(1, 5))]],
+    'unknown grade number' => [['grades' => [42]]],
+    'unknown subject' => [['subject_code' => 'NOPE']],
+    'jeopardy board mismatch' => [['game_key' => 'jeopardy', 'board_rows' => 3, 'point_step' => 100, 'categories' => ['A', 'B', 'C'], 'questions' => [['category' => 'A', 'points' => 100, 'prompt' => 'p', 'answer' => 'a']]]],
+    'source differs from file name' => [['source' => 'another-source']],
+]);
+
+it('refuses to re-create a set its owner deleted', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])->assertSuccessful();
+    officialSetsFor($this->owner)->sole()->delete();
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+        ->expectsOutputToContain('was deleted')
+        ->assertFailed();
+
+    expect(officialSetsFor($this->owner))->toHaveCount(1);
+});
+
+it('keeps question ids by position when a changed set is re-imported', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])->assertSuccessful();
+    $set = officialSetsFor($this->owner)->sole();
+    $before = $set->items()->orderBy('sort_order')->pluck('id')->all();
+
+    $changed = officialSet('en-vocab-animals-a1');
+    $changed['questions'][0]['prompt'] = 'Which animal says moo?';
+    writeOfficialSet($this->setsDir, $changed);
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])->assertSuccessful();
+
+    expect($set->items()->orderBy('sort_order')->pluck('id')->all())->toBe($before)
+        ->and($set->items()->orderBy('sort_order')->value('prompt'))->toBe('Which animal says moo?');
+});
+
+it('never touches a set of another owner that carries the same source', function (): void {
+    $other = User::factory()->create();
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $other->id, '--apply' => true])->assertSuccessful();
+    $foreign = officialSetsFor($other)->sole();
+
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['title' => 'English Vocabulary: Pets — Easy (A1)']));
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])->assertSuccessful();
+
+    expect($foreign->fresh()->title)->toBe('English Vocabulary: Animals — Easy (A1)')
+        ->and(officialSetsFor($this->owner)->sole()->title)->toBe('English Vocabulary: Pets — Easy (A1)');
+});
+
+it('refuses a banned owner, a missing path and unreadable files', function (): void {
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir.'/missing', '--owner' => $this->owner->id])
+        ->expectsOutputToContain('No set JSON files found')
+        ->assertFailed();
+
+    File::put($this->setsDir.'/not-json.json', '{oops');
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id])
+        ->expectsOutputToContain('Invalid JSON')
+        ->assertFailed();
+    File::delete($this->setsDir.'/not-json.json');
+
+    $set = officialSet('array-fields');
+    $set['title'] = ['not', 'text'];
+    $set['questions'][0]['options'][0] = ['nested'];
+    writeOfficialSet($this->setsDir, $set);
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id])
+        ->expectsOutputToContain('title must be a string')
+        ->assertFailed();
+    File::delete($this->setsDir.'/array-fields.json');
+
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $banned = User::factory()->create();
+    $banned->forceFill(['is_ban' => true])->save();
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $banned->id, '--apply' => true])
+        ->expectsOutputToContain('banned')
+        ->assertFailed();
+
+    expect(ContentSet::withTrashed()->count())->toBe(0);
+});
+
+function linkOfficialSubjects(): void
+{
+    $links = [
+        'matematika' => range(1, 7),
+        'algebra' => range(8, 11),
+        'tabiiy_fanlar' => range(1, 6),
+        'geografiya' => range(7, 10),
+        'informatika' => range(1, 11),
+        'fizika' => range(7, 11),
+        'astronomiya' => [11],
+        'rus_tili' => range(1, 11),
+        'DE_LANG' => range(1, 11),
+        'ES_LANG' => range(1, 11),
+    ];
+
+    foreach ($links as $code => $numbers) {
+        $subject = EducationSubject::query()->firstOrCreate(['code' => $code], [
+            'source_uuid' => 'official-subject-'.$code,
+            'category' => 'curriculum',
+            'name' => $code,
+            'slug' => 'official-'.$code,
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+
+        EducationGrade::query()->whereIn('number', $numbers)->get()->each(fn (EducationGrade $grade) => EducationSubjectLevel::query()->firstOrCreate(
+            ['subject_id' => $subject->id, 'grade_id' => $grade->id],
+            ['grade_number' => $grade->number],
+        ));
+    }
+}
+
+/**
+ * @return list<string>
+ */
+function officialSetShape(string $file, string $language): array
+{
+    $set = json_decode((string) file_get_contents($file), true);
+    $direction = preg_replace(['/^'.$language.'-(vocab|grammar)-.*$/', '/^(math|science|geo|it)-'.$language.'-.*$/'], ['$1', '$1'], $set['source']);
+    $languageSubjects = ['en' => 'ENGLISH', 'ru' => 'rus_tili', 'de' => 'DE_LANG', 'es' => 'ES_LANG'];
+
+    return [
+        $direction,
+        $set['game_key'],
+        $set['level'],
+        implode(',', $set['grades']),
+        $set['subject_code'] === $languageSubjects[$language] ? 'language' : $set['subject_code'],
+        $set['cefr'] ?? '',
+    ];
+}
+
+it('plans every committed official set file without errors', function (string $language): void {
+    linkOfficialSubjects();
+
+    $files = glob(base_path("database/official-sets/{$language}/*.json"));
+    $importer = app(OfficialSetImporter::class);
+
+    expect($files)->toHaveCount(36);
+
+    foreach ($files as $file) {
+        $plan = $importer->plan($file, $this->owner);
+
+        expect($plan['errors'])->toBe([], basename($file).': '.implode(' | ', $plan['errors']))
+            ->and($plan['status'])->toBe(OfficialSetImporter::STATUS_CREATE)
+            ->and($plan['data']['language'])->toBe($language)
+            ->and(count($plan['data']['questions']))->toBe(20);
+
+        $declared = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null;
+
+        if (is_string($declared)) {
+            expect($plan['cover_path'])->toBe(realpath(dirname($file, 2).'/'.$declared))
+                ->and($plan['cover_hash'])->toBe(hash_file('sha256', $plan['cover_path']));
+        } else {
+            expect($plan['cover_path'])->toBeNull()
+                ->and($plan['cover_hash'])->toBeNull();
+        }
+    }
+})->with(['en', 'ru', 'de', 'es']);
+
+it('gives every language its previews from the one shared covers directory', function (string $language, int $withCover): void {
+    $covers = collect(glob(base_path("database/official-sets/{$language}/*.json")))
+        ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null)
+        ->filter();
+
+    expect($covers)->toHaveCount($withCover)
+        ->and($covers->every(fn (string $cover): bool => is_file(base_path('database/official-sets/'.$cover))))->toBeTrue()
+        ->and(glob(base_path("database/official-sets/{$language}/covers/*")))->toBe([]);
+})->with([
+    'en' => ['en', 36],
+    'ru' => ['ru', 36],
+    'de' => ['de', 36],
+    'es' => ['es', 36],
+]);
+
+it('ships exactly one valid shared cover file per declared cover, 43 in all', function (): void {
+    $files = glob(base_path('database/official-sets/covers/*.webp'));
+    $declared = collect(glob(base_path('database/official-sets/*/*.json')))
+        ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
+
+    expect($declared)->toHaveCount(144)
+        ->and($declared->filter())->toHaveCount(144)
+        ->and($files)->toHaveCount(43)
+        ->and($declared->filter()->unique()->sort()->values()->all())
+        ->toBe(collect($files)->map(fn (string $file): string => 'covers/'.basename($file))->sort()->values()->all());
+
+    $hashes = [];
+
+    foreach ($files as $file) {
+        $info = getimagesize($file);
+
+        expect([$info[0], $info[1], $info['mime']])->toBe([1672, 941, 'image/webp'], basename($file))
+            ->and(filesize($file))->toBeLessThanOrEqual((int) config('games.cover.max_kb', App\Support\UploadPolicy::DEFAULT_IMAGE_MAX_KB) * 1024, basename($file));
+
+        $hashes[] = hash_file('sha256', $file);
+    }
+
+    expect($hashes)->toBe(array_unique($hashes));
+});
+
+it('ships one unique 16:9 WebP preview for every English set', function (): void {
+    $files = glob(base_path('database/official-sets/en/*.json'));
+    $hashes = [];
+
+    expect($files)->toHaveCount(36);
+
+    foreach ($files as $file) {
+        $set = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR);
+        $cover = realpath(dirname($file, 2).'/'.$set['cover']);
+        $info = is_string($cover) ? getimagesize($cover) : false;
+
+        expect($cover)->not->toBeFalse(basename($file).' has no preview')
+            ->and($info)->not->toBeFalse(basename($file).' preview is not an image')
+            ->and([$info[0], $info[1], $info['mime']])->toBe([1672, 941, 'image/webp']);
+
+        $hashes[] = hash_file('sha256', $cover);
+    }
+
+    expect($hashes)->toBe(array_unique($hashes));
+});
+
+it('mirrors the English set matrix in every other language', function (string $language): void {
+    $shapes = fn (string $lang): array => collect(glob(base_path("database/official-sets/{$lang}/*.json")))
+        ->map(fn (string $file): string => implode('|', officialSetShape($file, $lang)))
+        ->sort()
+        ->values()
+        ->all();
+
+    expect($shapes($language))->toBe($shapes('en'));
+})->with(['ru', 'de', 'es']);
+
+it('keeps official sources, titles and prompts unique', function (): void {
+    $sources = [];
+    $titles = [];
+
+    foreach (glob(base_path('database/official-sets/*/*.json')) as $file) {
+        $set = json_decode((string) file_get_contents($file), true);
+        $sources[] = $set['source'];
+        $titles[] = $set['title'];
+        $prompts = array_filter(array_map(fn (array $question): ?string => isset($question['prompt']) ? mb_strtolower(trim($question['prompt'])) : null, $set['questions']));
+
+        expect($prompts)->toBe(array_unique($prompts), basename($file).' repeats a prompt');
+
+        if ($set['game_key'] === 'tug_of_war') {
+            $positions = array_count_values(array_column($set['questions'], 'correct_option'));
+            ksort($positions);
+
+            expect($positions)->toBe([0 => 5, 1 => 5, 2 => 5, 3 => 5], basename($file).' correct options are unbalanced');
+        }
+    }
+
+    expect($sources)->toBe(array_unique($sources))
+        ->and($titles)->toBe(array_unique($titles));
+});
+
+it('adds the Spanish language subject for grades 1-11 once', function (): void {
+    foreach (range(0, 11) as $number) {
+        EducationGrade::query()->firstOrCreate(['number' => $number], ['name' => "{$number}-sinf", 'sort_order' => $number]);
+    }
+
+    EducationSubject::query()->where('code', 'ES_LANG')->delete();
+    $migration = require database_path('migrations/2026_10_14_120000_add_spanish_language_subject.php');
+
+    $migration->up();
+    $migration->up();
+
+    $subject = EducationSubject::query()->where('code', 'ES_LANG')->sole();
+
+    expect($subject->grades()->pluck('number')->sort()->values()->all())->toBe(range(1, 11));
+});
+
+it('rolls the Spanish subject back only while nothing references it', function (): void {
+    $migration = require database_path('migrations/2026_10_14_120000_add_spanish_language_subject.php');
+    $migration->up();
+    $subject = EducationSubject::query()->where('code', 'ES_LANG')->sole();
+    $topicId = DB::table('education_topics')->insertGetId(['subject_id' => $subject->id, 'name' => 'Saludos', 'slug' => 'saludos']);
+
+    $migration->down();
+
+    expect(EducationSubject::query()->whereKey($subject->id)->exists())->toBeTrue();
+
+    DB::table('education_topics')->where('id', $topicId)->delete();
+    $migration->down();
+
+    expect(EducationSubject::query()->whereKey($subject->id)->exists())->toBeFalse();
+});

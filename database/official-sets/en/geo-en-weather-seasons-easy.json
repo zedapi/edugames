@@ -1,0 +1,98 @@
+{
+  "source": "geo-en-weather-seasons-easy",
+  "cover": "covers/geo-en-weather-seasons-easy.webp",
+  "game_key": "match_pairs",
+  "title": "Geography: Weather & Seasons — Easy",
+  "description": "Match weather and season words with their meanings. Easy English for grades 1–4.",
+  "language": "en",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "left": "sunny",
+      "right": "a lot of sunshine"
+    },
+    {
+      "left": "rainy",
+      "right": "water falls from the clouds"
+    },
+    {
+      "left": "snowy",
+      "right": "white flakes fall from the sky"
+    },
+    {
+      "left": "windy",
+      "right": "the air moves strongly"
+    },
+    {
+      "left": "cloudy",
+      "right": "the sky is gray and covered"
+    },
+    {
+      "left": "foggy",
+      "right": "thick cloud close to the ground"
+    },
+    {
+      "left": "stormy",
+      "right": "thunder, lightning and strong wind"
+    },
+    {
+      "left": "hot",
+      "right": "a very high temperature"
+    },
+    {
+      "left": "cold",
+      "right": "a very low temperature"
+    },
+    {
+      "left": "winter",
+      "right": "the coldest season"
+    },
+    {
+      "left": "summer",
+      "right": "the hottest season"
+    },
+    {
+      "left": "spring",
+      "right": "the season when flowers start to grow"
+    },
+    {
+      "left": "autumn",
+      "right": "the season when leaves fall"
+    },
+    {
+      "left": "rainbow",
+      "right": "a colorful arc after rain"
+    },
+    {
+      "left": "umbrella",
+      "right": "keeps you dry in the rain"
+    },
+    {
+      "left": "thermometer",
+      "right": "measures the temperature"
+    },
+    {
+      "left": "lightning",
+      "right": "a bright flash in a storm"
+    },
+    {
+      "left": "thunder",
+      "right": "a loud sound in a storm"
+    },
+    {
+      "left": "ice",
+      "right": "frozen water"
+    },
+    {
+      "left": "puddle",
+      "right": "a small pool of water on the ground"
+    }
+  ]
+}

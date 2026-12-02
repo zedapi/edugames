@@ -1,0 +1,219 @@
+{
+  "source": "en-grammar-conditionals-b1",
+  "cover": "covers/en-grammar-conditionals-b1.webp",
+  "game_key": "tug_of_war",
+  "title": "English Grammar: Conditionals — Hard (B1)",
+  "description": "Choose the correct form in zero, first, second and third conditional sentences. B1 English for grades 8–11.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B1",
+  "questions": [
+    {
+      "prompt": "If it rains tomorrow, we ___ at home.",
+      "options": [
+        "will stay",
+        "would stay",
+        "stayed",
+        "stay will"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "If I ___ you, I would apologize.",
+      "options": [
+        "were",
+        "will be",
+        "am",
+        "have been"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "If you heat ice, it ___.",
+      "options": [
+        "would melt",
+        "melts",
+        "melted",
+        "will be melt"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "If she had studied, she ___ the exam.",
+      "options": [
+        "would pass",
+        "would have passed",
+        "passes",
+        "will pass"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "If I had more time, I ___ a new language.",
+      "options": [
+        "have learned",
+        "learned",
+        "would learn",
+        "will learn"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Unless you hurry, you ___ the bus.",
+      "options": [
+        "missed",
+        "will miss",
+        "miss",
+        "would miss"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "If we ___ earlier, we wouldn't have missed the train.",
+      "options": [
+        "left",
+        "would leave",
+        "had left",
+        "leave"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What would you do if you ___ a lot of money?",
+      "options": [
+        "have won",
+        "will win",
+        "win",
+        "won"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "If you mix red and yellow, you ___ orange.",
+      "options": [
+        "will got",
+        "would got",
+        "got",
+        "get"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "If he ___ harder, he will be ready for the match.",
+      "options": [
+        "will train",
+        "had trained",
+        "would train",
+        "trains"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "I wouldn't do that if I ___ you.",
+      "options": [
+        "were",
+        "will be",
+        "was being",
+        "am"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "If they had invited me, I ___.",
+      "options": [
+        "would come",
+        "will come",
+        "would have come",
+        "come"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "If you see Anna, ___ her to call me.",
+      "options": [
+        "will told",
+        "tell",
+        "told",
+        "would tell"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "If plants don't get water, they ___.",
+      "options": [
+        "had died",
+        "die",
+        "would die",
+        "died"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "She would travel more if she ___ afraid of flying.",
+      "options": [
+        "won't be",
+        "hadn't",
+        "isn't",
+        "weren't"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "If I ___ about the party, I would have come.",
+      "options": [
+        "would know",
+        "know",
+        "had known",
+        "knew"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which sentence is a first conditional?",
+      "options": [
+        "If it had snowed, we would have built one.",
+        "If it snowed, we would build a snowman.",
+        "If it snows, we build a snowman.",
+        "If it snows, we will build a snowman."
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which sentence is a second conditional?",
+      "options": [
+        "If I won, I would buy a bike.",
+        "If I had won, I would have bought a bike.",
+        "If I win, I buy a bike.",
+        "If I win, I will buy a bike."
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "\"If I had known, I would have helped.\" This sentence is about…",
+      "options": [
+        "the future",
+        "every day",
+        "the past",
+        "the present"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Choose the correct sentence.",
+      "options": [
+        "If he calls, I will answer.",
+        "If he called, I will answer.",
+        "If he will call, I will answer.",
+        "If he would call, I answer."
+      ],
+      "correct_option": 0
+    }
+  ]
+}

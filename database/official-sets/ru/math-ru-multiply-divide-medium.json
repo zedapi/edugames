@@ -1,0 +1,217 @@
+{
+  "source": "math-ru-multiply-divide-medium",
+  "cover": "covers/math-en-multiply-divide-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Математика: Умножение и деление — Средне",
+  "description": "Примеры на умножение и деление для 5–7 классов.",
+  "language": "ru",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Сколько будет 7 · 9?",
+      "options": [
+        "56",
+        "72",
+        "63",
+        "54"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Сколько будет 8 · 6?",
+      "options": [
+        "42",
+        "54",
+        "56",
+        "48"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Сколько будет 13 · 13?",
+      "options": [
+        "163",
+        "196",
+        "139",
+        "169"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Сколько будет 64 : 8?",
+      "options": [
+        "8",
+        "7",
+        "9",
+        "6"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Сколько будет 84 : 7?",
+      "options": [
+        "11",
+        "12",
+        "14",
+        "13"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Сколько будет 25 · 8?",
+      "options": [
+        "200",
+        "180",
+        "225",
+        "250"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Сколько будет 121 : 11?",
+      "options": [
+        "12",
+        "10",
+        "11",
+        "111"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Сколько будет 17 · 3?",
+      "options": [
+        "41",
+        "51",
+        "54",
+        "48"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Сколько будет 200 : 8?",
+      "options": [
+        "20",
+        "24",
+        "25",
+        "40"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Сколько будет 9 · 9?",
+      "options": [
+        "72",
+        "99",
+        "81",
+        "18"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Сколько будет 7 · 7?",
+      "options": [
+        "42",
+        "49",
+        "56",
+        "14"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Сколько будет 108 : 12?",
+      "options": [
+        "8",
+        "9",
+        "11",
+        "10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Сколько будет 15 · 15?",
+      "options": [
+        "215",
+        "250",
+        "155",
+        "225"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Сколько будет 105 : 7?",
+      "options": [
+        "15",
+        "13",
+        "17",
+        "14"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Сколько будет 360 : 6?",
+      "options": [
+        "6",
+        "600",
+        "60",
+        "66"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Сколько будет 24 · 5?",
+      "options": [
+        "120",
+        "100",
+        "125",
+        "145"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Сколько будет 0 : 25?",
+      "options": [
+        "25",
+        "1",
+        "250",
+        "0"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Сколько будет 72 : 6?",
+      "options": [
+        "11",
+        "12",
+        "13",
+        "14"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Сколько будет 40 · 50?",
+      "options": [
+        "200",
+        "20 000",
+        "90",
+        "2000"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Найди частное чисел 126 и 6.",
+      "options": [
+        "21",
+        "20",
+        "26",
+        "12"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

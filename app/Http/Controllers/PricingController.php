@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Middleware\RecordVisitorAnalytics;
+use App\Services\Analytics\DailyAnalyticsService;
+use App\Support\Billing\CheckoutPanelData;
+use App\Support\OrganizationSupport;
+use App\Support\Pricing\PricingPageCountry;
+use App\Support\Pricing\PublicPricingFactsBuilder;
+use App\Support\QueryParam;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+
+class PricingController extends Controller
+{
+    /**
+     * The builder is resolved per call, not held on the controller: the router caches the
+     * controller instance for the container's lifetime, and the checkout service the builder
+     * consults memoizes provider availability per instance.
+     */
+    public function index(
+        Request $request,
+        PublicPricingFactsBuilder $pricingFacts,
+        DailyAnalyticsService $analytics,
+        CheckoutPanelData $panel,
+    ): View|Response {
+        if (! RecordVisitorAnalytics::isBotAgent($request->userAgent())) {
+            $analytics->recordUserEvent(DailyAnalyticsService::EVENT_PRICING_VIEWED, $request->user());
+        }
+
+        $facts = $pricingFacts->build(
+            organizationsEnabled: OrganizationSupport::isEnabled(),
+            country: PricingPageCountry::resolve($request),
+        );
+
+        $user = auth()->user();
+        $activePlanCode = $user?->loadMissing('activeSubscription.plan')
+            ?->activeSubscription
+            ?->plan
+            ?->code;
+
+        $checkoutPanel = $user === null || $facts->paidPlans() === []
+            ? null
+            : $panel->forUser($user, (string) $request->session()->get('billing.selected_plan_code'));
+
+        $view = view('pages.pricing.index', [
+            'title' => __('pricing.title'),
+            'facts' => $facts,
+            'activePlanCode' => $activePlanCode,
+            'audience' => $facts->team !== null && QueryParam::string($request, 'for') === 'team' ? 'team' : 'personal',
+            'checkoutPanel' => $checkoutPanel,
+        ]);
+
+        if ($checkoutPanel === null) {
+            return $view;
+        }
+
+        // With the panel rendered this page carries one buyer's CSRF token, selected plan and
+        // unfinished payment, so no shared cache may hold it.
+        return response($view)->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+}

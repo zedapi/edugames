@@ -1,0 +1,98 @@
+{
+  "source": "science-ru-plants-animals-easy",
+  "cover": "covers/science-en-plants-animals-easy.webp",
+  "game_key": "true_false",
+  "title": "Естественные науки: Растения и животные — Легко",
+  "description": "Верно или неверно? Простые факты о растениях и животных для 1–4 классов. Лёгкий уровень.",
+  "language": "ru",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Растениям для роста нужен солнечный свет.",
+      "correct": true
+    },
+    {
+      "prompt": "Рыбы дышат лёгкими.",
+      "correct": false
+    },
+    {
+      "prompt": "Из икринки лягушки сначала появляется головастик.",
+      "correct": true
+    },
+    {
+      "prompt": "Паук — это насекомое.",
+      "correct": false
+    },
+    {
+      "prompt": "Птицы откладывают яйца.",
+      "correct": true
+    },
+    {
+      "prompt": "Зелёные листья на свету создают питание для растения.",
+      "correct": true
+    },
+    {
+      "prompt": "Кит — это рыба.",
+      "correct": false
+    },
+    {
+      "prompt": "Пчёлы делают мёд.",
+      "correct": true
+    },
+    {
+      "prompt": "Все животные питаются только растениями.",
+      "correct": false
+    },
+    {
+      "prompt": "Корни впитывают воду из почвы.",
+      "correct": true
+    },
+    {
+      "prompt": "Из гусеницы может получиться бабочка.",
+      "correct": true
+    },
+    {
+      "prompt": "У змей есть ноги.",
+      "correct": false
+    },
+    {
+      "prompt": "Корова даёт молоко.",
+      "correct": true
+    },
+    {
+      "prompt": "Пингвины умеют летать.",
+      "correct": false
+    },
+    {
+      "prompt": "Кролики откладывают яйца.",
+      "correct": false
+    },
+    {
+      "prompt": "Летучая мышь — это птица.",
+      "correct": false
+    },
+    {
+      "prompt": "Ёж зимой впадает в спячку.",
+      "correct": true
+    },
+    {
+      "prompt": "У насекомых шесть ног.",
+      "correct": true
+    },
+    {
+      "prompt": "Совы охотятся в основном ночью.",
+      "correct": true
+    },
+    {
+      "prompt": "Растения умеют переходить с места на место в поисках воды.",
+      "correct": false
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "source": "science-de-space-solar-system-hard",
+  "cover": "covers/science-en-space-solar-system-hard.webp",
+  "game_key": "jeopardy",
+  "title": "Naturwissenschaften: Weltall und Sonnensystem — Schwer",
+  "description": "Ein Jeopardy-Spielbrett zu Planeten, Sonne, Mond, Sternen und Raumfahrt. Stufe „Schwer“ für die Klassen 8–11.",
+  "language": "de",
+  "subject_code": "astronomiya",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Planeten",
+    "Die Sonne",
+    "Der Mond",
+    "Sterne und Galaxien",
+    "Raumfahrt"
+  ],
+  "questions": [
+    {
+      "category": "Planeten",
+      "points": 100,
+      "prompt": "Welcher Planet ist für seine großen, hellen Ringe bekannt?",
+      "answer": "Der Saturn"
+    },
+    {
+      "category": "Planeten",
+      "points": 200,
+      "prompt": "Welcher Planet wird „der Rote Planet“ genannt?",
+      "answer": "Mars"
+    },
+    {
+      "category": "Planeten",
+      "points": 300,
+      "prompt": "Welcher ist der größte Planet unseres Sonnensystems?",
+      "answer": "Jupiter"
+    },
+    {
+      "category": "Planeten",
+      "points": 400,
+      "prompt": "Welcher Planet ist der Sonne am nächsten?",
+      "answer": "Merkur"
+    },
+    {
+      "category": "Die Sonne",
+      "points": 100,
+      "prompt": "Ist die Sonne ein Stern oder ein Planet?",
+      "answer": "Ein Stern"
+    },
+    {
+      "category": "Die Sonne",
+      "points": 200,
+      "prompt": "Wie lange braucht die Erde für einen Umlauf um die Sonne?",
+      "answer": "Etwa 365 Tage (ein Jahr)"
+    },
+    {
+      "category": "Die Sonne",
+      "points": 300,
+      "prompt": "Aus welchem Gas besteht die Sonne hauptsächlich?",
+      "answer": "Aus Wasserstoff"
+    },
+    {
+      "category": "Die Sonne",
+      "points": 400,
+      "prompt": "Wie lange braucht das Sonnenlicht ungefähr bis zur Erde?",
+      "answer": "Etwa 8 Minuten"
+    },
+    {
+      "category": "Der Mond",
+      "points": 100,
+      "prompt": "Leuchtet der Mond aus eigener Kraft?",
+      "answer": "Nein, er wirft das Sonnenlicht zurück"
+    },
+    {
+      "category": "Der Mond",
+      "points": 200,
+      "prompt": "Wie heißt die Mondphase, in der wir den Mond nicht sehen?",
+      "answer": "Neumond"
+    },
+    {
+      "category": "Der Mond",
+      "points": 300,
+      "prompt": "Wie lange braucht der Mond ungefähr für einen Umlauf um die Erde?",
+      "answer": "Etwa einen Monat"
+    },
+    {
+      "category": "Der Mond",
+      "points": 400,
+      "prompt": "Was verursacht vor allem Ebbe und Flut auf der Erde?",
+      "answer": "Die Anziehungskraft des Mondes"
+    },
+    {
+      "category": "Sterne und Galaxien",
+      "points": 100,
+      "prompt": "Wie heißt unsere Galaxie?",
+      "answer": "Die Milchstraße"
+    },
+    {
+      "category": "Sterne und Galaxien",
+      "points": 200,
+      "prompt": "Welcher Stern ist der Erde am nächsten?",
+      "answer": "Die Sonne"
+    },
+    {
+      "category": "Sterne und Galaxien",
+      "points": 300,
+      "prompt": "Wie heißt die Strecke, die das Licht in einem Jahr zurücklegt?",
+      "answer": "Ein Lichtjahr"
+    },
+    {
+      "category": "Sterne und Galaxien",
+      "points": 400,
+      "prompt": "Wie heißt ein Objekt im All, dessen Anziehungskraft nicht einmal Licht entkommen lässt?",
+      "answer": "Ein Schwarzes Loch"
+    },
+    {
+      "category": "Raumfahrt",
+      "points": 100,
+      "prompt": "Wer war der erste Mensch im Weltall?",
+      "answer": "Juri Gagarin"
+    },
+    {
+      "category": "Raumfahrt",
+      "points": 200,
+      "prompt": "Wer betrat als erster Mensch den Mond?",
+      "answer": "Neil Armstrong"
+    },
+    {
+      "category": "Raumfahrt",
+      "points": 300,
+      "prompt": "In welchem Jahr landeten zum ersten Mal Menschen auf dem Mond?",
+      "answer": "1969"
+    },
+    {
+      "category": "Raumfahrt",
+      "points": 400,
+      "prompt": "Wie hieß der erste künstliche Erdsatellit, der 1957 ins All flog?",
+      "answer": "Sputnik 1"
+    }
+  ]
+}

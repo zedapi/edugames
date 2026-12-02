@@ -1,0 +1,218 @@
+{
+  "source": "en-grammar-past-simple-a2",
+  "cover": "covers/en-grammar-past-simple-a2.webp",
+  "game_key": "tug_of_war",
+  "title": "English Grammar: Past Simple — Medium (A2)",
+  "description": "Choose the correct past simple form. A2 English grammar for grades 5–7.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "prompt": "Yesterday I ___ to school by bus.",
+      "options": [
+        "went",
+        "going",
+        "go",
+        "goed"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "She ___ a book last night.",
+      "options": [
+        "read",
+        "reading",
+        "readed",
+        "reads"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "We ___ football last Sunday.",
+      "options": [
+        "play",
+        "played",
+        "playing",
+        "plaied"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "They ___ a new car last year.",
+      "options": [
+        "buy",
+        "buys",
+        "bought",
+        "buyed"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "I ___ my homework an hour ago.",
+      "options": [
+        "doed",
+        "did",
+        "done",
+        "do"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "He ___ a letter to his friend yesterday.",
+      "options": [
+        "wrote",
+        "write",
+        "written",
+        "writed"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Did you ___ the film?",
+      "options": [
+        "seeing",
+        "saw",
+        "see",
+        "seen"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "She ___ not come to the party.",
+      "options": [
+        "does",
+        "was",
+        "has",
+        "did"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "We ___ very tired after the trip.",
+      "options": [
+        "is",
+        "were",
+        "was",
+        "are"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "I ___ at home last night.",
+      "options": [
+        "be",
+        "was",
+        "am",
+        "were"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "They ___ to music yesterday.",
+      "options": [
+        "listenned",
+        "listen",
+        "listened",
+        "listening"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "He ___ his keys this morning.",
+      "options": [
+        "loses",
+        "lose",
+        "losed",
+        "lost"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "___ you enjoy the concert?",
+      "options": [
+        "Did",
+        "Have",
+        "Do",
+        "Were"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "My parents ___ married in 2005.",
+      "options": [
+        "gets",
+        "getted",
+        "got",
+        "get"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "She ___ the bus and was late.",
+      "options": [
+        "miss",
+        "missed",
+        "missing",
+        "misses"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "I ___ a strange noise last night.",
+      "options": [
+        "hear",
+        "hearing",
+        "heared",
+        "heard"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "We ___ dinner at 8 o'clock yesterday.",
+      "options": [
+        "haved",
+        "has",
+        "have",
+        "had"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "The children ___ in the park yesterday.",
+      "options": [
+        "running",
+        "runned",
+        "runs",
+        "ran"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "He didn't ___ the answer.",
+      "options": [
+        "know",
+        "knew",
+        "known",
+        "knows"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "When ___ you arrive yesterday?",
+      "options": [
+        "were",
+        "do",
+        "did",
+        "have"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

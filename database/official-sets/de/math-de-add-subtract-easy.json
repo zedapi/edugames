@@ -1,0 +1,218 @@
+{
+  "source": "math-de-add-subtract-easy",
+  "cover": "covers/math-en-add-subtract-easy.webp",
+  "game_key": "tug_of_war",
+  "title": "Mathe: Addition und Subtraktion — Leicht",
+  "description": "Leichte Aufgaben zur Addition und Subtraktion mit kurzen Sachaufgaben für die Klassen 1–4.",
+  "language": "de",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Wie viel ist 7 + 5?",
+      "options": [
+        "10",
+        "12",
+        "13",
+        "11"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie viel ist 15 − 8?",
+      "options": [
+        "7",
+        "9",
+        "8",
+        "6"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie viel ist 20 + 30?",
+      "options": [
+        "60",
+        "50",
+        "40",
+        "70"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie viel ist 100 − 1?",
+      "options": [
+        "98",
+        "90",
+        "101",
+        "99"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Lena hat 4 Äpfel. Sie bekommt 3 dazu. Wie viele Äpfel hat sie jetzt?",
+      "options": [
+        "8",
+        "6",
+        "7",
+        "1"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie viel ist 9 + 9?",
+      "options": [
+        "16",
+        "18",
+        "19",
+        "17"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie viel ist 50 − 25?",
+      "options": [
+        "20",
+        "35",
+        "30",
+        "25"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Was ist die Summe von 6 und 4?",
+      "options": [
+        "10",
+        "24",
+        "12",
+        "2"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Auf einem Baum sitzen 12 Vögel. 5 fliegen weg. Wie viele Vögel bleiben sitzen?",
+      "options": [
+        "8",
+        "17",
+        "7",
+        "6"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie viel ist 13 + 8?",
+      "options": [
+        "22",
+        "21",
+        "19",
+        "20"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Was ist die Differenz von 10 und 3?",
+      "options": [
+        "7",
+        "30",
+        "6",
+        "13"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie viel ist 45 + 5?",
+      "options": [
+        "55",
+        "49",
+        "40",
+        "50"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Zahl kommt als Nächstes: 2, 4, 6, 8, …?",
+      "options": [
+        "9",
+        "11",
+        "12",
+        "10"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie viel ist 60 − 20?",
+      "options": [
+        "50",
+        "80",
+        "40",
+        "30"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Paul hat 10 Stifte. Er schenkt seiner Freundin 4. Wie viele Stifte hat er noch?",
+      "options": [
+        "14",
+        "5",
+        "4",
+        "6"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Zahl fehlt? 30 + ___ = 100",
+      "options": [
+        "130",
+        "60",
+        "70",
+        "80"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie viel ist 32 + 17?",
+      "options": [
+        "59",
+        "48",
+        "49",
+        "39"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie viel ist 90 − 45?",
+      "options": [
+        "45",
+        "55",
+        "35",
+        "50"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Im Bus sitzen 35 Fahrgäste. 9 steigen aus, 4 steigen ein. Wie viele Fahrgäste sind jetzt im Bus?",
+      "options": [
+        "48",
+        "30",
+        "40",
+        "26"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welches Wort gehört zum Rechenzeichen „+“?",
+      "options": [
+        "plus",
+        "mal",
+        "minus",
+        "geteilt durch"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

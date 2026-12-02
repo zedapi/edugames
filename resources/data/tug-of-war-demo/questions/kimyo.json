@@ -1,0 +1,442 @@
+[
+    {
+        "question": "Kimyo fani nimani o'rganadi",
+        "answer": "Moddalar va ularning xossalarini",
+        "options": [
+            "Tirik organizmlarni",
+            "Moddalar va ularning xossalarini",
+            "Koinotni",
+            "Yer tuzilishini"
+        ]
+    },
+    {
+        "question": "Kimyoviy element nima",
+        "answer": "Yadro zaryadi bir xil bo'lgan atomlar turi",
+        "options": [
+            "Turli atomlar yig'indisi",
+            "Yadro zaryadi bir xil bo'lgan atomlar turi",
+            "Molekulalar majmuasi",
+            "Aralashma"
+        ]
+    },
+    {
+        "question": "Kimyoviy elementlar davriy sistemasini yaratgan olim kim",
+        "answer": "D.I. Mendeleyev",
+        "options": [
+            "Lomonosov",
+            "Nyuton",
+            "D.I. Mendeleyev",
+            "Faradey"
+        ]
+    },
+    {
+        "question": "H₂O formulasi qaysi moddaga tegishli",
+        "answer": "Suv",
+        "options": [
+            "Vodorod",
+            "Kislorod",
+            "Suv",
+            "Vodorod peroksid"
+        ]
+    },
+    {
+        "question": "Atom markazida nima joylashgan",
+        "answer": "Yadro",
+        "options": [
+            "Elektron",
+            "Elektron qobig'i",
+            "Yadro",
+            "Molekula"
+        ]
+    },
+    {
+        "question": "Manfiy zaryadli zarracha qaysi",
+        "answer": "Elektron",
+        "options": [
+            "Proton",
+            "Neytron",
+            "Elektron",
+            "Yadro"
+        ]
+    },
+    {
+        "question": "Musbat zaryadli zarracha qaysi",
+        "answer": "Proton",
+        "options": [
+            "Elektron",
+            "Proton",
+            "Neytron",
+            "Molekula"
+        ]
+    },
+    {
+        "question": "Atom massasini asosan nima belgilaydi",
+        "answer": "Proton va neytronlar",
+        "options": [
+            "Elektronlar",
+            "Protonlar",
+            "Proton va neytronlar",
+            "Ionlar"
+        ]
+    },
+    {
+        "question": "Oddiy modda nima",
+        "answer": "Bir xil element atomlaridan tashkil topgan modda",
+        "options": [
+            "Bir xil element atomlaridan tashkil topgan modda",
+            "Turli elementlardan iborat modda",
+            "Aralashma",
+            "Eritma"
+        ]
+    },
+    {
+        "question": "Murakkab modda nima",
+        "answer": "Turli element atomlaridan tashkil topgan modda",
+        "options": [
+            "Bir xil atomlardan tashkil topgan modda",
+            "Turli element atomlaridan tashkil topgan modda",
+            "Faqat metall",
+            "Faqat gaz"
+        ]
+    },
+    {
+        "question": "Kislorodning kimyoviy belgisi",
+        "answer": "O",
+        "options": [
+            "K",
+            "O",
+            "H",
+            "N"
+        ]
+    },
+    {
+        "question": "Vodorodning kimyoviy belgisi",
+        "answer": "H",
+        "options": [
+            "He",
+            "O",
+            "H",
+            "N"
+        ]
+    },
+    {
+        "question": "Temirning kimyoviy belgisi",
+        "answer": "Fe",
+        "options": [
+            "T",
+            "Ir",
+            "Fe",
+            "F"
+        ]
+    },
+    {
+        "question": "Oltinning kimyoviy belgisi",
+        "answer": "Au",
+        "options": [
+            "Ag",
+            "Au",
+            "Al",
+            "Fe"
+        ]
+    },
+    {
+        "question": "Metallar qaysi xususiyatga ega",
+        "answer": "Elektr tokini o'tkazadi",
+        "options": [
+            "Mo'rt bo'ladi",
+            "Elektr tokini o'tkazadi",
+            "Gaz holatda bo'ladi",
+            "Rangsiz bo'ladi"
+        ]
+    },
+    {
+        "question": "Nometallar qanday bo'ladi",
+        "answer": "Elektr tokini yomon o'tkazadi",
+        "options": [
+            "Elektr tokini yaxshi o'tkazadi",
+            "Elektr tokini yomon o'tkazadi",
+            "Yaltiroq bo'ladi",
+            "Cho'ziluvchan bo'ladi"
+        ]
+    },
+    {
+        "question": "NaCl moddasi nima",
+        "answer": "Osh tuzi",
+        "options": [
+            "Soda",
+            "Osh tuzi",
+            "Shakar",
+            "Ohak"
+        ]
+    },
+    {
+        "question": "Kimyoviy reaksiya nima",
+        "answer": "Moddalarning o'zgarishi",
+        "options": [
+            "Faqat erish",
+            "Moddalarning o'zgarishi",
+            "Qizish",
+            "Sovish"
+        ]
+    },
+    {
+        "question": "Reaksiya vaqtida issiqlik ajralsa, u qanday reaksiya",
+        "answer": "Ekzotermik",
+        "options": [
+            "Endotermik",
+            "Ekzotermik",
+            "Qaytmas",
+            "Sekin"
+        ]
+    },
+    {
+        "question": "Reaksiya vaqtida issiqlik yutilsa",
+        "answer": "Endotermik",
+        "options": [
+            "Ekzotermik",
+            "Tez",
+            "Endotermik",
+            "Qaytar"
+        ]
+    },
+    {
+        "question": "Kislotalarning umumiy belgisi",
+        "answer": "H",
+        "options": [
+            "O",
+            "H",
+            "OH",
+            "Na"
+        ]
+    },
+    {
+        "question": "Asoslarning umumiy guruhi",
+        "answer": "OH",
+        "options": [
+            "H",
+            "OH",
+            "CO3",
+            "SO4"
+        ]
+    },
+    {
+        "question": "Tuzlar nimadan hosil bo'ladi",
+        "answer": "Kislota va asosdan",
+        "options": [
+            "Faqat metallardan",
+            "Faqat kislotalardan",
+            "Kislota va asosdan",
+            "Gazlardan"
+        ]
+    },
+    {
+        "question": "pH < 7 bo'lsa, muhit qanday",
+        "answer": "Kislotali",
+        "options": [
+            "Neytral",
+            "Kislotali",
+            "Ishqoriy",
+            "Qattiq"
+        ]
+    },
+    {
+        "question": "pH = 7 bo'lsa, muhit qanday",
+        "answer": "Neytral",
+        "options": [
+            "Kislotali",
+            "Ishqoriy",
+            "Neytral",
+            "Zaharli"
+        ]
+    },
+    {
+        "question": "pH > 7 bo'lsa, muhit qanday",
+        "answer": "Ishqoriy",
+        "options": [
+            "Kislotali",
+            "Neytral",
+            "Ishqoriy",
+            "Suvli"
+        ]
+    },
+    {
+        "question": "Suvning formulasi",
+        "answer": "H2O",
+        "options": [
+            "HO",
+            "H2O",
+            "O2",
+            "H2O2"
+        ]
+    },
+    {
+        "question": "CO2 nima",
+        "answer": "Karbonat angidrid",
+        "options": [
+            "Uglerod oksidi",
+            "Karbonat angidrid",
+            "Metan",
+            "Ammiak"
+        ]
+    },
+    {
+        "question": "Ammiak formulasi",
+        "answer": "NH3",
+        "options": [
+            "NH3",
+            "NO2",
+            "N2O",
+            "NH4"
+        ]
+    },
+    {
+        "question": "Metan formulasi",
+        "answer": "CH4",
+        "options": [
+            "C2H6",
+            "CH4",
+            "CO2",
+            "CH3"
+        ]
+    },
+    {
+        "question": "Uglerodning kimyoviy belgisi",
+        "answer": "C",
+        "options": [
+            "Co",
+            "Ca",
+            "C",
+            "Cu"
+        ]
+    },
+    {
+        "question": "Davriy jadvalda nechta element bor (hozirgi)",
+        "answer": "118",
+        "options": [
+            "110",
+            "115",
+            "118",
+            "120"
+        ]
+    },
+    {
+        "question": "Eritma nima",
+        "answer": "Bir jinsli aralashma",
+        "options": [
+            "Bir jinsli aralashma",
+            "Har xil jinsli modda",
+            "Faqat qattiq modda",
+            "Faqat gaz"
+        ]
+    },
+    {
+        "question": "Erituvchi odatda nima bo'ladi",
+        "answer": "Suv",
+        "options": [
+            "Tuz",
+            "Suv",
+            "Qum",
+            "Metall"
+        ]
+    },
+    {
+        "question": "Zanglash qaysi jarayon",
+        "answer": "Oksidlanish",
+        "options": [
+            "Qaytarilish",
+            "Oksidlanish",
+            "Eritish",
+            "Bug'lanish"
+        ]
+    },
+    {
+        "question": "Kislorod qaysi jarayonda ishtirok etadi",
+        "answer": "Yonish",
+        "options": [
+            "Bug'lanish",
+            "Yonish",
+            "Eritish",
+            "Sovish"
+        ]
+    },
+    {
+        "question": "Metall + kislota → ",
+        "answer": "Tuz + vodorod",
+        "options": [
+            "Tuz + kislorod",
+            "Tuz + suv",
+            "Tuz + vodorod",
+            "Asos"
+        ]
+    },
+    {
+        "question": "Elektrolitlar nima",
+        "answer": "Eritmada tok o'tkazadigan moddalar",
+        "options": [
+            "Tok o'tkazmaydigan moddalar",
+            "Eritmada tok o'tkazadigan moddalar",
+            "Faqat qattiq moddalar",
+            "Gazlar"
+        ]
+    },
+    {
+        "question": "Kimyoviy bog'lanish nima",
+        "answer": "Atomlarni birlashtiruvchi kuch",
+        "options": [
+            "Atomlarni ajratuvchi kuch",
+            "Atomlarni birlashtiruvchi kuch",
+            "Issiqlik",
+            "Nurlanish"
+        ]
+    },
+    {
+        "question": "Ion bog'lanish qachon hosil bo'ladi",
+        "answer": "Elektron almashganda",
+        "options": [
+            "Elektron bo'linmaganda",
+            "Elektron almashganda",
+            "Yadro parchalanganda",
+            "Gaz hosil bo'lganda"
+        ]
+    },
+    {
+        "question": "Kovalent bog'lanish qachon hosil bo'ladi",
+        "answer": "Elektronlar umumiylashganda",
+        "options": [
+            "Elektron berilganda",
+            "Elektronlar umumiylashganda",
+            "Protonlar almashganda",
+            "Ionlar bo'linganda"
+        ]
+    },
+    {
+        "question": "Eng yengil element qaysi",
+        "answer": "Vodorod",
+        "options": [
+            "Kislorod",
+            "Vodorod",
+            "Azot",
+            "Geliy"
+        ]
+    },
+    {
+        "question": "Azotning kimyoviy belgisi",
+        "answer": "N",
+        "options": [
+            "Na",
+            "Ne",
+            "N",
+            "No"
+        ]
+    },
+    {
+        "question": "Suv qaysi haroratda qaynaydi (°C)",
+        "answer": "100",
+        "options": [
+            "0",
+            "50",
+            "100",
+            "120"
+        ]
+    }
+]

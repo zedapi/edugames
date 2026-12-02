@@ -1,0 +1,99 @@
+{
+  "source": "de-vocab-feelings-personality-b1",
+  "cover": "covers/en-vocab-feelings-personality-b1.webp",
+  "game_key": "match_pairs",
+  "title": "Deutscher Wortschatz: Gefühle und Charakter — Schwer (B1)",
+  "description": "Ordne Wörter für Gefühle und Charaktereigenschaften ihrer Bedeutung zu. Schwerer deutscher Wortschatz auf Niveau B1 für die Klassen 8–11.",
+  "language": "de",
+  "subject_code": "DE_LANG",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B1",
+  "questions": [
+    {
+      "left": "glücklich",
+      "right": "sehr froh und zufrieden"
+    },
+    {
+      "left": "traurig",
+      "right": "unglücklich, manchmal mit Tränen"
+    },
+    {
+      "left": "wütend",
+      "right": "sehr verärgert"
+    },
+    {
+      "left": "nervös",
+      "right": "unruhig, weil bald etwas Wichtiges passiert"
+    },
+    {
+      "left": "gelangweilt",
+      "right": "müde, weil nichts interessant ist"
+    },
+    {
+      "left": "überrascht",
+      "right": "hat etwas Unerwartetes erlebt"
+    },
+    {
+      "left": "stolz",
+      "right": "froh über eine eigene gute Leistung"
+    },
+    {
+      "left": "neidisch",
+      "right": "möchte haben, was ein anderer hat"
+    },
+    {
+      "left": "einsam",
+      "right": "traurig, weil man allein ist"
+    },
+    {
+      "left": "dankbar",
+      "right": "möchte sich bei jemandem bedanken"
+    },
+    {
+      "left": "großzügig",
+      "right": "gibt und teilt gern"
+    },
+    {
+      "left": "ehrlich",
+      "right": "sagt immer die Wahrheit"
+    },
+    {
+      "left": "faul",
+      "right": "hat keine Lust zu arbeiten"
+    },
+    {
+      "left": "geduldig",
+      "right": "kann ruhig warten"
+    },
+    {
+      "left": "schüchtern",
+      "right": "still und unsicher bei fremden Menschen"
+    },
+    {
+      "left": "selbstbewusst",
+      "right": "vertraut auf die eigenen Fähigkeiten"
+    },
+    {
+      "left": "freundlich",
+      "right": "nett und angenehm zu anderen"
+    },
+    {
+      "left": "egoistisch",
+      "right": "denkt nur an sich selbst"
+    },
+    {
+      "left": "mutig",
+      "right": "hat keine Angst vor Gefahr"
+    },
+    {
+      "left": "höflich",
+      "right": "hat gute Manieren"
+    }
+  ]
+}

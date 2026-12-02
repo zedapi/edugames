@@ -1,0 +1,218 @@
+{
+  "source": "geo-en-countries-capitals-hard",
+  "cover": "covers/geo-en-countries-capitals-hard.webp",
+  "game_key": "tug_of_war",
+  "title": "Geography: Countries & Capitals — Hard",
+  "description": "Hard questions in English about the capitals of countries around the world, including Central Asia, for grades 8–11.",
+  "language": "en",
+  "subject_code": "geografiya",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "What is the capital of Australia?",
+      "options": [
+        "Perth",
+        "Melbourne",
+        "Sydney",
+        "Canberra"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is the capital of Canada?",
+      "options": [
+        "Montreal",
+        "Vancouver",
+        "Ottawa",
+        "Toronto"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is the capital of Turkey?",
+      "options": [
+        "Izmir",
+        "Ankara",
+        "Antalya",
+        "Istanbul"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is the capital of Brazil?",
+      "options": [
+        "Rio de Janeiro",
+        "São Paulo",
+        "Salvador",
+        "Brasília"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is the capital of Kazakhstan?",
+      "options": [
+        "Shymkent",
+        "Astana",
+        "Almaty",
+        "Karaganda"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is the capital of Switzerland?",
+      "options": [
+        "Zurich",
+        "Basel",
+        "Bern",
+        "Geneva"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is the capital of Morocco?",
+      "options": [
+        "Fez",
+        "Marrakesh",
+        "Casablanca",
+        "Rabat"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is the capital of New Zealand?",
+      "options": [
+        "Wellington",
+        "Christchurch",
+        "Auckland",
+        "Queenstown"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is the capital of Vietnam?",
+      "options": [
+        "Ho Chi Minh City",
+        "Da Nang",
+        "Hanoi",
+        "Hue"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is the capital of Nigeria?",
+      "options": [
+        "Kano",
+        "Abuja",
+        "Ibadan",
+        "Lagos"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is the capital of South Korea?",
+      "options": [
+        "Daegu",
+        "Seoul",
+        "Incheon",
+        "Busan"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is the capital of Kyrgyzstan?",
+      "options": [
+        "Bishkek",
+        "Karakol",
+        "Osh",
+        "Naryn"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is the capital of Spain?",
+      "options": [
+        "Madrid",
+        "Barcelona",
+        "Valencia",
+        "Seville"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is the capital of Pakistan?",
+      "options": [
+        "Islamabad",
+        "Peshawar",
+        "Lahore",
+        "Karachi"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is the capital of Tajikistan?",
+      "options": [
+        "Bokhtar",
+        "Kulob",
+        "Dushanbe",
+        "Khujand"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is the capital of Argentina?",
+      "options": [
+        "Rosario",
+        "Buenos Aires",
+        "Córdoba",
+        "Mendoza"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is the capital of Egypt?",
+      "options": [
+        "Alexandria",
+        "Giza",
+        "Luxor",
+        "Cairo"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is the capital of Germany?",
+      "options": [
+        "Frankfurt",
+        "Munich",
+        "Hamburg",
+        "Berlin"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is the capital of Japan?",
+      "options": [
+        "Tokyo",
+        "Kyoto",
+        "Yokohama",
+        "Osaka"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is the capital of Turkmenistan?",
+      "options": [
+        "Dashoguz",
+        "Mary",
+        "Ashgabat",
+        "Türkmenabat"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

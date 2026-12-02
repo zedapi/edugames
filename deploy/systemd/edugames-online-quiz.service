@@ -1,0 +1,33 @@
+# Online quiz Socket.IO server for edugames.uz (docs/ai/realtime-production.md,
+# `npm run online-quiz:ws`).
+#
+#     systemctl enable --now edugames-online-quiz.service
+#
+# Same contract as edugames-game-online.service: a single instance, the
+# application .env loaded by the server itself from ONLINE_QUIZ_ENV rather than
+# an EnvironmentFile= parsed by systemd's rules, a non-zero exit when Redis is
+# unreachable at start, and Restart=always as the bounded retry.
+
+[Unit]
+Description=edugames.uz (production) online-quiz Socket.IO server
+After=network-online.target redis-edugames.service mysqld.service
+Wants=network-online.target redis-edugames.service
+
+[Service]
+Type=simple
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/edugames/current
+Environment=ONLINE_QUIZ_ENV=/www/wwwroot/edugames/current/.env
+# Same clock base as the PHP readers of the rows this process writes (app.timezone).
+Environment=TZ=Asia/Tashkent
+Environment=NODE_ENV=production
+ExecStart=/usr/local/bin/node realtime/online-quiz-server.cjs
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=edugames-online-quiz
+
+[Install]
+WantedBy=multi-user.target

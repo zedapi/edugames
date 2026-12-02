@@ -1,0 +1,147 @@
+{
+  "source": "science-es-space-solar-system-hard",
+  "cover": "covers/science-en-space-solar-system-hard.webp",
+  "game_key": "jeopardy",
+  "title": "Ciencias: El espacio y el sistema solar — Difícil",
+  "description": "Tablero de Jeopardy de nivel difícil sobre los planetas, el Sol, la Luna, las estrellas y la exploración espacial para alumnos de 8.º a 11.º curso.",
+  "language": "es",
+  "subject_code": "astronomiya",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Planetas",
+    "El Sol",
+    "La Luna",
+    "Estrellas y galaxias",
+    "Exploración espacial"
+  ],
+  "questions": [
+    {
+      "category": "Planetas",
+      "points": 100,
+      "prompt": "¿Qué planeta está más cerca del Sol?",
+      "answer": "Mercurio"
+    },
+    {
+      "category": "Planetas",
+      "points": 200,
+      "prompt": "¿Qué planeta es conocido como el planeta rojo?",
+      "answer": "Marte"
+    },
+    {
+      "category": "Planetas",
+      "points": 300,
+      "prompt": "¿Cuál es el planeta más grande del sistema solar?",
+      "answer": "Júpiter"
+    },
+    {
+      "category": "Planetas",
+      "points": 400,
+      "prompt": "¿Qué planeta gira «tumbado», con su eje casi en el plano de su órbita?",
+      "answer": "Urano"
+    },
+    {
+      "category": "El Sol",
+      "points": 100,
+      "prompt": "¿El Sol es una estrella o un planeta?",
+      "answer": "Una estrella"
+    },
+    {
+      "category": "El Sol",
+      "points": 200,
+      "prompt": "¿Cuánto tarda la Tierra en dar una vuelta completa alrededor del Sol?",
+      "answer": "Unos 365 días (un año)"
+    },
+    {
+      "category": "El Sol",
+      "points": 300,
+      "prompt": "¿De qué gas está formado principalmente el Sol?",
+      "answer": "De hidrógeno"
+    },
+    {
+      "category": "El Sol",
+      "points": 400,
+      "prompt": "¿Cuánto tarda aproximadamente la luz del Sol en llegar a la Tierra?",
+      "answer": "Unos 8 minutos"
+    },
+    {
+      "category": "La Luna",
+      "points": 100,
+      "prompt": "¿La Luna tiene luz propia?",
+      "answer": "No, refleja la luz del Sol"
+    },
+    {
+      "category": "La Luna",
+      "points": 200,
+      "prompt": "¿Cómo se llama la fase en la que vemos la Luna como un círculo completo?",
+      "answer": "Luna llena"
+    },
+    {
+      "category": "La Luna",
+      "points": 300,
+      "prompt": "¿Cuánto tarda la Luna en dar una vuelta alrededor de la Tierra?",
+      "answer": "Casi un mes (entre 27 y 29 días)"
+    },
+    {
+      "category": "La Luna",
+      "points": 400,
+      "prompt": "¿Qué causa principalmente las mareas de los océanos de la Tierra?",
+      "answer": "La gravedad de la Luna"
+    },
+    {
+      "category": "Estrellas y galaxias",
+      "points": 100,
+      "prompt": "¿Cómo se llama nuestra galaxia?",
+      "answer": "La Vía Láctea"
+    },
+    {
+      "category": "Estrellas y galaxias",
+      "points": 200,
+      "prompt": "¿Cuál es la estrella más cercana a la Tierra?",
+      "answer": "El Sol"
+    },
+    {
+      "category": "Estrellas y galaxias",
+      "points": 300,
+      "prompt": "¿Qué unidad se usa para medir las enormes distancias entre las estrellas?",
+      "answer": "El año luz"
+    },
+    {
+      "category": "Estrellas y galaxias",
+      "points": 400,
+      "prompt": "¿Cómo se llama la región del espacio de la que ni siquiera la luz puede escapar?",
+      "answer": "Un agujero negro"
+    },
+    {
+      "category": "Exploración espacial",
+      "points": 100,
+      "prompt": "¿Quién fue el primer ser humano en viajar al espacio?",
+      "answer": "Yuri Gagarin"
+    },
+    {
+      "category": "Exploración espacial",
+      "points": 200,
+      "prompt": "¿Quién fue la primera persona en pisar la Luna?",
+      "answer": "Neil Armstrong"
+    },
+    {
+      "category": "Exploración espacial",
+      "points": 300,
+      "prompt": "¿En qué año llegaron por primera vez los seres humanos a la Luna?",
+      "answer": "En 1969"
+    },
+    {
+      "category": "Exploración espacial",
+      "points": 400,
+      "prompt": "¿Qué estación espacial, construida por varios países, recibió su primera tripulación en el año 2000?",
+      "answer": "La Estación Espacial Internacional"
+    }
+  ]
+}

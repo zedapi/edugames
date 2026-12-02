@@ -1,0 +1,218 @@
+{
+  "source": "de-vocab-food-cooking-a2",
+  "cover": "covers/en-vocab-food-cooking-a2.webp",
+  "game_key": "tug_of_war",
+  "title": "Deutscher Wortschatz: Essen und Kochen — Mittel (A2)",
+  "description": "Fragen zu Lebensmitteln, Mahlzeiten und Wörtern aus der Küche. Deutscher Wortschatz mittlerer Stufe (A2) für die Klassen 5–7.",
+  "language": "de",
+  "subject_code": "DE_LANG",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "prompt": "Was brauchst du, um Brot zu schneiden?",
+      "options": [
+        "die Tasse",
+        "der Teller",
+        "das Messer",
+        "der Löffel"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie heißt die erste Mahlzeit am Morgen?",
+      "options": [
+        "das Frühstück",
+        "das Abendessen",
+        "der Nachtisch",
+        "das Mittagessen"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Was davon ist ein Gemüse?",
+      "options": [
+        "die Kirsche",
+        "der Apfel",
+        "die Banane",
+        "die Karotte"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Was davon ist Obst?",
+      "options": [
+        "die Birne",
+        "die Zwiebel",
+        "die Kartoffel",
+        "der Kohl"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Einen Kuchen backt man im ___.",
+      "options": [
+        "Gefrierschrank",
+        "Backofen",
+        "Kühlschrank",
+        "Spülbecken"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Milch, Käse und Joghurt sind ___.",
+      "options": [
+        "Getreideprodukte",
+        "Fleischprodukte",
+        "Milchprodukte",
+        "Fischprodukte"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Was bedeutet „braten“?",
+      "options": [
+        "in heißem Öl in der Pfanne zubereiten",
+        "in kaltem Wasser waschen",
+        "in kleine Stücke schneiden",
+        "mit einem Löffel umrühren"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Mit einem Sparschäler kann man Kartoffeln ___.",
+      "options": [
+        "backen",
+        "schälen",
+        "braten",
+        "kochen"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Lebensmittel bleiben im ___ kalt.",
+      "options": [
+        "Backofen",
+        "Wasserkocher",
+        "Kühlschrank",
+        "Toaster"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welches Getränk macht man aus Blättern?",
+      "options": [
+        "Orangensaft",
+        "Tee",
+        "Milch",
+        "Limonade"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Zucker schmeckt ___.",
+      "options": [
+        "süß",
+        "bitter",
+        "salzig",
+        "sauer"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Zitronen schmecken ___.",
+      "options": [
+        "süß",
+        "scharf",
+        "sauer",
+        "salzig"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie heißt die Liste mit allen Gerichten im Restaurant?",
+      "options": [
+        "die Quittung",
+        "das Rezept",
+        "die Rechnung",
+        "die Speisekarte"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Was erklärt dir, wie man ein Gericht kocht?",
+      "options": [
+        "der Kassenbon",
+        "das Rezept",
+        "das Etikett",
+        "die Speisekarte"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Womit isst man normalerweise Suppe?",
+      "options": [
+        "mit dem Messer",
+        "mit dem Schneebesen",
+        "mit dem Löffel",
+        "mit der Gabel"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Worin kocht man Nudeln?",
+      "options": [
+        "im Topf",
+        "im Glas",
+        "in der Tasse",
+        "auf dem Teller"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Brot macht man vor allem aus ___.",
+      "options": [
+        "Zucker",
+        "Salz",
+        "Reis",
+        "Mehl"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Mahlzeit isst man meistens am Abend?",
+      "options": [
+        "das Pausenbrot",
+        "das Abendessen",
+        "das Mittagessen",
+        "das Frühstück"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wer kocht in einem Restaurant?",
+      "options": [
+        "der Kassierer",
+        "der Bauer",
+        "der Kellner",
+        "der Koch"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie wird Speiseeis serviert?",
+      "options": [
+        "gebraten",
+        "heiß",
+        "gekocht",
+        "kalt"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

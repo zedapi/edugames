@@ -1,0 +1,135 @@
+<?php
+
+use App\Models\PaymentIntent;
+use App\Models\PaymentProvider;
+use App\Models\Plan;
+use App\Models\User;
+use Database\Seeders\PlansSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+
+uses(RefreshDatabase::class);
+
+beforeEach(fn () => $this->seed(PlansSeeder::class));
+
+function resultIntent(User $user, string $status): PaymentIntent
+{
+    $plan = Plan::query()->where('code', 'premium')->firstOrFail();
+    $provider = PaymentProvider::query()->firstOrCreate(['code' => 'click'], ['name' => 'Click', 'is_active' => true]);
+
+    return PaymentIntent::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'user_id' => $user->getKey(),
+        'plan_id' => $plan->getKey(),
+        'provider_id' => $provider->getKey(),
+        'amount_minor' => $plan->price_minor,
+        'currency' => 'UZS',
+        'status' => $status,
+        'metadata' => [],
+        'expires_at' => now()->addHour(),
+    ]);
+}
+
+function resultUrl(string $intentId): string
+{
+    return route('payments.return', ['locale' => 'uz', 'provider' => 'click', 'intent' => $intentId]);
+}
+
+it('shows a success result when the returned intent is paid', function (): void {
+    $user = User::factory()->create();
+    $intent = resultIntent($user, 'paid');
+
+    $this->actingAs($user)
+        ->get(resultUrl($intent->public_id))
+        ->assertOk()
+        ->assertSee(__('billing.result.paid.title'))
+        ->assertSee(__('billing.result.cta_dashboard'));
+});
+
+it('lists the unlocked game sets with the same monthly copy as the pricing page', function (): void {
+    $user = User::factory()->create();
+    $intent = resultIntent($user, 'paid');
+
+    $this->actingAs($user)
+        ->get(resultUrl($intent->public_id))
+        ->assertOk()
+        ->assertSee(__('pricing.features_monthly.game_set', ['count' => 100]))
+        ->assertSee(__('pricing.feature_details.game_set_questions', ['count' => 60]))
+        ->assertDontSee(__('pricing.features_unlimited.game_set'));
+});
+
+it('shows a pending result while awaiting provider confirmation', function (): void {
+    $user = User::factory()->create();
+    $intent = resultIntent($user, 'pending');
+
+    $this->actingAs($user)
+        ->get(resultUrl($intent->public_id))
+        ->assertOk()
+        ->assertSee(__('billing.result.pending.title'));
+});
+
+it('shows a failed result and offers a retry', function (): void {
+    $user = User::factory()->create();
+    $intent = resultIntent($user, 'failed');
+
+    $this->actingAs($user)
+        ->get(resultUrl($intent->public_id))
+        ->assertOk()
+        ->assertSee(__('billing.result.failed.title'))
+        ->assertSee(__('billing.result.cta_retry'));
+});
+
+it('shows a not-found result for an unknown intent', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(resultUrl('does-not-exist'))
+        ->assertOk()
+        ->assertSee(__('billing.result.not_found.title'));
+});
+
+it('does not leak another user\'s intent on the result page', function (): void {
+    $owner = User::factory()->create();
+    $intruder = User::factory()->create();
+    $intent = resultIntent($owner, 'paid');
+
+    $this->actingAs($intruder)
+        ->get(resultUrl($intent->public_id))
+        ->assertOk()
+        ->assertSee(__('billing.result.not_found.title'))
+        ->assertDontSee(__('billing.result.paid.title'));
+});
+
+function resultActions(string $html): string
+{
+    preg_match('/<div class="dashboard-page-actions">(.*?)<\/div>/s', $html, $matches);
+
+    return $matches[1] ?? '';
+}
+
+it('links the result page to the payment history only when that payment is listed there', function (string $status, bool $historyLinked, ?string $primaryPath, ?string $primaryKey): void {
+    $user = User::factory()->create(['locale' => 'en']);
+    $intent = resultIntent($user, $status);
+
+    $actions = resultActions($this->actingAs($user)
+        ->get(route('payments.return', ['locale' => 'en', 'provider' => 'click', 'intent' => $intent->public_id]))
+        ->assertOk()
+        ->getContent());
+
+    expect($actions)->not->toBe('')
+        ->and(str_contains($actions, 'href="/en/payments"'))->toBe($historyLinked)
+        ->and(str_contains($actions, e(__('billing.result.cta_history', [], 'en'))))->toBe($historyLinked);
+
+    if (! $historyLinked) {
+        preg_match_all('/<a href="([^"]+)"/', $actions, $hrefs);
+
+        expect($hrefs[1])->toBe([$primaryPath, '/en/support'])
+            ->and($actions)->toContain(e(__($primaryKey, [], 'en')));
+    }
+})->with([
+    'paid' => ['paid', true, null, null],
+    'pending' => ['pending', true, null, null],
+    'expired' => ['expired', false, '/en/pricing', 'billing.result.cta_restart'],
+    'cancelled' => ['cancelled', false, '/en/checkout', 'billing.result.cta_retry'],
+    'failed' => ['failed', false, '/en/checkout', 'billing.result.cta_retry'],
+]);

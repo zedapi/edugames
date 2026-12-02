@@ -1,0 +1,98 @@
+{
+  "source": "geo-es-weather-seasons-easy",
+  "cover": "covers/geo-en-weather-seasons-easy.webp",
+  "game_key": "match_pairs",
+  "title": "Geografía: El tiempo y las estaciones — Fácil",
+  "description": "Une cada palabra sobre el tiempo y las estaciones con su significado. Nivel fácil para alumnos de 1.º a 4.º curso.",
+  "language": "es",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "left": "soleado",
+      "right": "hay mucho sol y el cielo está despejado"
+    },
+    {
+      "left": "lluvioso",
+      "right": "cae mucha lluvia durante el día"
+    },
+    {
+      "left": "nublado",
+      "right": "el cielo está gris y cubierto"
+    },
+    {
+      "left": "ventoso",
+      "right": "el aire se mueve con mucha fuerza"
+    },
+    {
+      "left": "la niebla",
+      "right": "nube muy baja que no deja ver bien"
+    },
+    {
+      "left": "la tormenta",
+      "right": "hay truenos, rayos y viento fuerte"
+    },
+    {
+      "left": "la nieve",
+      "right": "copos blancos que caen cuando hace frío"
+    },
+    {
+      "left": "el calor",
+      "right": "temperatura muy alta"
+    },
+    {
+      "left": "el frío",
+      "right": "temperatura muy baja"
+    },
+    {
+      "left": "el invierno",
+      "right": "la estación más fría del año"
+    },
+    {
+      "left": "el verano",
+      "right": "la estación más calurosa del año"
+    },
+    {
+      "left": "la primavera",
+      "right": "la estación en que brotan las flores"
+    },
+    {
+      "left": "el otoño",
+      "right": "la estación en que caen las hojas"
+    },
+    {
+      "left": "el arcoíris",
+      "right": "arco de colores que sale tras la lluvia"
+    },
+    {
+      "left": "el paraguas",
+      "right": "lo abres para no mojarte cuando llueve"
+    },
+    {
+      "left": "el termómetro",
+      "right": "sirve para medir la temperatura"
+    },
+    {
+      "left": "el relámpago",
+      "right": "luz muy brillante en una tormenta"
+    },
+    {
+      "left": "el trueno",
+      "right": "ruido muy fuerte en una tormenta"
+    },
+    {
+      "left": "el hielo",
+      "right": "agua congelada"
+    },
+    {
+      "left": "el charco",
+      "right": "agua acumulada en el suelo tras llover"
+    }
+  ]
+}

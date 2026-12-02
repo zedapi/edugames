@@ -1,0 +1,218 @@
+{
+  "source": "en-vocab-food-cooking-a2",
+  "cover": "covers/en-vocab-food-cooking-a2.webp",
+  "game_key": "tug_of_war",
+  "title": "English Vocabulary: Food & Cooking — Medium (A2)",
+  "description": "A2 English questions about food, meals and cooking words for grades 5–7.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "prompt": "What do you use to cut bread?",
+      "options": [
+        "A knife",
+        "A cup",
+        "A plate",
+        "A spoon"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What do we call the meal we eat in the morning?",
+      "options": [
+        "Breakfast",
+        "Lunch",
+        "Dinner",
+        "Supper"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which of these is a vegetable?",
+      "options": [
+        "A cherry",
+        "An apple",
+        "A banana",
+        "A carrot"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which of these is a fruit?",
+      "options": [
+        "A pear",
+        "An onion",
+        "A potato",
+        "A cabbage"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "You put a cake in the ___ to bake it.",
+      "options": [
+        "fridge",
+        "oven",
+        "sink",
+        "freezer"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Milk, cheese and yogurt are ___ products.",
+      "options": [
+        "meat",
+        "sea",
+        "grain",
+        "dairy"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What does \"boil\" mean?",
+      "options": [
+        "To mix with a spoon",
+        "To cut into small pieces",
+        "To cook in very hot water",
+        "To cook in an oven"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which word means \"to cut into small pieces\"?",
+      "options": [
+        "Boil",
+        "Fry",
+        "Pour",
+        "Chop"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "We keep food cold in the ___.",
+      "options": [
+        "toaster",
+        "oven",
+        "fridge",
+        "microwave"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which drink is made from leaves?",
+      "options": [
+        "Orange juice",
+        "Milk",
+        "Tea",
+        "Lemonade"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Sugar tastes ___.",
+      "options": [
+        "bitter",
+        "sweet",
+        "salty",
+        "sour"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Lemons taste ___.",
+      "options": [
+        "sweet",
+        "salty",
+        "sour",
+        "spicy"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is the list of dishes in a restaurant called?",
+      "options": [
+        "A menu",
+        "A receipt",
+        "A recipe",
+        "A bill"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "A ___ tells you how to cook a dish.",
+      "options": [
+        "label",
+        "recipe",
+        "menu",
+        "receipt"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which tool do you use to eat soup?",
+      "options": [
+        "A knife",
+        "Chopsticks",
+        "A spoon",
+        "A fork"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "\"Fry\" means to cook food in hot ___.",
+      "options": [
+        "ice",
+        "oil",
+        "milk",
+        "water"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Bread is made mainly from ___.",
+      "options": [
+        "flour",
+        "salt",
+        "sugar",
+        "rice"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which meal do people usually eat in the evening?",
+      "options": [
+        "Breakfast",
+        "A snack",
+        "Brunch",
+        "Dinner"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "A person who cooks in a restaurant is a ___.",
+      "options": [
+        "farmer",
+        "chef",
+        "cashier",
+        "waiter"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Ice cream is served ___.",
+      "options": [
+        "hot",
+        "boiled",
+        "fried",
+        "cold"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

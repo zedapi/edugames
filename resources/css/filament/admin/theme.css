@@ -1,0 +1,2018 @@
+:root {
+    --admin-shell-bg: #f4f7fb;
+    --admin-shell-surface: rgba(255, 255, 255, 0.92);
+    --admin-shell-border: #dfe7f5;
+    --admin-shell-shadow: 0 20px 48px rgba(15, 23, 42, 0.08);
+    --admin-space-1: 0.5rem;
+    --admin-space-2: 1rem;
+    --admin-space-3: 1.5rem;
+    --admin-space-4: 2rem;
+    --admin-radius-card: 1rem;
+    --admin-sidebar-bg: rgba(248, 251, 255, 0.96);
+    --admin-sidebar-card: rgba(255, 255, 255, 0.96);
+    --admin-sidebar-border: #d9e3f2;
+    --admin-sidebar-text: #243047;
+    --admin-sidebar-muted: #6b7280;
+    --admin-sidebar-active: rgba(70, 95, 255, 0.08);
+    --admin-sidebar-active-border: rgba(70, 95, 255, 0.18);
+}
+
+.fi-layout {
+    background:
+        radial-gradient(circle at top right, rgba(70, 95, 255, 0.08), transparent 28rem),
+        linear-gradient(180deg, #f8fbff 0%, var(--admin-shell-bg) 100%);
+}
+
+.fi-topbar {
+    backdrop-filter: blur(18px);
+    background: rgba(248, 251, 255, 0.88);
+    border-bottom: 1px solid var(--admin-shell-border);
+}
+
+.fi-main {
+    padding-top: var(--admin-space-1);
+    padding-bottom: var(--admin-space-4);
+}
+
+.fi-page-header-main-ctn {
+    padding-block: var(--admin-space-2);
+    row-gap: var(--admin-space-2);
+}
+
+.fi-sidebar {
+    background: var(--admin-sidebar-bg);
+    border-inline-end: 1px solid var(--admin-shell-border);
+}
+
+.fi-sidebar-header,
+.fi-sidebar-footer {
+    border-color: var(--admin-sidebar-border);
+}
+
+.fi-sidebar-nav {
+    row-gap: 0.875rem;
+    padding-block: 1rem;
+    padding-inline: 0.875rem;
+}
+
+.fi-sidebar-group-label {
+    color: var(--admin-sidebar-muted);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-transform: uppercase;
+}
+
+.fi-sidebar-group-label-ctn {
+    padding-inline: 0.5rem;
+}
+
+.fi-sidebar-group-items {
+    margin-inline: 0;
+    padding: 0.125rem 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.fi-sidebar-item-btn {
+    /* 40px is the documented hit-target floor; the tighter padding stays. */
+    min-height: 2.5rem;
+    border-radius: 0.75rem;
+    padding-block: 0.375rem;
+}
+
+.fi-sidebar-item-btn,
+.fi-sidebar-item-btn .fi-icon,
+.fi-sidebar-item-label {
+    color: var(--admin-sidebar-text);
+}
+
+.fi-sidebar-item:not(.fi-active):not(.fi-sidebar-item-has-active-child-items) > .fi-sidebar-item-btn:hover {
+    background: rgba(148, 163, 184, 0.08);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn,
+.fi-sidebar-item.fi-sidebar-item-has-active-child-items > .fi-sidebar-item-btn {
+    background: var(--admin-sidebar-active);
+    box-shadow: inset 3px 0 0 var(--admin-sidebar-active-border);
+}
+
+.fi-sidebar-item-grouped-border-part {
+    background: rgba(70, 95, 255, 0.22);
+}
+
+.fi-section,
+.fi-ta-ctn,
+.fi-in-table-repeatable {
+    border: 1px solid var(--admin-shell-border);
+    border-radius: var(--admin-radius-card);
+    background: var(--admin-shell-surface);
+    box-shadow: var(--admin-shell-shadow);
+}
+
+.fi-section-header {
+    background: linear-gradient(180deg, rgba(70, 95, 255, 0.03), rgba(70, 95, 255, 0));
+}
+
+.fi-section-header-heading,
+.fi-ta-header-heading {
+    letter-spacing: -0.01em;
+}
+
+.fi-in-table-repeatable {
+    overflow: hidden;
+}
+
+.fi-in-table-repeatable table {
+    width: 100%;
+}
+
+.fi-sidebar,
+.fi-sidebar-nav {
+    scrollbar-color: #cbd5e1 transparent;
+}
+
+.fi-sidebar ::-webkit-scrollbar {
+    width: 10px;
+}
+
+.fi-sidebar ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+}
+
+.fi-sidebar ::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.fi-resource-users .admin-user-hero .fi-section-content {
+    row-gap: var(--admin-space-3);
+}
+
+.fi-resource-users .admin-user-kpis {
+    align-items: stretch;
+}
+
+.fi-resource-users .admin-user-kpi {
+    height: 100%;
+}
+
+.fi-resource-users .admin-user-kpi .fi-section-header {
+    min-height: auto;
+    background: none;
+    padding-bottom: 0;
+}
+
+.fi-resource-users .admin-user-kpi .fi-section-content {
+    padding-top: 1rem;
+}
+
+.admin-table-actions-label {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 10rem;
+}
+
+.admin-table-actions-label span {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--admin-sidebar-text);
+}
+
+.admin-table-actions-label small {
+    font-size: 0.7rem;
+    color: var(--admin-sidebar-muted);
+    font-weight: 500;
+}
+
+.admin-country-cell {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+}
+
+.admin-country-cell__flag {
+    width: 1.5rem;
+    height: 1rem;
+    flex: none;
+    border-radius: 0.2rem;
+    object-fit: cover;
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+
+.admin-icon-label {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.375rem;
+    vertical-align: middle;
+}
+
+.admin-icon-label__icon {
+    flex: none;
+    color: #64748b;
+}
+
+.admin-action-switch {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.admin-action-switch__text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.admin-action-switch__track {
+    display: inline-flex;
+    width: 2rem;
+    height: 1.125rem;
+    flex: none;
+    align-items: center;
+    border-radius: 999px;
+    background: #d1d5db;
+    padding: 0.125rem;
+    transition: background-color 160ms ease;
+}
+
+.admin-action-switch__track span {
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+    transition: transform 160ms ease;
+}
+
+.admin-action-switch.is-active .admin-action-switch__track {
+    background: #2563eb;
+}
+
+.admin-action-switch.is-active .admin-action-switch__track span {
+    transform: translateX(0.875rem);
+}
+
+.fi-ta-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--admin-space-1);
+}
+
+.fi-resource-users .fi-sc-tabs,
+.fi-page-admin-settings .fi-sc-tabs {
+    border: 1px solid var(--admin-shell-border);
+    border-radius: 1rem;
+    background: rgba(255, 255, 255, 0.78);
+    padding: 0.35rem;
+    overflow-x: auto;
+}
+
+.fi-resource-users .fi-sc-tabs-tab,
+.fi-page-admin-settings .fi-sc-tabs-tab {
+    border-radius: 0.8rem;
+}
+
+.fi-resource-users .fi-sc-tabs-tab.fi-active,
+.fi-page-admin-settings .fi-sc-tabs-tab.fi-active {
+    background: rgba(70, 95, 255, 0.08);
+}
+
+.fi-resource-users .fi-ta-actions .fi-btn {
+    white-space: nowrap;
+}
+
+.fi-resource-users .fi-ta-cell,
+.fi-resource-users .fi-ta-text,
+.fi-resource-users .fi-ta-text-item,
+.fi-resource-users .fi-ta-text-item-label {
+    min-width: 0;
+}
+
+.fi-resource-users .fi-ta-header-cell,
+.fi-resource-users .fi-ta-cell {
+    vertical-align: middle;
+}
+
+.fi-resource-users .fi-ta-cell {
+    min-width: 0;
+}
+
+.fi-resource-users .fi-dropdown-panel {
+    max-width: min(20rem, calc(100vw - 2rem));
+}
+
+.fi-resource-users .fi-dropdown-list-item-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (hover: hover) {
+    .fi-ta-record:hover {
+        background: rgba(70, 95, 255, 0.04);
+    }
+}
+
+.dark .fi-layout {
+    background:
+        radial-gradient(circle at top right, rgba(70, 95, 255, 0.18), transparent 24rem),
+        linear-gradient(180deg, #0f172a 0%, #111827 100%);
+}
+
+.dark .fi-topbar {
+    background: rgba(15, 23, 42, 0.86);
+    border-color: rgba(148, 163, 184, 0.14);
+}
+
+.dark .fi-sidebar {
+    background: rgba(15, 23, 42, 0.92);
+    border-color: rgba(148, 163, 184, 0.14);
+}
+
+.dark .fi-sidebar-group-items {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.dark .fi-sidebar-item-btn,
+.dark .fi-sidebar-item-btn .fi-icon,
+.dark .fi-sidebar-item-label {
+    color: #dbeafe;
+}
+
+.dark .fi-sidebar-group-label {
+    color: #94a3b8;
+}
+
+.dark .fi-sidebar-item.fi-active > .fi-sidebar-item-btn,
+.dark .fi-sidebar-item.fi-sidebar-item-has-active-child-items > .fi-sidebar-item-btn {
+    background: rgba(70, 95, 255, 0.2);
+    box-shadow: inset 3px 0 0 rgba(125, 145, 255, 0.6);
+}
+
+.dark .fi-section,
+.dark .fi-ta-ctn,
+.dark .fi-in-table-repeatable {
+    background: rgba(15, 23, 42, 0.88);
+    border-color: rgba(148, 163, 184, 0.14);
+    box-shadow: none;
+}
+
+.dark .fi-section-header {
+    background: linear-gradient(180deg, rgba(70, 95, 255, 0.14), rgba(70, 95, 255, 0));
+}
+
+.dark .fi-resource-users .fi-sc-tabs,
+.dark .fi-page-admin-settings .fi-sc-tabs {
+    background: rgba(15, 23, 42, 0.72);
+    border-color: rgba(148, 163, 184, 0.14);
+}
+
+.dark .fi-resource-users .fi-sc-tabs-tab.fi-active,
+.dark .fi-page-admin-settings .fi-sc-tabs-tab.fi-active {
+    background: rgba(70, 95, 255, 0.18);
+}
+
+.dark .admin-country-cell__flag {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+.dark .admin-icon-label__icon {
+    color: #94a3b8;
+}
+
+.dark .admin-action-switch__track {
+    background: #475569;
+}
+
+.dark .admin-action-switch.is-active .admin-action-switch__track {
+    background: #3b82f6;
+}
+
+@media (max-width: 1439px) {
+    .fi-main-ctn {
+        padding-inline: var(--admin-space-2);
+    }
+
+    .fi-page-header-main-ctn,
+    .fi-ta-header-toolbar {
+        gap: var(--admin-space-2);
+    }
+}
+
+@media (max-width: 1023px) {
+    .fi-main {
+        padding-top: 1rem;
+        padding-bottom: var(--admin-space-3);
+    }
+
+    .fi-sidebar-group-items {
+        margin-inline: 0;
+    }
+
+    .fi-main-ctn {
+        padding-inline: var(--admin-space-2);
+    }
+
+    .fi-page-header-main-ctn,
+    .fi-ta-header-toolbar {
+        flex-wrap: wrap;
+        align-items: stretch;
+        gap: var(--admin-space-2);
+    }
+
+    .fi-resource-users .admin-user-hero .fi-section-content,
+    .fi-resource-users .admin-user-kpis {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .fi-ta-actions {
+        justify-content: flex-start;
+    }
+
+    .fi-resource-users .fi-ta-cell {
+        align-content: start;
+    }
+}
+
+@media (max-width: 767px) {
+    .fi-topbar {
+        position: sticky;
+        top: 0;
+        z-index: 60;
+    }
+
+    .fi-main-ctn,
+    .fi-main {
+        padding-inline: var(--admin-space-1);
+    }
+
+    .fi-section,
+    .fi-ta-ctn,
+    .fi-in-table-repeatable {
+        border-radius: 0.875rem;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    .fi-section-header,
+    .fi-section-content,
+    .fi-ta-header,
+    .fi-ta-content {
+        padding-inline: var(--admin-space-2);
+    }
+
+    .fi-page-header-main-ctn,
+    .fi-page-header-actions,
+    .fi-ta-header-toolbar {
+        width: 100%;
+    }
+
+    .fi-page-header-actions {
+        justify-content: stretch;
+    }
+
+    .fi-page-header-actions .fi-btn,
+    .fi-ta-header-toolbar .fi-btn {
+        width: 100%;
+    }
+
+    .fi-sidebar {
+        max-width: min(22rem, 100vw);
+    }
+
+    .fi-sidebar-header,
+    .fi-sidebar-footer {
+        padding-inline: var(--admin-space-2);
+    }
+
+    .fi-sidebar-group-label {
+        font-size: 0.68rem;
+    }
+
+    .fi-ta-actions {
+        gap: 0.35rem;
+    }
+
+    .fi-resource-users .fi-ta-actions {
+        width: 100%;
+    }
+
+    .fi-resource-users .fi-ta-actions .fi-btn {
+        width: auto;
+        min-width: 8rem;
+        justify-content: center;
+    }
+
+    .fi-resource-users .fi-dropdown {
+        width: auto;
+    }
+
+    .admin-table-actions-label small {
+        display: none;
+    }
+
+    .admin-country-cell {
+        white-space: normal;
+    }
+
+    .fi-resource-users .fi-sc-tabs,
+    .fi-page-admin-settings .fi-sc-tabs {
+        padding: 0.25rem;
+        scrollbar-width: none;
+    }
+
+    .fi-resource-users .fi-sc-tabs::-webkit-scrollbar,
+    .fi-page-admin-settings .fi-sc-tabs::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+/* Phones: tighten typography, spacing, and stacked-table readability. */
+@media (max-width: 639px) {
+    .fi-main-ctn,
+    .fi-main {
+        padding-inline: 0.625rem;
+    }
+
+    .fi-header-heading,
+    .fi-page-header-heading {
+        font-size: 1.125rem;
+        line-height: 1.5rem;
+    }
+
+    .fi-section-header-heading {
+        font-size: 0.95rem;
+    }
+
+    .fi-section-header,
+    .fi-section-content,
+    .fi-ta-header,
+    .fi-ta-content {
+        padding-inline: 0.875rem;
+    }
+
+    /* Users hero: center avatar and stack fields cleanly. */
+    .fi-resource-users .admin-user-hero .fi-section-content {
+        row-gap: var(--admin-space-2);
+    }
+
+    .fi-resource-users .admin-user-kpi .fi-section-content {
+        padding-top: 0.75rem;
+    }
+
+    /* Stacked table rows: give each record card clear separation and spacing. */
+    .fi-ta-record {
+        border-radius: 0.75rem;
+    }
+
+    .fi-ta-record .fi-ta-record-content-ctn {
+        row-gap: 0.5rem;
+    }
+
+    /* Action buttons share the row instead of forcing a fixed 8rem width. */
+    .fi-resource-users .fi-ta-actions {
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+
+    .fi-resource-users .fi-ta-actions .fi-btn {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    /* Keep the record action dropdown from overflowing the viewport. */
+    .fi-dropdown-panel {
+        max-width: calc(100vw - 1.25rem);
+    }
+
+    /* Compact pagination on very small screens. */
+    .fi-pagination {
+        gap: 0.25rem;
+    }
+
+    .fi-pagination-items {
+        display: none;
+    }
+}
+
+/* Header toolbar (search / column toggle / filters) goes full-width on mobile. */
+@media (max-width: 767.98px) {
+    .fi-ta-header-toolbar > * {
+        min-width: 0;
+    }
+
+    .fi-ta-header-toolbar .fi-ta-search-field {
+        width: 100%;
+    }
+}
+
+/*
+ * Mobile stacked-table readability (all resources).
+ * Below Filament's `sm` breakpoint (640px) every table with stackedOnMobile()
+ * collapses each row into a vertical block: cell after cell, label above value.
+ * On wide tables (Users, BlogPosts, Withdrawals...) that becomes a very tall,
+ * hard-to-scan card. These rules give each record a clean card boundary and
+ * render each cell as a compact "label -> value" row instead of a stack.
+ * Verified against filament/tables v5 markup: `.fi-ta-table-stacked-on-mobile`
+ * > tbody > tr > `.fi-ta-cell-*` > (`.fi-ta-cell-label` + `.fi-ta-cell-content`).
+ */
+@media (max-width: 639.98px) {
+    /* Each record reads as a distinct, tappable card. */
+    .fi-ta-table-stacked-on-mobile > tbody > tr {
+        margin-block: 0.5rem;
+        padding: 0.35rem 0.25rem;
+        border: 1px solid var(--admin-shell-border);
+        border-radius: 0.85rem;
+        background: rgba(255, 255, 255, 0.75);
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+    }
+
+    /*
+     * The card ground above is a light value with no dark counterpart, and the cell text
+     * stays white in dark mode, so every stacked table rendered white on white at phone
+     * width. The dark card matches `.dark .fi-ta-ctn` rather than inventing a value.
+     */
+    .dark .fi-ta-table-stacked-on-mobile > tbody > tr {
+        border-color: rgba(148, 163, 184, 0.14);
+        background: rgba(15, 23, 42, 0.88);
+        box-shadow: none;
+    }
+
+    /* Cell -> single "label (left) : value (right)" row. */
+    .fi-ta-table-stacked-on-mobile > tbody > tr > .fi-ta-cell:not(.fi-ta-selection-cell) {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        min-width: 0;
+        padding-block: 0.3rem;
+    }
+
+    .fi-ta-table-stacked-on-mobile .fi-ta-cell-label {
+        flex: none;
+        padding-top: 0;
+        font-size: 0.72rem;
+        line-height: 1.2;
+        white-space: nowrap;
+    }
+
+    /* Value hugs the right edge and shrinks/wraps instead of widening the card. */
+    .fi-ta-table-stacked-on-mobile .fi-ta-cell-content {
+        min-width: 0;
+        margin-inline-start: auto;
+        text-align: end;
+    }
+
+    /* Identity + avatar cells stay left-aligned and read as the card header. */
+    .fi-ta-table-stacked-on-mobile > tbody > tr > .fi-ta-cell-name,
+    .fi-ta-table-stacked-on-mobile > tbody > tr > .fi-ta-cell-avatar-url {
+        justify-content: flex-start;
+    }
+
+    .fi-ta-table-stacked-on-mobile .fi-ta-cell-name .fi-ta-cell-content,
+    .fi-ta-table-stacked-on-mobile .fi-ta-cell-avatar-url .fi-ta-cell-content {
+        margin-inline-start: 0;
+        text-align: start;
+    }
+
+    /* Actions row spans the card width (Filament already wraps the buttons). */
+    .fi-ta-table-stacked-on-mobile > tbody > tr > .fi-ta-cell:has(.fi-ta-actions) {
+        justify-content: flex-start;
+    }
+}
+
+@media print {
+    .fi-topbar,
+    .fi-sidebar,
+    .fi-page-header-actions,
+    .fi-ta-header-toolbar,
+    .fi-pagination {
+        display: none !important;
+    }
+
+    .fi-main,
+    .fi-main-ctn {
+        padding: 0 !important;
+    }
+
+    .fi-section,
+    .fi-ta-ctn,
+    .fi-in-table-repeatable {
+        box-shadow: none !important;
+        break-inside: avoid;
+    }
+}
+
+/* ==========================================================================
+   Admin dashboard
+   Scoped to .admin-dashboard-page (set by App\Filament\Pages\Dashboard) so no
+   other Filament resource inherits the dashboard canvas or card treatment.
+   The global --admin-* tokens above are light-only; the dashboard therefore
+   defines its own token set with explicit .dark values.
+   ========================================================================== */
+
+.admin-dashboard-page {
+    --admin-dash-surface: #ffffff;
+    --admin-dash-surface-solid: #ffffff;
+    --admin-dash-border: #e4e7ec;
+    --admin-dash-muted-surface: #f7f9fc;
+    --admin-dash-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 20px rgba(16, 24, 40, 0.05);
+    --admin-dash-text: #111827;
+    --admin-dash-muted: #667085;
+    --admin-dash-radius: 1rem;
+    --admin-dash-radius-inner: 0.75rem;
+    --admin-dash-gap: 20px;
+    --admin-dash-pad: 24px;
+
+    --admin-dash-blue: #2563eb;
+    --admin-dash-blue-soft: #dbeafe;
+    --admin-dash-green: #10b981;
+    --admin-dash-green-soft: #d1fae5;
+    --admin-dash-amber: #f59e0b;
+    --admin-dash-amber-soft: #fef3c7;
+    --admin-dash-indigo: #4f46e5;
+    --admin-dash-indigo-soft: #e0e7ff;
+    --admin-dash-violet: #7c3aed;
+    --admin-dash-violet-soft: #ede9fe;
+}
+
+.dark .admin-dashboard-page,
+.admin-dashboard-page.dark {
+    --admin-dash-surface: rgba(15, 23, 42, 0.88);
+    --admin-dash-surface-solid: #0f172a;
+    --admin-dash-border: rgba(148, 163, 184, 0.14);
+    --admin-dash-muted-surface: rgba(148, 163, 184, 0.08);
+    --admin-dash-shadow: none;
+    --admin-dash-text: #f8fafc;
+    --admin-dash-muted: #94a3b8;
+
+    --admin-dash-blue-soft: rgba(37, 99, 235, 0.2);
+    --admin-dash-green-soft: rgba(16, 185, 129, 0.18);
+    --admin-dash-amber-soft: rgba(245, 158, 11, 0.18);
+    --admin-dash-indigo-soft: rgba(79, 70, 229, 0.2);
+    --admin-dash-violet-soft: rgba(124, 58, 237, 0.2);
+}
+
+/* Keep charts readable rather than stretching cards across very wide screens. */
+.admin-dashboard-page .fi-main {
+    margin-inline: auto;
+    max-width: 1400px;
+    width: 100%;
+}
+
+.admin-dashboard-page .fi-wi {
+    min-width: 0;
+}
+
+/* The dashboard header carries only a title and a caption, so on wide screens
+   the two sit on one line instead of stacking above the KPI grid. */
+@media (min-width: 768px) {
+    .admin-dashboard-page .fi-header > div:first-child {
+        display: flex;
+        align-items: baseline;
+        column-gap: 0.75rem;
+        flex-wrap: wrap;
+    }
+
+    .admin-dashboard-page .fi-header-subheading {
+        margin: 0;
+    }
+}
+
+/* ---------- card chrome ---------- */
+
+.admin-dash-card {
+    background: var(--admin-dash-surface);
+    border: 1px solid var(--admin-dash-border);
+    border-radius: var(--admin-dash-radius);
+    box-shadow: var(--admin-dash-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: var(--admin-dash-gap);
+    height: 100%;
+    min-width: 0;
+    padding: var(--admin-dash-pad);
+}
+
+.admin-dash-card__head {
+    align-items: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--admin-space-1);
+    justify-content: space-between;
+}
+
+.admin-dash-card__title-group {
+    align-items: center;
+    display: flex;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.admin-dash-card__icon {
+    align-items: center;
+    border-radius: 8px;
+    display: inline-flex;
+    flex: none;
+    height: 40px;
+    justify-content: center;
+    width: 40px;
+}
+
+.admin-dash-card__icon-glyph {
+    height: 1.25rem;
+    width: 1.25rem;
+}
+
+.admin-dash-card__icon--blue {
+    background: var(--admin-dash-blue-soft);
+    color: var(--admin-dash-blue);
+}
+
+.admin-dash-card__icon--green {
+    background: var(--admin-dash-green-soft);
+    color: var(--admin-dash-green);
+}
+
+.admin-dash-card__icon--amber {
+    background: var(--admin-dash-amber-soft);
+    color: var(--admin-dash-amber);
+}
+
+.admin-dash-card__icon--indigo {
+    background: var(--admin-dash-indigo-soft);
+    color: var(--admin-dash-indigo);
+}
+
+.admin-dash-card__icon--violet {
+    background: var(--admin-dash-violet-soft);
+    color: var(--admin-dash-violet);
+}
+
+.admin-dash-card__headings {
+    min-width: 0;
+}
+
+.admin-dash-card__title {
+    color: var(--admin-dash-text);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.admin-dash-card__description {
+    color: var(--admin-dash-muted);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    margin-top: 0.125rem;
+    overflow-wrap: anywhere;
+}
+
+.admin-dash-card__controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--admin-space-1);
+    min-width: 0;
+}
+
+/* ---------- KPI ---------- */
+
+.admin-dash-kpi-grid {
+    display: grid;
+    gap: var(--admin-dash-gap);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.admin-dash-card--kpi {
+    gap: 0.5rem;
+}
+
+.admin-dash-kpi__icon {
+    align-items: center;
+    border-radius: 10px;
+    display: inline-flex;
+    height: 48px;
+    justify-content: center;
+    margin-bottom: 0.25rem;
+    width: 48px;
+}
+
+.admin-dash-kpi__icon-glyph {
+    height: 1.5rem;
+    width: 1.5rem;
+}
+
+.admin-dash-kpi__icon--blue {
+    background: var(--admin-dash-blue-soft);
+    color: var(--admin-dash-blue);
+}
+
+.admin-dash-kpi__icon--green {
+    background: var(--admin-dash-green-soft);
+    color: var(--admin-dash-green);
+}
+
+.admin-dash-kpi__icon--amber {
+    background: var(--admin-dash-amber-soft);
+    color: var(--admin-dash-amber);
+}
+
+.admin-dash-kpi__label {
+    color: var(--admin-dash-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.045em;
+    overflow-wrap: anywhere;
+    text-transform: uppercase;
+}
+
+/* Fluid so a long money figure fits one line inside a quarter-width card:
+   at a fixed 2.25rem the revenue KPI wrapped and stretched all four cards. */
+.admin-dash-kpi__value {
+    color: var(--admin-dash-text);
+    font-size: clamp(1.375rem, 1.9vw, 2rem);
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+}
+
+.admin-dash-kpi__value--unavailable {
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.admin-dash-kpi__secondary {
+    color: var(--admin-dash-muted);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- summaries ---------- */
+
+.admin-dash-summary {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.admin-dash-summary--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-dash-summary--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.admin-dash-summary__item {
+    background: var(--admin-dash-muted-surface);
+    border: 1px solid var(--admin-dash-border);
+    border-radius: var(--admin-dash-radius-inner);
+    min-width: 0;
+    padding: 0.75rem;
+}
+
+.admin-dash-summary__label {
+    color: var(--admin-dash-muted);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.admin-dash-summary__value {
+    color: var(--admin-dash-text);
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    margin-top: 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+/* Carries the acronym the metric is known by, so the label can spell it out. */
+.admin-dash-summary__hint {
+    color: var(--admin-dash-muted);
+    font-size: 0.6875rem;
+    line-height: 1.4;
+    margin-top: 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- controls ---------- */
+
+.admin-dash-segmented {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.admin-dash-segmented__btn,
+.admin-dash-btn {
+    background: var(--admin-dash-muted-surface);
+    border: 1px solid var(--admin-dash-border);
+    border-radius: 0.5rem;
+    color: var(--admin-dash-muted);
+    cursor: pointer;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    padding: 0.375rem 0.625rem;
+    transition:
+        background-color 150ms ease,
+        color 150ms ease,
+        border-color 150ms ease;
+    white-space: nowrap;
+}
+
+.admin-dash-segmented__btn[aria-pressed='true'] {
+    background: var(--admin-dash-blue);
+    border-color: var(--admin-dash-blue);
+    color: #ffffff;
+}
+
+.admin-dash-segmented__btn:disabled,
+.admin-dash-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.admin-dash-select {
+    align-items: center;
+    display: flex;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.admin-dash-select__label {
+    color: var(--admin-dash-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.admin-dash-select__hint {
+    align-items: center;
+    color: var(--admin-dash-muted);
+    display: inline-flex;
+    font-size: 0.75rem;
+    gap: 0.25rem;
+    white-space: nowrap;
+}
+
+.admin-dash-select__hint-icon {
+    animation: admin-dash-spin 1s linear infinite;
+    flex: none;
+    height: 0.875rem;
+    width: 0.875rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .admin-dash-select__hint-icon {
+        animation: none;
+    }
+}
+
+@keyframes admin-dash-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.admin-dash-select__input {
+    background: var(--admin-dash-surface);
+    border: 1px solid var(--admin-dash-border);
+    border-radius: 0.5rem;
+    color: var(--admin-dash-text);
+    font-size: 0.8125rem;
+    max-width: 100%;
+    padding: 0.375rem 0.5rem;
+}
+
+.admin-dash-btn--retry {
+    background: var(--admin-dash-surface);
+    color: var(--admin-dash-text);
+    margin-top: 0.5rem;
+}
+
+.admin-dashboard-page :is(button, a, select, [tabindex]):focus-visible {
+    outline: 2px solid var(--admin-dash-blue);
+    outline-offset: 2px;
+}
+
+/* ---------- chart ---------- */
+
+.admin-dash-chart {
+    min-height: var(--admin-dash-chart-height, 300px);
+    min-width: 0;
+    position: relative;
+    width: 100%;
+}
+
+.admin-dash-chart__canvas {
+    height: var(--admin-dash-chart-height, 300px);
+    width: 100%;
+}
+
+.admin-dash-doughnut {
+    position: relative;
+}
+
+.admin-dash-doughnut__centre {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    inset: 0;
+    justify-content: center;
+    pointer-events: none;
+    position: absolute;
+    text-align: center;
+}
+
+.admin-dash-doughnut__value {
+    color: var(--admin-dash-text);
+    font-size: 1.75rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.admin-dash-doughnut__label {
+    color: var(--admin-dash-muted);
+    font-size: 0.75rem;
+    margin-top: 0.25rem;
+    max-width: 8rem;
+}
+
+/* ---------- legend and lists ---------- */
+
+.admin-dash-legend {
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-dash-legend__item {
+    align-items: center;
+    display: flex;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.admin-dash-legend__swatch,
+.admin-dash-plans__swatch {
+    border-radius: 3px;
+    flex: none;
+    height: 10px;
+    width: 10px;
+}
+
+.admin-dash-legend__label,
+.admin-dash-plans__label {
+    color: var(--admin-dash-muted);
+    font-size: 0.8125rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.admin-dash-legend__value {
+    color: var(--admin-dash-text);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    margin-inline-start: auto;
+}
+
+.admin-dash-plans {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.admin-dash-plans__row {
+    align-items: center;
+    display: grid;
+    gap: 0.625rem;
+    grid-template-columns: auto minmax(4rem, 8rem) 1fr auto;
+    min-width: 0;
+}
+
+.admin-dash-plans__meter {
+    background: var(--admin-dash-muted-surface);
+    border-radius: 999px;
+    display: block;
+    height: 8px;
+    overflow: hidden;
+    width: 100%;
+}
+
+.admin-dash-plans__meter-fill {
+    border-radius: 999px;
+    display: block;
+    height: 100%;
+    transition: width 200ms ease;
+}
+
+.admin-dash-plans__value {
+    color: var(--admin-dash-text);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.admin-dash-plans__share {
+    color: var(--admin-dash-muted);
+    font-weight: 500;
+    margin-inline-start: 0.25rem;
+}
+
+/* ---------- sales ---------- */
+
+.admin-dash-sales {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.admin-dash-sales__primary {
+    background: var(--admin-dash-green-soft);
+    border: 1px solid var(--admin-dash-border);
+    border-radius: var(--admin-dash-radius-inner);
+    padding: 1rem;
+}
+
+.admin-dash-sales__secondary {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-dash-sales__item {
+    background: var(--admin-dash-muted-surface);
+    border: 1px solid var(--admin-dash-border);
+    border-radius: var(--admin-dash-radius-inner);
+    min-width: 0;
+    padding: 0.75rem;
+}
+
+.admin-dash-sales__label {
+    color: var(--admin-dash-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.admin-dash-sales__value {
+    color: var(--admin-dash-text);
+    font-size: 1.75rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    line-height: 1.1;
+    margin-top: 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+.admin-dash-sales__value--sm {
+    font-size: 1.0625rem;
+}
+
+.admin-dash-sales__meta {
+    color: var(--admin-dash-muted);
+    font-size: 0.75rem;
+    margin-top: 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- captions and states ---------- */
+
+.admin-dash-caption {
+    color: var(--admin-dash-muted);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    margin-top: auto;
+    overflow-wrap: anywhere;
+}
+
+.admin-dash-caption__peak,
+.admin-dash-caption__note {
+    display: block;
+}
+
+.admin-dash-caption__note:has(> .admin-dash-caption__note-icon) {
+    align-items: baseline;
+    display: flex;
+    gap: 0.25rem;
+}
+
+.admin-dash-caption__note-icon {
+    align-self: center;
+    flex: none;
+    height: 0.875rem;
+    width: 0.875rem;
+}
+
+.admin-dash-caption__note--stale {
+    font-style: italic;
+}
+
+.admin-dash-state {
+    align-items: center;
+    background: var(--admin-dash-muted-surface);
+    border: 1px dashed var(--admin-dash-border);
+    border-radius: var(--admin-dash-radius-inner);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    justify-content: center;
+    padding: 1.5rem;
+    text-align: center;
+}
+
+.admin-dash-state__icon {
+    color: var(--admin-dash-muted);
+    height: 1.5rem;
+    width: 1.5rem;
+}
+
+.admin-dash-state--error .admin-dash-state__icon {
+    color: #b91c1c;
+}
+
+.dark .admin-dash-state--error .admin-dash-state__icon {
+    color: #fca5a5;
+}
+
+.admin-dash-state__message {
+    color: var(--admin-dash-muted);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+.admin-dash-sr-only {
+    border: 0;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 1279.98px) {
+    .admin-dash-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 1023.98px) {
+    .admin-dashboard-page {
+        --admin-dash-gap: 16px;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .admin-dashboard-page {
+        --admin-dash-chart-height: 240px;
+        --admin-dash-gap: 12px;
+        --admin-dash-pad: 16px;
+    }
+
+    .admin-dash-kpi-grid,
+    .admin-dash-summary--3,
+    .admin-dash-summary--4,
+    .admin-dash-legend,
+    .admin-dash-sales__secondary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-dash-kpi__value {
+        /* The clamp already narrows here; a fixed size above its floor brings back
+           the wrapping a long money figure caused. */
+        font-size: clamp(1.375rem, 6vw, 1.875rem);
+    }
+
+    .admin-dash-card__controls,
+    .admin-dash-select,
+    .admin-dash-select__input {
+        width: 100%;
+    }
+
+    .admin-dash-chart,
+    .admin-dash-chart__canvas {
+        height: 240px;
+        min-height: 240px;
+    }
+
+    .admin-dash-plans__row {
+        grid-template-columns: auto 1fr auto;
+    }
+
+    .admin-dash-plans__meter {
+        display: none;
+    }
+
+    /* Period controls scroll rather than truncate, and keep focus visible. */
+    .admin-dash-segmented {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-block: 2px;
+        scrollbar-width: thin;
+    }
+
+    .admin-dash-segmented__btn,
+    .admin-dash-btn {
+        min-height: 44px;
+        padding-inline: 0.875rem;
+    }
+
+    .admin-dash-select__input {
+        min-height: 44px;
+    }
+}
+
+@media (pointer: coarse) {
+    .admin-dash-segmented__btn,
+    .admin-dash-btn,
+    .admin-dash-select__input {
+        min-height: 44px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .admin-dash-segmented__btn,
+    .admin-dash-btn,
+    .admin-dash-plans__meter-fill {
+        transition: none;
+    }
+}
+
+@media print {
+    .admin-dash-card__controls,
+    .admin-dash-segmented,
+    .admin-dash-select,
+    .admin-dash-btn {
+        display: none !important;
+    }
+
+    .admin-dashboard-page .fi-grid {
+        align-items: start;
+        grid-auto-rows: auto;
+    }
+
+    .admin-dash-card {
+        border: 1px solid #9ca3af !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+        height: auto;
+    }
+
+    .admin-dash-sr-only {
+        clip: auto;
+        clip-path: none;
+        height: auto;
+        position: static;
+        white-space: normal;
+        width: auto;
+    }
+
+    .admin-dash-sr-only table {
+        border-collapse: collapse;
+        font-size: 0.6875rem;
+        line-height: 1.3;
+        margin-top: 0.5rem;
+        width: 100%;
+    }
+
+    .admin-dash-sr-only caption {
+        caption-side: top;
+        font-size: 0.75rem;
+        font-weight: 700;
+        margin-bottom: 0.25rem;
+        text-align: start;
+    }
+
+    .admin-dash-sr-only th,
+    .admin-dash-sr-only td {
+        border: 1px solid #d1d5db;
+        font-weight: 400;
+        padding: 0.125rem 0.375rem;
+        text-align: start;
+    }
+
+    .admin-dash-sr-only thead th {
+        border-bottom-color: #9ca3af;
+        font-weight: 700;
+    }
+
+    .admin-dash-sr-only td {
+        font-variant-numeric: tabular-nums;
+        text-align: end;
+    }
+}
+
+/* ---------- work queues ---------- */
+
+.admin-dash-summary--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-dash-queues {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-dash-queues__item {
+    align-items: center;
+    background: var(--admin-dash-muted-surface);
+    border: 1px solid var(--admin-dash-border);
+    border-radius: var(--admin-dash-radius-inner);
+    display: flex;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.875rem;
+}
+
+.admin-dash-queues__item--active {
+    border-color: var(--admin-dash-amber);
+}
+
+.admin-dash-queues__item--alert {
+    border-color: #dc2626;
+}
+
+.dark .admin-dash-queues__item--alert {
+    border-color: #f87171;
+}
+
+.admin-dash-queues__icon {
+    align-items: center;
+    background: var(--admin-dash-surface);
+    border: 1px solid var(--admin-dash-border);
+    border-radius: 8px;
+    color: var(--admin-dash-muted);
+    display: inline-flex;
+    flex: none;
+    height: 40px;
+    justify-content: center;
+    width: 40px;
+}
+
+.admin-dash-queues__item--active .admin-dash-queues__icon {
+    background: var(--admin-dash-amber-soft);
+    color: var(--admin-dash-amber);
+}
+
+.admin-dash-queues__item--alert .admin-dash-queues__icon {
+    background: rgba(220, 38, 38, 0.12);
+    color: #dc2626;
+}
+
+.dark .admin-dash-queues__item--alert .admin-dash-queues__icon {
+    background: rgba(248, 113, 113, 0.16);
+    color: #fca5a5;
+}
+
+.admin-dash-queues__icon-glyph {
+    height: 1.25rem;
+    width: 1.25rem;
+}
+
+.admin-dash-queues__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.admin-dash-queues__label {
+    color: var(--admin-dash-text);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.admin-dash-queues__meta {
+    color: var(--admin-dash-muted);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.admin-dash-queues__value {
+    color: var(--admin-dash-text);
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    line-height: 1;
+    margin-inline-start: auto;
+}
+
+@media (max-width: 1023.98px) {
+    .admin-dash-queues {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .admin-dash-queues,
+    .admin-dash-summary--2 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* ---------- checkout funnel ---------- */
+
+.admin-dash-funnel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.admin-dash-funnel__head {
+    align-items: baseline;
+    display: flex;
+    gap: 0.75rem;
+    justify-content: space-between;
+}
+
+.admin-dash-funnel__label {
+    align-items: center;
+    color: var(--admin-dash-text);
+    display: flex;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    gap: 0.5rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.admin-dash-funnel__index {
+    align-items: center;
+    background: var(--admin-dash-muted-surface);
+    border: 1px solid var(--admin-dash-border);
+    border-radius: 999px;
+    color: var(--admin-dash-muted);
+    display: inline-flex;
+    flex: none;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    height: 1.25rem;
+    justify-content: center;
+    width: 1.25rem;
+}
+
+.admin-dash-funnel__value {
+    color: var(--admin-dash-text);
+    flex: none;
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.admin-dash-funnel__meter {
+    background: var(--admin-dash-muted-surface);
+    border-radius: 999px;
+    display: block;
+    height: 10px;
+    margin-top: 0.5rem;
+    overflow: hidden;
+}
+
+.admin-dash-funnel__meter-fill {
+    border-radius: 999px;
+    display: block;
+    height: 100%;
+}
+
+.admin-dash-funnel__meta {
+    color: var(--admin-dash-muted);
+    font-size: 0.75rem;
+    margin-top: 0.375rem;
+}
+
+.admin-dash-funnel__step-share::before {
+    content: ' · ';
+}
+
+
+/* ---------- data table ---------- */
+
+/*
+ * A real table rather than a styled list: the numbers carry column headers, so
+ * a value is never an unlabelled figure the reader has to decode. This also
+ * removes the need for a separate screen-reader fallback table.
+ */
+.admin-dash-table {
+    border-collapse: collapse;
+    table-layout: auto;
+    width: 100%;
+}
+
+.admin-dash-table__caption {
+    color: var(--admin-dash-muted);
+    font-size: 0.75rem;
+    padding-bottom: 0.625rem;
+    text-align: start;
+}
+
+.admin-dash-table__th {
+    color: var(--admin-dash-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding-bottom: 0.5rem;
+    text-align: start;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.admin-dash-table__th--num {
+    padding-inline-start: 0.875rem;
+    text-align: end;
+}
+
+/*
+ * The meter absorbs the leftover width. This only works because the label
+ * cell refuses to wrap: with a wrappable label the browser shrinks it to its
+ * narrowest possible box and the game name stacks one letter per line.
+ */
+.admin-dash-table__th--meter {
+    width: 100%;
+}
+
+.admin-dash-table__row--separate th,
+.admin-dash-table__row--separate td {
+    border-top: 1px dashed var(--admin-dash-border);
+    padding-top: 0.75rem;
+}
+
+.admin-dash-table__swatch-cell {
+    padding-inline-end: 0.5rem;
+    padding-block: 0.3125rem;
+    vertical-align: middle;
+    width: 10px;
+}
+
+.admin-dash-table__label {
+    color: var(--admin-dash-muted);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    padding-inline-end: 0.625rem;
+    padding-block: 0.3125rem;
+    text-align: start;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.admin-dash-table__meter-cell {
+    padding-inline-end: 0.625rem;
+    padding-block: 0.3125rem;
+    vertical-align: middle;
+}
+
+.admin-dash-table__num {
+    color: var(--admin-dash-text);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    padding-inline-start: 0.625rem;
+    padding-block: 0.3125rem;
+    text-align: end;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.admin-dash-table__num--muted {
+    color: var(--admin-dash-muted);
+    font-weight: 500;
+}
+
+/*
+ * The meter only restates the number next to it, so it is the first thing to
+ * go when the row runs out of room. Dropping the header and its cells together
+ * keeps the column count consistent for assistive technology.
+ */
+@media (max-width: 767.98px) {
+    .admin-dash-table__th--meter,
+    .admin-dash-table__meter-cell {
+        display: none;
+    }
+
+    .admin-dash-table-scroll .admin-dash-table__label {
+        overflow-wrap: break-word;
+        white-space: normal;
+    }
+
+
+    .admin-dash-segmented--audience {
+        flex-wrap: wrap;
+        overflow-x: visible;
+    }
+
+    .admin-dash-segmented--audience .admin-dash-segmented__btn {
+        padding-inline: 0.625rem;
+    }
+}
+
+/*
+ * A seven-column table cannot shed columns without losing the comparison it exists
+ * for, so below the desktop breakpoint it scrolls inside its own box rather than
+ * pushing the card, the dashboard grid and the panel shell sideways.
+ */
+.admin-dash-table-scroll {
+    max-width: 100%;
+    min-width: 0;
+}
+
+.admin-dash-table__sublabel {
+    color: var(--admin-dash-muted);
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 400;
+    text-transform: uppercase;
+}
+
+.admin-dash-table__status {
+    align-items: center;
+    color: var(--admin-dash-muted);
+    display: flex;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    gap: 0.25rem;
+    margin-top: 0.125rem;
+    white-space: normal;
+}
+
+.admin-dash-table__status-icon {
+    flex: none;
+    height: 0.875rem;
+    width: 0.875rem;
+}
+
+.admin-dash-delta {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.admin-dash-delta--up {
+    color: #047857;
+}
+
+.admin-dash-delta--down {
+    color: #b91c1c;
+}
+
+.admin-dash-delta--flat {
+    color: var(--admin-dash-muted);
+}
+
+.dark .admin-dash-delta--up {
+    color: #6ee7b7;
+}
+
+.dark .admin-dash-delta--down {
+    color: #fca5a5;
+}
+
+.admin-dash-delta__share::before {
+    content: ' · ';
+}
+
+@media (max-width: 1279.98px) {
+    .admin-dash-table-scroll {
+        overflow-x: auto;
+        scrollbar-width: thin;
+    }
+
+    .admin-dash-table-scroll .admin-dash-table {
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    .admin-dash-table-scroll .admin-dash-table__label,
+    .admin-dash-table-scroll thead .admin-dash-table__th:first-child {
+        background: var(--admin-dash-surface-solid);
+        box-shadow: inset -1px 0 0 var(--admin-dash-muted);
+        inset-inline-start: 0;
+        position: sticky;
+        z-index: 1;
+    }
+
+    .admin-dash-table--traffic {
+        min-width: 46rem;
+    }
+}
+
+/* ---------- payment trend ---------- */
+
+/*
+ * The calendar windows above and this trend are the same metric over different
+ * windows, so they share one card. The divider marks where the fixed figures
+ * end and the period-selectable series begins.
+ */
+.admin-dash-trend {
+    border-top: 1px solid var(--admin-dash-border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    margin-top: 0.25rem;
+    padding-top: 1rem;
+}
+
+.admin-dash-trend__head {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+}
+
+.admin-dash-trend__title {
+    color: var(--admin-dash-text);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.ai-support-log {
+    --ai-log-border: #e4e7ec;
+    --ai-log-code-bg: #f7f9fc;
+    --ai-log-text: #111827;
+    --ai-log-muted: #667085;
+    --ai-log-danger: #d92d20;
+
+    color: var(--ai-log-text);
+    display: flex;
+    flex-direction: column;
+    font-size: 0.75rem;
+    gap: 1rem;
+    line-height: 1.5;
+}
+
+.dark .ai-support-log {
+    --ai-log-border: rgba(148, 163, 184, 0.14);
+    --ai-log-code-bg: rgba(148, 163, 184, 0.08);
+    --ai-log-text: #f8fafc;
+    --ai-log-muted: #94a3b8;
+    --ai-log-danger: #f97066;
+}
+
+.ai-support-log__attempt {
+    border: 1px solid var(--ai-log-border);
+    border-radius: 0.5rem;
+    padding: 0.75rem;
+}
+
+.ai-support-log__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+}
+
+.ai-support-log__muted {
+    color: var(--ai-log-muted);
+    margin-top: 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+.ai-support-log__danger {
+    color: var(--ai-log-danger);
+}
+
+.ai-support-log__run {
+    border-top: 1px solid var(--ai-log-border);
+    margin-top: 0.75rem;
+    padding-top: 0.5rem;
+}
+
+.ai-support-log__code {
+    background: var(--ai-log-code-bg);
+    border-radius: 0.5rem;
+    margin-top: 0.5rem;
+    max-height: 24rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    padding: 0.75rem;
+    white-space: pre-wrap;
+}

@@ -1,0 +1,219 @@
+{
+  "source": "es-vocab-animals-a1",
+  "cover": "covers/en-vocab-animals-a1.webp",
+  "game_key": "tug_of_war",
+  "title": "Vocabulario de español: Animales — Fácil (A1)",
+  "description": "Preguntas fáciles de nivel A1 sobre los nombres, los sonidos y las crías de los animales, para alumnos de 1.º a 4.º curso.",
+  "language": "es",
+  "subject_code": "ES_LANG",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "prompt": "¿Qué animal hace «muu»?",
+      "options": [
+        "El perro",
+        "El pato",
+        "La vaca",
+        "El gato"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué animal tiene el cuello muy largo?",
+      "options": [
+        "La rana",
+        "La jirafa",
+        "El conejo",
+        "El ratón"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué animal puede volar?",
+      "options": [
+        "El caballo",
+        "El pez",
+        "La oveja",
+        "El pájaro"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cómo se llama la cría del gato?",
+      "options": [
+        "El gatito",
+        "El ternero",
+        "El pollito",
+        "El potro"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué animal vive en el agua y tiene aletas?",
+      "options": [
+        "El pez",
+        "La cabra",
+        "El oso",
+        "El león"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué animal tiene melena y ruge?",
+      "options": [
+        "La gallina",
+        "El conejo",
+        "El león",
+        "La oveja"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué animal nos da lana?",
+      "options": [
+        "El cerdo",
+        "La vaca",
+        "La oveja",
+        "El pato"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué animal salta y tiene las orejas largas?",
+      "options": [
+        "El conejo",
+        "La serpiente",
+        "La vaca",
+        "El pez"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué animal hace «guau»?",
+      "options": [
+        "El perro",
+        "La vaca",
+        "El caballo",
+        "El pato"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué animal de la granja pone huevos?",
+      "options": [
+        "La vaca",
+        "El caballo",
+        "El perro",
+        "La gallina"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué animal es muy grande y tiene trompa?",
+      "options": [
+        "La rana",
+        "El elefante",
+        "El gato",
+        "El ratón"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué animal tiene rayas blancas y negras?",
+      "options": [
+        "El pato",
+        "El cerdo",
+        "La cebra",
+        "El oso"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué animal hace «miau»?",
+      "options": [
+        "La vaca",
+        "El perro",
+        "La oveja",
+        "El gato"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué animal es muy lento y lleva una concha?",
+      "options": [
+        "El conejo",
+        "El tigre",
+        "La tortuga",
+        "El caballo"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué animal es verde, salta y hace «croac»?",
+      "options": [
+        "La oveja",
+        "La rana",
+        "El burro",
+        "El caballo"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cómo se llama la cría del perro?",
+      "options": [
+        "El pollito",
+        "El cachorro",
+        "El gatito",
+        "El ternero"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cómo se llama la cría de la gallina?",
+      "options": [
+        "El potro",
+        "El ternero",
+        "El cachorro",
+        "El pollito"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué animal tiene ocho patas?",
+      "options": [
+        "La araña",
+        "El perro",
+        "La gallina",
+        "La mosca"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué animal hace la miel?",
+      "options": [
+        "La mariposa",
+        "La abeja",
+        "La hormiga",
+        "La mosca"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué animal vive en el mar y es enorme?",
+      "options": [
+        "La oveja",
+        "El ratón",
+        "La gallina",
+        "La ballena"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

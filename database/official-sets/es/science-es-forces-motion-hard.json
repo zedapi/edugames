@@ -1,0 +1,218 @@
+{
+  "source": "science-es-forces-motion-hard",
+  "cover": "covers/science-en-forces-motion-hard.webp",
+  "game_key": "tug_of_war",
+  "title": "Ciencias: Fuerzas y movimiento — Difícil",
+  "description": "Preguntas de nivel difícil sobre fuerzas, leyes de Newton, velocidad y máquinas simples para alumnos de 8.º a 11.º curso.",
+  "language": "es",
+  "subject_code": "fizika",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "¿Qué es una fuerza?",
+      "options": [
+        "Un tipo de materia",
+        "Una forma de luz",
+        "Lo que puede cambiar el movimiento o la forma de un cuerpo",
+        "Una unidad de velocidad"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué fuerza atrae los objetos hacia la Tierra?",
+      "options": [
+        "El rozamiento",
+        "La tensión",
+        "El magnetismo",
+        "La gravedad"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿En qué unidad se mide la fuerza en el Sistema Internacional?",
+      "options": [
+        "El vatio",
+        "El pascal",
+        "El julio",
+        "El newton"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué fuerza frena una caja que se desliza por el suelo?",
+      "options": [
+        "El empuje",
+        "La sustentación",
+        "El rozamiento",
+        "La fuerza magnética"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "La velocidad media se calcula dividiendo la distancia recorrida entre…",
+      "options": [
+        "el tiempo",
+        "la fuerza",
+        "la masa",
+        "la energía"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "La primera ley de Newton también se llama ley de…",
+      "options": [
+        "la inercia",
+        "la reflexión",
+        "la presión",
+        "la palanca"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "En la fórmula F = m · a, ¿qué representa la letra «a»?",
+      "options": [
+        "El área",
+        "La aceleración",
+        "La altura",
+        "La amplitud"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Un coche pasa de 0 a 20 m/s en 4 s. ¿Cuál es su aceleración?",
+      "options": [
+        "80 m/s²",
+        "5 m/s²",
+        "4 m/s²",
+        "16 m/s²"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Sobre un cuerpo de 3 kg actúa una fuerza neta de 12 N. ¿Qué aceleración adquiere?",
+      "options": [
+        "4 m/s²",
+        "36 m/s²",
+        "9 m/s²",
+        "15 m/s²"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuánto pesa en la Tierra un cuerpo de 10 kg? (g ≈ 10 m/s²)",
+      "options": [
+        "10 N",
+        "1000 N",
+        "1 N",
+        "100 N"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué ley dice que a toda acción le corresponde una reacción igual y opuesta?",
+      "options": [
+        "La primera ley de Newton",
+        "La tercera ley de Newton",
+        "La segunda ley de Newton",
+        "La ley de Ohm"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "La resistencia del aire es un tipo de…",
+      "options": [
+        "rozamiento",
+        "gravedad",
+        "tensión",
+        "magnetismo"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué mide el velocímetro de un coche?",
+      "options": [
+        "La fuerza",
+        "La velocidad",
+        "La masa",
+        "La presión"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Un cuerpo en reposo sigue en reposo mientras la fuerza neta sobre él sea…",
+      "options": [
+        "mayor que su peso",
+        "igual a su masa",
+        "cero",
+        "de 10 N"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué le pasa al rozamiento entre las ruedas y una carretera helada?",
+      "options": [
+        "Disminuye",
+        "Aumenta",
+        "Se duplica",
+        "No cambia"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "La cantidad de movimiento es igual a la masa multiplicada por…",
+      "options": [
+        "el tiempo",
+        "la fuerza",
+        "la velocidad",
+        "el área"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué máquina simple es una rampa?",
+      "options": [
+        "La polea",
+        "La palanca",
+        "El plano inclinado",
+        "El torno"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "El balancín de un parque es un ejemplo de…",
+      "options": [
+        "cuña",
+        "tornillo",
+        "polea",
+        "palanca"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Un corredor recorre 100 m en 10 s. ¿Cuál es su velocidad media?",
+      "options": [
+        "1000 m/s",
+        "10 m/s",
+        "1 m/s",
+        "100 m/s"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Si viajas a la Luna, ¿qué ocurre con tu masa?",
+      "options": [
+        "Se vuelve cero",
+        "Se reduce a la sexta parte",
+        "Se duplica",
+        "No cambia"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

@@ -1,0 +1,218 @@
+{
+  "source": "math-en-word-problems-hard",
+  "cover": "covers/math-en-word-problems-hard.webp",
+  "game_key": "tug_of_war",
+  "title": "Math in English: Word Problems — Hard",
+  "description": "Hard word problems in English: speed, ratios, percent, equations and averages for grades 8–11.",
+  "language": "en",
+  "subject_code": "algebra",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "A train travels 240 km in 3 hours. What is its average speed?",
+      "options": [
+        "80 km/h",
+        "720 km/h",
+        "60 km/h",
+        "72 km/h"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "5 notebooks cost $15. How much do 8 notebooks cost?",
+      "options": [
+        "$20",
+        "$40",
+        "$24",
+        "$23"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "A number plus 15 equals 42. What is the number?",
+      "options": [
+        "37",
+        "57",
+        "25",
+        "27"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Twice a number minus 4 is 20. What is the number?",
+      "options": [
+        "14",
+        "12",
+        "10",
+        "8"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "A rectangle's perimeter is 30 cm and its width is 5 cm. What is its length?",
+      "options": [
+        "15 cm",
+        "20 cm",
+        "25 cm",
+        "10 cm"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "An $80 jacket is 25% off. What is the new price?",
+      "options": [
+        "$60",
+        "$55",
+        "$20",
+        "$65"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "A car uses 6 liters of fuel per 100 km. How much does it use for 250 km?",
+      "options": [
+        "18 liters",
+        "15 liters",
+        "12 liters",
+        "25 liters"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Ali is twice as old as Bek. Together they are 36. How old is Ali?",
+      "options": [
+        "18",
+        "30",
+        "24",
+        "12"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "3 workers paint a wall in 6 hours. How long do 6 workers take at the same rate?",
+      "options": [
+        "3 hours",
+        "12 hours",
+        "2 hours",
+        "6 hours"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "The sum of three consecutive numbers is 48. What is the largest one?",
+      "options": [
+        "16",
+        "18",
+        "15",
+        "17"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "A 500-liter tank is 40% full. How many liters are in it?",
+      "options": [
+        "300",
+        "200",
+        "250",
+        "40"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Tickets cost $8 for adults and $5 for children. What do 2 adults and 3 children pay?",
+      "options": [
+        "$39",
+        "$31",
+        "$26",
+        "$28"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "A phone costs $200 plus 10% tax. What is the total?",
+      "options": [
+        "$210",
+        "$300",
+        "$202",
+        "$220"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "If 4x = 52, what is x?",
+      "options": [
+        "14",
+        "13",
+        "48",
+        "12"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "A map scale is 1 cm : 5 km. Two towns are 7 cm apart on the map. How far apart are they?",
+      "options": [
+        "70 km",
+        "12 km",
+        "35 km",
+        "5 km"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "An 18 m rope is cut in the ratio 1 : 2. How long is the longer piece?",
+      "options": [
+        "6 m",
+        "16 m",
+        "12 m",
+        "9 m"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "At 60 km/h, how long does it take to drive 150 km?",
+      "options": [
+        "2 hours",
+        "3 hours",
+        "2.5 hours",
+        "90 minutes"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Mina saves $15 a week. How many weeks does she need to save $240?",
+      "options": [
+        "15",
+        "20",
+        "18",
+        "16"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is the average of 4, 8 and 12?",
+      "options": [
+        "8",
+        "12",
+        "24",
+        "6"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "A square has an area of 49 cm². What is its perimeter?",
+      "options": [
+        "28 cm",
+        "21 cm",
+        "14 cm",
+        "49 cm"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

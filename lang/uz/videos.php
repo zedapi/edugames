@@ -1,0 +1,60 @@
+<?php
+
+return [
+    'title' => 'Video darslar',
+    'subtitle' => "Platformadan foydalanish bo'yicha video darslar va amaliy ko'rsatmalarni tomosha qiling.",
+    'back_to_list' => 'Video darslarga qaytish',
+    'manage_title' => 'Video darslar boshqaruvi',
+    'manage_subtitle' => 'Video darslarni yarating, tahriring va boshqaring.',
+
+    'create' => "Video qo'shish",
+    'edit' => 'Tahrirlash',
+    'save' => 'Saqlash',
+    'cancel' => 'Bekor qilish',
+    'delete' => "O'chirish",
+    'view' => "Ko'rish",
+    'confirm_delete' => "Video dars o'chirilsinmi?",
+    'filter' => 'Filtrlash',
+    'reset' => 'Tozalash',
+
+    'empty' => "Hozircha video darslar yo'q.",
+    'empty_manage' => 'Joriy filtrlarga mos video dars topilmadi.',
+    'play' => 'Videoni ijro etish: :title',
+    'watch_lesson' => "Videoni ko'rish",
+    'youtube_author' => 'YouTube: :author',
+    'open_on_youtube' => "YouTube orqali ko'rish",
+    'open_on_youtube_hint' => "Agar video sahifada ochilmasa, uni YouTube orqali ko'ring.",
+
+    'created' => 'Video dars yaratildi.',
+    'updated' => 'Video dars yangilandi.',
+    'deleted' => "Video dars o'chirildi.",
+
+    'locale' => 'Til',
+    'all_locales' => 'Barcha tillar',
+    'status' => 'Holat',
+    'all_statuses' => 'Barcha holatlar',
+    'published' => 'Chop etilgan',
+    'draft' => 'Qoralama',
+    'sort' => 'Tartib',
+    'creator' => 'Muallif',
+    'thumbnail' => 'Rasm',
+    'youtube_channel' => 'YouTube kanal',
+    'youtube_id' => 'YouTube ID',
+    'schedule' => 'Rejalashtirish',
+
+    'section_main' => 'Asosiy ma\'lumotlar',
+    'section_youtube' => 'YouTube video',
+    'section_publish' => 'Nashr qilish',
+    'section_settings' => 'Sozlamalar',
+
+    'field_title' => 'Sarlavha',
+    'field_slug' => 'Slug',
+    'field_description' => 'Tavsif',
+    'field_youtube_url' => 'YouTube havolasi',
+    'field_sort_order' => 'Tartib raqami',
+    'field_is_published' => 'Chop etilgan',
+    'field_published_at' => 'Chop etish vaqti',
+
+    'youtube_hint' => 'YouTube video havola yoki qisqa havola kiriting (masalan: https://www.youtube.com/watch?v=...)',
+    'youtube_invalid' => "To'g'ri YouTube video havolasini kiriting.",
+];

@@ -1,0 +1,146 @@
+{
+  "source": "math-de-fractions-decimals-medium",
+  "cover": "covers/math-en-fractions-decimals-medium.webp",
+  "game_key": "jeopardy",
+  "title": "Mathe: Brüche und Dezimalzahlen — Mittel",
+  "description": "Jeopardy-Spiel mittlerer Schwierigkeit zu Brüchen, Dezimalzahlen, Vergleichen, Umwandeln und Sachaufgaben für die Klassen 5–7.",
+  "language": "de",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Brüche",
+    "Dezimalzahlen",
+    "Vergleichen",
+    "Umwandeln",
+    "Sachaufgaben"
+  ],
+  "questions": [
+    {
+      "category": "Brüche",
+      "points": 100,
+      "prompt": "Wie viel ist 1/3 + 1/3?",
+      "answer": "2/3"
+    },
+    {
+      "category": "Brüche",
+      "points": 200,
+      "prompt": "Wie viel ist 3/5 − 1/5?",
+      "answer": "2/5"
+    },
+    {
+      "category": "Brüche",
+      "points": 300,
+      "prompt": "Kürze den Bruch 12/18 so weit wie möglich.",
+      "answer": "2/3"
+    },
+    {
+      "category": "Brüche",
+      "points": 400,
+      "prompt": "Wie viel ist 3/4 von 20?",
+      "answer": "15"
+    },
+    {
+      "category": "Dezimalzahlen",
+      "points": 100,
+      "prompt": "Wie viel ist 0,5 + 0,25?",
+      "answer": "0,75"
+    },
+    {
+      "category": "Dezimalzahlen",
+      "points": 200,
+      "prompt": "Wie viel ist 3,6 + 1,2?",
+      "answer": "4,8"
+    },
+    {
+      "category": "Dezimalzahlen",
+      "points": 300,
+      "prompt": "Wie viel ist 6 − 2,75?",
+      "answer": "3,25"
+    },
+    {
+      "category": "Dezimalzahlen",
+      "points": 400,
+      "prompt": "Wie viel ist 0,4 · 0,3?",
+      "answer": "0,12"
+    },
+    {
+      "category": "Vergleichen",
+      "points": 100,
+      "prompt": "Was ist größer: 1/2 oder 1/4?",
+      "answer": "1/2"
+    },
+    {
+      "category": "Vergleichen",
+      "points": 200,
+      "prompt": "Was ist größer: 0,8 oder 0,75?",
+      "answer": "0,8"
+    },
+    {
+      "category": "Vergleichen",
+      "points": 300,
+      "prompt": "Was ist kleiner: 2/3 oder 3/5?",
+      "answer": "3/5"
+    },
+    {
+      "category": "Vergleichen",
+      "points": 400,
+      "prompt": "Ordne von klein nach groß: 0,4; 1/5; 0,35",
+      "answer": "1/5; 0,35; 0,4"
+    },
+    {
+      "category": "Umwandeln",
+      "points": 100,
+      "prompt": "Schreibe 1/4 als Dezimalzahl.",
+      "answer": "0,25"
+    },
+    {
+      "category": "Umwandeln",
+      "points": 200,
+      "prompt": "Schreibe 0,5 als Bruch.",
+      "answer": "1/2"
+    },
+    {
+      "category": "Umwandeln",
+      "points": 300,
+      "prompt": "Schreibe 4/5 als Dezimalzahl.",
+      "answer": "0,8"
+    },
+    {
+      "category": "Umwandeln",
+      "points": 400,
+      "prompt": "Schreibe 3/8 als Dezimalzahl.",
+      "answer": "0,375"
+    },
+    {
+      "category": "Sachaufgaben",
+      "points": 100,
+      "prompt": "Eine Pizza hat 8 Stücke. Du isst 3 davon. Welchen Bruchteil der Pizza hast du gegessen?",
+      "answer": "3/8"
+    },
+    {
+      "category": "Sachaufgaben",
+      "points": 200,
+      "prompt": "Ein Band ist 4,5 m lang. Du schneidest 1,8 m ab. Wie viel bleibt übrig?",
+      "answer": "2,7 m"
+    },
+    {
+      "category": "Sachaufgaben",
+      "points": 300,
+      "prompt": "Lisa hat 2/5 eines Buches mit 60 Seiten gelesen. Wie viele Seiten sind das?",
+      "answer": "24 Seiten"
+    },
+    {
+      "category": "Sachaufgaben",
+      "points": 400,
+      "prompt": "Ein Heft kostet 1,25 €. Wie viel kosten 3 Hefte?",
+      "answer": "3,75 €"
+    }
+  ]
+}

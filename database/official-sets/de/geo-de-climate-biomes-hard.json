@@ -1,0 +1,147 @@
+{
+  "source": "geo-de-climate-biomes-hard",
+  "cover": "covers/geo-en-climate-biomes-hard.webp",
+  "game_key": "jeopardy",
+  "title": "Geografie: Klimazonen und Biome — Schwer",
+  "description": "Ein Jeopardy-Spielbrett zu Klimazonen, Biomen, Wetterkunde, Klimawandel und Wasserkreislauf. Stufe „Schwer“ für die Klassen 8–11.",
+  "language": "de",
+  "subject_code": "geografiya",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Klimazonen",
+    "Biome",
+    "Wetterkunde",
+    "Klimawandel",
+    "Wasserkreislauf"
+  ],
+  "questions": [
+    {
+      "category": "Klimazonen",
+      "points": 100,
+      "prompt": "Wie heißt die Klimazone rund um den Äquator?",
+      "answer": "Die Tropen (tropische Zone)"
+    },
+    {
+      "category": "Klimazonen",
+      "points": 200,
+      "prompt": "In welcher Klimazone liegt Deutschland?",
+      "answer": "In der gemäßigten Zone"
+    },
+    {
+      "category": "Klimazonen",
+      "points": 300,
+      "prompt": "Welche Klimazonen liegen rund um den Nord- und den Südpol?",
+      "answer": "Die Polarzonen"
+    },
+    {
+      "category": "Klimazonen",
+      "points": 400,
+      "prompt": "Zu welcher Klimazone zwischen Tropen und gemäßigter Zone gehört der Mittelmeerraum?",
+      "answer": "Zu den Subtropen"
+    },
+    {
+      "category": "Biome",
+      "points": 100,
+      "prompt": "Welches Biom hat sehr wenig Niederschlag und viel Sand oder Fels?",
+      "answer": "Die Wüste"
+    },
+    {
+      "category": "Biome",
+      "points": 200,
+      "prompt": "Welches feuchte Biom am Äquator hat die größte Artenvielfalt?",
+      "answer": "Der tropische Regenwald"
+    },
+    {
+      "category": "Biome",
+      "points": 300,
+      "prompt": "Welches kalte, baumlose Biom hat dauerhaft gefrorenen Boden?",
+      "answer": "Die Tundra"
+    },
+    {
+      "category": "Biome",
+      "points": 400,
+      "prompt": "Wie heißt der riesige Nadelwaldgürtel in Sibirien und Kanada?",
+      "answer": "Die Taiga"
+    },
+    {
+      "category": "Wetterkunde",
+      "points": 100,
+      "prompt": "Mit welchem Gerät misst man den Luftdruck?",
+      "answer": "Mit dem Barometer"
+    },
+    {
+      "category": "Wetterkunde",
+      "points": 200,
+      "prompt": "Wie heißt die Lufthülle der Erde?",
+      "answer": "Die Atmosphäre"
+    },
+    {
+      "category": "Wetterkunde",
+      "points": 300,
+      "prompt": "Wie nennt man das durchschnittliche Wetter eines Ortes über viele Jahre?",
+      "answer": "Das Klima"
+    },
+    {
+      "category": "Wetterkunde",
+      "points": 400,
+      "prompt": "Mit welchem Gerät misst man die Windgeschwindigkeit?",
+      "answer": "Mit dem Anemometer (Windmesser)"
+    },
+    {
+      "category": "Klimawandel",
+      "points": 100,
+      "prompt": "Welches Gas entsteht beim Verbrennen von Kohle und Öl und ist ein wichtiges Treibhausgas?",
+      "answer": "Kohlenstoffdioxid (CO₂)"
+    },
+    {
+      "category": "Klimawandel",
+      "points": 200,
+      "prompt": "Wie heißt der Effekt, durch den die Atmosphäre Wärme zurückhält?",
+      "answer": "Der Treibhauseffekt"
+    },
+    {
+      "category": "Klimawandel",
+      "points": 300,
+      "prompt": "Wie nennt man den Anstieg der Durchschnittstemperatur der Erde?",
+      "answer": "Die globale Erwärmung"
+    },
+    {
+      "category": "Klimawandel",
+      "points": 400,
+      "prompt": "Welche erneuerbare Energie nutzt die Wärme aus dem Inneren der Erde?",
+      "answer": "Die Erdwärme (Geothermie)"
+    },
+    {
+      "category": "Wasserkreislauf",
+      "points": 100,
+      "prompt": "Wie nennt man Wasser, das als Regen, Schnee oder Hagel fällt?",
+      "answer": "Niederschlag"
+    },
+    {
+      "category": "Wasserkreislauf",
+      "points": 200,
+      "prompt": "Wie heißt der Vorgang, bei dem Wasser an der Oberfläche zu Wasserdampf wird?",
+      "answer": "Die Verdunstung"
+    },
+    {
+      "category": "Wasserkreislauf",
+      "points": 300,
+      "prompt": "Durch welchen Vorgang entstehen aus Wasserdampf Wolken?",
+      "answer": "Durch Kondensation"
+    },
+    {
+      "category": "Wasserkreislauf",
+      "points": 400,
+      "prompt": "Wie nennt man die Abgabe von Wasserdampf über die Blätter der Pflanzen?",
+      "answer": "Transpiration"
+    }
+  ]
+}

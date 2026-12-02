@@ -1,0 +1,392 @@
+[
+    {
+        "question": "Biologiya fani nimani o'rganadi",
+        "answer": "Tirik organizmlarni",
+        "options": [
+            "Jonsiz tabiatni",
+            "Tirik organizmlarni",
+            "Koinotni",
+            "Moddalarni"
+        ]
+    },
+    {
+        "question": "Suyaklar va muskullar qaysi organlar tizimiga kiradi",
+        "answer": "Tayanch-harakat tizimi",
+        "options": [
+            "Nerv tizimi",
+            "Tayanch-harakat tizimi",
+            "Hazm qilish tizimi",
+            "Ayirish tizimi"
+        ]
+    },
+    {
+        "question": "Hujayra qaysi fan tomonidan o'rganiladi",
+        "answer": "Sitologiya",
+        "options": [
+            "Genetika",
+            "Sitologiya",
+            "Ekologiya",
+            "Zoologiya"
+        ]
+    },
+    {
+        "question": "Eukariot hujayrada irsiy axborotning asosiy qismi qayerda saqlanadi",
+        "answer": "Yadro",
+        "options": [
+            "Sitoplazma",
+            "Yadro",
+            "Membrana",
+            "Vakuola"
+        ]
+    },
+    {
+        "question": "Yashil o'simlik hujayrasida bo'lib, hayvon hujayrasida bo'lmaydigan qism",
+        "answer": "Xloroplast",
+        "options": [
+            "Mitoxondriya",
+            "Yadro",
+            "Xloroplast",
+            "Ribosoma"
+        ]
+    },
+    {
+        "question": "Fotosintez qayerda sodir bo'ladi",
+        "answer": "Xloroplastda",
+        "options": [
+            "Yadroda",
+            "Mitoxondriyada",
+            "Xloroplastda",
+            "Vakuolada"
+        ]
+    },
+    {
+        "question": "Fotosintez uchun asosiy energiya manbai nima",
+        "answer": "Quyosh nuri",
+        "options": [
+            "Suv",
+            "Kislorod",
+            "Quyosh nuri",
+            "Tuproq"
+        ]
+    },
+    {
+        "question": "Yashil o'simliklar qanday oziqlanadi",
+        "answer": "Avtotrof",
+        "options": [
+            "Geterotrof",
+            "Avtotrof",
+            "Parazit",
+            "Saprotrof"
+        ]
+    },
+    {
+        "question": "Hayvonlar qanday oziqlanadi",
+        "answer": "Geterotrof",
+        "options": [
+            "Avtotrof",
+            "Geterotrof",
+            "Fotosintez",
+            "Parazit"
+        ]
+    },
+    {
+        "question": "Odam yuragi nechta bo'limdan iborat",
+        "answer": "4",
+        "options": [
+            "2",
+            "3",
+            "4",
+            "5"
+        ]
+    },
+    {
+        "question": "Qonning asosiy vazifasi nima",
+        "answer": "Moddalarni tashish",
+        "options": [
+            "Hazm qilish",
+            "Moddalarni tashish",
+            "Nafas olish",
+            "Ajratish"
+        ]
+    },
+    {
+        "question": "Odamning nafas olish organi qaysi",
+        "answer": "O'pka",
+        "options": [
+            "Yurak",
+            "Jigar",
+            "O'pka",
+            "Buyrak"
+        ]
+    },
+    {
+        "question": "Qaysi qon tomir kislorodga boy qonni olib yuradi",
+        "answer": "Arteriya",
+        "options": [
+            "Vena",
+            "Kapillyar",
+            "Arteriya",
+            "Limfa"
+        ]
+    },
+    {
+        "question": "Ovqat hazm qilish qayerda boshlanadi",
+        "answer": "Og'iz bo'shlig'ida",
+        "options": [
+            "Oshqozonda",
+            "Ichakda",
+            "Og'iz bo'shlig'ida",
+            "Qizilo'ngachda"
+        ]
+    },
+    {
+        "question": "Odam organizmida eng katta bez qaysi",
+        "answer": "Jigar",
+        "options": [
+            "Buyrak",
+            "Yurak",
+            "Jigar",
+            "Oshqozon"
+        ]
+    },
+    {
+        "question": "Nerv tizimining asosiy vazifasi nima",
+        "answer": "Boshqarish va muvofiqlashtirish",
+        "options": [
+            "Hazm qilish",
+            "Nafas olish",
+            "Boshqarish va muvofiqlashtirish",
+            "Ajratish"
+        ]
+    },
+    {
+        "question": "Markaziy nerv tizimiga nimalar kiradi",
+        "answer": "Bosh miya va orqa miya",
+        "options": [
+            "Bosh miya va nervlar",
+            "Orqa miya va nervlar",
+            "Bosh miya va orqa miya",
+            "Faqat bosh miya"
+        ]
+    },
+    {
+        "question": "Qaysi vitamin quyosh nuri ta’sirida hosil bo'ladi",
+        "answer": "D",
+        "options": [
+            "A",
+            "B",
+            "C",
+            "D"
+        ]
+    },
+    {
+        "question": "Odamning irsiy belgilarini qaysi fan o'rganadi",
+        "answer": "Genetika",
+        "options": [
+            "Ekologiya",
+            "Genetika",
+            "Anatomiya",
+            "Fiziologiya"
+        ]
+    },
+    {
+        "question": "Irsiy axborot qayerda joylashgan",
+        "answer": "DNKda",
+        "options": [
+            "RNKda",
+            "Oqsilda",
+            "DNKda",
+            "Sitoplazmada"
+        ]
+    },
+    {
+        "question": "DNK qayerda joylashgan",
+        "answer": "Yadroda",
+        "options": [
+            "Sitoplazmada",
+            "Yadroda",
+            "Xloroplastda",
+            "Vakuolada"
+        ]
+    },
+    {
+        "question": "O'simliklarning nafas olishi qachon sodir bo'ladi",
+        "answer": "Doimo",
+        "options": [
+            "Faqat kunduzi",
+            "Faqat tunda",
+            "Doimo",
+            "Faqat bahorda"
+        ]
+    },
+    {
+        "question": "Hayvonlar hujayrasida qaysi qism bo'lmaydi",
+        "answer": "Xloroplast",
+        "options": [
+            "Yadro",
+            "Mitoxondriya",
+            "Xloroplast",
+            "Sitoplazma"
+        ]
+    },
+    {
+        "question": "Qaysi organizmlar parazit hisoblanadi",
+        "answer": "Boshqa organizm hisobiga yashaydiganlar",
+        "options": [
+            "Mustaqil yashaydiganlar",
+            "Fotosintez qiladiganlar",
+            "Boshqa organizm hisobiga yashaydiganlar",
+            "Suvda yashaydiganlar"
+        ]
+    },
+    {
+        "question": "Ekologiya nimani o'rganadi",
+        "answer": "Tirik organizmlarning muhit bilan munosabatini",
+        "options": [
+            "Hujayrani",
+            "Irsiyatni",
+            "Tirik organizmlarning muhit bilan munosabatini",
+            "Organlarni"
+        ]
+    },
+    {
+        "question": "O'simliklarning yer osti organi qaysi",
+        "answer": "Ildiz",
+        "options": [
+            "Poya",
+            "Barg",
+            "Gul",
+            "Ildiz"
+        ]
+    },
+    {
+        "question": "Qaysi organ suv va mineral moddalarni shimadi",
+        "answer": "Ildiz",
+        "options": [
+            "Barg",
+            "Poya",
+            "Ildiz",
+            "Gul"
+        ]
+    },
+    {
+        "question": "Qonning qizil hujayralari qanday ataladi",
+        "answer": "Eritrotsit",
+        "options": [
+            "Leykotsit",
+            "Trombotsit",
+            "Eritrotsit",
+            "Limfotsit"
+        ]
+    },
+    {
+        "question": "Qonning ivishida qaysi hujayra ishtirok etadi",
+        "answer": "Trombotsit",
+        "options": [
+            "Eritrotsit",
+            "Leykotsit",
+            "Trombotsit",
+            "Plazma"
+        ]
+    },
+    {
+        "question": "Immunitet nima",
+        "answer": "Organizmning himoya qobiliyati",
+        "options": [
+            "Ovqat hazm qilish",
+            "Organizmning himoya qobiliyati",
+            "Nafas olish",
+            "Harakat"
+        ]
+    },
+    {
+        "question": "Odamda nechta juft xromosoma bor",
+        "answer": "23",
+        "options": [
+            "22",
+            "23",
+            "24",
+            "46"
+        ]
+    },
+    {
+        "question": "Organizmning eng kichik tuzilma birligi",
+        "answer": "Hujayra",
+        "options": [
+            "To'qima",
+            "A’zo",
+            "Hujayra",
+            "Tizim"
+        ]
+    },
+    {
+        "question": "O'simliklarning ko'payish organi qaysi",
+        "answer": "Gul",
+        "options": [
+            "Barg",
+            "Ildiz",
+            "Poya",
+            "Gul"
+        ]
+    },
+    {
+        "question": "Changlanish nima",
+        "answer": "Changning urug'chaga tushishi",
+        "options": [
+            "Urug'ning unishi",
+            "Changning urug'chaga tushishi",
+            "Meva hosil bo'lishi",
+            "Fotosintez"
+        ]
+    },
+    {
+        "question": "O'simliklarda suv bug'lanishi nima deb ataladi",
+        "answer": "Transpiratsiya",
+        "options": [
+            "Fotosintez",
+            "Nafas olish",
+            "Transpiratsiya",
+            "O'sish"
+        ]
+    },
+    {
+        "question": "Hayvonlarni o'rganuvchi fan",
+        "answer": "Zoologiya",
+        "options": [
+            "Botanika",
+            "Zoologiya",
+            "Ekologiya",
+            "Genetika"
+        ]
+    },
+    {
+        "question": "O'simliklarni o'rganuvchi fan",
+        "answer": "Botanika",
+        "options": [
+            "Zoologiya",
+            "Genetika",
+            "Botanika",
+            "Anatomiya"
+        ]
+    },
+    {
+        "question": "Zamburug'lar qanday oziqlanadi",
+        "answer": "Geterotrof",
+        "options": [
+            "Avtotrof",
+            "Geterotrof",
+            "Fotosintez",
+            "Parazit emas"
+        ]
+    },
+    {
+        "question": "Qaysi a’zo organizmdan chiqindilarni chiqaradi",
+        "answer": "Buyrak",
+        "options": [
+            "Yurak",
+            "O'pka",
+            "Buyrak",
+            "Jigar"
+        ]
+    }
+]

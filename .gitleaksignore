@@ -1,0 +1,3 @@
+# The fingerprints the private working repository carried waived findings in commits that
+# this published history does not contain. Current-tree waivers live in .gitleaks.toml as
+# path-and-line allowlists instead, so they survive a rewrite of the commit that holds them.

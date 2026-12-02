@@ -1,0 +1,218 @@
+{
+  "source": "es-grammar-preterite-a2",
+  "cover": "covers/en-grammar-past-simple-a2.webp",
+  "game_key": "tug_of_war",
+  "title": "Gramática española: Pretérito indefinido — Medio (A2)",
+  "description": "Elige la forma correcta del pretérito indefinido. Gramática de nivel A2 para alumnos de 5.º a 7.º curso.",
+  "language": "es",
+  "subject_code": "ES_LANG",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "prompt": "Ayer yo ___ al colegio en autobús.",
+      "options": [
+        "fui",
+        "voy",
+        "fue",
+        "iré"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Anoche Lucía ___ un libro de aventuras.",
+      "options": [
+        "leí",
+        "lee",
+        "leió",
+        "leyó"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "El domingo pasado nosotros ___ al fútbol.",
+      "options": [
+        "juego",
+        "jugamos",
+        "jugáis",
+        "jugaron"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "El año pasado mis padres ___ un coche nuevo.",
+      "options": [
+        "compró",
+        "compraron",
+        "compramos",
+        "compran"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Yo ___ los deberes hace una hora.",
+      "options": [
+        "hice",
+        "hací",
+        "hago",
+        "hizo"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Ayer Javier le ___ una carta a su amigo.",
+      "options": [
+        "escribieron",
+        "escribió",
+        "escribí",
+        "escribe"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿___ tú la película ayer?",
+      "options": [
+        "Ves",
+        "Vistes",
+        "Vio",
+        "Viste"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "El verano pasado nosotros ___ a Valencia.",
+      "options": [
+        "fuimos",
+        "fue",
+        "iremos",
+        "fueron"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Anoche yo ___ pizza para cenar.",
+      "options": [
+        "comé",
+        "como",
+        "comí",
+        "comió"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ayer ellos ___ música toda la tarde.",
+      "options": [
+        "escuchó",
+        "escuchamos",
+        "escucharon",
+        "escuchan"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ayer mi hermano ___ las llaves de casa.",
+      "options": [
+        "pierde",
+        "perdió",
+        "perderá",
+        "perdí"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Te ___ el concierto de ayer?",
+      "options": [
+        "gustaste",
+        "gusta",
+        "gustaron",
+        "gustó"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Mis abuelos se ___ en 1980.",
+      "options": [
+        "casamos",
+        "casaste",
+        "casaron",
+        "casó"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ayer Carmen ___ tarde a clase.",
+      "options": [
+        "llegó",
+        "llegaron",
+        "llegué",
+        "llego"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Anoche yo ___ un ruido extraño.",
+      "options": [
+        "oyí",
+        "oigo",
+        "oí",
+        "oyó"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ayer nosotros ___ a las ocho.",
+      "options": [
+        "ceno",
+        "cenó",
+        "cenamos",
+        "cenaron"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ayer los niños ___ en el parque.",
+      "options": [
+        "corren",
+        "corrió",
+        "corrimos",
+        "corrieron"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "En el examen de ayer yo no ___ la respuesta.",
+      "options": [
+        "sabí",
+        "supo",
+        "sé",
+        "supe"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿A qué hora ___ vosotros ayer?",
+      "options": [
+        "llegaron",
+        "llegasteis",
+        "llegamos",
+        "llegastes"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "El sábado pasado yo ___ una tarta para mi madre.",
+      "options": [
+        "preparé",
+        "preparaste",
+        "preparó",
+        "preparo"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

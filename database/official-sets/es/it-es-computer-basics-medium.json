@@ -1,0 +1,217 @@
+{
+  "source": "it-es-computer-basics-medium",
+  "cover": "covers/it-en-computer-basics-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Informática: Hardware e internet — Medio",
+  "description": "Preguntas de nivel medio sobre las partes del ordenador, los archivos, los atajos de teclado e internet para alumnos de 5.º a 7.º curso.",
+  "language": "es",
+  "subject_code": "informatika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "¿Qué dispositivo usamos para escribir letras en el ordenador?",
+      "options": [
+        "El altavoz",
+        "El teclado",
+        "La impresora",
+        "El monitor"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué componente se suele llamar el «cerebro» del ordenador?",
+      "options": [
+        "El monitor",
+        "El ratón",
+        "El procesador (CPU)",
+        "La webcam"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué dispositivo muestra imágenes y texto en una pantalla?",
+      "options": [
+        "El teclado",
+        "El escáner",
+        "El monitor",
+        "El micrófono"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué significan las siglas «www»?",
+      "options": [
+        "Web Wide World",
+        "World Wide Web",
+        "Wide World Web",
+        "World Web Wide"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuál de estos es un dispositivo de entrada?",
+      "options": [
+        "El ratón",
+        "El altavoz",
+        "La impresora",
+        "El proyector"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuál de estos es un dispositivo de salida?",
+      "options": [
+        "El teclado",
+        "El ratón",
+        "El escáner",
+        "La impresora"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuál de estas unidades es la mayor?",
+      "options": [
+        "El gigabyte",
+        "El megabyte",
+        "El kilobyte",
+        "El byte"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cómo se llama el programa que sirve para abrir páginas web?",
+      "options": [
+        "Navegador",
+        "Compilador",
+        "Hoja de cálculo",
+        "Antivirus"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué memoria pierde sus datos al apagar el ordenador?",
+      "options": [
+        "El disco duro",
+        "El pendrive",
+        "El SSD",
+        "La RAM"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuál de estas contraseñas es la más segura?",
+      "options": [
+        "123456",
+        "tu nombre",
+        "Tg7#qL9!wz",
+        "contraseña"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Para qué sirve la wifi?",
+      "options": [
+        "Para imprimir fotos",
+        "Para cargar el móvil",
+        "Para conectarse a una red sin cables",
+        "Para enfriar el ordenador"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué tecla borra el carácter que está a la izquierda del cursor?",
+      "options": [
+        "Retroceso",
+        "Intro",
+        "Mayúsculas",
+        "Tabulador"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué es un archivo adjunto en un correo electrónico?",
+      "options": [
+        "Un mensaje de spam",
+        "El asunto del correo",
+        "La dirección del remitente",
+        "Un archivo que se envía junto con el correo"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué atajo de teclado suele copiar el texto seleccionado?",
+      "options": [
+        "Ctrl + Z",
+        "Ctrl + C",
+        "Ctrl + P",
+        "Ctrl + V"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué es el malware?",
+      "options": [
+        "Un tipo de cable",
+        "Un ordenador muy rápido",
+        "Software dañino",
+        "Un buscador"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuántos bits tiene un byte?",
+      "options": [
+        "8",
+        "2",
+        "4",
+        "16"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué extensión de archivo suele corresponder a una imagen?",
+      "options": [
+        ".mp3",
+        ".jpg",
+        ".exe",
+        ".txt"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué significa guardar archivos «en la nube»?",
+      "options": [
+        "Borrarlos para siempre",
+        "Imprimirlos en papel",
+        "Guardarlos solo en la RAM",
+        "Guardarlos en servidores de internet"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuál de estos es un buscador de internet?",
+      "options": [
+        "Microsoft Word",
+        "Google",
+        "Excel",
+        "PowerPoint"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué dispositivo convierte un documento en papel en un archivo digital?",
+      "options": [
+        "La impresora",
+        "El altavoz",
+        "El monitor",
+        "El escáner"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

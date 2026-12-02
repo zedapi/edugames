@@ -1,0 +1,219 @@
+{
+  "source": "de-grammar-konjunktiv-2-b1",
+  "cover": "covers/en-grammar-conditionals-b1.webp",
+  "game_key": "tug_of_war",
+  "title": "Deutsche Grammatik: Konjunktiv II — Schwer (B1)",
+  "description": "Wähle die richtige Form des Konjunktivs II (würde, hätte, wäre, könnte) für Wünsche, Bitten, Ratschläge und irreale Bedingungen. Schweres Niveau B1 für die Klassen 8–11.",
+  "language": "de",
+  "subject_code": "DE_LANG",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B1",
+  "questions": [
+    {
+      "prompt": "Wenn ich mehr Zeit ___, würde ich mehr lesen.",
+      "options": [
+        "haben",
+        "hatte",
+        "hätte",
+        "habe"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wenn ich du ___, würde ich mich entschuldigen.",
+      "options": [
+        "wäre",
+        "war",
+        "sei",
+        "bin"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Im Café: „Ich ___ gern ein Eis.“",
+      "options": [
+        "würde",
+        "hatte",
+        "hättest",
+        "hätte"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "___ Sie mir bitte helfen?",
+      "options": [
+        "Könnte",
+        "Könnten",
+        "Konntest",
+        "Könntest"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wenn ich reich wäre, ___ ich um die Welt reisen.",
+      "options": [
+        "würde",
+        "wäre",
+        "werde",
+        "wurde"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wenn es nicht so kalt ___, könnten wir schwimmen gehen.",
+      "options": [
+        "sei",
+        "würde",
+        "wäre",
+        "war"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ich wünschte, ich ___ fliegen.",
+      "options": [
+        "kann",
+        "kannst",
+        "könnten",
+        "könnte"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "An deiner Stelle ___ ich mehr schlafen.",
+      "options": [
+        "wurde",
+        "werde",
+        "wäre",
+        "würde"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Was ___ du machen, wenn du eine Million Euro hättest?",
+      "options": [
+        "würde",
+        "wurdest",
+        "würdest",
+        "wirst"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wenn wir ein Auto ___, würden wir aufs Land fahren.",
+      "options": [
+        "haben",
+        "hättet",
+        "hatten",
+        "hätten"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Er ___ gern Arzt.",
+      "options": [
+        "hätte",
+        "wäre",
+        "würde",
+        "wärst"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wenn sie Zeit hätte, ___ sie uns besuchen.",
+      "options": [
+        "würde",
+        "wäre",
+        "wird",
+        "hätte"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welcher Satz drückt einen Wunsch aus?",
+      "options": [
+        "Ich habe Ferien.",
+        "Ich werde Ferien haben.",
+        "Ich hatte Ferien.",
+        "Wenn ich doch nur Ferien hätte!"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welcher Satz ist eine höfliche Bitte?",
+      "options": [
+        "Sie haben das Fenster geöffnet.",
+        "Würden Sie bitte das Fenster öffnen?",
+        "Sie öffnen das Fenster.",
+        "Öffnen Sie das Fenster!"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "„Ich würde kommen, wenn ich Zeit hätte.“ Das bedeutet: Ich habe ___.",
+      "options": [
+        "keine Zeit",
+        "morgen Zeit",
+        "viel Zeit",
+        "immer Zeit"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Ein Rat: „Du ___ mehr Wasser trinken.“",
+      "options": [
+        "sollten",
+        "solltest",
+        "solltet",
+        "sollte"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wenn ich Flügel ___, würde ich zu dir fliegen.",
+      "options": [
+        "habe",
+        "hatte",
+        "hätte",
+        "hättest"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Es ___ schön, wenn du mitkommen würdest.",
+      "options": [
+        "wäre",
+        "wärst",
+        "würde",
+        "hätte"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welcher Satz ist richtig?",
+      "options": [
+        "Wenn ich hätte Zeit, würde ich mitkommen.",
+        "Wenn ich Zeit hätte, ich würde mitkommen.",
+        "Wenn ich Zeit hätte, würde ich mitkommen.",
+        "Wenn ich Zeit hätte, würde ich mitgekommen."
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ich ___ jetzt lieber am Strand.",
+      "options": [
+        "hätte",
+        "wäre",
+        "wärst",
+        "würde"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

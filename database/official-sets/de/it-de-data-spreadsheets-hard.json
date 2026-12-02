@@ -1,0 +1,98 @@
+{
+  "source": "it-de-data-spreadsheets-hard",
+  "cover": "covers/it-en-data-spreadsheets-hard.webp",
+  "game_key": "match_pairs",
+  "title": "Informatik: Daten und Tabellenkalkulation — Schwer",
+  "description": "Ordne Begriffe aus Tabellenkalkulation und Datenverarbeitung ihrer Bedeutung zu. Stufe „Schwer“ für die Klassen 8–11.",
+  "language": "de",
+  "subject_code": "informatika",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "left": "die Zelle",
+      "right": "ein Feld, in dem sich Zeile und Spalte kreuzen"
+    },
+    {
+      "left": "die Zeile",
+      "right": "eine waagerechte Reihe von Zellen"
+    },
+    {
+      "left": "die Spalte",
+      "right": "eine senkrechte Reihe von Zellen"
+    },
+    {
+      "left": "die Formel",
+      "right": "eine Berechnung, die mit = beginnt"
+    },
+    {
+      "left": "SUMME",
+      "right": "addiert die Zahlen eines Bereichs"
+    },
+    {
+      "left": "MITTELWERT",
+      "right": "berechnet den Durchschnitt von Zahlen"
+    },
+    {
+      "left": "MAX",
+      "right": "liefert den größten Wert"
+    },
+    {
+      "left": "MIN",
+      "right": "liefert den kleinsten Wert"
+    },
+    {
+      "left": "ANZAHL",
+      "right": "zählt die Zellen, die Zahlen enthalten"
+    },
+    {
+      "left": "WENN",
+      "right": "liefert je nach Bedingung einen von zwei Werten"
+    },
+    {
+      "left": "sortieren",
+      "right": "Daten in eine bestimmte Reihenfolge bringen"
+    },
+    {
+      "left": "filtern",
+      "right": "nur Zeilen anzeigen, die eine Bedingung erfüllen"
+    },
+    {
+      "left": "die Tabellenkalkulation",
+      "right": "ein Programm zum Rechnen mit Tabellen"
+    },
+    {
+      "left": "der Bereich",
+      "right": "mehrere zusammenhängende Zellen wie A1:A10"
+    },
+    {
+      "left": "der Zellbezug",
+      "right": "die Adresse einer einzelnen Zelle wie B3"
+    },
+    {
+      "left": "die Datenbank",
+      "right": "geordnet in Tabellen gespeicherte Daten"
+    },
+    {
+      "left": "das Kreisdiagramm",
+      "right": "zeigt die Anteile an einem Ganzen"
+    },
+    {
+      "left": "das Säulendiagramm",
+      "right": "vergleicht Werte mit senkrechten Säulen"
+    },
+    {
+      "left": "das Liniendiagramm",
+      "right": "zeigt, wie sich Werte im Lauf der Zeit ändern"
+    },
+    {
+      "left": "der absolute Bezug",
+      "right": "ein Bezug mit $, der beim Kopieren gleich bleibt"
+    }
+  ]
+}

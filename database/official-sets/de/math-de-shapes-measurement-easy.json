@@ -1,0 +1,218 @@
+{
+  "source": "math-de-shapes-measurement-easy",
+  "cover": "covers/math-en-shapes-measurement-easy.webp",
+  "game_key": "tug_of_war",
+  "title": "Mathe: Formen und Messen — Leicht",
+  "description": "Leichte Fragen zu Formen, Körpern, Längen, Gewichten und Hohlmaßen für die Klassen 1–4.",
+  "language": "de",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Wie viele Seiten hat ein Dreieck?",
+      "options": [
+        "6",
+        "5",
+        "3",
+        "4"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie viele Ecken hat ein Quadrat?",
+      "options": [
+        "6",
+        "5",
+        "3",
+        "4"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Form hat keine Ecken?",
+      "options": [
+        "das Quadrat",
+        "das Rechteck",
+        "das Dreieck",
+        "der Kreis"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie viele Zentimeter hat 1 Meter?",
+      "options": [
+        "100",
+        "50",
+        "10",
+        "1000"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie viele Gramm hat 1 Kilogramm?",
+      "options": [
+        "500",
+        "1000",
+        "100",
+        "10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Womit misst man eine Länge?",
+      "options": [
+        "mit dem Thermometer",
+        "mit dem Lineal",
+        "mit der Uhr",
+        "mit der Waage"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Womit misst man, wie schwer etwas ist?",
+      "options": [
+        "mit der Uhr",
+        "mit dem Lineal",
+        "mit der Waage",
+        "mit dem Becher"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie viele Seiten hat ein Rechteck?",
+      "options": [
+        "3",
+        "6",
+        "4",
+        "5"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ein Quadrat hat 5 cm lange Seiten. Wie groß ist sein Umfang?",
+      "options": [
+        "10 cm",
+        "25 cm",
+        "15 cm",
+        "20 cm"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie viele Milliliter hat 1 Liter?",
+      "options": [
+        "1000",
+        "100",
+        "500",
+        "10"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Was ist länger: 1 Meter oder 1 Zentimeter?",
+      "options": [
+        "Das kann man nicht sagen.",
+        "1 Zentimeter",
+        "1 Meter",
+        "Beide sind gleich lang."
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welche Form hat ein Ball?",
+      "options": [
+        "die Kugel",
+        "der Kegel",
+        "der Zylinder",
+        "der Würfel"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welcher Körper hat sechs quadratische Flächen?",
+      "options": [
+        "der Kegel",
+        "der Würfel",
+        "die Kugel",
+        "die Pyramide"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie viele Seiten hat ein Sechseck?",
+      "options": [
+        "5",
+        "8",
+        "7",
+        "6"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Ein Rechteck ist 4 cm lang und 3 cm breit. Wie groß ist sein Flächeninhalt?",
+      "options": [
+        "12 cm²",
+        "7 cm²",
+        "14 cm²",
+        "16 cm²"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "In welcher Einheit misst man die Entfernung zwischen zwei Städten?",
+      "options": [
+        "in Gramm",
+        "in Kilometern",
+        "in Litern",
+        "in Zentimetern"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Die Hälfte von 10 Metern sind ___.",
+      "options": [
+        "5 Meter",
+        "2 Meter",
+        "10 Meter",
+        "20 Meter"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie viele Ecken hat ein Fünfeck?",
+      "options": [
+        "8",
+        "4",
+        "6",
+        "5"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Form hat eine leere Eiswaffel ohne Eis?",
+      "options": [
+        "die Kugel",
+        "der Kegel",
+        "der Würfel",
+        "der Zylinder"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welche Form hat immer vier gleich lange Seiten?",
+      "options": [
+        "das Oval",
+        "der Kreis",
+        "das Quadrat",
+        "das Dreieck"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

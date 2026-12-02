@@ -1,0 +1,98 @@
+{
+  "source": "de-vocab-daily-routines-a2",
+  "cover": "covers/en-vocab-daily-routines-a2.webp",
+  "game_key": "match_pairs",
+  "title": "Deutscher Wortschatz: Tagesablauf — Mittel (A2)",
+  "description": "Ordne Ausdrücke aus dem Tagesablauf ihrer Bedeutung zu. Deutscher Wortschatz mittlerer Stufe (A2) für die Klassen 5–7.",
+  "language": "de",
+  "subject_code": "DE_LANG",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "left": "aufwachen",
+      "right": "aufhören zu schlafen"
+    },
+    {
+      "left": "aufstehen",
+      "right": "das Bett verlassen"
+    },
+    {
+      "left": "sich anziehen",
+      "right": "das Gegenteil von „sich ausziehen“"
+    },
+    {
+      "left": "sich die Zähne putzen",
+      "right": "mit Zahnbürste und Zahnpasta den Mund pflegen"
+    },
+    {
+      "left": "frühstücken",
+      "right": "am Morgen die erste Mahlzeit essen"
+    },
+    {
+      "left": "duschen",
+      "right": "sich unter fließendem Wasser waschen"
+    },
+    {
+      "left": "den Bus nehmen",
+      "right": "mit einem öffentlichen Verkehrsmittel fahren"
+    },
+    {
+      "left": "Hausaufgaben machen",
+      "right": "Aufgaben für die Schule zu Hause erledigen"
+    },
+    {
+      "left": "zu Mittag essen",
+      "right": "die Mahlzeit am Mittag essen"
+    },
+    {
+      "left": "sich kämmen",
+      "right": "die Haare ordentlich machen"
+    },
+    {
+      "left": "den Wecker stellen",
+      "right": "die Uhr so einstellen, dass sie morgens klingelt"
+    },
+    {
+      "left": "das Bett machen",
+      "right": "Decke und Kissen ordentlich hinlegen"
+    },
+    {
+      "left": "abwaschen",
+      "right": "Teller und Tassen spülen"
+    },
+    {
+      "left": "mit dem Hund Gassi gehen",
+      "right": "das Haustier an der Leine ausführen"
+    },
+    {
+      "left": "das Zimmer aufräumen",
+      "right": "alle Sachen an ihren Platz legen"
+    },
+    {
+      "left": "zu Abend essen",
+      "right": "die Mahlzeit am Abend essen"
+    },
+    {
+      "left": "die Schultasche packen",
+      "right": "Hefte und Bücher in die Tasche legen"
+    },
+    {
+      "left": "die Katze füttern",
+      "right": "der Katze ihr Futter geben"
+    },
+    {
+      "left": "das Licht ausmachen",
+      "right": "das Zimmer dunkel machen"
+    },
+    {
+      "left": "ins Bett gehen",
+      "right": "sich abends zum Schlafen hinlegen"
+    }
+  ]
+}

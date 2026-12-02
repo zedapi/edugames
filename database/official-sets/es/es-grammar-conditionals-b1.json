@@ -1,0 +1,219 @@
+{
+  "source": "es-grammar-conditionals-b1",
+  "cover": "covers/en-grammar-conditionals-b1.webp",
+  "game_key": "tug_of_war",
+  "title": "Gramática española: Oraciones condicionales — Difícil (B1)",
+  "description": "Elige la forma correcta en oraciones con «si» reales e hipotéticas. Gramática de nivel B1 para alumnos de 8.º a 11.º curso.",
+  "language": "es",
+  "subject_code": "ES_LANG",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B1",
+  "questions": [
+    {
+      "prompt": "Si mañana llueve, nos ___ en casa.",
+      "options": [
+        "quedaríamos",
+        "quedaremos",
+        "quedaron",
+        "quedáramos"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Si yo ___ tú, pediría perdón.",
+      "options": [
+        "seré",
+        "fuera",
+        "soy",
+        "sería"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Si calientas el hielo, ___.",
+      "options": [
+        "se derritiera",
+        "se derretiría",
+        "se derrite",
+        "se derritió"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Si tuviera más tiempo, ___ otro idioma.",
+      "options": [
+        "aprendería",
+        "aprenderé",
+        "aprendo",
+        "aprendí"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Si no te das prisa, ___ el autobús.",
+      "options": [
+        "perdieras",
+        "perderías",
+        "perdiste",
+        "perderás"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué harías si ___ mucho dinero?",
+      "options": [
+        "tendrías",
+        "tuvieras",
+        "tendrás",
+        "tuviste"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Si mezclas rojo y amarillo, ___ naranja.",
+      "options": [
+        "obtuviste",
+        "obtienes",
+        "obtuvieras",
+        "obtendrías"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Si él ___ más, estará preparado para el partido.",
+      "options": [
+        "entrenara",
+        "entrenaría",
+        "entrena",
+        "entrenará"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Yo no haría eso si ___ en tu lugar.",
+      "options": [
+        "estuviera",
+        "estaré",
+        "estaría",
+        "estoy"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Si ves a Ana, ___ que me llame.",
+      "options": [
+        "le dijeras",
+        "le dijiste",
+        "le decías",
+        "dile"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Si las plantas no reciben agua, ___.",
+      "options": [
+        "se secaban",
+        "se secan",
+        "se secaran",
+        "se secaron"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Ella viajaría más si no ___ miedo a volar.",
+      "options": [
+        "tendrá",
+        "tendría",
+        "tuviera",
+        "tiene"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Si ___ tiempo esta tarde, iremos al parque.",
+      "options": [
+        "tenemos",
+        "tendremos",
+        "tuviéramos",
+        "tendríamos"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué frase está bien escrita?",
+      "options": [
+        "Si nieva, haremos un muñeco de nieve.",
+        "Si nevará, haremos un muñeco de nieve.",
+        "Si nieva, haríamos un muñeco de nieve.",
+        "Si nevaría, haremos un muñeco de nieve."
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué frase expresa una situación imaginaria?",
+      "options": [
+        "Si tengo hambre, como fruta.",
+        "Si estudias, aprobarás.",
+        "Si mañana hace sol, iré a la playa.",
+        "Si pudiera volar, iría al colegio volando."
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Si yo ___ la respuesta, te la diría.",
+      "options": [
+        "sé",
+        "sabré",
+        "supiera",
+        "sabría"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Si os portáis bien, ___ al zoo el domingo.",
+      "options": [
+        "iríamos",
+        "fuimos",
+        "fuéramos",
+        "iremos"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Si hiciera buen tiempo, ___ en el jardín.",
+      "options": [
+        "comemos",
+        "comiéramos",
+        "comeremos",
+        "comeríamos"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Si estás cansado, ___ un poco.",
+      "options": [
+        "descansaras",
+        "descansaste",
+        "descansa",
+        "descansabas"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Elige la frase correcta.",
+      "options": [
+        "Si tuviera un perro, lo sacaría a pasear.",
+        "Si tengo un perro, lo sacaría a pasear.",
+        "Si tuviera un perro, lo sacaré a pasear.",
+        "Si tendría un perro, lo sacaría a pasear."
+      ],
+      "correct_option": 0
+    }
+  ]
+}

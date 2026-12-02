@@ -1,0 +1,147 @@
+{
+  "source": "geo-es-continents-oceans-easy",
+  "cover": "covers/geo-en-continents-oceans-easy.webp",
+  "game_key": "jeopardy",
+  "title": "Geografía: Continentes y océanos — Fácil",
+  "description": "Tablero de Jeopardy de nivel fácil sobre continentes, océanos, animales, lugares famosos y el tiempo para alumnos de 1.º a 4.º curso.",
+  "language": "es",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Continentes",
+    "Océanos",
+    "Animales del mundo",
+    "Lugares famosos",
+    "El tiempo"
+  ],
+  "questions": [
+    {
+      "category": "Continentes",
+      "points": 100,
+      "prompt": "¿En qué continente está España?",
+      "answer": "En Europa"
+    },
+    {
+      "category": "Continentes",
+      "points": 200,
+      "prompt": "¿En qué continente está Uzbekistán?",
+      "answer": "En Asia"
+    },
+    {
+      "category": "Continentes",
+      "points": 300,
+      "prompt": "¿Cuál es el continente más frío?",
+      "answer": "La Antártida"
+    },
+    {
+      "category": "Continentes",
+      "points": 400,
+      "prompt": "¿En qué continente están las pirámides de Egipto?",
+      "answer": "En África"
+    },
+    {
+      "category": "Océanos",
+      "points": 100,
+      "prompt": "¿Cuál es el océano más grande?",
+      "answer": "El océano Pacífico"
+    },
+    {
+      "category": "Océanos",
+      "points": 200,
+      "prompt": "¿Qué océano separa Europa de América?",
+      "answer": "El océano Atlántico"
+    },
+    {
+      "category": "Océanos",
+      "points": 300,
+      "prompt": "¿Qué océano rodea el Polo Norte?",
+      "answer": "El océano Ártico"
+    },
+    {
+      "category": "Océanos",
+      "points": 400,
+      "prompt": "¿Qué océano baña las costas del sur de la India?",
+      "answer": "El océano Índico"
+    },
+    {
+      "category": "Animales del mundo",
+      "points": 100,
+      "prompt": "¿Qué animal salta mucho, tiene una bolsa y vive en Australia?",
+      "answer": "El canguro"
+    },
+    {
+      "category": "Animales del mundo",
+      "points": 200,
+      "prompt": "¿Qué oso blanco y negro come bambú en China?",
+      "answer": "El panda gigante"
+    },
+    {
+      "category": "Animales del mundo",
+      "points": 300,
+      "prompt": "¿Qué ave vive en la Antártida y no puede volar?",
+      "answer": "El pingüino"
+    },
+    {
+      "category": "Animales del mundo",
+      "points": 400,
+      "prompt": "¿Qué gran felino con rayas vive en la India?",
+      "answer": "El tigre"
+    },
+    {
+      "category": "Lugares famosos",
+      "points": 100,
+      "prompt": "¿En qué ciudad está la torre Eiffel?",
+      "answer": "En París"
+    },
+    {
+      "category": "Lugares famosos",
+      "points": 200,
+      "prompt": "¿En qué ciudad española está la Sagrada Familia?",
+      "answer": "En Barcelona"
+    },
+    {
+      "category": "Lugares famosos",
+      "points": 300,
+      "prompt": "¿Qué muralla muy larga se construyó en China?",
+      "answer": "La Gran Muralla China"
+    },
+    {
+      "category": "Lugares famosos",
+      "points": 400,
+      "prompt": "¿En qué ciudad de Uzbekistán está la plaza del Registán?",
+      "answer": "En Samarcanda"
+    },
+    {
+      "category": "El tiempo",
+      "points": 100,
+      "prompt": "¿Qué cae de las nubes cuando hace mucho frío?",
+      "answer": "La nieve"
+    },
+    {
+      "category": "El tiempo",
+      "points": 200,
+      "prompt": "¿Qué arco de colores podemos ver después de la lluvia?",
+      "answer": "El arcoíris"
+    },
+    {
+      "category": "El tiempo",
+      "points": 300,
+      "prompt": "¿Cómo se llama un lugar muy seco donde casi nunca llueve?",
+      "answer": "Un desierto"
+    },
+    {
+      "category": "El tiempo",
+      "points": 400,
+      "prompt": "¿Qué instrumento mide la temperatura?",
+      "answer": "El termómetro"
+    }
+  ]
+}

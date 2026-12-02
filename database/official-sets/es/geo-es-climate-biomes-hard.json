@@ -1,0 +1,147 @@
+{
+  "source": "geo-es-climate-biomes-hard",
+  "cover": "covers/geo-en-climate-biomes-hard.webp",
+  "game_key": "jeopardy",
+  "title": "Geografía: Zonas climáticas y biomas — Difícil",
+  "description": "Tablero de Jeopardy de nivel difícil sobre zonas climáticas, biomas, meteorología, cambio climático y ciclo del agua para alumnos de 8.º a 11.º curso.",
+  "language": "es",
+  "subject_code": "geografiya",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Zonas climáticas",
+    "Biomas",
+    "Meteorología",
+    "Cambio climático",
+    "Ciclo del agua"
+  ],
+  "questions": [
+    {
+      "category": "Zonas climáticas",
+      "points": 100,
+      "prompt": "¿Qué línea imaginaria divide la Tierra en hemisferio norte y hemisferio sur?",
+      "answer": "El ecuador"
+    },
+    {
+      "category": "Zonas climáticas",
+      "points": 200,
+      "prompt": "¿Qué zona climática, la más cálida, se extiende a ambos lados del ecuador?",
+      "answer": "La zona tropical (cálida)"
+    },
+    {
+      "category": "Zonas climáticas",
+      "points": 300,
+      "prompt": "¿Qué zona, situada entre la tropical y la polar, tiene cuatro estaciones marcadas?",
+      "answer": "La zona templada"
+    },
+    {
+      "category": "Zonas climáticas",
+      "points": 400,
+      "prompt": "¿Qué clima, con veranos secos y calurosos e inviernos suaves, tiene la costa de Valencia?",
+      "answer": "El clima mediterráneo"
+    },
+    {
+      "category": "Biomas",
+      "points": 100,
+      "prompt": "¿Qué bioma tiene muy pocas lluvias y mucha arena o roca?",
+      "answer": "El desierto"
+    },
+    {
+      "category": "Biomas",
+      "points": 200,
+      "prompt": "¿Qué bioma húmedo, situado junto al ecuador, tiene la mayor variedad de especies?",
+      "answer": "La selva tropical"
+    },
+    {
+      "category": "Biomas",
+      "points": 300,
+      "prompt": "¿Qué bioma frío y sin árboles tiene el suelo siempre helado (permafrost)?",
+      "answer": "La tundra"
+    },
+    {
+      "category": "Biomas",
+      "points": 400,
+      "prompt": "¿Cómo se llama la llanura de hierba con árboles dispersos típica de África?",
+      "answer": "La sabana"
+    },
+    {
+      "category": "Meteorología",
+      "points": 100,
+      "prompt": "¿Qué instrumento mide la presión atmosférica?",
+      "answer": "El barómetro"
+    },
+    {
+      "category": "Meteorología",
+      "points": 200,
+      "prompt": "¿Cómo se llama la capa de aire que rodea la Tierra?",
+      "answer": "La atmósfera"
+    },
+    {
+      "category": "Meteorología",
+      "points": 300,
+      "prompt": "¿Cómo se llama el tiempo atmosférico medio de un lugar a lo largo de muchos años?",
+      "answer": "El clima"
+    },
+    {
+      "category": "Meteorología",
+      "points": 400,
+      "prompt": "¿Qué instrumento mide la velocidad del viento?",
+      "answer": "El anemómetro"
+    },
+    {
+      "category": "Cambio climático",
+      "points": 100,
+      "prompt": "¿Qué gas, que se libera al quemar combustibles, es el principal gas de efecto invernadero emitido por el ser humano?",
+      "answer": "El dióxido de carbono (CO₂)"
+    },
+    {
+      "category": "Cambio climático",
+      "points": 200,
+      "prompt": "¿Qué fenómeno natural mantiene la Tierra templada al retener parte del calor del Sol?",
+      "answer": "El efecto invernadero"
+    },
+    {
+      "category": "Cambio climático",
+      "points": 300,
+      "prompt": "¿Cómo se llama el aumento de la temperatura media de la Tierra?",
+      "answer": "El calentamiento global"
+    },
+    {
+      "category": "Cambio climático",
+      "points": 400,
+      "prompt": "¿Qué energía renovable, que no quema combustibles, aprovecha el calor del interior de la Tierra?",
+      "answer": "La energía geotérmica"
+    },
+    {
+      "category": "Ciclo del agua",
+      "points": 100,
+      "prompt": "¿Cómo se llama el agua que cae de las nubes en forma de lluvia, nieve o granizo?",
+      "answer": "La precipitación"
+    },
+    {
+      "category": "Ciclo del agua",
+      "points": 200,
+      "prompt": "¿Qué proceso convierte el agua de los mares y los ríos en vapor?",
+      "answer": "La evaporación"
+    },
+    {
+      "category": "Ciclo del agua",
+      "points": 300,
+      "prompt": "¿Qué proceso forma las nubes a partir del vapor de agua?",
+      "answer": "La condensación"
+    },
+    {
+      "category": "Ciclo del agua",
+      "points": 400,
+      "prompt": "¿Cómo se llama la salida de vapor de agua a través de las hojas de las plantas?",
+      "answer": "La transpiración"
+    }
+  ]
+}

@@ -1,0 +1,218 @@
+{
+  "source": "math-es-add-subtract-easy",
+  "cover": "covers/math-en-add-subtract-easy.webp",
+  "game_key": "tug_of_war",
+  "title": "Matemáticas: Suma y resta — Fácil",
+  "description": "Sumas, restas y problemas cortos fáciles en español para alumnos de 1.º a 4.º curso.",
+  "language": "es",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "¿Cuánto es 7 + 6?",
+      "options": [
+        "14",
+        "11",
+        "12",
+        "13"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuánto es 16 − 9?",
+      "options": [
+        "8",
+        "7",
+        "9",
+        "6"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuánto es 30 + 40?",
+      "options": [
+        "70",
+        "50",
+        "80",
+        "60"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuánto es 100 − 1?",
+      "options": [
+        "99",
+        "101",
+        "98",
+        "90"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Lucía tiene 5 caramelos y le dan 4 más. ¿Cuántos tiene ahora?",
+      "options": [
+        "8",
+        "1",
+        "9",
+        "10"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuánto es 8 + 8?",
+      "options": [
+        "18",
+        "16",
+        "17",
+        "15"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuánto es 60 − 35?",
+      "options": [
+        "30",
+        "25",
+        "15",
+        "35"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuál es la suma de 7 y 3?",
+      "options": [
+        "10",
+        "21",
+        "4",
+        "11"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "En un árbol hay 14 pájaros y se van volando 6. ¿Cuántos quedan?",
+      "options": [
+        "7",
+        "20",
+        "9",
+        "8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuánto es 15 + 7?",
+      "options": [
+        "23",
+        "21",
+        "12",
+        "22"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuál es la diferencia entre 12 y 5?",
+      "options": [
+        "7",
+        "6",
+        "17",
+        "8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuánto es 46 + 4?",
+      "options": [
+        "51",
+        "49",
+        "50",
+        "40"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué número sigue: 3, 6, 9, 12…?",
+      "options": [
+        "13",
+        "14",
+        "16",
+        "15"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuánto es 80 − 30?",
+      "options": [
+        "50",
+        "110",
+        "60",
+        "40"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Pablo tiene 11 cromos y regala 5 a su amigo. ¿Cuántos le quedan?",
+      "options": [
+        "16",
+        "5",
+        "6",
+        "7"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuánto es 9 + 0?",
+      "options": [
+        "90",
+        "0",
+        "10",
+        "9"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuánto es 34 + 25?",
+      "options": [
+        "49",
+        "59",
+        "69",
+        "58"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuánto es 72 − 36?",
+      "options": [
+        "34",
+        "26",
+        "36",
+        "46"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuánto es 20 + 20 + 20?",
+      "options": [
+        "80",
+        "60",
+        "600",
+        "40"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué signo usamos para restar?",
+      "options": [
+        "El signo más (+)",
+        "El signo por (×)",
+        "El signo menos (−)",
+        "El signo igual (=)"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

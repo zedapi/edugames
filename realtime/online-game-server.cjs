@@ -1,0 +1,5459 @@
+﻿"use strict";
+
+const path = require("path");
+const fs = require("fs");
+const os = require("os");
+const crypto = require("crypto");
+const http = require("http");
+const dotenv = require("dotenv");
+const mysql = require("mysql2/promise");
+const Redis = require("ioredis");
+const { Server } = require("socket.io");
+const { createAdapter } = require("@socket.io/redis-adapter");
+const { cachedBadWords, containsBadWord: containsBadWordIn } = require("./lib/bad-words.cjs");
+const {
+  parseSignedSocketToken,
+  sameSocketIdentity,
+  sessionIsActive,
+  sessionSupportAdmin,
+  authorizeSupportTicket,
+} = require("./lib/socket-token.cjs");
+const { clientIpFromHandshake } = require("./lib/client-ip.cjs");
+const {
+  maskSpectatorEntry,
+  maskSpectatorQuestions,
+  maskLiveSpectatorEntry,
+  maskLiveSpectatorQuestions,
+} = require("./lib/spectator-mask.cjs");
+const { ropeWinner, resolveWinner } = require("./lib/winner.cjs");
+const {
+  buildBotConfig,
+  computeBotDelayMs,
+  chooseBotAnswer,
+} = require("./lib/bot.cjs");
+const { splitQuestionQueues } = require("./lib/question-queue.cjs");
+const {
+  roomOpponentType,
+  markPreStartClose,
+  CLOSE_WAIT_TIMEOUT,
+  CLOSE_HOST_DISCONNECT,
+  CLOSE_HOST_LEFT,
+} = require("./lib/room-funnel.cjs");
+const { buildMathExpressionBank } = require("./lib/math-questions.cjs");
+const lobby = require("./lib/lobby-directory.cjs");
+const { liveRoomCount } = require("./lib/live-rooms.cjs");
+const { storeGameResult } = require("./lib/game-result-store.cjs");
+const roomReport = require("./lib/room-report-store.cjs");
+const { createRoomReportHandler } = require("./lib/room-report-handler.cjs");
+const { appendDeadLetter } = require("./lib/result-dead-letter.cjs");
+
+const envPath =
+  process.env.GAME_ONLINE_ENV || path.resolve(process.cwd(), ".env");
+dotenv.config({ path: envPath, quiet: true });
+
+function toInt(value, fallback, min, max) {
+  var num = parseInt(String(value == null ? "" : value), 10);
+  if (!Number.isFinite(num)) num = fallback;
+  if (typeof min === "number" && num < min) num = min;
+  if (typeof max === "number" && num > max) num = max;
+  return num;
+}
+
+function toFloat(value, fallback, min, max) {
+  var num = parseFloat(String(value == null ? "" : value));
+  if (!Number.isFinite(num)) num = fallback;
+  if (typeof min === "number" && num < min) num = min;
+  if (typeof max === "number" && num > max) num = max;
+  return num;
+}
+
+function toBool(value, fallback) {
+  var text = String(value == null ? "" : value)
+    .trim()
+    .toLowerCase();
+  if (text === "") return !!fallback;
+  return text === "1" || text === "true" || text === "on" || text === "yes";
+}
+
+function toTrimmed(value, fallback) {
+  var text = String(value == null ? "" : value).trim();
+  return text === "" ? String(fallback || "") : text;
+}
+
+function toOptionalSecret(value) {
+  var text = String(value == null ? "" : value).trim();
+  if (!text) return "";
+  if (text.toLowerCase() === "null") return "";
+  return text;
+}
+
+function parseCorsOrigins(raw) {
+  var text = String(raw == null ? "" : raw);
+  if (!text.trim()) return [];
+  return text
+    .split(",")
+    .map(function (item) {
+      return item.trim();
+    })
+    .filter(Boolean);
+}
+
+function buildDefaultCorsOrigins(values) {
+  var inputs = Array.isArray(values) ? values : [values];
+  var seen = new Set();
+  var origins = [];
+
+  function pushOrigin(origin) {
+    if (!origin || seen.has(origin)) return;
+    seen.add(origin);
+    origins.push(origin);
+  }
+
+  inputs.forEach(function (value) {
+    var text = String(value == null ? "" : value).trim();
+    if (!text) return;
+
+    try {
+      var parsed = new URL(text);
+      pushOrigin(parsed.origin);
+
+      var host = String(parsed.hostname || "").toLowerCase();
+      if (host !== "127.0.0.1" && host !== "localhost") {
+        return;
+      }
+
+      var protocol = parsed.protocol === "https:" ? "https://" : "http://";
+      var port = parsed.port ? ":" + parsed.port : "";
+      pushOrigin(protocol + "127.0.0.1" + port);
+      pushOrigin(protocol + "localhost" + port);
+    } catch (_) {
+      // Ignore malformed fallback origins and keep explicit env overrides authoritative.
+    }
+  });
+
+  return origins;
+}
+
+function sanitizeTeamName(input, fallback) {
+  var text = String(input == null ? "" : input)
+    .replace(/[<>]/g, "")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!text) text = String(fallback || "Foydalanuvchi");
+  if (text.length > 32) text = text.slice(0, 32);
+  return text;
+}
+
+function sanitizeRoomCode(input) {
+  return String(input == null ? "" : input)
+    .replace(/[^0-9]/g, "")
+    .slice(0, 6);
+}
+
+function safeSubjectName(input) {
+  var text = String(input == null ? "" : input)
+    .replace(/[<>]/g, "")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!text) return "Mavzu";
+  if (text.length > 80) return text.slice(0, 80);
+  return text;
+}
+
+const ROOM_MODES = ["subject", "math"];
+const ROOM_VISIBILITIES = ["private", "public"];
+const OPPONENT_TYPES = ["human", "bot"];
+const MATH_OPERATIONS = ["+", "-", "*", "/", "compare"];
+const MATH_DIFFICULTIES = ["1", "2", "3"];
+const MATH_DIFFICULTY_LABELS = {
+  "1": "1 xonali",
+  "2": "2 xonali",
+  "3": "3 xonali",
+};
+
+function normalizeRoomMode(value) {
+  var mode = String(value == null ? "" : value)
+    .toLowerCase()
+    .trim();
+  return ROOM_MODES.indexOf(mode) >= 0 ? mode : "subject";
+}
+
+// An unknown or absent visibility is private: the least-privileged sibling, so a
+// malformed payload can never publish a room.
+function normalizeRoomVisibility(value) {
+  var visibility = String(value == null ? "" : value)
+    .toLowerCase()
+    .trim();
+  return ROOM_VISIBILITIES.indexOf(visibility) >= 0 ? visibility : "private";
+}
+
+function normalizeContentLanguage(value) {
+  var text = String(value == null ? "" : value)
+    .toLowerCase()
+    .trim();
+  return /^[a-z]{2}$/.test(text) ? text : "";
+}
+
+function normalizeOpponentType(value) {
+  var type = String(value == null ? "" : value)
+    .toLowerCase()
+    .trim();
+  return OPPONENT_TYPES.indexOf(type) >= 0 ? type : "human";
+}
+
+function normalizeMathOperations(list) {
+  var input = [];
+  if (Array.isArray(list)) {
+    input = list;
+  } else if (typeof list === "string") {
+    input = list.split("");
+  }
+
+  var out = [];
+  var seen = new Set();
+  input.forEach(function (item) {
+    var op = String(item == null ? "" : item).trim();
+    if (MATH_OPERATIONS.indexOf(op) === -1) return;
+    if (seen.has(op)) return;
+    seen.add(op);
+    out.push(op);
+  });
+  return out;
+}
+
+function normalizeMathDifficulty(value) {
+  var safe = String(value == null ? "" : value)
+    .toLowerCase()
+    .trim();
+  return MATH_DIFFICULTIES.indexOf(safe) >= 0 ? safe : "1";
+}
+
+function containsBadWord(name) {
+  return containsBadWordIn(name, cachedBadWords());
+}
+
+function isNameAllowed(name) {
+  if (!name) return false;
+  return !containsBadWord(name);
+}
+
+function nowSec() {
+  return Math.floor(Date.now() / 1000);
+}
+
+function randomCode(length) {
+  var alphabet = "0123456789";
+  var out = "";
+  var i;
+  for (i = 0; i < length; i += 1) {
+    out += alphabet.charAt(crypto.randomInt(alphabet.length));
+  }
+  return out;
+}
+
+function randomInt(min, max) {
+  var low = toInt(min, 0);
+  var high = toInt(max, low);
+  if (high < low) {
+    var tmp = high;
+    high = low;
+    low = tmp;
+  }
+  return crypto.randomInt(low, high + 1);
+}
+
+function shuffleInPlace(array) {
+  var i;
+  for (i = array.length - 1; i > 0; i -= 1) {
+    var j = crypto.randomInt(i + 1);
+    var t = array[i];
+    array[i] = array[j];
+    array[j] = t;
+  }
+  return array;
+}
+
+const cfg = {
+  host: toTrimmed(process.env.GAME_ONLINE_HOST, "127.0.0.1"),
+  port: toInt(process.env.GAME_ONLINE_PORT || process.env.PORT, 3100, 1, 65535),
+  socketPath: (function () {
+    var p = toTrimmed(process.env.GAME_ONLINE_SOCKET_PATH, "/socket.io");
+    if (p.charAt(0) !== "/") p = "/" + p;
+    return p.replace(/\/+$/, "") || "/socket.io";
+  })(),
+  corsOrigins: parseCorsOrigins(process.env.GAME_ONLINE_CORS_ORIGINS),
+  tokenSecret: toTrimmed(process.env.GAME_ONLINE_TOKEN_SECRET, ""),
+  roomWaitTimeoutSeconds: toInt(
+    process.env.GAME_ONLINE_ROOM_WAIT_TIMEOUT_SECONDS,
+    900,
+    60,
+    86400,
+  ),
+  publicRoomsEnabled: toBool(
+    process.env.GAME_ONLINE_PUBLIC_ROOMS_ENABLED,
+    false,
+  ),
+  publicLobbyMax: toInt(process.env.GAME_ONLINE_PUBLIC_LOBBY_MAX, 200, 1, 5000),
+  publicLobbyPage: toInt(process.env.GAME_ONLINE_PUBLIC_LOBBY_PAGE, 20, 1, 50),
+  // A public room expires sooner than a private one: an abandoned public room is
+  // visible clutter in the directory, an abandoned private one is not.
+  publicWaitTimeoutSeconds: toInt(
+    process.env.GAME_ONLINE_PUBLIC_WAIT_TIMEOUT_SECONDS,
+    600,
+    60,
+    86400,
+  ),
+  inviteTtlSec: toInt(
+    process.env.GAME_ONLINE_INVITE_TTL_SECONDS,
+    900,
+    60,
+    86400,
+  ),
+  watchTtlSec: toInt(
+    process.env.GAME_ONLINE_WATCH_TTL_SECONDS,
+    21600,
+    300,
+    86400,
+  ),
+  appUrl: toTrimmed(
+    process.env.GAME_ONLINE_APP_URL || process.env.APP_URL,
+    "",
+  ).replace(/\/+$/, ""),
+  internalApiSecret: toTrimmed(process.env.GAME_ONLINE_INTERNAL_SECRET, ""),
+  internalApiTimeoutMs: toInt(
+    process.env.GAME_ONLINE_INTERNAL_API_TIMEOUT_MS,
+    8000,
+    1000,
+    30000,
+  ),
+  matchGraceSeconds: toInt(
+    process.env.GAME_ONLINE_MATCH_GRACE_SECONDS,
+    45,
+    10,
+    300,
+  ),
+  resultTtlSeconds: toInt(
+    process.env.GAME_ONLINE_RESULT_TTL_SECONDS,
+    300,
+    30,
+    3600,
+  ),
+  dbPoolSize: toInt(process.env.GAME_ONLINE_DB_POOL, 20, 2, 100),
+  dbHost: toTrimmed(process.env.DB_HOST, "127.0.0.1"),
+  dbPort: toInt(process.env.DB_PORT, 3306, 1, 65535),
+  dbName: toTrimmed(
+    process.env.DB_DATABASE || process.env.DB_NAME,
+    "edugames",
+  ),
+  dbUser: toTrimmed(
+    process.env.DB_USERNAME || process.env.DB_USER,
+    "edugames",
+  ),
+  dbPass: String(
+    process.env.DB_PASSWORD != null
+      ? process.env.DB_PASSWORD
+      : process.env.DB_PASS == null
+        ? ""
+        : process.env.DB_PASS,
+  ),
+  redisHost: toTrimmed(process.env.REDIS_HOST, "127.0.0.1"),
+  redisPort: toInt(process.env.REDIS_PORT, 6379, 1, 65535),
+  redisPassword: toOptionalSecret(process.env.REDIS_PASSWORD),
+  redisDb: toInt(process.env.REDIS_DB, 0, 0, 15),
+  redisTimeout: toFloat(process.env.REDIS_TIMEOUT, 1.5, 0.2, 10),
+  trustedProxyHops: toInt(process.env.GAME_ONLINE_TRUSTED_PROXY_HOPS, 1, 0, 10),
+};
+
+if (cfg.corsOrigins.length === 0) {
+  cfg.corsOrigins = buildDefaultCorsOrigins([
+    process.env.GAME_ONLINE_APP_URL,
+    process.env.APP_URL,
+    process.env.PUBLIC_APP_URL,
+  ]);
+}
+
+if (!cfg.tokenSecret) {
+  throw new Error("GAME_ONLINE_TOKEN_SECRET kiritilishi shart.");
+}
+
+if (cfg.tokenSecret === "edugames-online-default-secret") {
+  throw new Error(
+    "GAME_ONLINE_TOKEN_SECRET xavfsiz qiymatga almashtirilishi kerak.",
+  );
+}
+
+if (!cfg.appUrl) {
+  throw new Error("GAME_ONLINE_APP_URL yoki APP_URL kiritilishi shart.");
+}
+
+if (!cfg.internalApiSecret) {
+  throw new Error("GAME_ONLINE_INTERNAL_SECRET kiritilishi shart.");
+}
+
+if (typeof fetch !== "function") {
+  throw new Error("Node.js 18+ yoki global fetch talab qilinadi.");
+}
+
+const dbPool = mysql.createPool({
+  host: cfg.dbHost,
+  port: cfg.dbPort,
+  user: cfg.dbUser,
+  password: cfg.dbPass,
+  database: cfg.dbName,
+  charset: "utf8mb4",
+  waitForConnections: true,
+  connectionLimit: cfg.dbPoolSize,
+  queueLimit: 0,
+});
+
+function sqlDateTime(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  var d = new Date(ms);
+  function two(num) {
+    return String(num).padStart(2, "0");
+  }
+  return (
+    d.getFullYear() +
+    "-" +
+    two(d.getMonth() + 1) +
+    "-" +
+    two(d.getDate()) +
+    " " +
+    two(d.getHours()) +
+    ":" +
+    two(d.getMinutes()) +
+    ":" +
+    two(d.getSeconds())
+  );
+}
+
+function logServerError(scope, err) {
+  var safeScope = String(scope || "unknown");
+  var message = "Unknown error";
+  if (err && typeof err.message === "string" && err.message.trim()) {
+    message = err.message.trim();
+  } else if (typeof err === "string" && err.trim()) {
+    message = err.trim();
+  }
+  try {
+    process.stderr.write("[online-ws:" + safeScope + "] " + message + "\n");
+  } catch (_) {}
+}
+
+async function fetchJsonFromApp(pathname, query) {
+  var url = new URL(cfg.appUrl + pathname);
+  var params = query || {};
+  Object.keys(params).forEach(function (key) {
+    var value = params[key];
+    if (value == null || value === "") return;
+    url.searchParams.set(key, String(value));
+  });
+
+  var controller = new AbortController();
+  var timeoutId = setTimeout(function () {
+    controller.abort();
+  }, cfg.internalApiTimeoutMs);
+  var response;
+
+  try {
+    response = await fetch(url.toString(), {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        "X-Game-Online-Secret": cfg.internalApiSecret,
+      },
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err && err.name === "AbortError") {
+      throw new Error("Laravel endpoint timeout.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  var payload = null;
+  try {
+    payload = await response.json();
+  } catch (_) {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    var errorText =
+      payload && typeof payload.error === "string" && payload.error.trim()
+        ? payload.error.trim()
+        : "Laravel endpoint error";
+    var appError = new Error(errorText);
+    // Only a refusal Laravel itself worded is safe to show a user; every other
+    // throw below carries internal text and must not reach the client.
+    appError.fromApp =
+      payload && typeof payload.error === "string" && payload.error.trim() !== "";
+    throw appError;
+  }
+
+  if (!payload || typeof payload !== "object") {
+    throw new Error("Laravel endpoint invalid JSON.");
+  }
+
+  return payload;
+}
+
+// The probe names the columns this process writes, not just the table: a table
+// that exists without them boots clean and then loses every match record to an
+// upsert that fails on each retry.
+const REQUIRED_ONLINE_STATS_TABLES = Object.freeze([
+  {
+    table: "online_game_results",
+    columns: [
+      "room_code", "subject_id", "subject_name", "host_user_id", "guest_user_id",
+      "host_identity", "guest_identity", "host_name", "guest_name", "host_score", "guest_score",
+      "winner", "finish_reason", "rope_position", "rope_limit", "time_limit_sec", "remaining_sec",
+      "started_at", "ended_at", "duration_ms",
+    ],
+  },
+  {
+    table: "online_game_rooms",
+    columns: [
+      "room_code", "mode", "visibility", "subject_id", "subject_name", "host_user_id", "guest_user_id",
+      "host_identity", "guest_identity", "host_name", "guest_name", "status", "winner", "finish_reason",
+      "time_limit_sec", "created_at", "joined_at", "started_at", "ended_at", "last_activity_at", "matches_played",
+      "opponent_type",
+    ],
+  },
+  {
+    table: "online_game_room_reports",
+    columns: [
+      "reporter_user_id",
+      "reported_user_id",
+      "room_code",
+      "reason_code",
+      "created_at",
+    ],
+  },
+  { table: "sessions", columns: ["id"] },
+]);
+
+let onlineStatsSchemaChecked = false;
+
+async function assertOnlineStatsTablesReady() {
+  if (onlineStatsSchemaChecked) return;
+
+  var i;
+  for (i = 0; i < REQUIRED_ONLINE_STATS_TABLES.length; i += 1) {
+    var required = REQUIRED_ONLINE_STATS_TABLES[i];
+    var tableName = required.table;
+    var columnList = required.columns.join(", ");
+    try {
+      await dbPool.query(
+        "SELECT " + columnList + " FROM " + tableName + " LIMIT 0",
+      );
+    } catch (err) {
+      throw new Error(
+        'Required table "' +
+          tableName +
+          '" is missing or does not carry the columns this server writes (' +
+          columnList +
+          "). Run Laravel migrations before starting realtime server.",
+      );
+    }
+  }
+
+  onlineStatsSchemaChecked = true;
+}
+
+function flattenRows(rows) {
+  var values = [];
+  rows.forEach(function (row) {
+    row.forEach(function (value) {
+      values.push(value);
+    });
+  });
+  return values;
+}
+
+async function bulkInsertRows(connection, tableName, columns, rows, chunkSize) {
+  if (!connection || !rows || !rows.length) return;
+
+  var size = toInt(chunkSize, 100, 1, 500);
+  var rowPlaceholder = "(" + columns.map(function () {
+    return "?";
+  }).join(", ") + ")";
+
+  var offset;
+  for (offset = 0; offset < rows.length; offset += size) {
+    var chunk = rows.slice(offset, offset + size);
+    var placeholders = chunk.map(function () {
+      return rowPlaceholder;
+    }).join(", ");
+
+    await connection.execute(
+      "INSERT INTO " +
+        tableName +
+        " (" +
+        columns.join(", ") +
+        ") VALUES " +
+        placeholders,
+      flattenRows(chunk),
+    );
+  }
+}
+
+function buildFinishedMatchSnapshot(room) {
+  if (!room || room.status !== "finished") return null;
+
+  var host = room.players && room.players.host ? room.players.host : null;
+  var guest = room.players && room.players.guest ? room.players.guest : null;
+  if (!host || !guest) return null;
+
+  var snapshot = {
+    roomCode: String(room.code || "").slice(0, 16),
+    subjectId: toInt(room.subject && room.subject.id, 0, 0),
+    subjectName: safeSubjectName(room.subject && room.subject.name),
+    hostUserId: toInt(host.userId, 0, 0),
+    guestUserId: toInt(guest.userId, 0, 0),
+    hostIdentity: String(host.identityId || "").slice(0, 191),
+    guestIdentity: String(guest.identityId || "").slice(0, 191),
+    hostName: sanitizeTeamName(host.name, "Foydalanuvchi"),
+    guestName: sanitizeTeamName(guest.name, "Foydalanuvchi"),
+    hostScore: toInt(host.score, 0),
+    guestScore: toInt(guest.score, 0),
+    winner: String(room.winner || "draw").slice(0, 16),
+    finishReason: String(room.finishReason || "unknown").slice(0, 32),
+    ropePosition: toFloat(room.rope && room.rope.position, 0),
+    ropeLimit: toFloat(room.rope && room.rope.limit, 0),
+    timeLimitSec: toInt(room.timeLimitSec, 0, 0),
+    remainingSec: toInt(room.remainingSec, 0, 0),
+    startedAt: sqlDateTime(room.startedAt),
+    endedAt: sqlDateTime(room.endedAt || Date.now()) || sqlDateTime(Date.now()),
+    durationMs: 0,
+    matchesPlayed: toInt(room.completedMatchCount, 0, 0) + 1,
+  };
+
+  if (
+    Number.isFinite(room.startedAt) &&
+    Number.isFinite(room.endedAt) &&
+    room.startedAt > 0 &&
+    room.endedAt > 0
+  ) {
+    snapshot.durationMs = Math.max(
+      0,
+      Math.min(2147483647, room.endedAt - room.startedAt),
+    );
+  }
+
+  return snapshot;
+}
+
+function buildRoomSnapshot(room, overrides) {
+  if (!room || !room.players) return null;
+
+  var host = room.players.host || null;
+  var guest = room.players.guest || null;
+  if (!host || !guest) return null;
+
+  var applied = overrides && typeof overrides === "object" ? overrides : {};
+  var status =
+    typeof applied.status === "string" && applied.status.trim()
+      ? applied.status.trim()
+      : String(room.status || "waiting");
+  var lastActivityAt = Number.isFinite(applied.lastActivityAt)
+    ? applied.lastActivityAt
+    : Number.isFinite(room.lastActivityAt)
+      ? room.lastActivityAt
+      : Date.now();
+  var endedAt = applied.markClosed
+    ? sqlDateTime(room.endedAt || lastActivityAt)
+    : sqlDateTime(room.endedAt);
+
+  return {
+    roomCode: String(room.code || "").slice(0, 16),
+    mode: String(room.mode || "private").slice(0, 24),
+    visibility: String(room.visibility || "private").slice(0, 24),
+    subjectId: toInt(room.subject && room.subject.id, 0, 0),
+    subjectName: safeSubjectName(room.subject && room.subject.name),
+    hostUserId: toInt(host.userId, 0, 0),
+    guestUserId: toInt(guest.userId, 0, 0),
+    hostIdentity: String(host.identityId || "").slice(0, 191),
+    guestIdentity: String(guest.identityId || "").slice(0, 191),
+    hostName: sanitizeTeamName(host.name, "Foydalanuvchi"),
+    guestName: sanitizeTeamName(guest.name, "Foydalanuvchi"),
+    status: status.slice(0, 32),
+    opponentType: roomOpponentType(room),
+    winner: String(room.winner || "").slice(0, 16) || null,
+    finishReason: String(room.finishReason || "").slice(0, 32) || null,
+    timeLimitSec: toInt(room.timeLimitSec, 0, 0),
+    createdAt: sqlDateTime(room.createdAt || Date.now()) || sqlDateTime(Date.now()),
+    joinedAt: sqlDateTime(room.guestJoinedAt),
+    startedAt: sqlDateTime(room.startedAt),
+    endedAt: endedAt,
+    lastActivityAt: sqlDateTime(lastActivityAt) || sqlDateTime(Date.now()),
+    matchesPlayed: toInt(
+      Object.prototype.hasOwnProperty.call(applied, "matchesPlayed")
+        ? applied.matchesPlayed
+        : room.completedMatchCount,
+      0,
+      0,
+    ),
+  };
+}
+
+async function upsertRoomSnapshot(connection, room, overrides) {
+  var snapshot = buildRoomSnapshot(room, overrides);
+  if (!snapshot) return;
+
+  await connection.execute(
+    "INSERT INTO online_game_rooms (" +
+      "room_code, mode, visibility, subject_id, subject_name, host_user_id, guest_user_id, " +
+      "host_identity, guest_identity, host_name, guest_name, status, winner, finish_reason, " +
+      "time_limit_sec, created_at, joined_at, started_at, ended_at, last_activity_at, matches_played, " +
+      "opponent_type" +
+      ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+      "ON DUPLICATE KEY UPDATE " +
+      "mode = VALUES(mode), " +
+      "visibility = VALUES(visibility), " +
+      "subject_id = VALUES(subject_id), " +
+      "subject_name = VALUES(subject_name), " +
+      "host_user_id = VALUES(host_user_id), " +
+      "guest_user_id = VALUES(guest_user_id), " +
+      "host_identity = VALUES(host_identity), " +
+      "guest_identity = VALUES(guest_identity), " +
+      "host_name = VALUES(host_name), " +
+      "guest_name = VALUES(guest_name), " +
+      "status = VALUES(status), " +
+      "winner = VALUES(winner), " +
+      "finish_reason = VALUES(finish_reason), " +
+      "time_limit_sec = VALUES(time_limit_sec), " +
+      "joined_at = COALESCE(VALUES(joined_at), joined_at), " +
+      "started_at = COALESCE(VALUES(started_at), started_at), " +
+      "ended_at = VALUES(ended_at), " +
+      "last_activity_at = VALUES(last_activity_at), " +
+      "matches_played = VALUES(matches_played), " +
+      "opponent_type = VALUES(opponent_type)",
+    [
+      snapshot.roomCode,
+      snapshot.mode,
+      snapshot.visibility,
+      snapshot.subjectId,
+      snapshot.subjectName,
+      snapshot.hostUserId > 0 ? snapshot.hostUserId : null,
+      snapshot.guestUserId > 0 ? snapshot.guestUserId : null,
+      snapshot.hostIdentity,
+      snapshot.guestIdentity,
+      snapshot.hostName,
+      snapshot.guestName,
+      snapshot.status,
+      snapshot.winner,
+      snapshot.finishReason,
+      snapshot.timeLimitSec,
+      snapshot.createdAt,
+      snapshot.joinedAt,
+      snapshot.startedAt,
+      snapshot.endedAt,
+      snapshot.lastActivityAt,
+      snapshot.matchesPlayed,
+      snapshot.opponentType,
+    ],
+  );
+}
+
+async function persistRoomSnapshot(room, overrides) {
+  if (!room) return;
+
+  var connection = null;
+  try {
+    await assertOnlineStatsTablesReady();
+    connection = await dbPool.getConnection();
+    await upsertRoomSnapshot(connection, room, overrides);
+  } finally {
+    if (connection) {
+      connection.release();
+    }
+  }
+}
+
+function buildGameResultPayload(room) {
+  var snapshot = buildFinishedMatchSnapshot(room);
+  if (!snapshot) return null;
+
+  var roomSnapshot = buildRoomSnapshot(room, {
+    status: "finished",
+    lastActivityAt: room.endedAt || Date.now(),
+    matchesPlayed: snapshot.matchesPlayed,
+  });
+
+  return {
+    result: {
+      room_code: snapshot.roomCode,
+      subject_id: snapshot.subjectId,
+      subject_name: snapshot.subjectName,
+      host_user_id: snapshot.hostUserId > 0 ? snapshot.hostUserId : null,
+      guest_user_id: snapshot.guestUserId > 0 ? snapshot.guestUserId : null,
+      host_identity: snapshot.hostIdentity,
+      guest_identity: snapshot.guestIdentity,
+      host_name: snapshot.hostName,
+      guest_name: snapshot.guestName,
+      host_score: snapshot.hostScore,
+      guest_score: snapshot.guestScore,
+      winner: snapshot.winner,
+      finish_reason: snapshot.finishReason,
+      rope_position: snapshot.ropePosition,
+      rope_limit: snapshot.ropeLimit,
+      time_limit_sec: snapshot.timeLimitSec,
+      remaining_sec: snapshot.remainingSec,
+      started_at: snapshot.startedAt,
+      ended_at: snapshot.endedAt,
+      duration_ms: snapshot.durationMs,
+    },
+    room: roomSnapshot
+      ? {
+          room_code: roomSnapshot.roomCode,
+          mode: roomSnapshot.mode,
+          visibility: roomSnapshot.visibility,
+          subject_id: roomSnapshot.subjectId,
+          subject_name: roomSnapshot.subjectName,
+          host_user_id: roomSnapshot.hostUserId > 0 ? roomSnapshot.hostUserId : null,
+          guest_user_id: roomSnapshot.guestUserId > 0 ? roomSnapshot.guestUserId : null,
+          host_identity: roomSnapshot.hostIdentity,
+          guest_identity: roomSnapshot.guestIdentity,
+          host_name: roomSnapshot.hostName,
+          guest_name: roomSnapshot.guestName,
+          status: roomSnapshot.status,
+          winner: roomSnapshot.winner,
+          finish_reason: roomSnapshot.finishReason,
+          time_limit_sec: roomSnapshot.timeLimitSec,
+          created_at: roomSnapshot.createdAt,
+          joined_at: roomSnapshot.joinedAt,
+          started_at: roomSnapshot.startedAt,
+          ended_at: roomSnapshot.endedAt,
+          last_activity_at: roomSnapshot.lastActivityAt,
+          matches_played: roomSnapshot.matchesPlayed,
+          opponent_type: roomSnapshot.opponentType,
+        }
+      : null,
+    matchesPlayed: snapshot.matchesPlayed,
+  };
+}
+
+async function persistFinishedMatch(room) {
+  if (!room) return;
+  if (room.resultPersisted) return;
+  if (room.status !== "finished") return;
+  if (room.persistPromise) return room.persistPromise;
+
+  var payload = buildGameResultPayload(room);
+  if (!payload) return;
+
+  room.persistPromise = (async function () {
+    var connection = null;
+
+    try {
+      await assertOnlineStatsTablesReady();
+      connection = await dbPool.getConnection();
+      await storeGameResult(connection, payload);
+      room.resultPersisted = true;
+      room.persistRetryCount = 0;
+      room.completedMatchCount = payload.matchesPlayed;
+      room.lastActivityAt = room.endedAt || Date.now();
+    } catch (err) {
+      room.resultPersisted = false;
+      throw err;
+    } finally {
+      room.persistPromise = null;
+      if (connection) {
+        connection.release();
+      }
+    }
+  })();
+
+  return room.persistPromise;
+}
+
+const UNSAVED_RESULTS_PATH = path.resolve(__dirname, "..", "storage", "logs", "online-game-unsaved.jsonl");
+
+function deadLetterMatch(room, reason) {
+  if (!room || room.status !== "finished" || room.resultPersisted === true) return;
+  if (room.deadLetteredEndedAt === room.endedAt) return;
+  var payload = buildGameResultPayload(room);
+  if (!payload) return;
+  try {
+    appendDeadLetter(UNSAVED_RESULTS_PATH, reason, payload);
+    room.deadLetteredEndedAt = room.endedAt;
+    console.error(
+      "[online-game:unsaved] room=" +
+        room.code +
+        " result written to " +
+        UNSAVED_RESULTS_PATH +
+        " (" +
+        reason +
+        "); replay with node realtime/scripts/replay-unsaved-results.cjs",
+    );
+  } catch (err) {
+    console.error(
+      "[online-game:unsaved] room=" +
+        room.code +
+        " result LOST (" +
+        reason +
+        "): " +
+        String(err && err.message ? err.message : err),
+    );
+  }
+}
+
+function normalizeForwardedHeader(value) {
+  var raw = String(value == null ? "" : value).trim();
+  if (!raw) return "";
+  return raw.split(",")[0].trim();
+}
+
+function normalizeOriginValue(value) {
+  return String(value == null ? "" : value)
+    .trim()
+    .toLowerCase()
+    .replace(/\/+$/, "");
+}
+
+function inferRequestOrigins(req) {
+  if (!req || !req.headers) return [];
+  var hostHeader = toTrimmed(
+    normalizeForwardedHeader(req.headers["x-forwarded-host"]) ||
+      req.headers.host,
+    "",
+  );
+  if (!hostHeader) return [];
+
+  var proto = normalizeForwardedHeader(
+    req.headers["x-forwarded-proto"],
+  ).toLowerCase();
+  if (proto !== "http" && proto !== "https") {
+    proto = req.connection && req.connection.encrypted ? "https" : "http";
+  }
+
+  var variants = [hostHeader];
+  if (hostHeader.endsWith(":80")) {
+    variants.push(hostHeader.slice(0, -3));
+  } else if (hostHeader.endsWith(":443")) {
+    variants.push(hostHeader.slice(0, -4));
+  }
+
+  var out = new Set();
+  variants.forEach(function (host) {
+    out.add(normalizeOriginValue(proto + "://" + host));
+    out.add(
+      normalizeOriginValue(
+        (proto === "https" ? "http" : "https") + "://" + host,
+      ),
+    );
+  });
+  return Array.from(out);
+}
+
+const normalizedCorsOriginSet = new Set(
+  cfg.corsOrigins
+    .map(function (item) {
+      return normalizeOriginValue(item);
+    })
+    .filter(Boolean),
+);
+
+function isOriginAllowed(origin, req) {
+  var rawOrigin = normalizeOriginValue(origin);
+  if (cfg.corsOrigins.length > 0) {
+    if (!rawOrigin) {
+      var inferredFromReq = inferRequestOrigins(req);
+      if (!inferredFromReq.length) return false;
+      return inferredFromReq.some(function (item) {
+        return normalizedCorsOriginSet.has(item);
+      });
+    }
+    return normalizedCorsOriginSet.has(rawOrigin);
+  }
+
+  if (!rawOrigin) return true;
+  var inferred = inferRequestOrigins(req);
+  if (!inferred.length) return true;
+  return inferred.indexOf(rawOrigin) !== -1;
+}
+
+function setCrawlerNoIndexHeaders(res) {
+  if (!res || typeof res.setHeader !== "function") return;
+  res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
+}
+
+const corsOptions = {
+  credentials: true,
+  methods: ["GET", "POST"],
+  origin: false,
+};
+
+if (cfg.corsOrigins.length > 0) {
+  corsOptions.origin = function (origin, callback) {
+    if (!origin) {
+      callback(null, true);
+      return;
+    }
+    callback(null, normalizedCorsOriginSet.has(normalizeOriginValue(origin)));
+  };
+}
+
+const httpServer = http.createServer(function (req, res) {
+  setCrawlerNoIndexHeaders(res);
+  if (req.url === "/healthz") {
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.end(
+      JSON.stringify({
+        ok: true,
+        service: "game-online",
+        rooms: liveRoomCount(rooms, function (room) {
+          return room.resultPersisted === true || buildFinishedMatchSnapshot(room) === null;
+        }),
+      }),
+    );
+    return;
+  }
+  res.statusCode = 404;
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.end("Not found");
+});
+
+const io = new Server(httpServer, {
+  path: cfg.socketPath,
+  serveClient: false,
+  cors: corsOptions,
+  allowRequest: function (req, callback) {
+    var origin = req && req.headers ? req.headers.origin : "";
+    callback(null, isOriginAllowed(origin, req));
+  },
+  transports: ["polling", "websocket"],
+  allowEIO3: false,
+  pingInterval: 25000,
+  pingTimeout: 20000,
+  maxHttpBufferSize: 64 * 1024,
+});
+
+io.engine.on("headers", function (headers) {
+  headers["X-Robots-Tag"] = "noindex, nofollow, noarchive";
+});
+
+var redisPub = null;
+var redisSub = null;
+
+// Connects Redis and installs the socket.io Redis adapter. IMPORTANT: the
+// adapter only fans socket.io emits out across processes — it does NOT share
+// the in-process room state (`rooms` below). This server must therefore run as
+// a SINGLE instance; running several behind a load balancer without pin/room
+// affinity routing causes "room not found" on cross-instance joins.
+async function enableRedisAdapter() {
+  var redisOptions = {
+    host: cfg.redisHost,
+    port: cfg.redisPort,
+    db: cfg.redisDb,
+    connectTimeout: Math.round(cfg.redisTimeout * 1000),
+    lazyConnect: true,
+    maxRetriesPerRequest: 1,
+  };
+
+  if (cfg.redisPassword) {
+    redisOptions.password = cfg.redisPassword;
+  }
+
+  redisPub = new Redis(redisOptions);
+  redisSub = redisPub.duplicate();
+
+  redisPub.on("error", function () {});
+  redisSub.on("error", function () {});
+
+  await redisPub.connect();
+  await redisSub.connect();
+  io.adapter(createAdapter(redisPub, redisSub));
+}
+
+const rooms = new Map();
+// A cache over `rooms`, in the same process memory, holding only the public
+// rooms still waiting for an opponent. Never an authority: every read
+// reconciles against `rooms` (lib/lobby-directory.cjs).
+const lobbyDirectory = lobby.createDirectory({ maxEntries: cfg.publicLobbyMax });
+const LOBBY_CHANNEL = "lobby";
+const socketPresence = new Map();
+const identityPresence = new Map();
+const disconnectTimers = new Map();
+const inviteLinks = new Map();
+const roomInviteTokens = new Map();
+const watchLinks = new Map();
+const roomWatchTokens = new Map();
+const socketEventRateState = new Map();
+const ipEventRateState = new Map();
+const notificationSubscriptions = new Map();
+const notificationUserSockets = new Map();
+const supportSubscriptions = new Map();
+
+const supportStatusMap = {
+  new: { label: "Yangi", className: "status-new" },
+  in_review: { label: "Ko'rib chiqilmoqda", className: "status-review" },
+  waiting_user: { label: "Javob kutilmoqda", className: "status-waiting" },
+  answered: { label: "Javob berildi", className: "status-answered" },
+  rejected: { label: "Rad etildi", className: "status-rejected" },
+  closed: { label: "Yopildi", className: "status-closed" },
+};
+
+function emitRoomEvent(roomCode, eventName, payload) {
+  io.to(roomCode).emit(eventName, payload);
+}
+
+function emitSocketEvent(socketId, eventName, payload) {
+  if (!socketId) return;
+  io.to(socketId).emit(eventName, payload);
+}
+
+const PUBLIC_ROOM_SIGN_IN_ERROR =
+  "Ochiq roomga qo'shilish uchun tizimga kiring.";
+
+function isRoomPublic(room) {
+  return !!room && String(room.visibility || "") === lobby.VISIBILITY_PUBLIC;
+}
+
+function roomWaitTimeoutSecondsFor(room) {
+  return isRoomPublic(room)
+    ? cfg.publicWaitTimeoutSeconds
+    : cfg.roomWaitTimeoutSeconds;
+}
+
+function resolveLobbyRoom(code) {
+  return rooms.get(code) || null;
+}
+
+// Publishes a public room that is still joinable. Returns the directory's
+// refusal reason when the cap is reached, so room:create can fall back to a
+// private room instead of evicting a room someone is sitting in.
+function publishLobbyEntry(room) {
+  if (!cfg.publicRoomsEnabled) return { ok: false, reason: "disabled" };
+  if (!lobby.isRoomListable(room)) return { ok: false, reason: "not-listable" };
+
+  var entry = lobby.buildEntry(room);
+  if (!entry) return { ok: false, reason: "invalid" };
+
+  var stored = lobby.upsert(lobbyDirectory, entry);
+  if (!stored.ok) return stored;
+
+  io.to(LOBBY_CHANNEL).emit("lobby:room:upsert", entry);
+  return stored;
+}
+
+// Every row of the delist table lands here: the entry goes before the ack or
+// the state broadcast that would otherwise let a second client see a room it
+// can no longer join.
+function delistRoom(room) {
+  if (!cfg.publicRoomsEnabled) return false;
+
+  var code = "";
+  if (typeof room === "string") {
+    code = sanitizeRoomCode(room);
+  } else if (room && room.code) {
+    code = sanitizeRoomCode(room.code);
+  }
+  if (!code) return false;
+
+  if (!lobby.remove(lobbyDirectory, code)) return false;
+
+  io.to(LOBBY_CHANNEL).emit("lobby:room:remove", { code: code });
+  return true;
+}
+
+// The seat a room can get back: a guest who left or dropped makes a public room
+// joinable again, so the entry returns instead of the room going dark.
+function syncLobbyEntry(room) {
+  if (!cfg.publicRoomsEnabled) return;
+  if (!room) return;
+
+  if (lobby.isRoomListable(room)) {
+    publishLobbyEntry(room);
+    return;
+  }
+
+  delistRoom(room);
+}
+
+function normalizeLobbyFilters(payload) {
+  var source = payload && typeof payload === "object" ? payload : {};
+  var filters =
+    source.filters && typeof source.filters === "object" ? source.filters : {};
+  var mode = String(filters.mode == null ? "" : filters.mode)
+    .toLowerCase()
+    .trim();
+  var timeLimit = filters.timeLimitSec;
+
+  return {
+    mode: ROOM_MODES.indexOf(mode) >= 0 ? mode : "",
+    timeLimitSec:
+      timeLimit == null || timeLimit === ""
+        ? null
+        : toInt(timeLimit, -1, -1, 600),
+    language: normalizeContentLanguage(filters.language),
+    cursor: String(source.cursor == null ? "" : source.cursor)
+      .trim()
+      .slice(0, 64),
+  };
+}
+
+// The directory is sign-in only (O-91): `session.authenticated` is `uid > 0` on
+// an HMAC-verified payload, so a guest is refused before socket.join() and never
+// receives a lobby:room:* broadcast. The flag answers first, so a PHP-on /
+// Node-off split acks a refusal instead of leaving the page on "loading".
+function lobbyAccessError(socket) {
+  var socketSession = socket && socket.data ? socket.data.session : null;
+  var reason = lobby.lobbyAccessRefusal({
+    enabled: cfg.publicRoomsEnabled === true,
+    authenticated: !!(socketSession && socketSession.authenticated),
+    inRoom: !!socketPresence.get(socket.id),
+  });
+
+  if (reason === lobby.ACCESS_DISABLED) {
+    return "Ochiq roomlar hozircha yoqilmagan.";
+  }
+  if (reason === lobby.ACCESS_UNAUTHENTICATED) {
+    return "Ochiq roomlar ro'yxatini ko'rish uchun tizimga kiring.";
+  }
+  if (reason === lobby.ACCESS_IN_ROOM) {
+    return "O'yin xonasidan chiqmaguningizcha ro'yxat ochilmaydi.";
+  }
+  return "";
+}
+
+function readLobbyPage(filters) {
+  var safe = filters && typeof filters === "object" ? filters : {};
+  var page = lobby.list(lobbyDirectory, {
+    resolveRoom: resolveLobbyRoom,
+    mode: safe.mode,
+    timeLimitSec: safe.timeLimitSec,
+    language: safe.language,
+    limit: cfg.publicLobbyPage,
+    cursor: safe.cursor,
+  });
+
+  page.dropped.forEach(function (code) {
+    io.to(LOBBY_CHANNEL).emit("lobby:room:remove", { code: code });
+  });
+
+  return page;
+}
+
+function normalizeSupportPublicId(value) {
+  var text = String(value == null ? "" : value)
+    .trim()
+    .toLowerCase();
+  if (!/^[a-f0-9-]{36}$/i.test(text)) return "";
+  return text;
+}
+
+function normalizeSupportDateTime(value) {
+  var text = String(value == null ? "" : value).trim();
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text)) {
+    return text;
+  }
+  return "1970-01-01 00:00:00";
+}
+
+function supportStatusPayload(newStatus) {
+  var statusKey = String(newStatus == null ? "" : newStatus).trim();
+  var meta = supportStatusMap[statusKey] || supportStatusMap.closed;
+  return {
+    new_status: statusKey,
+    label: meta.label,
+    class: meta.className,
+  };
+}
+
+function addNotificationSocket(uid, socketId) {
+  if (!uid || !socketId) return;
+  var bucket = notificationUserSockets.get(uid);
+  if (!bucket) {
+    bucket = new Set();
+    notificationUserSockets.set(uid, bucket);
+  }
+  bucket.add(socketId);
+}
+
+function removeNotificationSubscription(socketId) {
+  var sub = notificationSubscriptions.get(socketId);
+  if (!sub) return;
+  notificationSubscriptions.delete(socketId);
+
+  var bucket = notificationUserSockets.get(sub.uid);
+  if (!bucket) return;
+  bucket.delete(socketId);
+  if (bucket.size <= 0) {
+    notificationUserSockets.delete(sub.uid);
+  }
+}
+
+function removeSupportSubscription(socketId) {
+  if (!socketId) return;
+  supportSubscriptions.delete(socketId);
+}
+
+function supportPresenceFilePath(userId, ticketId) {
+  var key = String(userId) + "|" + String(ticketId);
+  var hash = crypto.createHash("sha256").update(key).digest("hex");
+  return path.join(os.tmpdir(), "sp_" + hash + ".json");
+}
+
+async function supportPresenceTouch(userId, ticketId) {
+  var safeUserId = toInt(userId, 0, 0);
+  var safeTicketId = toInt(ticketId, 0, 0);
+  if (safeUserId <= 0 || safeTicketId <= 0) return;
+
+  var payload = JSON.stringify({ ts: nowSec() });
+  if (!payload) return;
+
+  try {
+    await fs.promises.writeFile(
+      supportPresenceFilePath(safeUserId, safeTicketId),
+      payload,
+      "utf8",
+    );
+  } catch (_) {
+    // ignore presence write errors
+  }
+}
+
+async function fetchNotificationStateForUser(userId) {
+  var uid = toInt(userId, 0, 0);
+  if (uid <= 0) return { maxId: 0, unread: 0 };
+
+  var rows =
+    (
+      await dbPool.execute(
+        "SELECT COALESCE(MAX(id), 0) AS max_id, SUM(is_read = 0) AS unread " +
+          "FROM notification_recipients WHERE user_id = ?",
+        [uid],
+      )
+    )[0] || [];
+
+  var row = rows[0] || {};
+  return {
+    maxId: toInt(row.max_id, 0, 0),
+    unread: toInt(row.unread, 0, 0),
+  };
+}
+
+async function verifySupportTicketAccess(publicId, session) {
+  var safePublicId = normalizeSupportPublicId(publicId);
+  if (!safePublicId) {
+    return { ok: false, code: "invalid_ticket", error: "Ticket topilmadi." };
+  }
+
+  var uid = toInt(session && session.uid, 0, 0);
+  if (uid <= 0) {
+    return { ok: false, code: "unauthorized", error: "Ruxsat yo'q." };
+  }
+
+  var rows =
+    (
+      await dbPool.execute(
+        "SELECT id, user_id FROM support_tickets WHERE public_id = ? LIMIT 1",
+        [safePublicId],
+      )
+    )[0] || [];
+
+  if (!rows.length) {
+    return { ok: false, code: "not_found", error: "Ticket topilmadi." };
+  }
+
+  var row = rows[0] || {};
+  var ticketUserId = toInt(row.user_id, 0, 0);
+  var decision = authorizeSupportTicket(ticketUserId, session);
+  if (!decision.ok) {
+    return { ok: false, code: decision.code || "forbidden", error: "Ruxsat yo'q." };
+  }
+
+  return {
+    ok: true,
+    ticketId: toInt(row.id, 0, 0),
+    publicId: safePublicId,
+    uid: uid,
+    isAdmin: decision.isAdmin,
+    role: String(session && session.role ? session.role : ""),
+  };
+}
+
+const socketEventRateLimits = {
+  "session:refresh": { max: 12, windowMs: 60000 },
+  "notifications:subscribe": { max: 12, windowMs: 10000 },
+  "notifications:ack": { max: 100, windowMs: 10000 },
+  "notifications:unsubscribe": { max: 30, windowMs: 10000 },
+  "support:subscribe": { max: 12, windowMs: 10000 },
+  "support:unsubscribe": { max: 30, windowMs: 10000 },
+  "host:subjects:list": { max: 20, windowMs: 10000 },
+  "room:resolve": { max: 30, windowMs: 10000 },
+  "lobby:subscribe": { max: 10, windowMs: 10000 },
+  "lobby:unsubscribe": { max: 20, windowMs: 10000 },
+  "lobby:page": { max: 20, windowMs: 10000 },
+  "room:invite:create": { max: 20, windowMs: 10000 },
+  "invite:resolve": { max: 30, windowMs: 10000 },
+  "room:watch:create": { max: 20, windowMs: 10000 },
+  "watch:resolve": { max: 40, windowMs: 10000 },
+  "room:watch:join": { max: 25, windowMs: 10000 },
+  "room:joinByInvite": { max: 15, windowMs: 10000 },
+  "room:sync": { max: 25, windowMs: 10000 },
+  "room:create": { max: 5, windowMs: 10000 },
+  "room:join": { max: 10, windowMs: 10000 },
+  "room:ready": { max: 20, windowMs: 10000 },
+  "room:start": { max: 6, windowMs: 10000 },
+  "room:rematch": { max: 6, windowMs: 10000 },
+  "room:resume": { max: 6, windowMs: 10000 },
+  "voice:toggle": { max: 20, windowMs: 10000 },
+  "voice:signal": { max: 90, windowMs: 10000 },
+  "game:answer": { max: 40, windowMs: 10000 },
+  "room:leave": { max: 10, windowMs: 10000 },
+  "room:close": { max: 10, windowMs: 10000 },
+  "room:report": { max: 3, windowMs: 60000 },
+};
+
+// Generous per-IP ceilings for enumeration-sensitive lookups. Unlike the
+// per-socket table above, these survive across many sockets from the same
+// origin, so an attacker cannot reset the counter by reconnecting with a fresh
+// socket per probe. Only these lookup events are IP-capped and the limits are
+// high enough that legitimate play from a shared NAT is never affected. Fails
+// open when the client IP cannot be determined.
+var ipEventRateLimits = {
+  "room:resolve": { max: 200, windowMs: 60000 },
+  "lobby:subscribe": { max: 120, windowMs: 60000 },
+  "lobby:page": { max: 200, windowMs: 60000 },
+  "invite:resolve": { max: 200, windowMs: 60000 },
+  "watch:resolve": { max: 200, windowMs: 60000 },
+  "room:join": { max: 120, windowMs: 60000 },
+  "room:joinByInvite": { max: 120, windowMs: 60000 },
+  "room:watch:join": { max: 150, windowMs: 60000 },
+  "room:report": { max: 20, windowMs: 60000 },
+};
+
+function clientIpOf(socket) {
+  try {
+    return clientIpFromHandshake(
+      (socket && socket.handshake) || {},
+      cfg.trustedProxyHops,
+    );
+  } catch (err) {
+    return "";
+  }
+}
+
+function isIpEventRateLimited(ip, eventName) {
+  var cfgRate = ipEventRateLimits[eventName];
+  if (!cfgRate || !ip || !eventName) return false;
+
+  var now = Date.now();
+  var key = ip + "|" + eventName;
+  var state = ipEventRateState.get(key);
+
+  if (!state || !Number.isFinite(state.resetAt) || state.resetAt <= now) {
+    ipEventRateState.set(key, { count: 1, resetAt: now + cfgRate.windowMs });
+    return false;
+  }
+
+  state.count += 1;
+  return state.count > cfgRate.max;
+}
+
+function cleanupIpEventRateState() {
+  var now = Date.now();
+  ipEventRateState.forEach(function (state, key) {
+    if (!state || !Number.isFinite(state.resetAt) || state.resetAt <= now) {
+      ipEventRateState.delete(key);
+    }
+  });
+}
+
+function isSocketEventRateLimited(socketId, eventName) {
+  var cfgRate = socketEventRateLimits[eventName];
+  if (!cfgRate || !socketId || !eventName) return false;
+
+  var now = Date.now();
+  var key = socketId + ":" + eventName;
+  var state = socketEventRateState.get(key);
+
+  if (!state || !Number.isFinite(state.resetAt) || state.resetAt <= now) {
+    socketEventRateState.set(key, {
+      count: 1,
+      resetAt: now + cfgRate.windowMs,
+    });
+    return false;
+  }
+
+  state.count += 1;
+  if (state.count > cfgRate.max) {
+    return true;
+  }
+  return false;
+}
+
+function clearSocketEventRate(socketId) {
+  if (!socketId) return;
+  socketEventRateState.forEach(function (_value, key) {
+    if (key.indexOf(socketId + ":") === 0) {
+      socketEventRateState.delete(key);
+    }
+  });
+}
+
+function rejectRateLimit(ack) {
+  if (typeof ack === "function") {
+    ack({ ok: false, error: "So'rov tezligi yuqori." });
+  }
+}
+
+function hitRateLimit(socket, eventName, ack) {
+  if (!socket || !socket.id) return false;
+  if (isSocketEventRateLimited(socket.id, eventName)) {
+    rejectRateLimit(ack);
+    return true;
+  }
+  if (isIpEventRateLimited(clientIpOf(socket), eventName)) {
+    rejectRateLimit(ack);
+    return true;
+  }
+  return false;
+}
+
+function sanitizeInviteToken(input) {
+  return String(input == null ? "" : input)
+    .replace(/[^A-Za-z0-9_-]/g, "")
+    .slice(0, 80);
+}
+
+function registerRoomInviteToken(roomCode, token) {
+  if (!roomCode || !token) return;
+  var bucket = roomInviteTokens.get(roomCode);
+  if (!bucket) {
+    bucket = new Set();
+    roomInviteTokens.set(roomCode, bucket);
+  }
+  bucket.add(token);
+}
+
+function removeRoomInviteToken(roomCode, token) {
+  if (!roomCode || !token) return;
+  var bucket = roomInviteTokens.get(roomCode);
+  if (!bucket) return;
+  bucket.delete(token);
+  if (bucket.size <= 0) {
+    roomInviteTokens.delete(roomCode);
+  }
+}
+
+function removeInviteToken(token) {
+  var safeToken = sanitizeInviteToken(token);
+  if (!safeToken) return;
+  var record = inviteLinks.get(safeToken);
+  if (record && record.roomCode) {
+    removeRoomInviteToken(record.roomCode, safeToken);
+  }
+  inviteLinks.delete(safeToken);
+}
+
+function clearRoomInviteTokens(roomCode) {
+  var bucket = roomInviteTokens.get(roomCode);
+  if (!bucket) return;
+  Array.from(bucket).forEach(function (token) {
+    inviteLinks.delete(token);
+  });
+  roomInviteTokens.delete(roomCode);
+}
+
+function sanitizeWatchToken(input) {
+  return String(input == null ? "" : input)
+    .replace(/[^A-Za-z0-9_-]/g, "")
+    .slice(0, 96);
+}
+
+function registerRoomWatchToken(roomCode, token) {
+  if (!roomCode || !token) return;
+  var bucket = roomWatchTokens.get(roomCode);
+  if (!bucket) {
+    bucket = new Set();
+    roomWatchTokens.set(roomCode, bucket);
+  }
+  bucket.add(token);
+}
+
+function removeRoomWatchToken(roomCode, token) {
+  if (!roomCode || !token) return;
+  var bucket = roomWatchTokens.get(roomCode);
+  if (!bucket) return;
+  bucket.delete(token);
+  if (bucket.size <= 0) {
+    roomWatchTokens.delete(roomCode);
+  }
+}
+
+function removeWatchToken(token) {
+  var safeToken = sanitizeWatchToken(token);
+  if (!safeToken) return;
+  var record = watchLinks.get(safeToken);
+  if (record && record.roomCode) {
+    removeRoomWatchToken(record.roomCode, safeToken);
+  }
+  watchLinks.delete(safeToken);
+}
+
+function clearRoomWatchTokens(roomCode) {
+  var bucket = roomWatchTokens.get(roomCode);
+  if (!bucket) return;
+  Array.from(bucket).forEach(function (token) {
+    watchLinks.delete(token);
+  });
+  roomWatchTokens.delete(roomCode);
+}
+
+function getRoomInviteRecord(roomCode) {
+  var bucket = roomInviteTokens.get(roomCode);
+  if (!bucket || bucket.size <= 0) return null;
+  var found = null;
+  Array.from(bucket).some(function (token) {
+    var record = getActiveInviteRecord(token);
+    if (record) {
+      found = record;
+      return true;
+    }
+    return false;
+  });
+  return found;
+}
+
+function getRoomWatchRecord(roomCode) {
+  var bucket = roomWatchTokens.get(roomCode);
+  if (!bucket || bucket.size <= 0) return null;
+  var found = null;
+  Array.from(bucket).some(function (token) {
+    var record = getActiveWatchRecord(token);
+    if (record) {
+      found = record;
+      return true;
+    }
+    return false;
+  });
+  return found;
+}
+
+function cleanupInviteTokens() {
+  var now = Date.now();
+  inviteLinks.forEach(function (record, token) {
+    if (!record || !record.roomCode) {
+      inviteLinks.delete(token);
+      return;
+    }
+    var room = rooms.get(record.roomCode);
+    if (!room) {
+      removeInviteToken(token);
+      return;
+    }
+    if (room.status === "finished") {
+      removeInviteToken(token);
+      return;
+    }
+    if (
+      record.used ||
+      !Number.isFinite(record.expiresAt) ||
+      record.expiresAt <= now
+    ) {
+      removeInviteToken(token);
+    }
+  });
+}
+
+function cleanupWatchTokens() {
+  var now = Date.now();
+  watchLinks.forEach(function (record, token) {
+    if (!record || !record.roomCode) {
+      watchLinks.delete(token);
+      return;
+    }
+    var room = rooms.get(record.roomCode);
+    if (!room) {
+      removeWatchToken(token);
+      return;
+    }
+    if (!Number.isFinite(record.expiresAt) || record.expiresAt <= now) {
+      removeWatchToken(token);
+    }
+  });
+}
+
+function createInviteTokenForRoom(roomCode) {
+  cleanupInviteTokens();
+  var existing = getRoomInviteRecord(roomCode);
+  if (existing) {
+    return existing;
+  }
+
+  var token = "";
+  var attempt = 0;
+  while (!token && attempt < 20) {
+    attempt += 1;
+    var candidate = crypto
+      .randomBytes(18)
+      .toString("base64url")
+      .replace(/[^A-Za-z0-9_-]/g, "");
+    if (!candidate) continue;
+    candidate = candidate.slice(0, 36);
+    if (!inviteLinks.has(candidate)) {
+      token = candidate;
+    }
+  }
+
+  if (!token) {
+    token = crypto.randomBytes(12).toString("hex");
+  }
+
+  var now = Date.now();
+  var room = rooms.get(roomCode);
+  var expiresAt = Number(room && room.waitDeadlineAt ? room.waitDeadlineAt : 0);
+  if (!Number.isFinite(expiresAt) || expiresAt <= now) {
+    expiresAt =
+      now + Math.max(cfg.inviteTtlSec, cfg.roomWaitTimeoutSeconds, 300) * 1000;
+  }
+  var record = {
+    token: token,
+    roomCode: roomCode,
+    createdAt: now,
+    expiresAt: expiresAt,
+    used: false,
+    usedAt: 0,
+    usedBy: "",
+    oneTime: true,
+  };
+
+  inviteLinks.set(token, record);
+  registerRoomInviteToken(roomCode, token);
+  return record;
+}
+
+function createWatchTokenForRoom(roomCode) {
+  cleanupWatchTokens();
+  var existing = getRoomWatchRecord(roomCode);
+  if (existing) {
+    return existing;
+  }
+
+  var token = "";
+  var attempt = 0;
+  while (!token && attempt < 20) {
+    attempt += 1;
+    var candidate = crypto
+      .randomBytes(24)
+      .toString("base64url")
+      .replace(/[^A-Za-z0-9_-]/g, "");
+    if (!candidate) continue;
+    candidate = candidate.slice(0, 48);
+    if (!watchLinks.has(candidate)) {
+      token = candidate;
+    }
+  }
+
+  if (!token) {
+    token = crypto.randomBytes(18).toString("hex");
+  }
+
+  var now = Date.now();
+  var room = rooms.get(roomCode);
+  var roomExpiresAt = 0;
+  if (room) {
+    if (room.status === "finished") {
+      roomExpiresAt = Number(room.endedAt) + cfg.resultTtlSeconds * 1000;
+    } else {
+      roomExpiresAt = now + cfg.watchTtlSec * 1000;
+    }
+  }
+  if (!Number.isFinite(roomExpiresAt) || roomExpiresAt <= now) {
+    roomExpiresAt = now + cfg.watchTtlSec * 1000;
+  }
+  var record = {
+    token: token,
+    roomCode: roomCode,
+    createdAt: now,
+    expiresAt: roomExpiresAt,
+  };
+
+  watchLinks.set(token, record);
+  registerRoomWatchToken(roomCode, token);
+  return record;
+}
+
+function getActiveInviteRecord(token) {
+  var safeToken = sanitizeInviteToken(token);
+  if (!safeToken) return null;
+  var record = inviteLinks.get(safeToken);
+  if (!record) return null;
+  var now = Date.now();
+  if (
+    record.used ||
+    !Number.isFinite(record.expiresAt) ||
+    record.expiresAt <= now
+  ) {
+    removeInviteToken(safeToken);
+    return null;
+  }
+  var room = rooms.get(record.roomCode);
+  if (!room) {
+    removeInviteToken(safeToken);
+    return null;
+  }
+  if (room.status === "finished") {
+    removeInviteToken(safeToken);
+    return null;
+  }
+  return record;
+}
+
+function getActiveWatchRecord(token) {
+  var safeToken = sanitizeWatchToken(token);
+  if (!safeToken) return null;
+  var record = watchLinks.get(safeToken);
+  if (!record) return null;
+  var now = Date.now();
+  if (!Number.isFinite(record.expiresAt) || record.expiresAt <= now) {
+    removeWatchToken(safeToken);
+    return null;
+  }
+  var room = rooms.get(record.roomCode);
+  if (!room) {
+    removeWatchToken(safeToken);
+    return null;
+  }
+  return record;
+}
+
+function markInviteTokenUsed(token, identityId) {
+  var safeToken = sanitizeInviteToken(token);
+  if (!safeToken) return;
+  var record = inviteLinks.get(safeToken);
+  if (!record) return;
+  record.used = true;
+  record.usedAt = Date.now();
+  record.usedBy = String(identityId || "").slice(0, 191);
+  inviteLinks.set(safeToken, record);
+}
+
+function base64UrlDecode(input) {
+  var text = String(input || "")
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+  while (text.length % 4 !== 0) text += "=";
+  return Buffer.from(text, "base64").toString("utf8");
+}
+
+function safeHexEqual(a, b) {
+  try {
+    var bufA = Buffer.from(String(a || ""), "hex");
+    var bufB = Buffer.from(String(b || ""), "hex");
+    if (bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+  } catch (_) {
+    return false;
+  }
+}
+
+function verifySocketToken(token) {
+  var payload;
+  try {
+    payload = parseSignedSocketToken(token, {
+      secret: cfg.tokenSecret,
+      audience: "online-game",
+      purpose: "socket-auth",
+      maxTtlSeconds: 300,
+    });
+  } catch (_) {
+    return { ok: false, code: "invalid_token" };
+  }
+  if (!payload) return { ok: false, code: "invalid_token" };
+
+  var exp = toInt(payload.exp, 0, 0);
+
+  var uid = toInt(payload.uid, 0, 0);
+  var uname = String(payload.uname == null ? "" : payload.uname)
+    .trim()
+    .slice(0, 64);
+  var role =
+    String(payload.role == null ? "guest" : payload.role)
+      .trim()
+      .slice(0, 32) || "guest";
+  var sid = String(payload.sid == null ? "" : payload.sid)
+    .trim()
+    .slice(0, 128);
+  var gid = String(payload.gid == null ? "" : payload.gid)
+    .trim()
+    .slice(0, 64);
+
+  return {
+    ok: true,
+    session: {
+      uid: uid,
+      username: uname,
+      role: role,
+      supportAdmin: sessionSupportAdmin(payload),
+      sid: sid,
+      gid: gid,
+      exp: exp,
+      authenticated: uid > 0,
+    },
+  };
+}
+
+function buildIdentity(session) {
+  if (session.uid > 0) {
+    var sidPart = session.sid || "no-session";
+    return "u:" + session.uid + ":s:" + sidPart;
+  }
+
+  if (session.gid) {
+    return "g:" + session.gid;
+  }
+
+  return "a:" + crypto.randomBytes(10).toString("hex");
+}
+
+function isPreStartRoomStatus(status) {
+  var safe = String(status == null ? "" : status);
+  return safe === "waiting" || safe === "ready";
+}
+
+function getRoomWaitRemainingSec(room, atMs) {
+  if (!room || !isPreStartRoomStatus(room.status)) return 0;
+  var nowMs = Number.isFinite(atMs) && atMs > 0 ? atMs : Date.now();
+  var deadlineAt = Number(room.waitDeadlineAt || 0);
+  if (!Number.isFinite(deadlineAt) || deadlineAt <= 0) return 0;
+  var diffMs = deadlineAt - nowMs;
+  if (diffMs <= 0) return 0;
+  return Math.ceil(diffMs / 1000);
+}
+
+function formatWaitTimeoutLabel(waitSeconds) {
+  var safeSeconds = toInt(waitSeconds, 900, 1, 86400);
+  if (safeSeconds % 60 === 0) {
+    return String(safeSeconds / 60) + " daqiqa";
+  }
+  return String(safeSeconds) + " soniya";
+}
+
+function closeRoomByWaitTimeout(room) {
+  if (!room) return;
+  var liveRoom = rooms.get(room.code);
+  if (!liveRoom) return;
+  if (!isPreStartRoomStatus(liveRoom.status)) return;
+
+  markPreStartClose(liveRoom, CLOSE_WAIT_TIMEOUT);
+  delistRoom(liveRoom);
+  emitRoomEvent(liveRoom.code, "room:closed", {
+    reason: "waiting-timeout",
+    message:
+      formatWaitTimeoutLabel(roomWaitTimeoutSecondsFor(liveRoom)) +
+      " ichida o'yin boshlanmagani uchun room yopildi.",
+    redirectToMain: true,
+    redirectUrl: "/game/online",
+    waitTimeoutSec: roomWaitTimeoutSecondsFor(liveRoom),
+  });
+  destroyRoom(liveRoom.code);
+}
+
+function ensureRoomSpectatorsSet(room) {
+  if (!room) return new Set();
+  if (!(room.spectators instanceof Set)) {
+    room.spectators = new Set();
+  }
+  return room.spectators;
+}
+
+function addRoomSpectator(room, socketId) {
+  if (!room || !socketId) return;
+  var bucket = ensureRoomSpectatorsSet(room);
+  bucket.add(socketId);
+}
+
+function removeRoomSpectator(room, socketId) {
+  if (!room || !socketId || !(room.spectators instanceof Set)) return;
+  room.spectators.delete(socketId);
+}
+
+function getRoomSpectatorCount(room) {
+  if (!room || !(room.spectators instanceof Set)) return 0;
+  return room.spectators.size;
+}
+
+function emitVoicePresence(room) {
+  if (!room || !room.players) return;
+  emitRoomEvent(room.code, "voice:presence", {
+    host: !!(room.players.host && room.players.host.voiceEnabled),
+    guest: !!(room.players.guest && room.players.guest.voiceEnabled),
+  });
+}
+
+function setPlayerVoiceEnabled(room, side, enabled) {
+  if (!room || !room.players || !room.players[side]) return;
+  room.players[side].voiceEnabled = !!enabled;
+}
+
+function createEmptySpectatorQuestions() {
+  return {
+    activeSide: "",
+    host: null,
+    guest: null,
+  };
+}
+
+function normalizeSpectatorQuestionEntry(room, raw, fallbackSide) {
+  if (!raw || typeof raw !== "object") return null;
+  var side = String(raw.side || fallbackSide || "");
+  if (side !== "host" && side !== "guest") return null;
+
+  var question = String(raw.question || "")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!question) return null;
+
+  var options = Array.isArray(raw.options)
+    ? raw.options
+        .slice(0, 4)
+        .map(function (item) {
+          return String(item == null ? "" : item).trim();
+        })
+        .filter(Boolean)
+    : [];
+  if (!options.length) return null;
+
+  var selectedIndex = toInt(raw.selectedIndex, -1, -1, 10);
+  var correctIndex = toInt(raw.correctIndex, -1, -1, 10);
+  var seq = toInt(raw.seq, 0, 0);
+  var playerName = sanitizeTeamName(
+    raw.playerName ||
+      (room.players && room.players[side] ? room.players[side].name : ""),
+    "Foydalanuvchi",
+  );
+
+  return {
+    side: side,
+    seq: seq,
+    question: question,
+    options: options,
+    answered: !!raw.answered,
+    selectedIndex: selectedIndex,
+    correctIndex: correctIndex,
+    isCorrect: !!raw.isCorrect,
+    playerName: playerName,
+  };
+}
+
+function ensureSpectatorQuestions(room) {
+  if (!room) return createEmptySpectatorQuestions();
+
+  var raw = room.spectatorQuestion;
+  if (!raw || typeof raw !== "object") {
+    room.spectatorQuestion = createEmptySpectatorQuestions();
+    return room.spectatorQuestion;
+  }
+
+  // Backward-compatibility: convert old single-entry payload to side buckets.
+  if (Object.prototype.hasOwnProperty.call(raw, "question")) {
+    var converted = createEmptySpectatorQuestions();
+    var normalizedSingle = normalizeSpectatorQuestionEntry(
+      room,
+      raw,
+      raw.side || "",
+    );
+    if (normalizedSingle) {
+      converted[normalizedSingle.side] = normalizedSingle;
+      converted.activeSide = normalizedSingle.side;
+    }
+    room.spectatorQuestion = converted;
+    return room.spectatorQuestion;
+  }
+
+  if (typeof raw.activeSide !== "string") raw.activeSide = "";
+  if (!Object.prototype.hasOwnProperty.call(raw, "host")) raw.host = null;
+  if (!Object.prototype.hasOwnProperty.call(raw, "guest")) raw.guest = null;
+  room.spectatorQuestion = raw;
+  return room.spectatorQuestion;
+}
+
+function setSpectatorQuestionEntry(room, side, payload) {
+  var safeSide = String(side || "");
+  if (!room || (safeSide !== "host" && safeSide !== "guest")) return;
+  var bucket = ensureSpectatorQuestions(room);
+  var normalized = normalizeSpectatorQuestionEntry(room, payload, safeSide);
+  bucket[safeSide] = normalized;
+
+  if (normalized) {
+    bucket.activeSide = safeSide;
+    return;
+  }
+
+  if (bucket.activeSide === safeSide) {
+    if (bucket.host) bucket.activeSide = "host";
+    else if (bucket.guest) bucket.activeSide = "guest";
+    else bucket.activeSide = "";
+  }
+}
+
+function clearSpectatorQuestionEntry(room, side) {
+  var safeSide = String(side || "");
+  if (!room || (safeSide !== "host" && safeSide !== "guest")) return;
+  setSpectatorQuestionEntry(room, safeSide, null);
+}
+
+function buildSpectatorQuestionsState(room) {
+  var bucket = ensureSpectatorQuestions(room);
+  var host = normalizeSpectatorQuestionEntry(room, bucket.host, "host");
+  var guest = normalizeSpectatorQuestionEntry(room, bucket.guest, "guest");
+
+  var activeSide = String(bucket.activeSide || "");
+  if (activeSide !== "host" && activeSide !== "guest") {
+    activeSide = host ? "host" : guest ? "guest" : "";
+  } else if (activeSide === "host" && !host) {
+    activeSide = guest ? "guest" : "";
+  } else if (activeSide === "guest" && !guest) {
+    activeSide = host ? "host" : "";
+  }
+
+  return {
+    activeSide: activeSide,
+    host: host,
+    guest: guest,
+  };
+}
+
+function buildSpectatorQuestionState(room) {
+  var state = buildSpectatorQuestionsState(room);
+  if (state.activeSide === "host" && state.host) return state.host;
+  if (state.activeSide === "guest" && state.guest) return state.guest;
+  return null;
+}
+
+// Answer keys may leave the server only when the match can no longer be
+// influenced by them. "paused" is not safe: a paused room can resume.
+function isAnswerRevealAllowed(room) {
+  return !!room && room.status === "finished";
+}
+
+// Three views of the same entry:
+//   players            -> maskSpectatorEntry (no indices, no correctness)
+//   spectators, live   -> maskLiveSpectatorEntry (correctness, but no indices)
+//   spectators, ended  -> raw entry (full reveal in the final summary)
+function buildSpectatorQuestionView(room, spectatorView) {
+  var entry = buildSpectatorQuestionState(room);
+  if (!spectatorView) return maskSpectatorEntry(entry);
+  if (isAnswerRevealAllowed(room)) return entry;
+  return maskLiveSpectatorEntry(entry);
+}
+
+function buildSpectatorQuestionsView(room, spectatorView) {
+  var entries = buildSpectatorQuestionsState(room);
+  if (!spectatorView) return maskSpectatorQuestions(entries);
+  if (isAnswerRevealAllowed(room)) return entries;
+  return maskLiveSpectatorQuestions(entries);
+}
+
+function makeState(room, revealSpectatorAnswers) {
+  var host = room.players.host;
+  var guest = room.players.guest;
+  var spectatorView = revealSpectatorAnswers === true;
+
+  return {
+    code: room.code,
+    mode: room.mode || "subject",
+    status: room.status,
+    winner: room.winner,
+    finishReason: room.finishReason,
+    timeLimitSec: room.timeLimitSec,
+    remainingSec: room.remainingSec,
+    visibility: isRoomPublic(room) ? "public" : "private",
+    waitTimeoutSec: roomWaitTimeoutSecondsFor(room),
+    waitDeadlineAt: Number(room.waitDeadlineAt || 0),
+    waitRemainingSec: getRoomWaitRemainingSec(room),
+    ropePosition: room.rope.position,
+    ropeLimit: room.rope.limit,
+    spectatorCount: getRoomSpectatorCount(room),
+    spectatorQuestion: buildSpectatorQuestionView(room, spectatorView),
+    spectatorQuestions: buildSpectatorQuestionsView(room, spectatorView),
+    canStart:
+      room.status !== "active" &&
+      room.status !== "paused" &&
+      room.status !== "finished" &&
+      !!guest.identityId &&
+      guest.connected &&
+      !!guest.ready,
+    subject: {
+      id: room.subject.id,
+      name: room.subject.name,
+    },
+    math:
+      room.mode === "math" && room.mathConfig
+        ? {
+            operations: room.mathConfig.operations.slice(),
+            difficulty: room.mathConfig.difficulty,
+          }
+        : null,
+    // Opponent-facing bot metadata only: name + difficulty label. Internal
+    // tuning fields (delay/accuracy/jitter) are never exposed to clients or
+    // spectators.
+    opponentType: roomOpponentType(room),
+    bot: room.bot
+      ? {
+          name: guest.name,
+          difficulty: room.bot.difficulty,
+          difficultyLabel: room.bot.difficultyLabel,
+        }
+      : null,
+    players: {
+      host: {
+        name: host.name,
+        score: host.score,
+        connected: !!host.connected,
+        ready: !!host.ready,
+        exhausted: !!host.exhausted,
+        voiceEnabled: !!host.voiceEnabled,
+      },
+      guest: {
+        name: guest.name,
+        score: guest.score,
+        connected: !!guest.connected,
+        ready: !!guest.ready,
+        exhausted: !!guest.exhausted,
+        voiceEnabled: !!guest.voiceEnabled,
+        isBot: !!guest.isBot,
+      },
+    },
+  };
+}
+
+function emitRoomState(room) {
+  // Everyone in the room channel (players + spectators) gets the player state,
+  // with the opponent's answer detail fully masked. Spectator sockets then get
+  // their own state on top: correctness while the match runs, option indices
+  // only once it has finished. So neither an opponent nor a self-spectator on a
+  // watch link can read the key to a shared-bank question that is still ahead.
+  emitRoomEvent(room.code, "room:state", makeState(room, false));
+
+  if (room.spectators instanceof Set && room.spectators.size > 0) {
+    var spectatorState = makeState(room, true);
+    room.spectators.forEach(function (socketId) {
+      emitSocketEvent(socketId, "room:state", spectatorState);
+    });
+  }
+}
+
+function emitTick(room) {
+  emitRoomEvent(room.code, "game:tick", { remainingSec: room.remainingSec });
+}
+
+function emitToSide(room, side, eventName, payload) {
+  var player = room.players[side];
+  if (!player || !player.socketId) return;
+  emitSocketEvent(player.socketId, eventName, payload);
+}
+
+function emitRoomSnapshotToSide(room, side) {
+  if (!room) return;
+  emitRoomState(room);
+  emitVoicePresence(room);
+
+  if (room.status === "active" || room.status === "paused") {
+    if (side === "host" || side === "guest") {
+      sendCurrentQuestion(room, side);
+    }
+    emitTick(room);
+  }
+}
+
+function disconnectTimerKey(roomCode, side) {
+  return roomCode + ":" + side;
+}
+
+function clearDisconnectTimer(roomCode, side) {
+  var key = disconnectTimerKey(roomCode, side);
+  var timer = disconnectTimers.get(key);
+  if (timer) {
+    clearTimeout(timer);
+    disconnectTimers.delete(key);
+  }
+}
+
+function setDisconnectTimer(room, side, callback) {
+  clearDisconnectTimer(room.code, side);
+  var key = disconnectTimerKey(room.code, side);
+  var timer = setTimeout(function () {
+    disconnectTimers.delete(key);
+    callback();
+  }, cfg.matchGraceSeconds * 1000);
+  disconnectTimers.set(key, timer);
+}
+
+function clearRoomTimers(roomCode) {
+  clearDisconnectTimer(roomCode, "host");
+  clearDisconnectTimer(roomCode, "guest");
+}
+
+function generateUniqueRoomCode() {
+  var attempts = 0;
+  while (attempts < 2000) {
+    attempts += 1;
+    var code = randomCode(6);
+    if (!rooms.has(code)) return code;
+  }
+  var tick = 0;
+  while (tick < 1000) {
+    var fallbackCode = String((Date.now() + tick) % 1000000).padStart(6, "0");
+    if (!rooms.has(fallbackCode)) return fallbackCode;
+    tick += 1;
+  }
+  return String(Math.floor(Math.random() * 1000000)).padStart(6, "0");
+}
+function normalizeQuestionRows(rows) {
+  var out = [];
+  var i;
+
+  for (i = 0; i < rows.length; i += 1) {
+    var row = rows[i] || {};
+    var question = String(
+      row.question_text != null ? row.question_text : row.text,
+    )
+      .replace(/[\r\n\t]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    var list = [];
+    if (Array.isArray(row.options)) {
+      list = row.options
+        .map(function (item) {
+          return String(item == null ? "" : item).trim();
+        })
+        .filter(Boolean);
+    } else {
+      list = [
+        String(row.option1 == null ? "" : row.option1).trim(),
+        String(row.option2 == null ? "" : row.option2).trim(),
+        String(row.option3 == null ? "" : row.option3).trim(),
+        String(row.option4 == null ? "" : row.option4).trim(),
+      ].filter(Boolean);
+    }
+
+    var correctValue = String(
+      row.correct != null
+        ? row.correct
+        : row.correct_option != null
+          ? row.correct_option
+          : row.option1 == null
+            ? ""
+            : row.option1,
+    ).trim();
+
+    if (!question || !correctValue) continue;
+
+    var unique = [];
+    var seen = new Set();
+    var j;
+    for (j = 0; j < list.length; j += 1) {
+      var item = list[j];
+      if (seen.has(item)) continue;
+      seen.add(item);
+      unique.push(item);
+    }
+
+    if (unique.length < 2 || unique.indexOf(correctValue) === -1) continue;
+
+    out.push({
+      id: toInt(row.id, 0, 0),
+      text: question,
+      correct: correctValue,
+      options: unique,
+      imageUrl: String(row.imageUrl || row.image_url || "").trim(),
+      imageUnavailable: Boolean(row.imageUnavailable || row.image_unavailable),
+    });
+  }
+
+  return out;
+}
+
+function getMathQuestionCountByTime(timeLimitSec) {
+  if (toInt(timeLimitSec, 0, 0, 600) === 0) return 1500;
+  var safe = toInt(timeLimitSec, 60, 30, 600);
+  var scaled = safe * 2;
+  if (scaled < 120) scaled = 120;
+  if (scaled > 700) scaled = 700;
+  return scaled;
+}
+
+function getRandomMathOperation(operations) {
+  var list = normalizeMathOperations(operations);
+  if (!list.length) list = ["+"];
+  return list[randomInt(0, list.length - 1)];
+}
+
+function generateMathOptions(correctAnswer, operation) {
+  var correct = toInt(correctAnswer, 0);
+  var options = new Set([String(correct)]);
+  var spreadBase = Math.max(4, Math.floor(Math.abs(correct) * 0.3) + 3);
+  var guard = 0;
+
+  while (options.size < 4 && guard < 160) {
+    guard += 1;
+    var deltaLimit = spreadBase;
+    if (operation === "*") {
+      deltaLimit += 8;
+    } else if (operation === "/") {
+      deltaLimit = Math.max(3, Math.floor(Math.abs(correct) * 0.4) + 2);
+    }
+
+    var delta = randomInt(1, Math.max(2, deltaLimit));
+    var sign = Math.random() < 0.5 ? -1 : 1;
+    var candidate = correct + sign * delta;
+    if (candidate < 0) {
+      candidate = correct + delta;
+    }
+    if (!Number.isFinite(candidate) || candidate === correct) continue;
+    options.add(String(candidate));
+  }
+
+  while (options.size < 4) {
+    var fallback = randomInt(0, Math.max(20, Math.abs(correct) + 30));
+    if (fallback === correct) fallback += 1;
+    options.add(String(fallback));
+  }
+
+  return Array.from(options);
+}
+
+function generateCompareOptions(correctAnswer) {
+  var list = ["<", "=", ">"];
+  if (list.indexOf(correctAnswer) === -1) {
+    return list.slice();
+  }
+  return list.slice();
+}
+
+function mathQuestionFromExpression(index, expression) {
+  return {
+    id: -Math.abs(toInt(index, 1, 1, 2000000)),
+    text: expression.text,
+    correct: String(expression.answer),
+    options:
+      expression.op === "compare"
+        ? generateCompareOptions(String(expression.answer))
+        : generateMathOptions(expression.answer, expression.op),
+  };
+}
+
+function buildMathQuestionBank(count, operations, difficulty) {
+  var total = toInt(count, 120, 2, 2000);
+  var safeOps = normalizeMathOperations(operations);
+  if (!safeOps.length) safeOps = ["+"];
+
+  return buildMathExpressionBank(
+    total,
+    safeOps,
+    normalizeMathDifficulty(difficulty),
+    {
+      randomInt: randomInt,
+      pickOperation: function () {
+        return getRandomMathOperation(safeOps);
+      },
+    },
+  ).map(function (expression, index) {
+    return mathQuestionFromExpression(index + 1, expression);
+  });
+}
+
+function buildMathSubjectName(operations, difficulty) {
+  var safeOps = normalizeMathOperations(operations);
+  if (!safeOps.length) safeOps = ["+"];
+  var safeDifficulty = normalizeMathDifficulty(difficulty);
+  var difficultyText = MATH_DIFFICULTY_LABELS[safeDifficulty] || "Oson";
+  var opNames = safeOps.map(function (item) {
+    return item === "compare" ? "<=>" : item;
+  });
+  return safeSubjectName(
+    "Matematik savol-javob (" +
+      opNames.join(" ") +
+      ", " +
+      difficultyText +
+      ")",
+  );
+}
+
+function buildQuestionPayload(question, seq) {
+  var options = question.options.slice();
+  var isCompareQuestion =
+    options.length === 3 &&
+    options.indexOf("<") !== -1 &&
+    options.indexOf("=") !== -1 &&
+    options.indexOf(">") !== -1;
+  if (options.indexOf(question.correct) === -1) {
+    options.unshift(question.correct);
+  }
+
+  if (options.length > 4) {
+    var rest = options.filter(function (item) {
+      return item !== question.correct;
+    });
+    shuffleInPlace(rest);
+    options = [question.correct].concat(rest.slice(0, 3));
+  }
+
+  options = Array.from(new Set(options));
+  if (isCompareQuestion) {
+    options = ["<", "=", ">"];
+  } else {
+    shuffleInPlace(options);
+  }
+
+  var correctIndex = options.indexOf(question.correct);
+  if (correctIndex < 0) {
+    options[0] = question.correct;
+    correctIndex = 0;
+  }
+
+  return {
+    seq: seq,
+    qid: question.id,
+    question: question.text,
+    options: options,
+    correctIndex: correctIndex,
+    imageUrl: String(question.imageUrl || "").trim(),
+    imageUnavailable: Boolean(question.imageUnavailable),
+  };
+}
+
+function allQuestionsExhausted(room) {
+  return !!room.players.host.exhausted && !!room.players.guest.exhausted;
+}
+
+function scheduleRoomCleanup(room) {
+  if (room.cleanupTimer) {
+    clearTimeout(room.cleanupTimer);
+    room.cleanupTimer = null;
+  }
+
+  room.cleanupTimer = setTimeout(function () {
+    var liveRoom = rooms.get(room.code);
+    if (!liveRoom) return;
+
+    if (liveRoom.status === "finished" && !liveRoom.resultPersisted) {
+      persistFinishedMatch(liveRoom)
+        .then(function () {
+          liveRoom.persistRetryCount = 0;
+          destroyRoom(liveRoom.code);
+        })
+        .catch(function (err) {
+          liveRoom.resultPersisted = false;
+          liveRoom.persistRetryCount = toInt(
+            liveRoom.persistRetryCount,
+            0,
+            0,
+            10,
+          ) + 1;
+          logServerError("persist-finished-cleanup", err);
+          if (liveRoom.persistRetryCount < 3) {
+            scheduleRoomCleanup(liveRoom);
+            return;
+          }
+          console.error(
+            "[online-game:persist] room=" +
+              liveRoom.code +
+              " result ABANDONED unsaved after " +
+              liveRoom.persistRetryCount +
+              " cleanup retries",
+          );
+          deadLetterMatch(liveRoom, "abandoned");
+          destroyRoom(liveRoom.code);
+        });
+      return;
+    }
+
+    destroyRoom(liveRoom.code);
+  }, cfg.resultTtlSeconds * 1000);
+}
+
+function finalizeGame(room, reason, forcedWinner) {
+  if (!room || room.status === "finished") return;
+
+  delistRoom(room);
+  clearBotTimer(room);
+  room.status = "finished";
+  room.finishReason = reason || "unknown";
+  room.endedAt = Date.now();
+  room.lastActivityAt = room.endedAt;
+
+  room.winner = resolveWinner({
+    reason: reason,
+    forcedWinner: forcedWinner,
+    hostScore: room.players.host.score,
+    guestScore: room.players.guest.score,
+    ropePosition: room.rope.position,
+  });
+
+  clearRoomInviteTokens(room.code);
+
+  emitRoomState(room);
+  emitRoomEvent(room.code, "game:ended", {
+    winner: room.winner,
+    reason: room.finishReason,
+    ropePosition: room.rope.position,
+    ropeLimit: room.rope.limit,
+    scores: {
+      host: room.players.host.score,
+      guest: room.players.guest.score,
+    },
+    finishedAt: room.endedAt,
+  });
+
+  persistFinishedMatch(room).catch(function (err) {
+    room.resultPersisted = false;
+    logServerError("persist-finished-finalize", err);
+  });
+
+  scheduleRoomCleanup(room);
+}
+
+function maybeFinishByRope(room) {
+  if (room.status !== "active") return false;
+  if (Math.abs(room.rope.position) < room.rope.limit) return false;
+  finalizeGame(room, "rope", ropeWinner(room.rope.position));
+  return true;
+}
+
+function maybeFinishByExhaustion(room) {
+  if (room.status !== "active") return false;
+  if (!allQuestionsExhausted(room)) return false;
+  finalizeGame(room, "questions", null);
+  return true;
+}
+
+function resumeQuestionFlow(room) {
+  if (!room || room.status !== "active") return;
+
+  ["host", "guest"].forEach(function (side) {
+    var player = room.players[side];
+    if (!player || player.exhausted) return;
+
+    if (!player.currentQuestion) {
+      issueNextQuestion(room, side);
+      return;
+    }
+
+    if (player.currentQuestion.answered) {
+      issueNextQuestion(room, side);
+      return;
+    }
+
+    sendCurrentQuestion(room, side);
+  });
+
+  scheduleBotAnswer(room);
+  maybeFinishByExhaustion(room);
+}
+
+function updateWaitingStatus(room) {
+  if (
+    !room ||
+    room.status === "finished" ||
+    room.status === "active" ||
+    room.status === "paused"
+  ) {
+    return;
+  }
+
+  var guest = room.players.guest;
+  if (guest.identityId && guest.connected && guest.ready) {
+    room.status = "ready";
+    return;
+  }
+
+  room.status = "waiting";
+}
+
+function resetMatchState(room) {
+  deadLetterMatch(room, "reset");
+  clearBotTimer(room);
+  clearRoomWatchTokens(room.code);
+
+  room.winner = "";
+  room.finishReason = "";
+  room.endedAt = 0;
+  room.waitDeadlineAt = 0;
+  room.status = "active";
+  room.remainingSec = room.timeLimitSec;
+  room.rope.position = 0;
+  room.spectatorQuestion = createEmptySpectatorQuestions();
+  room.persistRetryCount = 0;
+
+  var host = room.players.host;
+  var guest = room.players.guest;
+
+  host.score = 0;
+  guest.score = 0;
+
+  // Rematch re-deal: both sides keep the same shared bank they were dealt at
+  // room creation, but each queue is reshuffled in place so the rematch is not a
+  // replay of the exact same question order. Each side still sees every question
+  // exactly once, so exhaustion fires after the same number of questions.
+  shuffleInPlace(host.questionQueue);
+  shuffleInPlace(guest.questionQueue);
+
+  host.queueIndex = 0;
+  guest.queueIndex = 0;
+
+  host.exhausted = false;
+  guest.exhausted = false;
+
+  host.currentQuestion = null;
+  guest.currentQuestion = null;
+  host.lastActionId = "";
+  guest.lastActionId = "";
+  guest.botWrongStreak = 0;
+
+  host.seq = 0;
+  guest.seq = 0;
+
+  room.startedAt = Date.now();
+  room.lastActivityAt = room.startedAt;
+  room.pausedAt = 0;
+  room.resultPersisted = false;
+
+  if (room.cleanupTimer) {
+    clearTimeout(room.cleanupTimer);
+    room.cleanupTimer = null;
+  }
+}
+
+function sendCurrentQuestion(room, side) {
+  var player = room.players[side];
+  if (!player || !player.currentQuestion) return;
+  if (player.currentQuestion.answered) return;
+
+  emitToSide(room, side, "game:question", {
+    side: side,
+    seq: player.currentQuestion.seq,
+    question: player.currentQuestion.question,
+    options: player.currentQuestion.options,
+    imageUrl: player.currentQuestion.imageUrl,
+    imageUnavailable: player.currentQuestion.imageUnavailable,
+  });
+}
+
+function issueNextQuestion(room, side) {
+  var player = room.players[side];
+  if (!player) return false;
+
+  // Each side walks its own full-bank queue once: no question is repeated and no
+  // question is recycled. Once the queue runs out the side is exhausted, and the
+  // match ends with reason "questions" when BOTH sides are exhausted.
+  if (player.queueIndex >= player.questionQueue.length) {
+    player.currentQuestion = null;
+    if (!player.exhausted) {
+      player.exhausted = true;
+      emitToSide(room, side, "game:question", { side: side, exhausted: true });
+    }
+    maybeFinishByExhaustion(room);
+    return false;
+  }
+
+  var sourceQuestion = player.questionQueue[player.queueIndex];
+  player.queueIndex += 1;
+  player.seq = player.seq + 1;
+
+  var payload = buildQuestionPayload(sourceQuestion, player.seq);
+  player.currentQuestion = {
+    seq: payload.seq,
+    qid: payload.qid,
+    question: payload.question,
+    options: payload.options,
+    correctIndex: payload.correctIndex,
+    imageUrl: payload.imageUrl,
+    imageUnavailable: payload.imageUnavailable,
+    answered: false,
+  };
+
+  emitToSide(room, side, "game:question", {
+    side: side,
+    seq: payload.seq,
+    question: payload.question,
+    options: payload.options,
+    imageUrl: payload.imageUrl,
+    imageUnavailable: payload.imageUnavailable,
+  });
+
+  var spectatorQuestion = {
+    side: side,
+    seq: payload.seq,
+    question: payload.question,
+    options: payload.options.slice(),
+    imageUrl: payload.imageUrl,
+    imageUnavailable: payload.imageUnavailable,
+    answered: false,
+    selectedIndex: -1,
+    correctIndex: -1,
+    isCorrect: false,
+    playerName: player.name,
+  };
+  setSpectatorQuestionEntry(room, side, spectatorQuestion);
+  // Spectator-only feed: players must not see the opponent's question text.
+  if (room.spectators instanceof Set) {
+    room.spectators.forEach(function (socketId) {
+      emitSocketEvent(socketId, "game:question:spectator", spectatorQuestion);
+    });
+  }
+
+  if (side === "guest") {
+    scheduleBotAnswer(room);
+  }
+
+  return true;
+}
+
+function isGuestBot(room) {
+  return !!(
+    room &&
+    room.bot &&
+    room.players &&
+    room.players.guest &&
+    room.players.guest.isBot
+  );
+}
+
+function clearBotTimer(room) {
+  if (room && room.botAnswerTimer) {
+    clearTimeout(room.botAnswerTimer);
+    room.botAnswerTimer = null;
+  }
+}
+
+// Schedules the virtual guest bot's answer for its current question after a
+// realistic reaction delay. The bot answers only its own guest question and
+// never peeks at the host question, so it holds no hidden information beyond a
+// real guest player. Re-armable: any prior pending answer is cancelled first.
+function scheduleBotAnswer(room) {
+  if (!isGuestBot(room)) return;
+  if (room.status !== "active") return;
+
+  var guest = room.players.guest;
+  if (
+    !guest.currentQuestion ||
+    guest.currentQuestion.answered ||
+    guest.exhausted
+  ) {
+    return;
+  }
+
+  clearBotTimer(room);
+  var roomCode = room.code;
+  var targetSeq = guest.currentQuestion.seq;
+  var delay = computeBotDelayMs(room.bot);
+
+  room.botAnswerTimer = setTimeout(function () {
+    var liveRoom = rooms.get(roomCode);
+    if (!liveRoom) return;
+    liveRoom.botAnswerTimer = null;
+    if (liveRoom.status !== "active" || !isGuestBot(liveRoom)) return;
+
+    var liveGuest = liveRoom.players.guest;
+    var question = liveGuest.currentQuestion;
+    if (!question || question.answered || question.seq !== targetSeq) return;
+
+    var decision = chooseBotAnswer(
+      liveRoom.bot,
+      question,
+      liveGuest.botWrongStreak,
+      Math.random,
+    );
+    liveGuest.botWrongStreak = toInt(decision.wrongStreak, 0, 0);
+
+    applyAnswer(liveRoom, "guest", decision.optionIndex, "");
+    advanceAfterAnswer(liveRoom, "guest");
+  }, delay);
+}
+
+// Applies a validated answer to the room: marks the question answered, updates
+// score + rope, and fans the result out to the answering side, the opponent,
+// and spectators. Shared by the human game:answer handler and the virtual bot so
+// scoring and broadcasting stay identical across both paths.
+function applyAnswer(room, side, optionIndex, actionId) {
+  var player = room.players[side];
+  var opponentSide = side === "host" ? "guest" : "host";
+  var opponent = room.players[opponentSide];
+
+  player.currentQuestion.answered = true;
+  if (actionId) {
+    player.lastActionId = actionId;
+  }
+
+  var isCorrect = optionIndex === player.currentQuestion.correctIndex;
+  if (isCorrect) {
+    player.score += 1;
+    if (side === "host") {
+      room.rope.position -= room.rope.step;
+    } else {
+      room.rope.position += room.rope.step;
+    }
+  } else {
+    var wrongStep = room.rope.step * room.rope.wrongStepFactor;
+    if (!Number.isFinite(wrongStep) || wrongStep <= 0) {
+      wrongStep = room.rope.step / 3;
+    }
+    if (side === "host") {
+      room.rope.position += wrongStep;
+    } else {
+      room.rope.position -= wrongStep;
+    }
+  }
+
+  if (room.rope.position > room.rope.limit)
+    room.rope.position = room.rope.limit;
+  if (room.rope.position < -room.rope.limit)
+    room.rope.position = -room.rope.limit;
+
+  emitToSide(room, side, "game:answer:self", {
+    seq: player.currentQuestion.seq,
+    selectedIndex: optionIndex,
+    correctIndex: player.currentQuestion.correctIndex,
+    isCorrect: isCorrect,
+    side: side,
+  });
+
+  if (opponent && opponent.socketId) {
+    emitToSide(room, opponentSide, "game:answer:opponent", {
+      side: side,
+      isCorrect: isCorrect,
+    });
+  }
+
+  var spectatorAnswer = {
+    side: side,
+    seq: player.currentQuestion.seq,
+    question: player.currentQuestion.question,
+    options: player.currentQuestion.options.slice(),
+    imageUrl: player.currentQuestion.imageUrl,
+    imageUnavailable: player.currentQuestion.imageUnavailable,
+    selectedIndex: optionIndex,
+    correctIndex: player.currentQuestion.correctIndex,
+    isCorrect: isCorrect,
+    answered: true,
+    playerName: player.name,
+  };
+  // The full entry (with the indices) is kept in room state so the post-match
+  // summary can reveal it, but it is never broadcast live: the room channel
+  // carries the player-masked state, and the spectator feed below is index-free
+  // until the room is "finished". This mask is the PRIMARY answer-secrecy
+  // defense. Both sides play the same shared bank in different orders, so a
+  // question shown on the opponent's panel is one the watcher may still face; a
+  // player who opens their own watch link from a logged-out session is
+  // indistinguishable from a real viewer, so a live correctIndex — or a
+  // selectedIndex on a correct answer — would hand them an answer key.
+  setSpectatorQuestionEntry(room, side, spectatorAnswer);
+  if (room.spectators instanceof Set && room.spectators.size > 0) {
+    var spectatorFeed = isAnswerRevealAllowed(room)
+      ? spectatorAnswer
+      : maskLiveSpectatorEntry(spectatorAnswer);
+    room.spectators.forEach(function (socketId) {
+      emitSocketEvent(socketId, "game:answer:spectator", spectatorFeed);
+    });
+  }
+
+  emitRoomState(room);
+  return isCorrect;
+}
+
+// Post-answer progression: finish on a rope knockout, otherwise deal the next
+// question to the answering side and check question exhaustion.
+function advanceAfterAnswer(room, side) {
+  if (maybeFinishByRope(room)) {
+    return;
+  }
+  issueNextQuestion(room, side);
+  maybeFinishByExhaustion(room);
+}
+
+function attachSocketToRoomSide(socket, room, side, identityId) {
+  var player = room.players[side];
+  if (!player) return;
+
+  // Claim the seat with the new socket id before dropping the old socket: the
+  // "disconnect" handler can run synchronously, and its stale-socket guard only
+  // skips the pause/forfeit path when player.socketId no longer matches.
+  var previousSocketId = player.socketId;
+  player.socketId = socket.id;
+
+  if (previousSocketId && previousSocketId !== socket.id) {
+    var oldSocket = io.sockets.sockets.get(previousSocketId);
+    if (oldSocket) {
+      oldSocket.disconnect(true);
+    }
+  }
+
+  player.identityId = identityId;
+  player.connected = true;
+  player.disconnectedAt = 0;
+  player.voiceEnabled = false;
+
+  socket.join(room.code);
+  if (cfg.publicRoomsEnabled) {
+    try {
+      socket.leave(LOBBY_CHANNEL);
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  socketPresence.set(socket.id, {
+    roomCode: room.code,
+    side: side,
+    identityId: identityId,
+  });
+
+  identityPresence.set(identityId, {
+    roomCode: room.code,
+    side: side,
+    socketId: socket.id,
+  });
+
+  clearDisconnectTimer(room.code, side);
+  emitToSide(room, side, "room:you", {
+    side: side,
+    code: room.code,
+  });
+}
+
+// Fail-closed: a session that belongs to one of the room's players (by userId
+// or identityId) can never be attached as a spectator of that same room, so the
+// answer-revealing spectator feed stays out of reach of the players. Returns
+// false when the attachment was rejected; callers must not send spectator state
+// in that case.
+function attachSocketAsSpectator(socket, room) {
+  if (!socket || !room) return false;
+  if (
+    resolveReconnectSideBySession(
+      room,
+      socket.data ? socket.data.session : null,
+      socket.data ? socket.data.identityId : "",
+    )
+  ) {
+    return false;
+  }
+
+  socket.join(room.code);
+  socketPresence.set(socket.id, {
+    roomCode: room.code,
+    side: "spectator",
+    identityId: "",
+  });
+  addRoomSpectator(room, socket.id);
+  emitSocketEvent(socket.id, "room:you", {
+    side: "spectator",
+    code: room.code,
+  });
+  return true;
+}
+
+function detachSocketPresence(socketId) {
+  var presence = socketPresence.get(socketId);
+  if (!presence) return null;
+
+  socketPresence.delete(socketId);
+
+  var identity = identityPresence.get(presence.identityId);
+  if (identity && identity.socketId === socketId) {
+    identity.socketId = "";
+    identityPresence.set(presence.identityId, identity);
+  }
+
+  return presence;
+}
+
+function clearIdentityPresenceLink(identityId, roomCode, side) {
+  if (!identityId) return;
+  var known = identityPresence.get(identityId);
+  if (!known) return;
+  if (roomCode && known.roomCode !== roomCode) return;
+  if (side && known.side !== side) return;
+  identityPresence.delete(identityId);
+}
+
+function clearGuestSeat(room) {
+  room.players.guest = {
+    side: "guest",
+    name: "Foydalanuvchi",
+    userId: 0,
+    identityId: "",
+    socketId: "",
+    connected: false,
+    disconnectedAt: 0,
+    ready: false,
+    isBot: false,
+    botWrongStreak: 0,
+    voiceEnabled: false,
+    score: 0,
+    questionQueue: room.players.guest.questionQueue,
+    queueIndex: 0,
+    exhausted: false,
+    currentQuestion: null,
+    seq: 0,
+    lastActionId: "",
+  };
+  clearSpectatorQuestionEntry(room, "guest");
+}
+
+function destroyRoom(code) {
+  var room = rooms.get(code);
+  if (!room) return;
+
+  deadLetterMatch(room, "destroyed");
+
+  delistRoom(room);
+  room.lastActivityAt = Date.now();
+  persistRoomSnapshot(room, {
+    status: room.status === "finished" ? "finished" : "closed",
+    lastActivityAt: room.lastActivityAt,
+    markClosed: room.status !== "finished",
+  }).catch(function (err) {
+    logServerError("persist-room-closed", err);
+  });
+
+  clearRoomTimers(code);
+  clearBotTimer(room);
+
+  ["host", "guest"].forEach(function (side) {
+    var player = room.players[side];
+    if (!player) return;
+
+    if (player.identityId) {
+      var known = identityPresence.get(player.identityId);
+      if (known && known.roomCode === room.code && known.side === side) {
+        identityPresence.delete(player.identityId);
+      }
+    }
+
+    if (player.socketId) {
+      socketPresence.delete(player.socketId);
+      var sock = io.sockets.sockets.get(player.socketId);
+      if (sock) {
+        try {
+          sock.leave(room.code);
+        } catch (_) {
+          // ignore
+        }
+      }
+    }
+  });
+
+  if (room.spectators instanceof Set) {
+    Array.from(room.spectators).forEach(function (socketId) {
+      if (!socketId) return;
+      socketPresence.delete(socketId);
+      var sock = io.sockets.sockets.get(socketId);
+      if (sock) {
+        try {
+          sock.leave(room.code);
+        } catch (_) {
+          // ignore
+        }
+      }
+    });
+    room.spectators.clear();
+  }
+
+  if (room.cleanupTimer) {
+    clearTimeout(room.cleanupTimer);
+    room.cleanupTimer = null;
+  }
+
+  clearRoomInviteTokens(room.code);
+  clearRoomWatchTokens(room.code);
+  rooms.delete(code);
+}
+
+async function getSubjectsForHost(userId) {
+  var response = await fetchJsonFromApp("/api/game-online/catalog", {
+    user_id: toInt(userId, 0, 0),
+  });
+  var rows = Array.isArray(response.subjects) ? response.subjects : [];
+  return rows.map(function (row) {
+    return {
+      id: toInt(row.id, 0, 0),
+      name: safeSubjectName(row.title || row.name),
+      questionCount: toInt(
+        row.questionCount != null ? row.questionCount : row.question_count,
+        0,
+        0,
+      ),
+      visibility: normalizeRoomVisibility(row.visibility),
+    };
+  });
+}
+
+async function getSubjectWithQuestions(userId, subjectId, publicRoom) {
+  try {
+    var response = await fetchJsonFromApp(
+      "/api/game-online/content-sets/" + toInt(subjectId, 0, 0),
+      {
+        user_id: toInt(userId, 0, 0),
+        public_room: publicRoom === true ? 1 : null,
+      },
+    );
+
+    var questions = normalizeQuestionRows(response.questions || []);
+    if (questions.length < 2) {
+      return { ok: false, error: "Online o'yin uchun kamida 2 ta savol kerak." };
+    }
+
+    var subject = response.subject && typeof response.subject === "object"
+      ? response.subject
+      : {};
+
+    return {
+      ok: true,
+      subject: {
+        id: toInt(subject.id, 0, 0),
+        name: safeSubjectName(subject.name),
+        language: normalizeContentLanguage(subject.language),
+      },
+      questions: questions,
+    };
+  } catch (err) {
+    if (err && err.fromApp === true && typeof err.message === "string" && err.message.trim()) {
+      return { ok: false, error: err.message.trim() };
+    }
+
+    logServerError("subject-fetch", err);
+
+    return {
+      ok: false,
+      error: "Savollar to'plamini olishda xatolik yuz berdi.",
+    };
+  }
+}
+
+function ensureSocketInRoom(socket, expectedSide) {
+  var presence = socketPresence.get(socket.id);
+  if (!presence) return null;
+  if (expectedSide && presence.side !== expectedSide) return null;
+
+  var room = rooms.get(presence.roomCode);
+  if (!room) return null;
+
+  return {
+    room: room,
+    side: presence.side,
+    presence: presence,
+  };
+}
+
+function resolveReconnectSideBySession(room, session, identityId) {
+  if (!room || !room.players) return "";
+  var host = room.players.host;
+  var guest = room.players.guest;
+  var uid = toInt(session && session.uid, 0, 0);
+
+  if (uid > 0) {
+    if (host && toInt(host.userId, 0, 0) === uid) return "host";
+    if (guest && toInt(guest.userId, 0, 0) === uid) return "guest";
+  }
+
+  if (host && host.identityId && host.identityId === identityId) return "host";
+  if (guest && guest.identityId && guest.identityId === identityId)
+    return "guest";
+  return "";
+}
+
+function recoverSocketFromRoomHint(socket, roomCodeHint, session, identityId) {
+  var safeCode = sanitizeRoomCode(roomCodeHint);
+  if (!safeCode) return false;
+
+  var room = rooms.get(safeCode);
+  if (!room) return false;
+
+  var side = resolveReconnectSideBySession(room, session, identityId);
+  if (side !== "host" && side !== "guest") return false;
+
+  attachSocketToRoomSide(socket, room, side, identityId);
+  syncLobbyEntry(room);
+  emitRoomSnapshotToSide(room, side);
+  return true;
+}
+
+// Resolves the host-owned room for a socket, re-attaching presence when a
+// reconnect/refresh left socketPresence empty for this socket.id. Recovery is
+// authorization-preserving: it only re-attaches the side that matches the
+// session by userId/identityId (resolveReconnectSideBySession), so a guest can
+// never be promoted to "host" here.
+function ensureHostSocketInRoom(socket) {
+  var info = ensureSocketInRoom(socket, "host");
+  if (info) return info;
+
+  if (socket && socket.data) {
+    recoverSocketFromRoomHint(
+      socket,
+      socket.data.roomCodeHint,
+      socket.data.session,
+      socket.data.identityId,
+    );
+  }
+
+  return ensureSocketInRoom(socket, "host");
+}
+
+function ensureIdentityCanEnterNewRoom(identityId, socketId, ack) {
+  if (!identityId) return true;
+
+  var linked = identityPresence.get(identityId);
+  if (!linked) return true;
+
+  var linkedRoom = rooms.get(linked.roomCode);
+  if (!linkedRoom || linkedRoom.status === "finished") {
+    identityPresence.delete(identityId);
+    return true;
+  }
+
+  if (linked.socketId && linked.socketId === socketId) {
+    return true;
+  }
+
+  if (typeof ack === "function") {
+    ack({ ok: false, error: "Avval hozirgi roomdan chiqing." });
+  }
+  return false;
+}
+
+function scheduleDisconnectAction(room, side) {
+  setDisconnectTimer(room, side, function () {
+    var currentRoom = rooms.get(room.code);
+    if (!currentRoom) return;
+
+    var player = currentRoom.players[side];
+    if (!player || player.connected) return;
+
+    if (currentRoom.status === "active" || currentRoom.status === "paused") {
+      var winner = side === "host" ? "guest" : "host";
+      finalizeGame(currentRoom, "disconnect", winner);
+      return;
+    }
+
+    if (side === "guest") {
+      clearGuestSeat(currentRoom);
+      updateWaitingStatus(currentRoom);
+      syncLobbyEntry(currentRoom);
+      emitRoomState(currentRoom);
+      emitVoicePresence(currentRoom);
+      return;
+    }
+
+    markPreStartClose(currentRoom, CLOSE_HOST_DISCONNECT);
+    emitRoomEvent(currentRoom.code, "room:closed", {
+      message: "Host xonadan chiqdi.",
+    });
+    destroyRoom(currentRoom.code);
+  });
+}
+
+let notificationPollBusy = false;
+let supportPollBusy = false;
+
+async function emitNotificationSnapshot(socket, sub) {
+  if (!socket || !sub) return { maxId: 0, unread: 0 };
+  var state = await fetchNotificationStateForUser(sub.uid);
+  if (state.unread !== sub.lastUnread) {
+    socket.emit("count", { ok: true, unread: state.unread });
+    sub.lastUnread = state.unread;
+  }
+  if (state.maxId > sub.lastId) {
+    socket.emit("notifications", {
+      ok: true,
+      unread: state.unread,
+      last_id: state.maxId,
+    });
+  }
+  return state;
+}
+
+function supportCanEditMessage(sub, row) {
+  if (!sub || !row) return false;
+  var senderRole = String(row.sender_role == null ? "" : row.sender_role);
+  var senderId = toInt(row.sender_id, 0, 0);
+  if (sub.isAdmin) {
+    return senderRole === "admin" && senderId === sub.uid;
+  }
+  return senderRole === "user" && senderId === sub.uid;
+}
+
+async function pollSupportSubscription(socket, sub) {
+  if (!socket || !sub) return;
+  var ticketId = toInt(sub.ticketId, 0, 0);
+  if (ticketId <= 0) return;
+
+  var lastKnownMessageId = toInt(sub.lastMessageId, 0, 0);
+  var messageRows =
+    (
+      await dbPool.execute(
+        "SELECT m.*, r.message AS reply_message, r.sender_role AS reply_sender_role, " +
+          "r.is_deleted AS reply_is_deleted " +
+          "FROM support_ticket_messages m " +
+          "LEFT JOIN support_ticket_messages r ON r.id = m.reply_to_id " +
+          "WHERE m.ticket_id = ? AND m.id > ? ORDER BY m.id ASC",
+        [ticketId, lastKnownMessageId],
+      )
+    )[0] || [];
+
+  var attachmentsByMessage = new Map();
+  if (messageRows.length > 0) {
+    var attachmentRows =
+      (
+        await dbPool.execute(
+          "SELECT a.*, m.id AS message_id " +
+            "FROM support_ticket_attachments a " +
+            "JOIN support_ticket_messages m ON m.id = a.message_id " +
+            "WHERE m.ticket_id = ? AND m.id > ? ORDER BY a.id ASC",
+          [ticketId, lastKnownMessageId],
+        )
+      )[0] || [];
+
+    attachmentRows.forEach(function (row) {
+      var messageId = toInt(row.message_id, 0, 0);
+      if (messageId <= 0) return;
+      if (!attachmentsByMessage.has(messageId)) {
+        attachmentsByMessage.set(messageId, []);
+      }
+      attachmentsByMessage.get(messageId).push(row);
+    });
+  }
+
+  messageRows.forEach(function (msg) {
+    var messageId = toInt(msg.id, 0, 0);
+    if (messageId <= 0) return;
+    if (messageId > sub.lastMessageId) {
+      sub.lastMessageId = messageId;
+    }
+
+    var files = attachmentsByMessage.get(messageId) || [];
+    var payloadFiles = files.map(function (file) {
+      var mime = String(file.mime_type == null ? "" : file.mime_type);
+      var attachmentId = toInt(file.id, 0, 0);
+      return {
+        id: attachmentId,
+        name: String(file.original_name == null ? "" : file.original_name),
+        mime: mime,
+        is_image: mime.indexOf("image/") === 0,
+        download_url: "/support/attachment?id=" + attachmentId,
+        view_url: "/support/attachment?id=" + attachmentId + "&view=1",
+      };
+    });
+
+    socket.emit("support:message", {
+      id: messageId,
+      ticket_id: sub.publicId,
+      sender_role: String(msg.sender_role == null ? "" : msg.sender_role),
+      can_edit: supportCanEditMessage(sub, msg),
+      reply_to_id: toInt(msg.reply_to_id, 0, 0),
+      reply_message: String(msg.reply_message == null ? "" : msg.reply_message),
+      reply_sender_role: String(
+        msg.reply_sender_role == null ? "" : msg.reply_sender_role,
+      ),
+      reply_is_deleted: toInt(msg.reply_is_deleted, 0, 0),
+      message: String(msg.message == null ? "" : msg.message),
+      created_at: String(msg.created_at == null ? "" : msg.created_at),
+      updated_at: String(msg.updated_at == null ? "" : msg.updated_at),
+      is_deleted: toInt(msg.is_deleted, 0, 0),
+      attachments: payloadFiles,
+    });
+  });
+
+  var statusRows =
+    (
+      await dbPool.execute(
+        "SELECT id, new_status, created_at FROM support_ticket_status_history " +
+          "WHERE ticket_id = ? AND id > ? ORDER BY id ASC",
+        [ticketId, toInt(sub.lastStatusId, 0, 0)],
+      )
+    )[0] || [];
+
+  statusRows.forEach(function (row) {
+    var statusId = toInt(row.id, 0, 0);
+    if (statusId <= 0) return;
+    if (statusId > sub.lastStatusId) {
+      sub.lastStatusId = statusId;
+    }
+    var statusMeta = supportStatusPayload(row.new_status);
+    socket.emit("support:status", {
+      id: statusId,
+      new_status: statusMeta.new_status,
+      label: statusMeta.label,
+      class: statusMeta.class,
+      created_at: String(row.created_at == null ? "" : row.created_at),
+    });
+  });
+
+  var editRows =
+    (
+      await dbPool.execute(
+        "SELECT m.*, r.message AS reply_message, r.sender_role AS reply_sender_role, " +
+          "r.is_deleted AS reply_is_deleted " +
+          "FROM support_ticket_messages m " +
+          "LEFT JOIN support_ticket_messages r ON r.id = m.reply_to_id " +
+          "WHERE m.ticket_id = ? AND m.updated_at IS NOT NULL AND m.updated_at > ? " +
+          "ORDER BY m.updated_at ASC",
+        [ticketId, normalizeSupportDateTime(sub.lastEditAt)],
+      )
+    )[0] || [];
+
+  editRows.forEach(function (row) {
+    var updatedAt = normalizeSupportDateTime(row.updated_at);
+    if (updatedAt > sub.lastEditAt) {
+      sub.lastEditAt = updatedAt;
+    }
+    socket.emit("support:edit", {
+      id: toInt(row.id, 0, 0),
+      sender_role: String(row.sender_role == null ? "" : row.sender_role),
+      can_edit: supportCanEditMessage(sub, row),
+      reply_to_id: toInt(row.reply_to_id, 0, 0),
+      reply_message: String(row.reply_message == null ? "" : row.reply_message),
+      reply_sender_role: String(
+        row.reply_sender_role == null ? "" : row.reply_sender_role,
+      ),
+      reply_is_deleted: toInt(row.reply_is_deleted, 0, 0),
+      message: String(row.message == null ? "" : row.message),
+      updated_at: updatedAt,
+      is_deleted: toInt(row.is_deleted, 0, 0),
+    });
+  });
+
+  if (!sub.isAdmin) {
+    var nowMs = Date.now();
+    if (nowMs - toInt(sub.lastPresenceTouchAt, 0, 0) >= 5000) {
+      await supportPresenceTouch(sub.uid, ticketId);
+      sub.lastPresenceTouchAt = nowMs;
+    }
+  }
+}
+
+async function pollNotificationSubscriptions() {
+  if (notificationPollBusy) return;
+  notificationPollBusy = true;
+  try {
+    var userEntries = Array.from(notificationUserSockets.entries());
+    var idx;
+    for (idx = 0; idx < userEntries.length; idx += 1) {
+      var entry = userEntries[idx];
+      var uid = toInt(entry[0], 0, 0);
+      var socketIds = entry[1];
+      if (!(socketIds instanceof Set) || socketIds.size <= 0) {
+        notificationUserSockets.delete(uid);
+        continue;
+      }
+
+      var state = await fetchNotificationStateForUser(uid);
+      Array.from(socketIds).forEach(function (socketId) {
+        var socket = io.sockets.sockets.get(socketId);
+        var sub = notificationSubscriptions.get(socketId);
+        if (!socket || !sub || sub.uid !== uid) {
+          removeNotificationSubscription(socketId);
+          return;
+        }
+
+        if (state.unread !== sub.lastUnread) {
+          socket.emit("count", { ok: true, unread: state.unread });
+          sub.lastUnread = state.unread;
+        }
+
+        if (state.maxId > sub.lastId) {
+          socket.emit("notifications", {
+            ok: true,
+            unread: state.unread,
+            last_id: state.maxId,
+          });
+        }
+      });
+    }
+  } catch (err) {
+    logServerError("notifications-poll", err);
+  } finally {
+    notificationPollBusy = false;
+  }
+}
+
+async function pollSupportSubscriptions() {
+  if (supportPollBusy) return;
+  supportPollBusy = true;
+  try {
+    var subEntries = Array.from(supportSubscriptions.entries());
+    var idx;
+    for (idx = 0; idx < subEntries.length; idx += 1) {
+      var item = subEntries[idx];
+      var socketId = item[0];
+      var sub = item[1];
+      var socket = io.sockets.sockets.get(socketId);
+      if (!socket || !sub) {
+        removeSupportSubscription(socketId);
+        continue;
+      }
+
+      try {
+        await pollSupportSubscription(socket, sub);
+      } catch (subErr) {
+        logServerError("support-poll", subErr);
+      }
+    }
+  } finally {
+    supportPollBusy = false;
+  }
+}
+
+io.use(function (socket, next) {
+  var auth =
+    socket.handshake && socket.handshake.auth ? socket.handshake.auth : {};
+
+  var token = "";
+  if (auth && typeof auth.token === "string") token = auth.token;
+  var roomCodeHint = "";
+  if (auth && typeof auth.roomCode === "string") {
+    roomCodeHint = sanitizeRoomCode(auth.roomCode);
+  }
+
+  var verified = verifySocketToken(token);
+  if (!verified.ok) {
+    next(new Error("unauthorized"));
+    return;
+  }
+
+  sessionIsActive(dbPool, verified.session, cfg.tokenSecret)
+    .then(function (active) {
+      if (!active) {
+        console.error("[online-game:auth] session inactive uid=" + (Number(verified.session.uid) || 0));
+        next(new Error("unauthorized"));
+        return;
+      }
+
+      socket.data.session = verified.session;
+      socket.data.identityId = buildIdentity(verified.session);
+      socket.data.roomCodeHint = roomCodeHint;
+      next();
+    })
+    .catch(function () {
+      next(new Error("unauthorized"));
+    });
+});
+
+const realtimeAuthSweep = setInterval(function () {
+  io.sockets.sockets.forEach(function (socket) {
+    var session = socket.data && socket.data.session;
+    if (!session) return;
+
+    if (Number(session.exp || 0) <= nowSec()) {
+      socket.disconnect(true);
+      return;
+    }
+
+    sessionIsActive(dbPool, session, cfg.tokenSecret)
+      .then(function (active) {
+        if (!active && socket.connected) socket.disconnect(true);
+      })
+      .catch(function () {
+        if (socket.connected) socket.disconnect(true);
+      });
+  });
+}, 30000);
+realtimeAuthSweep.unref();
+
+io.on("connection", function (socket) {
+  var session = socket.data.session;
+  var identityId = socket.data.identityId;
+
+  emitSocketEvent(socket.id, "session:ready", {
+    authenticated: !!session.authenticated,
+    username: session.username || "",
+    uid: session.uid,
+    expiresAt: toInt(session.exp, 0, 0),
+  });
+
+  socket.on("session:refresh", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "session:refresh", reply)) return;
+
+    var verified = verifySocketToken(
+      String(payload && payload.token ? payload.token : ""),
+    );
+    if (!verified.ok || !sameSocketIdentity(session, verified.session)) {
+      reply({
+        ok: false,
+        error: "Session tugadi. Sahifani yangilang.",
+        error_code: "unauthorized",
+      });
+      return;
+    }
+
+    sessionIsActive(dbPool, verified.session, cfg.tokenSecret)
+      .then(function (active) {
+        if (!active) {
+          console.error("[online-game:auth] refresh refused uid=" + (Number(verified.session.uid) || 0));
+          reply({
+            ok: false,
+            error: "Session tugadi. Sahifani yangilang.",
+            error_code: "unauthorized",
+          });
+          if (socket.connected) socket.disconnect(true);
+          return;
+        }
+
+        // Mutated in place: the connection closure and `socket.data.session`
+        // share this object, and the auth sweep reads the same reference.
+        session.exp = verified.session.exp;
+        session.username = verified.session.username;
+        session.role = verified.session.role;
+        session.supportAdmin = verified.session.supportAdmin;
+        reply({ ok: true, expiresAt: session.exp });
+      })
+      .catch(function () {
+        reply({
+          ok: false,
+          error: "Session tugadi. Sahifani yangilang.",
+          error_code: "unauthorized",
+        });
+      });
+  });
+
+  var recovered = false;
+  var previous = identityPresence.get(identityId);
+  if (previous) {
+    var prevRoom = rooms.get(previous.roomCode);
+    if (!prevRoom) {
+      identityPresence.delete(identityId);
+    } else if (prevRoom.status === "finished") {
+      identityPresence.delete(identityId);
+    } else {
+      var prevPlayer = prevRoom.players[previous.side];
+      if (prevPlayer && prevPlayer.identityId === identityId) {
+        attachSocketToRoomSide(socket, prevRoom, previous.side, identityId);
+        emitRoomSnapshotToSide(prevRoom, previous.side);
+        recovered = true;
+      } else {
+        identityPresence.delete(identityId);
+      }
+    }
+  }
+
+  if (!recovered && !socketPresence.has(socket.id)) {
+    recoverSocketFromRoomHint(
+      socket,
+      socket.data ? socket.data.roomCodeHint : "",
+      session,
+      identityId,
+    );
+  }
+
+  socket.on("notifications:subscribe", async function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "notifications:subscribe", reply)) return;
+
+    if (!session.authenticated || toInt(session.uid, 0, 0) <= 0) {
+      reply({ ok: false, error: "Ruxsat yo'q." });
+      return;
+    }
+
+    var lastId = toInt(
+      payload && (payload.last_id != null ? payload.last_id : payload.lastId),
+      0,
+      0,
+    );
+
+    removeNotificationSubscription(socket.id);
+    var sub = {
+      uid: toInt(session.uid, 0, 0),
+      lastId: lastId,
+      lastUnread: -1,
+    };
+    notificationSubscriptions.set(socket.id, sub);
+    addNotificationSocket(sub.uid, socket.id);
+
+    try {
+      var state = await emitNotificationSnapshot(socket, sub);
+      reply({
+        ok: true,
+        unread: state.unread,
+        max_id: state.maxId,
+      });
+    } catch (_) {
+      removeNotificationSubscription(socket.id);
+      reply({ ok: false, error: "Bildirishnomalarni ulashda xatolik." });
+    }
+  });
+
+  socket.on("notifications:ack", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "notifications:ack", reply)) return;
+
+    var sub = notificationSubscriptions.get(socket.id);
+    if (!sub) {
+      reply({
+        ok: false,
+        error: "Bildirishnomalar ulanmagan.",
+        error_code: "subscription_missing",
+      });
+      return;
+    }
+
+    var lastId = toInt(
+      payload && (payload.last_id != null ? payload.last_id : payload.lastId),
+      0,
+      0,
+    );
+    if (lastId > sub.lastId) {
+      sub.lastId = lastId;
+    }
+    reply({ ok: true });
+  });
+
+  socket.on("notifications:unsubscribe", function (_payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "notifications:unsubscribe", reply)) return;
+    removeNotificationSubscription(socket.id);
+    reply({ ok: true });
+  });
+
+  socket.on("support:subscribe", async function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "support:subscribe", reply)) return;
+
+    if (!session.authenticated || toInt(session.uid, 0, 0) <= 0) {
+      reply({
+        ok: false,
+        error: "Ruxsat yo'q.",
+        error_code: "unauthorized",
+      });
+      return;
+    }
+
+    var ticketPublicId = normalizeSupportPublicId(
+      payload &&
+        (payload.ticket_id != null ? payload.ticket_id : payload.ticketId),
+    );
+    if (!ticketPublicId) {
+      reply({
+        ok: false,
+        error: "Ticket topilmadi.",
+        error_code: "invalid_ticket",
+      });
+      return;
+    }
+
+    try {
+      var access = await verifySupportTicketAccess(ticketPublicId, session);
+      if (!access.ok) {
+        reply({
+          ok: false,
+          error: access.error || "Ruxsat yo'q.",
+          error_code: access.code || "forbidden",
+        });
+        return;
+      }
+
+      removeSupportSubscription(socket.id);
+      var sub = {
+        uid: access.uid,
+        role: access.role,
+        isAdmin: !!access.isAdmin,
+        ticketId: access.ticketId,
+        publicId: access.publicId,
+        lastMessageId: toInt(
+          payload &&
+            (payload.last_message_id != null
+              ? payload.last_message_id
+              : payload.lastMessageId),
+          0,
+          0,
+        ),
+        lastStatusId: toInt(
+          payload &&
+            (payload.last_status_id != null
+              ? payload.last_status_id
+              : payload.lastStatusId),
+          0,
+          0,
+        ),
+        lastEditAt: normalizeSupportDateTime(
+          payload &&
+            (payload.last_edit_at != null
+              ? payload.last_edit_at
+              : payload.lastEditAt),
+        ),
+        lastPresenceTouchAt: 0,
+      };
+
+      supportSubscriptions.set(socket.id, sub);
+      if (!sub.isAdmin) {
+        await supportPresenceTouch(sub.uid, sub.ticketId);
+        sub.lastPresenceTouchAt = Date.now();
+      }
+
+      await pollSupportSubscription(socket, sub);
+      reply({ ok: true });
+    } catch (_) {
+      removeSupportSubscription(socket.id);
+      reply({
+        ok: false,
+        error: "Realtime ulanishda xatolik yuz berdi.",
+        error_code: "server_error",
+      });
+    }
+  });
+
+  socket.on("support:unsubscribe", function (_payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "support:unsubscribe", reply)) return;
+    removeSupportSubscription(socket.id);
+    reply({ ok: true });
+  });
+
+  socket.on("host:subjects:list", async function (_payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "host:subjects:list", reply)) return;
+
+    if (!session.authenticated) {
+      reply({ ok: false, error: "Owner bo'lish uchun login kerak." });
+      return;
+    }
+
+    try {
+      var subjects = await getSubjectsForHost(session.uid);
+      reply({ ok: true, subjects: subjects });
+    } catch (err) {
+      reply({ ok: false, error: "Mavzularni olishda xatolik." });
+    }
+  });
+
+  socket.on("room:invite:create", function (_payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:invite:create", reply)) return;
+
+    var info = ensureSocketInRoom(socket, "host");
+    if (!info) {
+      reply({ ok: false, error: "Faqat host havola yaratadi." });
+      return;
+    }
+
+    var room = info.room;
+    if (room.status === "finished") {
+      reply({
+        ok: false,
+        error: "O'yin yakunlangan. Tomosha havolasi bekor qilingan.",
+      });
+      return;
+    }
+    if (room.status !== "waiting" && room.status !== "ready") {
+      reply({ ok: false, error: "Hozir taklif havolasi ochiq emas." });
+      return;
+    }
+
+    var guest = room.players.guest;
+    if (
+      guest &&
+      guest.connected &&
+      guest.identityId &&
+      guest.identityId !== identityId
+    ) {
+      reply({ ok: false, error: "2-o'yinchi allaqachon ulangan." });
+      return;
+    }
+
+    var invite = createInviteTokenForRoom(room.code);
+    reply({
+      ok: true,
+      token: invite.token,
+      code: room.code,
+      expiresAt: invite.expiresAt,
+      ttlSec: Math.max(
+        0,
+        Math.ceil((Number(invite.expiresAt || 0) - Date.now()) / 1000),
+      ),
+      oneTime: !!invite.oneTime,
+    });
+  });
+
+  socket.on("room:resolve", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:resolve", reply)) return;
+
+    var code = String(payload && payload.code ? payload.code : "")
+      .replace(/[^0-9]/g, "")
+      .slice(0, 6);
+    if (!code || code.length !== 6) {
+      reply({ ok: false, error: "Room kodi noto'g'ri." });
+      return;
+    }
+
+    var room = rooms.get(code);
+    if (!room) {
+      reply({ ok: false, error: "Room topilmadi." });
+      return;
+    }
+    if (room.status === "finished") {
+      reply({ ok: false, error: "Bu room yakunlangan." });
+      return;
+    }
+
+    var guest = room.players && room.players.guest ? room.players.guest : null;
+    if (!guest) {
+      reply({ ok: false, error: "Room topilmadi." });
+      return;
+    }
+    if (
+      (room.status === "active" || room.status === "paused") &&
+      guest.identityId &&
+      guest.identityId !== identityId
+    ) {
+      reply({ ok: false, error: "O'yin davom etmoqda." });
+      return;
+    }
+    if (
+      guest.identityId &&
+      guest.identityId !== identityId &&
+      guest.connected
+    ) {
+      reply({ ok: false, error: "Room to'lgan." });
+      return;
+    }
+
+    reply({
+      ok: true,
+      code: room.code,
+      status: room.status,
+      subjectName:
+        room.subject && room.subject.name ? room.subject.name : "Mavzu",
+    });
+  });
+
+  socket.on("invite:resolve", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "invite:resolve", reply)) return;
+
+    var token = sanitizeInviteToken(payload && payload.token);
+    var record = getActiveInviteRecord(token);
+    if (!record) {
+      reply({ ok: false, error: "Taklif havolasi yaroqsiz." });
+      return;
+    }
+
+    var room = rooms.get(record.roomCode);
+    if (!room || room.status === "finished") {
+      removeInviteToken(token);
+      reply({ ok: false, error: "Taklif havolasi yaroqsiz." });
+      return;
+    }
+    if (room.status !== "waiting" && room.status !== "ready") {
+      reply({ ok: false, error: "Taklif havolasi yopilgan." });
+      return;
+    }
+
+    var guest = room.players.guest;
+    if (
+      guest &&
+      guest.identityId &&
+      guest.identityId !== identityId &&
+      guest.connected
+    ) {
+      reply({ ok: false, error: "Room to'lgan." });
+      return;
+    }
+
+    reply({
+      ok: true,
+      token: token,
+      code: room.code,
+      subjectName:
+        room.subject && room.subject.name ? room.subject.name : "Mavzu",
+      expiresAt: record.expiresAt,
+      oneTime: !!record.oneTime,
+    });
+  });
+
+  socket.on("room:watch:create", function (_payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:watch:create", reply)) return;
+
+    var info = ensureSocketInRoom(socket);
+    if (!info) {
+      reply({ ok: false, error: "Roomga ulanmagansiz." });
+      return;
+    }
+    if (info.side !== "host" && info.side !== "guest") {
+      reply({ ok: false, error: "Faqat o'yinchilar tomosha havolasi yaratadi." });
+      return;
+    }
+
+    var room = info.room;
+    if (room.status === "finished") {
+      reply({ ok: false, error: "Room yakunlangan." });
+      return;
+    }
+
+    var watch = createWatchTokenForRoom(room.code);
+    reply({
+      ok: true,
+      token: watch.token,
+      code: room.code,
+      expiresAt: watch.expiresAt,
+      ttlSec: Math.max(
+        0,
+        Math.ceil((Number(watch.expiresAt || 0) - Date.now()) / 1000),
+      ),
+    });
+  });
+
+  socket.on("watch:resolve", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "watch:resolve", reply)) return;
+
+    var token = sanitizeWatchToken(payload && payload.token);
+    var record = getActiveWatchRecord(token);
+    if (!record) {
+      reply({ ok: false, error: "Tomosha havolasi yaroqsiz yoki eskirgan." });
+      return;
+    }
+
+    var room = rooms.get(record.roomCode);
+    if (!room) {
+      removeWatchToken(token);
+      reply({ ok: false, error: "Room topilmadi." });
+      return;
+    }
+    if (room.status === "finished") {
+      removeWatchToken(token);
+      reply({
+        ok: false,
+        error: "O'yin yakunlangan. Tomosha havolasi bekor qilingan.",
+      });
+      return;
+    }
+
+    reply({
+      ok: true,
+      token: token,
+      code: room.code,
+      status: room.status,
+      subjectName:
+        room.subject && room.subject.name ? room.subject.name : "Mavzu",
+      expiresAt: record.expiresAt,
+    });
+  });
+
+  socket.on("room:watch:join", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:watch:join", reply)) return;
+
+    var token = sanitizeWatchToken(payload && payload.token);
+    var record = getActiveWatchRecord(token);
+    if (!record) {
+      reply({ ok: false, error: "Tomosha havolasi yaroqsiz yoki eskirgan." });
+      return;
+    }
+
+    var room = rooms.get(record.roomCode);
+    if (!room) {
+      removeWatchToken(token);
+      reply({ ok: false, error: "Room topilmadi." });
+      return;
+    }
+    if (room.status === "finished") {
+      removeWatchToken(token);
+      reply({
+        ok: false,
+        error: "O'yin yakunlangan. Tomosha havolasi bekor qilingan.",
+      });
+      return;
+    }
+
+    // Defence in depth (first layer): a player of this room must never enter it
+    // as a spectator. The spectator feed still shows the opponent's question
+    // text and live correctness, which is a smaller but real edge. This check
+    // only catches a signed-in second session; a logged-out one looks like any
+    // other viewer, which is why the live feed is index-free regardless (second
+    // layer: maskLiveSpectatorEntry).
+    if (resolveReconnectSideBySession(room, session, identityId)) {
+      reply({ ok: false, error: "O'z o'yiningizni tomosha qila olmaysiz." });
+      return;
+    }
+
+    var existingPresence = socketPresence.get(socket.id);
+    if (existingPresence) {
+      var sameSpectator =
+        existingPresence.side === "spectator" &&
+        existingPresence.roomCode === room.code;
+      if (!sameSpectator) {
+        reply({ ok: false, error: "Avval hozirgi roomdan chiqing." });
+        return;
+      }
+      reply({
+        ok: true,
+        code: room.code,
+        youSide: "spectator",
+        state: makeState(room, true),
+      });
+      return;
+    }
+
+    if (!attachSocketAsSpectator(socket, room)) {
+      reply({ ok: false, error: "O'z o'yiningizni tomosha qila olmaysiz." });
+      return;
+    }
+    emitRoomState(room);
+    emitVoicePresence(room);
+
+    reply({
+      ok: true,
+      code: room.code,
+      youSide: "spectator",
+      state: makeState(room, true),
+    });
+  });
+
+  // Registered whatever the flag says: with the Node half off and the Laravel
+  // half on, an unregistered handler never acks and the section holds its
+  // loading block forever. lobbyAccessError() resolves the flag before any
+  // directory work, so an off server costs one refusal and no listing.
+  socket.on("lobby:subscribe", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "lobby:subscribe", reply)) return;
+
+    var refusal = lobbyAccessError(socket);
+    if (refusal) {
+      reply({ ok: false, error: refusal });
+      return;
+    }
+
+    var filters = normalizeLobbyFilters(payload);
+    filters.cursor = "";
+    socket.join(LOBBY_CHANNEL);
+
+    var page = readLobbyPage(filters);
+    reply({
+      ok: true,
+      rooms: page.rooms,
+      cursor: page.cursor,
+      total: page.total,
+    });
+  });
+
+  socket.on("lobby:unsubscribe", function (_payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "lobby:unsubscribe", reply)) return;
+
+    try {
+      socket.leave(LOBBY_CHANNEL);
+    } catch (_) {
+      // ignore
+    }
+    reply({ ok: true });
+  });
+
+  socket.on("lobby:page", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "lobby:page", reply)) return;
+
+    var refusal = lobbyAccessError(socket);
+    if (refusal) {
+      reply({ ok: false, error: refusal });
+      return;
+    }
+
+    var page = readLobbyPage(normalizeLobbyFilters(payload));
+    reply({
+      ok: true,
+      rooms: page.rooms,
+      cursor: page.cursor,
+      total: page.total,
+    });
+  });
+
+  socket.on("room:create", async function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:create", reply)) return;
+
+    if (!session.authenticated) {
+      reply({ ok: false, error: "Owner bo'lish uchun login kerak." });
+      return;
+    }
+
+    var existingPresence = socketPresence.get(socket.id);
+    if (existingPresence) {
+      reply({ ok: false, error: "Avval hozirgi roomdan chiqing." });
+      return;
+    }
+    if (!ensureIdentityCanEnterNewRoom(identityId, socket.id, reply)) {
+      return;
+    }
+
+    var createMode = normalizeRoomMode(payload && payload.mode);
+    var visibility = normalizeRoomVisibility(payload && payload.visibility);
+    var visibilityNotice = "";
+    var roomLanguage = normalizeContentLanguage(payload && payload.language);
+    var subjectId = toInt(payload && payload.subjectId, 0, 0);
+    var timeLimitSec = toInt(payload && payload.timeLimitSec, 60, 0, 600);
+    if ([0, 60, 180, 300, 600].indexOf(timeLimitSec) === -1) timeLimitSec = 60;
+
+    var teamName = sanitizeTeamName(
+      payload && payload.teamName,
+      session.username || "Foydalanuvchi",
+    );
+    if (!isNameAllowed(teamName)) {
+      reply({ ok: false, error: "Foydalanuvchi nomi mos emas." });
+      return;
+    }
+
+    var opponentType = normalizeOpponentType(payload && payload.opponentType);
+
+    if (visibility === "public") {
+      // The flag is resolved before any directory work, never after.
+      if (!cfg.publicRoomsEnabled) {
+        visibility = "private";
+        visibilityNotice =
+          "Ochiq roomlar hozircha yoqilmagan, room yopiq yaratildi.";
+      } else if (opponentType === "bot") {
+        // A bot fills the guest seat at creation, so a bot room can never be
+        // waiting for the opponent a public room advertises.
+        reply({
+          ok: false,
+          error: "Ochiq roomda raqib sifatida bot tanlanmaydi.",
+        });
+        return;
+      } else if (lobby.isFull(lobbyDirectory)) {
+        visibility = "private";
+        visibilityNotice =
+          "Ochiq roomlar ro'yxati to'lgan, room yopiq yaratildi.";
+      }
+    }
+
+    var botConfig = null;
+    var botName = "";
+    if (opponentType === "bot") {
+      botConfig = buildBotConfig(payload && payload.bot);
+      botName = sanitizeTeamName(
+        payload && payload.bot ? payload.bot.name : "",
+        "Bot",
+      );
+      if (!isNameAllowed(botName)) botName = "Bot";
+    }
+
+    try {
+      var subject = null;
+      var questionBank = [];
+      var mathConfig = null;
+
+      if (createMode === "math") {
+        var mathPayload =
+          payload && typeof payload.math === "object" ? payload.math : {};
+        var operations = normalizeMathOperations(mathPayload.operations);
+        if (!operations.length) {
+          operations = ["+"];
+        }
+        var difficulty = normalizeMathDifficulty(mathPayload.difficulty);
+        var questionCount = getMathQuestionCountByTime(timeLimitSec);
+
+        questionBank = buildMathQuestionBank(
+          questionCount,
+          operations,
+          difficulty,
+        );
+        mathConfig = {
+          operations: operations.slice(),
+          difficulty: difficulty,
+        };
+        subject = {
+          id: 0,
+          name: buildMathSubjectName(operations, difficulty),
+        };
+      } else {
+        if (subjectId <= 0) {
+          reply({ ok: false, error: "Mavzuni tanlang." });
+          return;
+        }
+
+        var bundle = await getSubjectWithQuestions(
+          session.uid,
+          subjectId,
+          visibility === "public",
+        );
+        if (!bundle.ok) {
+          reply({
+            ok: false,
+            error: bundle.error || "Mavzu bo'yicha savollar topilmadi.",
+          });
+          return;
+        }
+
+        questionBank = bundle.questions;
+        subject = {
+          id: bundle.subject.id,
+          name: bundle.subject.name,
+        };
+        roomLanguage =
+          normalizeContentLanguage(bundle.subject.language) || roomLanguage;
+      }
+
+      // Shared bank: both sides get the SAME questions, each in its own
+      // independently shuffled order (see lib/question-queue.cjs).
+      var queues = splitQuestionQueues(questionBank, shuffleInPlace);
+      if (!queues.hostQueue.length || !queues.guestQueue.length) {
+        reply({
+          ok: false,
+          error: "Kamida 2 ta sifatli savol bo'lishi kerak.",
+        });
+        return;
+      }
+
+      var code = generateUniqueRoomCode();
+      var createdAt = Date.now();
+      var waitTimeoutSec =
+        visibility === "public"
+          ? cfg.publicWaitTimeoutSeconds
+          : cfg.roomWaitTimeoutSeconds;
+      var room = {
+        code: code,
+        createdAt: createdAt,
+        guestJoinedAt: 0,
+        lastActivityAt: createdAt,
+        waitDeadlineAt: createdAt + waitTimeoutSec * 1000,
+        startedAt: 0,
+        pausedAt: 0,
+        endedAt: 0,
+        cleanupTimer: null,
+        persistPromise: null,
+        persistRetryCount: 0,
+        completedMatchCount: 0,
+        spectators: new Set(),
+        spectatorQuestion: createEmptySpectatorQuestions(),
+        status: "waiting",
+        winner: "",
+        finishReason: "",
+        resultPersisted: false,
+        mode: createMode,
+        visibility: visibility,
+        language: roomLanguage,
+        bot: botConfig,
+        botAnswerTimer: null,
+        mathConfig: mathConfig,
+        subject: {
+          id: subject.id,
+          name: subject.name,
+        },
+        timeLimitSec: timeLimitSec,
+        remainingSec: timeLimitSec,
+        rope: {
+          position: 0,
+          step: 50,
+          wrongStepFactor: 1 / 3,
+          limit: 300,
+        },
+        players: {
+          host: {
+            side: "host",
+            name: teamName,
+            userId: toInt(session.uid, 0, 0),
+            identityId: identityId,
+            socketId: "",
+            connected: true,
+            disconnectedAt: 0,
+            ready: true,
+            voiceEnabled: false,
+            score: 0,
+            questionQueue: queues.hostQueue,
+            queueIndex: 0,
+            exhausted: false,
+            currentQuestion: null,
+            seq: 0,
+            lastActionId: "",
+          },
+          guest: botConfig
+            ? {
+                // Virtual bot guest: occupies the guest slot and is marked
+                // connected + ready at creation so the host is never blocked
+                // waiting for a real second player. It has no socket, so all
+                // emitToSide(guest, ...) calls are no-ops by design.
+                side: "guest",
+                name: botName,
+                userId: 0,
+                identityId: "bot:" + code,
+                socketId: "",
+                connected: true,
+                disconnectedAt: 0,
+                ready: true,
+                isBot: true,
+                botWrongStreak: 0,
+                voiceEnabled: false,
+                score: 0,
+                questionQueue: queues.guestQueue,
+                queueIndex: 0,
+                exhausted: false,
+                currentQuestion: null,
+                seq: 0,
+                lastActionId: "",
+              }
+            : {
+                side: "guest",
+                name: "Foydalanuvchi",
+                userId: 0,
+                identityId: "",
+                socketId: "",
+                connected: false,
+                disconnectedAt: 0,
+                ready: false,
+                isBot: false,
+                botWrongStreak: 0,
+                voiceEnabled: false,
+                score: 0,
+                questionQueue: queues.guestQueue,
+                queueIndex: 0,
+                exhausted: false,
+                currentQuestion: null,
+                seq: 0,
+                lastActionId: "",
+              },
+        },
+      };
+
+      rooms.set(code, room);
+      attachSocketToRoomSide(socket, room, "host", identityId);
+      updateWaitingStatus(room);
+      room.lastActivityAt = Date.now();
+
+      if (room.visibility === "public") {
+        var published = publishLobbyEntry(room);
+        if (!published.ok) {
+          room.visibility = "private";
+          room.waitDeadlineAt =
+            room.createdAt + cfg.roomWaitTimeoutSeconds * 1000;
+          visibilityNotice =
+            published.reason === "full"
+              ? "Ochiq roomlar ro'yxati to'lgan, room yopiq yaratildi."
+              : "Room ro'yxatga qo'shilmadi, room yopiq yaratildi.";
+        }
+      }
+
+      persistRoomSnapshot(room).catch(function (err) {
+        logServerError("persist-room-created", err);
+      });
+      emitRoomState(room);
+      emitVoicePresence(room);
+
+      reply({
+        ok: true,
+        code: code,
+        youSide: "host",
+        visibility: room.visibility,
+        visibilityNotice: visibilityNotice,
+        state: makeState(room),
+      });
+    } catch (err) {
+      logServerError("room:create", err);
+      reply({ ok: false, error: "Room yaratishda xatolik." });
+    }
+  });
+
+  socket.on("room:join", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:join", reply)) return;
+    var existingPresence = socketPresence.get(socket.id);
+    if (existingPresence) {
+      reply({ ok: false, error: "Avval hozirgi roomdan chiqing." });
+      return;
+    }
+    if (!ensureIdentityCanEnterNewRoom(identityId, socket.id, reply)) {
+      return;
+    }
+
+    var code = sanitizeRoomCode(payload && payload.code);
+    var teamName = sanitizeTeamName(
+      payload && payload.teamName,
+      "Foydalanuvchi",
+    );
+    if (!isNameAllowed(teamName)) {
+      reply({ ok: false, error: "Foydalanuvchi nomi mos emas." });
+      return;
+    }
+
+    if (!code || code.length !== 6) {
+      reply({ ok: false, error: "Room kodi noto'g'ri." });
+      return;
+    }
+
+    var room = rooms.get(code);
+    if (!room) {
+      reply({ ok: false, error: "Room topilmadi." });
+      return;
+    }
+
+    if (room.status === "finished") {
+      reply({ ok: false, error: "Bu room yakunlangan." });
+      return;
+    }
+
+    var guest = room.players.guest;
+    var shouldEmitGuestJoined =
+      !guest.identityId || guest.identityId !== identityId;
+    if (
+      (room.status === "active" || room.status === "paused") &&
+      guest.identityId &&
+      guest.identityId !== identityId
+    ) {
+      reply({ ok: false, error: "O'yin davom etmoqda." });
+      return;
+    }
+
+    if (
+      guest.identityId &&
+      guest.identityId !== identityId &&
+      guest.connected
+    ) {
+      reply({ ok: false, error: "Room to'lgan." });
+      return;
+    }
+
+    if (isRoomPublic(room) && !session.authenticated) {
+      reply({ ok: false, error: PUBLIC_ROOM_SIGN_IN_ERROR });
+      return;
+    }
+
+    // Before the ack: the window in which two clients both see a room that is
+    // already filled closes at the earliest point the join is certain.
+    delistRoom(room);
+
+    guest.name = teamName;
+    guest.userId = toInt(session.uid, 0, 0);
+    if (!room.guestJoinedAt) {
+      room.guestJoinedAt = Date.now();
+    }
+    var readyWanted = true;
+    if (payload && Object.prototype.hasOwnProperty.call(payload, "ready")) {
+      readyWanted = !!payload.ready;
+    }
+    guest.ready = readyWanted;
+    guest.voiceEnabled = false;
+
+    attachSocketToRoomSide(socket, room, "guest", identityId);
+    updateWaitingStatus(room);
+    room.lastActivityAt = Date.now();
+    persistRoomSnapshot(room).catch(function (err) {
+      logServerError("persist-room-joined", err);
+    });
+    emitRoomState(room);
+    emitVoicePresence(room);
+    if (shouldEmitGuestJoined) {
+      emitRoomEvent(room.code, "room:guest:joined", {
+        code: room.code,
+        guestName: guest.name,
+        joinedAt: Date.now(),
+      });
+    }
+
+    reply({
+      ok: true,
+      code: room.code,
+      youSide: "guest",
+      state: makeState(room),
+    });
+  });
+
+  socket.on("room:joinByInvite", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:joinByInvite", reply)) return;
+
+    var existingPresence = socketPresence.get(socket.id);
+    if (existingPresence) {
+      reply({ ok: false, error: "Avval hozirgi roomdan chiqing." });
+      return;
+    }
+    if (!ensureIdentityCanEnterNewRoom(identityId, socket.id, reply)) {
+      return;
+    }
+
+    var token = sanitizeInviteToken(payload && payload.token);
+    var record = getActiveInviteRecord(token);
+    if (!record) {
+      reply({ ok: false, error: "Taklif havolasi yaroqsiz." });
+      return;
+    }
+
+    var room = rooms.get(record.roomCode);
+    if (!room || room.status === "finished") {
+      removeInviteToken(token);
+      reply({ ok: false, error: "Taklif havolasi yaroqsiz." });
+      return;
+    }
+    if (room.status !== "waiting" && room.status !== "ready") {
+      reply({ ok: false, error: "Taklif havolasi yopilgan." });
+      return;
+    }
+
+    var guest = room.players.guest;
+    var shouldEmitGuestJoined =
+      !guest.identityId || guest.identityId !== identityId;
+    if (
+      (room.status === "active" || room.status === "paused") &&
+      guest.identityId &&
+      guest.identityId !== identityId
+    ) {
+      reply({ ok: false, error: "O'yin davom etmoqda." });
+      return;
+    }
+    if (
+      guest.identityId &&
+      guest.identityId !== identityId &&
+      guest.connected
+    ) {
+      reply({ ok: false, error: "Room to'lgan." });
+      return;
+    }
+
+    var teamName = sanitizeTeamName(
+      payload && payload.teamName,
+      "Foydalanuvchi",
+    );
+    if (!isNameAllowed(teamName)) {
+      reply({ ok: false, error: "Foydalanuvchi nomi mos emas." });
+      return;
+    }
+    var readyWanted = true;
+    if (payload && Object.prototype.hasOwnProperty.call(payload, "ready")) {
+      readyWanted = !!payload.ready;
+    }
+
+    if (isRoomPublic(room) && !session.authenticated) {
+      reply({ ok: false, error: PUBLIC_ROOM_SIGN_IN_ERROR });
+      return;
+    }
+
+    delistRoom(room);
+
+    guest.name = teamName;
+    guest.userId = toInt(session.uid, 0, 0);
+    if (!room.guestJoinedAt) {
+      room.guestJoinedAt = Date.now();
+    }
+    guest.ready = readyWanted;
+    guest.voiceEnabled = false;
+
+    attachSocketToRoomSide(socket, room, "guest", identityId);
+    updateWaitingStatus(room);
+    room.lastActivityAt = Date.now();
+    persistRoomSnapshot(room).catch(function (err) {
+      logServerError("persist-room-invite-joined", err);
+    });
+    emitRoomState(room);
+    emitVoicePresence(room);
+    if (shouldEmitGuestJoined) {
+      emitRoomEvent(room.code, "room:guest:joined", {
+        code: room.code,
+        guestName: guest.name,
+        joinedAt: Date.now(),
+      });
+    }
+    markInviteTokenUsed(token, identityId);
+
+    reply({
+      ok: true,
+      code: room.code,
+      youSide: "guest",
+      state: makeState(room),
+    });
+  });
+
+  socket.on("room:sync", function (_payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:sync", reply)) return;
+
+    var info = ensureSocketInRoom(socket);
+    if (!info) {
+      reply({ ok: false, error: "Roomga ulanmagansiz." });
+      return;
+    }
+
+    emitRoomSnapshotToSide(info.room, info.side);
+    reply({
+      ok: true,
+      side: info.side,
+      code: info.room.code,
+      state: makeState(info.room),
+    });
+  });
+
+  socket.on("room:ready", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:ready", reply)) return;
+    var info = ensureSocketInRoom(socket, "guest");
+
+    if (!info) {
+      reply({ ok: false, error: "Roomga ulanmagansiz." });
+      return;
+    }
+
+    var room = info.room;
+    if (
+      room.status === "active" ||
+      room.status === "paused" ||
+      room.status === "finished"
+    ) {
+      reply({ ok: false, error: "Bu holatda ready o'zgarmaydi." });
+      return;
+    }
+
+    room.players.guest.ready = !!(payload && payload.ready);
+    updateWaitingStatus(room);
+    delistRoom(room);
+    emitRoomState(room);
+
+    reply({ ok: true, state: makeState(room) });
+  });
+
+  socket.on("room:start", function (_payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:start", reply)) return;
+    var info = ensureHostSocketInRoom(socket);
+
+    if (!info) {
+      reply({ ok: false, error: "Faqat host boshlaydi." });
+      return;
+    }
+
+    var room = info.room;
+
+    if (room.status === "active") {
+      reply({ ok: false, error: "O'yin allaqachon boshlangan." });
+      return;
+    }
+
+    // A paused match is resumed via room:resume; starting it here would run
+    // resetMatchState and wipe the current score.
+    if (room.status === "paused") {
+      reply({ ok: false, error: "O'yin pauzada. Davom ettirish kerak." });
+      return;
+    }
+
+    if (room.status === "finished") {
+      reply({ ok: false, error: "Room yakunlangan." });
+      return;
+    }
+
+    if (
+      !room.players.guest.identityId ||
+      !room.players.guest.connected ||
+      !room.players.guest.ready
+    ) {
+      reply({ ok: false, error: "2-o'yinchi tayyor emas." });
+      return;
+    }
+
+    delistRoom(room);
+    resetMatchState(room);
+    persistRoomSnapshot(room).catch(function (err) {
+      logServerError("persist-room-started", err);
+    });
+    emitRoomState(room);
+
+    issueNextQuestion(room, "host");
+    issueNextQuestion(room, "guest");
+
+    emitTick(room);
+    reply({ ok: true, state: makeState(room) });
+  });
+  socket.on("room:rematch", async function (_payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:rematch", reply)) return;
+    var info = ensureHostSocketInRoom(socket);
+
+    if (!info) {
+      reply({ ok: false, error: "Faqat host qayta o'ynashni boshlaydi." });
+      return;
+    }
+
+    var room = info.room;
+    if (room.status !== "finished") {
+      reply({ ok: false, error: "Qayta o'ynash faqat yakundan keyin mumkin." });
+      return;
+    }
+
+    var guest = room.players.guest;
+    if (!guest || !guest.identityId || !guest.connected) {
+      emitRoomState(room);
+      reply({ ok: false, error: "2-o'yinchi roomdan chiqib ketgan." });
+      return;
+    }
+
+    if (!guest.ready) {
+      guest.ready = true;
+    }
+
+    try {
+      await persistFinishedMatch(room);
+    } catch (_) {
+      room.resultPersisted = false;
+    }
+
+    delistRoom(room);
+    resetMatchState(room);
+    persistRoomSnapshot(room).catch(function (err) {
+      logServerError("persist-room-rematch", err);
+    });
+    emitRoomState(room);
+
+    issueNextQuestion(room, "host");
+    issueNextQuestion(room, "guest");
+
+    emitTick(room);
+    reply({ ok: true, state: makeState(room) });
+  });
+  socket.on("room:resume", function (_payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:resume", reply)) return;
+    var info = ensureHostSocketInRoom(socket);
+
+    if (!info) {
+      reply({ ok: false, error: "Faqat host davom ettiradi." });
+      return;
+    }
+
+    var room = info.room;
+
+    if (room.status !== "paused") {
+      reply({ ok: false, error: "Room pauzada emas." });
+      return;
+    }
+
+    if (!room.players.host.connected || !room.players.guest.connected) {
+      reply({ ok: false, error: "Ikkala o'yinchi ham online bo'lishi kerak." });
+      return;
+    }
+
+    room.status = "active";
+    room.pausedAt = 0;
+    syncLobbyEntry(room);
+    emitRoomState(room);
+    emitTick(room);
+    resumeQuestionFlow(room);
+    reply({ ok: true, state: makeState(room) });
+  });
+
+  socket.on("voice:toggle", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "voice:toggle", reply)) return;
+    var info = ensureSocketInRoom(socket);
+
+    if (!info || (info.side !== "host" && info.side !== "guest")) {
+      reply({
+        ok: false,
+        error: "Voice uchun avval o'yinchi sifatida roomga kiring.",
+      });
+      return;
+    }
+
+    var room = info.room;
+    var side = info.side;
+
+    if (isRoomPublic(room)) {
+      reply({ ok: false, error: "Ochiq roomda ovozli aloqa o'chirilgan." });
+      return;
+    }
+
+    var enabled = !!(payload && payload.enabled);
+    var player = room.players[side];
+    if (!player) {
+      reply({ ok: false, error: "O'yinchi topilmadi." });
+      return;
+    }
+
+    if (!player.connected) {
+      enabled = false;
+    }
+
+    setPlayerVoiceEnabled(room, side, enabled);
+    emitRoomState(room);
+    emitVoicePresence(room);
+
+    var opponentSide = side === "host" ? "guest" : "host";
+    var opponent = room.players[opponentSide];
+    if (enabled && opponent && opponent.connected && opponent.voiceEnabled) {
+      emitRoomEvent(room.code, "voice:ready", { initiator: "host" });
+    }
+
+    reply({ ok: true, enabled: enabled });
+  });
+
+  socket.on("voice:signal", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "voice:signal", reply)) return;
+    var info = ensureSocketInRoom(socket);
+
+    if (!info || (info.side !== "host" && info.side !== "guest")) {
+      reply({ ok: false, error: "Voice signaling uchun ruxsat yo'q." });
+      return;
+    }
+
+    var room = info.room;
+    var side = info.side;
+
+    if (isRoomPublic(room)) {
+      reply({ ok: false, error: "Ochiq roomda ovozli aloqa o'chirilgan." });
+      return;
+    }
+
+    var player = room.players[side];
+    if (!player || !player.voiceEnabled) {
+      reply({ ok: false, error: "Voice yoqilmagan." });
+      return;
+    }
+
+    var opponentSide = side === "host" ? "guest" : "host";
+    var opponent = room.players[opponentSide];
+    if (
+      !opponent ||
+      !opponent.connected ||
+      !opponent.voiceEnabled ||
+      !opponent.socketId
+    ) {
+      reply({ ok: false, error: "Sherik voice rejimida emas." });
+      return;
+    }
+
+    var data = payload && typeof payload.data === "object" ? payload.data : {};
+    var outbound = {};
+
+    if (data.description && typeof data.description === "object") {
+      var descType = String(data.description.type || "").toLowerCase();
+      var descSdp = String(data.description.sdp || "");
+      if (
+        (descType === "offer" || descType === "answer") &&
+        descSdp &&
+        descSdp.length <= 16000
+      ) {
+        outbound.description = {
+          type: descType,
+          sdp: descSdp,
+        };
+      }
+    }
+
+    if (data.candidate && typeof data.candidate === "object") {
+      var candValue = String(data.candidate.candidate || "");
+      if (candValue && candValue.length <= 4000) {
+        outbound.candidate = {
+          candidate: candValue,
+          sdpMid: String(data.candidate.sdpMid || "").slice(0, 120),
+          sdpMLineIndex: toInt(data.candidate.sdpMLineIndex, 0, 0, 1000),
+        };
+      }
+    }
+
+    if (!outbound.description && !outbound.candidate) {
+      reply({ ok: false, error: "Signal formati noto'g'ri." });
+      return;
+    }
+
+    emitToSide(room, opponentSide, "voice:signal", {
+      from: side,
+      data: outbound,
+    });
+    reply({ ok: true });
+  });
+
+  socket.on("game:answer", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "game:answer", reply)) return;
+    var info = ensureSocketInRoom(socket);
+
+    if (!info) {
+      reply({ ok: false, error: "Roomga ulanmagansiz." });
+      return;
+    }
+
+    if (info.side !== "host" && info.side !== "guest") {
+      reply({ ok: false, error: "Tomoshabinlar javob bera olmaydi." });
+      return;
+    }
+
+    var room = info.room;
+    var side = info.side;
+
+    if (room.status !== "active") {
+      reply({ ok: false, error: "O'yin aktiv emas." });
+      return;
+    }
+
+    var player = room.players[side];
+
+    if (!player.currentQuestion) {
+      reply({ ok: false, error: "Savol mavjud emas." });
+      return;
+    }
+
+    var seq = toInt(payload && payload.seq, 0, 0);
+    var optionIndex = toInt(payload && payload.optionIndex, -1, -1, 10);
+    var actionId = String(
+      payload && payload.actionId ? payload.actionId : "",
+    ).slice(0, 64);
+
+    if (actionId && actionId === player.lastActionId) {
+      reply({ ok: true, duplicate: true });
+      return;
+    }
+
+    if (seq !== player.currentQuestion.seq) {
+      reply({ ok: false, error: "Savol eskirgan." });
+      return;
+    }
+
+    if (player.currentQuestion.answered) {
+      reply({ ok: false, error: "Bu savolga javob berilgan." });
+      return;
+    }
+
+    if (
+      optionIndex < 0 ||
+      optionIndex >= player.currentQuestion.options.length
+    ) {
+      reply({ ok: false, error: "Javob varianti noto'g'ri." });
+      return;
+    }
+
+    applyAnswer(room, side, optionIndex, actionId);
+    reply({ ok: true });
+    advanceAfterAnswer(room, side);
+  });
+
+  // O-92: public-room report before the directory flag may flip. The server
+  // names the other seat; the client only chooses a fixed reason code.
+  socket.on(
+    "room:report",
+    createRoomReportHandler({
+      socket: socket,
+      session: session,
+      hitRateLimit: hitRateLimit,
+      toInt: toInt,
+      socketPresence: socketPresence,
+      rooms: rooms,
+      isRoomPublic: isRoomPublic,
+      roomReport: roomReport,
+      assertTablesReady: assertOnlineStatsTablesReady,
+      dbPool: dbPool,
+      logServerError: logServerError,
+    }),
+  );
+
+  socket.on("room:leave", function (_payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:leave", reply)) return;
+
+    var presence = detachSocketPresence(socket.id);
+    if (!presence) {
+      reply({ ok: true });
+      return;
+    }
+
+    var room = rooms.get(presence.roomCode);
+    if (!room) {
+      reply({ ok: true });
+      return;
+    }
+
+    try {
+      socket.leave(room.code);
+    } catch (_) {
+      // ignore
+    }
+
+    var side = presence.side;
+    if (side === "spectator") {
+      removeRoomSpectator(room, socket.id);
+      emitRoomState(room);
+      reply({ ok: true });
+      return;
+    }
+
+    clearIdentityPresenceLink(presence.identityId, room.code, side);
+
+    var player = room.players[side];
+    if (player) {
+      player.connected = false;
+      player.socketId = "";
+      player.disconnectedAt = Date.now();
+      player.ready = false;
+      player.voiceEnabled = false;
+    }
+    emitVoicePresence(room);
+
+    if (room.status === "finished") {
+      emitRoomState(room);
+      reply({ ok: true });
+      return;
+    }
+
+    if (room.status === "active" || room.status === "paused") {
+      var winner = side === "host" ? "guest" : "host";
+      finalizeGame(room, "forfeit", winner);
+      reply({ ok: true });
+      return;
+    }
+
+    if (side === "guest") {
+      clearGuestSeat(room);
+      updateWaitingStatus(room);
+      syncLobbyEntry(room);
+      emitRoomState(room);
+      emitVoicePresence(room);
+      reply({ ok: true });
+      return;
+    }
+
+    markPreStartClose(room, CLOSE_HOST_LEFT);
+    delistRoom(room);
+    emitRoomEvent(room.code, "room:closed", {
+      message: "Host xonadan chiqdi.",
+    });
+    destroyRoom(room.code);
+    reply({ ok: true });
+  });
+
+  socket.on("room:close", async function (_payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:close", reply)) return;
+    var info = ensureSocketInRoom(socket);
+    if (!info) {
+      reply({ ok: true });
+      return;
+    }
+
+    var room = info.room;
+    if (room.status !== "finished") {
+      reply({ ok: false, error: "Room hali yakunlanmagan." });
+      return;
+    }
+
+    delistRoom(room);
+
+    var side = info.side;
+    var identityId = info.presence ? info.presence.identityId : "";
+    detachSocketPresence(socket.id);
+    if (side === "spectator") {
+      removeRoomSpectator(room, socket.id);
+      try {
+        socket.leave(room.code);
+      } catch (_) {
+        // ignore
+      }
+      emitRoomState(room);
+      reply({ ok: true });
+      return;
+    }
+
+    clearIdentityPresenceLink(identityId, room.code, side);
+    try {
+      socket.leave(room.code);
+    } catch (_) {
+      // ignore
+    }
+
+    var player = room.players[side];
+    if (player) {
+      player.connected = false;
+      player.socketId = "";
+      player.disconnectedAt = Date.now();
+      player.ready = false;
+      player.voiceEnabled = false;
+    }
+
+    // Backward compatibility for older clients: close only current user's session.
+    emitRoomState(room);
+    emitVoicePresence(room);
+    reply({ ok: true });
+  });
+
+  socket.on("disconnect", function () {
+    clearSocketEventRate(socket.id);
+    removeNotificationSubscription(socket.id);
+    removeSupportSubscription(socket.id);
+    var presence = detachSocketPresence(socket.id);
+    if (!presence) return;
+
+    var room = rooms.get(presence.roomCode);
+    if (!room) return;
+
+    var side = presence.side;
+    if (side === "spectator") {
+      removeRoomSpectator(room, socket.id);
+      emitRoomState(room);
+      return;
+    }
+
+    var player = room.players[side];
+    if (!player) return;
+    if (player.socketId && player.socketId !== socket.id) {
+      // Ignore stale disconnect from an older socket after session handoff.
+      return;
+    }
+
+    player.connected = false;
+    player.socketId = "";
+    player.disconnectedAt = Date.now();
+    player.voiceEnabled = false;
+    emitVoicePresence(room);
+
+    if (room.status === "active") {
+      room.status = "paused";
+      room.pausedAt = Date.now();
+      emitRoomState(room);
+      scheduleDisconnectAction(room, side);
+      return;
+    }
+
+    if (
+      room.status === "paused" ||
+      room.status === "waiting" ||
+      room.status === "ready"
+    ) {
+      updateWaitingStatus(room);
+      if (side === "host") {
+        delistRoom(room);
+      } else {
+        syncLobbyEntry(room);
+      }
+      emitRoomState(room);
+      scheduleDisconnectAction(room, side);
+      return;
+    }
+
+    if (room.status === "finished") {
+      clearIdentityPresenceLink(presence.identityId, room.code, side);
+      emitRoomState(room);
+      emitVoicePresence(room);
+    }
+  });
+});
+
+setInterval(function () {
+  var nowMs = Date.now();
+  rooms.forEach(function (room) {
+    if (
+      isPreStartRoomStatus(room.status) &&
+      Number(room.waitDeadlineAt || 0) > 0 &&
+      getRoomWaitRemainingSec(room, nowMs) <= 0
+    ) {
+      closeRoomByWaitTimeout(room);
+      return;
+    }
+
+    if (room.status !== "active") return;
+    if (toInt(room.timeLimitSec, 0, 0, 600) === 0) {
+      emitTick(room);
+      return;
+    }
+
+    room.remainingSec -= 1;
+    if (room.remainingSec < 0) room.remainingSec = 0;
+
+    emitTick(room);
+
+    if (room.remainingSec <= 0) {
+      finalizeGame(room, "time", null);
+    }
+  });
+}, 1000);
+
+setInterval(function () {
+  pollNotificationSubscriptions().catch(function (err) {
+    logServerError("notifications-poll", err);
+  });
+}, 4000);
+
+setInterval(function () {
+  pollSupportSubscriptions().catch(function (err) {
+    logServerError("support-poll", err);
+  });
+}, 1200);
+
+setInterval(function () {
+  cleanupInviteTokens();
+  cleanupWatchTokens();
+  cleanupIpEventRateState();
+}, 15000);
+
+async function start() {
+  try {
+    await enableRedisAdapter();
+    await assertOnlineStatsTablesReady();
+    httpServer.listen(cfg.port, cfg.host, function () {
+      console.log(
+        "[online-game] listening on " +
+          cfg.host +
+          ":" +
+          cfg.port +
+          " — SINGLE-INSTANCE only (room state is in-process; horizontal scaling needs shared room state or pin-affinity routing)",
+      );
+    });
+  } catch (err) {
+    logServerError("start", err);
+    process.exit(1);
+  }
+}
+
+async function shutdown(signal) {
+  rooms.forEach(function (room) {
+    deadLetterMatch(room, "shutdown");
+  });
+
+  try {
+    io.close();
+  } catch (_) {
+    // ignore
+  }
+
+  try {
+    httpServer.close();
+  } catch (_) {
+    // ignore
+  }
+
+  try {
+    await dbPool.end();
+  } catch (_) {
+    // ignore
+  }
+
+  try {
+    if (redisPub) await redisPub.quit();
+  } catch (_) {
+    // ignore
+  }
+
+  try {
+    if (redisSub) await redisSub.quit();
+  } catch (_) {
+    // ignore
+  }
+
+  process.exit(0);
+}
+
+process.on("SIGINT", function () {
+  shutdown("SIGINT");
+});
+
+process.on("SIGTERM", function () {
+  shutdown("SIGTERM");
+});
+
+process.on("uncaughtException", function (err) {
+  logServerError("uncaughtException", err);
+  process.exit(1);
+});
+
+process.on("unhandledRejection", function (reason) {
+  logServerError("unhandledRejection", reason);
+});
+
+start();

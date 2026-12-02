@@ -1,0 +1,331 @@
+#!/usr/bin/env sh
+# Verify the deployed static asset cache policy (docs/ai/static-asset-caching.md)
+# and the three nginx snippets that must answer before the front controller.
+#
+#   scripts/verify-cache-headers.sh https://edugames.uz
+#
+# Run after every release and after any nginx change. Exit 0 = policy is live.
+#
+# Cache checks, per URL: the expected Cache-Control, a revalidator (ETag or
+# Last-Modified), and the absence of Set-Cookie. Set-Cookie is the one that
+# silently kills the whole strategy: Cloudflare never caches a response that
+# carries one, however generous the Cache-Control is.
+#
+# Compression checks, per URL: Content-Encoding and Vary on a text response,
+# and the absence of Content-Encoding on an already-compressed .mp4. Cloudflare
+# compresses cached hits itself, so only an origin request can see this policy.
+#
+# Status checks, per URL: the expected HTTP status and, again, no Set-Cookie.
+# They prove cache.conf's static catch-all, deny.conf and canonical-path.conf
+# are included and in the right order. What this script CANNOT see is the
+# real-client-IP rewrite — a correct and a broken realip.conf return identical
+# responses. That half runs on the host: scripts/verify-real-ip.sh.
+
+set -eu
+
+HOST="${1:-}"
+
+if [ -z "$HOST" ]; then
+    echo "usage: $0 https://<host>" >&2
+    exit 2
+fi
+
+HOST="${HOST%/}"
+ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
+FAILURES=0
+CHECKS=0
+
+fail() {
+    echo "  FAIL  $1"
+    FAILURES=$((FAILURES + 1))
+}
+
+pass() {
+    echo "  ok    $1"
+}
+
+# $1 path, $2 expected Cache-Control substring, $3 "revalidator" | "no-revalidator"
+check() {
+    path="$1"
+    expected="$2"
+    revalidator="${3:-revalidator}"
+    url="${HOST}${path}"
+    CHECKS=$((CHECKS + 1))
+
+    echo "$url"
+
+    if ! headers="$(curl -fsSI --max-time 20 "$url" 2>&1)"; then
+        fail "unreachable: $headers"
+        return
+    fi
+
+    lowered="$(printf '%s' "$headers" | tr 'A-Z' 'a-z')"
+
+    case "$lowered" in
+        *"cache-control: $expected"*) pass "cache-control: $expected" ;;
+        *)
+            actual="$(printf '%s\n' "$lowered" | grep -i '^cache-control:' || true)"
+            fail "cache-control expected '$expected', got '${actual:-<none>}'"
+            ;;
+    esac
+
+    case "$lowered" in
+        *set-cookie:*) fail "Set-Cookie present — Cloudflare will not cache this response" ;;
+        *) pass "no Set-Cookie" ;;
+    esac
+
+    if [ "$revalidator" = "revalidator" ]; then
+        case "$lowered" in
+            *etag:*|*last-modified:*) pass "revalidator present" ;;
+            *) fail "neither ETag nor Last-Modified — no 304 responses possible" ;;
+        esac
+    fi
+}
+
+# $1 path, $2 "compressed" | "identity" — the gzip.conf half of the policy.
+#
+# Compression is observable only on a real GET: HEAD has no body for nginx's
+# gzip filter to act on. `/` redirects to the locale home, so follow redirects
+# and read the LAST header block. Cloudflare compresses cached hits by itself,
+# which is exactly why this has to be checked at the origin: at the edge a
+# missing origin policy looks identical to a working one.
+check_gzip() {
+    path="$1"
+    mode="$2"
+    url="${HOST}${path}"
+    CHECKS=$((CHECKS + 1))
+
+    echo "$url  (Accept-Encoding: gzip)"
+
+    if ! response="$(curl -fsSL -o /dev/null -D - -H 'Accept-Encoding: gzip' --max-time 20 "$url" 2>&1)"; then
+        fail "unreachable: $response"
+        return
+    fi
+
+    lowered="$(printf '%s\n' "$response" | tr 'A-Z' 'a-z' | awk 'index($0, "http/") == 1 { buf = "" } { buf = buf $0 "\n" } END { printf "%s", buf }')"
+    encoding="$(printf '%s\n' "$lowered" | grep '^content-encoding:' || true)"
+    vary="$(printf '%s\n' "$lowered" | grep '^vary:' || true)"
+
+    if [ "$mode" = "identity" ]; then
+        case "$encoding" in
+            '') pass "no Content-Encoding — already-compressed bytes are left alone" ;;
+            *) fail "Content-Encoding on already-compressed bytes — remove that type from gzip_types" ;;
+        esac
+        return
+    fi
+
+    case "$encoding" in
+        *gzip*) pass "content-encoding: gzip" ;;
+        *) fail "expected gzip — gzip.conf is not included, or this Content-Type is not in gzip_types" ;;
+    esac
+
+    case "$vary" in
+        *accept-encoding*) pass "vary: accept-encoding" ;;
+        *) fail "Vary: Accept-Encoding absent — a shared cache can hand the gzipped body to a client that did not ask for it" ;;
+    esac
+}
+
+# $1 path, $2 expected HTTP status, $3 what a wrong status means.
+#
+# These prove the three snippets that answer BEFORE the front controller are
+# live: cache.conf's static catch-all, deny.conf and canonical-path.conf. The
+# real-IP contract is NOT observable over HTTP — that half needs
+# scripts/verify-real-ip.sh on the host.
+#
+# Two discriminators separate "nginx answered" from "the front controller
+# answered with the same status", because the status alone does not:
+#   - Set-Cookie. The `web` group attaches a session and a locale cookie, so
+#     three of them on a 404 means PHP booted and wrote a `sessions` row.
+#   - Body size on a 404. The branded error page is ~36 KB; nginx's own 404 is a
+#     few hundred bytes. A 404 measured in tens of kilobytes came from PHP even
+#     when no cookie is attached, which is the case for `/.well-known/` paths.
+PHP_404_BODY_FLOOR=8192
+
+check_status() {
+    path="$1"
+    expected="$2"
+    meaning="$3"
+    url="${HOST}${path}"
+    CHECKS=$((CHECKS + 1))
+
+    echo "$url"
+
+    if ! response="$(curl -sS -o /dev/null -D - -w '\nEDUGAMES_METRICS %{http_code} %{size_download}\n' --max-time 20 "$url" 2>&1)"; then
+        fail "unreachable: $response"
+        return
+    fi
+
+    metrics="$(printf '%s\n' "$response" | grep '^EDUGAMES_METRICS ')"
+    status="$(printf '%s\n' "$metrics" | awk '{ print $2 }')"
+    size="$(printf '%s\n' "$metrics" | awk '{ print $3 }')"
+    lowered="$(printf '%s' "$response" | tr 'A-Z' 'a-z')"
+
+    if [ "$status" = "$expected" ]; then
+        pass "HTTP $expected"
+    else
+        fail "expected HTTP $expected, got ${status:-<none>} — $meaning"
+    fi
+
+    case "$lowered" in
+        *set-cookie:*) fail "Set-Cookie present — this reached PHP, and every hit writes a sessions row" ;;
+        *) pass "no Set-Cookie" ;;
+    esac
+
+    if [ "$expected" = "404" ] && [ "$status" = "404" ]; then
+        if [ "${size:-0}" -le "$PHP_404_BODY_FLOOR" ]; then
+            pass "404 body ${size} B — answered from disk, not by the front controller"
+        else
+            fail "404 body ${size} B — that is the branded PHP error page; $meaning"
+        fi
+    fi
+}
+
+# $1 method, $2 path, $3 expected status, $4 expected Content-Type prefix or "-",
+# $5 "reload" | "empty" | "-" for the body the legacy-paths.conf answer carries.
+check_legacy() {
+    method="$1"
+    path="$2"
+    expected="$3"
+    type="$4"
+    body_mode="$5"
+    url="${HOST}${path}"
+    CHECKS=$((CHECKS + 1))
+
+    echo "$method $url"
+
+    body_file="$(mktemp)"
+    if ! response="$(curl -sS -X "$method" -o "$body_file" -D - -w '\nEDUGAMES_METRICS %{http_code} %{size_download}\n' --max-time 20 "$url" 2>&1)"; then
+        rm -f "$body_file"
+        fail "unreachable: $response"
+        return
+    fi
+
+    metrics="$(printf '%s\n' "$response" | grep '^EDUGAMES_METRICS ')"
+    status="$(printf '%s\n' "$metrics" | awk '{ print $2 }')"
+    size="$(printf '%s\n' "$metrics" | awk '{ print $3 }')"
+    lowered="$(printf '%s' "$response" | tr 'A-Z' 'a-z')"
+
+    if [ "$status" = "$expected" ]; then
+        pass "HTTP $expected"
+    else
+        fail "expected HTTP $expected, got ${status:-<none>} — legacy-paths.conf is not live"
+    fi
+
+    case "$lowered" in
+        *set-cookie:*) fail "Set-Cookie present — this reached PHP" ;;
+        *) pass "no Set-Cookie" ;;
+    esac
+
+    if [ "$type" != "-" ]; then
+        case "$lowered" in
+            *"content-type: $type"*) pass "content-type: $type" ;;
+            *) fail "content-type expected '$type'" ;;
+        esac
+
+        case "$lowered" in
+            *"cache-control: no-store"*) pass "cache-control: no-store" ;;
+            *) fail "cache-control: no-store absent — the edge may keep this answer" ;;
+        esac
+    fi
+
+    case "$body_mode" in
+        reload)
+            if grep -q 'location.reload()' "$body_file"; then
+                pass "body is the legacy reload script"
+            else
+                fail "body is not public/legacy-reload.js"
+            fi
+            ;;
+        empty)
+            if [ "${size:-1}" = "0" ]; then
+                pass "empty body"
+            else
+                fail "expected an empty body, got ${size} B"
+            fi
+            ;;
+    esac
+
+    rm -f "$body_file"
+}
+
+# The /build/ filename is content-hashed and changes every release, so read one
+# out of the manifest that shipped with this checkout rather than hardcoding it.
+manifest="$ROOT/public/build/manifest.json"
+
+if [ -f "$manifest" ]; then
+    hashed="$(tr ',' '\n' <"$manifest" | grep -o '"file": *"[^"]*\.js"' | head -n 1 | sed 's/.*"\(assets\/[^"]*\)"/\1/')"
+
+    if [ -n "$hashed" ]; then
+        check "/build/$hashed" "public, max-age=31536000, immutable"
+    else
+        echo "SKIP  /build/ — no hashed .js entry found in public/build/manifest.json" >&2
+    fi
+else
+    echo "SKIP  /build/ — public/build/manifest.json missing; run npm run build" >&2
+fi
+
+# The hashed media copy, read out of the manifest that shipped with this checkout
+# rather than hardcoded: its name changes with its content by design.
+media_manifest="$ROOT/public/assets/media-manifest.json"
+
+if [ -f "$media_manifest" ]; then
+    hashed_media="$(tr ',' '\n' <"$media_manifest" | grep -o '"[^"]*\.[0-9a-f]\{8\}\.[a-z0-9]*"' | head -n 1 | tr -d '"')"
+
+    if [ -n "$hashed_media" ]; then
+        check "/assets/$hashed_media" "public, max-age=31536000, immutable"
+    else
+        echo "SKIP  hashed media — no hashed entry in public/assets/media-manifest.json" >&2
+    fi
+else
+    echo "SKIP  hashed media — public/assets/media-manifest.json missing" >&2
+fi
+
+check "/assets/notification/new-notification.mp3" "public, max-age=86400, s-maxage=604800"
+check "/images/logo/logo-w.png" "public, max-age=86400, s-maxage=604800"
+check "/sw.js" "public, max-age=0, must-revalidate"
+check "/service-worker.js" "public, max-age=0, must-revalidate"
+check "/bimi/logo.svg" "public, max-age=86400, s-maxage=604800"
+
+# gzip.conf: text compressed at the origin, already-compressed bytes untouched.
+# The /build/ entry also proves the label — nginx 1.21.5+ types `.js` as
+# `text/javascript` and older builds as `application/javascript`, and gzip_types
+# has to carry whichever one this host sends.
+if [ -n "${hashed:-}" ]; then
+    check_gzip "/build/$hashed" "compressed"
+else
+    echo "SKIP  gzip /build/ — no hashed .js entry found in public/build/manifest.json" >&2
+fi
+
+check_gzip "/" "compressed"
+check_gzip "/assets/tug-of-war/main.mp4" "identity"
+
+# cache.conf static catch-all (ARCH-07): a probe for a file this site does not
+# publish must 404 from disk. `ads.txt` and `.well-known/assetlinks.json` are two
+# of the seven real probe paths that were costing ~8 500 PHP boots a day; both
+# stay absent by owner decision (O-47), so if either is ever published these two
+# lines move to a path that is not.
+check_status "/ads.txt" "404" "the static catch-all in cache.conf is not live"
+check_status "/.well-known/assetlinks.json" "404" "the /.well-known/ block in cache.conf is not live"
+
+# deny.conf (SEC-05/SEC-07): the dotfile deny. `public/.user.ini` stays on disk
+# for PHP-FPM; only its HTTP path is refused.
+check_status "/.user.ini" "404" "deny.conf is not included, or is included after location /"
+
+# canonical-path.conf (ARCH-08): one URL per page.
+check_status "/uz/games/" "301" "canonical-path.conf is not live — the trailing-slash duplicate still answers 200"
+check_status "/uz//games" "301" "canonical-path.conf is not live — the duplicate-slash URL still 404s"
+
+# legacy-paths.conf: assets and the analytics beacon requested by old-site pages
+# still open in a tab. The script reloads the tab into the 301; nothing reaches PHP.
+check_legacy GET "/game/arqon/script.js" "200" "application/javascript" "reload"
+check_legacy GET "/game/assets/js/script.js" "200" "application/javascript" "reload"
+check_legacy GET "/game/assets/css/style.css" "200" "text/css" "empty"
+check_legacy POST "/api/free_game_analytics.php" "204" "-" "-"
+
+echo
+if [ "$FAILURES" -gt 0 ]; then
+    echo "$FAILURES check(s) failed across $CHECKS url(s)."
+    exit 1
+fi
+
+echo "All checks passed across $CHECKS url(s)."

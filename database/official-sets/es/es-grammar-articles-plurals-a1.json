@@ -1,0 +1,219 @@
+{
+  "source": "es-grammar-articles-plurals-a1",
+  "cover": "covers/en-grammar-plurals-articles-a1.webp",
+  "game_key": "tug_of_war",
+  "title": "Gramática española: Artículos y plurales — Fácil (A1)",
+  "description": "Elige el plural o el artículo correcto (el, la, los, las, un, una). Gramática fácil de nivel A1 para alumnos de 1.º a 4.º curso.",
+  "language": "es",
+  "subject_code": "ES_LANG",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "prompt": "Un gato, dos ___.",
+      "options": [
+        "gato",
+        "gatos",
+        "gates",
+        "gatoes"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Un lápiz, dos ___.",
+      "options": [
+        "lápizes",
+        "lápices",
+        "lápizs",
+        "lápiz"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Una flor, tres ___.",
+      "options": [
+        "flors",
+        "flor",
+        "flores",
+        "floras"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Un pez, muchos ___.",
+      "options": [
+        "peces",
+        "pez",
+        "pezs",
+        "pezes"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Un ratón, dos ___.",
+      "options": [
+        "ratón",
+        "ratones",
+        "ratóns",
+        "ratónes"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Un árbol, muchos ___.",
+      "options": [
+        "árbol",
+        "árbolos",
+        "árboles",
+        "árbols"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Un rey, dos ___.",
+      "options": [
+        "reys",
+        "reies",
+        "rey",
+        "reyes"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Una mano, dos ___.",
+      "options": [
+        "manes",
+        "mano",
+        "manos",
+        "manoes"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "El lunes, los ___.",
+      "options": [
+        "lunes",
+        "lune",
+        "lunees",
+        "luneses"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Una luz, dos ___.",
+      "options": [
+        "luzes",
+        "luces",
+        "luz",
+        "luzs"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "___ casa es grande.",
+      "options": [
+        "Un",
+        "Los",
+        "La",
+        "El"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "___ libro es nuevo.",
+      "options": [
+        "El",
+        "Una",
+        "Las",
+        "La"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Tengo ___ perro y dos gatos.",
+      "options": [
+        "un",
+        "unos",
+        "unas",
+        "una"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "___ agua está fría.",
+      "options": [
+        "La",
+        "Las",
+        "Los",
+        "El"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "___ niñas juegan en el parque.",
+      "options": [
+        "Los",
+        "El",
+        "La",
+        "Las"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "___ problema es fácil.",
+      "options": [
+        "El",
+        "La",
+        "Las",
+        "Una"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "___ foto es bonita.",
+      "options": [
+        "Un",
+        "Los",
+        "El",
+        "La"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Hay ___ manzanas en la mesa.",
+      "options": [
+        "unos",
+        "unas",
+        "un",
+        "una"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "___ sol es amarillo.",
+      "options": [
+        "Una",
+        "Las",
+        "La",
+        "El"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Mis ___ son muy simpáticos.",
+      "options": [
+        "amiga",
+        "amigo",
+        "amigos",
+        "amigoes"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

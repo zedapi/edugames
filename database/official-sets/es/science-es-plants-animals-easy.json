@@ -1,0 +1,98 @@
+{
+  "source": "science-es-plants-animals-easy",
+  "cover": "covers/science-en-plants-animals-easy.webp",
+  "game_key": "true_false",
+  "title": "Ciencias: Plantas y animales — Fácil",
+  "description": "¿Verdadero o falso? Datos sencillos sobre plantas y animales para alumnos de 1.º a 4.º curso. Nivel fácil.",
+  "language": "es",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Las plantas necesitan luz para crecer.",
+      "correct": true
+    },
+    {
+      "prompt": "Los peces respiran con pulmones.",
+      "correct": false
+    },
+    {
+      "prompt": "Las ranas empiezan su vida como renacuajos.",
+      "correct": true
+    },
+    {
+      "prompt": "Las arañas son insectos.",
+      "correct": false
+    },
+    {
+      "prompt": "Los pollitos nacen de huevos.",
+      "correct": true
+    },
+    {
+      "prompt": "Las plantas fabrican su alimento en las hojas.",
+      "correct": true
+    },
+    {
+      "prompt": "La ballena es un pez.",
+      "correct": false
+    },
+    {
+      "prompt": "Las abejas fabrican miel.",
+      "correct": true
+    },
+    {
+      "prompt": "Todos los animales comen solo plantas.",
+      "correct": false
+    },
+    {
+      "prompt": "Las raíces absorben agua del suelo.",
+      "correct": true
+    },
+    {
+      "prompt": "Una oruga puede convertirse en mariposa.",
+      "correct": true
+    },
+    {
+      "prompt": "Las serpientes tienen patas.",
+      "correct": false
+    },
+    {
+      "prompt": "Las vacas nos dan leche.",
+      "correct": true
+    },
+    {
+      "prompt": "Los pingüinos pueden volar.",
+      "correct": false
+    },
+    {
+      "prompt": "Muchos árboles crecen a partir de una semilla.",
+      "correct": true
+    },
+    {
+      "prompt": "El murciélago es un pájaro.",
+      "correct": false
+    },
+    {
+      "prompt": "Los conejos ponen huevos.",
+      "correct": false
+    },
+    {
+      "prompt": "Los insectos tienen seis patas.",
+      "correct": true
+    },
+    {
+      "prompt": "Los búhos están despiertos sobre todo por la noche.",
+      "correct": true
+    },
+    {
+      "prompt": "Las plantas pueden caminar para buscar agua.",
+      "correct": false
+    }
+  ]
+}

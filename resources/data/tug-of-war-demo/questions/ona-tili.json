@@ -1,0 +1,352 @@
+[
+    {
+        "question": "Qaysi so'z ot turkumiga kiradi",
+        "answer": "Kitob",
+        "options": [
+            "O'qimoq",
+            "Chiroyli",
+            "Kitob",
+            "Ular"
+        ]
+    },
+    {
+        "question": "Qaysi so'z fe’l turkumiga kiradi",
+        "answer": "Yozmoq",
+        "options": [
+            "Yozmoq",
+            "Daftar",
+            "Yaxshi",
+            "Ikki"
+        ]
+    },
+    {
+        "question": "Qaysi so'z sifat turkumiga kiradi",
+        "answer": "Chiroyli",
+        "options": [
+            "Chiroyli",
+            "O'qimoq",
+            "Kitob",
+            "Ular"
+        ]
+    },
+    {
+        "question": "Qaysi so'z son turkumiga kiradi",
+        "answer": "Besh",
+        "options": [
+            "Besh",
+            "Kitob",
+            "Yugurmoq",
+            "Men"
+        ]
+    },
+    {
+        "question": "Qaysi so'z olmosh turkumiga kiradi",
+        "answer": "Men",
+        "options": [
+            "Men",
+            "O'qimoq",
+            "Yaxshi",
+            "Daftar"
+        ]
+    },
+    {
+        "question": "Kim? so'rog'iga qaysi so'z javob bo'ladi",
+        "answer": "O'qituvchi",
+        "options": [
+            "O'qituvchi",
+            "Yugurmoq",
+            "Chiroyli",
+            "Besh"
+        ]
+    },
+    {
+        "question": "Nima? so'rog'iga qaysi so'z javob bo'ladi",
+        "answer": "Ruchka",
+        "options": [
+            "Ruchka",
+            "Yaxshi",
+            "Yozdi",
+            "Men"
+        ]
+    },
+    {
+        "question": "Qanday? so'rog'iga qaysi so'z javob bo'ladi",
+        "answer": "Yaxshi",
+        "options": [
+            "Yaxshi",
+            "Kitob",
+            "Yozdi",
+            "Ular"
+        ]
+    },
+    {
+        "question": "Nechta? so'rog'iga qaysi so'z javob bo'ladi",
+        "answer": "Uchta",
+        "options": [
+            "Uchta",
+            "Kitob",
+            "Chiroyli",
+            "Men"
+        ]
+    },
+    {
+        "question": "Nima qildi? so'rog'iga qaysi so'z javob bo'ladi",
+        "answer": "O'qidi",
+        "options": [
+            "O'qidi",
+            "Kitob",
+            "Yaxshi",
+            "Ikki"
+        ]
+    },
+    {
+        "question": "Qaysi so'z narsa nomini bildiradi",
+        "answer": "Daraxt",
+        "options": [
+            "Daraxt",
+            "Yugurmoq",
+            "Katta",
+            "Men"
+        ]
+    },
+    {
+        "question": "Qaysi so'z harakatni bildiradi",
+        "answer": "Yugurmoq",
+        "options": [
+            "Yugurmoq",
+            "Stol",
+            "Katta",
+            "U"
+        ]
+    },
+    {
+        "question": "Qaysi so'z sifatga kiradi",
+        "answer": "Katta",
+        "options": [
+            "Katta",
+            "O'qimoq",
+            "Kitob",
+            "Biz"
+        ]
+    },
+    {
+        "question": "Qaysi so'z son turkumiga kiradi",
+        "answer": "O'n",
+        "options": [
+            "O'n",
+            "Daftar",
+            "Bor",
+            "Ular"
+        ]
+    },
+    {
+        "question": "Qaysi so'z olmosh turkumiga kiradi",
+        "answer": "Biz",
+        "options": [
+            "Biz",
+            "Yozmoq",
+            "Yaxshi",
+            "Bola"
+        ]
+    },
+    {
+        "question": "Qaysi gapda ot bor",
+        "answer": "Bola o'qidi",
+        "options": [
+            "Bola o'qidi",
+            "Yaxshi yozdi",
+            "U yugurdi",
+            "Men bordim"
+        ]
+    },
+    {
+        "question": "Qaysi gapda fe’l bor",
+        "answer": "U yugurdi",
+        "options": [
+            "Kitob katta",
+            "U yugurdi",
+            "Yaxshi bola",
+            "Uch qalam"
+        ]
+    },
+    {
+        "question": "Qaysi gapda sifat bor",
+        "answer": "Chiroyli gul",
+        "options": [
+            "Chiroyli gul",
+            "Bola o'qidi",
+            "Men bordim",
+            "U yozdi"
+        ]
+    },
+    {
+        "question": "Qaysi gapda son bor",
+        "answer": "Uch daftar",
+        "options": [
+            "Yaxshi bola",
+            "Uch daftar",
+            "Men keldim",
+            "U yugurdi"
+        ]
+    },
+    {
+        "question": "Qaysi gapda olmosh bor",
+        "answer": "Men o'qidim",
+        "options": [
+            "Kitob stol",
+            "Men o'qidim",
+            "Chiroyli gul",
+            "Uch qalam"
+        ]
+    },
+    {
+        "question": "Qaysi so'z harakatni bildiradi",
+        "answer": "Yozadi",
+        "options": [
+            "Yozadi",
+            "Daftar",
+            "Katta",
+            "Ular"
+        ]
+    },
+    {
+        "question": "Qaysi so'z predmetni bildiradi",
+        "answer": "Stol",
+        "options": [
+            "Stol",
+            "Yaxshi",
+            "Bor",
+            "Men"
+        ]
+    },
+    {
+        "question": "Qaysi so'z belgini bildiradi",
+        "answer": "Yangi",
+        "options": [
+            "Yangi",
+            "Kitob",
+            "Yozdi",
+            "Biz"
+        ]
+    },
+    {
+        "question": "Qaysi so'z sanog'ni bildiradi",
+        "answer": "To'rt",
+        "options": [
+            "To'rt",
+            "Bola",
+            "O'qidi",
+            "U"
+        ]
+    },
+    {
+        "question": "Qaysi so'z shaxsni bildiradi",
+        "answer": "U",
+        "options": [
+            "U",
+            "Kitob",
+            "Yaxshi",
+            "Yozmoq"
+        ]
+    },
+    {
+        "question": "Qaysi biri ot + fe’l",
+        "answer": "Bola keldi",
+        "options": [
+            "Bola keldi",
+            "Yaxshi bola",
+            "Uch qalam",
+            "Men yaxshi"
+        ]
+    },
+    {
+        "question": "Qaysi biri sifat + ot",
+        "answer": "Katta uy",
+        "options": [
+            "Katta uy",
+            "Bola o'qidi",
+            "Men bordim",
+            "U yugurdi"
+        ]
+    },
+    {
+        "question": "Qaysi biri son + ot",
+        "answer": "Ikki kitob",
+        "options": [
+            "Ikki kitob",
+            "Yaxshi bola",
+            "Men o'qidim",
+            "U keldi"
+        ]
+    },
+    {
+        "question": "Qaysi biri olmosh + fe’l",
+        "answer": "Biz bordik",
+        "options": [
+            "Biz bordik",
+            "Chiroyli gul",
+            "Uch qalam",
+            "Katta uy"
+        ]
+    },
+    {
+        "question": "Qaysi biri faqat ot",
+        "answer": "Daraxt",
+        "options": [
+            "Daraxt",
+            "Yugurdi",
+            "Chiroyli",
+            "Ular"
+        ]
+    },
+    {
+        "question": "Qaysi biri faqat fe’l",
+        "answer": "O'ynadi",
+        "options": [
+            "O'ynadi",
+            "Bola",
+            "Yaxshi",
+            "U"
+        ]
+    },
+    {
+        "question": "Qaysi biri faqat sifat",
+        "answer": "Shirin",
+        "options": [
+            "Shirin",
+            "Olma",
+            "Yedi",
+            "Biz"
+        ]
+    },
+    {
+        "question": "Qaysi biri faqat son",
+        "answer": "Yetti",
+        "options": [
+            "Yetti",
+            "Kitob",
+            "Bor",
+            "Men"
+        ]
+    },
+    {
+        "question": "Qaysi biri faqat olmosh",
+        "answer": "Ular",
+        "options": [
+            "Ular",
+            "Daftar",
+            "Yozmoq",
+            "Yaxshi"
+        ]
+    },
+    {
+        "question": "Qaysi gap to'g'ri tuzilgan",
+        "answer": "Men kitob o'qidim",
+        "options": [
+            "Men kitob o'qidim",
+            "Men kitob chiroyli",
+            "Men uch yaxshi",
+            "Men o'qimoq"
+        ]
+    }
+]

@@ -1,0 +1,49 @@
+name: Lockfile refresh
+
+# npm resolves optional, platform-specific subtrees against the host it runs on, so a
+# package-lock.json completed on Windows can omit entries the Linux runner then demands:
+# @tailwindcss/oxide-wasm32-wasi asks for six dependencies and the Windows tree carries
+# four, which is why `npm ci` fails with "Missing: @emnapi/core from lock file" while the
+# same command passes locally. This job completes the tree on the platform CI actually
+# uses and proves `npm ci` accepts the result before publishing it.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/lockfile-refresh
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # No `cache: npm` here on purpose: the cache key is derived from the lockfile this
+      # job exists to repair, and a broken lockfile makes the cache step fail first.
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Complete the lock tree on Linux
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Report what changed
+        run: |
+          git --no-pager diff --stat -- package-lock.json
+          echo '--- entries added ---'
+          git --no-pager diff -- package-lock.json | grep '^+.*"node_modules/' || echo '(none)'
+
+      # The gate: if npm ci still refuses the tree, the artifact is not worth committing.
+      - name: Prove npm ci accepts the refreshed lockfile
+        run: npm ci --dry-run
+
+      - name: Upload the refreshed lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-lock
+          path: package-lock.json
+          if-no-files-found: error

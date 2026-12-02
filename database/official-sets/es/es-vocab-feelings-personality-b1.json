@@ -1,0 +1,99 @@
+{
+  "source": "es-vocab-feelings-personality-b1",
+  "cover": "covers/en-vocab-feelings-personality-b1.webp",
+  "game_key": "match_pairs",
+  "title": "Vocabulario de español: Sentimientos y personalidad — Difícil (B1)",
+  "description": "Une las palabras de nivel B1 sobre sentimientos y carácter con su significado. Para alumnos de 8.º a 11.º curso.",
+  "language": "es",
+  "subject_code": "ES_LANG",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B1",
+  "questions": [
+    {
+      "left": "contento",
+      "right": "que se siente alegre"
+    },
+    {
+      "left": "triste",
+      "right": "que siente pena"
+    },
+    {
+      "left": "enfadado",
+      "right": "que está muy molesto con alguien"
+    },
+    {
+      "left": "nervioso",
+      "right": "preocupado por algo que va a pasar"
+    },
+    {
+      "left": "aburrido",
+      "right": "cansado porque nada le interesa"
+    },
+    {
+      "left": "sorprendido",
+      "right": "que no esperaba lo que ha pasado"
+    },
+    {
+      "left": "orgulloso",
+      "right": "satisfecho de lo que ha hecho"
+    },
+    {
+      "left": "envidioso",
+      "right": "que quiere lo que tienen los demás"
+    },
+    {
+      "left": "agradecido",
+      "right": "que quiere dar las gracias"
+    },
+    {
+      "left": "generoso",
+      "right": "que comparte lo que tiene"
+    },
+    {
+      "left": "sincero",
+      "right": "que siempre dice la verdad"
+    },
+    {
+      "left": "vago",
+      "right": "que no quiere trabajar"
+    },
+    {
+      "left": "paciente",
+      "right": "que sabe esperar con calma"
+    },
+    {
+      "left": "tímido",
+      "right": "que habla poco con gente que no conoce"
+    },
+    {
+      "left": "seguro de sí mismo",
+      "right": "que confía en sus capacidades"
+    },
+    {
+      "left": "amable",
+      "right": "que trata a los demás con cariño"
+    },
+    {
+      "left": "egoísta",
+      "right": "que solo piensa en sí mismo"
+    },
+    {
+      "left": "valiente",
+      "right": "que no tiene miedo al peligro"
+    },
+    {
+      "left": "educado",
+      "right": "que tiene buenos modales"
+    },
+    {
+      "left": "trabajador",
+      "right": "que se esfuerza mucho en sus tareas"
+    }
+  ]
+}

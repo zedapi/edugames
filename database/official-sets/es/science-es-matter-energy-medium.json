@@ -1,0 +1,217 @@
+{
+  "source": "science-es-matter-energy-medium",
+  "cover": "covers/science-en-matter-energy-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Ciencias: Materia y energía — Medio",
+  "description": "Preguntas de nivel medio sobre los estados de la materia, el calor, la electricidad y la energía para alumnos de 5.º a 7.º curso.",
+  "language": "es",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "¿Cuáles son los tres estados más comunes de la materia?",
+      "options": [
+        "Roca, agua y aire",
+        "Sólido, líquido y gaseoso",
+        "Caliente, templado y frío",
+        "Madera, metal y plástico"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué ocurre con el hielo cuando se funde?",
+      "options": [
+        "Se vuelve más duro",
+        "Se convierte en arena",
+        "Se convierte en agua líquida",
+        "Desaparece sin dejar nada"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cómo se llama el paso del agua líquida a vapor?",
+      "options": [
+        "Fusión",
+        "Condensación",
+        "Solidificación",
+        "Evaporación"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cómo se llama el paso del vapor de agua a líquido?",
+      "options": [
+        "Fusión",
+        "Evaporación",
+        "Condensación",
+        "Ebullición"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿A qué temperatura se congela el agua pura?",
+      "options": [
+        "A 10 °C",
+        "A 0 °C",
+        "A −10 °C",
+        "A 100 °C"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿A qué temperatura hierve el agua al nivel del mar?",
+      "options": [
+        "A 200 °C",
+        "A 0 °C",
+        "A 100 °C",
+        "A 50 °C"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué material conduce bien la electricidad?",
+      "options": [
+        "El cobre",
+        "El plástico",
+        "La madera",
+        "La goma"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué energía obtenemos directamente de la luz del sol?",
+      "options": [
+        "La energía sonora",
+        "La energía solar",
+        "La energía nuclear",
+        "La energía geotérmica"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué tipo de energía tiene un coche por estar en movimiento?",
+      "options": [
+        "Energía cinética",
+        "Energía potencial elástica",
+        "Energía nuclear",
+        "Energía geotérmica"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Una pelota colocada en una estantería alta tiene energía…",
+      "options": [
+        "cinética",
+        "potencial",
+        "sonora",
+        "luminosa"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuál de estas sustancias es un gas a temperatura ambiente?",
+      "options": [
+        "El agua",
+        "La sal",
+        "El hierro",
+        "El oxígeno"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuál es la partícula más pequeña de un elemento químico que conserva sus propiedades?",
+      "options": [
+        "El átomo",
+        "El grano",
+        "El cristal",
+        "La célula"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué material es un buen aislante del calor?",
+      "options": [
+        "El aluminio",
+        "El hierro",
+        "El cobre",
+        "La lana"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "El sonido se propaga más rápido a través de…",
+      "options": [
+        "el aire",
+        "los gases",
+        "los sólidos",
+        "el vacío"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "La luz se propaga en línea…",
+      "options": [
+        "curva",
+        "quebrada",
+        "espiral",
+        "recta"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cómo se llama la energía almacenada en los alimentos?",
+      "options": [
+        "Energía cinética",
+        "Energía luminosa",
+        "Energía química",
+        "Energía sonora"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué les pasa a la mayoría de los materiales al calentarse?",
+      "options": [
+        "Se dilatan",
+        "Desaparecen",
+        "Se contraen",
+        "Se congelan"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuál de estas es una fuente de energía renovable?",
+      "options": [
+        "El gas natural",
+        "El viento",
+        "El petróleo",
+        "El carbón"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué unidad usamos habitualmente para medir la temperatura?",
+      "options": [
+        "El litro",
+        "El kilogramo",
+        "El metro",
+        "El grado Celsius"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué material atrae un imán?",
+      "options": [
+        "El hierro",
+        "El vidrio",
+        "La madera",
+        "El plástico"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

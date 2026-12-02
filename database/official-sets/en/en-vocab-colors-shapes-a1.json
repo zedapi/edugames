@@ -1,0 +1,99 @@
+{
+  "source": "en-vocab-colors-shapes-a1",
+  "cover": "covers/en-vocab-colors-shapes-a1.webp",
+  "game_key": "match_pairs",
+  "title": "English Vocabulary: Colors & Shapes — Easy (A1)",
+  "description": "Match colors and shapes with their meanings. Easy A1 English vocabulary for grades 1–4.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "left": "red",
+      "right": "the color of a ripe tomato"
+    },
+    {
+      "left": "yellow",
+      "right": "the color of a banana"
+    },
+    {
+      "left": "green",
+      "right": "the color of grass"
+    },
+    {
+      "left": "blue",
+      "right": "the color of a clear sky"
+    },
+    {
+      "left": "white",
+      "right": "the color of snow"
+    },
+    {
+      "left": "black",
+      "right": "the color of the night sky"
+    },
+    {
+      "left": "orange",
+      "right": "the color of a carrot"
+    },
+    {
+      "left": "brown",
+      "right": "the color of chocolate"
+    },
+    {
+      "left": "pink",
+      "right": "red mixed with white"
+    },
+    {
+      "left": "purple",
+      "right": "red mixed with blue"
+    },
+    {
+      "left": "gray",
+      "right": "black mixed with white"
+    },
+    {
+      "left": "circle",
+      "right": "a round shape with no corners"
+    },
+    {
+      "left": "square",
+      "right": "four equal sides and four corners"
+    },
+    {
+      "left": "triangle",
+      "right": "a shape with three sides"
+    },
+    {
+      "left": "rectangle",
+      "right": "four sides, two long and two short"
+    },
+    {
+      "left": "star",
+      "right": "a shape with five points"
+    },
+    {
+      "left": "heart",
+      "right": "a shape that means love"
+    },
+    {
+      "left": "oval",
+      "right": "a shape like an egg"
+    },
+    {
+      "left": "diamond",
+      "right": "a square standing on one corner"
+    },
+    {
+      "left": "cube",
+      "right": "a box shape with six square faces"
+    }
+  ]
+}

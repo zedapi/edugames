@@ -1,0 +1,99 @@
+{
+  "source": "es-grammar-ser-estar-a1",
+  "cover": "covers/es-grammar-ser-estar-a1.webp",
+  "game_key": "true_false",
+  "title": "Gramática española: Ser y estar — Fácil (A1)",
+  "description": "¿Está bien escrita la frase? Practica los verbos ser y estar en nivel A1, para alumnos de 1.º a 4.º curso.",
+  "language": "es",
+  "subject_code": "ES_LANG",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "prompt": "Yo soy de Madrid.",
+      "correct": true
+    },
+    {
+      "prompt": "Ella está de Sevilla.",
+      "correct": false
+    },
+    {
+      "prompt": "Mi madre es profesora.",
+      "correct": true
+    },
+    {
+      "prompt": "Mi padre está médico.",
+      "correct": false
+    },
+    {
+      "prompt": "Hoy estoy cansado.",
+      "correct": true
+    },
+    {
+      "prompt": "Nosotros somos en el parque.",
+      "correct": false
+    },
+    {
+      "prompt": "El libro está en la mesa.",
+      "correct": true
+    },
+    {
+      "prompt": "Madrid es en España.",
+      "correct": false
+    },
+    {
+      "prompt": "¿Cómo estás?",
+      "correct": true
+    },
+    {
+      "prompt": "Ellos son mis amigos.",
+      "correct": true
+    },
+    {
+      "prompt": "Yo eres alumno.",
+      "correct": false
+    },
+    {
+      "prompt": "Tú eres muy simpático.",
+      "correct": true
+    },
+    {
+      "prompt": "Mi gato es negro.",
+      "correct": true
+    },
+    {
+      "prompt": "Ella son mi hermana.",
+      "correct": false
+    },
+    {
+      "prompt": "Nosotros estamos en clase.",
+      "correct": true
+    },
+    {
+      "prompt": "Él estoy contento.",
+      "correct": false
+    },
+    {
+      "prompt": "Vosotros sois de Valencia.",
+      "correct": true
+    },
+    {
+      "prompt": "Ellos está en casa.",
+      "correct": false
+    },
+    {
+      "prompt": "Hoy es lunes.",
+      "correct": true
+    },
+    {
+      "prompt": "El perro están en el jardín.",
+      "correct": false
+    }
+  ]
+}

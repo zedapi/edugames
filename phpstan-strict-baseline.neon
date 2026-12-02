@@ -1,0 +1,884 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Access to an undefined property App\\Models\\Payment\:\:\$provider_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Billing/AdminPaymentAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminPaymentAnalyticsService\:\:currencies\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Services/Billing/AdminPaymentAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminPaymentAnalyticsService\:\:overview\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Services/Billing/AdminPaymentAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminPaymentAnalyticsService\:\:overview\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/AdminPaymentAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminPaymentAnalyticsService\:\:primaryCurrency\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Services/Billing/AdminPaymentAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminPaymentAnalyticsService\:\:providers\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Services/Billing/AdminPaymentAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminPaymentAnalyticsService\:\:providers\(\) return type with generic class Illuminate\\Support\\Collection does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Services/Billing/AdminPaymentAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminPaymentAnalyticsService\:\:timeline\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Services/Billing/AdminPaymentAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminPaymentAnalyticsService\:\:timeline\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/AdminPaymentAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminPaymentAnalyticsService\:\:timelineBuckets\(\) return type with generic class Illuminate\\Support\\Collection does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Services/Billing/AdminPaymentAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminPaymentAnalyticsService\:\:timelineRange\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Services/Billing/AdminPaymentAnalyticsService.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Services/Billing/AdminPaymentAnalyticsService.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Services/Billing/AdminPaymentAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminSubscriptionManagementService\:\:createForUser\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/AdminSubscriptionManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminSubscriptionManagementService\:\:createRevenueEntry\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/AdminSubscriptionManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminSubscriptionManagementService\:\:normalize\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/AdminSubscriptionManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminSubscriptionManagementService\:\:normalize\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/AdminSubscriptionManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminSubscriptionManagementService\:\:planOptions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/AdminSubscriptionManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminSubscriptionManagementService\:\:shouldCreateRevenueEntry\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/AdminSubscriptionManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminSubscriptionManagementService\:\:stackAfterActiveSubscription\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/AdminSubscriptionManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminSubscriptionManagementService\:\:stackAfterActiveSubscription\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/AdminSubscriptionManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminSubscriptionManagementService\:\:update\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/AdminSubscriptionManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminWithdrawalAnalyticsService\:\:overview\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/AdminWithdrawalAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminWithdrawalAnalyticsService\:\:timeline\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/AdminWithdrawalAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminWithdrawalAnalyticsService\:\:timelineBuckets\(\) return type with generic class Illuminate\\Support\\Collection does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Services/Billing/AdminWithdrawalAnalyticsService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\AdminWithdrawalAnalyticsService\:\:timelineRange\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/AdminWithdrawalAnalyticsService.php
+
+		-
+			message: '#^Called ''count'' on Laravel collection, but could have been retrieved as a query\.$#'
+			identifier: larastan.noUnnecessaryCollectionCall
+			count: 1
+			path: app/Services/Billing/BillingInvariantMonitor.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\BillingInvariantMonitor\:\:snapshot\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/BillingInvariantMonitor.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\BillingInvariantMonitor\:\:violations\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/BillingInvariantMonitor.php
+
+		-
+			message: '#^Anonymous function should return App\\Models\\PaymentIntent but returns App\\Models\\PaymentIntent\|null\.$#'
+			identifier: return.type
+			count: 2
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:appendQuery\(\) has parameter \$query with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:bindingValuesAllMatch\(\) has parameter \$expectedValues with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:bindingValuesAllMatch\(\) has parameter \$providedValues with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:checkoutViaProvider\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:clickCheckout\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:confirmPaid\(\) has parameter \$providerPayload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:createIntent\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:createOrganizationIntent\(\) should return array\{intent\: App\\Models\\PaymentIntent, checkout\: array\<string, mixed\>\} but returns array\{intent\: App\\Models\\PaymentIntent\|null, checkout\: array\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:createProviderOriginIntent\(\) has parameter \$providerBinding with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:createTokenIntent\(\) has parameter \$extraMetadata with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:createTokenIntent\(\) has parameter \$quote with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:findPendingIntentForUserAmountProvider\(\) has parameter \$providerCode with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:intentMatchesProviderBinding\(\) has parameter \$observedBinding with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:intentMetadata\(\) has parameter \$quote with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:intentMetadata\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:paidPlans\(\) return type with generic class Illuminate\\Support\\Collection does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:paymentNote\(\) has parameter \$quote with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:paynetCheckout\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:percentageAmountMinor\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:providerBindingMetadata\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:providerCheckout\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:providerOptions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:quote\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:rememberProviderBinding\(\) has parameter \$binding with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:rememberProviderBinding\(\) should return App\\Models\\PaymentIntent but returns App\\Models\\PaymentIntent\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:resolveIntentByPublicId\(\) has parameter \$providerCodes with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:resolveIntentByPublicId\(\) has parameter \$statuses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:safeProviderPayload\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:safeProviderPayload\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\CheckoutService\:\:syncProviderTransaction\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Parameter \#1 \$intent of method App\\Services\\Billing\\CheckoutService\:\:providerCheckout\(\) expects App\\Models\\PaymentIntent, App\\Models\\PaymentIntent\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Parameter \#1 \$string of function strlen expects string, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Parameter \#1 \$string of function substr expects string, string\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>code" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Billing/CheckoutService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\PaymentReceiptMailService\:\:sendViaBrevoApi\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/PaymentReceiptMailService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\PaymentReceiptMailService\:\:sendViaSmtp\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/PaymentReceiptMailService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\PaymentReceiptMailService\:\:translated\(\) has parameter \$replace with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/PaymentReceiptMailService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\PaymentReceiptService\:\:data\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/PaymentReceiptService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\PaymentReceiptService\:\:translated\(\) has parameter \$replace with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/PaymentReceiptService.php
+
+
+		-
+			message: '#^Method App\\Services\\Billing\\Providers\\ClickPaymentProvider\:\:checkout\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Providers/ClickPaymentProvider.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Providers\\PaymentProviderContract\:\:checkout\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Providers/PaymentProviderContract.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Providers\\PaynetPaymentProvider\:\:checkout\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Providers/PaynetPaymentProvider.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\RefundService\:\:prepareRefund\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/RefundService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Refunds\\ClickRefundGateway\:\:parse\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Refunds/ClickRefundGateway.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Refunds\\RefundGatewayResult\:\:__construct\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Refunds/RefundGatewayResult.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Refunds\\RefundGatewayResult\:\:pending\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Refunds/RefundGatewayResult.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Refunds\\RefundGatewayResult\:\:refunded\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Refunds/RefundGatewayResult.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\SubscriptionReminderService\:\:notificationKeys\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/SubscriptionReminderService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\WebhookAuditService\:\:maskAuditIdentifiers\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/WebhookAuditService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\WebhookAuditService\:\:maskAuditIdentifiers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/WebhookAuditService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\WebhookAuditService\:\:record\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/WebhookAuditService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\WebhookAuditService\:\:recordData\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/WebhookAuditService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\WebhookAuditService\:\:recordData\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/WebhookAuditService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\WebhookAuditService\:\:safeAuditPayload\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/WebhookAuditService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\WebhookAuditService\:\:safeAuditPayload\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/WebhookAuditService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\ClickWebhookService\:\:complete\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\ClickWebhookService\:\:complete\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\ClickWebhookService\:\:error\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\ClickWebhookService\:\:hasRequiredPayload\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\ClickWebhookService\:\:ids\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\ClickWebhookService\:\:ids\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\ClickWebhookService\:\:prepare\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\ClickWebhookService\:\:prepare\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\ClickWebhookService\:\:prepareResponseForExisting\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\ClickWebhookService\:\:prepareResponseForExisting\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\ClickWebhookService\:\:successResponse\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\ClickWebhookService\:\:validSignature\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Parameter \#1 \$intent of method App\\Services\\Billing\\CheckoutService\:\:syncProviderTransaction\(\) expects App\\Models\\PaymentIntent, App\\Models\\PaymentIntent\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type App\\Models\\Payment\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\Payment\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/Billing/Webhooks/ClickWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\LegacyReferenceResolver\:\:extractPaynetUsername\(\) has parameter \$fields with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/LegacyReferenceResolver.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\LegacyReferenceResolver\:\:normalizePaynetFields\(\) has parameter \$fields with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/LegacyReferenceResolver.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\LegacyReferenceResolver\:\:normalizePaynetFields\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/LegacyReferenceResolver.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\LegacyReferenceResolver\:\:paynetBinding\(\) has parameter \$fields with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/LegacyReferenceResolver.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\LegacyReferenceResolver\:\:paynetBinding\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/LegacyReferenceResolver.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\LegacyReferenceResolver\:\:resolvePaynetInformation\(\) has parameter \$rawFields with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/LegacyReferenceResolver.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\LegacyReferenceResolver\:\:resolvePaynetInformation\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/LegacyReferenceResolver.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\LegacyReferenceResolver\:\:resolvePaynetPublicIntent\(\) has parameter \$fields with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/LegacyReferenceResolver.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\LegacyReferenceResolver\:\:resolvePaynetTransactionIntent\(\) has parameter \$rawFields with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/LegacyReferenceResolver.php
+
+		-
+			message: '#^Parameter \#1 \$string of function strtolower expects string, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Billing/Webhooks/LegacyReferenceResolver.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\PaynetWebhookService\:\:cancelTransaction\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/PaynetWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\PaynetWebhookService\:\:cancelTransaction\(\) has parameter \$rpc with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/PaynetWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\PaynetWebhookService\:\:checkTransaction\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/PaynetWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\PaynetWebhookService\:\:getInformation\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/PaynetWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\PaynetWebhookService\:\:getStatement\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/PaynetWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\PaynetWebhookService\:\:performTransaction\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/PaynetWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\PaynetWebhookService\:\:performTransaction\(\) has parameter \$rpc with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/PaynetWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\PaynetWebhookService\:\:rawFields\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/PaynetWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\PaynetWebhookService\:\:rawFields\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/PaynetWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\PaynetWebhookService\:\:result\(\) has parameter \$result with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/PaynetWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\PaynetWebhookService\:\:transaction\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/PaynetWebhookService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\Webhooks\\PaynetWebhookService\:\:validateServiceId\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/Webhooks/PaynetWebhookService.php
+
+		-
+			message: '#^Parameter \#1 \$intent of method App\\Services\\Billing\\CheckoutService\:\:syncProviderTransaction\(\) expects App\\Models\\PaymentIntent, App\\Models\\PaymentIntent\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Billing/Webhooks/PaynetWebhookService.php
+
+		-
+			message: '#^Cannot call method getKey\(\) on App\\Models\\Withdrawal\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Billing/WithdrawalManagementService.php
+
+		-
+			message: '#^Cannot call method getQualifiedKeyName\(\) on App\\Models\\Withdrawal\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Billing/WithdrawalManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\WithdrawalManagementService\:\:assertPaidRecordIsLocked\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/WithdrawalManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\WithdrawalManagementService\:\:balanceSnapshot\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/WithdrawalManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\WithdrawalManagementService\:\:create\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/WithdrawalManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\WithdrawalManagementService\:\:normalizePayload\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/WithdrawalManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\WithdrawalManagementService\:\:normalizePayload\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/WithdrawalManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\WithdrawalManagementService\:\:relations\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/WithdrawalManagementService.php
+
+		-
+			message: '#^Method App\\Services\\Billing\\WithdrawalManagementService\:\:update\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/Billing/WithdrawalManagementService.php
+
+		-
+			message: '#^Cannot call method diffInDays\(\) on Illuminate\\Support\\Carbon\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Organizations/OrganizationMetricsService.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fclose expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Organizations/OrganizationUsageService.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fputcsv expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Services/Organizations/OrganizationUsageService.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function rewind expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Organizations/OrganizationUsageService.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function stream_get_contents expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Organizations/OrganizationUsageService.php
+
+		-
+			message: '#^Cannot access property \$seats_paid on App\\Models\\OrganizationSubscription\|null\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Services/Organizations/SeatService.php
+
+		-
+			message: '#^Cannot access property \$seats_used on App\\Models\\OrganizationSubscription\|null\.$#'
+			identifier: property.nonObject
+			count: 4
+			path: app/Services/Organizations/SeatService.php
+
+		-
+			message: '#^Cannot call method forceFill\(\) on App\\Models\\OrganizationSubscription\|null\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/Organizations/SeatService.php
+
+		-
+			message: '#^Cannot call method getKey\(\) on App\\Models\\OrganizationSubscription\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Organizations/SeatService.php
+
+		-
+			message: '#^Cannot call method isUsable\(\) on App\\Models\\OrganizationSubscription\|null\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/Organizations/SeatService.php
+
+		-
+			message: '#^Parameter \#2 \$licence of method App\\Services\\Organizations\\SeatService\:\:reviveOrCreateMirror\(\) expects App\\Models\\OrganizationSubscription, App\\Models\\OrganizationSubscription\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Services/Organizations/SeatService.php

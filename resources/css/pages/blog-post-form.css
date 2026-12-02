@@ -1,0 +1,112 @@
+@reference '../app.css';
+
+.ql-editor > * + * {
+    @apply mt-4;
+}
+
+.ql-editor h2 {
+    @apply text-2xl font-semibold text-gray-900 dark:text-white;
+}
+
+.ql-editor h3 {
+    @apply text-xl font-semibold text-gray-900 dark:text-white;
+}
+
+.ql-editor h4 {
+    @apply text-lg font-semibold text-gray-900 dark:text-white;
+}
+
+.ql-editor p {
+    @apply text-base leading-8;
+}
+
+.ql-editor ul,
+.ql-editor ol {
+    @apply space-y-2 pl-6;
+}
+
+.ql-editor ul {
+    @apply list-disc;
+}
+
+.ql-editor ol {
+    @apply list-decimal;
+}
+
+.ql-editor a {
+    @apply font-medium text-brand-500 underline decoration-brand-200 underline-offset-4 hover:text-brand-600;
+}
+
+.ql-editor blockquote {
+    @apply rounded-r-2xl rounded-l-md border-l-4 border-brand-500 bg-brand-50/70 px-5 py-4 text-gray-700 dark:bg-brand-500/10 dark:text-gray-200;
+}
+
+.ql-editor pre {
+    @apply overflow-x-auto rounded-2xl bg-gray-900 px-5 py-4 text-sm leading-7 text-gray-100;
+}
+
+.ql-editor code:not(pre code) {
+    @apply rounded-md bg-gray-100 px-1.5 py-0.5 text-sm text-gray-800 dark:bg-white/10 dark:text-gray-100;
+}
+
+.blog-editor .ql-toolbar.ql-snow {
+    @apply rounded-t-2xl border-0 border-b border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-950/40;
+}
+
+.blog-editor .ql-container.ql-snow {
+    @apply rounded-b-2xl border-0 bg-white dark:bg-gray-900;
+}
+
+.blog-editor .ql-editor {
+    @apply min-h-[420px] px-4 py-4 text-base leading-8 text-gray-700 dark:text-gray-200;
+}
+
+.dark .blog-editor .ql-editor.ql-blank::before {
+    color: #98a2b3;
+}
+
+.blog-editor .ql-snow .ql-stroke {
+    stroke: #475467;
+}
+
+.blog-editor .ql-snow .ql-fill {
+    fill: #475467;
+}
+
+.dark .blog-editor .ql-snow .ql-stroke {
+    stroke: #d0d5dd;
+}
+
+.dark .blog-editor .ql-snow .ql-fill {
+    fill: #d0d5dd;
+}
+
+.blog-editor .ql-snow .ql-picker {
+    color: #475467;
+}
+
+.dark .blog-editor .ql-snow .ql-picker {
+    color: #d0d5dd;
+}
+
+.blog-editor .ql-snow .ql-picker.ql-expanded .ql-picker-label {
+    color: #475467;
+}
+
+.blog-editor .ql-snow .ql-picker.ql-expanded .ql-picker-label .ql-stroke {
+    stroke: #475467;
+}
+
+.dark .blog-editor .ql-snow .ql-picker.ql-expanded .ql-picker-label {
+    color: #d0d5dd;
+}
+
+.dark .blog-editor .ql-snow .ql-picker.ql-expanded .ql-picker-label .ql-stroke {
+    stroke: #d0d5dd;
+}
+
+.dark .blog-editor .ql-snow .ql-picker.ql-expanded .ql-picker-options {
+    background-color: #1d2939;
+    border-color: #344054;
+    color: #d0d5dd;
+}

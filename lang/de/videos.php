@@ -1,0 +1,60 @@
+<?php
+
+return [
+    'title' => 'Videolektionen',
+    'subtitle' => 'Sehen Sie sich Videolektionen und praktische Anleitungen zur Nutzung der Plattform an.',
+    'back_to_list' => 'Zurück zu Videolektionen',
+    'manage_title' => 'Videolektionen verwalten',
+    'manage_subtitle' => 'Erstellen, bearbeiten und verwalten Sie Videolektionen.',
+
+    'create' => 'Video hinzufügen',
+    'edit' => 'Bearbeiten',
+    'save' => 'Speichern',
+    'cancel' => 'Abbrechen',
+    'delete' => 'Löschen',
+    'view' => 'Ansehen',
+    'confirm_delete' => 'Videolektion löschen?',
+    'filter' => 'Filtern',
+    'reset' => 'Zurücksetzen',
+
+    'empty' => 'Noch keine Videolektionen verfügbar.',
+    'empty_manage' => 'Keine Videolektionen für die aktuellen Filter gefunden.',
+    'play' => 'Video abspielen: :title',
+    'watch_lesson' => 'Video ansehen',
+    'youtube_author' => 'YouTube: :author',
+    'open_on_youtube' => 'Auf YouTube ansehen',
+    'open_on_youtube_hint' => 'Wenn das Video auf dieser Seite nicht geöffnet wird, sehen Sie es auf YouTube an.',
+
+    'created' => 'Videolektion erstellt.',
+    'updated' => 'Videolektion aktualisiert.',
+    'deleted' => 'Videolektion gelöscht.',
+
+    'locale' => 'Sprache',
+    'all_locales' => 'Alle Sprachen',
+    'status' => 'Status',
+    'all_statuses' => 'Alle Status',
+    'published' => 'Veröffentlicht',
+    'draft' => 'Entwurf',
+    'sort' => 'Reihenfolge',
+    'creator' => 'Ersteller',
+    'thumbnail' => 'Vorschaubild',
+    'youtube_channel' => 'YouTube-Kanal',
+    'youtube_id' => 'YouTube ID',
+    'schedule' => 'Planung',
+
+    'section_main' => 'Hauptinformationen',
+    'section_youtube' => 'YouTube-Video',
+    'section_publish' => 'Veröffentlichung',
+    'section_settings' => 'Einstellungen',
+
+    'field_title' => 'Titel',
+    'field_slug' => 'Slug',
+    'field_description' => 'Beschreibung',
+    'field_youtube_url' => 'YouTube-Link',
+    'field_sort_order' => 'Sortierreihenfolge',
+    'field_is_published' => 'Veröffentlicht',
+    'field_published_at' => 'Veröffentlicht am',
+
+    'youtube_hint' => 'YouTube-Link eingeben (z.B. https://www.youtube.com/watch?v=...)',
+    'youtube_invalid' => 'Geben Sie einen gültigen YouTube-Videolink ein.',
+];

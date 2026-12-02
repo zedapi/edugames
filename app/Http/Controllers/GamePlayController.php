@@ -1,0 +1,1072 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Controllers\Concerns\GameControllerHelpers;
+use App\Http\Middleware\RecordVisitorAnalytics;
+use App\Models\ContentSet;
+use App\Services\Analytics\DailyAnalyticsService;
+use App\Services\Games\BarabanAnswerGrader;
+use App\Services\Games\ContentFreeze;
+use App\Services\Games\GameContentService;
+use App\Services\Games\GameHubCacheService;
+use App\Services\Games\GamePlayStatsService;
+use App\Services\Games\GameProjectionService;
+use App\Services\Games\TugOfWarRoundService;
+use App\Support\ApiResponse;
+use App\Support\Localization;
+use App\Support\MediaAsset;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Fluent;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class GamePlayController extends Controller
+{
+    use GameControllerHelpers;
+
+    private const PAGE_COUNTED_GAMES = [
+        GameContentService::GAME_JEOPARDY,
+        GameContentService::GAME_TICKETS,
+        GameContentService::GAME_TRUE_FALSE,
+        GameContentService::GAME_MATCH_PAIRS,
+        GameContentService::GAME_GROUPING,
+    ];
+
+    public function __construct(
+        private readonly GameContentService $games,
+        private readonly GamePlayStatsService $stats,
+        private readonly DailyAnalyticsService $analytics,
+        private readonly GameHubCacheService $hubCache,
+        private readonly TugOfWarRoundService $tugRounds,
+        private readonly GameProjectionService $projection,
+        private readonly ContentFreeze $freeze,
+    ) {}
+
+    /**
+     * Play-time gate. Unlike `supportsGame()`, which still guards authoring and
+     * the online game, this also allows a game the set can be projected into.
+     */
+    private function authorizePlay(Request $request, ContentSet $contentSet, string $gameKey): void
+    {
+        $this->authorizeSetAccess($request, $contentSet);
+        abort_unless($this->projection->canPlayAs($contentSet, $gameKey, $request->user()), 404);
+    }
+
+    /**
+     * Teachers paste a set link into a messenger before pressing publish, so an
+     * unpublished set answers with a page that names that cause; every other
+     * refusal keeps the generic 403 and discloses nothing about the set.
+     */
+    private function authorizeSetAccess(Request $request, ContentSet $contentSet): void
+    {
+        if ($this->games->canView($request->user(), $contentSet)) {
+            return;
+        }
+
+        abort_if($request->expectsJson() || ! $this->games->awaitingPublication($contentSet), 403);
+
+        if (! $request->user()) {
+            $request->session()->put('url.intended', $request->fullUrl());
+        }
+
+        abort(response()->view('pages.games.unpublished-set', [], 403));
+    }
+
+    /**
+     * @return array{description: string}
+     */
+    private function setSeo(ContentSet $contentSet): array
+    {
+        $contentSet->loadMissing('subject:id,name,name_ru,name_en,name_de,name_es');
+
+        return ['description' => $contentSet->seoSummary()];
+    }
+
+    public function show(Request $request, string $locale, ContentSet $contentSet): View
+    {
+        $this->authorizeSetAccess($request, $contentSet);
+
+        // Resolved once for every branch below: this page is the URL teachers
+        // share with students, so each game's view must gate its answer key.
+        $canSeeAnswers = $this->games->canSeeAnswers($request->user(), $contentSet);
+
+        $contentSet->loadMissing([
+            'owner:id,name',
+            'owner.profile:id,user_id,display_name,avatar_media_id',
+            'owner.profile.avatar:id,disk,path,original_name',
+            'grade:id,name,name_ru,number',
+            'subject:id,name,name_ru,name_en,name_de,name_es',
+            'coverMedia:id,disk,path,original_name',
+            'items.options.media',
+            'items.media',
+        ]);
+        $gameKey = $this->games->normalizeGameKey((string) data_get($contentSet->config, 'game_key'));
+        $this->stats->mergePendingCounts(collect([$contentSet]), $gameKey);
+        $playRouteName = $this->playRouteName($gameKey);
+        $playLabel = $gameKey === GameContentService::GAME_BARABAN
+            ? __('baraban.play')
+            : ($gameKey === GameContentService::GAME_MATCH_PAIRS
+                ? __('games.play_match_pairs')
+                : ($gameKey === GameContentService::GAME_TRUE_FALSE
+                    ? __('true_false.play_button')
+                    : __('games.play_tug_of_war')));
+
+        // Without this every set page fell back to one platform-wide sentence,
+        // so the description was byte-identical across the whole indexable set.
+        $setSeo = $this->setSeo($contentSet) + [
+            'canonical' => route('games.show', [
+                'locale' => Localization::contentSetLocale($contentSet),
+                'contentSet' => $contentSet,
+            ]),
+        ];
+        $seoTitle = $contentSet->seoTitle();
+
+        if ($seoTitle !== null) {
+            $setSeo['title'] = $seoTitle;
+        }
+
+        if ($gameKey === GameContentService::GAME_GROUPING) {
+            return view('pages.games.grouping-show', [
+                'title' => $contentSet->title,
+                'seo' => $setSeo,
+                'set' => $contentSet,
+                'grouping' => $this->games->groupingData($contentSet, $locale),
+                'canSeeAnswers' => $canSeeAnswers,
+                'gameKey' => $gameKey,
+                'gameMeta' => $this->gameMeta($gameKey),
+                'switchTargets' => $this->switchTargets($request, $locale, $contentSet),
+                'playUrl' => route('games.grouping.play', [
+                    'locale' => $locale,
+                    'contentSet' => $contentSet,
+                ]),
+                'playLabel' => __('grouping.play'),
+            ]);
+        }
+
+        if ($gameKey === GameContentService::GAME_MATCH_PAIRS) {
+            return view('pages.games.match-pairs-show', [
+                'title' => $contentSet->title,
+                'seo' => $setSeo,
+                'set' => $contentSet,
+                'pairs' => $this->games->matchPairsCards($contentSet, $locale),
+                'canSeeAnswers' => $canSeeAnswers,
+                'gameKey' => $gameKey,
+                'gameMeta' => $this->gameMeta($gameKey),
+                'switchTargets' => $this->switchTargets($request, $locale, $contentSet),
+                'playUrl' => route('games.match-pairs.play', [
+                    'locale' => $locale,
+                    'contentSet' => $contentSet,
+                ]),
+                'playLabel' => $playLabel,
+            ]);
+        }
+
+        if ($gameKey === GameContentService::GAME_JEOPARDY) {
+            return view('pages.games.jeopardy-show', [
+                'title' => $contentSet->title,
+                'seo' => $setSeo,
+                'set' => $contentSet,
+                'gameKey' => $gameKey,
+                'gameMeta' => $this->gameMeta($gameKey),
+                'switchTargets' => $this->switchTargets($request, $locale, $contentSet),
+                'playUrl' => route('games.jeopardy.play', [
+                    'locale' => $locale,
+                    'contentSet' => $contentSet,
+                ]),
+                'playLabel' => __('jeopardy.play_button'),
+                'board' => $this->games->jeopardyBoard($contentSet, $locale),
+                'canSeeAnswers' => $canSeeAnswers,
+            ]);
+        }
+
+        if ($gameKey === GameContentService::GAME_TICKETS) {
+            return view('pages.games.tickets-show', [
+                'title' => $contentSet->title,
+                'seo' => $setSeo,
+                'set' => $contentSet,
+                'gameKey' => $gameKey,
+                'gameMeta' => $this->gameMeta($gameKey),
+                'switchTargets' => $this->switchTargets($request, $locale, $contentSet),
+                'playUrl' => route('games.tickets.play', [
+                    'locale' => $locale,
+                    'contentSet' => $contentSet,
+                ]),
+                'playLabel' => __('tickets.play_button'),
+                'board' => $this->games->ticketsBoard($contentSet, app()->getLocale()),
+                'canSeeAnswers' => $canSeeAnswers,
+            ]);
+        }
+
+        return view('pages.games.show', [
+            'title' => $contentSet->title,
+            'seo' => $setSeo,
+            'set' => $contentSet,
+            'questions' => $contentSet->items->sortBy('sort_order')->values(),
+            'canSeeAnswers' => $canSeeAnswers,
+            'gameKey' => $gameKey,
+            'gameMeta' => $this->gameMeta($gameKey),
+            'switchTargets' => $this->switchTargets($request, $locale, $contentSet),
+            'playUrl' => route($playRouteName, [
+                'locale' => $locale,
+                'contentSet' => $contentSet,
+            ]),
+            'playLabel' => $playLabel,
+        ]);
+    }
+
+    public function playJeopardy(Request $request, string $locale, ContentSet $contentSet): View
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_JEOPARDY);
+
+        if (! $this->projection->isNative($contentSet, GameContentService::GAME_JEOPARDY)) {
+            $this->projection->beginJeopardyBoard($contentSet, $request->session());
+        }
+
+        $board = $this->projection->payloadFor($contentSet, GameContentService::GAME_JEOPARDY, $locale, $request->session());
+
+        $playRecord = null;
+
+        if (($board['questions'] ?? []) !== []) {
+            $playRecord = $this->playRecordBoot($request, $contentSet, GameContentService::GAME_JEOPARDY);
+            $this->analytics->recordUserEvent(
+                DailyAnalyticsService::EVENT_GAMEPLAY_START,
+                $request->user(),
+                GameContentService::GAME_JEOPARDY,
+            );
+        }
+
+        return view('pages.games.jeopardy-play', [
+            'seo' => $this->setSeo($contentSet),
+            'projectionNote' => $this->projection->partialCoverage($contentSet, GameContentService::GAME_JEOPARDY),
+            'playRecord' => $playRecord,
+            'title' => __('jeopardy.play_title', ['title' => $contentSet->title]),
+            'contentSet' => $contentSet,
+            'board' => $board,
+            'soundBaseUrl' => asset('assets/jeopardy/sound'),
+            'newBoardUrl' => $this->projection->jeopardyHasMoreBoards($contentSet)
+                ? route('games.jeopardy.play', ['locale' => $locale, 'contentSet' => $contentSet])
+                : null,
+            'gameConfig' => [
+                'maxTeams' => (int) config('games.jeopardy.max_teams', 6),
+            ],
+        ]);
+    }
+
+    public function jeopardyBoard(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_JEOPARDY);
+
+        $payload = $this->projection->payloadFor($contentSet, GameContentService::GAME_JEOPARDY, $locale, $request->session());
+
+        return response()
+            ->json($payload)
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function playTickets(Request $request, string $locale, ContentSet $contentSet): View
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_TICKETS);
+
+        $board = $this->projection->payloadFor($contentSet, GameContentService::GAME_TICKETS, $locale);
+
+        $playRecord = null;
+
+        if (($board['tickets'] ?? []) !== []) {
+            $playRecord = $this->playRecordBoot($request, $contentSet, GameContentService::GAME_TICKETS);
+            $this->analytics->recordUserEvent(
+                DailyAnalyticsService::EVENT_GAMEPLAY_START,
+                $request->user(),
+                GameContentService::GAME_TICKETS,
+            );
+        }
+
+        return view('pages.games.tickets-play', [
+            'seo' => $this->setSeo($contentSet),
+            'projectionNote' => $this->projection->partialCoverage($contentSet, GameContentService::GAME_TICKETS),
+            'playRecord' => $playRecord,
+            'title' => __('tickets.play_title', ['title' => $contentSet->title]),
+            'contentSet' => $contentSet,
+            'board' => $board,
+            // A play screen submits no form, so the shared fullscreen layout must
+            // not pull in the third-party reCAPTCHA script here.
+            'loadRecaptcha' => false,
+        ]);
+    }
+
+    public function playTrueFalse(Request $request, string $locale, ContentSet $contentSet): View
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_TRUE_FALSE);
+
+        if (! $this->projection->isNative($contentSet, GameContentService::GAME_TRUE_FALSE)) {
+            $this->projection->beginStatementPass($contentSet, $request->session());
+        }
+
+        $questions = $this->projection->payloadFor($contentSet, GameContentService::GAME_TRUE_FALSE, $locale, $request->session());
+
+        // Loading the game starts a fresh pass, so every statement is gradable
+        // again even if a previous pass was abandoned part-way.
+        $this->games->resetTrueFalsePass($contentSet, $request->session());
+
+        $playRecord = null;
+
+        if ($questions !== []) {
+            $playRecord = $this->playRecordBoot($request, $contentSet, GameContentService::GAME_TRUE_FALSE);
+            $this->analytics->recordUserEvent(
+                DailyAnalyticsService::EVENT_GAMEPLAY_START,
+                $request->user(),
+                GameContentService::GAME_TRUE_FALSE,
+            );
+        }
+
+        return view('pages.games.true-false', [
+            'seo' => $this->setSeo($contentSet),
+            'projectionNote' => $this->projection->partialCoverage($contentSet, GameContentService::GAME_TRUE_FALSE),
+            'playRecord' => $playRecord,
+            'title' => __('true_false.play_title', ['title' => $contentSet->title]),
+            'contentSet' => $contentSet,
+            'questions' => $questions,
+            'checkUrl' => route('games.true-false.check', [
+                'locale' => $locale,
+                'contentSet' => $contentSet,
+            ]),
+            'restartUrl' => route('games.true-false.restart', [
+                'locale' => $locale,
+                'contentSet' => $contentSet,
+            ]),
+        ]);
+    }
+
+    /**
+     * Replaying without a page load has to start a fresh pass, otherwise the
+     * one-attempt-per-statement guard freezes the board on the first statement
+     * the player already answered. A reload does the same thing today, so this
+     * grants nothing new.
+     */
+    public function restartTrueFalsePass(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_TRUE_FALSE);
+
+        $this->games->resetTrueFalsePass($contentSet, $request->session());
+
+        return response()
+            ->json(['data' => ['restarted' => true]])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function checkTrueFalseAnswer(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_TRUE_FALSE);
+
+        $validated = $request->validate([
+            'question_id' => ['required', 'integer'],
+            'answer' => ['required', 'boolean'],
+        ]);
+
+        $correct = $this->games->gradeTrueFalseAttempt(
+            $contentSet,
+            $request->session(),
+            (int) $validated['question_id'],
+            (bool) $validated['answer'],
+            $this->projection->isNative($contentSet, GameContentService::GAME_TRUE_FALSE)
+                ? null
+                : $this->projection->projectedTrueFalseKey($contentSet, $request->session()),
+        );
+
+        // Already graded in this pass. Answering again would turn the endpoint
+        // into an answer oracle, so the verdict is withheld rather than repeated.
+        abort_if($correct === null, 409);
+
+        return response()
+            ->json(['data' => ['correct' => $correct]])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function updateVisibility(Request $request, string $locale, ContentSet $contentSet): JsonResponse|RedirectResponse
+    {
+        $user = $request->user();
+
+        abort_unless($this->games->canManage($user, $contentSet), 403);
+
+        abort_unless($contentSet->type === GameContentService::SET_TYPE, 404);
+
+        $validated = $request->validate([
+            'visibility' => ['required', 'string', Rule::in([
+                GameContentService::VISIBILITY_PRIVATE,
+                GameContentService::VISIBILITY_PUBLIC,
+            ])],
+        ]);
+        $previousVisibility = (string) $contentSet->visibility;
+
+        // A set may only go public once it has enough questions; otherwise the
+        // toggle keeps it private and the response explains why.
+        $enforcedVisibility = $this->games->visibilityForItemCount($validated['visibility'], (int) $contentSet->items_count);
+        $wasDowngraded = $validated['visibility'] === GameContentService::VISIBILITY_PUBLIC
+            && $enforcedVisibility !== GameContentService::VISIBILITY_PUBLIC;
+
+        $contentSet->forceFill([
+            'visibility' => $enforcedVisibility,
+        ])->save();
+
+        $gameKey = $this->games->normalizeGameKey((string) data_get($contentSet->config, 'game_key'));
+
+        $this->hubCache->invalidateForMutation(
+            $gameKey,
+            (int) $contentSet->owner_id,
+            (string) $contentSet->visibility,
+            (int) $contentSet->owner_id,
+            $previousVisibility,
+        );
+        $this->games->invalidateOnlineGameCaches(
+            (int) $contentSet->owner_id,
+            (int) $contentSet->getKey(),
+        );
+
+        $message = $wasDowngraded
+            ? __('games.public_requires_min', ['min' => GameContentService::PUBLIC_MIN_ITEMS])
+            : __('games.messages.visibility_updated');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'message' => $message,
+                'data' => [
+                    'visibility' => (string) $contentSet->visibility,
+                ],
+            ], $wasDowngraded ? 422 : 200);
+        }
+
+        return back()->with('status', $message);
+    }
+
+    public function updateJeopardyCategory(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $user = $request->user();
+
+        abort_unless($user && $this->freeze->canEdit($user, $contentSet), 403);
+        abort_unless($this->games->supportsGame($contentSet, GameContentService::GAME_JEOPARDY), 404);
+
+        $validated = $request->validate([
+            'old_name' => ['required', 'string', 'max:120'],
+            'new_name' => ['required', 'string', 'max:120'],
+        ]);
+
+        $categories = $this->games->renameJeopardyCategory(
+            $user,
+            $contentSet,
+            (string) $validated['old_name'],
+            (string) $validated['new_name'],
+        );
+
+        return response()->json([
+            'message' => __('games.messages.updated'),
+            'data' => [
+                'categories' => $categories,
+            ],
+        ]);
+    }
+
+    public function playTugOfWar(Request $request, string $locale, ContentSet $contentSet): View
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_TUG_OF_WAR);
+
+        return view('pages.games.tug-of-war', [
+            'seo' => $this->setSeo($contentSet),
+            'projectionNote' => $this->projection->partialCoverage($contentSet, GameContentService::GAME_TUG_OF_WAR),
+            'title' => __('games.tug_of_war_title', ['title' => $contentSet->title]),
+            'contentSet' => $contentSet,
+            'questionsUrl' => route('games.tug-of-war.questions', [
+                'locale' => $locale,
+                'contentSet' => $contentSet,
+            ]),
+            'audioConfig' => $this->audioConfig(),
+            'tugI18n' => $this->tugOfWarI18n(),
+            'gameConfig' => [
+                'mode' => 'quiz',
+                'playToken' => $this->tugRounds->playTokenForContentSet($contentSet, $request->session()),
+                'playTokenUrl' => route('games.tug-of-war.play-token', [
+                    'locale' => $locale,
+                    'contentSet' => $contentSet,
+                ]),
+                'startRoundUrl' => route('games.tug-of-war.rounds.start', [
+                    'locale' => $locale,
+                    'contentSet' => $contentSet,
+                ]),
+                'submitResultUrl' => route('games.tug-of-war.rounds.complete', [
+                    'locale' => $locale,
+                    'contentSet' => $contentSet,
+                ]),
+                'roundTtlSeconds' => TugOfWarRoundService::ROUND_TTL_SECONDS,
+                'resultViewer' => $this->tugRounds->resultViewer($request->user()),
+                'previousResultViewers' => $this->tugRounds->previousResultViewers($request->user()),
+                'securityEnabled' => (bool) config('edugames.security.frontend_enabled', false),
+            ],
+        ]);
+    }
+
+    public function playBaraban(Request $request, string $locale, ContentSet $contentSet): View
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_BARABAN);
+        $signedIn = $request->user() !== null;
+
+        return view('pages.games.baraban', [
+            'seo' => $this->setSeo($contentSet),
+            'projectionNote' => $this->projection->partialCoverage($contentSet, GameContentService::GAME_BARABAN),
+            'title' => __('baraban.title', ['title' => $contentSet->title]),
+            'contentSet' => $contentSet,
+            'questionsUrl' => route('games.baraban.questions', [
+                'locale' => $locale,
+                'contentSet' => $contentSet,
+            ]).'?v='.urlencode((string) $contentSet->updated_at?->timestamp),
+            'rostersIndexUrl' => $signedIn ? route('games.baraban.rosters.index', ['locale' => $locale]) : null,
+            'rostersStoreUrl' => $signedIn ? route('games.baraban.rosters.store', ['locale' => $locale]) : null,
+        ]);
+    }
+
+    public function playMatchPairs(Request $request, string $locale, ContentSet $contentSet): View
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_MATCH_PAIRS);
+
+        $cards = $this->projection->payloadFor($contentSet, GameContentService::GAME_MATCH_PAIRS, $locale);
+
+        $playRecord = null;
+
+        if ($cards !== []) {
+            $playRecord = $this->playRecordBoot($request, $contentSet, GameContentService::GAME_MATCH_PAIRS);
+            $this->analytics->recordUserEvent(
+                DailyAnalyticsService::EVENT_GAMEPLAY_START,
+                $request->user(),
+                GameContentService::GAME_MATCH_PAIRS,
+            );
+        }
+
+        return view('pages.games.match-pairs', [
+            'seo' => $this->setSeo($contentSet),
+            'projectionNote' => $this->projection->partialCoverage($contentSet, GameContentService::GAME_MATCH_PAIRS),
+            'playRecord' => $playRecord,
+            'title' => __('games.match_pairs_title', ['title' => $contentSet->title]),
+            'contentSet' => $contentSet,
+            'cards' => $cards,
+        ]);
+    }
+
+    public function playGrouping(Request $request, string $locale, ContentSet $contentSet): View
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_GROUPING);
+
+        if (! $this->projection->isNative($contentSet, GameContentService::GAME_GROUPING)) {
+            $this->projection->beginStatementPass($contentSet, $request->session());
+        }
+
+        $grouping = $this->projection->payloadFor($contentSet, GameContentService::GAME_GROUPING, $locale, $request->session());
+
+        $playRecord = null;
+
+        if ($grouping['groups'] !== [] && $grouping['elements'] !== []) {
+            $playRecord = $this->playRecordBoot($request, $contentSet, GameContentService::GAME_GROUPING);
+            $this->analytics->recordUserEvent(
+                DailyAnalyticsService::EVENT_GAMEPLAY_START,
+                $request->user(),
+                GameContentService::GAME_GROUPING,
+            );
+        }
+
+        // The player is the one being graded, so the answer key stays server-side
+        // and placements are scored through games.grouping.check.
+        $grouping['elements'] = array_map(
+            static fn (array $element): array => Arr::except($element, ['group_key']),
+            $grouping['elements'],
+        );
+
+        return view('pages.games.grouping-play', [
+            'seo' => $this->setSeo($contentSet),
+            'projectionNote' => $this->projection->partialCoverage($contentSet, GameContentService::GAME_GROUPING),
+            'playRecord' => $playRecord,
+            'title' => __('grouping.play_title', ['title' => $contentSet->title]),
+            'contentSet' => $contentSet,
+            'grouping' => $grouping,
+            'checkUrl' => route('games.grouping.check', [
+                'locale' => $locale,
+                'contentSet' => $contentSet,
+            ]),
+            'loadRecaptcha' => false,
+        ]);
+    }
+
+    public function storePlay(Request $request, ContentSet $contentSet): JsonResponse
+    {
+        $validated = $request->validate([
+            'game' => ['required', 'string', Rule::in(self::PAGE_COUNTED_GAMES)],
+            'play_token' => ['required', 'string', 'size:40'],
+        ]);
+
+        $this->authorizePlay($request, $contentSet, (string) $validated['game']);
+
+        if (! $this->stats->recordTokenedPlay($contentSet, (string) $validated['game'], (string) $validated['play_token'], $request->session())) {
+            return ApiResponse::error('invalid_play_token', 'auth.messages.request_rejected', 403);
+        }
+
+        return response()->json(['data' => ['counted' => true]]);
+    }
+
+    public function playCountToken(Request $request, ContentSet $contentSet): JsonResponse
+    {
+        $validated = $request->validate([
+            'game' => ['required', 'string', Rule::in(self::PAGE_COUNTED_GAMES)],
+        ]);
+
+        $this->authorizePlay($request, $contentSet, (string) $validated['game']);
+
+        if (RecordVisitorAnalytics::isBotAgent($request->userAgent())) {
+            return ApiResponse::error('invalid_play_token', 'auth.messages.request_rejected', 403);
+        }
+
+        return response()->json(['data' => [
+            'play_token' => $this->stats->issuePlayToken($contentSet, (string) $validated['game'], $request->session()),
+            'csrf_token' => $request->session()->token(),
+        ]]);
+    }
+
+    public function checkGroupingPlacement(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_GROUPING);
+
+        $native = $this->projection->isNative($contentSet, GameContentService::GAME_GROUPING);
+
+        if ($request->exists('placements')) {
+            $validated = $request->validate([
+                'placements' => ['required', 'array', 'min:1', 'max:'.(int) config('games.grouping.max_elements', 100)],
+                'placements.*.element_id' => ['required', 'integer', 'distinct:strict'],
+                'placements.*.group_key' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
+            ]);
+            $result = $native
+                ? $this->games->groupingPlacementResults($contentSet, $validated['placements'])
+                : $this->projection->projectedGroupingPlacementResults($contentSet, $validated['placements'], $request->session());
+
+            if (! $result['valid_submission']) {
+                throw ValidationException::withMessages([
+                    'placements' => __('grouping.validation.complete_submission'),
+                ]);
+            }
+
+            unset($result['valid_submission']);
+
+            return response()
+                ->json(['data' => $result])
+                ->header('Cache-Control', 'private, no-store, max-age=0');
+        }
+
+        $validated = $request->validate([
+            'element_id' => ['required', 'integer'],
+            'group_key' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
+        ]);
+
+        return response()
+            ->json([
+                'data' => [
+                    'correct' => $native
+                        ? $this->games->groupingPlacementIsCorrect(
+                            $contentSet,
+                            (int) $validated['element_id'],
+                            (string) $validated['group_key'],
+                        )
+                        : $this->projection->projectedGroupingPlacementIsCorrect(
+                            $contentSet,
+                            (int) $validated['element_id'],
+                            (string) $validated['group_key'],
+                            $request->session(),
+                        ),
+                ],
+            ])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function playTugOfWarDemo(Request $request, string $locale, string $slug): View|RedirectResponse
+    {
+        $demo = $this->games->tugOfWarDemo($slug, $locale);
+        abort_unless($demo !== null, 404);
+
+        // An alias serves the same demo, so leaving it at 200 would publish two
+        // indexable URLs per subject; the canonical slug is the only one indexed.
+        if ($slug !== $demo['slug']) {
+            $query = (string) $request->getQueryString();
+
+            return redirect()->to(
+                Localization::path('/games/tug-of-war/'.$demo['slug'], $locale).($query !== '' ? '?'.$query : ''),
+                301,
+            );
+        }
+
+        $isMathMode = ($demo['mode'] ?? 'quiz') === 'math';
+
+        // Without this the twelve subject demos are one template with the subject
+        // name swapped, and Google clusters them into a single canonical. The
+        // questions are the only text that actually differs, so they are rendered
+        // rather than left to the fetch that populates the board.
+        $demoQuestions = $isMathMode ? [] : $this->games->tugOfWarDemoQuestions($demo['slug']);
+
+        return view('pages.games.tug-of-war', [
+            'seo' => ['description' => (string) $demo['description']],
+            'title' => __('games.tug_of_war_title', ['title' => $demo['title']]),
+            'demoAbout' => [
+                'title' => (string) $demo['title'],
+                'description' => (string) $demo['description'],
+                'language' => (string) $demo['language'],
+                'questions' => $demoQuestions,
+            ],
+            'contentSet' => new Fluent([
+                'title' => $demo['title'],
+                'description' => $demo['description'],
+                'visibility' => GameContentService::VISIBILITY_PUBLIC,
+            ]),
+            'questionsUrl' => $isMathMode
+                ? null
+                : route('games.tug-of-war.demo.questions', [
+                    'locale' => $locale,
+                    'slug' => $demo['slug'],
+                ]),
+            'audioConfig' => $this->audioConfig(),
+            'tugI18n' => $this->tugOfWarI18n(),
+            'demoAboutI18n' => $this->tugOfWarDemoAboutI18n($demo['slug'], count($demoQuestions)),
+            'gameConfig' => [
+                'mode' => $isMathMode ? 'math' : 'quiz',
+                'demoSlug' => $demo['slug'],
+                'playToken' => $this->tugRounds->playTokenForDemo((string) $demo['slug'], $request->session()),
+                'playTokenUrl' => route('games.tug-of-war.demo.play-token', [
+                    'locale' => $locale,
+                    'slug' => $demo['slug'],
+                ]),
+                'startRoundUrl' => route('games.tug-of-war.demo.rounds.start', [
+                    'locale' => $locale,
+                    'slug' => $demo['slug'],
+                ]),
+                'submitResultUrl' => route('games.tug-of-war.demo.rounds.complete', [
+                    'locale' => $locale,
+                    'slug' => $demo['slug'],
+                ]),
+                'roundTtlSeconds' => TugOfWarRoundService::ROUND_TTL_SECONDS,
+                'resultViewer' => $this->tugRounds->resultViewer($request->user()),
+                'previousResultViewers' => $this->tugRounds->previousResultViewers($request->user()),
+                'securityEnabled' => (bool) config('edugames.security.frontend_enabled', false),
+            ],
+        ]);
+    }
+
+    public function tugOfWarQuestions(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_TUG_OF_WAR);
+        // No play is recorded here. Unlike the other games, tug-of-war owns a
+        // round lifecycle: TugOfWarRoundService records GAMEPLAY_START on
+        // startContentSetRound() and the play itself on
+        // completeContentSetRound(). Recording on the questions fetch as well
+        // would double-count every session.
+        $questions = $this->projection->payloadFor($contentSet, GameContentService::GAME_TUG_OF_WAR, $locale);
+
+        return response()
+            ->json($questions)
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function tugOfWarPlayToken(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_TUG_OF_WAR);
+
+        return response()
+            ->json([
+                'ok' => true,
+                'play_token' => $this->tugRounds->playTokenForContentSet($contentSet, $request->session()),
+                'csrf_token' => $request->session()->token(),
+            ])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function startTugOfWarRound(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_TUG_OF_WAR);
+
+        $validated = $request->validate([
+            'play_token' => ['required', 'string', 'min:16', 'max:128'],
+        ]);
+
+        return response()
+            ->json($this->tugRounds->startContentSetRound(
+                $contentSet,
+                GameContentService::GAME_TUG_OF_WAR,
+                $request->user(),
+                $request->session(),
+                (string) $validated['play_token'],
+                (string) ($request->userAgent() ?: ''),
+            ))
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function completeTugOfWarRound(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_TUG_OF_WAR);
+
+        $validated = $request->validate([
+            'play_token' => ['required', 'string', 'min:16', 'max:128'],
+            'round_token' => ['required', 'string', 'min:16', 'max:128'],
+            'winner' => ['required', 'string', Rule::in(['left', 'right'])],
+            'reason' => ['required', 'string', Rule::in(['rope', 'score', 'time'])],
+            'elapsed_ms' => ['nullable', 'integer', 'min:0', 'max:7200000'],
+            'left_score' => ['nullable', 'integer', 'min:0', 'max:10000'],
+            'right_score' => ['nullable', 'integer', 'min:0', 'max:10000'],
+            'mode' => ['nullable', 'string', 'max:32'],
+        ]);
+
+        return response()
+            ->json($this->tugRounds->completeContentSetRound(
+                $contentSet,
+                GameContentService::GAME_TUG_OF_WAR,
+                $request->user(),
+                $request->session(),
+                $validated,
+                (string) ($request->userAgent() ?: ''),
+            ))
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function barabanQuestions(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_BARABAN);
+
+        $bundle = $this->projection->payloadFor($contentSet, GameContentService::GAME_BARABAN, $locale);
+
+        if ($bundle['questions'] !== [] && $request->user() !== null) {
+            $this->stats->recordPlay($contentSet, GameContentService::GAME_BARABAN);
+            $this->analytics->recordUserEvent(
+                DailyAnalyticsService::EVENT_GAMEPLAY_START,
+                $request->user(),
+                GameContentService::GAME_BARABAN,
+            );
+        }
+
+        return response()
+            ->json([
+                'success' => true,
+                'answer_salt' => $bundle['answer_salt'],
+                'questions' => $bundle['questions'],
+                'total' => count($bundle['questions']),
+                'title' => (string) $contentSet->title,
+            ])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function barabanAnswer(Request $request, BarabanAnswerGrader $grader): JsonResponse
+    {
+        $validated = $request->validate([
+            'grade_token' => ['required', 'string', 'size:40'],
+            'option_id' => ['required', 'string', 'max:64'],
+        ]);
+
+        $result = $grader->grade($validated['grade_token'], $validated['option_id']);
+
+        if ($result === null) {
+            return response()
+                ->json(['success' => false, 'error' => __('games.errors.answer_expired')], 409)
+                ->header('Cache-Control', 'private, no-store, max-age=0');
+        }
+
+        return response()
+            ->json([
+                'success' => true,
+                'correct' => $result['correct'],
+                'correct_option_ids' => $result['correctOptionIds'],
+            ])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function tugOfWarDemoQuestions(Request $request, string $locale, string $slug): JsonResponse
+    {
+        $demo = $this->games->tugOfWarDemo($slug, $locale);
+        abort_unless($demo !== null, 404);
+        $questions = $this->games->tugOfWarDemoQuestions($demo['slug']);
+
+        return response()
+            ->json($questions)
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function tugOfWarDemoPlayToken(Request $request, string $locale, string $slug): JsonResponse
+    {
+        $demo = $this->games->tugOfWarDemo($slug, $locale);
+        abort_unless($demo !== null, 404);
+
+        return response()
+            ->json([
+                'ok' => true,
+                'play_token' => $this->tugRounds->playTokenForDemo((string) $demo['slug'], $request->session()),
+                'csrf_token' => $request->session()->token(),
+            ])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function startTugOfWarDemoRound(Request $request, string $locale, string $slug): JsonResponse
+    {
+        $demo = $this->games->tugOfWarDemo($slug, $locale);
+        abort_unless($demo !== null, 404);
+
+        $validated = $request->validate([
+            'play_token' => ['required', 'string', 'min:16', 'max:128'],
+        ]);
+
+        return response()
+            ->json($this->tugRounds->startDemoRound(
+                (string) $demo['slug'],
+                GameContentService::GAME_TUG_OF_WAR,
+                $request->user(),
+                $request->session(),
+                (string) $validated['play_token'],
+                (string) ($request->userAgent() ?: ''),
+            ))
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function completeTugOfWarDemoRound(Request $request, string $locale, string $slug): JsonResponse
+    {
+        $demo = $this->games->tugOfWarDemo($slug, $locale);
+        abort_unless($demo !== null, 404);
+
+        $validated = $request->validate([
+            'play_token' => ['required', 'string', 'min:16', 'max:128'],
+            'round_token' => ['required', 'string', 'min:16', 'max:128'],
+            'winner' => ['required', 'string', Rule::in(['left', 'right'])],
+            'reason' => ['required', 'string', Rule::in(['rope', 'score', 'time'])],
+            'elapsed_ms' => ['nullable', 'integer', 'min:0', 'max:7200000'],
+            'left_score' => ['nullable', 'integer', 'min:0', 'max:10000'],
+            'right_score' => ['nullable', 'integer', 'min:0', 'max:10000'],
+            'mode' => ['nullable', 'string', 'max:32'],
+        ]);
+
+        return response()
+            ->json($this->tugRounds->completeDemoRound(
+                (string) $demo['slug'],
+                GameContentService::GAME_TUG_OF_WAR,
+                $request->user(),
+                $request->session(),
+                $validated,
+                (string) ($request->userAgent() ?: ''),
+            ))
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    // ── private helpers ───────────────────────────────────────────────────────
+
+    /**
+     * The games this set can be played as, ready for the switch panel. The
+     * native game is always first and is never presented as a switch target.
+     *
+     * @return list<array{game_key: string, native: bool, label: string, image: string, url: string}>
+     */
+    /**
+     * @return array{url:string,game:string,token:string,csrf:string}
+     */
+    private function playRecordBoot(Request $request, ContentSet $contentSet, string $gameKey): array
+    {
+        return [
+            'url' => route('api.games.plays.store', ['contentSet' => $contentSet]),
+            'token_url' => route('api.games.plays.token', ['contentSet' => $contentSet, 'game' => $gameKey]),
+            'game' => $gameKey,
+            'token' => $this->stats->issuePlayToken($contentSet, $gameKey, $request->session()),
+            'csrf' => csrf_token(),
+        ];
+    }
+
+    private function switchTargets(Request $request, string $locale, ContentSet $contentSet): array
+    {
+        return array_map(function (array $entry) use ($locale, $contentSet): array {
+            $meta = (array) config('games.supported_games.'.$entry['game_key'], []);
+
+            return [
+                'game_key' => $entry['game_key'],
+                'native' => $entry['native'],
+                'label' => __((string) ($meta['label'] ?? $entry['game_key'])),
+                'image' => asset((string) ($meta['image'] ?? '')),
+                'url' => route($this->playRouteName($entry['game_key']), [
+                    'locale' => $locale,
+                    'contentSet' => $contentSet,
+                ]),
+            ];
+        }, $this->projection->playableGames($contentSet, $request->user()));
+    }
+
+    /**
+     * Every enabled locale's tug-of-war UI dictionary. The game switches
+     * language in-page without a reload, so the browser needs all of them.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function tugOfWarI18n(): array
+    {
+        $dictionaries = [];
+
+        foreach (Localization::enabledLocales() as $locale) {
+            $dictionaries[$locale] = (array) trans('tug_of_war', [], $locale);
+        }
+
+        return $dictionaries;
+    }
+
+    /**
+     * The demo explainer is page data, not dictionary text: merging it into the
+     * `tug_of_war` payload would make one locale's key set differ from the rest.
+     *
+     * @return array<string, array<string, string>>
+     */
+    private function tugOfWarDemoAboutI18n(string $slug, int $questionCount): array
+    {
+        $dictionaries = [];
+
+        foreach (Localization::enabledLocales() as $locale) {
+            $demo = $this->games->tugOfWarDemo($slug, $locale);
+
+            if ($demo === null) {
+                continue;
+            }
+
+            $dictionaries[$locale] = [
+                'demoAboutTitle' => (string) trans('games.demo_about.title', ['subject' => $demo['title']], $locale),
+                'demoAboutLead' => (string) $demo['description'],
+                'demoAboutMeta' => (string) trans('games.demo_about.meta', [
+                    'count' => $questionCount,
+                    'language' => $demo['language'],
+                ], $locale),
+                'demoAboutSamples' => (string) trans('games.demo_about.samples', [], $locale),
+            ];
+        }
+
+        return $dictionaries;
+    }
+
+    private function audioConfig(): array
+    {
+        return [
+            'storageKey' => 'edugames:tug-of-war:settings',
+            'selectedField' => 'selectedAudioId',
+            'defaultAudioId' => 'default',
+            'audioElementId' => 'backgroundMusic',
+            'audios' => [
+                [
+                    'id' => 'default',
+                    'src' => MediaAsset::url('tug-of-war/audio.mp3'),
+                    'label' => __('games.audio.default'),
+                    'description' => __('games.audio.default_description'),
+                    'file' => MediaAsset::file('tug-of-war/audio.mp3'),
+                    'accent' => '#2563eb',
+                ],
+                [
+                    'id' => 'energy',
+                    'src' => MediaAsset::url('tug-of-war/audio-1.mp3'),
+                    'label' => __('games.audio.energy'),
+                    'description' => __('games.audio.energy_description'),
+                    'file' => MediaAsset::file('tug-of-war/audio-1.mp3'),
+                    'accent' => '#16a34a',
+                ],
+            ],
+        ];
+    }
+}

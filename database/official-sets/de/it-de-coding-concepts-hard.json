@@ -1,0 +1,218 @@
+{
+  "source": "it-de-coding-concepts-hard",
+  "cover": "covers/it-en-coding-concepts-hard.webp",
+  "game_key": "tug_of_war",
+  "title": "Informatik: Grundlagen des Programmierens — Schwer",
+  "description": "Schwere Fragen zu Algorithmen, Variablen, Schleifen, Datentypen und dem Binärsystem für die Klassen 8–11.",
+  "language": "de",
+  "subject_code": "informatika",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Was ist ein Algorithmus?",
+      "options": [
+        "Ein Teil der Hardware",
+        "Ein Computervirus",
+        "Eine Art Bildschirm",
+        "Eine eindeutige Schritt-für-Schritt-Anleitung"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Was ist ein „Bug“ beim Programmieren?",
+      "options": [
+        "Ein schneller Prozessor",
+        "Ein Fehler im Programm",
+        "Eine neue Funktion",
+        "Ein Datenspeicher"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Was ist eine Variable?",
+      "options": [
+        "Ein fester Befehl",
+        "Ein Bildschirmfehler",
+        "Ein benannter Speicherplatz für einen Wert",
+        "Eine Programmiersprache"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Was macht eine Schleife in einem Programm?",
+      "options": [
+        "Sie beendet das Programm",
+        "Sie löscht alle Variablen",
+        "Sie wiederholt Anweisungen",
+        "Sie speichert Dateien"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Mit welcher Struktur trifft ein Programm eine Entscheidung?",
+      "options": [
+        "Mit einer Variablen",
+        "Mit einem Kommentar",
+        "Mit einer Liste",
+        "Mit einer Verzweigung (if)"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie lautet die Dezimalzahl 5 im Binärsystem?",
+      "options": [
+        "110",
+        "111",
+        "100",
+        "101"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welcher Dezimalzahl entspricht die Binärzahl 1010?",
+      "options": [
+        "10",
+        "12",
+        "5",
+        "20"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Was ist eine Funktion beim Programmieren?",
+      "options": [
+        "Ein wiederverwendbarer Codeblock",
+        "Ein einzelnes Zeichen",
+        "Ein Tippfehler",
+        "Ein Ordner auf der Festplatte"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welcher Datentyp speichert nur „wahr“ oder „falsch“?",
+      "options": [
+        "String",
+        "Integer",
+        "Boolean",
+        "Float"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welcher Datentyp speichert Text?",
+      "options": [
+        "Boolean",
+        "String",
+        "Integer",
+        "Float"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Was bedeutet Debugging?",
+      "options": [
+        "Ein Programm installieren",
+        "Alle Daten löschen",
+        "Fehler im Code finden und beheben",
+        "Den Computer ausschalten"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Was prüft der Operator „==“ in den meisten Programmiersprachen?",
+      "options": [
+        "Ob ein Wert größer ist",
+        "Er weist einen Wert zu",
+        "Ob eine Zahl gerade ist",
+        "Ob zwei Werte gleich sind"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Was ergibt 7 % 3 (der Rest der ganzzahligen Division)?",
+      "options": [
+        "1",
+        "2",
+        "0",
+        "3"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welche davon ist eine Programmiersprache?",
+      "options": [
+        "Excel",
+        "Python",
+        "Windows",
+        "Google Chrome"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Was ist ein Array (eine Liste)?",
+      "options": [
+        "Ein einzelner Wahrheitswert",
+        "Ein Fehler im Code",
+        "Ein Eingabegerät",
+        "Eine geordnete Sammlung von Werten"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Was macht ein Compiler?",
+      "options": [
+        "Er zeichnet Grafiken",
+        "Er übersetzt Quellcode in Maschinencode",
+        "Er entfernt Viren",
+        "Er verbindet sich mit dem WLAN"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Was ist Pseudocode?",
+      "options": [
+        "Programmschritte in einfacher Sprache",
+        "Ein geheimer Zahlencode",
+        "Ein Code, der nicht funktioniert",
+        "Ein Computervirus"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Was ist die Eingabe (Input) eines Programms?",
+      "options": [
+        "Daten, die das Programm bekommt",
+        "Das Ergebnis auf dem Bildschirm",
+        "Ein Programmabsturz",
+        "Ein Kommentar im Code"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welche Form steht im Programmablaufplan für eine Verzweigung?",
+      "options": [
+        "Das Rechteck",
+        "Die Raute",
+        "Das Oval",
+        "Der Pfeil"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "x = 3; x = x + 2; print(x). Was wird ausgegeben?",
+      "options": [
+        "3",
+        "2",
+        "5",
+        "32"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

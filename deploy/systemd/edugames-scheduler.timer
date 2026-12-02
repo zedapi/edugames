@@ -1,0 +1,18 @@
+# Per-minute trigger for edugames-scheduler.service (docs/production-operations.md,
+# "Scheduler"). This is the unit to enable:
+#
+#     systemctl enable --now edugames-scheduler.timer
+#
+# AccuracySec=1s keeps the tick on the minute boundary the schedule expects;
+# the default coalescing window of one minute would let ticks drift and merge.
+
+[Unit]
+Description=Run the edugames.uz scheduler every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=1s
+Unit=edugames-scheduler.service
+
+[Install]
+WantedBy=timers.target

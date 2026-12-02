@@ -1,0 +1,19 @@
+<svg width="160" height="96" viewBox="0 0 160 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="subjectsBg" x1="26" y1="18" x2="136" y2="78" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#EEF4FF"/>
+      <stop offset="1" stop-color="#DCE8FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="26" y="18" width="108" height="60" rx="24" fill="url(#subjectsBg)"/>
+  <path d="M44 34C44 30.6863 46.6863 28 50 28H73C76.3137 28 79 30.6863 79 34V67H50C46.6863 67 44 64.3137 44 61V34Z" fill="#465FFF"/>
+  <path d="M116 34C116 30.6863 113.314 28 110 28H87C83.6863 28 81 30.6863 81 34V67H110C113.314 67 116 64.3137 116 61V34Z" fill="#7B92FF"/>
+  <path d="M54 36H69" stroke="white" stroke-width="3" stroke-linecap="round"/>
+  <path d="M54 44H69" stroke="white" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+  <path d="M91 36H106" stroke="white" stroke-width="3" stroke-linecap="round"/>
+  <path d="M91 44H106" stroke="white" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+  <circle cx="106" cy="59" r="12" fill="#22CCB2" stroke="#465FFF" stroke-width="4"/>
+  <path d="M99 59H113" stroke="#465FFF" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M106 52C108.5 54 109.6 56.3333 109.6 59C109.6 61.6667 108.5 64 106 66" stroke="#465FFF" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M106 52C103.5 54 102.4 56.3333 102.4 59C102.4 61.6667 103.5 64 106 66" stroke="#465FFF" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

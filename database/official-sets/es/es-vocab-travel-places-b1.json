@@ -1,0 +1,219 @@
+{
+  "source": "es-vocab-travel-places-b1",
+  "cover": "covers/en-vocab-travel-places-b1.webp",
+  "game_key": "tug_of_war",
+  "title": "Vocabulario de español: Viajes y lugares — Difícil (B1)",
+  "description": "Vocabulario de nivel B1 sobre viajes, transporte y lugares, para alumnos de 8.º a 11.º curso.",
+  "language": "es",
+  "subject_code": "ES_LANG",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B1",
+  "questions": [
+    {
+      "prompt": "¿Adónde vas para coger un avión?",
+      "options": [
+        "Al aeropuerto",
+        "Al garaje",
+        "Al puerto",
+        "A la estación"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Dónde paran los trenes para que suban los pasajeros?",
+      "options": [
+        "En el puerto",
+        "En la estación",
+        "En el aeropuerto",
+        "En la galería"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué documento oficial muestra tu nacionalidad cuando viajas al extranjero?",
+      "options": [
+        "La tarjeta de embarque",
+        "El recibo",
+        "El pasaporte",
+        "El folleto"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "La persona que pilota un avión es el ___.",
+      "options": [
+        "piloto",
+        "guía",
+        "marinero",
+        "revisor"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Un lugar donde pagas por dormir en una habitación es un ___.",
+      "options": [
+        "hotel",
+        "biblioteca",
+        "hospital",
+        "museo"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "«Reservar» una habitación significa ___.",
+      "options": [
+        "limpiarla",
+        "pedirla con antelación",
+        "pagarla al salir",
+        "cancelarla"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cómo se llaman las maletas y bolsas que llevas en un viaje?",
+      "options": [
+        "Los muebles",
+        "El equipaje",
+        "Las joyas",
+        "La compra"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Un viaje en barco por placer es un ___.",
+      "options": [
+        "vuelo",
+        "peaje",
+        "atasco",
+        "crucero"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Caminar por la montaña o el campo como actividad se llama ___.",
+      "options": [
+        "remo",
+        "ciclismo",
+        "senderismo",
+        "buceo"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "El dinero que se usa en otro país es su ___.",
+      "options": [
+        "cultura",
+        "dirección",
+        "moneda",
+        "lengua"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Un ___ muestra las carreteras y los lugares de una zona.",
+      "options": [
+        "mapa",
+        "recibo",
+        "menú",
+        "pasaporte"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "En el aeropuerto, el panel de «Salidas» muestra los vuelos que ___.",
+      "options": [
+        "están en el hangar",
+        "aterrizan",
+        "despegan",
+        "llegan"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Un billete de ida y vuelta significa que ___.",
+      "options": [
+        "cambias de avión",
+        "solo vas, no regresas",
+        "viajas sin equipaje",
+        "vas y después regresas"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Una persona que visita lugares por placer es un ___.",
+      "options": [
+        "ciudadano",
+        "residente",
+        "turista",
+        "vecino"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "El lugar donde los barcos cargan y descargan es el ___.",
+      "options": [
+        "puerto",
+        "andén",
+        "aeropuerto",
+        "garaje"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Si tu vuelo tiene «retraso», sale ___.",
+      "options": [
+        "antes de la hora",
+        "más tarde",
+        "a su hora",
+        "sin pasajeros"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Un ___ es un edificio donde puedes ver objetos antiguos y valiosos.",
+      "options": [
+        "panadería",
+        "fábrica",
+        "estadio",
+        "museo"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Para subir al avión enseñas tu ___.",
+      "options": [
+        "recibo",
+        "carta",
+        "carné de biblioteca",
+        "tarjeta de embarque"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "El cansancio después de un vuelo largo entre zonas horarias se llama ___.",
+      "options": [
+        "nostalgia",
+        "desfase horario",
+        "mareo",
+        "alergia"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Un ___ es un alojamiento barato, a menudo con habitaciones compartidas.",
+      "options": [
+        "aparcamiento",
+        "palacio",
+        "ayuntamiento",
+        "albergue"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

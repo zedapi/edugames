@@ -1,0 +1,218 @@
+{
+  "source": "it-es-coding-concepts-hard",
+  "cover": "covers/it-en-coding-concepts-hard.webp",
+  "game_key": "tug_of_war",
+  "title": "Informática: Conceptos de programación — Difícil",
+  "description": "Preguntas de nivel difícil sobre algoritmos, variables, bucles, tipos de datos y sistema binario para alumnos de 8.º a 11.º curso.",
+  "language": "es",
+  "subject_code": "informatika",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "¿Qué es un algoritmo?",
+      "options": [
+        "Una serie ordenada de pasos para resolver un problema",
+        "Un error de programación",
+        "Un tipo de ordenador",
+        "Un virus informático"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "En programación, ¿qué es un «bug»?",
+      "options": [
+        "Un programa muy rápido",
+        "Un insecto dentro del ordenador",
+        "Un error en el código",
+        "Un tipo de variable"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué es una variable?",
+      "options": [
+        "Una pieza del ordenador",
+        "Un espacio con nombre que guarda un valor",
+        "Un tipo de bucle",
+        "Un número que nunca cambia"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Para qué sirve un bucle?",
+      "options": [
+        "Para repetir instrucciones",
+        "Para detener el programa",
+        "Para borrar datos",
+        "Para ejecutar algo una sola vez"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué estructura permite que un programa tome una decisión?",
+      "options": [
+        "El bucle",
+        "La condicional (if)",
+        "La variable",
+        "El comentario"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cómo se escribe el número decimal 5 en binario?",
+      "options": [
+        "100",
+        "101",
+        "111",
+        "110"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué número decimal corresponde al binario 1010?",
+      "options": [
+        "5",
+        "12",
+        "8",
+        "10"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué es una función en programación?",
+      "options": [
+        "Una tecla del teclado",
+        "Un tipo de error",
+        "Un bloque de código reutilizable",
+        "Una pantalla del ordenador"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué tipo de dato guarda solo «verdadero» o «falso»?",
+      "options": [
+        "Cadena",
+        "Booleano",
+        "Entero",
+        "Real (decimal)"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué tipo de dato se usa para guardar texto?",
+      "options": [
+        "Cadena (string)",
+        "Booleano",
+        "Entero",
+        "Real (decimal)"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué significa depurar un programa?",
+      "options": [
+        "Buscar y corregir sus errores",
+        "Escribir comentarios",
+        "Comprar software",
+        "Apagar el ordenador"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "En muchos lenguajes, ¿qué comprueba el operador «==»?",
+      "options": [
+        "Si un número es positivo",
+        "Si una variable está vacía",
+        "Si el programa ha terminado",
+        "Si dos valores son iguales"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuánto vale 7 % 3 (el resto de la división)?",
+      "options": [
+        "0",
+        "3",
+        "1",
+        "2"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuál de estos es un lenguaje de programación?",
+      "options": [
+        "Excel",
+        "Chrome",
+        "Photoshop",
+        "Python"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué es un array (o lista)?",
+      "options": [
+        "Un único número",
+        "Una colección ordenada de valores",
+        "Un mensaje de error",
+        "Un tipo de bucle"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué hace un compilador?",
+      "options": [
+        "Guarda archivos",
+        "Dibuja imágenes",
+        "Conecta el ordenador a la wifi",
+        "Traduce el código a lenguaje máquina"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué es el pseudocódigo?",
+      "options": [
+        "Un virus informático",
+        "Un programa roto",
+        "Los pasos de un programa en lenguaje sencillo",
+        "Una contraseña secreta"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "En un programa, ¿qué son los datos de entrada?",
+      "options": [
+        "Los datos que muestra el programa",
+        "Un bucle infinito",
+        "Un mensaje de error",
+        "Los datos que recibe el programa"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "En un diagrama de flujo, ¿qué figura suele indicar una decisión?",
+      "options": [
+        "Una flecha",
+        "Un óvalo",
+        "Un rombo",
+        "Un rectángulo"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "x = 3; x = x + 2; print(x). ¿Qué se muestra en pantalla?",
+      "options": [
+        "5",
+        "2",
+        "32",
+        "3"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

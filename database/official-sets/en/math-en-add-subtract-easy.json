@@ -1,0 +1,218 @@
+{
+  "source": "math-en-add-subtract-easy",
+  "cover": "covers/math-en-add-subtract-easy.webp",
+  "game_key": "tug_of_war",
+  "title": "Math in English: Addition & Subtraction — Easy",
+  "description": "Easy addition and subtraction questions and short word problems in English for grades 1–4.",
+  "language": "en",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "What is 7 + 5?",
+      "options": [
+        "10",
+        "12",
+        "13",
+        "11"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is 15 − 8?",
+      "options": [
+        "7",
+        "9",
+        "8",
+        "6"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is 20 + 30?",
+      "options": [
+        "50",
+        "70",
+        "60",
+        "40"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is 100 − 1?",
+      "options": [
+        "99",
+        "98",
+        "90",
+        "101"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Tom has 4 apples. He gets 3 more. How many apples does he have now?",
+      "options": [
+        "1",
+        "7",
+        "8",
+        "6"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is 9 + 9?",
+      "options": [
+        "16",
+        "18",
+        "17",
+        "19"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is 50 − 25?",
+      "options": [
+        "20",
+        "25",
+        "30",
+        "35"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is the sum of 6 and 4?",
+      "options": [
+        "2",
+        "12",
+        "10",
+        "24"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "There are 12 birds on a tree. 5 fly away. How many birds are left?",
+      "options": [
+        "6",
+        "17",
+        "7",
+        "8"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is 13 + 8?",
+      "options": [
+        "20",
+        "22",
+        "21",
+        "19"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is the difference between 10 and 3?",
+      "options": [
+        "30",
+        "7",
+        "6",
+        "13"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is 45 + 5?",
+      "options": [
+        "50",
+        "55",
+        "40",
+        "49"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What number comes next: 2, 4, 6, 8, …?",
+      "options": [
+        "9",
+        "11",
+        "12",
+        "10"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is 60 − 20?",
+      "options": [
+        "30",
+        "80",
+        "40",
+        "50"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Sara has 10 pencils. She gives 4 to her friend. How many does she have now?",
+      "options": [
+        "14",
+        "5",
+        "4",
+        "6"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is 8 + 0?",
+      "options": [
+        "9",
+        "0",
+        "80",
+        "8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is 32 + 17?",
+      "options": [
+        "39",
+        "59",
+        "48",
+        "49"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is 90 − 45?",
+      "options": [
+        "55",
+        "35",
+        "50",
+        "45"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is 25 + 25 + 25?",
+      "options": [
+        "70",
+        "50",
+        "75",
+        "100"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which word means \"add\"?",
+      "options": [
+        "plus",
+        "take away",
+        "less",
+        "minus"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

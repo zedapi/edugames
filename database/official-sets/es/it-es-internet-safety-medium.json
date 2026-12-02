@@ -1,0 +1,217 @@
+{
+  "source": "it-es-internet-safety-medium",
+  "cover": "covers/it-en-internet-safety-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Informática: Seguridad en internet — Medio",
+  "description": "Preguntas de nivel medio sobre contraseñas, estafas, privacidad y seguridad en internet para alumnos de 5.º a 7.º curso.",
+  "language": "es",
+  "subject_code": "informatika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "¿Qué es el phishing?",
+      "options": [
+        "Un tipo de teclado",
+        "Un juego de pesca",
+        "Un engaño para robar tus datos personales",
+        "Una conexión muy rápida"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuál es la contraseña más segura de estas?",
+      "options": [
+        "contraseña123",
+        "tunombre2010",
+        "qwerty",
+        "M4p!e#Arbol92"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué indica «https» al principio de una dirección web?",
+      "options": [
+        "Que la conexión está cifrada",
+        "Que la web es rápida",
+        "Que la web no tiene anuncios",
+        "Que la web es gratis"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Un desconocido de internet quiere quedar contigo. ¿Qué haces?",
+      "options": [
+        "Quedo con él",
+        "Se lo cuento a un adulto de confianza",
+        "Lo guardo en secreto",
+        "Le envío mi dirección"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué es la verificación en dos pasos?",
+      "options": [
+        "Dos contraseñas apuntadas en un papel",
+        "Usar dos ordenadores a la vez",
+        "Un segundo paso para demostrar que eres tú",
+        "Tener dos conexiones a internet"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué es el ciberacoso?",
+      "options": [
+        "Molestar o humillar a alguien por internet",
+        "Jugar en línea",
+        "Compartir los deberes",
+        "Reparar ordenadores"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué información debes mantener en privado?",
+      "options": [
+        "Tu dirección de casa",
+        "El tiempo que hace hoy",
+        "Tu color favorito",
+        "Una película que te gustó"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Antes de publicar una foto en internet, debes…",
+      "options": [
+        "etiquetar a desconocidos",
+        "añadir tu dirección",
+        "publicarla sin pensar",
+        "pensar quién podrá verla"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué es un virus informático?",
+      "options": [
+        "Un usuario enfermo",
+        "Un programa dañino que se propaga",
+        "Un cable lento",
+        "Una pantalla rota"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué debes hacer con un archivo adjunto sospechoso?",
+      "options": [
+        "Responder con tu contraseña",
+        "Reenviarlo a tus amigos",
+        "No abrirlo",
+        "Abrirlo rápido"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué es un cortafuegos (firewall)?",
+      "options": [
+        "Un muro que detiene el fuego",
+        "Un tipo de cable",
+        "Una barrera que bloquea conexiones no deseadas",
+        "Un salvapantallas"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Por qué conviene actualizar las aplicaciones?",
+      "options": [
+        "Para que suenen más alto",
+        "Para borrar tus archivos",
+        "Para cambiar tu nombre",
+        "Para corregir fallos de seguridad"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué puede indicar que una web es falsa?",
+      "options": [
+        "Faltas de ortografía en la dirección web",
+        "Que carga rápido",
+        "Una página de contacto clara",
+        "Un diseño ordenado"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué es tu «huella digital» en internet?",
+      "options": [
+        "Una foto de tu pie",
+        "El rastro de datos que dejas en la red",
+        "Un ratón de ordenador",
+        "Un tipo de contraseña"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "«¡Has ganado un premio! Haz clic aquí». Este mensaje probablemente es…",
+      "options": [
+        "un premio de verdad",
+        "un aviso del colegio",
+        "una actualización de un juego",
+        "una estafa"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Quién debería conocer tus contraseñas?",
+      "options": [
+        "Solo tú y tus padres",
+        "Todo el mundo en internet",
+        "Tus amigos",
+        "Tus compañeros de clase"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "La wifi pública de una cafetería es…",
+      "options": [
+        "más rápida que la de casa",
+        "menos segura para cosas privadas",
+        "solo para juegos",
+        "siempre totalmente segura"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Para qué sirven los ajustes de privacidad?",
+      "options": [
+        "Para subir de nivel en un juego",
+        "Para cambiar el volumen",
+        "Para ajustar el brillo",
+        "Para decidir quién ve tu información"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Ves algo en internet que te da miedo. ¿Qué haces?",
+      "options": [
+        "Lo comparto",
+        "Sigo mirándolo",
+        "Lo cierro y se lo cuento a un adulto",
+        "Se lo envío a mis amigos"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Una contraseña segura debe tener…",
+      "options": [
+        "solo tu nombre",
+        "letras, números y símbolos",
+        "solo números",
+        "tu fecha de nacimiento"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

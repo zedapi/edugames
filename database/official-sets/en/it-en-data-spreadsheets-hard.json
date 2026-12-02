@@ -1,0 +1,98 @@
+{
+  "source": "it-en-data-spreadsheets-hard",
+  "cover": "covers/it-en-data-spreadsheets-hard.webp",
+  "game_key": "match_pairs",
+  "title": "Computers: Data & Spreadsheets — Hard",
+  "description": "Match spreadsheet and data terms with their meanings. Hard English for grades 8–11.",
+  "language": "en",
+  "subject_code": "informatika",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "left": "cell",
+      "right": "one box where a row meets a column"
+    },
+    {
+      "left": "row",
+      "right": "a horizontal line of cells"
+    },
+    {
+      "left": "column",
+      "right": "a vertical line of cells"
+    },
+    {
+      "left": "formula",
+      "right": "a calculation that starts with ="
+    },
+    {
+      "left": "SUM",
+      "right": "adds up a range of numbers"
+    },
+    {
+      "left": "AVERAGE",
+      "right": "finds the mean of numbers"
+    },
+    {
+      "left": "MAX",
+      "right": "returns the largest value"
+    },
+    {
+      "left": "MIN",
+      "right": "returns the smallest value"
+    },
+    {
+      "left": "COUNT",
+      "right": "counts cells that contain numbers"
+    },
+    {
+      "left": "chart",
+      "right": "a picture that shows data"
+    },
+    {
+      "left": "sort",
+      "right": "puts data in order"
+    },
+    {
+      "left": "filter",
+      "right": "shows only rows that match a rule"
+    },
+    {
+      "left": "spreadsheet",
+      "right": "a grid of rows and columns for data"
+    },
+    {
+      "left": "range",
+      "right": "a group of cells like A1:A10"
+    },
+    {
+      "left": "data",
+      "right": "facts and numbers to analyze"
+    },
+    {
+      "left": "database",
+      "right": "organized data stored in tables"
+    },
+    {
+      "left": "header",
+      "right": "the top row that names each column"
+    },
+    {
+      "left": "cell reference",
+      "right": "the address of a cell like B3"
+    },
+    {
+      "left": "pie chart",
+      "right": "shows the parts of a whole"
+    },
+    {
+      "left": "bar chart",
+      "right": "compares values with bars"
+    }
+  ]
+}

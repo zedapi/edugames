@@ -1,0 +1,219 @@
+{
+  "source": "en-vocab-animals-a1",
+  "cover": "covers/en-vocab-animals-a1.webp",
+  "game_key": "tug_of_war",
+  "title": "English Vocabulary: Animals — Easy (A1)",
+  "description": "Easy A1 English questions about animal names, sounds and babies for grades 1–4.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "prompt": "Which animal says \"moo\"?",
+      "options": [
+        "A dog",
+        "A cow",
+        "A cat",
+        "A duck"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which animal has a very long neck?",
+      "options": [
+        "A frog",
+        "A rabbit",
+        "A mouse",
+        "A giraffe"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which animal can fly?",
+      "options": [
+        "A sheep",
+        "A bird",
+        "A fish",
+        "A horse"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is a baby cat called?",
+      "options": [
+        "A kitten",
+        "A calf",
+        "A chick",
+        "A puppy"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which animal lives in water and has fins?",
+      "options": [
+        "A goat",
+        "A lion",
+        "A bear",
+        "A fish"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which animal has a big mane and roars?",
+      "options": [
+        "A sheep",
+        "A rabbit",
+        "A hen",
+        "A lion"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which animal gives us wool?",
+      "options": [
+        "A duck",
+        "A cow",
+        "A sheep",
+        "A pig"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which animal hops and has long ears?",
+      "options": [
+        "A rabbit",
+        "A fish",
+        "A snake",
+        "A cow"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which animal has black and white stripes?",
+      "options": [
+        "A zebra",
+        "A camel",
+        "A pig",
+        "A frog"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What color is a frog usually?",
+      "options": [
+        "Orange",
+        "Purple",
+        "Green",
+        "Pink"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which animal lays eggs?",
+      "options": [
+        "A horse",
+        "A hen",
+        "A dog",
+        "A cat"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which animal has a trunk?",
+      "options": [
+        "A monkey",
+        "A goat",
+        "A lion",
+        "An elephant"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which animal says \"woof\"?",
+      "options": [
+        "A sheep",
+        "A cow",
+        "A dog",
+        "A duck"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which animal has a hump and lives in the desert?",
+      "options": [
+        "A dolphin",
+        "A frog",
+        "A penguin",
+        "A camel"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which animal is very slow and has a shell?",
+      "options": [
+        "A turtle",
+        "A tiger",
+        "A rabbit",
+        "A horse"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which animal climbs trees and likes bananas?",
+      "options": [
+        "A frog",
+        "A monkey",
+        "A snake",
+        "A shark"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "How many legs does a spider have?",
+      "options": [
+        "Eight",
+        "Four",
+        "Six",
+        "Two"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which bird lives in the cold and cannot fly?",
+      "options": [
+        "An eagle",
+        "A penguin",
+        "A parrot",
+        "An owl"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which animal says \"quack\"?",
+      "options": [
+        "A cat",
+        "A pig",
+        "A duck",
+        "A cow"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is a baby dog called?",
+      "options": [
+        "A kitten",
+        "A lamb",
+        "A puppy",
+        "A foal"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

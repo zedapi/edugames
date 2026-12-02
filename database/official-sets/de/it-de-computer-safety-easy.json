@@ -1,0 +1,98 @@
+{
+  "source": "it-de-computer-safety-easy",
+  "cover": "covers/it-en-computer-safety-easy.webp",
+  "game_key": "true_false",
+  "title": "Informatik: Sicher am Computer — Leicht",
+  "description": "Richtig oder falsch? Leichte Regeln für den sicheren Umgang mit dem Computer für die Klassen 1–4.",
+  "language": "de",
+  "subject_code": "informatika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Dein Passwort solltest du geheim halten.",
+      "correct": true
+    },
+    {
+      "prompt": "Du darfst dein Passwort Fremden verraten.",
+      "correct": false
+    },
+    {
+      "prompt": "Wenn du lange am Computer sitzt, solltest du Pausen machen.",
+      "correct": true
+    },
+    {
+      "prompt": "Essen und Trinken direkt über der Tastatur ist eine gute Idee.",
+      "correct": false
+    },
+    {
+      "prompt": "Es ist sicher, E-Mails von Unbekannten zu öffnen.",
+      "correct": false
+    },
+    {
+      "prompt": "Nach der Arbeit fährt man den Computer richtig herunter.",
+      "correct": true
+    },
+    {
+      "prompt": "Bevor du ein Spiel herunterlädst, fragst du einen Erwachsenen.",
+      "correct": true
+    },
+    {
+      "prompt": "Einen Stecker zieht man am besten am Kabel aus der Steckdose.",
+      "correct": false
+    },
+    {
+      "prompt": "Am Computer sitzt du am besten gerade.",
+      "correct": true
+    },
+    {
+      "prompt": "Mit nassen Händen darf man eine Steckdose anfassen.",
+      "correct": false
+    },
+    {
+      "prompt": "Der Bildschirm sollte nicht zu nah an deinen Augen sein.",
+      "correct": true
+    },
+    {
+      "prompt": "Wenn dich etwas im Internet traurig macht, erzählst du es einem Erwachsenen.",
+      "correct": true
+    },
+    {
+      "prompt": "Es ist gut, auf jedes Werbefenster zu klicken.",
+      "correct": false
+    },
+    {
+      "prompt": "Deine Wohnadresse kannst du im Internet jedem sagen.",
+      "correct": false
+    },
+    {
+      "prompt": "Ein starkes Passwort hilft, dein Konto zu schützen.",
+      "correct": true
+    },
+    {
+      "prompt": "An einem gemeinsamen Computer meldest du dich am Ende ab.",
+      "correct": true
+    },
+    {
+      "prompt": "Computer arbeiten am besten an einem sehr heißen Ort.",
+      "correct": false
+    },
+    {
+      "prompt": "Es ist gut, deine Arbeit oft zu speichern.",
+      "correct": true
+    },
+    {
+      "prompt": "Ein Virenschutzprogramm hilft, den Computer zu schützen.",
+      "correct": true
+    },
+    {
+      "prompt": "Das Passwort 123456 ist sehr sicher.",
+      "correct": false
+    }
+  ]
+}

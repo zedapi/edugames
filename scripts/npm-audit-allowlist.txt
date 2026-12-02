@@ -1,0 +1,6 @@
+# Advisories accepted for a bounded time, checked by scripts/npm-audit-gate.py.
+# Format: <advisory> <YYYY-MM-DD expiry> <reason>
+# The expiry is the date the waiver stops being accepted, not the date it was added.
+# Every other high or critical advisory, including one in build tooling, fails the gate.
+
+GHSA-fc5q-39xc-vjpf 2026-12-17 picomatch ReDoS; no patched version exists (<= 4.0.7 is the newest published) and both copies are devDependencies that never reach the browser or the server

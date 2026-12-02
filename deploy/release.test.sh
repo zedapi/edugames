@@ -1,0 +1,803 @@
+#!/usr/bin/env bash
+set -u
+
+cd "$(dirname "$0")/.." || exit 1
+SCRIPT="$(pwd)/deploy/release.sh"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/release-test.XXXXXX")"
+trap 'cat "$WORK"/state/pid.* 2>/dev/null | xargs -r kill 2>/dev/null; rm -rf "$WORK"' EXIT
+
+fail=0
+ok() { printf 'ok   %s\n' "$1"; }
+bad() { printf 'FAIL %s\n' "$1"; fail=1; }
+check() {
+    local name="$1"
+    shift
+    if "$@"; then ok "$name"; else bad "$name"; fi
+}
+
+STATE="$WORK/state"
+STUBS="$WORK/stubs"
+BASE="$WORK/app"
+REMOTE="$WORK/remote"
+mkdir -p "$STATE" "$STUBS" "$BASE/shared/storage/app/public" "$BASE/shared/acme"
+echo "APP_ENV=testing" > "$BASE/shared/.env"
+echo 0 > "$STATE/pending"
+
+cat > "$STUBS/php" <<'STUB'
+#!/usr/bin/env bash
+if [ "$1" = -r ]; then
+    echo "$(pwd -P) php -r" >> "$STATE/artisan.log"
+    if [ -f "$STATE/php-r-fail" ]; then
+        echo "PHP Fatal error: Uncaught RuntimeException: boot failed" >&2
+        exit 255
+    fi
+    echo "offer=2026-09-18 refund=2026-09-10 privacy=2026-10-10 terms=2026-09-17 cookies=2026-08-22 "
+    exit 0
+fi
+shift
+if [ "$1" = legal:publish-version ]; then
+    echo "$(pwd -P) $*" >> "$STATE/artisan.log"
+    touch "$STATE/legal-pending"
+    if [ "$2" = --check ]; then
+        [ -s "$STATE/legal-pending" ] || exit 0
+        sed 's/$/ 2026-10-10: would publish 5 locale(s), hash abc./' "$STATE/legal-pending"
+        echo "1 document version(s) are not published; consent cannot be taken against them." >&2
+        exit 1
+    fi
+    [ ! -f "$STATE/legal-publish-fail" ] || { echo "$2 2026-10-10: publish refused" >&2; exit 1; }
+    grep -vx "$2" "$STATE/legal-pending" > "$STATE/legal-pending.next"
+    mv "$STATE/legal-pending.next" "$STATE/legal-pending"
+    echo "$2 2026-10-10: published 5 locale(s), hash abc."
+    exit 0
+fi
+case "$1 ${2:-}" in
+    "migrate:status --pending=1") exit "$(cat "$STATE/pending")" ;;
+    "migrate --force") echo 0 > "$STATE/pending" ;;
+    "config:cache --no-interaction")
+        (umask 002 && echo '<?php return [];' > bootstrap/cache/config.php)
+        if [ -f "$STATE/chdir-on-cache" ]; then
+            unit="$(cat "$STATE/chdir-on-cache")"
+            rm -f "$STATE/chdir-on-cache"
+            pwd -P > "$STATE/chdir.$unit"
+            while [ -f "$STATE/chdir.$unit" ]; do sleep 0.05; done
+        fi
+        ;;
+esac
+echo "$(pwd -P) $*" >> "$STATE/artisan.log"
+STUB
+
+cat > "$STUBS/composer" <<'STUB'
+#!/usr/bin/env bash
+echo "composer $*" >> "$STATE/build.log"
+mkdir -p vendor && touch vendor/autoload.php
+STUB
+
+cat > "$STUBS/npm" <<'STUB'
+#!/usr/bin/env bash
+echo "npm $*" >> "$STATE/build.log"
+if [ "$1 ${2:-}" = "run build" ]; then
+    mkdir -p public/build && echo '{}' > public/build/manifest.json
+fi
+STUB
+
+cat > "$STUBS/systemctl" <<'STUB'
+#!/usr/bin/env bash
+case "$1" in
+    restart)
+        if [ -f "$STATE/restart-fail" ]; then
+            rm -f "$STATE/restart-fail"
+            exit 1
+        fi
+        echo "restart $2" >> "$STATE/units.log"
+        rm -f "$STATE/inactive.$2"
+        if [ -f "$STATE/crash-with.$2" ]; then
+            touch "$STATE/inactive.$(cat "$STATE/crash-with.$2")"
+            rm -f "$STATE/crash-with.$2"
+        fi
+        if [ -n "${RUN_BASE:-}" ] && [ -f "$STATE/no-pid.$2" ]; then
+            [ ! -f "$STATE/pid.$2" ] || kill "$(cat "$STATE/pid.$2")" 2>/dev/null
+            rm -f "$STATE/pid.$2" "$STATE/no-pid.$2"
+        elif [ -n "${RUN_BASE:-}" ]; then
+            [ ! -f "$STATE/pid.$2" ] || kill "$(cat "$STATE/pid.$2")" 2>/dev/null
+            dir="$RUN_BASE/current"
+            if [ -f "$STATE/cwd.$2" ]; then
+                dir="$(cat "$STATE/cwd.$2")"
+                rm -f "$STATE/cwd.$2"
+            fi
+            (cd "$dir" && exec "$FAKE_BIN/node" -c "$FAKE_SERVER" fake-server "$STATE/chdir.$2") >/dev/null 2>&1 </dev/null 9>&- &
+            echo $! > "$STATE/pid.$2"
+        fi
+        ;;
+    is-active) [ -f "$STATE/inactive.$2" ] && echo inactive || echo active ;;
+    show)
+        case "$3" in
+            MainPID) cat "$STATE/pid.${!#}" 2>/dev/null || echo 0 ;;
+            ExecStart) echo "{ path=$FAKE_BIN/node ; argv[]=$FAKE_BIN/node realtime/server.cjs ; ignore_errors=no ; pid=0 }" ;;
+            NeedDaemonReload) [ -f "$STATE/reload.${!#}" ] && echo yes || echo no ;;
+        esac
+        ;;
+    cat)
+        echo "# /etc/systemd/system/${!#}"
+        cat "$STATE/unit.${!#}" 2>/dev/null || echo "ExecStart=$FAKE_BIN/node realtime/server.cjs"
+        ;;
+esac
+STUB
+
+REAL_MKTEMP="$(command -v mktemp)"
+cat > "$STUBS/mktemp" <<STUB
+#!/usr/bin/env bash
+case "\$*" in
+    *.realtime-units.*) [ ! -f "\$STATE/mktemp-fail" ] || exit 1 ;;
+esac
+exec "$REAL_MKTEMP" "\$@"
+STUB
+
+cat > "$STUBS/curl" <<'STUB'
+#!/usr/bin/env bash
+case "${!#}" in
+    */healthz)
+        echo "${!#}" >> "$STATE/health.log"
+        [ -f "$STATE/rooms" ] || { echo '{"ok":true}'; exit 0; }
+        printf '{"ok":true,"rooms":%s}\n' "$(head -n 1 "$STATE/rooms")"
+        [ "$(wc -l < "$STATE/rooms")" -le 1 ] || sed -i 1d "$STATE/rooms"
+        ;;
+    *) [ ! -f "$STATE/smoke-fail" ] ;;
+esac
+STUB
+
+chmod +x "$STUBS"/*
+export STATE
+export PATH="$STUBS:$PATH"
+
+git init -q -b main "$REMOTE"
+mkdir -p "$REMOTE/public" "$REMOTE/storage/app/public"
+touch "$REMOTE/artisan" "$REMOTE/public/index.php" "$REMOTE/storage/app/public/.gitignore"
+commit() {
+    echo "$1" > "$REMOTE/VERSION"
+    git -C "$REMOTE" add -A
+    git -C "$REMOTE" -c user.name=t -c user.email=t@t commit -q -m "$1"
+    git -C "$REMOTE" rev-parse HEAD
+}
+
+CONFIG="$WORK/release.conf"
+cat > "$CONFIG" <<CONF
+APP_BASE="$BASE"
+APP_USER="$(id -un)"
+SOURCE_OWNER=""
+PHP_BIN="php"
+BUILD_CACHE="$WORK/cache"
+GIT_REMOTE="$REMOTE"
+FPM_RELOAD="echo reload >> $STATE/fpm.log"
+UNITS="app-queue.service app-reverb.service"
+SMOKE_URLS="https://example.invalid/up"
+SMOKE_ATTEMPTS=2
+SMOKE_DELAY=0
+KEEP_RELEASES=3
+SHARED_LINKS="public/.well-known/acme-challenge=acme"
+CONF
+chmod 0644 "$CONFIG"
+
+release() { bash "$SCRIPT" --config="$CONFIG" "$@" > "$STATE/last.out" 2>&1; }
+active() { basename "$(readlink "$BASE/current")"; }
+newest() { find "$BASE/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | tail -1; }
+count() { find "$BASE/releases" -mindepth 1 -maxdepth 1 -type d | wc -l; }
+
+SHA_A="$(commit a)"
+check "first deploy succeeds" release deploy --ref=main
+ID_A="$(active)"
+check "release id carries the commit" test "${ID_A##*-}" = "${SHA_A:0:7}"
+check ".env resolves to shared" test "$(cat "$BASE/current/.env")" = "APP_ENV=testing"
+check "storage resolves to shared" test "$(cd "$BASE/current/storage" && pwd -P)" = "$(cd "$BASE/shared/storage" && pwd -P)"
+check "public/storage resolves to shared" test "$(cd "$BASE/current/public/storage" && pwd -P)" = "$(cd "$BASE/shared/storage/app/public" && pwd -P)"
+check "SHARED_LINKS entry resolves to shared" test "$(cd "$BASE/current/public/.well-known/acme-challenge" && pwd -P)" = "$(cd "$BASE/shared/acme" && pwd -P)"
+check ".release records the sha" grep -qx "sha=$SHA_A" "$BASE/current/.release"
+check "caches warmed inside the release" grep -q "releases/$ID_A config:cache" "$STATE/artisan.log"
+check "filament optimized" grep -q "releases/$ID_A filament:optimize" "$STATE/artisan.log"
+check "cached config is not world-readable" test "$(stat -c %a "$BASE/current/bootstrap/cache/config.php")" = 640
+check "queue restarted from current" grep -q "releases/$ID_A queue:restart" "$STATE/artisan.log"
+check "units restarted" grep -q "restart app-reverb.service" "$STATE/units.log"
+check "php-fpm reloaded" grep -q reload "$STATE/fpm.log"
+check "built with composer --no-dev" grep -q "composer install --no-dev" "$STATE/build.log"
+check "dev node modules pruned" grep -q "npm prune --omit=dev" "$STATE/build.log"
+
+sleep 1
+commit b > /dev/null
+check "second deploy succeeds" release deploy --ref=main
+ID_B="$(active)"
+check "current moved to the new release" test "$ID_B" != "$ID_A"
+check "previous release retained" test -d "$BASE/releases/$ID_A"
+
+sleep 1
+commit c > /dev/null
+touch "$STATE/smoke-fail"
+release deploy --ref=main
+check "failed smoke exits non-zero" test $? -ne 0
+check "failed smoke rolls back to the previous release" test "$(active)" = "$ID_B"
+check "failed deploy is logged" grep -q "deploy-failed rolled-back-to:$ID_B" "$BASE/release.log"
+rm -f "$STATE/smoke-fail"
+
+sleep 1
+commit c2 > /dev/null
+touch "$STATE/restart-fail"
+UNITS_BEFORE="$(wc -l < "$STATE/units.log")"
+release deploy --ref=main
+check "failed unit restart exits non-zero" test $? -ne 0
+check "failed unit restart rolls back to the previous release" test "$(active)" = "$ID_B"
+check "failed unit restart is logged" test "$(grep -c "deploy-failed rolled-back-to:$ID_B" "$BASE/release.log")" = 2
+check "rolled-back units restarted on the previous release" test "$(tail -n +"$((UNITS_BEFORE + 1))" "$STATE/units.log" | tail -n 2)" = "$(printf 'restart app-queue.service\nrestart app-reverb.service')"
+
+check "rollback succeeds" release rollback
+check "rollback activates the release before current" test "$(active)" = "$ID_A"
+check "explicit rollback succeeds" release rollback "$ID_B"
+check "explicit rollback activates the named release" test "$(active)" = "$ID_B"
+touch "$STATE/restart-fail"
+release rollback "$ID_A"
+check "rollback with a failed unit restart exits non-zero" test $? -ne 0
+check "rollback with a failed unit restart is logged" grep -q "$ID_A rollback-from:$ID_B reload-failed" "$BASE/release.log"
+check "rollback back after a failed reload succeeds" release rollback "$ID_B"
+release rollback ../shared
+check "rollback refuses a path outside releases" test $? -ne 0
+check "refused rollback leaves current alone" test "$(active)" = "$ID_B"
+
+sleep 1
+commit d > /dev/null
+echo 1 > "$STATE/pending"
+BEFORE="$(count)"
+release deploy --ref=main
+check "pending migrations without a backup are refused" test $? -ne 0
+check "refused deploy leaves current alone" test "$(active)" = "$ID_B"
+check "refused deploy leaves no release behind" test "$(count)" = "$BEFORE"
+check "refused deploy leaves no partial directory" test -z "$(find "$BASE/releases" -maxdepth 1 -name '*.partial')"
+check "refused deploy never migrated" test "$(cat "$STATE/pending")" = 1
+
+check "--no-backup deploys with pending migrations" release deploy --ref=main --no-backup
+check "migrations ran before activation" grep -q "migrate:status" "$STATE/artisan.log"
+check "pending migrations applied" test "$(cat "$STATE/pending")" = 0
+ID_D="$(active)"
+check "prune keeps KEEP_RELEASES" test "$(count)" -le 3
+check "prune keeps current" test -d "$BASE/releases/$ID_D"
+check "prune keeps the previous release" test -d "$BASE/releases/$ID_B"
+
+sleep 1
+SHA_E="$(commit e)"
+ART="$WORK/release-${SHA_E:0:7}.tar.gz"
+mkdir -p "$WORK/art" && git -C "$REMOTE" archive HEAD | tar -x -C "$WORK/art"
+mkdir -p "$WORK/art/vendor" "$WORK/art/public/build"
+touch "$WORK/art/vendor/autoload.php" && echo '{}' > "$WORK/art/public/build/manifest.json"
+tar -czf "$ART" -C "$WORK/art" .
+: > "$STATE/build.log"
+check "artifact deploy succeeds" release deploy --artifact="$ART"
+check "artifact deploy skips the build" test ! -s "$STATE/build.log"
+check "artifact deploy is active" test "$(newest)" = "$(active)"
+
+legal_line() { grep -n "$1" "$STATE/artisan.log" | grep "$2" | head -1 | cut -d: -f1; }
+out_line() { grep -nF "$1" "$STATE/last.out" | head -1 | cut -d: -f1; }
+
+sleep 1
+commit legal-1 > /dev/null
+echo privacy > "$STATE/legal-pending"
+BEFORE="$(count)"
+LEGAL_ACTIVE="$(active)"
+release deploy --ref=main
+check "legal: an unpublished version refuses the deploy" test $? -ne 0
+check "legal: the refused deploy leaves current alone" test "$(active)" = "$LEGAL_ACTIVE"
+check "legal: the refused deploy leaves no release behind" test "$(count)" = "$BEFORE"
+check "legal: the refusal names the document and the command" grep -qF "legal: privacy is not published; publish it with: php artisan legal:publish-version privacy --apply" "$STATE/last.out"
+check "legal: the refusal names the deploy flag" grep -qF "redeploy with --publish-legal=privacy" "$STATE/last.out"
+check "legal: nothing was published without the flag" test "$(cat "$STATE/legal-pending")" = privacy
+
+sleep 1
+: > "$STATE/artisan.log"
+release deploy --ref=main --publish-legal=privacy,nonesuch
+check "legal: an unconfigured document refuses the deploy" test $? -ne 0
+check "legal: an unconfigured document leaves current alone" test "$(active)" = "$LEGAL_ACTIVE"
+check "legal: an unconfigured document leaves no release behind" test "$(count)" = "$BEFORE"
+check "legal: an unconfigured document is named with the configured ones" grep -qF "release: --publish-legal names nonesuch, which config/legal.php does not configure (offer refund privacy terms cookies); nothing was published" "$STATE/last.out"
+check "legal: an unconfigured document publishes nothing" test -z "$(grep -- "--apply" "$STATE/artisan.log")"
+
+sleep 1
+: > "$STATE/artisan.log"
+touch "$STATE/php-r-fail"
+release deploy --ref=main --publish-legal=privacy
+check "legal: an unreadable document list refuses the deploy" test $? -ne 0
+rm -f "$STATE/php-r-fail"
+check "legal: an unreadable document list leaves current alone" test "$(active)" = "$LEGAL_ACTIVE"
+check "legal: an unreadable document list leaves no release behind" test "$(count)" = "$BEFORE"
+check "legal: an unreadable document list logs its cause" grep -qF "legal: PHP Fatal error: Uncaught RuntimeException: boot failed" "$STATE/last.out"
+check "legal: an unreadable document list is named as the refusal" grep -qF "release: cannot read the configured legal documents from releases/" "$STATE/last.out"
+check "legal: an unreadable document list publishes nothing" test -z "$(grep -- "--apply" "$STATE/artisan.log")"
+
+sleep 1
+touch "$STATE/legal-publish-fail"
+release deploy --ref=main --publish-legal=privacy
+check "legal: a failed publish refuses the deploy" test $? -ne 0
+check "legal: a failed publish leaves current alone" test "$(active)" = "$LEGAL_ACTIVE"
+check "legal: a failed publish leaves no release behind" test "$(count)" = "$BEFORE"
+check "legal: a failed publish is logged" grep -qF "legal:publish-version privacy --apply failed" "$STATE/last.out"
+rm -f "$STATE/legal-publish-fail"
+
+sleep 1
+: > "$STATE/artisan.log"
+check "legal: --publish-legal deploys an unpublished version" release deploy --ref=main --publish-legal=privacy
+LEGAL_ID="$(active)"
+check "legal: the published release is active" test "$LEGAL_ID" != "$LEGAL_ACTIVE"
+check "legal: the version was published" test ! -s "$STATE/legal-pending"
+check "legal: the publish ran inside the new release" test -n "$(legal_line "releases/$LEGAL_ID legal:publish-version privacy --apply" .)"
+check "legal: the publish carries no tier flag" grep -qx "$(cd "$BASE/releases/$LEGAL_ID" && pwd -P) legal:publish-version privacy --apply --no-interaction" "$STATE/artisan.log"
+check "legal: the publish ran between the pending check and the final check" test "$(legal_line "legal:publish-version --check" .)" -lt "$(legal_line "legal:publish-version privacy --apply" .)" -a "$(legal_line "legal:publish-version privacy --apply" .)" -lt "$(grep -n "legal:publish-version --check" "$STATE/artisan.log" | tail -1 | cut -d: -f1)"
+check "legal: the publish ran before activation" test "$(out_line "legal: publishing privacy")" -lt "$(out_line "current -> releases/$LEGAL_ID")"
+
+sleep 1
+commit legal-2 > /dev/null
+: > "$STATE/artisan.log"
+check "legal: a clean check deploys" release deploy --ref=main
+check "legal: a clean check activates the release" test "$(active)" != "$LEGAL_ID"
+check "legal: a clean check ran the check" grep -q "releases/$(active) legal:publish-version --check" "$STATE/artisan.log"
+check "legal: a clean check publishes nothing" test -z "$(grep "legal:publish-version privacy" "$STATE/artisan.log")"
+
+sleep 1
+commit legal-3 > /dev/null
+echo privacy > "$STATE/legal-pending"
+: > "$STATE/artisan.log"
+echo 1 > "$STATE/pending"
+check "legal: --legal-effective-at deploys" release deploy --ref=main --publish-legal=privacy --legal-effective-at=2026-10-11 --no-backup
+check "legal: the publish runs after the migrations" test "$(legal_line "migrate --force" .)" -lt "$(legal_line "legal:publish-version privacy --apply" .)"
+check "legal: --legal-effective-at reaches the publish as --effective-at" grep -q "releases/$(active) legal:publish-version privacy --apply --effective-at=2026-10-11 --no-interaction\$" "$STATE/artisan.log"
+check "legal: the effective date is logged" grep -qF "legal: publishing privacy effective 2026-10-11" "$STATE/last.out"
+BEFORE="$(count)"
+release deploy --ref=main --legal-effective-at=2026-10-11
+check "legal: --legal-effective-at without --publish-legal is refused" grep -qF "release: --legal-effective-at needs --publish-legal" "$STATE/last.out"
+release deploy --ref=main --publish-legal=privacy --legal-effective-at=11.10.2026
+check "legal: a malformed --legal-effective-at is refused" grep -qF "release: --legal-effective-at takes a YYYY-MM-DD date: 11.10.2026" "$STATE/last.out"
+release deploy --ref=main --publish-legal=privacy --legal-effective-at="2026-10-11 --material-change"
+check "legal: --legal-effective-at cannot carry another option" grep -qF "release: --legal-effective-at takes a YYYY-MM-DD date" "$STATE/last.out"
+sleep 1
+: > "$STATE/artisan.log"
+check "legal: a re-run naming an already published version deploys" release deploy --ref=main --publish-legal=privacy --legal-effective-at=2026-10-11
+check "legal: the published version is not published again" test -z "$(grep -- "--apply" "$STATE/artisan.log")"
+check "legal: the skip is logged" grep -qF "legal: privacy is already published or cannot be published as it stands; not publishing it again" "$STATE/last.out"
+BEFORE="$(count)"
+for early in 2026-10-09 2025-10-11; do
+    sleep 1
+    release deploy --ref=main --publish-legal=privacy --legal-effective-at="$early"
+    check "legal: --legal-effective-at=$early before the version label is refused" grep -qF "release: --legal-effective-at=$early is earlier than privacy version 2026-10-10; nothing was published" "$STATE/last.out"
+done
+check "legal: an effective date before the label builds nothing" test "$(count)" = "$BEFORE"
+for impossible in 2026-02-30 2026-00-10 2026-13-01 2027-02-29; do
+    release deploy --ref=main --publish-legal=privacy --legal-effective-at="$impossible"
+    check "legal: --legal-effective-at=$impossible is refused as no calendar date" grep -qF "release: --legal-effective-at is not a calendar date: $impossible" "$STATE/last.out"
+done
+check "legal: refused --legal-effective-at values build nothing" test "$(count)" = "$BEFORE"
+
+: > "$STATE/artisan.log"
+echo privacy > "$STATE/legal-pending"
+check "legal: rollback ignores an unpublished version" release rollback
+check "legal: rollback runs no legal command" test -z "$(grep legal: "$STATE/artisan.log")"
+release rollback --publish-legal=privacy
+check "legal: --publish-legal is refused on rollback" test $? -ne 0
+for bad in "--apply" "-privacy" "privacy,--apply" "Privacy"; do
+    release deploy --ref=main --publish-legal="$bad"
+    check "legal: --publish-legal refuses '$bad' before building" test $? -ne 0
+    check "legal: '$bad' is refused by the key pattern" grep -qF "release: --publish-legal takes document keys separated by commas" "$STATE/last.out"
+done
+: > "$STATE/legal-pending"
+sleep 1
+check "legal: deploy after the rollback succeeds" release deploy --ref=main
+
+OLDEST="$(find "$BASE/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | head -1)"
+check "rollback to the oldest release succeeds" release rollback "$OLDEST"
+sleep 1
+commit f > /dev/null
+check "deploy from the oldest release succeeds" release deploy --ref=main
+check "prune keeps the previous release when it is the oldest" test -d "$BASE/releases/$OLDEST"
+
+bash "$SCRIPT" --config="$CONFIG" status > "$STATE/status.out" 2>&1
+check "status marks the active release" grep -q "\* $(active)" "$STATE/status.out"
+
+exec 8>"$BASE/.release.lock"
+flock 8
+release status
+check "a held lock refuses a second command" test $? -ne 0
+exec 8>&-
+
+chmod 0666 "$CONFIG"
+release status
+check "a world-writable config is refused" test $? -ne 0
+chmod 0644 "$CONFIG"
+
+put() {
+    mkdir -p "$(dirname "$REMOTE/$1")"
+    printf '%s\n' "$2" > "$REMOTE/$1"
+    commit "$1=$2" > /dev/null
+}
+RT_BASE="$WORK/rt"
+RT_CONFIG="$WORK/realtime.conf"
+mkdir -p "$RT_BASE/shared/storage/app/public"
+echo "APP_ENV=testing" > "$RT_BASE/shared/.env"
+export RUN_BASE="$RT_BASE"
+export FAKE_BIN="$WORK/fake-bin"
+mkdir -p "$FAKE_BIN/a" "$FAKE_BIN/b"
+cp "$(command -v bash)" "$FAKE_BIN/a/node"
+cp "$(command -v bash)" "$FAKE_BIN/b/node"
+ln -s a/node "$FAKE_BIN/node"
+export FAKE_SERVER='trap "exit 0" TERM; while :; do if [ -f "$1" ]; then cd "$(cat "$1")" && rm -f "$1"; fi; sleep 0.1; done'
+rt_config() {
+    cat > "$RT_CONFIG" <<CONF
+APP_BASE="$RT_BASE"
+APP_USER="$(id -un)"
+SOURCE_OWNER=""
+PHP_BIN="php"
+BUILD_CACHE="$WORK/cache"
+GIT_REMOTE="$REMOTE"
+UNITS="app-queue.service app-reverb.service app-game.service"
+REALTIME_UNITS="app-game.service=http://127.0.0.1:9/healthz"
+REALTIME_DRAIN_SECONDS=$1
+REALTIME_DRAIN_INTERVAL=1
+SMOKE_URLS="https://example.invalid/up"
+SMOKE_ATTEMPTS=1
+SMOKE_DELAY=0
+KEEP_RELEASES=3
+CONF
+    chmod 0644 "$RT_CONFIG"
+}
+rt() { : > "$STATE/units.log"; timeout 60 bash "$SCRIPT" --config="$RT_CONFIG" "$@" > "$STATE/rt.out" 2>&1; }
+rt_active() { basename "$(readlink "$RT_BASE/current")"; }
+game_release() { basename "$(readlink "/proc/$(cat "$STATE/pid.app-game.service")/cwd")"; }
+restarted() { grep -qx "restart $1" "$STATE/units.log"; }
+kept() { ! grep -qx "restart $1" "$STATE/units.log"; }
+said() { grep -qF "$1" "$STATE/rt.out"; }
+line_of() { grep -nF "$1" "$STATE/rt.out" | head -1 | cut -d: -f1; }
+
+rt_config 0
+put realtime/lib/a.cjs 'module.exports = 1;'
+put realtime/server.cjs 'require("./lib/a.cjs"); require("fake-dep"); require("node:fs");'
+put realtime/tests/a.test.cjs 'test 1'
+put node_modules/fake-dep/package.json '{"name":"fake-dep","version":"1.0.0"}'
+put node_modules/fake-dep/index.js 'module.exports = 1;'
+put resources/data/bad_words.json '["a"]'
+check "realtime: first deploy succeeds" rt deploy --ref=main
+RT1="$(rt_active)"
+check "realtime: no previous release restarts the realtime unit" restarted app-game.service
+check "realtime: no previous release is logged as the reason" said "app-game.service will restart, it is not active"
+check "realtime: the unit runs from the first release" test "$(game_release)" = "$RT1"
+
+sleep 1
+put VERSION php-only
+check "realtime: deploy without realtime changes succeeds" rt deploy --ref=main
+check "realtime: unchanged realtime code keeps the unit running" kept app-game.service
+check "realtime: unchanged realtime deploy still restarts the queue" restarted app-queue.service
+check "realtime: unchanged realtime deploy still restarts reverb" restarted app-reverb.service
+check "realtime: the skip is logged" said "app-game.service skipped, realtime code and shared/.env unchanged (runs from releases/$RT1)"
+check "realtime: the unit stays on the first release" test "$(game_release)" = "$RT1"
+
+sleep 1
+put realtime/lib/a.cjs 'module.exports = 2;'
+check "realtime: deploy with a changed realtime file succeeds" rt deploy --ref=main
+RT3="$(rt_active)"
+check "realtime: a changed required file restarts the unit" restarted app-game.service
+check "realtime: the change is logged" said "app-game.service will restart, realtime code changed from releases/$RT1"
+check "realtime: the unit moved to the new release" test "$(game_release)" = "$RT3"
+
+sleep 1
+put node_modules/fake-dep/index.js 'module.exports = 2;'
+check "realtime: deploy with a changed dependency succeeds" rt deploy --ref=main
+RT4="$(rt_active)"
+check "realtime: a changed required package restarts the unit" restarted app-game.service
+
+sleep 1
+put resources/data/bad_words.json '["b"]'
+check "realtime: deploy with a changed data file succeeds" rt deploy --ref=main
+check "realtime: a changed file the server reads restarts the unit" restarted app-game.service
+
+check "realtime: rollback succeeds" rt rollback
+check "realtime: rollback is to the previous release" test "$(rt_active)" = "$RT4"
+check "realtime: rollback to different realtime code restarts the unit" restarted app-game.service
+check "realtime: the unit runs from the rollback target" test "$(game_release)" = "$RT4"
+
+sleep 1
+check "realtime: deploy back to main succeeds" rt deploy --ref=main
+RT6="$(rt_active)"
+for n in 7 8 9; do
+    sleep 1
+    put VERSION "php-only-$n"
+    rt deploy --ref=main
+done
+check "realtime: the unit still runs from the last restarted release" test "$(game_release)" = "$RT6"
+check "realtime: prune keeps the release a realtime unit runs from" test -d "$RT_BASE/releases/$RT6"
+check "realtime: the kept release is logged" said "keeping releases/$RT6, a realtime unit still runs from it"
+
+sleep 1
+put VERSION php-only-10
+touch "$STATE/inactive.app-game.service"
+check "realtime: deploy with an inactive realtime unit succeeds" rt deploy --ref=main
+check "realtime: an inactive unit is restarted even when unchanged" restarted app-game.service
+
+sleep 1
+put VERSION php-only-11
+echo '{' > "$RT_BASE/releases/$(game_release)/node_modules/fake-dep/package.json"
+check "realtime: deploy from an unreadable running release succeeds" rt deploy --ref=main
+check "realtime: an unreadable running release restarts the unit" restarted app-game.service
+check "realtime: the missing fingerprint is logged" said "app-game.service will restart, no realtime fingerprint for releases/"
+
+sleep 1
+put VERSION php-only-12
+touch "$RT_BASE/shared/.env"
+check "realtime: deploy after touching shared/.env succeeds" rt deploy --ref=main
+check "realtime: an unchanged shared/.env keeps the unit running" kept app-game.service
+
+sleep 1
+put VERSION php-only-13
+echo "GAME_ONLINE_TOKEN_SECRET=rotated" >> "$RT_BASE/shared/.env"
+check "realtime: deploy after changing shared/.env succeeds" rt deploy --ref=main
+check "realtime: a changed shared/.env restarts the unit" restarted app-game.service
+check "realtime: the shared/.env change is logged" said "app-game.service will restart, shared/.env changed since it started"
+
+sleep 1
+put VERSION php-only-14
+rm "$FAKE_BIN/a/node"
+cp "$(command -v bash)" "$FAKE_BIN/a/node"
+check "realtime: deploy after replacing the binary succeeds" rt deploy --ref=main
+check "realtime: a replaced executable restarts the unit" restarted app-game.service
+check "realtime: the replaced executable is logged" said "app-game.service will restart, its executable was replaced or is unreadable"
+
+sleep 1
+put VERSION php-only-14b
+ln -sfn b/node "$FAKE_BIN/node"
+check "realtime: deploy after repointing the ExecStart symlink succeeds" rt deploy --ref=main
+check "realtime: a repointed ExecStart binary restarts the unit" restarted app-game.service
+check "realtime: the repointed binary is logged" said "app-game.service will restart, its ExecStart binary resolves to $FAKE_BIN/b/node, not the running $FAKE_BIN/a/node"
+
+sleep 1
+put VERSION php-only-14c
+echo "ExecStart=$FAKE_BIN/node realtime/server.cjs
+Environment=TZ=Asia/Tashkent" > "$STATE/unit.app-game.service"
+touch "$STATE/reload.app-game.service"
+check "realtime: deploy after a unit file edit succeeds" rt deploy --ref=main
+check "realtime: an edited unit definition restarts the unit" restarted app-game.service
+check "realtime: the edited unit definition is logged" said "app-game.service will restart, its unit definition changed since it started"
+check "realtime: a pending daemon-reload is warned about" said "WARNING realtime: app-game.service has NeedDaemonReload=yes"
+check "realtime: a restart before daemon-reload is not recorded as the edited definition" said "WARNING realtime: app-game.service was restarted on its loaded definition, not the edited file on disk"
+
+sleep 1
+put VERSION php-only-14c2
+check "realtime: deploy before daemon-reload succeeds" rt deploy --ref=main
+check "realtime: a definition still pending daemon-reload restarts the unit" restarted app-game.service
+rm -f "$STATE/reload.app-game.service"
+
+sleep 1
+put VERSION php-only-14d
+check "realtime: deploy after daemon-reload succeeds" rt deploy --ref=main
+check "realtime: the first deploy after daemon-reload restarts the unit onto the edited definition" restarted app-game.service
+check "realtime: the reloaded definition is logged" said "app-game.service will restart, its unit definition changed since it started"
+
+sleep 1
+put VERSION php-only-14d2
+check "realtime: deploy after the reloaded definition is recorded succeeds" rt deploy --ref=main
+check "realtime: a recorded unit definition keeps the unit running" kept app-game.service
+
+sleep 1
+put VERSION php-only-14e
+echo app-game.service > "$STATE/chdir-on-cache"
+check "realtime: deploy while the recorded process moves into the new release succeeds" rt deploy --ref=main
+check "realtime: a recorded MainPID that moved into the new release is restarted" restarted app-game.service
+check "realtime: the moved working directory is logged" said "app-game.service will restart, its working directory is not the recorded releases/"
+
+if [ "$(id -u)" = 0 ]; then
+    sleep 1
+    put VERSION php-only-14f
+    chown 65534 "$RT_BASE/.realtime-units"
+    check "realtime: deploy with a state file owned by another user succeeds" rt deploy --ref=main
+    check "realtime: a state file owned by another user is not trusted" restarted app-game.service
+    check "realtime: the rewritten state file is owned by the deploying user" test "$(stat -c %u "$RT_BASE/.realtime-units")" = 0
+else
+    echo "skip realtime: state file owner cases need root to chown"
+fi
+
+sleep 1
+put VERSION php-only-15
+systemctl restart app-game.service
+check "realtime: deploy after a restart outside release.sh succeeds" rt deploy --ref=main
+check "realtime: a MainPID release.sh did not start restarts the unit" restarted app-game.service
+check "realtime: the unrecorded MainPID is logged" said "app-game.service will restart, MainPID "
+check "realtime: the unrecorded MainPID names the recorded one" said " is not the recorded "
+
+sleep 1
+put VERSION php-only-16
+chmod 0666 "$RT_BASE/.realtime-units"
+check "realtime: deploy with a writable state file succeeds" rt deploy --ref=main
+check "realtime: a group- or world-writable state file is not trusted" restarted app-game.service
+check "realtime: the rewritten state file is not world-writable" test "$(stat -c %a "$RT_BASE/.realtime-units")" = 644
+
+sleep 1
+put VERSION php-only-17
+echo "$WORK" > "$STATE/cwd.app-game.service"
+systemctl restart app-game.service
+awk -v pid="$(cat "$STATE/pid.app-game.service")" '{ $2 = pid; print }' "$RT_BASE/.realtime-units" > "$WORK/units.next"
+cat "$WORK/units.next" > "$RT_BASE/.realtime-units"
+check "realtime: deploy with a cwd outside releases succeeds" rt deploy --ref=main
+check "realtime: a cwd outside releases restarts the unit" restarted app-game.service
+check "realtime: the foreign cwd is logged" said "app-game.service will restart, its working directory is not the recorded releases/"
+
+sleep 1
+put VERSION php-only-18
+echo app-game.service > "$STATE/crash-with.app-queue.service"
+RT_PREV="$(rt_active)"
+rt deploy --ref=main
+check "realtime: a unit that dies during the deploy fails it" test $? -ne 0
+check "realtime: the dead unit fails the smoke check" said "smoke FAILED: app-game.service is not active"
+check "realtime: the failed deploy returns to the previous release" test "$(rt_active)" = "$RT_PREV"
+check "realtime: auto-rollback restarts the unchanged unit that died" restarted app-game.service
+check "realtime: the dead unit is logged on the rollback" test "$(grep -c "app-game.service will restart, it is not active" "$STATE/rt.out")" = 1
+
+sleep 1
+put VERSION php-only-19
+rm -f "$RT_BASE/.realtime-units"
+mkdir "$RT_BASE/.realtime-units"
+touch "$STATE/inactive.app-game.service"
+check "realtime: deploy with an unwritable state file succeeds" rt deploy --ref=main
+check "realtime: an unwritable state file is reported" said "WARNING realtime: cannot write $RT_BASE/.realtime-units; app-game.service is not recorded and the next deploy restarts it"
+check "realtime: an unwritable state file is not filled through a directory" test -z "$(ls -A "$RT_BASE/.realtime-units")"
+rmdir "$RT_BASE/.realtime-units"
+sleep 1
+put VERSION php-only-20
+check "realtime: deploy after a lost state write succeeds" rt deploy --ref=main
+check "realtime: a lost state write restarts the unit" restarted app-game.service
+check "realtime: a lost state write names the missing record" said "app-game.service will restart, it has no restart record in $RT_BASE/.realtime-units"
+
+sleep 1
+put VERSION php-only-21
+touch "$STATE/inactive.app-game.service" "$STATE/mktemp-fail"
+check "realtime: deploy when the state temp file cannot be created succeeds" rt deploy --ref=main
+rm -f "$STATE/mktemp-fail"
+check "realtime: a failed state temp file is reported" said "WARNING realtime: cannot create a temporary file beside $RT_BASE/.realtime-units; app-game.service is not recorded and the next deploy restarts it"
+
+sleep 1
+put VERSION php-only-22
+touch "$STATE/inactive.app-game.service" "$STATE/no-pid.app-game.service"
+check "realtime: deploy when the restarted unit has no MainPID succeeds" rt deploy --ref=main
+check "realtime: nothing to record is reported" said "WARNING realtime: app-game.service has no MainPID, release, readable shared/.env or unit definition to record; the next deploy restarts it"
+check "realtime: nothing to record leaves no record" test -z "$(grep app-game.service "$RT_BASE/.realtime-units")"
+sleep 1
+put VERSION php-only-23
+check "realtime: deploy after nothing was recorded succeeds" rt deploy --ref=main
+check "realtime: a unit with no MainPID is restarted" restarted app-game.service
+
+cat > "$WORK/bad-realtime.conf" <<CONF
+APP_BASE="$RT_BASE"
+APP_USER="$(id -un)"
+SOURCE_OWNER=""
+UNITS="app-queue.service"
+REALTIME_UNITS="app-game.service"
+CONF
+chmod 0644 "$WORK/bad-realtime.conf"
+bash "$SCRIPT" --config="$WORK/bad-realtime.conf" status > "$STATE/rt.out" 2>&1
+check "realtime: a REALTIME_UNITS unit outside UNITS is refused" test $? -ne 0
+check "realtime: the refusal names the unit" said "REALTIME_UNITS names app-game.service, which is not in UNITS"
+
+rt_config 30
+printf '2\n1\n0\n' > "$STATE/rooms"
+: > "$STATE/health.log"
+sleep 1
+put realtime/lib/a.cjs 'module.exports = 3;'
+check "realtime: deploy with live rooms succeeds" rt deploy --ref=main
+check "realtime: live rooms are polled until they drain" test "$(wc -l < "$STATE/health.log")" = 3
+check "realtime: the live rooms are logged" said "waiting up to 30s for live rooms: app-game.service=2"
+check "realtime: the drain is logged" said "realtime: drained, no live rooms after"
+check "realtime: the unit restarts after the drain" restarted app-game.service
+check "realtime: the drain finishes before migrations run" test "$(line_of "realtime: drained")" -lt "$(line_of "no pending migrations")"
+check "realtime: an interrupted drain is said to discard the release" said "interrupting the drain discards the unactivated release"
+
+rt_config 1
+printf '4\n' > "$STATE/rooms"
+sleep 1
+put realtime/lib/a.cjs 'module.exports = 4;'
+check "realtime: deploy with rooms that never drain succeeds" rt deploy --ref=main
+check "realtime: the drain timeout names the dropped rooms" said "the restart drops live rooms: app-game.service=4"
+check "realtime: the unit restarts after the drain times out" restarted app-game.service
+
+rt_config 30
+sleep 1
+put realtime/lib/a.cjs 'module.exports = 5;'
+check "realtime: --no-drain deploy succeeds" rt deploy --ref=main --no-drain
+check "realtime: --no-drain is logged" said "realtime: drain skipped (--no-drain)"
+check "realtime: --no-drain restarts the unit" restarted app-game.service
+
+rm -f "$STATE/rooms"
+sleep 1
+put realtime/lib/a.cjs 'module.exports = 6;'
+check "realtime: deploy against a server without a room count succeeds" rt deploy --ref=main
+check "realtime: a missing room count is logged" said "app-game.service reports no room count; restarting it without a drain"
+check "realtime: a missing room count still restarts the unit" restarted app-game.service
+
+sleep 1
+RT_PREV="$(rt_active)"
+put realtime/lib/a.cjs 'module.exports = 7;'
+touch "$STATE/smoke-fail"
+rt deploy --ref=main
+check "realtime: failed smoke after a realtime change exits non-zero" test $? -ne 0
+rm -f "$STATE/smoke-fail"
+check "realtime: failed smoke returns current to the previous release" test "$(rt_active)" = "$RT_PREV"
+check "realtime: failed smoke puts the unit back on the previous release" test "$(game_release)" = "$RT_PREV"
+
+rt_config 30
+printf '1\n0\n' > "$STATE/rooms"
+: > "$STATE/health.log"
+check "realtime: rollback with live rooms succeeds" rt rollback
+check "realtime: rollback polls live rooms until they drain" test "$(wc -l < "$STATE/health.log")" = 2
+check "realtime: rollback logs the drain" said "realtime: drained, no live rooms after"
+check "realtime: rollback drains before current moves" test "$(line_of "realtime: drained")" -lt "$(line_of "current -> releases/")"
+check "realtime: rollback restarts the drained unit" restarted app-game.service
+rm -f "$STATE/rooms"
+
+# The realtime nginx guard is rendered per host from shared/.env, so it sits on
+# the deploy path and on both rollback paths. What is covered here is release.sh's
+# wiring — the arguments it passes and what it does when the step fails or the
+# installer is absent; the renderer's own behaviour is
+# scripts/install-realtime-nginx.test.sh, which needs the application's Dotenv
+# and so cannot run inside this fixture. The release therefore carries a stub
+# installer that records its arguments.
+GUARD_TARGET="$WORK/guard/realtime.conf"
+GUARD_LOG="$STATE/guard.log"
+mkdir -p "$(dirname "$GUARD_TARGET")"
+guard_config() {
+    rt_config 0
+    cat >> "$RT_CONFIG" <<CONF
+REALTIME_NGINX_TARGET="$GUARD_TARGET"
+REALTIME_NGINX_TEST="true"
+REALTIME_NGINX_RELOAD="true"
+CONF
+    chmod 0644 "$RT_CONFIG"
+}
+
+guard_config
+sleep 1
+put scripts/install-realtime-nginx.sh "#!/usr/bin/env bash
+printf '%s\\n' \"\$*\" >> \"$GUARD_LOG\"
+for arg in \"\$@\"; do
+    case \"\$arg\" in
+        --target=*) printf 'rendered\\n' > \"\${arg#--target=}\" ;;
+    esac
+done
+[ ! -f \"$STATE/guard-fail\" ] || exit 1
+exit 0"
+: > "$GUARD_LOG"
+check "guard: deploy runs the renderer" rt deploy --ref=main
+check "guard: it is given the shared .env" grep -q -- "--env=$RT_BASE/shared/.env" "$GUARD_LOG"
+check "guard: it is given the configured target" grep -q -- "--target=$GUARD_TARGET" "$GUARD_LOG"
+check "guard: it is given the config's PHP" grep -q -- "--php=php" "$GUARD_LOG"
+check "guard: it is given the configured test and reload commands" grep -q -- "--test=true" "$GUARD_LOG"
+check "guard: the target was written" test -f "$GUARD_TARGET"
+
+sleep 1
+GUARD_PREV="$(rt_active)"
+put VERSION guard-fail
+touch "$STATE/guard-fail"
+rt deploy --ref=main
+check "guard: a failing renderer fails the deploy" test $? -ne 0
+rm -f "$STATE/guard-fail"
+check "guard: a failing renderer rolls the release back" test "$(rt_active)" = "$GUARD_PREV"
+check "guard: the failure names the step" said "failed its realtime nginx guard"
+
+# A release that predates the renderer carries no installer, and the installed
+# snippet does not depend on the release, so a rollback to it must still finish:
+# dying here leaves `current` already moved with nothing reloaded.
+sleep 1
+put VERSION guard-forward
+check "guard: deploy after the failure succeeds" rt deploy --ref=main
+GUARD_OLD="$(rt_active)"
+sleep 1
+put VERSION guard-newer
+check "guard: one more deploy succeeds" rt deploy --ref=main
+rm -f "$RT_BASE/releases/$GUARD_OLD/scripts/install-realtime-nginx.sh"
+: > "$GUARD_LOG"
+check "guard: rollback to a release without the installer succeeds" rt rollback "$GUARD_OLD"
+check "guard: that rollback moved current" test "$(rt_active)" = "$GUARD_OLD"
+check "guard: that rollback said why it skipped the render" said "realtime nginx guard left as installed"
+check "guard: that rollback ran no renderer" test ! -s "$GUARD_LOG"
+check "guard: that rollback reloaded the runtime anyway" restarted app-queue.service
+
+if [ "$fail" -ne 0 ]; then
+    echo "release.test.sh: FAILED"
+    exit 1
+fi
+echo "release.test.sh: all cases passed"

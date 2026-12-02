@@ -1,0 +1,122 @@
+{
+    "grouping": {
+        "viewport": "width=device-width, initial-scale=1, interactive-widget=resizes-content",
+        "entries": [
+            "resources/css/app.css",
+            "resources/js/app.js",
+            "resources/js/grouping-game.js"
+        ],
+        "html": {
+            "lang": "uz",
+            "dir": "ltr",
+            "class": "h-full"
+        },
+        "body": [],
+        "ancestors": [
+            {
+                "tag": "div",
+                "attributes": {
+                    "id": "groupingGame",
+                    "class": "grouping-game",
+                    "data-check-url": "/uz/games/grouping/00000000-0000-0000-0000-000000000000/check",
+                    "data-back-url": "/uz/games/00000000-0000-0000-0000-000000000000",
+                    "data-home-url": "/uz"
+                }
+            }
+        ],
+        "headings": [],
+        "header": "<header class=\"game-play-topbar\"> <h1 class=\"sr-only\">Guruhlash to&#039;plami</h1> <div class=\"game-play-topbar__start\"><span class=\"game-play-topbar__pill\" title=\"Joylashtirildi\"> <span class=\"sr-only\">Joylashtirildi</span> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M4.75 19.25H19.25\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\"></path> <path d=\"M7.5 19V11.75\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"></path> <path d=\"M12 19V6.75\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"></path> <path d=\"M16.5 19V14.25\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"></path> </svg> <strong data-progress>0%</strong> <span class=\"gg-progress\" aria-hidden=\"true\"><span data-progress-bar></span></span> </span> <span class=\"game-play-topbar__pill\" title=\"Joylashtirilmagan\"> <span class=\"sr-only\">Joylashtirilmagan</span> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <rect x=\"4.5\" y=\"4.5\" width=\"6.5\" height=\"6.5\" rx=\"1.5\" stroke=\"currentColor\" stroke-width=\"1.7\"></rect> <rect x=\"13\" y=\"4.5\" width=\"6.5\" height=\"6.5\" rx=\"1.5\" stroke=\"currentColor\" stroke-width=\"1.7\"></rect> <rect x=\"4.5\" y=\"13\" width=\"6.5\" height=\"6.5\" rx=\"1.5\" stroke=\"currentColor\" stroke-width=\"1.7\"></rect> <rect x=\"13\" y=\"13\" width=\"6.5\" height=\"6.5\" rx=\"1.5\" stroke=\"currentColor\" stroke-width=\"1.7\"></rect> </svg> <strong data-remaining>10</strong> </span></div> <a href=\"/uz/games/grouping\" class=\"game-play-topbar__brand\" aria-label=\"EduGames.uz\"> <picture class=\"game-play-topbar__logo game-play-topbar__logo--light\"> <source media=\"(max-width: 639.98px)\" srcset=\"/images/logo/icon-b.svg\" width=\"816\" height=\"793\"> <img src=\"/images/logo/logo-horizontal-b.svg\" alt=\"\" width=\"2204\" height=\"355\" fetchpriority=\"high\"> </picture> <picture class=\"game-play-topbar__logo game-play-topbar__logo--dark\"> <source media=\"(max-width: 639.98px)\" srcset=\"/images/logo/icon-w.svg\" width=\"816\" height=\"793\"> <img src=\"/images/logo/logo-horizontal-w.svg\" alt=\"\" width=\"2204\" height=\"355\"> </picture> </a> <div class=\"game-play-topbar__end\"><span class=\"game-play-topbar__pill game-play-topbar__pill--success\" title=\"To&#039;g&#039;ri\"> <span class=\"sr-only\">To&#039;g&#039;ri</span> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M5.75 12.35L10.1 16.75L18.25 7.75\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> </svg> <strong data-correct>0</strong> </span> <span class=\"game-play-topbar__pill game-play-topbar__pill--danger\" title=\"Xato\"> <span class=\"sr-only\">Xato</span> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M6.75 6.75L17.25 17.25\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"></path> <path d=\"M17.25 6.75L6.75 17.25\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"></path> </svg> <strong data-mistakes>0</strong> </span></div> </header>"
+    },
+    "tickets": {
+        "viewport": "width=device-width, initial-scale=1, interactive-widget=resizes-content",
+        "entries": [
+            "resources/css/app.css",
+            "resources/js/app.js",
+            "resources/js/tickets.js"
+        ],
+        "html": {
+            "lang": "uz",
+            "dir": "ltr",
+            "class": "h-full"
+        },
+        "body": [],
+        "ancestors": [
+            {
+                "tag": "div",
+                "attributes": {
+                    "class": "tk-play"
+                }
+            }
+        ],
+        "headings": [],
+        "header": "<header class=\"game-play-topbar\"> <h1 class=\"sr-only\">Bilet to&#039;plami</h1> <div class=\"game-play-topbar__start\"><a href=\"/uz/games/00000000-0000-0000-0000-000000000000\" class=\"game-play-topbar__action\" aria-label=\"Orqaga\" title=\"Orqaga\" > <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M14.75 6.5L9.25 12L14.75 17.5\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> </svg> </a></div> <a href=\"/uz/games/tickets\" class=\"game-play-topbar__brand\" aria-label=\"EduGames.uz\"> <picture class=\"game-play-topbar__logo game-play-topbar__logo--light\"> <source media=\"(max-width: 639.98px)\" srcset=\"/images/logo/icon-b.svg\" width=\"816\" height=\"793\"> <img src=\"/images/logo/logo-horizontal-b.svg\" alt=\"\" width=\"2204\" height=\"355\" fetchpriority=\"high\"> </picture> <picture class=\"game-play-topbar__logo game-play-topbar__logo--dark\"> <source media=\"(max-width: 639.98px)\" srcset=\"/images/logo/icon-w.svg\" width=\"816\" height=\"793\"> <img src=\"/images/logo/logo-horizontal-w.svg\" alt=\"\" width=\"2204\" height=\"355\"> </picture> </a> <div class=\"game-play-topbar__end\"><span class=\"game-play-topbar__pill\" title=\"Jami\"> <span class=\"sr-only\">Jami</span> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M4.75 10.2V5.75H9.2L18.75 15.3L15.3 18.75L4.75 10.2Z\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"></path> <path d=\"M8.25 8.25H8.26\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\"></path> </svg> <strong x-text=\"totalCount\"></strong> </span> <span class=\"game-play-topbar__pill game-play-topbar__pill--success\" title=\"Ochilgan\"> <span class=\"sr-only\">Ochilgan</span> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M5.75 12.35L10.1 16.75L18.25 7.75\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> </svg> <strong x-text=\"openedCount\"></strong> </span> <button type=\"button\" x-show=\"openedCount > 0\" x-cloak @click=\"openResetConfirm()\" class=\"game-play-topbar__action\" aria-label=\"Belgilarni tozalash\" title=\"Belgilarni tozalash\" > <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M18.5 9.5C17.65 6.98 15.28 5.25 12.5 5.25C9.02 5.25 6.25 8.02 6.25 11.5C6.25 14.98 9.02 17.75 12.5 17.75C14.48 17.75 16.23 16.84 17.38 15.43\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> <path d=\"M18.75 5.75V9.75H14.75\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> </svg> <span class=\"game-play-topbar__action-label\">Belgilarni tozalash</span> </button></div> </header>"
+    },
+    "mental-arithmetic": {
+        "viewport": "width=device-width, initial-scale=1, interactive-widget=resizes-content",
+        "entries": [
+            "resources/css/app.css",
+            "resources/js/app.js",
+            "resources/free-games/mental-arithmetic/entry.js"
+        ],
+        "html": {
+            "lang": "uz",
+            "dir": "ltr",
+            "class": "h-full"
+        },
+        "body": [],
+        "ancestors": [
+            {
+                "tag": "div",
+                "attributes": {
+                    "class": "ma-app free-game-page ma-page",
+                    "data-free-game-page": "",
+                    "data-game": "mental-arithmetic",
+                    "data-screen": "settings"
+                }
+            }
+        ],
+        "headings": [
+            "<h1 class=\"sr-only\">Mental arifmetika</h1>"
+        ],
+        "header": "<header class=\"game-play-topbar\"> <div class=\"game-play-topbar__start\"><a href=\"/uz/games\" class=\"game-play-topbar__action\" id=\"ma-back\" aria-label=\"O&#039;yinlarga qaytish\" title=\"O&#039;yinlarga qaytish\"> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M14.75 6.5L9.25 12L14.75 17.5\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> </svg> </a> <button type=\"button\" class=\"game-play-topbar__action\" id=\"ma-back-abort\" hidden aria-label=\"Sozlamalar\" title=\"Sozlamalar\"> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M6.75 6.75L17.25 17.25\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"></path> <path d=\"M17.25 6.75L6.75 17.25\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"></path> </svg> </button> <span class=\"game-play-topbar__pill ma-stat ma-stat--level\" title=\"Daraja\"> <span class=\"sr-only\">Daraja</span> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M12 3.75L20.25 8L12 12.25L3.75 8L12 3.75Z\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"></path> <path d=\"M4.75 11.25L12 15L19.25 11.25\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> <path d=\"M4.75 14.75L12 18.5L19.25 14.75\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> </svg> <strong id=\"level-val\">1</strong><span aria-hidden=\"true\">/10</span> </span></div> <a href=\"/uz\" class=\"game-play-topbar__brand\" aria-label=\"EduGames.uz\"> <picture class=\"game-play-topbar__logo game-play-topbar__logo--light\"> <source media=\"(max-width: 639.98px)\" srcset=\"/images/logo/icon-b.svg\" width=\"816\" height=\"793\"> <img src=\"/images/logo/logo-horizontal-b.svg\" alt=\"\" width=\"2204\" height=\"355\" fetchpriority=\"high\"> </picture> <picture class=\"game-play-topbar__logo game-play-topbar__logo--dark\"> <source media=\"(max-width: 639.98px)\" srcset=\"/images/logo/icon-w.svg\" width=\"816\" height=\"793\"> <img src=\"/images/logo/logo-horizontal-w.svg\" alt=\"\" width=\"2204\" height=\"355\"> </picture> </a> <div class=\"game-play-topbar__end\"><span class=\"game-play-topbar__pill ma-stat ma-stat--score\" title=\"Ball\"> <span class=\"sr-only\">Ball</span> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M13 2.75L4.75 13.25H11L10 21.25L19.25 10.5H12.5L13 2.75Z\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"></path> </svg> <strong id=\"score-val\">0</strong> </span> <span class=\"game-play-topbar__pill ma-stat ma-stat--record\" title=\"Rekord\"> <span class=\"sr-only\">Rekord</span> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M7.25 4.75H16.75V10C16.75 12.6234 14.6234 14.75 12 14.75C9.37665 14.75 7.25 12.6234 7.25 10V4.75Z\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"></path> <path d=\"M7.25 6.75H5C4.31 6.75 3.75 7.31 3.75 8C3.75 9.79 5.21 11.25 7 11.25H7.25\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> <path d=\"M16.75 6.75H19C19.69 6.75 20.25 7.31 20.25 8C20.25 9.79 18.79 11.25 17 11.25H16.75\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> <path d=\"M12 14.75V17.25\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\"></path> <path d=\"M8.25 19.25H15.75\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\"></path> <path d=\"M9.75 19.25C9.75 18.15 10.65 17.25 11.75 17.25H12.25C13.35 17.25 14.25 18.15 14.25 19.25\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> </svg> <strong id=\"high-score-val\">0</strong> </span> <button type=\"button\" class=\"ma-identity\" id=\"edit-name-btn\" aria-haspopup=\"dialog\" aria-controls=\"name-modal\" title=\"Ismni tahrirlash\"> <span class=\"ma-identity__leading\" aria-hidden=\"true\"> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M12 3.5C7.30558 3.5 3.5 7.30558 3.5 12C3.5 14.1526 4.3002 16.1184 5.61936 17.616C6.17279 15.3096 8.24852 13.5955 10.7246 13.5955H13.2746C15.7509 13.5955 17.8268 15.31 18.38 17.6167C19.6996 16.119 20.5 14.153 20.5 12C20.5 7.30558 16.6944 3.5 12 3.5ZM17.0246 18.8566V18.8455C17.0246 16.7744 15.3457 15.0955 13.2746 15.0955H10.7246C8.65354 15.0955 6.97461 16.7744 6.97461 18.8455V18.856C8.38223 19.8895 10.1198 20.5 12 20.5C13.8798 20.5 15.6171 19.8898 17.0246 18.8566ZM2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12ZM11.9991 7.25C10.8847 7.25 9.98126 8.15342 9.98126 9.26784C9.98126 10.3823 10.8847 11.2857 11.9991 11.2857C13.1135 11.2857 14.0169 10.3823 14.0169 9.26784C14.0169 8.15342 13.1135 7.25 11.9991 7.25ZM8.48126 9.26784C8.48126 7.32499 10.0563 5.75 11.9991 5.75C13.9419 5.75 15.5169 7.32499 15.5169 9.26784C15.5169 11.2107 13.9419 12.7857 11.9991 12.7857C10.0563 12.7857 8.48126 11.2107 8.48126 9.26784Z\" fill=\"currentColor\"></path> </svg> </span> <span class=\"ma-identity__content\"> <span class=\"ma-identity__label\">Ismingiz</span> <span class=\"ma-identity__name\" id=\"player-display-name\">Harness Teacher</span> </span> <span class=\"ma-identity__edit\" aria-hidden=\"true\"> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M13.25 5.75L18.25 10.75\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> <path d=\"M4.75 19.25L6.12 14.04L15.54 4.62C16.32 3.84 17.58 3.84 18.36 4.62L19.38 5.64C20.16 6.42 20.16 7.68 19.38 8.46L9.96 17.88L4.75 19.25Z\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> </svg> </span> </button></div> </header>"
+    },
+    "online-quiz": {
+        "viewport": "width=device-width, initial-scale=1, interactive-widget=resizes-content",
+        "entries": [
+            "resources/css/app.css",
+            "resources/js/app.js",
+            "resources/online-quiz/entry.js"
+        ],
+        "html": {
+            "lang": "uz",
+            "dir": "ltr",
+            "class": "h-full"
+        },
+        "body": [],
+        "ancestors": [
+            {
+                "tag": "main",
+                "attributes": {
+                    "class": "oq-host-page-main"
+                }
+            },
+            {
+                "tag": "div",
+                "attributes": {
+                    "class": "oq-host-page-wrap"
+                }
+            },
+            {
+                "tag": "div",
+                "attributes": {
+                    "class": "space-y-6 online-quiz-app",
+                    "id": "oqAppShell"
+                }
+            }
+        ],
+        "headings": [
+            "<h1 class=\"sr-only\"> Online viktorina </h1>"
+        ],
+        "header": "<header class=\"game-play-topbar\" id=\"oqPageHeader\"> <div class=\"game-play-topbar__start\"><a href=\"/uz/games/online-quiz\" class=\"game-play-topbar__action\" aria-label=\"Ortga\" title=\"Ortga\" > <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M14.75 6.5L9.25 12L14.75 17.5\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> </svg> </a></div> <a href=\"/uz/games/online-quiz\" class=\"game-play-topbar__brand\" aria-label=\"EduGames.uz\"> <picture class=\"game-play-topbar__logo game-play-topbar__logo--light\"> <source media=\"(max-width: 639.98px)\" srcset=\"/images/logo/icon-b.svg\" width=\"816\" height=\"793\"> <img src=\"/images/logo/logo-horizontal-b.svg\" alt=\"\" width=\"2204\" height=\"355\" fetchpriority=\"high\"> </picture> <picture class=\"game-play-topbar__logo game-play-topbar__logo--dark\"> <source media=\"(max-width: 639.98px)\" srcset=\"/images/logo/icon-w.svg\" width=\"816\" height=\"793\"> <img src=\"/images/logo/logo-horizontal-w.svg\" alt=\"\" width=\"2204\" height=\"355\"> </picture> </a> <div class=\"game-play-topbar__end\"><span class=\"oq-conn\" id=\"oqConnState\" role=\"status\">Ulanmoqda...</span></div> </header>"
+    }
+}

@@ -1,0 +1,217 @@
+{
+  "source": "geo-en-flags-countries-medium",
+  "cover": "covers/geo-en-flags-countries-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Geography: Flags & Countries — Medium",
+  "description": "Questions in English about world flags, capitals and famous places for grades 5–7.",
+  "language": "en",
+  "subject_code": "geografiya",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Which country's flag has a red maple leaf?",
+      "options": [
+        "Canada",
+        "Japan",
+        "Turkey",
+        "Switzerland"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which country's flag is white with a red circle?",
+      "options": [
+        "China",
+        "Japan",
+        "Canada",
+        "South Korea"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which country's flag is called the Stars and Stripes?",
+      "options": [
+        "France",
+        "Italy",
+        "The United States",
+        "Brazil"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which flag has blue, white and green stripes, a crescent and 12 stars?",
+      "options": [
+        "Kazakhstan",
+        "Turkmenistan",
+        "Uzbekistan",
+        "Tajikistan"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which flag is sky blue with a golden sun and a flying eagle?",
+      "options": [
+        "Uzbekistan",
+        "Kazakhstan",
+        "Kyrgyzstan",
+        "Mongolia"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which flag is red with a yellow sun with 40 rays in the center?",
+      "options": [
+        "Kyrgyzstan",
+        "China",
+        "Vietnam",
+        "Turkey"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which country's flag is red with a white crescent and star?",
+      "options": [
+        "Pakistan",
+        "Algeria",
+        "Malaysia",
+        "Turkey"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which flag is green with a yellow diamond and a blue globe?",
+      "options": [
+        "Argentina",
+        "Brazil",
+        "Mexico",
+        "Portugal"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which flag has vertical blue, white and red stripes?",
+      "options": [
+        "The Netherlands",
+        "Italy",
+        "Russia",
+        "France"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which flag has vertical green, white and red stripes and nothing else?",
+      "options": [
+        "Germany",
+        "France",
+        "Ireland",
+        "Italy"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which flag has horizontal black, red and gold stripes?",
+      "options": [
+        "Belgium",
+        "Russia",
+        "Germany",
+        "Spain"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is the capital of Italy?",
+      "options": [
+        "Venice",
+        "Milan",
+        "Rome",
+        "Naples"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is the capital of France?",
+      "options": [
+        "Paris",
+        "Nice",
+        "Lyon",
+        "Marseille"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "In which country is the city of Samarkand?",
+      "options": [
+        "Kazakhstan",
+        "Afghanistan",
+        "Uzbekistan",
+        "Iran"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which country is the largest by area?",
+      "options": [
+        "Canada",
+        "The United States",
+        "China",
+        "Russia"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which country is shaped like a boot?",
+      "options": [
+        "Spain",
+        "Chile",
+        "Greece",
+        "Italy"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "In which country do kangaroos live in the wild?",
+      "options": [
+        "Australia",
+        "Egypt",
+        "Brazil",
+        "India"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "In which country is the Taj Mahal?",
+      "options": [
+        "Pakistan",
+        "India",
+        "Nepal",
+        "Iran"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "In which country is the city of Kyoto?",
+      "options": [
+        "Japan",
+        "South Korea",
+        "Vietnam",
+        "China"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which country's flag has a red circle on a green background?",
+      "options": [
+        "Japan",
+        "Bangladesh",
+        "Pakistan",
+        "Nigeria"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

@@ -1,0 +1,219 @@
+{
+  "source": "es-grammar-perfect-vs-preterite-b1",
+  "cover": "covers/en-grammar-present-perfect-b1.webp",
+  "game_key": "tug_of_war",
+  "title": "Gramática española: Pretérito perfecto e indefinido — Difícil (B1)",
+  "description": "Elige entre el pretérito perfecto y el indefinido y la forma correcta del participio. Gramática de nivel B1 para alumnos de 8.º a 11.º curso.",
+  "language": "es",
+  "subject_code": "ES_LANG",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B1",
+  "questions": [
+    {
+      "prompt": "Yo nunca ___ en avión.",
+      "options": [
+        "he viajando",
+        "ha viajé",
+        "he viajado",
+        "he viajo"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ayer yo ___ al cine con mis primos.",
+      "options": [
+        "fue",
+        "he ido",
+        "fui",
+        "voy"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Este año yo ___ muchos libros.",
+      "options": [
+        "has leído",
+        "he leyendo",
+        "he leyido",
+        "he leído"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Tú ya ___ los deberes?",
+      "options": [
+        "has hizo",
+        "has hacido",
+        "he hecho",
+        "has hecho"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "En 2015 mi familia ___ a Valencia.",
+      "options": [
+        "se ha mudado",
+        "se mudó",
+        "se mudamos",
+        "se mudé"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Hace dos días yo ___ a mi abuela.",
+      "options": [
+        "he visitado",
+        "visito",
+        "visité",
+        "visitó"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Mis amigos todavía no ___ la película.",
+      "options": [
+        "ha visto",
+        "han visto",
+        "han vido",
+        "han veído"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Alguna vez has ___ la paella?",
+      "options": [
+        "probo",
+        "probado",
+        "probar",
+        "probando"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Esta mañana yo me ___ temprano.",
+      "options": [
+        "ha levantado",
+        "has levantado",
+        "he levantando",
+        "he levantado"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "El verano pasado nosotros ___ en la playa.",
+      "options": [
+        "estuvimos",
+        "estuvieron",
+        "estamos",
+        "hemos estado"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Quién ___ la ventana? Está rota.",
+      "options": [
+        "han rompido",
+        "ha rota",
+        "ha rompido",
+        "ha roto"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Esta tarde mi hermano ___ una carta.",
+      "options": [
+        "he escrito",
+        "ha escribido",
+        "han escrito",
+        "ha escrito"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "En 1969 el ser humano ___ a la Luna por primera vez.",
+      "options": [
+        "llegó",
+        "llegaron",
+        "llegué",
+        "ha llegado"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué expresión va normalmente con el pretérito perfecto en España?",
+      "options": [
+        "esta semana",
+        "ayer",
+        "hace dos días",
+        "el año pasado"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Ellos ___ la puerta y han salido al jardín.",
+      "options": [
+        "han abiertos",
+        "han abrido",
+        "han abierto",
+        "ha abierto"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Dónde ___ vosotros las llaves?",
+      "options": [
+        "han puesto",
+        "habéis puesto",
+        "habéis ponido",
+        "habéis puestos"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Hace un año yo ___ a nadar.",
+      "options": [
+        "aprendí",
+        "he aprendido",
+        "aprendió",
+        "aprendo"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Hoy mis padres ___ tarde del trabajo.",
+      "options": [
+        "han vuelto",
+        "ha vuelto",
+        "han volvido",
+        "han vueltos"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué frase sobre ayer es correcta?",
+      "options": [
+        "Ayer vio yo a Pedro en la calle.",
+        "Ayer vi a Pedro en la calle.",
+        "Ayer veí a Pedro en la calle.",
+        "Ayer he visto a Pedro en la calle."
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué frase sobre este año es correcta?",
+      "options": [
+        "Este año he aprendo mucho.",
+        "Este año he aprendiendo mucho.",
+        "Este año he aprendido mucho.",
+        "Este año has aprendí mucho."
+      ],
+      "correct_option": 2
+    }
+  ]
+}

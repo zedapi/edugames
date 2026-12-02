@@ -1,0 +1,147 @@
+{
+  "source": "math-de-algebra-basics-hard",
+  "cover": "covers/math-en-algebra-basics-hard.webp",
+  "game_key": "jeopardy",
+  "title": "Mathe: Algebra-Grundlagen — Schwer",
+  "description": "Schweres Jeopardy-Spiel zu Gleichungen, Potenzen, Prozentrechnung, Geometrie und Textaufgaben für die Klassen 8–11.",
+  "language": "de",
+  "subject_code": "algebra",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Gleichungen",
+    "Potenzen",
+    "Prozentrechnung",
+    "Geometrie",
+    "Textaufgaben"
+  ],
+  "questions": [
+    {
+      "category": "Gleichungen",
+      "points": 100,
+      "prompt": "Löse: x + 9 = 17",
+      "answer": "x = 8"
+    },
+    {
+      "category": "Gleichungen",
+      "points": 200,
+      "prompt": "Löse: 4x = 36",
+      "answer": "x = 9"
+    },
+    {
+      "category": "Gleichungen",
+      "points": 300,
+      "prompt": "Löse: 3x − 5 = 16",
+      "answer": "x = 7"
+    },
+    {
+      "category": "Gleichungen",
+      "points": 400,
+      "prompt": "Löse: 2(x + 3) = 5x − 9",
+      "answer": "x = 5"
+    },
+    {
+      "category": "Potenzen",
+      "points": 100,
+      "prompt": "Wie viel ist 3⁴?",
+      "answer": "81"
+    },
+    {
+      "category": "Potenzen",
+      "points": 200,
+      "prompt": "Vereinfache: a² · a⁵",
+      "answer": "a⁷"
+    },
+    {
+      "category": "Potenzen",
+      "points": 300,
+      "prompt": "Wie viel ist 7⁰?",
+      "answer": "1"
+    },
+    {
+      "category": "Potenzen",
+      "points": 400,
+      "prompt": "Wie viel ist (2³)²?",
+      "answer": "64 (2⁶)"
+    },
+    {
+      "category": "Prozentrechnung",
+      "points": 100,
+      "prompt": "Wie viel sind 10 % von 350?",
+      "answer": "35"
+    },
+    {
+      "category": "Prozentrechnung",
+      "points": 200,
+      "prompt": "Wie viel sind 25 % von 120?",
+      "answer": "30"
+    },
+    {
+      "category": "Prozentrechnung",
+      "points": 300,
+      "prompt": "Ein Pullover kostet 60 € und wird um 20 % billiger. Was kostet er jetzt?",
+      "answer": "48 €"
+    },
+    {
+      "category": "Prozentrechnung",
+      "points": 400,
+      "prompt": "Ein Preis steigt von 40 € auf 50 €. Um wie viel Prozent ist er gestiegen?",
+      "answer": "25 %"
+    },
+    {
+      "category": "Geometrie",
+      "points": 100,
+      "prompt": "Wie groß ist ein rechter Winkel?",
+      "answer": "90°"
+    },
+    {
+      "category": "Geometrie",
+      "points": 200,
+      "prompt": "Wie groß ist die Winkelsumme in einem Dreieck?",
+      "answer": "180°"
+    },
+    {
+      "category": "Geometrie",
+      "points": 300,
+      "prompt": "Ein Rechteck ist 9 cm lang und 4 cm breit. Wie groß ist sein Flächeninhalt?",
+      "answer": "36 cm²"
+    },
+    {
+      "category": "Geometrie",
+      "points": 400,
+      "prompt": "Ein rechtwinkliges Dreieck hat die Katheten 5 cm und 12 cm. Wie lang ist die Hypotenuse?",
+      "answer": "13 cm"
+    },
+    {
+      "category": "Textaufgaben",
+      "points": 100,
+      "prompt": "Mia ist 4 Jahre älter als Jonas. Jonas ist 11. Wie alt ist Mia?",
+      "answer": "15 Jahre"
+    },
+    {
+      "category": "Textaufgaben",
+      "points": 200,
+      "prompt": "Ein Zug fährt 80 km pro Stunde. Wie weit kommt er in 3 Stunden?",
+      "answer": "240 km"
+    },
+    {
+      "category": "Textaufgaben",
+      "points": 300,
+      "prompt": "Vier Hefte kosten 6 €. Wie viel kosten sechs Hefte?",
+      "answer": "9 €"
+    },
+    {
+      "category": "Textaufgaben",
+      "points": 400,
+      "prompt": "Die Summe von zwei aufeinanderfolgenden Zahlen ist 37. Welche Zahlen sind es?",
+      "answer": "18 und 19"
+    }
+  ]
+}

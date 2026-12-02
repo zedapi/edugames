@@ -1,0 +1,342 @@
+[
+    {
+        "question": "Fizika fani nimani o'rganadi",
+        "answer": "Tabiat hodisalarini",
+        "options": [
+            "Tirik organizmlarni",
+            "Jamiyatni",
+            "Tabiat hodisalarini",
+            "Tarixni"
+        ]
+    },
+    {
+        "question": "Jism nima",
+        "answer": "Moddadan tashkil topgan buyum",
+        "options": [
+            "Faqat tirik mavjudot",
+            "Hodisa",
+            "Moddadan tashkil topgan buyum",
+            "Harakat"
+        ]
+    },
+    {
+        "question": "Fizik hodisa bu nima",
+        "answer": "Yangi modda hosil bo'lmasdan jism holati yoki harakatining o'zgarishi",
+        "options": [
+            "Yangi modda hosil bo'lishi",
+            "Yangi modda hosil bo'lmasdan jism holati yoki harakatining o'zgarishi",
+            "O'simlik o'sishi",
+            "Kimyoviy reaksiya"
+        ]
+    },
+    {
+        "question": "Harakat nima",
+        "answer": "Jismning vaqt o'tishi bilan o'rnini o'zgartirishi",
+        "options": [
+            "Jismning to'xtashi",
+            "Jismning yo'qolishi",
+            "Jismning vaqt o'tishi bilan o'rnini o'zgartirishi",
+            "Kuch"
+        ]
+    },
+    {
+        "question": "Tezlik nimani ko'rsatadi",
+        "answer": "Jismning qanchalik tez harakatlanishini",
+        "options": [
+            "Og'irlikni",
+            "Masofani",
+            "Jismning qanchalik tez harakatlanishini",
+            "Kuchni"
+        ]
+    },
+    {
+        "question": "Masofa nima bilan o'lchanadi",
+        "answer": "Metr bilan",
+        "options": [
+            "Sekund bilan",
+            "Kilogramm bilan",
+            "Metr bilan",
+            "Amper bilan"
+        ]
+    },
+    {
+        "question": "Vaqt birligi qaysi",
+        "answer": "Sekund",
+        "options": [
+            "Metr",
+            "Sekund",
+            "Kilogramm",
+            "Nyuton"
+        ]
+    },
+    {
+        "question": "Massaning o'lchov birligi qaysi",
+        "answer": "Kilogramm",
+        "options": [
+            "Metr",
+            "Sekund",
+            "Kilogramm",
+            "Nyuton"
+        ]
+    },
+    {
+        "question": "Kuch nima",
+        "answer": "Jism harakatini yoki shaklini o'zgartiruvchi ta’sir",
+        "options": [
+            "Harakat",
+            "Tezlik",
+            "Energiya",
+            "Jism harakatini yoki shaklini o'zgartiruvchi ta’sir"
+        ]
+    },
+    {
+        "question": "Kuchning o'lchov birligi qaysi",
+        "answer": "Nyuton",
+        "options": [
+            "Joul",
+            "Paskal",
+            "Nyuton",
+            "Volt"
+        ]
+    },
+    {
+        "question": "Yer sirtida jismning og'irlik kuchi qaysi kattalikka to'g'ri proporsional",
+        "answer": "Massaga",
+        "options": [
+            "Hajmga",
+            "Tezlikka",
+            "Massaga",
+            "Vaqtga"
+        ]
+    },
+    {
+        "question": "Energiya nima",
+        "answer": "Ish bajarish qobiliyati",
+        "options": [
+            "Kuch",
+            "Harakat",
+            "Ish bajarish qobiliyati",
+            "Tezlik"
+        ]
+    },
+    {
+        "question": "Energiya o'lchov birligi qaysi",
+        "answer": "Joul",
+        "options": [
+            "Nyuton",
+            "Pascal",
+            "Joul",
+            "Volt"
+        ]
+    },
+    {
+        "question": "Issiqlik nima",
+        "answer": "Energiya turi",
+        "options": [
+            "Modda",
+            "Kuch",
+            "Energiya turi",
+            "Bosim"
+        ]
+    },
+    {
+        "question": "Harorat nimani ko'rsatadi",
+        "answer": "Jismning qiziganlik darajasini",
+        "options": [
+            "Massani",
+            "Hajmni",
+            "Tezlikni",
+            "Jismning qiziganlik darajasini"
+        ]
+    },
+    {
+        "question": "Harorat qaysi asbob bilan o'lchanadi",
+        "answer": "Termometr",
+        "options": [
+            "Barometr",
+            "Termometr",
+            "Tarozu",
+            "Sekundomer"
+        ]
+    },
+    {
+        "question": "Modda holatlari nechta",
+        "answer": "3 ta",
+        "options": [
+            "2 ta",
+            "3 ta",
+            "4 ta",
+            "5 ta"
+        ]
+    },
+    {
+        "question": "Qattiq modda misoli qaysi",
+        "answer": "Tosh",
+        "options": [
+            "Suv",
+            "Havo",
+            "Bug'",
+            "Tosh"
+        ]
+    },
+    {
+        "question": "Suyuq modda misoli qaysi",
+        "answer": "Suv",
+        "options": [
+            "Tosh",
+            "Havo",
+            "Suv",
+            "Temir"
+        ]
+    },
+    {
+        "question": "Gaz modda misoli qaysi",
+        "answer": "Havo",
+        "options": [
+            "Suv",
+            "Muz",
+            "Tosh",
+            "Havo"
+        ]
+    },
+    {
+        "question": "Bosim nima",
+        "answer": "Yuza birligiga ta’sir qiluvchi kuch",
+        "options": [
+            "Energiya",
+            "Tezlik",
+            "Massa",
+            "Yuza birligiga ta’sir qiluvchi kuch"
+        ]
+    },
+    {
+        "question": "Bosimning o'lchov birligi qaysi",
+        "answer": "Pascal",
+        "options": [
+            "Nyuton",
+            "Joul",
+            "Pascal",
+            "Volt"
+        ]
+    },
+    {
+        "question": "Yorug'lik manbai qaysi",
+        "answer": "Quyosh",
+        "options": [
+            "Oy",
+            "Yulduz",
+            "Quyosh",
+            "Bulut"
+        ]
+    },
+    {
+        "question": "Yorug'lik nima",
+        "answer": "Energiya turi",
+        "options": [
+            "Modda",
+            "Kuch",
+            "Energiya turi",
+            "Bosim"
+        ]
+    },
+    {
+        "question": "Tovush nimadan hosil bo'ladi",
+        "answer": "Tebranishdan",
+        "options": [
+            "Yorug'likdan",
+            "Issiqlikdan",
+            "Tebranishdan",
+            "Bosimdan"
+        ]
+    },
+    {
+        "question": "Tovush qaysi muhitda tarqaladi",
+        "answer": "Moddada",
+        "options": [
+            "Faqat havoda",
+            "Faqat suvda",
+            "Moddada",
+            "Bo'shliqda"
+        ]
+    },
+    {
+        "question": "Elektr toki nima",
+        "answer": "Zaryadlangan zarrachalar harakati",
+        "options": [
+            "Issiqlik",
+            "Yorug'lik",
+            "Zaryadlangan zarrachalar harakati",
+            "Bosim"
+        ]
+    },
+    {
+        "question": "Elektr toki qaysi asbob bilan o'lchanadi",
+        "answer": "Ampermetr",
+        "options": [
+            "Voltmetr",
+            "Termometr",
+            "Ampermetr",
+            "Barometr"
+        ]
+    },
+    {
+        "question": "Kuchlanish qaysi asbob bilan o'lchanadi",
+        "answer": "Voltmetr",
+        "options": [
+            "Ampermetr",
+            "Termometr",
+            "Voltmetr",
+            "Nyutonometr"
+        ]
+    },
+    {
+        "question": "Magnit nimani tortadi",
+        "answer": "Temirni",
+        "options": [
+            "Yog'ochni",
+            "Plastikni",
+            "Temirni",
+            "Qog'ozni"
+        ]
+    },
+    {
+        "question": "Yerning tortish kuchi nima deb ataladi",
+        "answer": "Gravitatsiya",
+        "options": [
+            "Bosim",
+            "Magnit",
+            "Gravitatsiya",
+            "Energiya"
+        ]
+    },
+    {
+        "question": "Fizika qaysi fan turiga kiradi",
+        "answer": "Tabiiy fan",
+        "options": [
+            "Gumanitar fan",
+            "Tabiiy fan",
+            "San’at",
+            "Til fani"
+        ]
+    },
+    {
+        "question": "Tajriba nima uchun o'tkaziladi",
+        "answer": "Hodisani tekshirish uchun",
+        "options": [
+            "O'yin uchun",
+            "Vaqt o'tkazish uchun",
+            "Hodisani tekshirish uchun",
+            "Yozish uchun"
+        ]
+    },
+    {
+        "question": "Fizik asbob nima",
+        "answer": "O'lchash uchun qurilma",
+        "options": [
+            "O'yinchoq",
+            "O'lchash uchun qurilma",
+            "Rasm",
+            "Kitob"
+        ]
+    }
+]

@@ -1,0 +1,99 @@
+{
+  "source": "ru-grammar-noun-gender-a1",
+  "cover": "covers/ru-grammar-noun-gender-a1.webp",
+  "game_key": "true_false",
+  "title": "Грамматика русского языка: Род существительных — Легко (A1)",
+  "description": "Правильно ли составлено предложение? Род существительных и слова «он, она, оно» на уровне A1 для 1–4 классов.",
+  "language": "ru",
+  "subject_code": "rus_tili",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "prompt": "Это мой папа. Он дома.",
+      "correct": true
+    },
+    {
+      "prompt": "Это моя мама. Он врач.",
+      "correct": false
+    },
+    {
+      "prompt": "Вот окно. Оно большое.",
+      "correct": true
+    },
+    {
+      "prompt": "Это моя книга.",
+      "correct": true
+    },
+    {
+      "prompt": "Это мой сумка.",
+      "correct": false
+    },
+    {
+      "prompt": "Вот новый стол.",
+      "correct": true
+    },
+    {
+      "prompt": "Это моё яблоко.",
+      "correct": true
+    },
+    {
+      "prompt": "Где мой ручка?",
+      "correct": false
+    },
+    {
+      "prompt": "Солнце яркое.",
+      "correct": true
+    },
+    {
+      "prompt": "Кошка маленький.",
+      "correct": false
+    },
+    {
+      "prompt": "Мой брат высокий.",
+      "correct": true
+    },
+    {
+      "prompt": "Это моя письмо.",
+      "correct": false
+    },
+    {
+      "prompt": "Вот красная машина.",
+      "correct": true
+    },
+    {
+      "prompt": "Море синее.",
+      "correct": true
+    },
+    {
+      "prompt": "Это мой дом. Она старая.",
+      "correct": false
+    },
+    {
+      "prompt": "Где моя тетрадь? Она в портфеле.",
+      "correct": true
+    },
+    {
+      "prompt": "Мой словарь новая.",
+      "correct": false
+    },
+    {
+      "prompt": "Это наш школа.",
+      "correct": false
+    },
+    {
+      "prompt": "Вот молоко. Оно холодное.",
+      "correct": true
+    },
+    {
+      "prompt": "Здание большой.",
+      "correct": false
+    }
+  ]
+}

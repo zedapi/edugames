@@ -1,0 +1,372 @@
+<?php
+
+use App\Models\EducationGrade;
+use App\Models\EducationSubject;
+use App\Models\LibraryBook;
+use App\Models\LibraryBookGrade;
+use App\Models\MediaAsset;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    config()->set('edugames.library.enabled', true);
+});
+
+function catalogueBook(array $overrides = [], array $gradeNumbers = []): LibraryBook
+{
+    $owner = User::factory()->create(['email_verified_at' => now()]);
+    $uuid = (string) Str::uuid();
+
+    $asset = MediaAsset::query()->create([
+        'uuid' => $uuid,
+        'user_id' => $owner->getKey(),
+        'disk' => 'cdn',
+        'path' => 'cdn/'.$uuid,
+        'original_name' => 'book.pdf',
+        'mime_type' => 'application/pdf',
+        'size_bytes' => 1024,
+        'kind' => 'library-pdf',
+        'metadata' => ['cdn' => ['uuid' => $uuid, 'status' => 'ready', 'scan_status' => 'clean', 'pages' => 40]],
+    ]);
+
+    $slug = $overrides['active_slug'] ?? 'kitob-'.Str::lower(Str::random(8));
+
+    $book = LibraryBook::query()->create(array_merge([
+        'public_id' => (string) Str::ulid(),
+        'slug' => $slug,
+        'active_slug' => $slug,
+        'book_type' => 'textbook',
+        'access_level' => 'free',
+        'language' => 'uz',
+        'title' => 'Adabiyot',
+        'pdf_media_id' => $asset->getKey(),
+        'pages_count' => 40,
+        'is_active' => true,
+        'created_by_id' => $owner->getKey(),
+    ], $overrides));
+
+    foreach ($gradeNumbers as $number) {
+        $grade = EducationGrade::query()->firstOrCreate(
+            ['number' => $number],
+            ['code' => 'g'.$number, 'name' => $number.'-sinf'],
+        );
+
+        LibraryBookGrade::query()->create([
+            'book_id' => $book->getKey(),
+            'grade_id' => $grade->getKey(),
+            'grade_number' => $number,
+        ]);
+    }
+
+    return $book->fresh();
+}
+
+it('answers 404 for the catalogue while the flag is off', function (): void {
+    config()->set('edugames.library.enabled', false);
+    catalogueBook();
+
+    $this->get('/uz/library')->assertNotFound();
+});
+
+it('lists a published book and hides an unpublished one', function (): void {
+    catalogueBook(['title' => 'Chop etilgan kitob']);
+    catalogueBook(['title' => 'Yashirin kitob', 'is_active' => false]);
+
+    $this->get('/uz/library')
+        ->assertOk()
+        ->assertSee('Chop etilgan kitob')
+        ->assertDontSee('Yashirin kitob');
+});
+
+/**
+ * A book whose asset was force-deleted keeps a null handle; it must not be offered.
+ */
+it('hides a book that lost its file or its page count', function (string $column): void {
+    $book = catalogueBook(['title' => 'Fayli yo\'q kitob']);
+    $book->forceFill([$column => null])->save();
+
+    $this->get('/uz/library')->assertOk()->assertDontSee('Fayli yo\'q kitob');
+})->with(['pdf_media_id', 'pages_count']);
+
+it('defaults the catalogue to the request language and widens it on request', function (): void {
+    catalogueBook(['title' => 'Ozbekcha kitob', 'language' => 'uz']);
+    catalogueBook(['title' => 'Ruscha kitob', 'language' => 'ru']);
+
+    $this->get('/uz/library')->assertOk()->assertSee('Ozbekcha kitob')->assertDontSee('Ruscha kitob');
+    $this->get('/uz/library?lang=ru')->assertOk()->assertSee('Ruscha kitob')->assertDontSee('Ozbekcha kitob');
+    $this->get('/uz/library?lang=all')->assertOk()->assertSee('Ozbekcha kitob')->assertSee('Ruscha kitob');
+});
+
+it('narrows the catalogue by grade, type and title', function (): void {
+    $subject = EducationSubject::query()->firstOrCreate(
+        ['slug' => 'adabiyot'],
+        ['code' => 'adb', 'name' => 'Adabiyot'],
+    );
+
+    catalogueBook(['title' => 'Beshinchi sinf darsligi', 'subject_id' => $subject->getKey()], [5]);
+    catalogueBook(['title' => 'Oltinchi sinf mashqi', 'book_type' => 'workbook'], [6]);
+
+    $this->get('/uz/library?grade=5')->assertOk()->assertSee('Beshinchi sinf darsligi')->assertDontSee('Oltinchi sinf mashqi');
+    $this->get('/uz/library?type=workbook')->assertOk()->assertSee('Oltinchi sinf mashqi')->assertDontSee('Beshinchi sinf darsligi');
+    $this->get('/uz/library?subject=adabiyot')->assertOk()->assertSee('Beshinchi sinf darsligi')->assertDontSee('Oltinchi sinf mashqi');
+    $this->get('/uz/library?q=Beshinchi')->assertOk()->assertSee('Beshinchi sinf darsligi')->assertDontSee('Oltinchi sinf mashqi');
+});
+
+/**
+ * An unknown or out-of-range value is dropped, not error-ed, and never reaches the query.
+ */
+it('drops an unknown filter value instead of failing', function (string $query): void {
+    catalogueBook(['title' => 'Har doim korinadi']);
+
+    $this->get('/uz/library?'.$query)->assertOk()->assertSee('Har doim korinadi');
+})->with([
+    'grade=99',
+    'grade=abc',
+    'type=nonsense',
+    'subject=does-not-exist',
+    'sort=; DROP TABLE library_books',
+    'lang=zz',
+]);
+
+it('escapes wildcards in the search term rather than matching on them', function (): void {
+    catalogueBook(['title' => 'Aniq nom']);
+
+    $this->get('/uz/library?q=%')->assertOk()->assertDontSee('Aniq nom');
+});
+
+/**
+ * Every sort ends on a unique column; without one, pagination duplicates and skips rows.
+ */
+it('paginates without repeating a book across pages', function (): void {
+    config()->set('edugames.library.per_page', 2);
+
+    foreach (range(1, 5) as $index) {
+        catalogueBook(['title' => 'Kitob raqam '.$index, 'views_count' => 7]);
+    }
+
+    $collect = function (string $url): array {
+        $html = $this->get($url)->assertOk()->getContent();
+        preg_match_all('/Kitob raqam (\d+)/', $html, $matches);
+
+        return array_values(array_unique($matches[1]));
+    };
+
+    foreach (['newest', 'popular', 'title'] as $sort) {
+        $first = $collect('/uz/library?sort='.$sort);
+        $second = $collect('/uz/library?sort='.$sort.'&page=2');
+
+        expect($first)->toHaveCount(2)
+            ->and($second)->toHaveCount(2)
+            ->and(array_intersect($first, $second))->toBe([]);
+    }
+});
+
+it('keeps every filter in the paginator links so a result stays linkable', function (): void {
+    config()->set('edugames.library.per_page', 1);
+    catalogueBook(['title' => 'Birinchi'], [5]);
+    catalogueBook(['title' => 'Ikkinchi'], [5]);
+
+    $this->get('/uz/library?grade=5&sort=title&q=i')
+        ->assertOk()
+        ->assertSee('grade=5', false)
+        ->assertSee('sort=title', false);
+});
+
+it('renders the detail page for a published book and 404s an unpublished one', function (): void {
+    $published = catalogueBook(['title' => 'Ochiq kitob', 'active_slug' => 'ochiq-kitob']);
+    $hidden = catalogueBook(['title' => 'Yopiq kitob', 'active_slug' => 'yopiq-kitob', 'is_active' => false]);
+
+    $this->get('/uz/library/'.$published->active_slug)->assertOk()->assertSee('Ochiq kitob');
+    $this->get('/uz/library/'.$hidden->active_slug)->assertNotFound();
+});
+
+/**
+ * The book stays discoverable and indexable; only the bytes are gated.
+ */
+it('shows a paid book with its metadata and a paywall instead of the read action', function (): void {
+    $book = catalogueBook([
+        'title' => 'Pulli kitob',
+        'active_slug' => 'pulli-kitob',
+        'access_level' => 'paid',
+        'description' => 'Kitob haqida qisqacha',
+    ]);
+
+    $this->get('/uz/library/'.$book->active_slug)
+        ->assertOk()
+        ->assertSee('Pulli kitob')
+        ->assertSee('Kitob haqida qisqacha')
+        ->assertSee(__('library.detail.locked'))
+        ->assertDontSee(__('library.card.read'));
+});
+
+it('never renders an unknown page count as zero', function (): void {
+    $book = catalogueBook(['title' => 'Sahifasiz', 'active_slug' => 'sahifasiz']);
+    // Published rows always carry a count, so the view is exercised through the payload.
+    expect(app(App\Services\Library\LibraryCatalogueService::class)->cardPayload($book, 'uz')['pagesCount'])
+        ->toBe(40);
+
+    $book->forceFill(['pages_count' => null])->save();
+
+    expect(app(App\Services\Library\LibraryCatalogueService::class)->cardPayload($book->fresh(), 'uz')['pagesCount'])
+        ->toBeNull();
+});
+
+it('never leaks the operator, the media ids or the provenance columns into a payload', function (): void {
+    $book = catalogueBook([
+        'title' => 'Manbali kitob',
+        'source_url' => 'https://example.test/book.pdf',
+        'rights_note' => 'Internal permission note',
+    ]);
+
+    $payload = app(App\Services\Library\LibraryCatalogueService::class)->cardPayload($book, 'uz');
+
+    expect($payload)->not->toHaveKeys(['source_url', 'rights_note', 'created_by_id', 'pdf_media_id', 'cover_media_id'])
+        ->and(json_encode($payload))->not->toContain('example.test')
+        ->and(json_encode($payload))->not->toContain('Internal permission note');
+});
+
+it('redirects the bare path into the locale prefix', function (): void {
+    $this->get('/library')->assertRedirect();
+});
+
+it('adds the library entry to the content navigation only while the flag is on', function (): void {
+    expect(collect(App\Helpers\MenuHelper::getContentItems())->pluck('icon'))->toContain('library');
+
+    config()->set('edugames.library.enabled', false);
+
+    expect(collect(App\Helpers\MenuHelper::getContentItems())->pluck('icon'))->not->toContain('library');
+});
+
+/**
+ * The escape character has to be declared: MySQL defaults to a backslash and SQLite has
+ * no default at all, so a term holding `%` matched as a wildcard in exactly the place the
+ * behaviour is asserted.
+ */
+it('treats a wildcard in the search term as a literal', function (): void {
+    catalogueBook(['title' => '100% Adabiyot']);
+    catalogueBook(['title' => 'Zoologiya']);
+
+    $service = app(App\Services\Library\LibraryCatalogueService::class);
+
+    $exact = $service->query(['language' => 'uz', 'grade' => null, 'subject' => null,
+        'type' => null, 'q' => '100%', 'sort' => 'newest'])->get();
+
+    $wildcardOnly = $service->query(['language' => 'uz', 'grade' => null, 'subject' => null,
+        'type' => null, 'q' => '%', 'sort' => 'newest'])->get();
+
+    expect($exact)->toHaveCount(1)
+        ->and($exact->first()->title)->toBe('100% Adabiyot')
+        // A bare `%` is a literal here, and no title starts with one.
+        ->and($wildcardOnly)->toHaveCount(0);
+});
+
+/**
+ * Covers upload CDN-private, so `variants` and `preview_url` are null for every book and
+ * the field every other module reads produced no `og:image` at all — a `summary_large_image`
+ * card with no image on every share. A minted URL is not the fix either: a preview crawler
+ * fetches this long after the mint has expired.
+ */
+function catalogueCover(LibraryBook $book): MediaAsset
+{
+    $uuid = (string) Str::uuid();
+
+    $cover = MediaAsset::query()->create([
+        'uuid' => $uuid,
+        'user_id' => $book->created_by_id,
+        'disk' => 'cdn',
+        'path' => 'cdn/'.$uuid,
+        'original_name' => 'cover.webp',
+        'mime_type' => 'image/webp',
+        'size_bytes' => 2048,
+        'kind' => 'library-cover',
+        'metadata' => ['cdn' => [
+            'uuid' => $uuid,
+            'status' => 'ready',
+            'scan_status' => 'clean',
+            'visibility' => 'private',
+            'preview_url' => null,
+            'variants' => null,
+        ]],
+    ]);
+
+    $book->forceFill(['cover_media_id' => $cover->getKey()])->save();
+
+    return $cover;
+}
+
+it('gives a book page a share image at a stable same-origin address', function (): void {
+    $book = catalogueBook();
+    $cover = catalogueCover($book);
+
+    $response = $this->get('/uz/library/'.$book->active_slug)->assertOk();
+
+    $expected = e(url('/uz/images/'.$cover->uuid));
+
+    $response->assertSee('<meta property="og:image" content="'.$expected.'">', false)
+        ->assertSee('<meta name="twitter:image" content="'.$expected.'">', false)
+        ->assertDontSee('cdn.edugames.uz/s/', false);
+});
+
+it('resolves that address to the cover and follows the book out of publication', function (): void {
+    config()->set('edugames.media.cdn.enabled', true);
+    config()->set('edugames.media.cdn.internal_url', 'https://cdn.edugames.uz');
+    config()->set('edugames.media.cdn.base_url', 'https://cdn.edugames.uz');
+    config()->set('edugames.media.cdn.api_prefix', '/api/v1');
+    config()->set('edugames.media.cdn.hmac_secret', 'test-secret');
+    config()->set('edugames.media.cdn.ca_bundle', null);
+
+    $book = catalogueBook();
+    $cover = catalogueCover($book);
+
+    Illuminate\Support\Facades\Http::fake([
+        'https://cdn.edugames.uz/api/v1/media/*/signed-url' => Illuminate\Support\Facades\Http::response([
+            'data' => ['url' => 'https://cdn.edugames.uz/s/'.$cover->uuid.'?exp='.(time() + 500).'&sig=abc&c=300'],
+        ]),
+    ]);
+
+    $redirect = (string) $this->get('/uz/images/'.$cover->uuid)
+        ->assertRedirect()
+        ->headers->get('Location');
+
+    expect($redirect)->toStartWith('https://cdn.edugames.uz/s/'.$cover->uuid);
+
+    $book->forceFill(['is_active' => false])->save();
+
+    $this->get('/uz/images/'.$cover->uuid)->assertNotFound();
+});
+
+it('withholds the cover address entirely while the library flag is off', function (): void {
+    $book = catalogueBook();
+    $cover = catalogueCover($book);
+
+    config()->set('edugames.library.enabled', false);
+
+    $this->get('/uz/images/'.$cover->uuid)->assertNotFound();
+});
+
+it('tells a visitor the catalogue is unstocked rather than blaming the filters', function (): void {
+    $body = $this->get('/uz/library')
+        ->assertOk()
+        ->assertSee(__('library.empty.catalogue_title', [], 'uz'))
+        ->assertDontSee(__('library.empty.title', [], 'uz'))
+        ->getContent();
+
+    // The filter bar carries its own reset control, so the count is what separates
+    // "no CTA in the empty state" from "no reset anywhere on the page".
+    expect(substr_count((string) $body, __('library.filters.reset', [], 'uz')))->toBe(1);
+});
+
+it('keeps the filter wording when a book exists but the language filter hides it', function (): void {
+    catalogueBook(['language' => 'ru', 'title' => 'Ruscha kitob']);
+
+    $body = $this->get('/uz/library')
+        ->assertOk()
+        ->assertSee(__('library.empty.title', [], 'uz'))
+        ->assertDontSee(__('library.empty.catalogue_title', [], 'uz'))
+        ->getContent();
+
+    expect(substr_count((string) $body, __('library.filters.reset', [], 'uz')))->toBe(2);
+});

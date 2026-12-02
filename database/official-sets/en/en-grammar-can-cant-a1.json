@@ -1,0 +1,99 @@
+{
+  "source": "en-grammar-can-cant-a1",
+  "cover": "covers/en-grammar-can-cant-a1.webp",
+  "game_key": "true_false",
+  "title": "English Grammar: Can / Can't — Easy (A1)",
+  "description": "Is the sentence grammatically correct? Practice can and can't at A1 level for grades 1–4.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "prompt": "She can swim.",
+      "correct": true
+    },
+    {
+      "prompt": "He cans run fast.",
+      "correct": false
+    },
+    {
+      "prompt": "I can't speak French.",
+      "correct": true
+    },
+    {
+      "prompt": "They can to dance.",
+      "correct": false
+    },
+    {
+      "prompt": "Can you help me?",
+      "correct": true
+    },
+    {
+      "prompt": "Birds can fly.",
+      "correct": true
+    },
+    {
+      "prompt": "We can playing football.",
+      "correct": false
+    },
+    {
+      "prompt": "Can she sings?",
+      "correct": false
+    },
+    {
+      "prompt": "Fish can't walk.",
+      "correct": true
+    },
+    {
+      "prompt": "He can rides a bike.",
+      "correct": false
+    },
+    {
+      "prompt": "Can I open the window?",
+      "correct": true
+    },
+    {
+      "prompt": "You can't use your phone in class.",
+      "correct": true
+    },
+    {
+      "prompt": "She cant swim.",
+      "correct": false
+    },
+    {
+      "prompt": "They can sing very well.",
+      "correct": true
+    },
+    {
+      "prompt": "Do you can cook?",
+      "correct": false
+    },
+    {
+      "prompt": "My brother can drive a car.",
+      "correct": true
+    },
+    {
+      "prompt": "I can to play the piano.",
+      "correct": false
+    },
+    {
+      "prompt": "Can they come tomorrow?",
+      "correct": true
+    },
+    {
+      "prompt": "He can't to wait.",
+      "correct": false
+    },
+    {
+      "prompt": "We can see the mountains from here.",
+      "correct": true
+    }
+  ]
+}

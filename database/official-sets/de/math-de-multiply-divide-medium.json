@@ -1,0 +1,217 @@
+{
+  "source": "math-de-multiply-divide-medium",
+  "cover": "covers/math-en-multiply-divide-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Mathe: Multiplikation und Division — Mittel",
+  "description": "Aufgaben mittlerer Schwierigkeit zur Multiplikation und Division mit kurzen Sachaufgaben für die Klassen 5–7.",
+  "language": "de",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Wie viel ist 7 · 8?",
+      "options": [
+        "48",
+        "54",
+        "56",
+        "63"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie viel ist 9 · 6?",
+      "options": [
+        "56",
+        "63",
+        "54",
+        "45"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie viel ist 12 · 12?",
+      "options": [
+        "156",
+        "132",
+        "124",
+        "144"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie viel ist 81 : 9?",
+      "options": [
+        "8",
+        "9",
+        "7",
+        "11"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie viel ist 72 : 8?",
+      "options": [
+        "8",
+        "6",
+        "9",
+        "7"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie viel ist 25 · 4?",
+      "options": [
+        "100",
+        "75",
+        "90",
+        "125"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie viel ist 144 : 12?",
+      "options": [
+        "12",
+        "14",
+        "11",
+        "10"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie viel ist 15 · 3?",
+      "options": [
+        "35",
+        "53",
+        "48",
+        "45"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie viel ist 100 : 4?",
+      "options": [
+        "25",
+        "20",
+        "40",
+        "24"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie viel ist 6 · 7?",
+      "options": [
+        "36",
+        "49",
+        "42",
+        "48"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie viel ist 8 · 9?",
+      "options": [
+        "72",
+        "81",
+        "63",
+        "64"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie viel ist 56 : 7?",
+      "options": [
+        "9",
+        "8",
+        "6",
+        "7"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie viel ist 11 · 11?",
+      "options": [
+        "121",
+        "131",
+        "112",
+        "111"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie viel ist 90 : 6?",
+      "options": [
+        "12",
+        "15",
+        "16",
+        "14"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie viel ist 125 : 5?",
+      "options": [
+        "20",
+        "15",
+        "30",
+        "25"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie viel ist 13 · 4?",
+      "options": [
+        "54",
+        "48",
+        "42",
+        "52"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie viel ist 0 · 99?",
+      "options": [
+        "990",
+        "0",
+        "1",
+        "99"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "28 Kinder bilden Gruppen mit je 4 Kindern. Wie viele Gruppen gibt es?",
+      "options": [
+        "8",
+        "7",
+        "6",
+        "24"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie viel ist 20 · 30?",
+      "options": [
+        "6000",
+        "500",
+        "600",
+        "60"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ein Kino hat 15 Reihen mit je 12 Sitzen. Wie viele Sitze sind das?",
+      "options": [
+        "150",
+        "170",
+        "27",
+        "180"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

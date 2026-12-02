@@ -1,0 +1,98 @@
+{
+  "source": "science-de-plants-animals-easy",
+  "cover": "covers/science-en-plants-animals-easy.webp",
+  "game_key": "true_false",
+  "title": "Naturwissenschaften: Pflanzen und Tiere — Leicht",
+  "description": "Richtig oder falsch? Leichte Aussagen über Pflanzen und Tiere für die Klassen 1–4.",
+  "language": "de",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Pflanzen brauchen Licht zum Wachsen.",
+      "correct": true
+    },
+    {
+      "prompt": "Ein Igel hat Federn.",
+      "correct": false
+    },
+    {
+      "prompt": "Aus einer Kaulquappe wird ein Frosch.",
+      "correct": true
+    },
+    {
+      "prompt": "Spinnen sind Insekten.",
+      "correct": false
+    },
+    {
+      "prompt": "Vögel legen Eier.",
+      "correct": true
+    },
+    {
+      "prompt": "Die meisten Fische atmen mit Kiemen.",
+      "correct": true
+    },
+    {
+      "prompt": "Ein Wal ist ein Fisch.",
+      "correct": false
+    },
+    {
+      "prompt": "Bienen machen Honig.",
+      "correct": true
+    },
+    {
+      "prompt": "Alle Tiere fressen nur Pflanzen.",
+      "correct": false
+    },
+    {
+      "prompt": "Die Wurzeln nehmen Wasser aus dem Boden auf.",
+      "correct": true
+    },
+    {
+      "prompt": "Aus einer Raupe kann ein Schmetterling werden.",
+      "correct": true
+    },
+    {
+      "prompt": "Schlangen haben vier Beine.",
+      "correct": false
+    },
+    {
+      "prompt": "Aus einem Samen kann eine neue Pflanze wachsen.",
+      "correct": true
+    },
+    {
+      "prompt": "Pinguine können fliegen.",
+      "correct": false
+    },
+    {
+      "prompt": "Im Herbst verlieren viele Laubbäume ihre Blätter.",
+      "correct": true
+    },
+    {
+      "prompt": "Eine Fledermaus ist ein Vogel.",
+      "correct": false
+    },
+    {
+      "prompt": "Insekten haben sechs Beine.",
+      "correct": true
+    },
+    {
+      "prompt": "Die meisten Eulen sind nachts unterwegs.",
+      "correct": true
+    },
+    {
+      "prompt": "Pflanzen können laufen, um Wasser zu suchen.",
+      "correct": false
+    },
+    {
+      "prompt": "Ein Hund ist ein Reptil.",
+      "correct": false
+    }
+  ]
+}

@@ -1,0 +1,217 @@
+{
+  "source": "it-de-computer-basics-medium",
+  "cover": "covers/it-en-computer-basics-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Informatik: Hardware und Internet-Grundlagen — Mittel",
+  "description": "Fragen auf mittlerem Niveau zu Computerteilen, Dateien, Tastenkombinationen und dem Internet für die Klassen 5–7.",
+  "language": "de",
+  "subject_code": "informatika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Mit welchem Gerät tippst du Buchstaben ein?",
+      "options": [
+        "Mit dem Monitor",
+        "Mit dem Lautsprecher",
+        "Mit dem Drucker",
+        "Mit der Tastatur"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welches Bauteil nennt man oft das „Gehirn“ des Computers?",
+      "options": [
+        "Die Festplatte",
+        "Das Netzteil",
+        "Den Prozessor (CPU)",
+        "Das Gehäuse"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welches Gerät zeigt Bilder und Texte an?",
+      "options": [
+        "Der Monitor",
+        "Die Maus",
+        "Die Tastatur",
+        "Das Mikrofon"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wofür steht „www“ in Internetadressen?",
+      "options": [
+        "World Wide Window",
+        "Web World Wide",
+        "Wide World Web",
+        "World Wide Web"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welches dieser Geräte ist ein Eingabegerät?",
+      "options": [
+        "Die Maus",
+        "Der Drucker",
+        "Der Lautsprecher",
+        "Der Beamer"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welches dieser Geräte ist ein Ausgabegerät?",
+      "options": [
+        "Die Tastatur",
+        "Der Drucker",
+        "Das Mikrofon",
+        "Der Scanner"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welche Einheit ist am größten?",
+      "options": [
+        "Gigabyte",
+        "Megabyte",
+        "Kilobyte",
+        "Byte"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie heißt ein Programm, mit dem man Webseiten öffnet?",
+      "options": [
+        "Ein Textverarbeitungsprogramm",
+        "Ein Virenscanner",
+        "Ein Webbrowser",
+        "Ein Taschenrechner"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welcher Speicher verliert seine Daten, wenn der Computer ausgeschaltet wird?",
+      "options": [
+        "Die Festplatte",
+        "Der Arbeitsspeicher (RAM)",
+        "Der USB-Stick",
+        "Die SSD"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Was ermöglicht WLAN?",
+      "options": [
+        "Drucken ohne Papier",
+        "Strom ohne Steckdose",
+        "Eine Netzwerkverbindung ohne Kabel",
+        "Fotos ohne Kamera"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welche Taste löscht das Zeichen links vom Cursor?",
+      "options": [
+        "Die Leertaste",
+        "Die Rücktaste (Backspace)",
+        "Die Eingabetaste",
+        "Die Umschalttaste"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Was ist ein E-Mail-Anhang?",
+      "options": [
+        "Eine Datei, die mit der E-Mail mitgeschickt wird",
+        "Die Betreffzeile",
+        "Die Adresse des Empfängers",
+        "Ein Spamfilter"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Mit welcher Tastenkombination kopierst du markierten Text meistens?",
+      "options": [
+        "Strg + V",
+        "Strg + Z",
+        "Strg + C",
+        "Strg + P"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie viele Bit hat ein Byte?",
+      "options": [
+        "2",
+        "10",
+        "16",
+        "8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Dateiendung hat meistens ein Foto?",
+      "options": [
+        ".mp3",
+        ".docx",
+        ".exe",
+        ".jpg"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Was meint man in der Informatik mit „der Cloud“?",
+      "options": [
+        "Ein Wetterprogramm",
+        "Speicher und Dienste im Internet",
+        "Einen Teil des Prozessors",
+        "Einen Bildschirmschoner"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wozu dient eine Suchmaschine?",
+      "options": [
+        "Viren vom Computer entfernen",
+        "Texte ausdrucken",
+        "Webseiten zu einem Suchbegriff finden",
+        "Den Computer starten"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Was ist ein Betriebssystem?",
+      "options": [
+        "Ein Computerspiel",
+        "Ein Kabel zum Monitor",
+        "Ein Drucker",
+        "Software, die den ganzen Computer steuert"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wozu dient ein USB-Anschluss?",
+      "options": [
+        "Zum Kühlen des Prozessors",
+        "Zum Anschließen von Geräten wie Maus oder Stick",
+        "Zum Anzeigen von Bildern",
+        "Zum Speichern von Passwörtern"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Was ist eine Datei?",
+      "options": [
+        "Gespeicherte Daten mit einem Namen",
+        "Ein Teil der Tastatur",
+        "Ein Kabel für den Strom",
+        "Ein Internetanschluss"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

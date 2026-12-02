@@ -1,0 +1,15 @@
+# Every minute: a code is valid for 15 minutes, so the sweep's own period is the
+# largest part of the bound (TTL + one minute + at most one in-flight delivery
+# attempt, QSHAPE_README).
+
+[Unit]
+Description=EduGames expired auth-code queue sweep (every minute)
+
+[Timer]
+OnCalendar=*:*:00
+AccuracySec=15s
+Persistent=false
+Unit=edugames-expire-auth-codes.service
+
+[Install]
+WantedBy=timers.target

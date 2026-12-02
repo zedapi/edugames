@@ -1,0 +1,218 @@
+{
+  "source": "math-de-word-problems-hard",
+  "cover": "covers/math-en-word-problems-hard.webp",
+  "game_key": "tug_of_war",
+  "title": "Mathe: Textaufgaben — Schwer",
+  "description": "Schwere Textaufgaben zu Geschwindigkeit, Verhältnissen, Prozenten, Gleichungen und Mittelwert für die Klassen 8–11.",
+  "language": "de",
+  "subject_code": "algebra",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Ein Zug fährt in 3 Stunden 270 km. Wie hoch ist seine Durchschnittsgeschwindigkeit?",
+      "options": [
+        "90 km/h",
+        "80 km/h",
+        "810 km/h",
+        "75 km/h"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "5 Hefte kosten 12 €. Wie viel kosten 8 Hefte?",
+      "options": [
+        "96 €",
+        "19 €",
+        "20 €",
+        "19,20 €"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Eine Zahl plus 18 ergibt 45. Wie heißt die Zahl?",
+      "options": [
+        "27",
+        "25",
+        "37",
+        "63"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Das Doppelte einer Zahl minus 6 ergibt 20. Wie heißt die Zahl?",
+      "options": [
+        "10",
+        "13",
+        "14",
+        "7"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Ein Rechteck hat einen Umfang von 36 cm und ist 6 cm breit. Wie lang ist es?",
+      "options": [
+        "6 cm",
+        "24 cm",
+        "12 cm",
+        "30 cm"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Eine Jacke kostet 80 €. Es gibt 25 % Rabatt. Wie viel kostet sie jetzt?",
+      "options": [
+        "55 €",
+        "20 €",
+        "60 €",
+        "65 €"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ein Auto verbraucht 6 Liter auf 100 km. Wie viel verbraucht es auf 350 km?",
+      "options": [
+        "21 Liter",
+        "18 Liter",
+        "35 Liter",
+        "24 Liter"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Lukas ist doppelt so alt wie Emma. Zusammen sind sie 36 Jahre alt. Wie alt ist Lukas?",
+      "options": [
+        "12",
+        "24",
+        "30",
+        "18"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "3 Maler streichen eine Wand in 6 Stunden. Wie lange brauchen 6 Maler bei gleichem Tempo?",
+      "options": [
+        "12 Stunden",
+        "3 Stunden",
+        "6 Stunden",
+        "2 Stunden"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Die Summe von drei aufeinanderfolgenden Zahlen ist 51. Wie heißt die größte?",
+      "options": [
+        "17",
+        "19",
+        "18",
+        "16"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ein 500-Liter-Tank ist zu 40 % gefüllt. Wie viele Liter sind darin?",
+      "options": [
+        "250",
+        "200",
+        "40",
+        "300"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Eintritt: Erwachsene 9 €, Kinder 5 €. Wie viel zahlen 2 Erwachsene und 3 Kinder?",
+      "options": [
+        "42 €",
+        "37 €",
+        "28 €",
+        "33 €"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Ein Handy kostet 200 € plus 19 % Mehrwertsteuer. Wie hoch ist der Endpreis?",
+      "options": [
+        "219 €",
+        "162 €",
+        "238 €",
+        "190 €"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wenn 4x = 52 ist, wie groß ist x?",
+      "options": [
+        "12",
+        "48",
+        "14",
+        "13"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Auf einer Karte im Maßstab 1 : 100 000 liegen zwei Orte 7 cm auseinander. Wie weit ist das in Wirklichkeit?",
+      "options": [
+        "700 m",
+        "7000 km",
+        "70 km",
+        "7 km"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Ein 18 m langes Seil wird im Verhältnis 1 : 2 geteilt. Wie lang ist das längere Stück?",
+      "options": [
+        "12 m",
+        "16 m",
+        "9 m",
+        "6 m"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie lange braucht man bei 60 km/h für 150 km?",
+      "options": [
+        "2 Stunden",
+        "3 Stunden",
+        "90 Minuten",
+        "2,5 Stunden"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Mia spart jede Woche 15 €. Wie viele Wochen braucht sie für 240 €?",
+      "options": [
+        "15",
+        "18",
+        "16",
+        "20"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie groß ist der Mittelwert von 6, 9 und 15?",
+      "options": [
+        "10",
+        "30",
+        "12",
+        "9"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Ein Quadrat hat einen Flächeninhalt von 64 cm². Wie groß ist sein Umfang?",
+      "options": [
+        "24 cm",
+        "32 cm",
+        "64 cm",
+        "16 cm"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

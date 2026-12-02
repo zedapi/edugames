@@ -1,0 +1,99 @@
+{
+  "source": "de-grammar-koennen-a1",
+  "cover": "covers/en-grammar-can-cant-a1.webp",
+  "game_key": "true_false",
+  "title": "Deutsche Grammatik: Modalverb „können“ — Leicht (A1)",
+  "description": "Ist der Satz grammatisch richtig? Übe das Modalverb „können“ auf dem leichten Niveau A1 für die Klassen 1–4.",
+  "language": "de",
+  "subject_code": "DE_LANG",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "prompt": "Ich kann schwimmen.",
+      "correct": true
+    },
+    {
+      "prompt": "Er kannst schnell laufen.",
+      "correct": false
+    },
+    {
+      "prompt": "Wir können Deutsch sprechen.",
+      "correct": true
+    },
+    {
+      "prompt": "Sie kann tanzt.",
+      "correct": false
+    },
+    {
+      "prompt": "Kannst du mir helfen?",
+      "correct": true
+    },
+    {
+      "prompt": "Vögel können fliegen.",
+      "correct": true
+    },
+    {
+      "prompt": "Du kann gut singen.",
+      "correct": false
+    },
+    {
+      "prompt": "Ich kann spiele Fußball.",
+      "correct": false
+    },
+    {
+      "prompt": "Fische können nicht laufen.",
+      "correct": true
+    },
+    {
+      "prompt": "Kann ich das Fenster öffnen?",
+      "correct": true
+    },
+    {
+      "prompt": "Wir kann schon lesen.",
+      "correct": false
+    },
+    {
+      "prompt": "Ihr könnt heute draußen spielen.",
+      "correct": true
+    },
+    {
+      "prompt": "Kannst du schwimmst?",
+      "correct": false
+    },
+    {
+      "prompt": "Er kann Fahrrad fahren.",
+      "correct": true
+    },
+    {
+      "prompt": "Ich kannen Klavier spielen.",
+      "correct": false
+    },
+    {
+      "prompt": "Mein Bruder kann sehr gut malen.",
+      "correct": true
+    },
+    {
+      "prompt": "Lena kann zu schwimmen.",
+      "correct": false
+    },
+    {
+      "prompt": "Sie können morgen kommen.",
+      "correct": true
+    },
+    {
+      "prompt": "Kann er heute kommt?",
+      "correct": false
+    },
+    {
+      "prompt": "Von hier kannst du die Berge sehen.",
+      "correct": true
+    }
+  ]
+}

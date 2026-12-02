@@ -1,0 +1,13 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - phpstan-strict-baseline.neon
+
+parameters:
+    level: 8
+    paths:
+        - app/Enums
+        - app/Policies
+        - app/Services/Billing
+        - app/Services/Organizations
+    tmpDir: .phpstan-tmp-strict
+    reportUnmatchedIgnoredErrors: true

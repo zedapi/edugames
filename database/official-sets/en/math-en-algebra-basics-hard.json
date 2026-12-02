@@ -1,0 +1,147 @@
+{
+  "source": "math-en-algebra-basics-hard",
+  "cover": "covers/math-en-algebra-basics-hard.webp",
+  "game_key": "jeopardy",
+  "title": "Math in English: Algebra Basics — Hard",
+  "description": "A Jeopardy board in English: equations, exponents, percent, geometry and word problems for grades 8–11.",
+  "language": "en",
+  "subject_code": "algebra",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Equations",
+    "Exponents",
+    "Percent",
+    "Geometry",
+    "Word Problems"
+  ],
+  "questions": [
+    {
+      "category": "Equations",
+      "points": 100,
+      "prompt": "Solve: x + 7 = 15",
+      "answer": "x = 8"
+    },
+    {
+      "category": "Equations",
+      "points": 200,
+      "prompt": "Solve: 3x = 27",
+      "answer": "x = 9"
+    },
+    {
+      "category": "Equations",
+      "points": 300,
+      "prompt": "Solve: 4x + 3 = 23",
+      "answer": "x = 5"
+    },
+    {
+      "category": "Equations",
+      "points": 400,
+      "prompt": "Solve: 5(x − 2) = 3x + 4",
+      "answer": "x = 7"
+    },
+    {
+      "category": "Exponents",
+      "points": 100,
+      "prompt": "What is 2⁵?",
+      "answer": "32"
+    },
+    {
+      "category": "Exponents",
+      "points": 200,
+      "prompt": "Simplify: x³ · x⁴",
+      "answer": "x⁷"
+    },
+    {
+      "category": "Exponents",
+      "points": 300,
+      "prompt": "What is 10⁰?",
+      "answer": "1"
+    },
+    {
+      "category": "Exponents",
+      "points": 400,
+      "prompt": "What is (3²)³?",
+      "answer": "729 (3⁶)"
+    },
+    {
+      "category": "Percent",
+      "points": 100,
+      "prompt": "What is 10% of 250?",
+      "answer": "25"
+    },
+    {
+      "category": "Percent",
+      "points": 200,
+      "prompt": "What is 25% of 80?",
+      "answer": "20"
+    },
+    {
+      "category": "Percent",
+      "points": 300,
+      "prompt": "A $40 shirt is 15% off. What is the sale price?",
+      "answer": "$34"
+    },
+    {
+      "category": "Percent",
+      "points": 400,
+      "prompt": "A price rises from 50 to 60. What is the percent increase?",
+      "answer": "20%"
+    },
+    {
+      "category": "Geometry",
+      "points": 100,
+      "prompt": "How many degrees are in a right angle?",
+      "answer": "90°"
+    },
+    {
+      "category": "Geometry",
+      "points": 200,
+      "prompt": "What is the sum of the angles in a triangle?",
+      "answer": "180°"
+    },
+    {
+      "category": "Geometry",
+      "points": 300,
+      "prompt": "What is the area of a rectangle 8 cm long and 5 cm wide?",
+      "answer": "40 cm²"
+    },
+    {
+      "category": "Geometry",
+      "points": 400,
+      "prompt": "A right triangle has legs 6 and 8. How long is the hypotenuse?",
+      "answer": "10"
+    },
+    {
+      "category": "Word Problems",
+      "points": 100,
+      "prompt": "Ali is 3 years older than Bek. Bek is 12. How old is Ali?",
+      "answer": "15"
+    },
+    {
+      "category": "Word Problems",
+      "points": 200,
+      "prompt": "A car travels 60 km per hour. How far does it go in 3 hours?",
+      "answer": "180 km"
+    },
+    {
+      "category": "Word Problems",
+      "points": 300,
+      "prompt": "Three notebooks cost $12. How much do five notebooks cost?",
+      "answer": "$20"
+    },
+    {
+      "category": "Word Problems",
+      "points": 400,
+      "prompt": "The sum of two consecutive numbers is 41. What are they?",
+      "answer": "20 and 21"
+    }
+  ]
+}

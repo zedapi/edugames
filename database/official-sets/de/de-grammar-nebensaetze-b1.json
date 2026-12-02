@@ -1,0 +1,219 @@
+{
+  "source": "de-grammar-nebensaetze-b1",
+  "cover": "covers/de-grammar-nebensaetze-b1.webp",
+  "game_key": "tug_of_war",
+  "title": "Deutsche Grammatik: Nebensätze — Schwer (B1)",
+  "description": "Wähle die passende Konjunktion und die richtige Wortstellung in Nebensätzen mit weil, dass, wenn, ob und als. Schweres Niveau B1 für die Klassen 8–11.",
+  "language": "de",
+  "subject_code": "DE_LANG",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B1",
+  "questions": [
+    {
+      "prompt": "Ich bleibe heute zu Hause, ___ ich krank bin.",
+      "options": [
+        "deshalb",
+        "weil",
+        "ob",
+        "dass"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Ich weiß, ___ du heute Geburtstag hast.",
+      "options": [
+        "denn",
+        "obwohl",
+        "weil",
+        "dass"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "___ es morgen regnet, gehen wir ins Museum.",
+      "options": [
+        "Wenn",
+        "Ob",
+        "Denn",
+        "Dass"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Er bleibt heute zu Hause, weil ___.",
+      "options": [
+        "er krank sein",
+        "er krank ist",
+        "ist er krank",
+        "krank er ist"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Ich hoffe, dass du bald wieder gesund ___.",
+      "options": [
+        "wird",
+        "werden",
+        "werdet",
+        "wirst"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Weißt du, ___ der Zug pünktlich kommt?",
+      "options": [
+        "obwohl",
+        "ob",
+        "weil",
+        "denn"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "___ ich klein war, habe ich in München gewohnt.",
+      "options": [
+        "Dass",
+        "Wenn",
+        "Als",
+        "Ob"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ich lerne viel, ___ ich die Prüfung bestehen will.",
+      "options": [
+        "ob",
+        "dass",
+        "obwohl",
+        "weil"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Sie geht spazieren, ___ es regnet.",
+      "options": [
+        "obwohl",
+        "trotzdem",
+        "dass",
+        "ob"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welcher Satz mit „dass“ ist richtig?",
+      "options": [
+        "Ich glaube, dass er morgen kommt.",
+        "Ich glaube, dass er kommt morgen.",
+        "Ich glaube, er dass morgen kommt.",
+        "Ich glaube, dass kommt er morgen."
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wenn du Hilfe brauchst, ___ mich an!",
+      "options": [
+        "gerufen",
+        "rufst",
+        "rufen",
+        "ruf"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wenn ich Zeit habe, ___ ich dir.",
+      "options": [
+        "hilfst",
+        "helfen",
+        "helfe",
+        "geholfen"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Es ist wichtig, dass wir pünktlich ___.",
+      "options": [
+        "ist",
+        "sein",
+        "sind",
+        "seid"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ich frage mich, ___ sie heute Zeit hat.",
+      "options": [
+        "weil",
+        "ob",
+        "dass",
+        "wenn"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Er sagt, dass er keinen Hunger ___.",
+      "options": [
+        "hat",
+        "hast",
+        "haben",
+        "habt"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Weil der Bus Verspätung hatte, ___ zu spät.",
+      "options": [
+        "ich kommen",
+        "kam",
+        "kam ich",
+        "ich kam"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ich freue mich, ___ du mich besuchst.",
+      "options": [
+        "denn",
+        "dass",
+        "obwohl",
+        "ob"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welcher Satz mit „wenn“ ist richtig?",
+      "options": [
+        "Wenn es ist kalt, trage ich eine Mütze.",
+        "Wenn es kalt ist, ich trage eine Mütze.",
+        "Wenn kalt es ist, trage ich eine Mütze.",
+        "Wenn es kalt ist, trage ich eine Mütze."
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Ich komme nicht mit, ___ ich noch lernen muss.",
+      "options": [
+        "weil",
+        "dass",
+        "als",
+        "ob"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Mein Vater sagt, ___ wir am Wochenende ans Meer fahren.",
+      "options": [
+        "ob",
+        "weil",
+        "dass",
+        "obwohl"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+name: Security audit
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, sqlite3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install Composer dependencies
+        uses: ramsey/composer-install@v3
+        # package:discover boots the app and this job never writes a .env, so without
+        # these the APP_ENV fallback is "production" and the guard rejects the unset
+        # APP_URL, and the default "reverb" broadcaster is built with a null key.
+        env:
+          APP_ENV: local
+          BROADCAST_CONNECTION: 'null'
+        with:
+          dependency-versions: locked
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Audit PHP dependencies
+        run: composer audit --locked --no-interaction
+
+      - name: Audit JavaScript dependencies
+        run: npm audit --audit-level=high

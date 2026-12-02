@@ -1,0 +1,98 @@
+{
+  "source": "science-en-plants-animals-easy",
+  "cover": "covers/science-en-plants-animals-easy.webp",
+  "game_key": "true_false",
+  "title": "Science: Plants & Animals — Easy",
+  "description": "True or false? Easy facts in English about plants and animals for grades 1–4.",
+  "language": "en",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Plants need sunlight to grow.",
+      "correct": true
+    },
+    {
+      "prompt": "Fish breathe with lungs.",
+      "correct": false
+    },
+    {
+      "prompt": "A frog starts life as a tadpole.",
+      "correct": true
+    },
+    {
+      "prompt": "Spiders are insects.",
+      "correct": false
+    },
+    {
+      "prompt": "Birds lay eggs.",
+      "correct": true
+    },
+    {
+      "prompt": "Plants make food in their leaves.",
+      "correct": true
+    },
+    {
+      "prompt": "A whale is a fish.",
+      "correct": false
+    },
+    {
+      "prompt": "Bees make honey.",
+      "correct": true
+    },
+    {
+      "prompt": "All animals eat only plants.",
+      "correct": false
+    },
+    {
+      "prompt": "Roots take in water from the soil.",
+      "correct": true
+    },
+    {
+      "prompt": "A caterpillar can turn into a butterfly.",
+      "correct": true
+    },
+    {
+      "prompt": "Snakes have legs.",
+      "correct": false
+    },
+    {
+      "prompt": "Cows give us milk.",
+      "correct": true
+    },
+    {
+      "prompt": "Penguins can fly.",
+      "correct": false
+    },
+    {
+      "prompt": "Trees grow from seeds.",
+      "correct": true
+    },
+    {
+      "prompt": "A bat is a bird.",
+      "correct": false
+    },
+    {
+      "prompt": "Flowers help plants make seeds.",
+      "correct": true
+    },
+    {
+      "prompt": "Insects have six legs.",
+      "correct": true
+    },
+    {
+      "prompt": "Owls are mostly awake at night.",
+      "correct": true
+    },
+    {
+      "prompt": "Plants can walk to find water.",
+      "correct": false
+    }
+  ]
+}

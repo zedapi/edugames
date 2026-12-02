@@ -1,0 +1,150 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  # A dispatch builds the ref it was started on: the reusable CI gate runs on `github.ref`
+  # and cannot take a different one, so a separate `ref` input would package a commit the
+  # gate never saw. Pick the branch or tag in the dispatch dialog instead.
+  workflow_dispatch:
+
+jobs:
+  gate:
+    uses: ./.github/workflows/ci.yml
+
+  artifact:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, sqlite3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      # `post-autoload-dump` boots the app (package:discover, filament:upgrade) with no .env
+      # present: without these the APP_ENV fallback is "production" and the boot guard
+      # refuses the unset APP_URL. Same trap and same cure as ci.yml's install step.
+      - name: Install production Composer dependencies
+        env:
+          APP_ENV: local
+          BROADCAST_CONNECTION: 'null'
+        run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+
+      - name: Build frontend assets
+        run: |
+          npm ci
+          npm run build
+
+      # The two Socket.IO servers run from the release directory as Node processes, so the
+      # artifact carries their runtime dependencies the way it carries `vendor/`. Reinstalling
+      # without the dev tree after the build leaves `public/build` in place and drops vite,
+      # Playwright and the test runners from what ships.
+      - name: Prune to production Node dependencies
+        run: npm ci --omit=dev
+
+      - name: Package release
+        run: |
+          # `./storage` ships as the empty directory skeleton Laravel needs to boot and
+          # nothing else. The exclude for `app` is the whole subtree rather than `public`
+          # alone: `private`, `tmp`, `backups` and `geoip` live beside it, and a build step
+          # that writes into any of them would otherwise put application data in the artifact.
+          #
+          # `./realtime`, `./node_modules` and the two package files are what
+          # `edugames-game-online.service` and `edugames-online-quiz.service` execute
+          # (`/usr/bin/node realtime/online-game-server.cjs` from `/var/www/edugames/current`), and
+          # `./resources/data` is read at request time by the flags dataset, the tug-of-war
+          # demo catalog and the leaderboard word filter. Without them an artifact deploy boots
+          # a site whose online game and quiz never start and whose flags game 500s.
+          #
+          # `./deploy` and `./scripts` are the host-configuration half: the cutover checklist
+          # installs the nginx snippets, systemd units and the two runtime configs from the
+          # release directory and runs the verify scripts there, and
+          # `edugames-backup.service` executes `scripts/backup-database.sh` from it nightly.
+          tar --create --gzip --file "release-${GITHUB_SHA::7}.tar.gz" \
+            --exclude='./storage/logs/*' \
+            --exclude='./storage/framework/cache/*' \
+            --exclude='./storage/framework/sessions/*' \
+            --exclude='./storage/framework/views/*' \
+            --exclude='./storage/app/*' \
+            --exclude='./bootstrap/cache/*' \
+            --exclude='./realtime/tests' \
+            ./app ./bootstrap ./config ./database ./deploy ./lang ./public ./realtime \
+            ./resources/views ./resources/data ./routes ./scripts ./storage \
+            ./node_modules ./vendor \
+            ./artisan ./composer.json ./composer.lock ./package.json ./package-lock.json
+
+      # Names one file per runtime surface the include list is easy to drop: a Socket.IO
+      # entrypoint, one of its local requires, a production Node dependency, and each of the
+      # three `resources/data` files read at request time, and the three files the deploy's
+      # realtime nginx step runs. A missing one fails the build here rather than at cutover
+      # step 20, where the symptom is a dead online game, or at the deploy's guard step.
+      - name: Verify the artifact carries every runtime surface
+        run: |
+          set -eu
+          archive="release-${GITHUB_SHA::7}.tar.gz"
+          for path in \
+            ./realtime/online-game-server.cjs \
+            ./realtime/online-quiz-server.cjs \
+            ./realtime/lib/socket-token.cjs \
+            ./node_modules/socket.io/package.json \
+            ./node_modules/mysql2/package.json \
+            ./node_modules/ioredis/package.json \
+            ./node_modules/dotenv/package.json \
+            ./resources/data/flags/countries.php \
+            ./resources/data/bad_words.json \
+            ./resources/data/tug-of-war-demo/catalog.json \
+            ./public/build/manifest.json \
+            ./scripts/backup-database.sh \
+            ./scripts/install-realtime-nginx.sh \
+            ./scripts/verify-realtime-guard.sh \
+            ./deploy/nginx/realtime.conf.template \
+            ./deploy/systemd/edugames-backup.service \
+            ./deploy/php/opcache.ini \
+            ./package.json
+          do
+            tar --list --file "$archive" "$path" > /dev/null \
+              || { echo "Missing from the release artifact: $path"; exit 1; }
+          done
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ github.sha }}
+          path: release-*.tar.gz
+          retention-days: 30
+
+      - name: Deploy checklist
+        run: |
+          {
+            echo "## Release artifact built"
+            echo ""
+            echo "Commit: \`${GITHUB_SHA}\`"
+            echo ""
+            echo "The artifact contains no \`.env\` and no development dependencies. It ships \`storage/\` as the empty directory skeleton Laravel needs to boot — no logs, caches, sessions, views or uploaded files — so the production \`storage/app\` is attached at deploy time and never overwritten."
+            echo ""
+            echo "It also ships \`realtime/\`, \`node_modules/\` pruned to production dependencies, \`resources/data/\`, \`deploy/\` and \`scripts/\`: the two Socket.IO units execute \`realtime/*.cjs\` from the release directory, the flags dataset, the tug-of-war demo catalog and the leaderboard word filter are read from \`resources/data\` at request time, and the checklist installs the host configuration and runs the verify scripts from the release directory itself."
+            echo "Deployment is manual and follows \`docs/production-operations.md\`:"
+            echo ""
+            echo "1. Back up the database and verify the latest restore drill."
+            echo "2. Attach the production \`.env\` and persistent storage to the inactive release directory."
+            echo "3. \`php artisan migrate --force\` and \`migrate:status\`, then \`config:cache\`, \`route:cache\`, \`view:cache\`, \`event:cache\`, \`filament:optimize\` and \`storage:link\` if the link is absent."
+            echo "4. Activate the release, reload PHP-FPM so OPcache picks up the new code."
+            echo "5. \`php artisan queue:restart\`; restart Reverb and the two Socket.IO units."
+            echo "6. Post-deploy checks and the rollback procedure in the runbook."
+            echo ""
+            echo "Migrations are additive and forward-only. Never run a destructive migrate command."
+          } >> "$GITHUB_STEP_SUMMARY"

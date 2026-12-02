@@ -1,0 +1,40 @@
+<?php
+
+return [
+    'title' => 'Agrupación', 'description' => 'Juego interactivo para clasificar textos e imágenes en los grupos correctos.',
+    'create_title' => 'Crear conjunto de agrupación', 'edit_title' => 'Editar :title', 'play_title' => 'Agrupación: :title', 'play' => 'Iniciar juego',
+    'groups' => 'Grupos', 'group' => 'Grupo', 'group_name' => 'Nombre del grupo', 'element_content' => 'Contenido', 'elements' => 'Elementos',
+    'element_count' => '{1}:count elemento|[2,*]:count elementos', 'group_count' => '{1}:count grupo|[2,*]:count grupos', 'show_title' => 'Conjunto de agrupación', 'show_help' => 'Revisa los elementos y comienza el juego.', 'empty' => 'No hay elementos jugables.',
+    'colors' => ['emerald' => 'Esmeralda', 'blue' => 'Azul', 'violet' => 'Violeta', 'amber' => 'Ámbar', 'rose' => 'Rosa', 'cyan' => 'Cian', 'lime' => 'Lima', 'orange' => 'Naranja'],
+    'builder' => [
+        'remove_background' => 'Quitar el fondo',
+        'details' => 'Datos del conjunto', 'details_help' => 'Elige curso, asignatura y visibilidad.', 'groups_help' => 'Crea al menos dos grupos. El fondo es opcional.',
+        'elements_help' => 'Asigna cada texto o imagen a su grupo correcto.', 'add_group' => 'Añadir grupo', 'remove_group' => 'Eliminar grupo', 'add_element' => 'Añadir elemento',
+        'remove_element' => 'Eliminar elemento', 'group_placeholder' => 'Ejemplo: Animales domésticos', 'text_placeholder' => 'Ejemplo: Gato', 'text' => 'Texto', 'image' => 'Imagen',
+        'background' => 'Fondo del grupo', 'upload_background' => 'Subir fondo', 'upload_image' => 'Subir imagen', 'optional_caption' => 'Pie de imagen (opcional)',
+        'color' => 'Color', 'save' => 'Guardar conjunto', 'update' => 'Guardar cambios', 'cancel' => 'Cancelar', 'uploading' => 'Subiendo…', 'image_ready' => 'Imagen lista',
+    ],
+    'play_ui' => [
+        'progress' => 'Colocados', 'correct' => 'Correctos', 'mistakes' => 'Incorrectos', 'remaining' => 'Sin colocar', 'restart' => 'Reiniciar',
+        'check' => 'Comprobar', 'checking' => 'Comprobando…', 'assign_all' => 'Coloca todos los elementos en grupos antes de comprobar.',
+        'ready_check' => 'Todos los elementos están colocados. Comprueba tus respuestas.', 'drop_here' => 'Colocar aquí el elemento seleccionado', 'return_selected' => 'Devolver selección',
+        'selected' => 'Elemento seleccionado. Elige un grupo.', 'moved' => 'Elemento movido al grupo.', 'returned' => 'Elemento devuelto a la lista.',
+        'results_summary' => ':correct de :total elementos son correctos.', 'correct_state' => 'Colocado correctamente', 'incorrect_state' => 'Colocado incorrectamente',
+        'wrong' => 'Algunos elementos son incorrectos. Mueve las tarjetas rojas.', 'right' => '¡Todas las respuestas son correctas!',
+        'request_failed' => 'No se pudieron comprobar las respuestas. Revisa la conexión e inténtalo de nuevo.',
+        'home' => 'Inicio', 'fullscreen' => 'Pantalla completa', 'exit_fullscreen' => 'Salir de pantalla completa', 'settings' => 'Ajustes de vista', 'sound_on' => 'Sonido activado', 'sound_off' => 'Sonido desactivado',
+        'complete_title' => 'Todos los elementos están agrupados correctamente', 'complete_text' => 'Actividad completada.', 'again' => 'Jugar otra vez', 'back' => 'Volver al conjunto',
+        'empty_title' => 'El juego no está listo', 'empty_text' => 'Se necesitan al menos dos grupos y dos elementos.',
+    ],
+    'validation' => [
+        'group_unique' => 'Los nombres de grupo deben ser únicos.', 'group_invalid' => 'Seleccione un grupo existente.', 'text_required' => 'Introduzca el texto.',
+        'groups_min' => 'Añada al menos :min grupos.',
+        'groups_max' => 'Un conjunto puede tener como máximo :max grupos.',
+        'group_name_required' => 'Introduzca el nombre del grupo.',
+        'group_name_max' => 'El nombre del grupo no puede superar :max caracteres.',
+        'elements_min' => 'Añada al menos :min elementos.',
+        'text_max' => 'El texto del elemento no puede superar :max caracteres.',
+        'image_required' => 'Suba una imagen.', 'media_invalid' => 'La imagen pertenece a otro usuario o conjunto.',
+        'complete_submission' => 'Coloca todos los elementos en grupos disponibles antes de comprobar.',
+    ],
+];

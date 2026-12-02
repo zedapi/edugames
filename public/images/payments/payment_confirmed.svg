@@ -1,0 +1,20 @@
+<svg width="1800" height="1100" viewBox="0 0 1800 1100" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <g transform="translate(900 550) rotate(-18) translate(-900 -550)" opacity="0.94">
+    <rect x="42" y="296" width="1716" height="508" rx="106" stroke="#16A34A" stroke-width="34"/>
+    <rect x="88" y="340" width="1624" height="420" rx="76" stroke="#16A34A" stroke-width="12"/>
+    <path d="M286 646H596" stroke="#16A34A" stroke-width="18" stroke-linecap="round"/>
+    <path d="M1204 646H1514" stroke="#16A34A" stroke-width="18" stroke-linecap="round"/>
+    <path d="M832 630V706" stroke="#16A34A" stroke-width="18" stroke-linecap="round"/>
+    <path d="M968 630V706" stroke="#16A34A" stroke-width="18" stroke-linecap="round"/>
+    <text
+      x="900"
+      y="570"
+      text-anchor="middle"
+      fill="#16A34A"
+      font-family="Arial, Helvetica, sans-serif"
+      font-size="152"
+      font-weight="800"
+      letter-spacing="4"
+    >PAYMENT CONFIRMED</text>
+  </g>
+</svg>

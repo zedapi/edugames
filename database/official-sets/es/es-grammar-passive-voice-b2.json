@@ -1,0 +1,219 @@
+{
+  "source": "es-grammar-passive-voice-b2",
+  "cover": "covers/en-grammar-passive-voice-b2.webp",
+  "game_key": "tug_of_war",
+  "title": "Gramática española: Voz pasiva — Difícil (B2)",
+  "description": "Elige la forma correcta de la pasiva con «ser» y de la pasiva refleja con «se» en distintos tiempos. Gramática de nivel B2 para alumnos de 8.º a 11.º curso.",
+  "language": "es",
+  "subject_code": "ES_LANG",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B2",
+  "questions": [
+    {
+      "prompt": "El Quijote ___ por Miguel de Cervantes.",
+      "options": [
+        "fue escrita",
+        "fue escribido",
+        "ha escrito",
+        "fue escrito"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "En Brasil ___ portugués.",
+      "options": [
+        "se habla",
+        "se hablamos",
+        "se hablan",
+        "habla"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Las cartas ___ cada mañana.",
+      "options": [
+        "se reparte",
+        "reparten",
+        "se reparten",
+        "se repartimos"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Este puente ___ en 1990.",
+      "options": [
+        "fue construido",
+        "construyó",
+        "ha construido",
+        "fue construida"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "La tarta ___ por mi abuela.",
+      "options": [
+        "fue hacida",
+        "fue hecha",
+        "ha hecho",
+        "fue hecho"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Los resultados ___ mañana.",
+      "options": [
+        "anunciarán",
+        "serán anunciados",
+        "serán anunciando",
+        "serán anunciadas"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "El partido ___ por televisión anoche.",
+      "options": [
+        "fue retransmitida",
+        "es retransmitiendo",
+        "retransmitió",
+        "fue retransmitido"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "La Gioconda ___ por Leonardo da Vinci.",
+      "options": [
+        "fue pintada",
+        "fue pintado",
+        "pintó",
+        "es pintando"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "En esta tienda ___ bicicletas de segunda mano.",
+      "options": [
+        "son vendiendo",
+        "se vende",
+        "se vendemos",
+        "se venden"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "La habitación ___ todos los días.",
+      "options": [
+        "se limpian",
+        "se limpiamos",
+        "limpia",
+        "se limpia"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Estos coches ___ en Alemania.",
+      "options": [
+        "fabrican",
+        "se fabricamos",
+        "se fabrican",
+        "se fabrica"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Los correos ya ___.",
+      "options": [
+        "han sido enviados",
+        "han sido enviando",
+        "han enviado",
+        "han sido enviadas"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué frase está en voz pasiva?",
+      "options": [
+        "Ana cantó la canción.",
+        "Ana está cantando.",
+        "La canción fue cantada por Ana.",
+        "Ana canta muy bien."
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Activa: «Ellos limpian la oficina». ¿Cuál es la pasiva?",
+      "options": [
+        "La oficina fue limpiando.",
+        "La oficina es limpiada por ellos.",
+        "La oficina limpia por ellos.",
+        "La oficina está limpiando."
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Activa: «Tomás escribió el informe». ¿Cuál es la pasiva?",
+      "options": [
+        "El informe escribió a Tomás.",
+        "El informe fue escrito por Tomás.",
+        "El informe fue escrita por Tomás.",
+        "Tomás fue escrito el informe."
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "El museo ___ por miles de personas cada año.",
+      "options": [
+        "es visitado",
+        "está visitando",
+        "es visitada",
+        "visita"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Los trabajos deben ___ antes del viernes.",
+      "options": [
+        "ser entregadas",
+        "entregados",
+        "estar entregando",
+        "ser entregados"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "La decisión ___ en la reunión de ayer.",
+      "options": [
+        "se tomará",
+        "se tomó",
+        "se tomaron",
+        "tomó"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Ahora mismo ___ un nuevo hospital en nuestra ciudad.",
+      "options": [
+        "se construirá",
+        "se están construyendo",
+        "se está construyendo",
+        "se construyó"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "La pregunta ___ por la profesora.",
+      "options": [
+        "es contestando",
+        "contestó",
+        "fue contestada",
+        "fue contestado"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

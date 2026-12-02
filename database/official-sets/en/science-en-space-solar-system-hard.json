@@ -1,0 +1,147 @@
+{
+  "source": "science-en-space-solar-system-hard",
+  "cover": "covers/science-en-space-solar-system-hard.webp",
+  "game_key": "jeopardy",
+  "title": "Science: Space & the Solar System — Hard",
+  "description": "A Jeopardy board in English about planets, the Sun, the Moon, stars and space exploration for grades 8–11.",
+  "language": "en",
+  "subject_code": "astronomiya",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Planets",
+    "The Sun",
+    "The Moon",
+    "Stars & Galaxies",
+    "Space Exploration"
+  ],
+  "questions": [
+    {
+      "category": "Planets",
+      "points": 100,
+      "prompt": "Which planet do we live on?",
+      "answer": "Earth"
+    },
+    {
+      "category": "Planets",
+      "points": 200,
+      "prompt": "Which planet is called the Red Planet?",
+      "answer": "Mars"
+    },
+    {
+      "category": "Planets",
+      "points": 300,
+      "prompt": "Which is the largest planet in our solar system?",
+      "answer": "Jupiter"
+    },
+    {
+      "category": "Planets",
+      "points": 400,
+      "prompt": "Which planet spins on its side?",
+      "answer": "Uranus"
+    },
+    {
+      "category": "The Sun",
+      "points": 100,
+      "prompt": "Is the Sun a star or a planet?",
+      "answer": "A star"
+    },
+    {
+      "category": "The Sun",
+      "points": 200,
+      "prompt": "How long does Earth take to orbit the Sun?",
+      "answer": "About 365 days"
+    },
+    {
+      "category": "The Sun",
+      "points": 300,
+      "prompt": "Which gas is the Sun mostly made of?",
+      "answer": "Hydrogen"
+    },
+    {
+      "category": "The Sun",
+      "points": 400,
+      "prompt": "About how long does sunlight take to reach Earth?",
+      "answer": "About 8 minutes"
+    },
+    {
+      "category": "The Moon",
+      "points": 100,
+      "prompt": "What is Earth's natural satellite?",
+      "answer": "The Moon"
+    },
+    {
+      "category": "The Moon",
+      "points": 200,
+      "prompt": "Does the Moon make its own light?",
+      "answer": "No, it reflects sunlight"
+    },
+    {
+      "category": "The Moon",
+      "points": 300,
+      "prompt": "About how long does the Moon take to go around Earth?",
+      "answer": "About a month (27–29 days)"
+    },
+    {
+      "category": "The Moon",
+      "points": 400,
+      "prompt": "What mainly causes ocean tides on Earth?",
+      "answer": "The Moon's gravity"
+    },
+    {
+      "category": "Stars & Galaxies",
+      "points": 100,
+      "prompt": "What is the name of our galaxy?",
+      "answer": "The Milky Way"
+    },
+    {
+      "category": "Stars & Galaxies",
+      "points": 200,
+      "prompt": "What is the closest star to Earth?",
+      "answer": "The Sun"
+    },
+    {
+      "category": "Stars & Galaxies",
+      "points": 300,
+      "prompt": "Which unit measures huge distances in space?",
+      "answer": "A light-year"
+    },
+    {
+      "category": "Stars & Galaxies",
+      "points": 400,
+      "prompt": "What can form when a very massive star collapses?",
+      "answer": "A black hole"
+    },
+    {
+      "category": "Space Exploration",
+      "points": 100,
+      "prompt": "Who was the first person in space?",
+      "answer": "Yuri Gagarin"
+    },
+    {
+      "category": "Space Exploration",
+      "points": 200,
+      "prompt": "Who was the first person to walk on the Moon?",
+      "answer": "Neil Armstrong"
+    },
+    {
+      "category": "Space Exploration",
+      "points": 300,
+      "prompt": "In which year did humans first land on the Moon?",
+      "answer": "1969"
+    },
+    {
+      "category": "Space Exploration",
+      "points": 400,
+      "prompt": "Which large space station has had crews from many countries since 2000?",
+      "answer": "The International Space Station"
+    }
+  ]
+}

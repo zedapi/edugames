@@ -1,0 +1,315 @@
+[
+    {
+        "slug": "math",
+        "source": "matematika",
+        "mode": "math",
+        "aliases": ["matematika"],
+        "title": {
+            "uz": "Matematika",
+            "ru": "Математика",
+            "en": "Mathematics",
+            "de": "Mathematik",
+            "es": "Matemáticas"
+        },
+        "description": {
+            "uz": "Arifmetik amallar, mantiqiy mashqlar va sonlarni taqqoslash bo'yicha demo o'yin.",
+            "ru": "Демо-игра по арифметическим действиям, логическим заданиям и сравнению чисел.",
+            "en": "Demo game for arithmetic operations, logic exercises, and number comparison.",
+            "de": "Demospiel zu Rechenoperationen, Logikaufgaben und Zahlenvergleich.",
+            "es": "Juego de demostración sobre operaciones aritméticas, ejercicios de lógica y comparación de números."
+        },
+        "image": "images/games/tug-of-war-demo/97566b1a-b527-58eb-bd65-fa2effb533c5-textless.png",
+        "language": "UZ",
+        "badge": {
+            "uz": "Demo",
+            "ru": "Демо",
+            "en": "Demo"
+        }
+    },
+    {
+        "slug": "ru",
+        "source": "rus-tili",
+        "aliases": ["rus-tili"],
+        "title": {
+            "uz": "Rus tili",
+            "ru": "Русский язык",
+            "en": "Russian Language",
+            "de": "Russisch",
+            "es": "Ruso"
+        },
+        "description": {
+            "uz": "Grammatika, lug'at va amaliy rus tili mashqlari.",
+            "ru": "Грамматика, словарный запас и практические упражнения по русскому языку.",
+            "en": "Grammar, vocabulary, and practical Russian language exercises.",
+            "de": "Grammatik, Wortschatz und praktische Übungen zur russischen Sprache.",
+            "es": "Gramática, vocabulario y ejercicios prácticos de lengua rusa."
+        },
+        "image": "images/games/tug-of-war-demo/5645d9e1-4fde-5ddb-8aca-0fc4a7006734-textless.png",
+        "language": "UZ",
+        "badge": {
+            "uz": "Demo",
+            "ru": "Демо",
+            "en": "Demo"
+        }
+    },
+    {
+        "slug": "en",
+        "source": "ingliz-tili",
+        "aliases": ["ingliz-tili"],
+        "title": {
+            "uz": "Ingliz tili",
+            "ru": "Английский язык",
+            "en": "English Language",
+            "de": "Englisch",
+            "es": "Inglés"
+        },
+        "description": {
+            "uz": "Grammatika, lug'at va suhbat bo'yicha ingliz tili mashqlari.",
+            "ru": "Грамматика, словарный запас и разговорная практика по английскому языку.",
+            "en": "Grammar, vocabulary, and conversation practice for English.",
+            "de": "Grammatik, Wortschatz und Sprechübungen für Englisch.",
+            "es": "Gramática, vocabulario y práctica de conversación en inglés."
+        },
+        "image": "images/games/tug-of-war-demo/50b902c6-afc8-55d4-bdfa-ff5f0be4157f-textless.png",
+        "language": "UZ",
+        "badge": {
+            "uz": "Demo",
+            "ru": "Демо",
+            "en": "Demo"
+        }
+    },
+    {
+        "slug": "chemistry",
+        "source": "kimyo",
+        "aliases": ["kimyo"],
+        "title": {
+            "uz": "Kimyo",
+            "ru": "Химия",
+            "en": "Chemistry",
+            "de": "Chemie",
+            "es": "Química"
+        },
+        "description": {
+            "uz": "Atomlar, molekulalar va kimyoviy reaksiyalar bo'yicha savollar.",
+            "ru": "Вопросы об атомах, молекулах и химических реакциях.",
+            "en": "Questions about atoms, molecules, and chemical reactions.",
+            "de": "Fragen zu Atomen, Molekülen und chemischen Reaktionen.",
+            "es": "Preguntas sobre átomos, moléculas y reacciones químicas."
+        },
+        "image": "images/games/tug-of-war-demo/3cce64b0-4a6c-5e2c-a730-ebe01cd4c69f-textless.png",
+        "language": "UZ",
+        "badge": {
+            "uz": "Demo",
+            "ru": "Демо",
+            "en": "Demo"
+        }
+    },
+    {
+        "slug": "informatics",
+        "source": "informatika",
+        "aliases": ["informatika"],
+        "title": {
+            "uz": "Informatika",
+            "ru": "Информатика",
+            "en": "Informatics",
+            "de": "Informatik",
+            "es": "Informática"
+        },
+        "description": {
+            "uz": "Dasturlash, algoritmlar va texnologiya bo'yicha savollar.",
+            "ru": "Вопросы по программированию, алгоритмам и технологиям.",
+            "en": "Questions on programming, algorithms, and technology.",
+            "de": "Fragen zu Programmierung, Algorithmen und Technik.",
+            "es": "Preguntas sobre programación, algoritmos y tecnología."
+        },
+        "image": "images/games/tug-of-war-demo/dff58d6a-f30a-5837-a8cf-64119a14256d-textless.png",
+        "language": "UZ",
+        "badge": {
+            "uz": "Demo",
+            "ru": "Демо",
+            "en": "Demo"
+        }
+    },
+    {
+        "slug": "biology",
+        "source": "biologiya",
+        "aliases": ["biologiya"],
+        "title": {
+            "uz": "Biologiya",
+            "ru": "Биология",
+            "en": "Biology",
+            "de": "Biologie",
+            "es": "Biología"
+        },
+        "description": {
+            "uz": "Anatomiya, o'simliklar va ekologiya bo'yicha savollar.",
+            "ru": "Вопросы по анатомии, растениям и экологии.",
+            "en": "Questions on anatomy, plants, and ecology.",
+            "de": "Fragen zu Anatomie, Pflanzen und Ökologie.",
+            "es": "Preguntas sobre anatomía, plantas y ecología."
+        },
+        "image": "images/games/tug-of-war-demo/48f3b785-a6e7-5e4c-b71e-7337de3bc7d1-textless.png",
+        "language": "UZ",
+        "badge": {
+            "uz": "Demo",
+            "ru": "Демо",
+            "en": "Demo"
+        }
+    },
+    {
+        "slug": "history",
+        "source": "tarix",
+        "aliases": ["tarix"],
+        "title": {
+            "uz": "Tarix",
+            "ru": "История",
+            "en": "History",
+            "de": "Geschichte",
+            "es": "Historia"
+        },
+        "description": {
+            "uz": "Qadimiy voqealar, tarixiy shaxslar va madaniyat bo'yicha savollar.",
+            "ru": "Вопросы о древних событиях, исторических личностях и культуре.",
+            "en": "Questions about ancient events, historical figures, and culture.",
+            "de": "Fragen zu historischen Ereignissen, Persönlichkeiten und Kultur.",
+            "es": "Preguntas sobre hechos antiguos, personajes históricos y cultura."
+        },
+        "image": "images/games/tug-of-war-demo/1d4174a6-53eb-583f-bf75-d65bb64c242c-textless.png",
+        "language": "UZ",
+        "badge": {
+            "uz": "Demo",
+            "ru": "Демо",
+            "en": "Demo"
+        }
+    },
+    {
+        "slug": "uz",
+        "source": "ona-tili",
+        "aliases": ["ona-tili", "mother"],
+        "title": {
+            "uz": "Ona tili",
+            "ru": "Узбекский язык",
+            "en": "Uzbek Language",
+            "de": "Usbekisch",
+            "es": "Uzbeko"
+        },
+        "description": {
+            "uz": "Grammatika, til qoidalari va qiziqarli ona tili testlari.",
+            "ru": "Грамматика, языковые правила и увлекательные тесты по узбекскому языку.",
+            "en": "Grammar, language rules, and engaging Uzbek language quizzes.",
+            "de": "Grammatik, Sprachregeln und abwechslungsreiche Quizfragen zum Usbekischen.",
+            "es": "Gramática, reglas del idioma y cuestionarios amenos de lengua uzbeka."
+        },
+        "image": "images/games/tug-of-war-demo/fb6fd98d-3da1-5f8a-92c5-01743153d518-textless.png",
+        "language": "UZ",
+        "badge": {
+            "uz": "Demo",
+            "ru": "Демо",
+            "en": "Demo"
+        }
+    },
+    {
+        "slug": "literature",
+        "source": "adabiyot",
+        "aliases": ["adabiyot"],
+        "title": {
+            "uz": "Adabiyot",
+            "ru": "Литература",
+            "en": "Literature",
+            "de": "Literatur",
+            "es": "Literatura"
+        },
+        "description": {
+            "uz": "She'rlar, adabiy asarlar va yozuvchilar haqida savollar.",
+            "ru": "Вопросы о стихах, литературных произведениях и писателях.",
+            "en": "Questions about poetry, literary works, and writers.",
+            "de": "Fragen zu Gedichten, literarischen Werken und Schriftstellern.",
+            "es": "Preguntas sobre poesía, obras literarias y escritores."
+        },
+        "image": "images/games/tug-of-war-demo/5f1df209-9eb9-5e75-8132-e55e913e7d89-textless.png",
+        "language": "UZ",
+        "badge": {
+            "uz": "Demo",
+            "ru": "Демо",
+            "en": "Demo"
+        }
+    },
+    {
+        "slug": "geography",
+        "source": "geografiya",
+        "aliases": ["geografiya"],
+        "title": {
+            "uz": "Geografiya",
+            "ru": "География",
+            "en": "Geography",
+            "de": "Geografie",
+            "es": "Geografía"
+        },
+        "description": {
+            "uz": "Mamlakatlar, shaharlar va tabiiy hodisalar bo'yicha savollar.",
+            "ru": "Вопросы о странах, городах и природных явлениях.",
+            "en": "Questions about countries, cities, and natural phenomena.",
+            "de": "Fragen zu Ländern, Städten und Naturphänomenen.",
+            "es": "Preguntas sobre países, ciudades y fenómenos naturales."
+        },
+        "image": "images/games/tug-of-war-demo/c723d4b7-16ae-5a92-8bb0-3c9a4060d669-textless.png",
+        "language": "UZ",
+        "badge": {
+            "uz": "Demo",
+            "ru": "Демо",
+            "en": "Demo"
+        }
+    },
+    {
+        "slug": "physics",
+        "source": "fizika",
+        "aliases": ["fizika"],
+        "title": {
+            "uz": "Fizika",
+            "ru": "Физика",
+            "en": "Physics",
+            "de": "Physik",
+            "es": "Física"
+        },
+        "description": {
+            "uz": "Kuch, energiya va tabiat qonunlari bo'yicha savollar.",
+            "ru": "Вопросы о силе, энергии и законах природы.",
+            "en": "Questions about force, energy, and the laws of nature.",
+            "de": "Fragen zu Kraft, Energie und den Naturgesetzen.",
+            "es": "Preguntas sobre fuerza, energía y las leyes de la naturaleza."
+        },
+        "image": "images/games/tug-of-war-demo/5d8362fa-837e-50a0-9154-4f91076e4324-textless.png",
+        "language": "UZ",
+        "badge": {
+            "uz": "Demo",
+            "ru": "Демо",
+            "en": "Demo"
+        }
+    },
+    {
+        "slug": "tr",
+        "source": "turk-tili",
+        "aliases": ["turk-tili", "turkish"],
+        "title": {
+            "uz": "Turk tili",
+            "ru": "Турецкий язык",
+            "en": "Turkish Language",
+            "de": "Türkisch",
+            "es": "Turco"
+        },
+        "description": {
+            "uz": "So'z boyligi, grammatika va muloqot bo'yicha turk tili mashqlari.",
+            "ru": "Словарный запас, грамматика и разговорная практика по турецкому языку.",
+            "en": "Vocabulary, grammar, and conversation practice for Turkish.",
+            "de": "Wortschatz, Grammatik und Sprechübungen für Türkisch.",
+            "es": "Vocabulario, gramática y práctica de conversación en turco."
+        },
+        "image": "images/games/tug-of-war-demo/a8cf034d-745f-5d7b-a6e3-05b0f344bb39-textless.png",
+        "language": "UZ",
+        "badge": {
+            "uz": "Demo",
+            "ru": "Демо",
+            "en": "Demo"
+        }
+    }
+]

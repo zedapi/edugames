@@ -1,0 +1,406 @@
+<?php
+
+namespace App\Services\Materials;
+
+use App\Exceptions\MaterialLimitException;
+use App\Models\FeatureUsage;
+use App\Models\PlanFeature;
+use App\Models\Subscription;
+use App\Models\User;
+use App\Services\Billing\FreeSubscriptionService;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+class MaterialUsageService
+{
+    /**
+     * Per-request memo of each account's lifetime grant row: the dashboard meters
+     * eight creation surfaces in one render and every one of them asks for it.
+     *
+     * @var array<int, \App\Models\Subscription>
+     */
+    private array $grantSubscriptions = [];
+
+    public function __construct(
+        private readonly FreeSubscriptionService $freeSubscriptions,
+    ) {}
+
+    public function featureKeyForItemType(string $itemType): string
+    {
+        return str_replace('-', '_', $itemType);
+    }
+
+    /**
+     * @return array{
+     *     allowed: bool,
+     *     limit: int|null,
+     *     remaining: int|null,
+     *     used: int,
+     *     unlimited: bool,
+     *     subscription: array{status: string, plan: array{code: string, name: string}|null, current_period_ends_at: string|null}|null,
+     *     feature: string
+     * }
+     */
+    public function snapshot(User $user, string $featureKey, string $scope = ''): array
+    {
+        // Users without an active subscription default to the free plan, and an
+        // elapsed free grant is re-opened here on its own anchor, so the buckets it
+        // already spent stay spent.
+        $this->freeSubscriptions->ensure($user);
+
+        $subscription = $user->loadMissing('activeSubscription.plan.features')->activeSubscription;
+        $feature = $subscription ? $this->resolveFeature($subscription, $featureKey) : null;
+
+        if (! $subscription || ! $feature) {
+            return [
+                'allowed' => false,
+                'limit' => 0,
+                'remaining' => 0,
+                'used' => 0,
+                'unlimited' => false,
+                'subscription' => null,
+                'feature' => $featureKey,
+            ];
+        }
+
+        $usage = $this->usageRecord($user, $subscription, $feature, $scope);
+        $limit = $feature->unlimited ? null : max(0, (int) $feature->limit_value);
+        $used = (int) $usage->used_count;
+        $remaining = $limit === null ? null : max(0, $limit - $used);
+
+        return [
+            'allowed' => $feature->unlimited || ($remaining ?? 0) > 0,
+            'limit' => $limit,
+            'remaining' => $remaining,
+            'used' => $used,
+            'unlimited' => (bool) $feature->unlimited,
+            'subscription' => $this->subscriptionSummary($subscription),
+            'feature' => $featureKey,
+        ];
+    }
+
+    /**
+     * Whether the plan lifts the meter outright. Unlike snapshot() this touches
+     * no feature_usages row, so a caller deciding *whether* to meter cannot
+     * create an unscoped bucket for a feature that is counted per scope.
+     */
+    public function unlimited(User $user, string $featureKey): bool
+    {
+        $this->freeSubscriptions->ensure($user);
+
+        $subscription = $user->loadMissing('activeSubscription.plan.features')->activeSubscription;
+        $feature = $subscription ? $this->resolveFeature($subscription, $featureKey) : null;
+
+        return $feature instanceof PlanFeature && (bool) $feature->unlimited;
+    }
+
+    /**
+     * Compact, response-safe view of the active subscription. The full model (with
+     * plan.features and audit columns) is never needed by usage consumers and only
+     * bloats the payload, so ship a minimal identity summary instead.
+     *
+     * The row key is deliberately absent: `subscriptions` carries no opaque identifier, so
+     * handing each subscriber the sequential key discloses how many subscriptions exist.
+     * No consumer reads it; the plan code identifies the entitlement.
+     *
+     * @return array{status: string, plan: array{code: string, name: string}|null, current_period_ends_at: string|null}|null
+     */
+    private function subscriptionSummary(?Subscription $subscription): ?array
+    {
+        if (! $subscription) {
+            return null;
+        }
+
+        return [
+            'status' => $subscription->status->value,
+            'plan' => $subscription->plan ? [
+                'code' => (string) $subscription->plan->code,
+                'name' => (string) $subscription->plan->name,
+            ] : null,
+            'current_period_ends_at' => $subscription->current_period_ends_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array{
+     *     allowed: bool,
+     *     limit: int|null,
+     *     remaining: int|null,
+     *     used: int,
+     *     unlimited: bool,
+     *     subscription: array{status: string, plan: array{code: string, name: string}|null, current_period_ends_at: string|null}|null,
+     *     feature: string
+     * }
+     */
+    public function consume(User $user, string $featureKey, string $scope = ''): array
+    {
+        return DB::transaction(function () use ($user, $featureKey, $scope): array {
+            $snapshot = $this->snapshot($user, $featureKey, $scope);
+
+            if (! $snapshot['allowed']) {
+                throw new MaterialLimitException(__('materials.errors.limit_reached'));
+            }
+
+            // snapshot() has already eager-loaded the active subscription on $user.
+            /** @var Subscription $subscription */
+            $subscription = $user->activeSubscription;
+            $feature = $this->resolveFeature($subscription, $featureKey);
+
+            if (! $feature instanceof PlanFeature) {
+                throw new MaterialLimitException(__('materials.errors.limit_reached'));
+            }
+
+            $usage = $this->usageRecord($user, $subscription, $feature, $scope);
+
+            // Re-read the counter under a row lock: snapshot() checked it outside any
+            // lock, so two concurrent calls at remaining = 1 would both pass and both
+            // increment past the limit.
+            $locked = FeatureUsage::query()->whereKey($usage->getKey())->lockForUpdate()->first();
+            $usedNow = (int) ($locked instanceof FeatureUsage ? $locked->used_count : $usage->used_count);
+
+            if (! $snapshot['unlimited'] && $snapshot['limit'] !== null && $usedNow >= (int) $snapshot['limit']) {
+                throw new MaterialLimitException(__('materials.errors.limit_reached'));
+            }
+
+            $usage->increment('used_count');
+
+            $snapshot['used'] = (int) $usage->fresh()->used_count;
+            if (! $snapshot['unlimited'] && $snapshot['limit'] !== null) {
+                $snapshot['remaining'] = max(0, (int) $snapshot['limit'] - $snapshot['used']);
+            }
+
+            return $snapshot;
+        });
+    }
+
+    /**
+     * Returns whether an allowance was actually given back: a gone subscription, a gone
+     * feature and a count already at zero are all silent no-ops, and a caller that records
+     * the refund must not record one that never happened.
+     */
+    public function rollback(User $user, string $featureKey, string $scope = ''): bool
+    {
+        return (bool) DB::transaction(function () use ($user, $featureKey, $scope): bool {
+            $subscription = $user->loadMissing('activeSubscription.plan.features')->activeSubscription;
+
+            if (! $subscription) {
+                return false;
+            }
+
+            $feature = $this->resolveFeature($subscription, $featureKey);
+
+            if (! $feature instanceof PlanFeature) {
+                return false;
+            }
+
+            $usage = $this->usageRecord($user, $subscription, $feature, $scope);
+
+            if ((int) $usage->used_count > 0) {
+                $usage->decrement('used_count');
+
+                return true;
+            }
+
+            return false;
+        });
+    }
+
+    /**
+     * Resolve the plan feature governing a quota. Normally this is the
+     * plan_features row. When the row is missing on the free tier it is
+     * synthesized from config('plans.free_fallback_limits') so the free limit
+     * fails closed instead of lapsing to "unlimited". Non-free plans without
+     * the row return null, which snapshot() reads as allowed=false and
+     * consume() refuses — an absent row denies, it never grants.
+     */
+    private function resolveFeature(Subscription $subscription, string $featureKey): ?PlanFeature
+    {
+        $feature = $subscription->plan?->features?->firstWhere('feature_key', $featureKey);
+
+        if ($feature instanceof PlanFeature) {
+            return $feature;
+        }
+
+        if ($subscription->plan?->code !== FreeSubscriptionService::PLAN_CODE) {
+            return null;
+        }
+
+        $fallback = config('plans.free_fallback_limits.'.$featureKey);
+
+        if (! is_array($fallback)) {
+            return null;
+        }
+
+        return new PlanFeature([
+            'feature_key' => $featureKey,
+            'limit_value' => (int) ($fallback['limit'] ?? 0),
+            'unlimited' => false,
+            'period' => (string) ($fallback['period'] ?? 'lifetime'),
+        ]);
+    }
+
+    /**
+     * Read-only view of the bucket usageRecord() meters, built by the same key code:
+     * no ensure(), no firstOrCreate(), one SELECT. Null when the account has no
+     * subscription row the meter could key on.
+     *
+     * @return array{limit: int|null, used: int, remaining: int|null, unlimited: bool, period: string|null, period_starts_at: \Illuminate\Support\Carbon|null, subscription: \App\Models\Subscription}|null
+     */
+    public function peek(User $user, string $featureKey, string $scope = ''): ?array
+    {
+        $subscription = $user->loadMissing('activeSubscription.plan.features')->activeSubscription
+            ?? $this->grantSubscription($user)?->loadMissing('plan.features');
+
+        if (! $subscription instanceof Subscription) {
+            return null;
+        }
+
+        $feature = $this->resolveFeature($subscription, $featureKey);
+
+        if (! $feature instanceof PlanFeature) {
+            return [
+                'limit' => 0,
+                'used' => 0,
+                'remaining' => 0,
+                'unlimited' => false,
+                'period' => null,
+                'period_starts_at' => null,
+                'subscription' => $subscription,
+            ];
+        }
+
+        $bucketSubscription = $this->bucketSubscription($user, $subscription, $feature);
+        $bucket = $this->bucketKey($user, $bucketSubscription, $feature, $scope);
+        $used = (int) (FeatureUsage::query()->where($bucket)->value('used_count') ?? 0);
+        $limit = $feature->unlimited ? null : max(0, (int) $feature->limit_value);
+
+        return [
+            'limit' => $limit,
+            'used' => $used,
+            'remaining' => $limit === null ? null : max(0, $limit - $used),
+            'unlimited' => (bool) $feature->unlimited,
+            'period' => $feature->period === null ? null : (string) $feature->period,
+            'period_starts_at' => $bucket['period_starts_at'],
+            'subscription' => $subscription,
+        ];
+    }
+
+    private function bucketSubscription(User $user, Subscription $subscription, PlanFeature $feature): Subscription
+    {
+        // A lifetime allowance belongs to the account, not to the period that happens
+        // to be running: it is counted against the one grant row for the life of the
+        // account. Keying it on the active subscription is what let a paid period open
+        // a second bucket, and what put the free bucket inside the reach of the sweep
+        // the activation runs over the row it just activated.
+        return $feature->period === 'lifetime'
+            ? ($this->grantSubscription($user) ?? $subscription)
+            : $subscription;
+    }
+
+    /**
+     * @return array{user_id: mixed, subscription_id: mixed, feature_key: string, scope: string, period_starts_at: \Illuminate\Support\Carbon|null}
+     */
+    private function bucketKey(User $user, Subscription $bucketSubscription, PlanFeature $feature, string $scope): array
+    {
+        return [
+            'user_id' => $user->getKey(),
+            'subscription_id' => $bucketSubscription->getKey(),
+            'feature_key' => (string) $feature->feature_key,
+            'scope' => $scope,
+            'period_starts_at' => $this->anchorFor($bucketSubscription, $feature),
+        ];
+    }
+
+    private function usageRecord(User $user, Subscription $subscription, PlanFeature $feature, string $scope = ''): FeatureUsage
+    {
+        $bucketSubscription = $this->bucketSubscription($user, $subscription, $feature);
+        $bucket = $this->bucketKey($user, $bucketSubscription, $feature, $scope);
+
+        try {
+            return FeatureUsage::query()->firstOrCreate($bucket, [
+                // Informational only; the lifetime/monthly distinction is carried
+                // entirely by the period_starts_at anchor above.
+                'period_ends_at' => $bucketSubscription->current_period_ends_at ?? now()->addDays(30),
+                'used_count' => 0,
+            ]);
+        } catch (UniqueConstraintViolationException $exception) {
+            // createOrFirst() re-reads on the REPEATABLE READ snapshot taken before
+            // the winner committed; only a locking read sees the row it inserted.
+            return FeatureUsage::query()->where($bucket)->lockForUpdate()->first() ?? throw $exception;
+        }
+    }
+
+    /**
+     * The account's own lifetime grant, or null when it was never made — in which
+     * case the caller keeps the subscription in hand, which is the narrower binding.
+     * Only a row that was found is remembered: `ensure()` runs on every snapshot, so
+     * a grant created later in the same request must still be seen.
+     */
+    private function grantSubscription(User $user): ?Subscription
+    {
+        $key = (int) $user->getKey();
+
+        if (isset($this->grantSubscriptions[$key])) {
+            return $this->grantSubscriptions[$key];
+        }
+
+        $grant = $this->freeSubscriptions->grantSubscriptionFor($user);
+
+        if ($grant instanceof Subscription) {
+            $this->grantSubscriptions[$key] = $grant;
+        }
+
+        return $grant;
+    }
+
+    /**
+     * Anchor the usage bucket. Lifetime features key on the grant date of the row
+     * they are counted against — `starts_at`, which no activation and no resume ever
+     * moves — so the bucket survives a paid period and the lapse after it;
+     * per-period features key on the current period so each renewal is a new bucket,
+     * and monthly ones on the latest clamped month anniversary of that period start.
+     */
+    public function anchorFor(Subscription $subscription, PlanFeature $feature): ?Carbon
+    {
+        if ($feature->period === 'lifetime') {
+            return $subscription->starts_at ?? $subscription->current_period_starts_at;
+        }
+
+        $start = $subscription->current_period_starts_at;
+
+        if ($feature->period !== 'monthly' || $start === null) {
+            return $start;
+        }
+
+        $months = $this->elapsedMonths($start);
+
+        return $months > 0 ? $start->copy()->addMonthsNoOverflow($months) : $start;
+    }
+
+    public function monthlyResetAt(Subscription $subscription): ?Carbon
+    {
+        $start = $subscription->current_period_starts_at;
+
+        if ($start === null) {
+            return null;
+        }
+
+        $next = $start->copy()->addMonthsNoOverflow($this->elapsedMonths($start) + 1);
+        $end = $subscription->current_period_ends_at;
+
+        return $end !== null && $end->lessThan($next) ? $end->copy() : $next;
+    }
+
+    private function elapsedMonths(Carbon $start): int
+    {
+        $now = now();
+        $months = max(0, ($now->year - $start->year) * 12 + $now->month - $start->month);
+
+        while ($months > 0 && $start->copy()->addMonthsNoOverflow($months)->greaterThan($now)) {
+            $months--;
+        }
+
+        return $months;
+    }
+}

@@ -1,0 +1,147 @@
+{
+  "source": "geo-de-continents-oceans-easy",
+  "cover": "covers/geo-en-continents-oceans-easy.webp",
+  "game_key": "jeopardy",
+  "title": "Geografie: Kontinente und Ozeane — Leicht",
+  "description": "Ein leichtes Jeopardy-Spielbrett zu Kontinenten, Ozeanen, Tieren, berühmten Bauwerken und Wetter für die Klassen 1–4.",
+  "language": "de",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Kontinente",
+    "Ozeane",
+    "Tiere der Welt",
+    "Berühmte Bauwerke",
+    "Wetter"
+  ],
+  "questions": [
+    {
+      "category": "Kontinente",
+      "points": 100,
+      "prompt": "Auf welchem Kontinent liegt Deutschland?",
+      "answer": "Europa"
+    },
+    {
+      "category": "Kontinente",
+      "points": 200,
+      "prompt": "Auf welchem Kontinent liegt Usbekistan?",
+      "answer": "Asien"
+    },
+    {
+      "category": "Kontinente",
+      "points": 300,
+      "prompt": "Welcher Kontinent ist der kälteste?",
+      "answer": "Die Antarktis"
+    },
+    {
+      "category": "Kontinente",
+      "points": 400,
+      "prompt": "Auf welchem Kontinent liegt Brasilien?",
+      "answer": "Südamerika"
+    },
+    {
+      "category": "Ozeane",
+      "points": 100,
+      "prompt": "Welcher Ozean ist der größte?",
+      "answer": "Der Pazifik"
+    },
+    {
+      "category": "Ozeane",
+      "points": 200,
+      "prompt": "Welcher Ozean liegt zwischen Europa und Amerika?",
+      "answer": "Der Atlantik"
+    },
+    {
+      "category": "Ozeane",
+      "points": 300,
+      "prompt": "Wie heißt das Meer rund um den Nordpol?",
+      "answer": "Das Nordpolarmeer"
+    },
+    {
+      "category": "Ozeane",
+      "points": 400,
+      "prompt": "Welcher Ozean liegt zwischen Afrika, Asien und Australien?",
+      "answer": "Der Indische Ozean"
+    },
+    {
+      "category": "Tiere der Welt",
+      "points": 100,
+      "prompt": "Welches Tier mit einem Beutel hüpft durch Australien?",
+      "answer": "Das Känguru"
+    },
+    {
+      "category": "Tiere der Welt",
+      "points": 200,
+      "prompt": "Welcher schwarz-weiße Bär frisst in China Bambus?",
+      "answer": "Der Große Panda"
+    },
+    {
+      "category": "Tiere der Welt",
+      "points": 300,
+      "prompt": "Welcher Vogel lebt in der Antarktis und kann nicht fliegen?",
+      "answer": "Der Pinguin"
+    },
+    {
+      "category": "Tiere der Welt",
+      "points": 400,
+      "prompt": "Welches Tier aus Afrika hat einen sehr langen Hals?",
+      "answer": "Die Giraffe"
+    },
+    {
+      "category": "Berühmte Bauwerke",
+      "points": 100,
+      "prompt": "In welcher Stadt steht der Eiffelturm?",
+      "answer": "In Paris"
+    },
+    {
+      "category": "Berühmte Bauwerke",
+      "points": 200,
+      "prompt": "In welchem Land stehen die Pyramiden von Gizeh?",
+      "answer": "In Ägypten"
+    },
+    {
+      "category": "Berühmte Bauwerke",
+      "points": 300,
+      "prompt": "Welche sehr lange Mauer steht in China?",
+      "answer": "Die Chinesische Mauer"
+    },
+    {
+      "category": "Berühmte Bauwerke",
+      "points": 400,
+      "prompt": "In welcher Stadt in Usbekistan liegt der Registan?",
+      "answer": "In Samarkand"
+    },
+    {
+      "category": "Wetter",
+      "points": 100,
+      "prompt": "Was fällt bei großer Kälte oft aus den Wolken?",
+      "answer": "Schnee"
+    },
+    {
+      "category": "Wetter",
+      "points": 200,
+      "prompt": "Wie heißt der bunte Bogen, den man nach dem Regen sehen kann?",
+      "answer": "Der Regenbogen"
+    },
+    {
+      "category": "Wetter",
+      "points": 300,
+      "prompt": "Wie nennt man ein sehr trockenes Gebiet, in dem es kaum regnet?",
+      "answer": "Eine Wüste"
+    },
+    {
+      "category": "Wetter",
+      "points": 400,
+      "prompt": "Mit welchem Gerät misst man die Temperatur?",
+      "answer": "Mit dem Thermometer"
+    }
+  ]
+}

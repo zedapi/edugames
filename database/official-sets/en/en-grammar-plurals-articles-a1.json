@@ -1,0 +1,219 @@
+{
+  "source": "en-grammar-plurals-articles-a1",
+  "cover": "covers/en-grammar-plurals-articles-a1.webp",
+  "game_key": "tug_of_war",
+  "title": "English Grammar: Plurals & Articles — Easy (A1)",
+  "description": "Choose the right plural or article (a, an, the). Easy A1 English grammar for grades 1–4.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "prompt": "One cat, two ___.",
+      "options": [
+        "cates",
+        "cats",
+        "caties",
+        "cat"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "One box, two ___.",
+      "options": [
+        "boxs",
+        "boxen",
+        "boxes",
+        "box"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "One child, three ___.",
+      "options": [
+        "childs",
+        "children",
+        "childrens",
+        "child"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "One man, two ___.",
+      "options": [
+        "men",
+        "mens",
+        "mans",
+        "man"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "One foot, two ___.",
+      "options": [
+        "feets",
+        "feet",
+        "foot",
+        "foots"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "One tooth, many ___.",
+      "options": [
+        "teeths",
+        "teeth",
+        "tooth",
+        "tooths"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "One mouse, two ___.",
+      "options": [
+        "mice",
+        "mouses",
+        "mouse",
+        "mices"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "One baby, two ___.",
+      "options": [
+        "babys",
+        "babyes",
+        "babies",
+        "baby"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "One leaf, many ___.",
+      "options": [
+        "leaves",
+        "leaf",
+        "leafes",
+        "leafs"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "One woman, two ___.",
+      "options": [
+        "womans",
+        "womens",
+        "women",
+        "woman"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "I have ___ apple.",
+      "options": [
+        "an",
+        "two",
+        "these",
+        "a"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "She has ___ dog.",
+      "options": [
+        "those",
+        "an",
+        "two",
+        "a"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "It is ___ umbrella.",
+      "options": [
+        "an",
+        "two",
+        "these",
+        "a"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "He is ___ teacher.",
+      "options": [
+        "an",
+        "two",
+        "a",
+        "many"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "I see ___ elephant.",
+      "options": [
+        "two",
+        "a",
+        "these",
+        "an"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "___ sun is hot today.",
+      "options": [
+        "Two",
+        "The",
+        "A",
+        "An"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "There are three ___ on the table.",
+      "options": [
+        "bookes",
+        "book",
+        "books",
+        "a book"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "I eat ___ egg every morning.",
+      "options": [
+        "two",
+        "a",
+        "these",
+        "an"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "This is ___ orange.",
+      "options": [
+        "two",
+        "these",
+        "a",
+        "an"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Two ___ are in the sky.",
+      "options": [
+        "a bird",
+        "birdes",
+        "bird",
+        "birds"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

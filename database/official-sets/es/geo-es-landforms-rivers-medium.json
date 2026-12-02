@@ -1,0 +1,217 @@
+{
+  "source": "geo-es-landforms-rivers-medium",
+  "cover": "covers/geo-en-landforms-rivers-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Geografía: Relieve y ríos — Medio",
+  "description": "Preguntas de nivel medio sobre montañas, valles, islas, ríos y desiertos para alumnos de 5.º a 7.º curso.",
+  "language": "es",
+  "subject_code": "geografiya",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "¿Cómo se llama una elevación del terreno muy alta y con laderas empinadas?",
+      "options": [
+        "Una playa",
+        "Una montaña",
+        "Un valle",
+        "Una llanura"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cómo se llama una gran extensión de terreno llano y bajo?",
+      "options": [
+        "Un acantilado",
+        "Un cañón",
+        "Una montaña",
+        "Una llanura"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cómo se llama una porción de tierra rodeada de agua por todas partes?",
+      "options": [
+        "Una península",
+        "Un valle",
+        "Una isla",
+        "Una meseta"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cómo se llama una porción de tierra rodeada de agua por todas partes menos por una?",
+      "options": [
+        "Un delta",
+        "Una península",
+        "Una isla",
+        "Un desierto"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cómo se llama la zona baja entre montañas por donde suele pasar un río?",
+      "options": [
+        "Un valle",
+        "Un acantilado",
+        "Una cima",
+        "Una meseta"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cómo se llama el lugar donde nace un río?",
+      "options": [
+        "La orilla",
+        "El nacimiento",
+        "La desembocadura",
+        "El delta"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cómo se llama el lugar donde un río llega al mar o a un lago?",
+      "options": [
+        "El cauce",
+        "La desembocadura",
+        "El nacimiento",
+        "La orilla"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuál es el río más largo de África?",
+      "options": [
+        "El Nilo",
+        "El Congo",
+        "El Zambeze",
+        "El Níger"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué gran río de Asia Central pasa por Uzbekistán y corre hacia el mar de Aral?",
+      "options": [
+        "El Ganges",
+        "El Danubio",
+        "El Volga",
+        "El Amu Daria"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuál es el río más largo de la península ibérica?",
+      "options": [
+        "El Ebro",
+        "El Guadalquivir",
+        "El Júcar",
+        "El Tajo"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Una montaña que puede entrar en erupción es un…",
+      "options": [
+        "cañón",
+        "glaciar",
+        "volcán",
+        "acantilado"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Una gran masa de hielo que avanza muy despacio, como un río, es un…",
+      "options": [
+        "glaciar",
+        "delta",
+        "géiser",
+        "cañón"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Una colina de arena formada por el viento es una…",
+      "options": [
+        "cordillera",
+        "meseta",
+        "bahía",
+        "duna"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cómo se llama una llanura extensa y elevada, como la que ocupa el centro de España?",
+      "options": [
+        "Un valle",
+        "Un delta",
+        "Una meseta",
+        "Una bahía"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cómo se llama un valle estrecho y profundo, de paredes casi verticales, excavado por un río?",
+      "options": [
+        "Una duna",
+        "Un cañón",
+        "Una llanura",
+        "Una bahía"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuál es la montaña más alta del mundo?",
+      "options": [
+        "El Everest",
+        "El Kilimanjaro",
+        "El Mont Blanc",
+        "El Elbrus"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Una entrada del mar en la costa, más pequeña que un golfo, es una…",
+      "options": [
+        "península",
+        "meseta",
+        "llanura",
+        "bahía"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cómo se llama el terreno de barro y arena que se forma en la desembocadura de ríos como el Ebro?",
+      "options": [
+        "Un cañón",
+        "Un acantilado",
+        "Un delta",
+        "Un glaciar"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuál es el desierto más grande de África?",
+      "options": [
+        "El Kalahari",
+        "El Gobi",
+        "El Sáhara",
+        "El de Atacama"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cómo se llama un río que desemboca en otro río más grande?",
+      "options": [
+        "Un afluente",
+        "Un delta",
+        "Un glaciar",
+        "Un cañón"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

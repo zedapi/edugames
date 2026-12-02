@@ -1,0 +1,98 @@
+{
+  "source": "it-es-data-spreadsheets-hard",
+  "cover": "covers/it-en-data-spreadsheets-hard.webp",
+  "game_key": "match_pairs",
+  "title": "Informática: Datos y hojas de cálculo — Difícil",
+  "description": "Une cada término de hojas de cálculo y datos con su significado. Nivel difícil para alumnos de 8.º a 11.º curso.",
+  "language": "es",
+  "subject_code": "informatika",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "left": "celda",
+      "right": "casilla donde se cruzan una fila y una columna"
+    },
+    {
+      "left": "fila",
+      "right": "línea horizontal de celdas"
+    },
+    {
+      "left": "columna",
+      "right": "línea vertical de celdas"
+    },
+    {
+      "left": "fórmula",
+      "right": "cálculo que empieza por el signo ="
+    },
+    {
+      "left": "SUMA",
+      "right": "calcula el total de un rango de números"
+    },
+    {
+      "left": "PROMEDIO",
+      "right": "calcula la media de unos números"
+    },
+    {
+      "left": "MAX",
+      "right": "devuelve el valor más alto"
+    },
+    {
+      "left": "MIN",
+      "right": "devuelve el valor más bajo"
+    },
+    {
+      "left": "CONTAR",
+      "right": "cuenta las celdas que contienen números"
+    },
+    {
+      "left": "libro",
+      "right": "archivo que contiene varias hojas"
+    },
+    {
+      "left": "ordenar",
+      "right": "colocar los datos de menor a mayor o de la A a la Z"
+    },
+    {
+      "left": "filtro",
+      "right": "muestra solo las filas que cumplen una condición"
+    },
+    {
+      "left": "hoja de cálculo",
+      "right": "cuadrícula de filas y columnas para trabajar con datos"
+    },
+    {
+      "left": "rango",
+      "right": "grupo de celdas, como A1:A10"
+    },
+    {
+      "left": "datos",
+      "right": "hechos y cifras que se pueden analizar"
+    },
+    {
+      "left": "base de datos",
+      "right": "conjunto de tablas de información relacionadas entre sí"
+    },
+    {
+      "left": "encabezado",
+      "right": "primera fila que da nombre a cada columna"
+    },
+    {
+      "left": "referencia de celda",
+      "right": "dirección de una celda, como B3"
+    },
+    {
+      "left": "gráfico circular",
+      "right": "muestra las partes de un todo"
+    },
+    {
+      "left": "gráfico de barras",
+      "right": "compara valores mediante barras"
+    }
+  ]
+}

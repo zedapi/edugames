@@ -1,0 +1,40 @@
+<?php
+
+return [
+    'title' => 'Gruppieren', 'description' => 'Ein interaktives Spiel zum Sortieren von Texten und Bildern in passende Gruppen.',
+    'create_title' => 'Gruppierungsset erstellen', 'edit_title' => ':title bearbeiten', 'play_title' => 'Gruppieren: :title', 'play' => 'Spiel starten',
+    'groups' => 'Gruppen', 'group' => 'Gruppe', 'group_name' => 'Gruppenname', 'element_content' => 'Elementinhalt', 'elements' => 'Elemente',
+    'element_count' => '{1}:count Element|[2,*]:count Elemente', 'group_count' => '{1}:count Gruppe|[2,*]:count Gruppen', 'show_title' => 'Gruppierungsset', 'show_help' => 'Elemente prüfen und das Spiel starten.', 'empty' => 'Keine spielbaren Elemente.',
+    'colors' => ['emerald' => 'Smaragd', 'blue' => 'Blau', 'violet' => 'Violett', 'amber' => 'Bernstein', 'rose' => 'Rosa', 'cyan' => 'Cyan', 'lime' => 'Limette', 'orange' => 'Orange'],
+    'builder' => [
+        'remove_background' => 'Hintergrund entfernen',
+        'details' => 'Set-Details', 'details_help' => 'Klasse, Fach und Sichtbarkeit wählen.', 'groups_help' => 'Mindestens zwei Gruppen erstellen. Hintergründe sind optional.',
+        'elements_help' => 'Jedes Element der richtigen Gruppe zuordnen.', 'add_group' => 'Gruppe hinzufügen', 'remove_group' => 'Gruppe entfernen', 'add_element' => 'Element hinzufügen',
+        'remove_element' => 'Element entfernen', 'group_placeholder' => 'Beispiel: Haustiere', 'text_placeholder' => 'Beispiel: Katze', 'text' => 'Text', 'image' => 'Bild',
+        'background' => 'Gruppenhintergrund', 'upload_background' => 'Hintergrund hochladen', 'upload_image' => 'Bild hochladen', 'optional_caption' => 'Bildunterschrift (optional)',
+        'color' => 'Farbe', 'save' => 'Set speichern', 'update' => 'Änderungen speichern', 'cancel' => 'Abbrechen', 'uploading' => 'Wird hochgeladen…', 'image_ready' => 'Bild bereit',
+    ],
+    'play_ui' => [
+        'progress' => 'Platziert', 'correct' => 'Richtig', 'mistakes' => 'Falsch', 'remaining' => 'Nicht platziert', 'restart' => 'Neu starten',
+        'check' => 'Antworten prüfen', 'checking' => 'Wird geprüft…', 'assign_all' => 'Lege vor der Prüfung alle Elemente in Gruppen.',
+        'ready_check' => 'Alle Elemente sind platziert. Prüfe jetzt deine Antworten.', 'drop_here' => 'Ausgewähltes Element hier ablegen', 'return_selected' => 'Auswahl zurücklegen',
+        'selected' => 'Element ausgewählt. Wähle jetzt eine Gruppe.', 'moved' => 'Element in die Gruppe verschoben.', 'returned' => 'Element in den Vorrat zurückgelegt.',
+        'results_summary' => ':correct von :total Elementen sind richtig.', 'correct_state' => 'Richtig platziert', 'incorrect_state' => 'Falsch platziert',
+        'wrong' => 'Einige Elemente sind falsch. Verschiebe die roten Karten.', 'right' => 'Alle Antworten sind richtig!',
+        'request_failed' => 'Antworten konnten nicht geprüft werden. Prüfe die Verbindung und versuche es erneut.',
+        'home' => 'Startseite', 'fullscreen' => 'Vollbild', 'exit_fullscreen' => 'Vollbild beenden', 'settings' => 'Ansichtseinstellungen', 'sound_on' => 'Ton an', 'sound_off' => 'Ton aus',
+        'complete_title' => 'Alle Elemente sind richtig gruppiert', 'complete_text' => 'Aufgabe erfolgreich abgeschlossen.', 'again' => 'Noch einmal', 'back' => 'Zurück zum Set',
+        'empty_title' => 'Spiel nicht bereit', 'empty_text' => 'Mindestens zwei Gruppen und zwei Elemente sind erforderlich.',
+    ],
+    'validation' => [
+        'group_unique' => 'Gruppennamen müssen eindeutig sein.', 'group_invalid' => 'Wählen Sie eine vorhandene Gruppe aus.', 'text_required' => 'Geben Sie den Textinhalt ein.',
+        'groups_min' => 'Fügen Sie mindestens :min Gruppen hinzu.',
+        'groups_max' => 'Ein Set kann höchstens :max Gruppen haben.',
+        'group_name_required' => 'Geben Sie den Gruppennamen ein.',
+        'group_name_max' => 'Der Gruppenname darf höchstens :max Zeichen lang sein.',
+        'elements_min' => 'Fügen Sie mindestens :min Elemente hinzu.',
+        'text_max' => 'Der Elementtext darf höchstens :max Zeichen lang sein.',
+        'image_required' => 'Laden Sie ein Bild hoch.', 'media_invalid' => 'Das Bild gehört zu einem anderen Benutzer oder Set.',
+        'complete_submission' => 'Lege vor der Prüfung alle Elemente in verfügbare Gruppen.',
+    ],
+];

@@ -1,0 +1,217 @@
+{
+  "source": "it-en-internet-safety-medium",
+  "cover": "covers/it-en-internet-safety-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Computers: Internet Safety — Medium",
+  "description": "Questions in English about passwords, scams, privacy and staying safe online for grades 5–7.",
+  "language": "en",
+  "subject_code": "informatika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "What is phishing?",
+      "options": [
+        "A type of keyboard",
+        "A fishing game",
+        "A fast internet connection",
+        "A trick to steal your personal data"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which is the safest password?",
+      "options": [
+        "password123",
+        "yourname2010",
+        "M4p!e#Tree92",
+        "qwerty"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What does \"https\" at the start of a web address mean?",
+      "options": [
+        "The site is fast",
+        "The connection is encrypted",
+        "The site has no ads",
+        "The site is free"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "A stranger online asks to meet you. What should you do?",
+      "options": [
+        "Agree to meet",
+        "Tell a trusted adult",
+        "Keep it a secret",
+        "Send your address"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is two-factor authentication?",
+      "options": [
+        "A second step to prove it is you",
+        "Two passwords on paper",
+        "Two computers at once",
+        "A double internet connection"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is cyberbullying?",
+      "options": [
+        "Playing online games",
+        "Sharing homework",
+        "Being mean to someone online",
+        "Fixing computers"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which information should you keep private?",
+      "options": [
+        "Your home address",
+        "Today's weather",
+        "Your favorite color",
+        "A movie you liked"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Before posting a photo online, you should ___.",
+      "options": [
+        "tag strangers",
+        "add your address",
+        "think about who can see it",
+        "post it immediately"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is a computer virus?",
+      "options": [
+        "A sick computer user",
+        "A slow cable",
+        "Harmful software that spreads",
+        "A broken screen"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What should you do with a suspicious email attachment?",
+      "options": [
+        "Reply with your password",
+        "Forward it to friends",
+        "Open it quickly",
+        "Don't open it"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is a firewall?",
+      "options": [
+        "A barrier that blocks unwanted traffic",
+        "A wall that stops fire",
+        "A type of cable",
+        "A screen saver"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Why should you update your apps?",
+      "options": [
+        "To fix security problems",
+        "To make them louder",
+        "To delete your files",
+        "To change your name"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which is a sign of a fake website?",
+      "options": [
+        "Fast loading",
+        "A padlock icon",
+        "A clear contact page",
+        "Spelling mistakes in the web address"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is a digital footprint?",
+      "options": [
+        "A photo of your foot",
+        "The trail of data you leave online",
+        "A computer mouse",
+        "A type of password"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "\"You won a prize! Click here!\" This message is probably ___.",
+      "options": [
+        "a scam",
+        "a real prize",
+        "a school message",
+        "a game update"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Who should know your passwords?",
+      "options": [
+        "Everyone online",
+        "Only you and a parent",
+        "Your friends",
+        "Your classmates"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Public Wi-Fi in a café is ___.",
+      "options": [
+        "faster than home Wi-Fi",
+        "less safe for private things",
+        "only for games",
+        "always perfectly safe"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is a privacy setting?",
+      "options": [
+        "A game level",
+        "A volume control",
+        "A screen brightness setting",
+        "A control over who sees your info"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "You see something scary online. What should you do?",
+      "options": [
+        "Share it",
+        "Keep watching",
+        "Close it and tell an adult",
+        "Send it to friends"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "A strong password should have ___.",
+      "options": [
+        "only your name",
+        "only numbers",
+        "your birthday",
+        "letters, numbers and symbols"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

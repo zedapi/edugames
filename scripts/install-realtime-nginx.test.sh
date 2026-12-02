@@ -1,0 +1,222 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+# Cases for scripts/install-realtime-nginx.sh. The guard it renders is the only
+# thing standing between a scanner and the broadcast server's handshake, and the
+# value it renders lives outside the repository, so the renderer's refusals are
+# as load-bearing as its output.
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$(dirname "$SCRIPT_DIR")"
+INSTALLER="$SCRIPT_DIR/install-realtime-nginx.sh"
+PHP_BIN="${PHP_BIN:-php}"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+FAILED=0
+pass() { printf '  ok   %s\n' "$1"; }
+fail() { printf '  FAIL %s\n' "$1"; FAILED=1; }
+skip() { printf '  skip %s\n' "$1"; }
+
+KEY=citestkeyaaaa0000001
+EXPLICIT=(--key="$KEY" --reverb-port=8080 --game-online-port=3100 --online-quiz-port=3200)
+RAW_TEST='if ($request_uri !~ "^/app/'"$KEY"'(\?|$)") {'
+RAW_TEST_ESCAPED='if ($request_uri !~ "^/app/aa\.bb\-cc_dd0000(\?|$)") {'
+
+run() { bash "$INSTALLER" "$@" > "$WORK/out" 2> "$WORK/err"; }
+
+echo "install-realtime-nginx cases"
+
+if run "${EXPLICIT[@]}" --dry-run; then
+    if grep -q "^location = /app/$KEY {\$" "$WORK/out" \
+        && grep -q '^location \^~ /app/ {$' "$WORK/out" \
+        && grep -q 'proxy_pass http://127.0.0.1:8080;' "$WORK/out" \
+        && grep -q 'proxy_hide_header X-Powered-By;' "$WORK/out" \
+        && [ "$(grep -c 'add_header X-Edge-Guard "realtime" always;' "$WORK/out")" -eq 2 ] \
+        && grep -Fq "$RAW_TEST" "$WORK/out" \
+        && grep -q 'if ($http_upgrade !~\* "\^websocket\$") {' "$WORK/out"; then
+        pass "renders both locations, the upstream port, the banner strip, both guard markers and both refusal tests"
+    else
+        fail "rendered output is missing one of the guard's parts"
+    fi
+else
+    fail "valid explicit values did not render: $(cat "$WORK/err")"
+fi
+
+if ! grep -qE '__[A-Z_]+__' "$WORK/out"; then
+    pass "no placeholder survives a render"
+else
+    fail "a placeholder survived: $(grep -oE '__[A-Z_]+__' "$WORK/out" | sort -u | tr '\n' ' ')"
+fi
+
+# A key with a regex metacharacter must be escaped in the $request_uri test, or
+# the raw-form refusal silently accepts more than the key.
+if run --key='aa.bb-cc_dd0000' --dry-run \
+    && grep -Fq "$RAW_TEST_ESCAPED" "$WORK/out"; then
+    pass "a key containing . or - is escaped inside the raw-URI test"
+else
+    fail "a regex metacharacter in the key reached the raw-URI test unescaped"
+fi
+
+if ! run --key="" --reverb-port=8080 --dry-run && grep -q 'REVERB_APP_KEY is empty' "$WORK/err"; then
+    pass "an empty key stops the render"
+else
+    fail "an empty key was rendered into a location"
+fi
+
+if ! run --key='abc"def;root /etc' --dry-run && grep -q 'not renderable into an nginx location' "$WORK/err"; then
+    pass "a key that could end the directive stops the render"
+else
+    fail "a key with nginx syntax in it was rendered"
+fi
+
+if ! run --key=short --dry-run; then
+    pass "a key below the minimum length stops the render"
+else
+    fail "a 5-character key was rendered"
+fi
+
+if ! run --key="$KEY" --reverb-port='80; return 200' --dry-run && grep -q 'is not a port' "$WORK/err"; then
+    pass "a port that is not a number stops the render"
+else
+    fail "a non-numeric port was rendered into proxy_pass"
+fi
+
+
+if ! run "${EXPLICIT[@]}" --server-path=/ws --dry-run && grep -q 'canonical-path.conf exempts' "$WORK/err"; then
+    pass "a prefix canonical-path.conf does not exempt stops the render"
+else
+    fail "a prefix whose long-polling handshake would be 301'd was rendered"
+fi
+
+cat > "$WORK/template" <<'TPL'
+location = /app/__REVERB_APP_KEY__ { proxy_pass http://127.0.0.1:__REVERB_PUBLISH_PORT__; }
+location = /__A_NEW_PLACEHOLDER__ { return 404; }
+TPL
+if ! run "${EXPLICIT[@]}" --template="$WORK/template" --dry-run \
+    && grep -q 'unrendered placeholder' "$WORK/err"; then
+    pass "a placeholder the renderer does not know stops the install"
+else
+    fail "an unknown placeholder would have been installed literally"
+fi
+
+# The .env reader. phpdotenv is the only parser whose answer matters, because the
+# application reads the same file with it; a shell reader disagrees over all of
+# the forms below, and each disagreement renders a guard for a key the page does
+# not publish.
+# Written before the reader's own cases, because the missing-PHP case below needs a
+# readable .env whether or not this checkout can run phpdotenv: without it that case
+# fails on the file rather than on the interpreter, which is how CI first saw it red.
+cat > "$WORK/.env" <<ENV
+APP_URL=https://edugames.uz
+REVERB_APP_KEY=wrongfirstvalue0001
+export GAME_ONLINE_PORT=3100
+ONLINE_QUIZ_PORT=3200 # the quiz port
+REVERB_PUBLISH_PORT = 8080
+REVERB_SERVER_PATH=
+REVERB_APP_KEY="$KEY"
+ENV
+
+if [ -r "$REPO_DIR/vendor/autoload.php" ] && command -v "$PHP_BIN" >/dev/null 2>&1; then
+    if run --env="$WORK/.env" --php="$PHP_BIN" --dry-run; then
+        if grep -q "^location = /app/$KEY {\$" "$WORK/out" \
+            && grep -q 'proxy_pass http://127.0.0.1:8080;' "$WORK/out" \
+            && grep -q 'proxy_pass http://127.0.0.1:3100;' "$WORK/out" \
+            && grep -q 'proxy_pass http://127.0.0.1:3200;' "$WORK/out"; then
+            pass "the .env is read as the application reads it: last duplicate wins, export stripped, inline comment stripped, spaces around = tolerated, quotes stripped"
+        else
+            fail "the .env read disagrees with phpdotenv: $(grep -o 'location = /app/[A-Za-z0-9]*' "$WORK/out" | head -1)"
+        fi
+    else
+        fail "a valid .env did not render: $(cat "$WORK/err")"
+    fi
+
+    printf 'REVERB_APP_KEY=\n' > "$WORK/empty.env"
+    if ! run --env="$WORK/empty.env" --php="$PHP_BIN" --dry-run && grep -q 'REVERB_APP_KEY is empty' "$WORK/err"; then
+        pass "an empty key in the .env stops the render"
+    else
+        fail "an empty key in the .env was rendered"
+    fi
+else
+    skip "no vendor/autoload.php or no PHP at '$PHP_BIN': the .env reader was not exercised"
+fi
+
+# The installer refuses on vendor/autoload.php before it looks at --php, so this case
+# only has an interpreter to miss where the reader could have run at all.
+if [ -r "$REPO_DIR/vendor/autoload.php" ]; then
+    if ! run --env="$WORK/.env" --php="$WORK/no-such-php" --dry-run && grep -q 'no PHP at' "$WORK/err"; then
+        pass "a missing PHP stops the render rather than falling back to a shell parser"
+    else
+        fail "a missing PHP did not stop the .env read: $(cat "$WORK/err")"
+    fi
+else
+    skip "no vendor/autoload.php: the installer refuses on the autoload path before --php"
+fi
+
+TARGET="$WORK/realtime.conf"
+if run "${EXPLICIT[@]}" --target="$TARGET" --test='true' --reload='true' && [ -f "$TARGET" ]; then
+    pass "installs when the target does not exist yet"
+else
+    fail "a first install did not write the target: $(cat "$WORK/err")"
+fi
+
+BEFORE="$(find "$WORK" -name 'realtime.conf.bak-*' | wc -l)"
+if run "${EXPLICIT[@]}" --target="$TARGET" --test='false' --reload='false' \
+    && grep -q 'already current' "$WORK/out" \
+    && [ "$(find "$WORK" -name 'realtime.conf.bak-*' | wc -l)" -eq "$BEFORE" ]; then
+    pass "an unchanged render writes nothing, reloads nothing and keeps no backup"
+else
+    fail "a second identical run touched the host"
+fi
+
+printf 'stale\n' > "$TARGET"
+if ! run "${EXPLICIT[@]}" --target="$TARGET" --test='false' --reload='true' \
+    && [ "$(cat "$TARGET")" = "stale" ]; then
+    pass "a failed config test restores the previous file"
+else
+    fail "a failed config test left the candidate installed"
+fi
+
+printf 'stale\n' > "$TARGET"
+if ! run "${EXPLICIT[@]}" --target="$TARGET" --test='true' --reload='false' \
+    && [ "$(cat "$TARGET")" = "stale" ]; then
+    pass "a failed reload restores the previous file"
+else
+    fail "a failed reload left the candidate installed"
+fi
+
+# nginx refuses to load a configuration whose `include` names a missing file, so
+# removing the target would take the vhost down rather than just the websocket.
+rm -f "$TARGET"
+if ! run "${EXPLICIT[@]}" --target="$TARGET" --test='false' --reload='true' \
+    && [ -f "$TARGET" ] \
+    && grep -q 'Placeholder written by' "$TARGET" \
+    && ! grep -q 'proxy_pass' "$TARGET"; then
+    pass "a failed first install leaves a parseable placeholder, not a missing file"
+else
+    fail "a failed first install left no file, so an include of it would be fatal"
+fi
+
+# A failed verify must NOT restore: the rendered guard refuses more than
+# whatever preceded it, and on staging what preceded it was a fully open prefix.
+rm -f "$TARGET"
+run "${EXPLICIT[@]}" --target="$TARGET" --test='true' --reload='true'
+printf 'stale\n' > "$TARGET"
+cat > "$WORK/fake-verify" <<'FAKE'
+#!/usr/bin/env bash
+exit 1
+FAKE
+chmod +x "$WORK/fake-verify"
+cp "$INSTALLER" "$WORK/install-copy.sh"
+cp "$WORK/fake-verify" "$WORK/verify-realtime-guard.sh"
+if ! bash "$WORK/install-copy.sh" "${EXPLICIT[@]}" --template="$REPO_DIR/deploy/nginx/realtime.conf.template" \
+        --target="$TARGET" --test='true' --reload='true' --verify=http://127.0.0.1:1 > "$WORK/out" 2> "$WORK/err" \
+    && grep -q 'proxy_pass' "$TARGET" \
+    && grep -q 'it is still in place' "$WORK/err"; then
+    pass "a failed verify keeps the guard it installed and still fails"
+else
+    fail "a failed verify restored the file the guard replaced"
+fi
+
+[ "$FAILED" -eq 0 ] || { echo "install-realtime-nginx cases: FAILED"; exit 1; }
+echo "install-realtime-nginx cases: ok"

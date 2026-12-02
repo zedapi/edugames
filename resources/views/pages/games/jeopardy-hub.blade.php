@@ -1,0 +1,66 @@
+@extends('layouts.app')
+
+@section('content')
+    @include('partials.form-feedback')
+
+    <div
+        class="dashboard-page"
+        x-data="gameHubPage({
+            metaUpdatedMessage: @js(__('games.messages.meta_updated')),
+            actionFailedMessage: @js(__('games.copy_failed')),
+            linkCopiedMessage: @js(__('games.link_copied')),
+            setPublishedMessage: @js(__('games.private_share.published')),
+            publishedNotCopiedMessage: @js(__('games.private_share.published_copy_failed')),
+            publishFailedCopiedMessage: @js(__('games.private_share.publish_failed_copied')),
+            publishFailedNotCopiedMessage: @js(__('games.private_share.publish_failed_not_copied')),
+            titleRequiredMessage: @js(__('games.card_edit.name_required')),
+            initialTab: @js($currentTab),
+            tabs: @js($canViewPrivateTab ? ['public', 'me'] : ['public']),
+        })"
+        x-on:open-delete="openDeleteModal($event.detail.action, $event.detail.title)"
+        x-on:open-edit-meta="openEditMeta($event.detail.action, $event.detail.title, $event.detail.description)"
+        x-on:open-private-share="openPrivateShare($event.detail)"
+    >
+        <section class="dashboard-surface dashboard-surface--viewport">
+            <div class="dashboard-surface-header block">
+                @include('pages.games.partials.hub-header', [
+                    'title' => __('jeopardy.hub_title'),
+                    'description' => __('jeopardy.hub_description'),
+                    'createGameKey' => 'jeopardy',
+                ])
+
+                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.jeopardy.hub'])
+            </div>
+
+            @include('pages.games.partials.hub-sets-panel', [
+                'sets' => $publicSets,
+                'panelScope' => 'public',
+                'gameKey' => 'jeopardy',
+                'playRouteName' => 'games.jeopardy.play',
+                'playText' => __('games.play'),
+                'createGameKey' => 'jeopardy',
+                'requiresAuthToPlay' => false,
+            ])
+
+            @if ($canViewPrivateTab && $mineSets)
+                @include('pages.games.partials.hub-sets-panel', [
+                    'sets' => $mineSets,
+                    'panelScope' => 'me',
+                    'gameKey' => 'jeopardy',
+                    'playRouteName' => 'games.jeopardy.play',
+                    'playText' => __('games.play'),
+                    'createGameKey' => 'jeopardy',
+                    'requiresAuthToPlay' => false,
+                ])
+            @endif
+
+            @include('pages.games.partials.hub-about', ['aboutKey' => 'jeopardy'])
+        </section>
+
+        @include('pages.games.partials.hub-delete-modal', ['titleId' => 'jeopardy-delete-set-modal-title'])
+
+        @include('pages.games.partials.hub-edit-modal')
+
+        @include('pages.games.partials.hub-share-private-modal')
+    </div>
+@endsection

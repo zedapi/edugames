@@ -1,0 +1,218 @@
+{
+  "source": "es-vocab-food-cooking-a2",
+  "cover": "covers/en-vocab-food-cooking-a2.webp",
+  "game_key": "tug_of_war",
+  "title": "Vocabulario de español: Comida y cocina — Medio (A2)",
+  "description": "Preguntas de nivel A2 sobre alimentos, comidas del día y palabras de cocina, para alumnos de 5.º a 7.º curso.",
+  "language": "es",
+  "subject_code": "ES_LANG",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "prompt": "¿Con qué cortas el pan?",
+      "options": [
+        "Con un plato",
+        "Con una cuchara",
+        "Con un cuchillo",
+        "Con un vaso"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cómo se llama la primera comida del día?",
+      "options": [
+        "La cena",
+        "El almuerzo",
+        "La merienda",
+        "El desayuno"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuál de estos alimentos es una verdura?",
+      "options": [
+        "La zanahoria",
+        "La manzana",
+        "El plátano",
+        "La cereza"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuál de estos alimentos es una fruta?",
+      "options": [
+        "La lechuga",
+        "La patata",
+        "La cebolla",
+        "La pera"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Para hacer un bizcocho, lo metes en el ___.",
+      "options": [
+        "frigorífico",
+        "fregadero",
+        "congelador",
+        "horno"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "La leche, el queso y el yogur son productos ___.",
+      "options": [
+        "integrales",
+        "del mar",
+        "lácteos",
+        "cárnicos"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué significa «hervir» agua?",
+      "options": [
+        "Calentarla hasta que hace burbujas",
+        "Meterla en el congelador",
+        "Echarla en un vaso",
+        "Mezclarla con una cuchara"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué verbo significa «cortar en trozos muy pequeños»?",
+      "options": [
+        "Picar",
+        "Freír",
+        "Echar",
+        "Hervir"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Guardamos la comida fría en el ___.",
+      "options": [
+        "tostador",
+        "horno",
+        "frigorífico",
+        "microondas"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué bebida se hace con hojas?",
+      "options": [
+        "La limonada",
+        "El té",
+        "El zumo de naranja",
+        "La leche"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "El azúcar tiene un sabor ___.",
+      "options": [
+        "amargo",
+        "salado",
+        "ácido",
+        "dulce"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "El limón tiene un sabor ___.",
+      "options": [
+        "ácido",
+        "dulce",
+        "salado",
+        "picante"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cómo se llama la lista de platos de un restaurante?",
+      "options": [
+        "El ticket",
+        "La carta",
+        "La receta",
+        "La cuenta"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Una ___ explica cómo preparar un plato.",
+      "options": [
+        "receta",
+        "cuenta",
+        "etiqueta",
+        "carta"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Con qué tomas la sopa?",
+      "options": [
+        "Con unos palillos",
+        "Con una cuchara",
+        "Con un cuchillo",
+        "Con un tenedor"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "«Freír» es cocinar un alimento en ___ caliente.",
+      "options": [
+        "agua",
+        "aceite",
+        "hielo",
+        "leche"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "El pan se hace sobre todo con ___.",
+      "options": [
+        "sal",
+        "arroz",
+        "harina",
+        "azúcar"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué comida tomamos por la noche?",
+      "options": [
+        "La merienda",
+        "El almuerzo",
+        "El desayuno",
+        "La cena"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "La persona que prepara la comida en un restaurante es el ___.",
+      "options": [
+        "camarero",
+        "cajero",
+        "cocinero",
+        "agricultor"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "El helado se sirve ___.",
+      "options": [
+        "hervido",
+        "frío",
+        "caliente",
+        "frito"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

@@ -1,0 +1,877 @@
+.free-game-page[data-game="memory"] {
+    --bg-secondary: #ffffff;
+    --bg-tertiary: #e8eef3;
+    --blue-primary: #2aabee;
+    --blue-dark: #229ed9;
+    --blue-light: #e3f4fc;
+    --text-primary: #1a2b3c;
+    --text-secondary: #5f7d95;
+    --text-muted: #8fa3b3;
+    --success: #34c759;
+    --error: #ff3b30;
+    --warning: #ff9500;
+    --card-hidden: linear-gradient(145deg, #fff1d6 0%, #ffd38f 55%, #ffb464 100%);
+    --card-hidden-border: rgba(255, 163, 74, 0.6);
+    --card-hidden-border-strong: rgba(255, 138, 61, 0.95);
+    --card-hidden-glow: rgba(255, 179, 94, 0.35);
+    --card-hidden-glow-strong: rgba(255, 140, 60, 0.45);
+    --card-target: linear-gradient(145deg, #dffcf2 0%, #aaf0df 55%, #6dd7c0 100%);
+    --card-target-border: rgba(71, 186, 162, 0.65);
+    --card-target-border-strong: rgba(47, 166, 143, 0.95);
+    --card-target-glow: rgba(107, 220, 196, 0.35);
+    --card-target-glow-strong: rgba(47, 166, 143, 0.45);
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+    --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.12);
+    --radius: 12px;
+    --radius-lg: 16px;
+    --board-size: min(320px, 46vh);
+    --game-accent: #2aabee;
+    --game-accent-strong: #229ed9;
+    --game-accent-soft: rgba(42, 171, 238, 0.1);
+    --game-accent-rgb: 42, 171, 238;
+    --game-panel-glow: rgba(42, 171, 238, 0.08);
+    --game-panel-glow-soft: rgba(42, 171, 238, 0.04);
+}
+
+.free-game-page[data-game="memory"] .hidden:not(.card) {
+    display: none !important;
+}
+
+.free-game-page[data-game="memory"] .free-game-workspace {
+    align-items: start;
+}
+
+.free-game-page[data-game="memory"] .game-surface {
+    gap: 16px;
+    padding: clamp(16px, 2.6vw, 24px);
+    border: 1px solid rgba(0, 0, 0, 0.04);
+    border-radius: 24px;
+    background: #ffffff;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+}
+
+.free-game-page[data-game="memory"] .game-surface::before {
+    display: none;
+}
+
+.free-game-page[data-game="memory"] .game-topbar {
+    gap: 14px;
+}
+
+.free-game-page[data-game="memory"] .free-game-back {
+    color: var(--text-primary);
+    font-size: 0.98rem;
+    font-weight: 700;
+}
+
+.free-game-page[data-game="memory"] .free-game-back:hover {
+    color: var(--blue-primary);
+}
+
+.free-game-page[data-game="memory"] .stats-bar {
+    justify-content: center;
+    gap: 12px;
+    width: auto;
+    padding: 8px 12px;
+    border-radius: 16px;
+    background: var(--bg-secondary);
+    box-shadow: var(--shadow-sm);
+}
+
+.free-game-page[data-game="memory"] .stat-item {
+    min-width: 78px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.free-game-page[data-game="memory"] .stat-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.free-game-page[data-game="memory"] .stat-value {
+    color: var(--blue-primary);
+    font-size: clamp(0.9rem, 2.6vw, 1.05rem);
+}
+
+.free-game-page[data-game="memory"] .stat-max {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.free-game-page[data-game="memory"] .identity-card {
+    flex: 1 1 280px;
+    padding: 8px 10px;
+    border: 1px solid rgba(203, 213, 225, 0.6);
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: var(--shadow-sm);
+}
+
+.free-game-page[data-game="memory"] .identity-card.is-compact {
+    flex: 0 0 auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.free-game-page[data-game="memory"] .identity-card.is-compact .identity-card__controls {
+    justify-content: flex-end;
+}
+
+.free-game-page[data-game="memory"] .identity-card.is-compact .identity-card__field {
+    display: none;
+}
+
+.free-game-page[data-game="memory"] .leaderboard-input input {
+    min-height: 42px;
+    border: 1px solid rgba(203, 213, 225, 0.8);
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: none;
+}
+
+.free-game-page[data-game="memory"] .leaderboard-input input:focus {
+    border-color: rgba(42, 171, 238, 0.45);
+    box-shadow: 0 0 0 4px rgba(42, 171, 238, 0.12);
+}
+
+.free-game-page[data-game="memory"] .game-container {
+    width: 100%;
+    max-width: var(--board-size);
+    display: grid;
+    gap: 14px;
+    margin: 0 auto;
+    min-width: 0;
+}
+
+.free-game-page[data-game="memory"] .game-play {
+    display: contents;
+}
+
+.free-game-page[data-game="memory"] .timer-section {
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid rgba(203, 213, 225, 0.6);
+    border-radius: 12px;
+    background: #f8fafc;
+    box-shadow: none;
+}
+
+.free-game-page[data-game="memory"] #status-text {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.free-game-page[data-game="memory"] .timer-controls {
+    gap: 8px;
+}
+
+.free-game-page[data-game="memory"] .timer-badge {
+    min-width: 34px;
+    min-height: auto;
+    padding: 2px 6px;
+    border-radius: 20px;
+    background: var(--blue-primary);
+    font-size: 10px;
+    box-shadow: none;
+}
+
+.free-game-page[data-game="memory"] .timer-badge.warning {
+    background: var(--warning);
+}
+
+.free-game-page[data-game="memory"] .timer-badge.danger {
+    background: var(--error);
+    animation: pulse 0.5s ease infinite;
+}
+
+.free-game-page[data-game="memory"] .restart-inline-btn {
+    min-height: 30px;
+    padding: 0 12px;
+    border: 1px solid rgba(42, 171, 238, 0.2);
+    border-radius: 999px;
+    background: #ffffff;
+    color: var(--blue-primary);
+    font-size: 11px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+.free-game-page[data-game="memory"] .restart-inline-btn:hover {
+    background: var(--blue-primary);
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px rgba(42, 171, 238, 0.24);
+}
+
+.free-game-page[data-game="memory"] .timer-bar-wrapper {
+    height: 3px;
+    border-radius: 4px;
+    background: var(--bg-tertiary);
+}
+
+.free-game-page[data-game="memory"] .timer-bar {
+    background: linear-gradient(90deg, var(--blue-primary), var(--blue-dark));
+    transition: width 1s linear;
+    box-shadow: none;
+}
+
+.free-game-page[data-game="memory"] .ready-btn {
+    min-height: 40px;
+    padding: 8px 16px;
+    border: 1px solid rgba(30, 136, 229, 0.2);
+    border-radius: var(--radius);
+    background: #2aabee;
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 600;
+    box-shadow: 0 6px 14px rgba(42, 171, 238, 0.2);
+}
+
+.free-game-page[data-game="memory"] .ready-btn::before {
+    display: none;
+}
+
+.free-game-page[data-game="memory"] .ready-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    background: #2aabee;
+    box-shadow: 0 8px 18px rgba(42, 171, 238, 0.25);
+}
+
+.free-game-page[data-game="memory"] .board-shell {
+    width: 100%;
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+}
+
+.free-game-page[data-game="memory"] .board-shell::before {
+    display: none;
+}
+
+.free-game-page[data-game="memory"] .game-board {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 12px;
+    border-radius: var(--radius-lg);
+    background: #ffffff;
+    box-shadow: var(--shadow-md);
+}
+
+.free-game-page[data-game="memory"] .game-board.is-locked {
+    pointer-events: none;
+}
+
+.free-game-page[data-game="memory"] .game-board.is-result-locked {
+    opacity: 0.92;
+    filter: saturate(0.9);
+}
+
+.free-game-page[data-game="memory"] .game-board.is-result-locked .card {
+    cursor: not-allowed;
+}
+
+.free-game-page[data-game="memory"] .card {
+    aspect-ratio: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--card-hidden);
+    border: 0;
+    border-radius: clamp(8px, 2vw, 14px);
+    font-size: clamp(1rem, 5vw, 1.75rem);
+    font-weight: 800;
+    color: transparent;
+    cursor: default;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow: none;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.free-game-page[data-game="memory"] .card::before,
+.free-game-page[data-game="memory"] .card::after {
+    display: none;
+}
+
+.free-game-page[data-game="memory"] .card:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+.free-game-page[data-game="memory"] .card.active {
+    background: var(--blue-primary);
+    color: #ffffff;
+    box-shadow: 0 4px 20px rgba(42, 171, 238, 0.35);
+    animation: cardReveal 0.3s ease-out;
+}
+
+.free-game-page[data-game="memory"] .card.hidden {
+    background: var(--card-hidden);
+    color: transparent;
+    cursor: pointer;
+    border: 2px solid var(--card-hidden-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 6px 16px var(--card-hidden-glow);
+}
+
+.free-game-page[data-game="memory"] .card.hidden:not([data-val="0"]) {
+    --card-hidden: var(--card-target);
+    --card-hidden-border: var(--card-target-border);
+    --card-hidden-border-strong: var(--card-target-border-strong);
+    --card-hidden-glow: var(--card-target-glow);
+    --card-hidden-glow-strong: var(--card-target-glow-strong);
+}
+
+.free-game-page[data-game="memory"] .card.hidden:hover {
+    transform: scale(1.03);
+    border-color: var(--card-hidden-border-strong, var(--card-hidden-border));
+    box-shadow: 0 10px 24px var(--card-hidden-glow-strong, var(--card-hidden-glow));
+}
+
+.free-game-page[data-game="memory"] .card.hidden:active {
+    transform: scale(0.97);
+}
+
+.free-game-page[data-game="memory"] .card.correct {
+    background: var(--success);
+    border-color: transparent;
+    color: #ffffff;
+    box-shadow: none;
+    animation: correctPop 0.4s ease-out forwards;
+}
+
+.free-game-page[data-game="memory"] .card.wrong {
+    background: var(--error);
+    border-color: transparent;
+    color: #ffffff;
+    box-shadow: none;
+    animation: shake 0.4s ease;
+}
+
+.free-game-page[data-game="memory"] .leaderboard-card {
+    padding: clamp(12px, 2.5vw, 16px);
+    border: 1px solid rgba(203, 213, 225, 0.6);
+    border-radius: var(--radius-lg);
+    background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+    box-shadow: var(--shadow-md);
+}
+
+.free-game-page[data-game="memory"] .leaderboard-card::before {
+    display: none;
+}
+
+.free-game-page[data-game="memory"] .leaderboard-head {
+    padding-bottom: 10px;
+    border-bottom: 1px dashed rgba(148, 163, 184, 0.4);
+}
+
+.free-game-page[data-game="memory"] .leaderboard-title {
+    font-size: 14px;
+    color: var(--text-primary);
+}
+
+.free-game-page[data-game="memory"] .leaderboard-title svg {
+    color: var(--blue-primary);
+}
+
+.free-game-page[data-game="memory"] .leaderboard-subtitle {
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.free-game-page[data-game="memory"] .leaderboard-pill {
+    min-height: auto;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: var(--blue-light);
+    color: var(--blue-primary);
+    font-size: 10px;
+}
+
+.free-game-page[data-game="memory"] .leaderboard-item {
+    border: 1px solid rgba(0, 0, 0, 0.03);
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.free-game-page[data-game="memory"] .leaderboard-rank {
+    background: rgba(42, 171, 238, 0.1);
+    color: var(--blue-primary);
+}
+
+.free-game-page[data-game="memory"] .leaderboard-rank svg {
+    width: 15px;
+    height: 15px;
+}
+
+.free-game-page[data-game="memory"] .leaderboard-score .count {
+    color: var(--blue-primary);
+}
+
+.free-game-page[data-game="memory"] .modal-card {
+    width: min(90vw, 380px);
+    padding: clamp(44px, 7vw, 56px) clamp(20px, 4vw, 28px) clamp(24px, 5vw, 36px);
+    border: 0;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: var(--shadow-lg);
+    text-align: center;
+}
+
+.free-game-page[data-game="memory"] .modal-card::before,
+.free-game-page[data-game="memory"] .modal-card::after,
+.free-game-page[data-game="memory"] .modal-card[data-result]::before {
+    display: none;
+}
+
+.free-game-page[data-game="memory"] .modal-close {
+    top: clamp(14px, 3vw, 18px);
+    right: clamp(14px, 3vw, 18px);
+    width: 40px;
+    height: 40px;
+    border: 1px solid rgba(148, 163, 184, 0.26);
+    background: rgba(241, 245, 249, 0.92);
+    box-shadow: none;
+}
+
+.free-game-page[data-game="memory"] .modal-close:hover {
+    transform: translateY(-1px);
+    background: #ffffff;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
+}
+
+.free-game-page[data-game="memory"] .modal-icon {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto clamp(14px, 3vw, 20px);
+    border-radius: 50%;
+    box-shadow: none;
+}
+
+.free-game-page[data-game="memory"] .modal-icon::after {
+    display: none;
+}
+
+.free-game-page[data-game="memory"] .modal-icon.timeout {
+    background: linear-gradient(135deg, var(--warning), #e68600);
+}
+
+.free-game-page[data-game="memory"] .modal-icon.wrong {
+    background: linear-gradient(135deg, var(--error), #d62d23);
+}
+
+.free-game-page[data-game="memory"] .modal-icon.victory {
+    background: linear-gradient(135deg, var(--success), #2ba84a);
+}
+
+.free-game-page[data-game="memory"] .modal-icon svg {
+    width: 28px;
+    height: 28px;
+    color: #ffffff;
+}
+
+.free-game-page[data-game="memory"] .modal-title {
+    margin: 0 0 clamp(6px, 1.5vw, 10px);
+    font-size: clamp(1.2rem, 4.5vw, 1.5rem);
+}
+
+.free-game-page[data-game="memory"] .modal-score,
+.free-game-page[data-game="memory"] .modal-card[data-result="timeout"] .modal-score,
+.free-game-page[data-game="memory"] .modal-card[data-result="wrong"] .modal-score,
+.free-game-page[data-game="memory"] .modal-card[data-result="tamper"] .modal-score,
+.free-game-page[data-game="memory"] .modal-card[data-result="victory"] .modal-score {
+    margin: clamp(12px, 3vw, 18px) 0;
+    color: var(--blue-primary);
+    font-size: clamp(1.8rem, 8vw, 2.5rem);
+    line-height: 1;
+    letter-spacing: 0;
+}
+
+.free-game-page[data-game="memory"] .modal-message {
+    margin-bottom: clamp(18px, 4vw, 24px);
+    font-size: clamp(0.85rem, 2.8vw, 0.95rem);
+    color: var(--text-secondary);
+}
+
+.free-game-page[data-game="memory"] .modal-stats {
+    gap: clamp(20px, 6vw, 36px);
+    margin-top: 0;
+    margin-bottom: clamp(18px, 4vw, 24px);
+    padding: clamp(12px, 3vw, 18px);
+    border-radius: var(--radius);
+    background: var(--bg-tertiary);
+}
+
+.free-game-page[data-game="memory"] .modal-stat {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.free-game-page[data-game="memory"] .modal-stat-value {
+    font-size: clamp(1.4rem, 5vw, 1.75rem);
+    color: var(--blue-primary);
+}
+
+.free-game-page[data-game="memory"] .modal-stat-value-gold {
+    color: var(--blue-primary);
+}
+
+.free-game-page[data-game="memory"] .modal-stat-label {
+    font-size: clamp(0.7rem, 2vw, 0.8rem);
+    color: var(--text-secondary);
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.free-game-page[data-game="memory"] .new-record-text {
+    margin-top: 0;
+    margin-bottom: 12px;
+}
+
+.free-game-page[data-game="memory"] .modal-buttons {
+    gap: 10px;
+    margin-top: 0;
+}
+
+.free-game-page[data-game="memory"] .restart-btn,
+.free-game-page[data-game="memory"] .home-btn {
+    min-height: 42px;
+    border-radius: 12px;
+}
+
+.free-game-page[data-game="memory"] .restart-btn::before,
+.free-game-page[data-game="memory"] .home-btn::before {
+    display: none;
+}
+
+.free-game-page[data-game="memory"] .restart-btn {
+    background: linear-gradient(90deg, var(--blue-primary), var(--blue-dark));
+    box-shadow: 0 6px 16px rgba(42, 171, 238, 0.22);
+}
+
+.free-game-page[data-game="memory"] .home-btn {
+    border: 1px solid rgba(203, 213, 225, 0.8);
+    background: #ffffff;
+    box-shadow: none;
+}
+
+.dark .free-game-page[data-game="memory"] {
+    --bg-secondary: #111827;
+    --bg-tertiary: #1e293b;
+    --blue-light: rgba(56, 189, 248, 0.14);
+    --text-primary: #f8fafc;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --card-hidden: linear-gradient(145deg, #334155 0%, #475569 55%, #64748b 100%);
+    --card-hidden-border: rgba(148, 163, 184, 0.36);
+    --card-hidden-glow: rgba(15, 23, 42, 0.45);
+    --card-target: linear-gradient(145deg, #064e3b 0%, #047857 55%, #10b981 100%);
+    --card-target-border: rgba(52, 211, 153, 0.55);
+    --card-target-glow: rgba(16, 185, 129, 0.24);
+}
+
+.dark .free-game-page[data-game="memory"] .game-surface,
+.dark .free-game-page[data-game="memory"] .stats-bar,
+.dark .free-game-page[data-game="memory"] .identity-card,
+.dark .free-game-page[data-game="memory"] .timer-section,
+.dark .free-game-page[data-game="memory"] .game-board,
+.dark .free-game-page[data-game="memory"] .leaderboard-card {
+    border-color: rgba(148, 163, 184, 0.24);
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(17, 24, 39, 0.9));
+    box-shadow: 0 22px 44px -34px rgba(0, 0, 0, 0.9);
+}
+
+.dark .free-game-page[data-game="memory"] .leaderboard-item {
+    border-color: rgba(148, 163, 184, 0.24);
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.98), rgba(15, 23, 42, 0.94));
+    color: #f8fafc;
+}
+
+.dark .free-game-page[data-game="memory"] .leaderboard-name,
+.dark .free-game-page[data-game="memory"] .leaderboard-title,
+.dark .free-game-page[data-game="memory"] .free-game-back,
+.dark .free-game-page[data-game="memory"] .identity-card__title {
+    color: #f8fafc;
+}
+
+.dark .free-game-page[data-game="memory"] .leaderboard-meta,
+.dark .free-game-page[data-game="memory"] .leaderboard-subtitle,
+.dark .free-game-page[data-game="memory"] #status-text,
+.dark .free-game-page[data-game="memory"] .stat-label,
+.dark .free-game-page[data-game="memory"] .stat-max {
+    color: #cbd5e1;
+}
+
+.dark .free-game-page[data-game="memory"] .leaderboard-input input {
+    border-color: rgba(148, 163, 184, 0.3);
+    background: rgba(2, 6, 23, 0.7);
+    color: #f8fafc;
+}
+
+.dark .free-game-page[data-game="memory"] .restart-inline-btn,
+.dark .free-game-page[data-game="memory"] .home-btn,
+.dark .free-game-page[data-game="memory"] .modal-close {
+    border-color: rgba(148, 163, 184, 0.24);
+    background: rgba(15, 23, 42, 0.94);
+    color: #e2e8f0;
+}
+
+.dark .free-game-page[data-game="memory"] .modal-card {
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.98), rgba(17, 24, 39, 0.94));
+    color: #f8fafc;
+}
+
+.dark .free-game-page[data-game="memory"] .modal-stats {
+    background: rgba(30, 41, 59, 0.9);
+}
+
+.dark .free-game-page[data-game="memory"] .modal-message,
+.dark .free-game-page[data-game="memory"] .modal-stat-label {
+    color: #cbd5e1;
+}
+
+@keyframes pulse {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(1.05);
+    }
+}
+
+@keyframes cardReveal {
+    from {
+        transform: scale(0.8);
+        opacity: 0;
+    }
+
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes correctPop {
+    0% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(1.15);
+    }
+
+    100% {
+        transform: scale(0);
+        opacity: 0;
+    }
+}
+
+@keyframes shake {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+
+    25% {
+        transform: translateX(-8px);
+    }
+
+    75% {
+        transform: translateX(8px);
+    }
+}
+
+@media (max-width: 1023px) {
+    .free-game-page[data-game="memory"] .game-surface {
+        padding: 16px;
+    }
+}
+
+@media (min-width: 768px) {
+    .free-game-page[data-game="memory"] {
+        --board-size: min(420px, 58vh);
+    }
+
+    .free-game-page[data-game="memory"] .card.hidden:hover {
+        transform: scale(1.05);
+    }
+}
+
+@media (min-width: 1024px) {
+    .free-game-page[data-game="memory"] {
+        --board-size: min(450px, 60vh);
+    }
+}
+
+@media (max-height: 650px) {
+    .free-game-page[data-game="memory"] .game-container {
+        gap: 10px;
+        padding-top: 8px;
+        padding-bottom: 12px;
+    }
+
+    .free-game-page[data-game="memory"] .timer-section {
+        padding: 10px;
+    }
+
+    .free-game-page[data-game="memory"] .game-board {
+        gap: 6px;
+        padding: 8px;
+    }
+}
+
+@media (max-height: 500px) {
+    .free-game-page[data-game="memory"] {
+        --board-size: min(280px, 56vh);
+    }
+}
+
+@media (min-height: 800px) and (min-width: 400px) {
+    .free-game-page[data-game="memory"] .game-container {
+        gap: 20px;
+    }
+
+    .free-game-page[data-game="memory"] .timer-section {
+        padding: 20px;
+    }
+
+    .free-game-page[data-game="memory"] .game-board {
+        gap: 12px;
+        padding: 20px;
+    }
+}
+
+@media (hover: none) and (pointer: coarse) {
+    .free-game-page[data-game="memory"] .card.hidden:hover {
+        transform: none;
+        border-color: transparent;
+        box-shadow: none;
+    }
+
+    .free-game-page[data-game="memory"] .card.hidden:active {
+        transform: scale(0.95);
+        border-color: var(--blue-primary);
+    }
+}
+
+@media (max-width: 767px) {
+    .free-game-page[data-game="memory"] .stats-bar {
+        justify-content: space-between;
+        width: 100%;
+    }
+
+    .free-game-page[data-game="memory"] .timer-section {
+        padding: 8px 10px;
+    }
+
+    .free-game-page[data-game="memory"] .game-board {
+        width: 100%;
+        gap: 8px;
+        padding: 10px;
+    }
+
+    .free-game-page[data-game="memory"] .card {
+        border-radius: 12px;
+    }
+
+    .free-game-page[data-game="memory"] .modal-stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+    }
+}
+
+.dark .free-game-page[data-game="memory"] .game-surface,
+.dark .free-game-page[data-game="memory"] .leaderboard-card {
+    border-color: rgba(148, 163, 184, 0.24);
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.98), rgba(2, 6, 23, 0.92));
+}
+
+.dark .free-game-page[data-game="memory"] .stats-bar,
+.dark .free-game-page[data-game="memory"] .identity-card,
+.dark .free-game-page[data-game="memory"] .timer-section,
+.dark .free-game-page[data-game="memory"] .modal-card {
+    border-color: rgba(148, 163, 184, 0.22);
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(17, 24, 39, 0.82));
+    color: var(--game-text);
+}
+
+.dark .free-game-page[data-game="memory"] .game-board {
+    border-color: rgba(148, 163, 184, 0.24);
+    background: linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(2, 6, 23, 0.9));
+    box-shadow:
+        0 22px 44px -34px rgba(0, 0, 0, 0.9),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.dark .free-game-page[data-game="memory"] .leaderboard-input input {
+    border-color: rgba(148, 163, 184, 0.28);
+    background: rgba(2, 6, 23, 0.56);
+    color: #f8fafc;
+}
+
+.dark .free-game-page[data-game="memory"] .leaderboard-card,
+.dark .free-game-page[data-game="memory"] .leaderboard-empty,
+.dark .free-game-page[data-game="memory"] .status {
+    color: var(--game-text-soft);
+}
+
+.dark .free-game-page[data-game="memory"] .modal-title,
+.dark .free-game-page[data-game="memory"] .modal-message {
+    color: #e5eefb;
+}
+
+.dark .free-game-page[data-game="memory"] .modal-stats {
+    border-color: rgba(148, 163, 184, 0.18);
+    background: rgba(15, 23, 42, 0.72);
+}
+
+.dark .free-game-page[data-game="memory"] .modal-stat {
+    color: #dbeafe;
+}
+
+.dark .free-game-page[data-game="memory"] .modal-stat-label {
+    color: #8ea3bd;
+}
+
+.dark .free-game-page[data-game="memory"] .home-btn {
+    border-color: rgba(148, 163, 184, 0.24);
+    background: rgba(15, 23, 42, 0.88);
+    color: #dbeafe;
+}
+
+.dark .free-game-page[data-game="memory"] .home-btn:hover:not(:disabled) {
+    background: rgba(30, 41, 59, 0.95);
+    color: #f8fafc;
+}
+
+.dark .free-game-page[data-game="memory"] .home-btn:disabled {
+    color: #94a3b8;
+    opacity: 0.65;
+}

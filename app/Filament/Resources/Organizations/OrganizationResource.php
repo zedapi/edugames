@@ -1,0 +1,291 @@
+<?php
+
+namespace App\Filament\Resources\Organizations;
+
+use App\Enums\OrganizationSubscriptionStatus;
+use App\Filament\Resources\Organizations\Pages\CreateOrganization;
+use App\Filament\Resources\Organizations\Pages\EditOrganization;
+use App\Filament\Resources\Organizations\Pages\ListOrganizations;
+use App\Filament\Resources\Organizations\Pages\ViewOrganization;
+use App\Filament\Resources\Organizations\RelationManagers\MembersRelationManager;
+use App\Filament\Resources\Organizations\Schemas\OrganizationForm;
+use App\Filament\Resources\Organizations\Schemas\OrganizationInfolist;
+use App\Models\Organization;
+use App\Models\Plan;
+use App\Models\User;
+use App\Services\Organizations\OrganizationLicenceService;
+use App\Services\Organizations\OrganizationQuoteService;
+use App\Support\AdminIcon;
+use App\Support\OrganizationSupport;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
+
+class OrganizationResource extends Resource
+{
+    protected static ?string $model = Organization::class;
+
+    /**
+     * The kill switch must close the admin surface too: with the flag off nothing may
+     * create a school or move a licence, matching the routes and the pricing tab.
+     */
+    public static function canAccess(): bool
+    {
+        return OrganizationSupport::isEnabled() && parent::canAccess();
+    }
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?int $navigationSort = 10;
+
+    public static function form(Schema $schema): Schema
+    {
+        return OrganizationForm::configure($schema);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return OrganizationInfolist::configure($schema);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('name')
+                    ->label(AdminIcon::label('heroicon-o-user-group', __('admin.fields.name')))
+                    ->icon('heroicon-o-user-group')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('type')
+                    ->label(AdminIcon::label('heroicon-o-tag', __('admin.fields.type')))
+                    ->formatStateUsing(fn (?string $state): string => __('organization.types.'.($state ?: 'other')))
+                    ->badge(),
+                TextColumn::make('region_label')
+                    ->label(AdminIcon::label('heroicon-o-map-pin', __('admin.fields.country')))
+                    ->formatStateUsing(fn (Organization $record): string => trim($record->region_label.', '.$record->district_label, ', '))
+                    ->toggleable(),
+                TextColumn::make('seats')
+                    ->label(AdminIcon::label('heroicon-o-users', __('admin.sections.seats')))
+                    // Read from the eager-loaded relation: currentLicence() would run
+                    // two queries per row on every page of the table.
+                    ->state(fn (Organization $record): string => ($licence = $record->licences->first()) === null
+                        ? '—'
+                        : $licence->seats_used.' / '.$licence->seats_paid)
+                    // Without this line an em dash reads as "no data"; the header
+                    // metric sums only the rows that do carry a licence.
+                    ->description(fn (Organization $record): string => ($licence = $record->licences->first()) === null
+                        ? __('admin.organizations.licence_missing')
+                        : __('admin.organizations.licence_until', [
+                            'date' => $licence->current_period_ends_at?->format('d.m.Y') ?? '—',
+                        ])),
+                TextColumn::make('owner.name')
+                    ->label(AdminIcon::label('heroicon-o-user', __('admin.organizations.owner')))
+                    ->toggleable(),
+                TextColumn::make('status')
+                    ->label(AdminIcon::label('heroicon-o-flag', __('admin.fields.status')))
+                    ->badge()
+                    ->color(fn (?string $state): string => $state === 'suspended' ? 'warning' : 'success'),
+                TextColumn::make('created_at')
+                    ->label(AdminIcon::label('heroicon-o-calendar', __('admin.fields.created_at')))
+                    ->dateTime('d.m.Y H:i')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->label(__('admin.fields.status'))
+                    ->options([
+                        'active' => __('organization.licence_statuses.active'),
+                        'suspended' => __('organization.seat_statuses.suspended'),
+                    ]),
+                SelectFilter::make('licence')
+                    ->label(__('admin.organizations.licence_filter'))
+                    ->options([
+                        'active' => __('admin.organizations.licence_active'),
+                        'none' => __('admin.organizations.licence_none'),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                        'active' => $query->whereHas('licences', fn (Builder $licence) => $licence
+                            ->whereIn('status', OrganizationSubscriptionStatus::accessGrantingValues())),
+                        'none' => $query->whereDoesntHave('licences', fn (Builder $licence) => $licence
+                            ->whereIn('status', OrganizationSubscriptionStatus::accessGrantingValues())),
+                        default => $query,
+                    }),
+            ])
+            ->recordActions([
+                self::grantLicenceAction(),
+                self::toggleSuspensionAction(),
+            ])
+            ->defaultSort('id', 'desc');
+    }
+
+    /**
+     * For a school that arranged the deal off-platform. The seat price still comes
+     * from the ladder, so the granted licence carries the amount an invoice would
+     * have charged rather than an invented one.
+     */
+    public static function grantLicenceAction(): Action
+    {
+        return Action::make('grantLicence')
+            ->label(__('admin.organizations.grant_licence'))
+            ->icon('heroicon-o-key')
+            ->requiresConfirmation()
+            ->modalHeading(__('admin.organizations.grant_licence_heading'))
+            ->modalDescription(__('admin.organizations.grant_licence_description'))
+            ->schema([
+                Select::make('plan_id')
+                    ->label(__('admin.navigation.plan'))
+                    ->options(fn (): array => Plan::query()
+                        ->where('is_team', true)
+                        ->where('is_active', true)
+                        ->pluck('name', 'id')
+                        ->all())
+                    ->default(fn (): mixed => Plan::query()->where('is_team', true)->where('is_active', true)->value('id'))
+                    ->required()
+                    ->live()
+                    ->native(false),
+                TextInput::make('seats')
+                    ->label(__('admin.sections.seats'))
+                    ->numeric()
+                    ->minValue(fn (Get $get): int => self::seatBand($get('plan_id'))[0])
+                    ->maxValue(fn (Get $get): int => self::seatBand($get('plan_id'))[1])
+                    ->helperText(fn (Get $get): string => __('organization.errors.seats_out_of_range', [
+                        'min' => self::seatBand($get('plan_id'))[0],
+                        'max' => self::seatBand($get('plan_id'))[1],
+                    ]))
+                    ->required(),
+                TextInput::make('duration_months')
+                    ->label(__('admin.fields.duration_months'))
+                    ->numeric()
+                    ->minValue(1)
+                    ->maxValue(120)
+                    ->default(12)
+                    ->required(),
+            ])
+            ->authorize(fn (Organization $record): bool => Auth::user()?->can('manageLicence', $record) === true)
+            ->action(function (Organization $record, array $data): void {
+                $admin = Auth::user();
+                $plan = Plan::query()->find($data['plan_id']);
+
+                if (! $admin instanceof User || ! $plan instanceof Plan) {
+                    return;
+                }
+
+                app(OrganizationLicenceService::class)->grantByAdmin(
+                    $record,
+                    $plan,
+                    (int) $data['seats'],
+                    (int) $data['duration_months'],
+                    $admin,
+                );
+
+                Notification::make()
+                    ->success()
+                    ->title(__('admin.organizations.licence_granted'))
+                    ->send();
+            });
+    }
+
+    /**
+     * The plan band, not the global cap: `OrganizationQuoteService` throws a
+     * `ValidationException` from inside the action when the figure leaves the band, and
+     * a thrown exception inside a Filament action is not a field error.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private static function seatBand(mixed $planId): array
+    {
+        $plan = $planId === null ? null : Plan::query()->find($planId);
+
+        if (! $plan instanceof Plan) {
+            return [1, 1];
+        }
+
+        $min = max(1, (int) $plan->seat_min);
+
+        return [$min, max($min, app(OrganizationQuoteService::class)->maxOnlineSeats($plan))];
+    }
+
+    public static function toggleSuspensionAction(): Action
+    {
+        return Action::make('toggleSuspension')
+            ->label(fn (Organization $record): string => $record->isSuspended()
+                ? __('admin.organizations.activate')
+                : __('admin.organizations.suspend'))
+            ->icon(fn (Organization $record): string => $record->isSuspended()
+                ? 'heroicon-o-play-circle'
+                : 'heroicon-o-pause-circle')
+            ->color(fn (Organization $record): string => $record->isSuspended() ? 'success' : 'warning')
+            ->requiresConfirmation()
+            ->modalDescription(__('admin.organizations.suspend_description'))
+            ->authorize(fn (Organization $record): bool => Auth::user()?->can('manageLicence', $record) === true)
+            ->action(function (Organization $record): void {
+                $record->forceFill(['status' => $record->isSuspended() ? 'active' : 'suspended'])->save();
+
+                Notification::make()
+                    ->success()
+                    ->title(__('admin.organizations.status_updated'))
+                    ->send();
+            });
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            MembersRelationManager::class,
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListOrganizations::route('/'),
+            'create' => CreateOrganization::route('/create'),
+            'view' => ViewOrganization::route('/{record}'),
+            'edit' => EditOrganization::route('/{record}/edit'),
+        ];
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->with(['owner:id,name', 'licences' => fn ($query) => $query
+                ->whereIn('status', OrganizationSubscriptionStatus::accessGrantingValues())
+                ->orderByDesc('current_period_ends_at')
+                ->orderByDesc('id')]);
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('admin.navigation.organizations');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin.navigation.organizations');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin.navigation.organization');
+    }
+
+    public static function getNavigationGroup(): ?string
+    {
+        return __('admin.groups.organizations');
+    }
+}

@@ -1,0 +1,941 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat <<'USAGE'
+usage: deploy/release.sh [--config=<file>] <command> [options]
+
+commands:
+  deploy --ref=<git-ref>          build <git-ref> from GIT_REMOTE into a new release and activate it
+  deploy --artifact=<file.tar.gz> unpack a CI release artifact into a new release and activate it
+         [--no-backup]            allow pending migrations without PRE_MIGRATE_BACKUP
+         [--publish-legal=<doc[,doc]>]
+                                  publish these legal document versions before the legal check
+         [--legal-effective-at=<YYYY-MM-DD>]
+                                  their effective date when it is not the version label
+         [--no-drain]             restart changed REALTIME_UNITS without waiting for live rooms
+  rollback [<release-id>]         activate <release-id>, or the release before the current one
+         [--no-drain]             as for deploy
+  status                          print the active release and the retained ones
+
+The config file defaults to $RELEASE_CONFIG, then /etc/edugames-release.conf.
+See docs/production-operations.md, "Release directories".
+USAGE
+}
+
+log() {
+    printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
+}
+
+die() {
+    echo "release: $*" >&2
+    exit 1
+}
+
+CONFIG="${RELEASE_CONFIG:-/etc/edugames-release.conf}"
+COMMAND=""
+REF=""
+ARTIFACT=""
+NO_BACKUP=0
+NO_DRAIN=0
+PUBLISH_LEGAL=""
+LEGAL_EFFECTIVE_AT=""
+TARGET=""
+
+for arg in "$@"; do
+    case "$arg" in
+        --config=*) CONFIG="${arg#--config=}" ;;
+        --ref=*) REF="${arg#--ref=}" ;;
+        --artifact=*) ARTIFACT="${arg#--artifact=}" ;;
+        --no-backup) NO_BACKUP=1 ;;
+        --no-drain) NO_DRAIN=1 ;;
+        --publish-legal=*) PUBLISH_LEGAL="${arg#--publish-legal=}" ;;
+        --legal-effective-at=*) LEGAL_EFFECTIVE_AT="${arg#--legal-effective-at=}" ;;
+        -h|--help) usage; exit 0 ;;
+        deploy|rollback|status)
+            [ -z "$COMMAND" ] || die "only one command is allowed"
+            COMMAND="$arg"
+            ;;
+        -*) usage >&2; exit 2 ;;
+        *)
+            [ "$COMMAND" = "rollback" ] && [ -z "$TARGET" ] || { usage >&2; exit 2; }
+            TARGET="$arg"
+            ;;
+    esac
+done
+
+[ -n "$COMMAND" ] || { usage >&2; exit 2; }
+if [ -n "$PUBLISH_LEGAL" ]; then
+    [ "$COMMAND" = deploy ] || die "--publish-legal applies to deploy only"
+    [[ "$PUBLISH_LEGAL" =~ ^[a-z0-9_]+(,[a-z0-9_]+)*$ ]] || die "--publish-legal takes document keys separated by commas: $PUBLISH_LEGAL"
+fi
+if [ -n "$LEGAL_EFFECTIVE_AT" ]; then
+    [ -n "$PUBLISH_LEGAL" ] || die "--legal-effective-at needs --publish-legal"
+    [[ "$LEGAL_EFFECTIVE_AT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "--legal-effective-at takes a YYYY-MM-DD date: $LEGAL_EFFECTIVE_AT"
+    [ "$(date -d "$LEGAL_EFFECTIVE_AT" +%F 2>/dev/null)" = "$LEGAL_EFFECTIVE_AT" ] || die "--legal-effective-at is not a calendar date: $LEGAL_EFFECTIVE_AT"
+fi
+[ -f "$CONFIG" ] || die "config not found: $CONFIG"
+
+CONFIG_OWNER="$(stat -c '%u' "$CONFIG")"
+CONFIG_MODE="$(stat -c '%a' "$CONFIG")"
+if [ "$CONFIG_OWNER" != "0" ] && [ "$CONFIG_OWNER" != "$(id -u)" ]; then
+    die "$CONFIG must be owned by root or the invoking user"
+fi
+case "$CONFIG_MODE" in
+    *[2367]?|*[2367]) die "$CONFIG is group- or world-writable (mode $CONFIG_MODE)" ;;
+esac
+
+APP_BASE=""
+APP_USER="www"
+APP_GROUP=""
+SOURCE_OWNER="root"
+PHP_BIN="php"
+COMPOSER_BIN="composer"
+BUILD_PATH=""
+BUILD_CACHE="/var/cache/edugames-release"
+NPM_REGISTRY="https://registry.npmjs.org"
+GIT_REMOTE=""
+FPM_RELOAD=""
+UNITS=""
+REALTIME_UNITS=""
+REALTIME_DRAIN_SECONDS=300
+REALTIME_DRAIN_INTERVAL=5
+SMOKE_URLS=""
+SMOKE_ATTEMPTS=5
+SMOKE_DELAY=3
+KEEP_RELEASES=5
+PRE_MIGRATE_BACKUP=""
+SHARED_LINKS=""
+REALTIME_NGINX_TARGET=""
+REALTIME_NGINX_TEST=""
+REALTIME_NGINX_RELOAD=""
+REALTIME_NGINX_VERIFY_URL=""
+REALTIME_NGINX_VERIFY_HOST=""
+
+. "$CONFIG"
+
+APP_GROUP="${APP_GROUP:-$APP_USER}"
+
+[ -n "$APP_BASE" ] || die "APP_BASE is not set in $CONFIG"
+case "$APP_BASE" in
+    /*) ;;
+    *) die "APP_BASE must be an absolute path" ;;
+esac
+[ "$APP_BASE" != "/" ] || die "APP_BASE must not be /"
+[[ "$KEEP_RELEASES" =~ ^[0-9]+$ ]] && [ "$KEEP_RELEASES" -ge 2 ] || die "KEEP_RELEASES must be at least 2"
+[[ "$REALTIME_DRAIN_SECONDS" =~ ^[0-9]+$ ]] || die "REALTIME_DRAIN_SECONDS must be a whole number of seconds"
+[[ "$REALTIME_DRAIN_INTERVAL" =~ ^[0-9]+$ ]] && [ "$REALTIME_DRAIN_INTERVAL" -ge 1 ] || die "REALTIME_DRAIN_INTERVAL must be at least 1"
+if [ -n "$REALTIME_NGINX_TARGET" ]; then
+    case "$REALTIME_NGINX_TARGET" in
+        /*) ;;
+        *) die "REALTIME_NGINX_TARGET must be an absolute path" ;;
+    esac
+fi
+[ -z "$REALTIME_NGINX_VERIFY_HOST" ] || [ -n "$REALTIME_NGINX_VERIFY_URL" ] || die "REALTIME_NGINX_VERIFY_HOST needs REALTIME_NGINX_VERIFY_URL"
+
+in_list() {
+    case " $2 " in
+        *" $1 "*) return 0 ;;
+    esac
+    return 1
+}
+
+REALTIME_NAMES=""
+declare -A REALTIME_HEALTH=()
+for entry in $REALTIME_UNITS; do
+    unit="${entry%%=*}"
+    url=""
+    [ "$unit" = "$entry" ] || url="${entry#*=}"
+    [ -n "$unit" ] || die "REALTIME_UNITS entry must be <unit> or <unit>=<health-url>: $entry"
+    [ "$unit" = "$entry" ] || [ -n "$url" ] || die "REALTIME_UNITS entry has an empty health URL: $entry"
+    in_list "$unit" "$UNITS" || die "REALTIME_UNITS names $unit, which is not in UNITS"
+    REALTIME_NAMES="$REALTIME_NAMES $unit"
+    REALTIME_HEALTH[$unit]="$url"
+done
+
+if [ "$(id -u)" != "0" ]; then
+    [ "$(id -un)" = "$APP_USER" ] || die "run as root, or as APP_USER ($APP_USER)"
+    [ -z "$SOURCE_OWNER" ] || die "SOURCE_OWNER needs root; leave it empty to run as $APP_USER"
+fi
+
+RELEASES="$APP_BASE/releases"
+SHARED="$APP_BASE/shared"
+CURRENT="$APP_BASE/current"
+
+REALTIME_INPUTS=(realtime resources/data/bad_words.json)
+REALTIME_FINGERPRINT_JS="$(cat <<'JS'
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const { builtinModules } = require("module");
+const root = fs.realpathSync(process.argv[1]);
+const lines = [];
+const seenFiles = new Set();
+const seenPackages = new Set();
+const scripts = [];
+const packages = [];
+const digest = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const inside = (file) => file === root || file.startsWith(root + path.sep);
+function walk(dir, skip, visit) {
+  for (const name of fs.readdirSync(dir).sort()) {
+    const full = path.join(dir, name);
+    const stat = fs.lstatSync(full);
+    if (stat.isDirectory()) {
+      if (!skip.includes(name)) walk(full, skip, visit);
+    } else if (stat.isFile()) {
+      visit(full);
+    } else if (stat.isSymbolicLink()) {
+      lines.push("link " + path.relative(root, full) + " " + fs.readlinkSync(full));
+    }
+  }
+}
+function addFile(file) {
+  if (seenFiles.has(file)) return;
+  seenFiles.add(file);
+  lines.push("file " + path.relative(root, file) + " " + digest(file));
+  if (/\.[cm]?js$/.test(file)) scripts.push(file);
+}
+function resolveLocal(from, spec) {
+  const base = path.resolve(path.dirname(from), spec);
+  for (const candidate of [base, base + ".cjs", base + ".js", base + ".json", path.join(base, "index.js")]) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+  }
+  return null;
+}
+function resolvePackage(fromDir, name) {
+  for (let dir = fromDir; ; dir = path.dirname(dir)) {
+    const candidate = path.join(dir, "node_modules", name);
+    if (fs.existsSync(path.join(candidate, "package.json"))) return candidate;
+    if (dir === root || !inside(dir)) return null;
+  }
+}
+function addPackage(fromDir, name, by) {
+  const dir = resolvePackage(fromDir, name);
+  if (dir === null) {
+    lines.push("missing " + by + " " + name);
+  } else if (!seenPackages.has(dir)) {
+    seenPackages.add(dir);
+    packages.push(dir);
+  }
+}
+for (const input of process.argv.slice(2)) {
+  const full = path.join(root, input);
+  if (!fs.existsSync(full)) lines.push("absent " + input);
+  else if (fs.lstatSync(full).isDirectory()) walk(full, ["tests", "node_modules"], addFile);
+  else addFile(full);
+}
+const pattern = /\brequire\(\s*(["'])([^"'\n]+)\1\s*\)/g;
+while (scripts.length > 0) {
+  const file = scripts.shift();
+  const by = path.relative(root, file);
+  for (const match of fs.readFileSync(file, "utf8").matchAll(pattern)) {
+    const spec = match[2];
+    if (spec.startsWith("node:") || builtinModules.includes(spec)) continue;
+    if (spec.startsWith(".") || spec.startsWith("/")) {
+      const target = resolveLocal(file, spec);
+      if (target === null) lines.push("missing " + by + " " + spec);
+      else if (!inside(target)) throw new Error(by + " requires " + spec + " outside the release");
+      else addFile(target);
+    } else {
+      const parts = spec.split("/");
+      addPackage(path.dirname(file), spec.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0], by);
+    }
+  }
+}
+while (packages.length > 0) {
+  const dir = packages.shift();
+  walk(dir, ["node_modules"], (file) => lines.push("file " + path.relative(root, file) + " " + digest(file)));
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+  const deps = Object.assign({}, manifest.peerDependencies, manifest.optionalDependencies, manifest.dependencies);
+  for (const name of Object.keys(deps).sort()) addPackage(dir, name, path.relative(root, dir));
+}
+lines.sort();
+process.stdout.write(crypto.createHash("sha256").update(lines.join("\n")).digest("hex") + "\n");
+JS
+)"
+
+as_app() {
+    if [ "$(id -un)" = "$APP_USER" ]; then
+        env "$@"
+    else
+        runuser -u "$APP_USER" -- env "$@"
+    fi
+}
+
+build_env() {
+    local path="$PATH"
+    [ -z "$BUILD_PATH" ] || path="$BUILD_PATH:$PATH"
+    printf '%s\n' \
+        "HOME=$BUILD_CACHE/home" \
+        "PATH=$path" \
+        "COMPOSER_HOME=$BUILD_CACHE/composer" \
+        "npm_config_cache=$BUILD_CACHE/npm" \
+        "npm_config_registry=$NPM_REGISTRY" \
+        "npm_config_update_notifier=false" \
+        "npm_config_fund=false" \
+        "npm_config_audit=false"
+}
+
+in_release() {
+    local dir="$1"
+    shift
+    local -a envs
+    mapfile -t envs < <(build_env)
+    (cd "$dir" && as_app "${envs[@]}" "$@")
+}
+
+artisan() {
+    local dir="$1"
+    shift
+    in_release "$dir" "$PHP_BIN" artisan "$@" --no-interaction
+}
+
+current_id() {
+    [ -L "$CURRENT" ] || return 0
+    basename "$(readlink "$CURRENT")"
+}
+
+release_ids() {
+    [ -d "$RELEASES" ] || return 0
+    find "$RELEASES" -mindepth 1 -maxdepth 1 -type d ! -name '*.partial' -printf '%f\n' | sort
+}
+
+previous_id() {
+    local active="$1" prev="" id
+    while IFS= read -r id; do
+        [ "$id" = "$active" ] && break
+        prev="$id"
+    done < <(release_ids)
+    printf '%s' "$prev"
+}
+
+activate() {
+    local id="$1"
+    [ -d "$RELEASES/$id" ] || die "no such release: $id"
+    ln -sfn "releases/$id" "$APP_BASE/.current.next"
+    mv -Tf "$APP_BASE/.current.next" "$CURRENT"
+    log "current -> releases/$id"
+}
+
+reload_runtime() {
+    local rc=0 unit
+    if [ -n "$FPM_RELOAD" ]; then
+        log "reloading PHP-FPM"
+        bash -c "$FPM_RELOAD" || { log "reload FAILED: PHP-FPM"; rc=1; }
+    fi
+    artisan "$CURRENT/" queue:restart >/dev/null || { log "reload FAILED: queue:restart"; rc=1; }
+    artisan "$CURRENT/" schedule:clear-cache >/dev/null || { log "reload FAILED: schedule:clear-cache"; rc=1; }
+    for unit in $UNITS; do
+        if in_list "$unit" "$REALTIME_NAMES" && ! in_list "$unit" "$RESTART_REALTIME"; then
+            continue
+        fi
+        log "restarting $unit"
+        if systemctl restart "$unit"; then
+            ! in_list "$unit" "$REALTIME_NAMES" || record_realtime "$unit" record
+        else
+            log "reload FAILED: $unit"
+            rc=1
+            ! in_list "$unit" "$REALTIME_NAMES" || record_realtime "$unit" forget
+        fi
+    done
+    return "$rc"
+}
+
+RESTART_REALTIME=""
+REALTIME_STATE="$APP_BASE/.realtime-units"
+
+main_pid() {
+    local pid
+    pid="$(systemctl show -p MainPID --value "$1" 2>/dev/null || true)"
+    [[ "$pid" =~ ^[1-9][0-9]*$ ]] || return 0
+    printf '%s' "$pid"
+}
+
+running_release() {
+    local pid cwd releases
+    pid="$(main_pid "$1")"
+    [ -n "$pid" ] || return 0
+    cwd="$(readlink "/proc/$pid/cwd" 2>/dev/null || true)"
+    releases="$(cd -P "$RELEASES" 2>/dev/null && pwd)" || return 0
+    case "$cwd" in
+        "$releases"/*) ;;
+        *) return 0 ;;
+    esac
+    cwd="${cwd#"$releases"/}"
+    cwd="${cwd%%/*}"
+    [[ "$cwd" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7}$ ]] || return 0
+    printf '%s' "$cwd"
+}
+
+exec_target() {
+    local path
+    path="$(systemctl show -p ExecStart --value "$1" 2>/dev/null | sed -nE 's/^[{ ]*path=([^ ;]+).*/\1/p' | head -n 1)"
+    [ -n "$path" ] || return 1
+    readlink -f -- "$path"
+}
+
+unit_digest() {
+    local out
+    out="$(systemctl cat -- "$1" 2>/dev/null)" || return 1
+    [ -n "$out" ] || return 1
+    printf '%s' "$out" | sha256sum | cut -d' ' -f1
+}
+
+env_digest() {
+    local out
+    out="$(as_app sha256sum -- "$SHARED/.env" 2>/dev/null)" || return 1
+    out="${out%% *}"
+    [[ "$out" =~ ^[0-9a-f]{64}$ ]] || return 1
+    printf '%s' "$out"
+}
+
+realtime_state_trusted() {
+    [ -f "$REALTIME_STATE" ] && [ ! -L "$REALTIME_STATE" ] || return 1
+    local owner mode
+    owner="$(stat -c '%u' "$REALTIME_STATE")"
+    mode="$(stat -c '%a' "$REALTIME_STATE")"
+    [ "$owner" = "0" ] || [ "$owner" = "$(id -u)" ] || return 1
+    case "$mode" in
+        *[2367]?|*[2367]) return 1 ;;
+    esac
+    return 0
+}
+
+recorded_realtime() {
+    realtime_state_trusted || return 0
+    awk -v unit="$1" '$1 == unit { print $2, $3, $4, $5 }' "$REALTIME_STATE"
+}
+
+record_realtime() {
+    local unit="$1" mode="$2" pid release env definition tmp
+    pid="$(main_pid "$unit")"
+    release="$(current_id)"
+    env="$(env_digest)" || env=""
+    definition="$(unit_digest "$unit")" || definition=""
+    if [ "$mode" = record ] && [ "$(systemctl show -p NeedDaemonReload --value "$unit" 2>/dev/null || true)" = yes ]; then
+        log "WARNING realtime: $unit was restarted on its loaded definition, not the edited file on disk; run systemctl daemon-reload, and the next deploy restarts it"
+        definition="pending-daemon-reload"
+    fi
+    if [ "$mode" = record ] && { [ -z "$pid" ] || [ -z "$release" ] || [ -z "$env" ] || [ -z "$definition" ]; }; then
+        log "WARNING realtime: $unit has no MainPID, release, readable shared/.env or unit definition to record; the next deploy restarts it"
+        mode=forget
+    fi
+    if ! tmp="$(mktemp "$REALTIME_STATE.XXXXXX" 2>/dev/null)"; then
+        log "WARNING realtime: cannot create a temporary file beside $REALTIME_STATE; $unit is not recorded and the next deploy restarts it"
+        return 0
+    fi
+    if ! {
+        (
+            if realtime_state_trusted; then
+                awk -v unit="$unit" '$1 != unit' "$REALTIME_STATE"
+            fi
+            if [ "$mode" = record ]; then
+                printf '%s %s %s %s %s\n' "$unit" "$pid" "$release" "$env" "$definition"
+            fi
+        ) > "$tmp" && chmod 0644 "$tmp" && mv -fT "$tmp" "$REALTIME_STATE"
+    }; then
+        rm -f -- "$tmp"
+        log "WARNING realtime: cannot write $REALTIME_STATE; $unit is not recorded and the next deploy restarts it"
+    fi
+}
+
+realtime_fingerprint() {
+    local path="$PATH"
+    [ -z "$BUILD_PATH" ] || path="$BUILD_PATH:$PATH"
+    [ -d "$RELEASES/$1" ] || return 1
+    PATH="$path" node -e "$REALTIME_FINGERPRINT_JS" "$RELEASES/$1" "${REALTIME_INPUTS[@]}" 2>/dev/null
+}
+
+plan_realtime() {
+    local target="$1" unit pid running new old reason env exe binary definition rec_pid rec_release rec_env rec_definition
+    RESTART_REALTIME=""
+    [ -n "$REALTIME_NAMES" ] || return 0
+    new="$(realtime_fingerprint "$target")" || new=""
+    env="$(env_digest)" || env=""
+    for unit in $REALTIME_NAMES; do
+        pid="$(main_pid "$unit")"
+        running="$(running_release "$unit")"
+        read -r rec_pid rec_release rec_env rec_definition <<< "$(recorded_realtime "$unit")" || true
+        exe="$(readlink "/proc/${pid:-0}/exe" 2>/dev/null || true)"
+        binary="$(exec_target "$unit")" || binary=""
+        definition="$(unit_digest "$unit")" || definition=""
+        if [ "$(systemctl show -p NeedDaemonReload --value "$unit" 2>/dev/null || true)" = yes ]; then
+            log "WARNING realtime: $unit has NeedDaemonReload=yes; a restart keeps the loaded definition until systemctl daemon-reload"
+        fi
+        if [ "$(systemctl is-active "$unit" 2>/dev/null || true)" != "active" ] || [ -z "$pid" ]; then
+            reason="it is not active"
+        elif [ -z "$rec_pid" ]; then
+            reason="it has no restart record in $REALTIME_STATE"
+        elif [ "$rec_pid" != "$pid" ]; then
+            reason="MainPID $pid is not the recorded $rec_pid"
+        elif [ -z "$running" ] || [ "$running" != "$rec_release" ]; then
+            reason="its working directory is not the recorded releases/$rec_release"
+        elif [ -z "$exe" ] || [[ "$exe" == *" (deleted)" ]]; then
+            reason="its executable was replaced or is unreadable"
+        elif [ -z "$binary" ] || [ "$binary" != "$exe" ]; then
+            reason="its ExecStart binary resolves to ${binary:-nothing}, not the running $exe"
+        elif [ -z "$definition" ] || [ "$definition" != "$rec_definition" ]; then
+            reason="its unit definition changed since it started"
+        elif [ -z "$env" ] || [ "$env" != "$rec_env" ]; then
+            reason="shared/.env changed since it started"
+        elif [ -z "$new" ] || ! old="$(realtime_fingerprint "$running")" || [ -z "$old" ]; then
+            reason="no realtime fingerprint for releases/$running or releases/$target"
+        elif [ "$old" != "$new" ]; then
+            reason="realtime code changed from releases/$running"
+        else
+            log "realtime: $unit skipped, realtime code and shared/.env unchanged (runs from releases/$running)"
+            continue
+        fi
+        log "realtime: $unit will restart, $reason"
+        RESTART_REALTIME="$RESTART_REALTIME $unit"
+    done
+}
+
+live_rooms() {
+    local body rooms
+    body="$(curl -fsS --max-time 5 "$1" 2>/dev/null)" || return 1
+    rooms="$(printf '%s' "$body" | sed -nE 's/.*"rooms"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p')"
+    [ -n "$rooms" ] || return 1
+    printf '%s' "$rooms"
+}
+
+drain_realtime() {
+    local unit rooms watch="" next busy last="" start="$SECONDS"
+    [ -n "$RESTART_REALTIME" ] || return 0
+    if [ "$NO_DRAIN" = 1 ]; then
+        log "realtime: drain skipped (--no-drain)"
+        return 0
+    fi
+    for unit in $RESTART_REALTIME; do
+        if [ -n "${REALTIME_HEALTH[$unit]}" ]; then
+            watch="$watch $unit"
+        else
+            log "realtime: $unit has no health URL; restarting it without a drain"
+        fi
+    done
+    while [ -n "$watch" ]; do
+        busy=""
+        next=""
+        for unit in $watch; do
+            if ! rooms="$(live_rooms "${REALTIME_HEALTH[$unit]}")"; then
+                log "realtime: $unit reports no room count; restarting it without a drain"
+                continue
+            fi
+            next="$next $unit"
+            [ "$rooms" = 0 ] || busy="$busy $unit=$rooms"
+        done
+        watch="$next"
+        [ -n "$watch" ] || return 0
+        if [ -z "$busy" ]; then
+            log "realtime: drained, no live rooms after $((SECONDS - start))s"
+            return 0
+        fi
+        if [ $((SECONDS - start)) -ge "$REALTIME_DRAIN_SECONDS" ]; then
+            log "realtime: drain timed out after $((SECONDS - start))s; the restart drops live rooms:$busy"
+            return 0
+        fi
+        if [ -z "$last" ] && [ "$COMMAND" = deploy ]; then
+            log "realtime: interrupting the drain discards the unactivated release; nothing is migrated or activated yet"
+        fi
+        [ "$busy" = "$last" ] || log "realtime: waiting up to ${REALTIME_DRAIN_SECONDS}s for live rooms:$busy"
+        last="$busy"
+        sleep "$REALTIME_DRAIN_INTERVAL"
+    done
+}
+
+# The Reverb app key lives in shared/.env, never in the repository, so the nginx
+# location that proxies the handshake is rendered per host. The renderer writes
+# only when the bytes differ, so a deploy that changes neither the key nor a
+# port reloads nothing.
+#
+# `$2` is `required` on the way forward and `optional` on the way back. A
+# release that predates the renderer carries no installer, and the installed
+# snippet does not depend on the release at all — it depends on shared/.env and
+# the template — so a missing installer must never be a reason to abandon a
+# rollback half-way, with `current` already moved and nothing reloaded.
+install_realtime_nginx() {
+    local dir="$1" mode="${2:-required}" installer args=()
+
+    if [ -z "$REALTIME_NGINX_TARGET" ]; then
+        log "REALTIME_NGINX_TARGET is not set in $CONFIG: the realtime nginx guard is NOT rendered on this host, so rotating REVERB_APP_KEY would leave it matching the old key"
+        return 0
+    fi
+
+    installer="$dir/scripts/install-realtime-nginx.sh"
+    if [ ! -f "$installer" ]; then
+        log "no $installer in this release; realtime nginx guard left as installed"
+        [ "$mode" = "optional" ] && return 0
+        return 1
+    fi
+    if [ ! -f "$SHARED/.env" ]; then
+        log "no $SHARED/.env; realtime nginx guard NOT rendered"
+        [ "$mode" = "optional" ] && return 0
+        return 1
+    fi
+
+    args=("--env=$SHARED/.env" "--target=$REALTIME_NGINX_TARGET" "--php=$PHP_BIN")
+    [ -z "$REALTIME_NGINX_TEST" ] || args+=("--test=$REALTIME_NGINX_TEST")
+    [ -z "$REALTIME_NGINX_RELOAD" ] || args+=("--reload=$REALTIME_NGINX_RELOAD")
+    [ -z "$REALTIME_NGINX_VERIFY_URL" ] || args+=("--verify=$REALTIME_NGINX_VERIFY_URL")
+    [ -z "$REALTIME_NGINX_VERIFY_HOST" ] || args+=("--verify-host=$REALTIME_NGINX_VERIFY_HOST")
+
+    bash "$installer" "${args[@]}"
+}
+
+smoke() {
+    local url unit attempt ok
+    for url in $SMOKE_URLS; do
+        ok=0
+        for attempt in $(seq 1 "$SMOKE_ATTEMPTS"); do
+            if curl -fsS -o /dev/null --max-time 15 "$url"; then
+                ok=1
+                break
+            fi
+            [ "$attempt" = "$SMOKE_ATTEMPTS" ] || sleep "$SMOKE_DELAY"
+        done
+        [ "$ok" = 1 ] || { log "smoke FAILED: $url"; return 1; }
+        log "smoke ok: $url"
+    done
+    for unit in $UNITS; do
+        if [ "$(systemctl is-active "$unit" 2>/dev/null || true)" != "active" ]; then
+            log "smoke FAILED: $unit is not active"
+            return 1
+        fi
+    done
+    return 0
+}
+
+prune() {
+    local active="$1" prev="$2" pinned="" unit
+    local -a ids
+    mapfile -t ids < <(release_ids)
+    local excess=$(( ${#ids[@]} - KEEP_RELEASES ))
+    local id
+    for unit in $REALTIME_NAMES; do
+        pinned="$pinned $(running_release "$unit")"
+    done
+    for id in "${ids[@]}"; do
+        [ "$excess" -gt 0 ] || break
+        if [ "$id" = "$active" ] || [ "$id" = "$prev" ]; then
+            continue
+        fi
+        if in_list "$id" "$pinned"; then
+            log "keeping releases/$id, a realtime unit still runs from it"
+            continue
+        fi
+        [[ "$id" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7}$ ]] || continue
+        log "pruning releases/$id"
+        rm -rf -- "${RELEASES:?}/$id"
+        excess=$((excess - 1))
+    done
+}
+
+record() {
+    printf '%s %s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$1" "$2" >> "$APP_BASE/release.log"
+}
+
+link_shared() {
+    local dir="$1"
+    [ -f "$SHARED/.env" ] || die "missing $SHARED/.env"
+    [ -d "$SHARED/storage" ] || die "missing $SHARED/storage"
+    rm -rf -- "${dir:?}/storage" "$dir/.env" "$dir/public/storage"
+    ln -s ../../shared/.env "$dir/.env"
+    ln -s ../../shared/storage "$dir/storage"
+    ln -s ../storage/app/public "$dir/public/storage"
+    mkdir -p "$dir/bootstrap/cache"
+    local entry path target
+    for entry in $SHARED_LINKS; do
+        path="${entry%%=*}"
+        target="${entry#*=}"
+        [ -n "$path" ] && [ "$path" != "$entry" ] && [ -n "$target" ] || die "SHARED_LINKS entry must be <release-path>=<target>: $entry"
+        case "$path" in
+            /*|*..*) die "SHARED_LINKS path must be relative to the release: $path" ;;
+        esac
+        case "$target" in
+            /*) ;;
+            *) target="$SHARED/$target" ;;
+        esac
+        [ -e "$target" ] || die "SHARED_LINKS target does not exist: $target"
+        mkdir -p "$(dirname "$dir/$path")"
+        rm -rf -- "${dir:?}/$path"
+        ln -s "$target" "$dir/$path"
+    done
+}
+
+resolve_ref() {
+    [ -n "$GIT_REMOTE" ] || die "GIT_REMOTE is not set in $CONFIG"
+    local repo="$APP_BASE/repo.git"
+    if [ ! -d "$repo" ]; then
+        git clone --quiet --mirror "$GIT_REMOTE" "$repo"
+    else
+        git --git-dir="$repo" remote set-url origin "$GIT_REMOTE"
+        git --git-dir="$repo" fetch --quiet --prune origin
+    fi
+    git --git-dir="$repo" rev-parse --verify --quiet "$REF^{commit}" || die "unknown ref: $REF"
+}
+
+build() {
+    local dir="$1"
+    if [ ! -f "$dir/vendor/autoload.php" ]; then
+        log "composer install"
+        in_release "$dir" "$COMPOSER_BIN" install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
+    fi
+    if [ ! -f "$dir/public/build/manifest.json" ]; then
+        log "npm ci + build"
+        in_release "$dir" npm ci --no-progress
+        in_release "$dir" npm run build
+        in_release "$dir" npm prune --omit=dev --no-progress
+    fi
+    [ -f "$dir/public/build/manifest.json" ] || die "build produced no public/build/manifest.json"
+}
+
+secure_source() {
+    local dir="$1"
+    [ -n "$SOURCE_OWNER" ] || return 0
+    chown -R "$SOURCE_OWNER:$APP_GROUP" "$dir"
+    chmod -R go-w "$dir"
+    chown -R "$APP_USER:$APP_GROUP" "$dir/bootstrap/cache"
+}
+
+warm_caches() {
+    local dir="$1"
+    log "caching config, routes, views, events, filament"
+    artisan "$dir" config:cache >/dev/null
+    artisan "$dir" route:cache >/dev/null
+    artisan "$dir" view:cache >/dev/null
+    artisan "$dir" event:cache >/dev/null
+    artisan "$dir" filament:optimize >/dev/null
+    find "$dir/bootstrap/cache" -maxdepth 1 -type f -name '*.php' -exec chmod 640 {} +
+}
+
+migrate() {
+    local dir="$1"
+    if artisan "$dir" migrate:status --pending=1 >/dev/null 2>&1; then
+        log "no pending migrations"
+        return 0
+    fi
+    artisan "$dir" migrate:status >/dev/null || die "migrate:status failed; the database is unreachable or misconfigured"
+    if [ -n "$PRE_MIGRATE_BACKUP" ]; then
+        log "pending migrations: running PRE_MIGRATE_BACKUP"
+        bash -c "$PRE_MIGRATE_BACKUP" || die "PRE_MIGRATE_BACKUP failed; nothing was migrated"
+    elif [ "$NO_BACKUP" != 1 ]; then
+        die "pending migrations and no PRE_MIGRATE_BACKUP; set it or pass --no-backup"
+    fi
+    log "migrate --force"
+    artisan "$dir" migrate --force
+}
+
+log_lines() {
+    local line
+    while IFS= read -r line; do
+        [ -z "$line" ] || log "$1$line"
+    done
+}
+
+legal_documents() {
+    in_release "$1" "$PHP_BIN" -r 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); foreach (App\Support\LegalDocuments::versions() as $document => $version) { echo $document, "=", $version, " "; } echo PHP_EOL;'
+}
+
+publish_legal() {
+    local dir="$1" id="$2" doc out unpublished known pair label
+    if [ -n "$PUBLISH_LEGAL" ]; then
+        local errors
+        errors="$(mktemp)"
+        if ! known="$(legal_documents "$dir" 2>"$errors")"; then
+            log_lines "legal: " < "$errors"
+            rm -f -- "$errors"
+            die "cannot read the configured legal documents from releases/$id; nothing was published"
+        fi
+        rm -f -- "$errors"
+        local keys=""
+        for pair in $known; do
+            keys="$keys ${pair%%=*}"
+        done
+        keys="${keys# }"
+        for doc in ${PUBLISH_LEGAL//,/ }; do
+            in_list "$doc" "$keys" || die "--publish-legal names $doc, which config/legal.php does not configure ($keys); nothing was published"
+            [ -n "$LEGAL_EFFECTIVE_AT" ] || continue
+            label=""
+            for pair in $known; do
+                [ "${pair%%=*}" != "$doc" ] || label="${pair#*=}"
+            done
+            if [[ "$label" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && [[ "$LEGAL_EFFECTIVE_AT" < "$label" ]]; then
+                die "--legal-effective-at=$LEGAL_EFFECTIVE_AT is earlier than $doc version $label; nothing was published"
+            fi
+        done
+    fi
+    local -a effective=()
+    [ -z "$LEGAL_EFFECTIVE_AT" ] || effective=("--effective-at=$LEGAL_EFFECTIVE_AT")
+    local pending=""
+    if [ -n "$PUBLISH_LEGAL" ]; then
+        out="$(artisan "$dir" legal:publish-version --check 2>&1)" || true
+        pending="$(printf '%s\n' "$out" | sed -nE 's/^([a-z0-9_-]+) [^ ]+: would publish .*/\1/p' | paste -sd' ' -)"
+    fi
+    for doc in ${PUBLISH_LEGAL//,/ }; do
+        if ! in_list "$doc" "$pending"; then
+            log "legal: $doc is already published or cannot be published as it stands; not publishing it again"
+            continue
+        fi
+        log "legal: publishing $doc${LEGAL_EFFECTIVE_AT:+ effective $LEGAL_EFFECTIVE_AT}"
+        if ! out="$(artisan "$dir" legal:publish-version "$doc" --apply "${effective[@]}" 2>&1)"; then
+            printf '%s\n' "$out" | log_lines "legal: "
+            die "legal:publish-version $doc --apply failed; releases/$id was not activated"
+        fi
+        printf '%s\n' "$out" | log_lines "legal: "
+    done
+    if out="$(artisan "$dir" legal:publish-version --check 2>&1)"; then
+        log "legal: every configured document version is published"
+        return 0
+    fi
+    printf '%s\n' "$out" | log_lines "legal: "
+    unpublished="$(printf '%s\n' "$out" | sed -nE 's/^([a-z0-9_-]+) [^ ]+: would publish .*/\1/p' | paste -sd, -)"
+    if [ -n "$unpublished" ]; then
+        for doc in ${unpublished//,/ }; do
+            log "legal: $doc is not published; publish it with: php artisan legal:publish-version $doc --apply (in releases/$id), or redeploy with --publish-legal=$unpublished"
+        done
+    fi
+    die "legal:publish-version --check failed; releases/$id was not activated and is discarded"
+}
+
+DISCARD=""
+discard_unactivated() {
+    [ -z "$DISCARD" ] || rm -rf -- "$DISCARD"
+}
+
+cmd_deploy() {
+    [ -n "$REF" ] || [ -n "$ARTIFACT" ] || die "deploy needs --ref=<git-ref> or --artifact=<file>"
+    [ -z "$REF" ] || [ -z "$ARTIFACT" ] || die "use --ref or --artifact, not both"
+
+    mkdir -p "$RELEASES" "$BUILD_CACHE/home" "$BUILD_CACHE/composer" "$BUILD_CACHE/npm"
+    [ "$(id -u)" != "0" ] || chown -R "$APP_USER:$APP_GROUP" "$BUILD_CACHE"
+
+    local sha source
+    if [ -n "$REF" ]; then
+        sha="$(resolve_ref)"
+        source="ref:$REF"
+    else
+        [ -f "$ARTIFACT" ] || die "artifact not found: $ARTIFACT"
+        sha="$(basename "$ARTIFACT" | sed -nE 's/^release-([0-9a-f]{7,40})\.tar\.gz$/\1/p')"
+        [ -n "$sha" ] || die "artifact name must be release-<sha>.tar.gz"
+        source="artifact:$(basename "$ARTIFACT")"
+    fi
+
+    local id staging dir
+    id="$(date '+%Y%m%d-%H%M%S')-${sha:0:7}"
+    dir="$RELEASES/$id"
+    staging="$dir.partial"
+    [ ! -e "$dir" ] || die "release $id already exists"
+    DISCARD="$staging"
+    trap discard_unactivated EXIT
+    mkdir "$staging"
+    log "building release $id ($source)"
+
+    if [ -n "$REF" ]; then
+        git --git-dir="$APP_BASE/repo.git" archive --format=tar "$sha" | tar -x -C "$staging"
+    else
+        tar -xzf "$ARTIFACT" -C "$staging"
+    fi
+    [ -f "$staging/artisan" ] || die "the source has no artisan file"
+
+    link_shared "$staging"
+    [ "$(id -u)" != "0" ] || chown -R "$APP_USER:$APP_GROUP" "$staging"
+    build "$staging"
+    printf 'id=%s\nsha=%s\nsource=%s\nbuilt=%s\n' "$id" "$sha" "$source" "$(date -Iseconds)" > "$staging/.release"
+
+    mv -T "$staging" "$dir"
+    DISCARD="$dir"
+    secure_source "$dir"
+    warm_caches "$dir"
+    plan_realtime "$id"
+    drain_realtime
+    migrate "$dir"
+    publish_legal "$dir" "$id"
+
+    local prev
+    prev="$(current_id)"
+    DISCARD=""
+    trap - EXIT
+    activate "$id"
+
+    local failed=""
+    if ! install_realtime_nginx "$dir"; then
+        failed="realtime nginx guard"
+    elif ! reload_runtime; then
+        failed="runtime reload"
+    elif ! smoke; then
+        failed="smoke checks"
+    fi
+
+    if [ -n "$failed" ]; then
+        if [ -n "$prev" ]; then
+            log "rolling back to $prev; applied migrations stay applied"
+            activate "$prev"
+            plan_realtime "$prev"
+            install_realtime_nginx "$RELEASES/$prev" optional || log "realtime nginx guard after rollback FAILED; run scripts/install-realtime-nginx.sh by hand"
+            reload_runtime || log "runtime reload after rollback FAILED; run scripts/verify-units.sh"
+            record "$id" "deploy-failed rolled-back-to:$prev"
+        else
+            record "$id" "deploy-failed no-previous-release"
+        fi
+        die "release $id failed its $failed"
+    fi
+
+    record "$id" "deployed $source"
+    prune "$id" "$prev"
+    log "release $id is live"
+}
+
+cmd_rollback() {
+    local active target
+    active="$(current_id)"
+    [ -n "$active" ] || die "no active release"
+    target="${TARGET:-$(previous_id "$active")}"
+    [ -n "$target" ] || die "no release before $active"
+    [ "$target" != "$active" ] || die "$target is already active"
+    [[ "$target" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7}$ ]] || die "not a release id: $target"
+    [ -d "$RELEASES/$target" ] || die "no such release: $target"
+
+    plan_realtime "$target"
+    drain_realtime
+    activate "$target"
+    if ! install_realtime_nginx "$RELEASES/$target" optional; then
+        record "$target" "rollback-from:$active realtime-nginx-failed"
+        die "release $target failed its realtime nginx guard after rollback"
+    fi
+    if ! reload_runtime; then
+        record "$target" "rollback-from:$active reload-failed"
+        die "release $target failed its runtime reload after rollback"
+    fi
+    if ! smoke; then
+        record "$target" "rollback-from:$active smoke-failed"
+        die "release $target failed its smoke checks after rollback"
+    fi
+    record "$target" "rollback-from:$active"
+    log "release $target is live"
+}
+
+cmd_status() {
+    local active id mark unit
+    active="$(current_id)"
+    echo "base:    $APP_BASE"
+    echo "current: ${active:-none}"
+    while IFS= read -r id; do
+        mark=" "
+        [ "$id" != "$active" ] || mark="*"
+        printf ' %s %s  %s\n' "$mark" "$id" "$(sed -n 's/^source=//p' "$RELEASES/$id/.release" 2>/dev/null)"
+    done < <(release_ids)
+    for unit in $REALTIME_NAMES; do
+        id="$(running_release "$unit")"
+        echo "realtime: $unit runs from ${id:-an unknown release}"
+    done
+}
+
+mkdir -p "$APP_BASE"
+exec 9>"$APP_BASE/.release.lock"
+flock -n 9 || die "another release command is running on $APP_BASE"
+
+case "$COMMAND" in
+    deploy) cmd_deploy ;;
+    rollback) cmd_rollback ;;
+    status) cmd_status ;;
+esac

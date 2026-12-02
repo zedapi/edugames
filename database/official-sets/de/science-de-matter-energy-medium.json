@@ -1,0 +1,217 @@
+{
+  "source": "science-de-matter-energy-medium",
+  "cover": "covers/science-en-matter-energy-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Naturwissenschaften: Stoffe und Energie — Mittel",
+  "description": "Fragen auf mittlerem Niveau zu Aggregatzuständen, Wärme, Strom und Energieformen für die Klassen 5–7.",
+  "language": "de",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Welche drei Aggregatzustände kennst du aus dem Alltag?",
+      "options": [
+        "hart, weich, flüssig",
+        "fest, flüssig, gasförmig",
+        "heiß, warm, kalt",
+        "fest, schwer, leicht"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Was passiert, wenn Eis schmilzt?",
+      "options": [
+        "Es wird zu flüssigem Wasser",
+        "Es wird zu Wasserdampf",
+        "Es wird härter",
+        "Es wird zu Salz"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie heißt der Übergang von flüssig zu gasförmig beim Kochen von Wasser?",
+      "options": [
+        "Schmelzen",
+        "Erstarren",
+        "Kondensieren",
+        "Verdampfen"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie heißt der Übergang von gasförmig zu flüssig?",
+      "options": [
+        "Kondensieren",
+        "Verdampfen",
+        "Schmelzen",
+        "Erstarren"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Bei welcher Temperatur gefriert reines Wasser?",
+      "options": [
+        "0 °C",
+        "10 °C",
+        "−10 °C",
+        "100 °C"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Bei welcher Temperatur siedet Wasser auf Meereshöhe?",
+      "options": [
+        "50 °C",
+        "80 °C",
+        "100 °C",
+        "120 °C"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welcher Stoff leitet elektrischen Strom gut?",
+      "options": [
+        "Gummi",
+        "Holz",
+        "Glas",
+        "Kupfer"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie heißt die Energie, die wir direkt aus dem Sonnenlicht gewinnen?",
+      "options": [
+        "Windenergie",
+        "Kernenergie",
+        "Erdwärme",
+        "Sonnenenergie"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Energieform hat ein fahrendes Auto wegen seiner Bewegung?",
+      "options": [
+        "Lageenergie",
+        "Bewegungsenergie",
+        "Kernenergie",
+        "Schallenergie"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Ein Ball liegt oben auf einem hohen Regal. Welche Energie hat er dort vor allem?",
+      "options": [
+        "Lageenergie",
+        "Bewegungsenergie",
+        "Elektrische Energie",
+        "Schallenergie"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welcher dieser Stoffe ist bei Zimmertemperatur gasförmig?",
+      "options": [
+        "Eisen",
+        "Wasser",
+        "Kochsalz",
+        "Sauerstoff"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie heißt das kleinste Teilchen eines chemischen Elements?",
+      "options": [
+        "Die Zelle",
+        "Der Kristall",
+        "Das Atom",
+        "Das Sandkorn"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welcher Stoff leitet Wärme schlecht und dämmt deshalb gut?",
+      "options": [
+        "Aluminium",
+        "Kupfer",
+        "Wolle",
+        "Eisen"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "In welchem Medium breitet sich Schall am schnellsten aus?",
+      "options": [
+        "In Luft",
+        "In festen Stoffen",
+        "In Wasser",
+        "Im luftleeren Raum"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie breitet sich Licht in der Luft aus?",
+      "options": [
+        "In Kreisen",
+        "Geradlinig",
+        "Im Zickzack",
+        "Nur nach oben"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "In welcher Energieform ist die Energie in Lebensmitteln gespeichert?",
+      "options": [
+        "Bewegungsenergie",
+        "Elektrische Energie",
+        "Chemische Energie",
+        "Schallenergie"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Was passiert mit den meisten Stoffen, wenn man sie erwärmt?",
+      "options": [
+        "Sie dehnen sich aus",
+        "Sie ziehen sich zusammen",
+        "Sie werden schwerer",
+        "Sie werden durchsichtig"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welche dieser Energiequellen ist erneuerbar?",
+      "options": [
+        "Erdöl",
+        "Kohle",
+        "Wind",
+        "Erdgas"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "In welcher Einheit gibt man im Alltag die Temperatur an?",
+      "options": [
+        "Kilogramm (kg)",
+        "Liter (l)",
+        "Newton (N)",
+        "Grad Celsius (°C)"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welchen Stoff zieht ein Magnet an?",
+      "options": [
+        "Aluminium",
+        "Eisen",
+        "Holz",
+        "Glas"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

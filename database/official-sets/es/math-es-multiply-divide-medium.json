@@ -1,0 +1,217 @@
+{
+  "source": "math-es-multiply-divide-medium",
+  "cover": "covers/math-en-multiply-divide-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Matemáticas: Multiplicación y división — Medio",
+  "description": "Multiplicaciones, divisiones y problemas de reparto en español para alumnos de 5.º a 7.º curso.",
+  "language": "es",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "¿Cuánto es 7 × 9?",
+      "options": [
+        "64",
+        "56",
+        "72",
+        "63"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuánto es 8 × 6?",
+      "options": [
+        "54",
+        "42",
+        "48",
+        "46"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuánto es 12 × 11?",
+      "options": [
+        "121",
+        "132",
+        "122",
+        "144"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuánto es 84 : 7?",
+      "options": [
+        "12",
+        "14",
+        "13",
+        "11"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuánto es 64 : 8?",
+      "options": [
+        "6",
+        "8",
+        "7",
+        "9"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuánto es 25 × 8?",
+      "options": [
+        "160",
+        "250",
+        "180",
+        "200"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuánto es 169 : 13?",
+      "options": [
+        "14",
+        "11",
+        "13",
+        "12"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuánto es 15 × 6?",
+      "options": [
+        "75",
+        "90",
+        "80",
+        "96"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuánto es 250 : 5?",
+      "options": [
+        "50",
+        "45",
+        "25",
+        "500"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuánto es 35 × 4?",
+      "options": [
+        "120",
+        "145",
+        "140",
+        "150"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuánto es 1000 : 8?",
+      "options": [
+        "120",
+        "150",
+        "250",
+        "125"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuánto es 19 × 5?",
+      "options": [
+        "95",
+        "90",
+        "85",
+        "100"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuánto es 144 : 6?",
+      "options": [
+        "20",
+        "24",
+        "22",
+        "26"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Una caja tiene 24 lápices. ¿Cuántos lápices hay en 5 cajas?",
+      "options": [
+        "120",
+        "100",
+        "110",
+        "125"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Repartes 156 cromos entre 4 amigos a partes iguales. ¿Cuántos recibe cada uno?",
+      "options": [
+        "38",
+        "36",
+        "39",
+        "41"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuánto es 0 × 57?",
+      "options": [
+        "1",
+        "57",
+        "570",
+        "0"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuánto es 57 : 1?",
+      "options": [
+        "0",
+        "1",
+        "570",
+        "57"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuánto es 40 × 50?",
+      "options": [
+        "200",
+        "900",
+        "2000",
+        "20 000"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuál es el doble de 47?",
+      "options": [
+        "94",
+        "74",
+        "84",
+        "92"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuánto es 3600 : 60?",
+      "options": [
+        "36",
+        "60",
+        "6",
+        "600"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

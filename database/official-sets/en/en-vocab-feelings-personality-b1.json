@@ -1,0 +1,99 @@
+{
+  "source": "en-vocab-feelings-personality-b1",
+  "cover": "covers/en-vocab-feelings-personality-b1.webp",
+  "game_key": "match_pairs",
+  "title": "English Vocabulary: Feelings & Personality — Hard (B1)",
+  "description": "Match B1 words for feelings and personality with their meanings. For grades 8–11.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B1",
+  "questions": [
+    {
+      "left": "happy",
+      "right": "feeling good and pleased"
+    },
+    {
+      "left": "sad",
+      "right": "feeling unhappy"
+    },
+    {
+      "left": "angry",
+      "right": "feeling very annoyed"
+    },
+    {
+      "left": "nervous",
+      "right": "worried about something that may happen"
+    },
+    {
+      "left": "bored",
+      "right": "tired because nothing is interesting"
+    },
+    {
+      "left": "surprised",
+      "right": "feeling that something unexpected happened"
+    },
+    {
+      "left": "proud",
+      "right": "pleased about what you or others did"
+    },
+    {
+      "left": "jealous",
+      "right": "wanting what someone else has"
+    },
+    {
+      "left": "lonely",
+      "right": "sad because you are alone"
+    },
+    {
+      "left": "grateful",
+      "right": "wanting to thank someone"
+    },
+    {
+      "left": "generous",
+      "right": "happy to give and share"
+    },
+    {
+      "left": "honest",
+      "right": "always tells the truth"
+    },
+    {
+      "left": "lazy",
+      "right": "does not want to work"
+    },
+    {
+      "left": "patient",
+      "right": "can wait calmly"
+    },
+    {
+      "left": "shy",
+      "right": "nervous with new people"
+    },
+    {
+      "left": "confident",
+      "right": "sure of yourself"
+    },
+    {
+      "left": "friendly",
+      "right": "kind and pleasant to others"
+    },
+    {
+      "left": "selfish",
+      "right": "thinks only about yourself"
+    },
+    {
+      "left": "brave",
+      "right": "not afraid of danger"
+    },
+    {
+      "left": "polite",
+      "right": "has good manners"
+    }
+  ]
+}

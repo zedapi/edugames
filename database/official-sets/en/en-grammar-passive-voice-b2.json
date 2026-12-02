@@ -1,0 +1,219 @@
+{
+  "source": "en-grammar-passive-voice-b2",
+  "cover": "covers/en-grammar-passive-voice-b2.webp",
+  "game_key": "tug_of_war",
+  "title": "English Grammar: Passive Voice — Hard (B2)",
+  "description": "Choose the correct passive form in present, past, future and perfect tenses. B2 English grammar for grades 8–11.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B2",
+  "questions": [
+    {
+      "prompt": "The window ___ by the boy yesterday.",
+      "options": [
+        "has broke",
+        "broke",
+        "was broken",
+        "is broken"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "English ___ in many countries.",
+      "options": [
+        "speaks",
+        "spoke",
+        "is spoken",
+        "is speaking"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "The letters ___ every morning.",
+      "options": [
+        "are delivering",
+        "are delivered",
+        "delivered",
+        "deliver"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "This bridge ___ in 1990.",
+      "options": [
+        "was built",
+        "has built",
+        "is built",
+        "built"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "The cake ___ by my grandmother.",
+      "options": [
+        "made",
+        "is making",
+        "has make",
+        "was made"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "The results ___ tomorrow.",
+      "options": [
+        "announced",
+        "are announcing",
+        "will announce",
+        "will be announced"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "The thief ___ by the police last night.",
+      "options": [
+        "is catching",
+        "was caught",
+        "caught",
+        "catches"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "The Mona Lisa ___ by Leonardo da Vinci.",
+      "options": [
+        "is painting",
+        "was painted",
+        "painted",
+        "paints"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "My bike ___. Someone took it!",
+      "options": [
+        "has been stolen",
+        "is stealing",
+        "has stolen",
+        "stole"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "The room ___ every day.",
+      "options": [
+        "is cleaned",
+        "cleaned",
+        "cleans",
+        "is cleaning"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "These cars ___ in Germany.",
+      "options": [
+        "made",
+        "make",
+        "are made",
+        "are making"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "The emails ___ already.",
+      "options": [
+        "have sent",
+        "sent",
+        "have been sent",
+        "are sending"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Choose the passive sentence.",
+      "options": [
+        "Ana sings well.",
+        "Ana is singing.",
+        "Ana sang the song.",
+        "The song was sung by Ana."
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Active: \"They clean the office.\" Passive?",
+      "options": [
+        "The office cleans.",
+        "The office is cleaned.",
+        "The office is cleaning.",
+        "The office was cleaning."
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Active: \"Tom wrote the report.\" Passive?",
+      "options": [
+        "The report wrote Tom.",
+        "Tom was written the report.",
+        "The report is written by Tom.",
+        "The report was written by Tom."
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "The museum ___ by thousands of people every year.",
+      "options": [
+        "is visited",
+        "is visiting",
+        "visits",
+        "visited"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "The homework must ___ by Friday.",
+      "options": [
+        "finished",
+        "be finished",
+        "finish",
+        "be finishing"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "The decision ___ at the meeting yesterday.",
+      "options": [
+        "was made",
+        "is made",
+        "made",
+        "has made"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "A new hospital ___ in our city right now.",
+      "options": [
+        "builds",
+        "is building",
+        "was built",
+        "is being built"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "The question ___ by the teacher.",
+      "options": [
+        "answers",
+        "answered",
+        "was answered",
+        "is answering"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

@@ -1,0 +1,218 @@
+{
+  "source": "geo-es-countries-capitals-hard",
+  "cover": "covers/geo-en-countries-capitals-hard.webp",
+  "game_key": "tug_of_war",
+  "title": "Geografía: Países y capitales — Difícil",
+  "description": "Preguntas de nivel difícil sobre las capitales de países de todo el mundo, incluida Asia Central, para alumnos de 8.º a 11.º curso.",
+  "language": "es",
+  "subject_code": "geografiya",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "¿Cuál es la capital de Australia?",
+      "options": [
+        "Sídney",
+        "Canberra",
+        "Melbourne",
+        "Perth"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuál es la capital de Canadá?",
+      "options": [
+        "Ottawa",
+        "Toronto",
+        "Montreal",
+        "Vancouver"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuál es la capital de Turquía?",
+      "options": [
+        "Estambul",
+        "Esmirna",
+        "Ankara",
+        "Antalya"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuál es la capital de Brasil?",
+      "options": [
+        "Río de Janeiro",
+        "Brasilia",
+        "São Paulo",
+        "Salvador"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuál es la capital de Kenia?",
+      "options": [
+        "Nairobi",
+        "Mombasa",
+        "Kisumu",
+        "Nakuru"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuál es la capital de Suiza?",
+      "options": [
+        "Zúrich",
+        "Ginebra",
+        "Berna",
+        "Basilea"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuál es la capital de Marruecos?",
+      "options": [
+        "Casablanca",
+        "Marrakech",
+        "Rabat",
+        "Fez"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuál es la capital de Nueva Zelanda?",
+      "options": [
+        "Auckland",
+        "Christchurch",
+        "Queenstown",
+        "Wellington"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuál es la capital de Vietnam?",
+      "options": [
+        "Ciudad Ho Chi Minh",
+        "Da Nang",
+        "Hue",
+        "Hanói"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuál es la capital de Nigeria?",
+      "options": [
+        "Lagos",
+        "Abuya",
+        "Kano",
+        "Ibadán"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuál es la capital de Corea del Sur?",
+      "options": [
+        "Busan",
+        "Incheon",
+        "Daegu",
+        "Seúl"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuál es la capital de Kirguistán?",
+      "options": [
+        "Osh",
+        "Biskek",
+        "Karakol",
+        "Naryn"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuál es la capital de Portugal?",
+      "options": [
+        "Lisboa",
+        "Oporto",
+        "Coímbra",
+        "Braga"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuál es la capital de Pakistán?",
+      "options": [
+        "Karachi",
+        "Islamabad",
+        "Lahore",
+        "Peshawar"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuál es la capital de Tayikistán?",
+      "options": [
+        "Samarcanda",
+        "Bujará",
+        "Dusambé",
+        "Osh"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuál es la capital de Argentina?",
+      "options": [
+        "Córdoba",
+        "Rosario",
+        "Mendoza",
+        "Buenos Aires"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuál es la capital de Ecuador?",
+      "options": [
+        "Guayaquil",
+        "Cuenca",
+        "Manta",
+        "Quito"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuál es la capital de Colombia?",
+      "options": [
+        "Bogotá",
+        "Medellín",
+        "Cali",
+        "Cartagena de Indias"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Cuál es la capital de Perú?",
+      "options": [
+        "Cuzco",
+        "Arequipa",
+        "Lima",
+        "Trujillo"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuál es la capital de Turkmenistán?",
+      "options": [
+        "Asjabad",
+        "Mary",
+        "Turkmenbashi",
+        "Dashoguz"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

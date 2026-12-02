@@ -1,0 +1,361 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  deploy-artefacts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check shell script syntax
+        run: |
+          find scripts -maxdepth 1 -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+          find deploy -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+
+      - name: Release script cases
+        run: bash deploy/release.test.sh
+
+      - name: Origin verifier cases
+        run: bash scripts/verify-origin-default.test.sh
+
+      - name: Release config verifier cases
+        run: bash scripts/verify-release-config.test.sh
+
+      - name: Unit verifier cases
+        run: bash scripts/verify-units.test.sh
+
+      - name: Realtime nginx renderer cases
+        run: bash scripts/install-realtime-nginx.test.sh
+
+      - name: Log-retention verifier cases
+        run: bash deploy/logrotate/verify-log-retention.test.sh
+
+      - name: Log-retention installer cases
+        run: bash deploy/logrotate/install-retention.test.sh
+
+      - name: Install throwaway nginx
+        timeout-minutes: 3
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nginx
+
+      # Stub certificate at the path redirect-www.conf names, so nginx -t loads a real key pair.
+      - name: Check nginx snippets
+        run: |
+          sudo mkdir -p /etc/letsencrypt/live/edugames.uz
+          sudo openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj '/CN=edugames.uz' \
+            -keyout /etc/letsencrypt/live/edugames.uz/privkey.pem \
+            -out /etc/letsencrypt/live/edugames.uz/fullchain.pem
+          mkdir -p /tmp/edugames-ci-public
+          chmod 755 /tmp/edugames-ci-public
+          # Explicit values, not a .env: this job installs no Composer
+          # dependencies, and the renderer reads a .env only through the
+          # application's own Dotenv.
+          bash scripts/install-realtime-nginx.sh --key=citestkeyaaaa0000001 \
+            --reverb-port=8080 --game-online-port=3100 --online-quiz-port=3200 \
+            --render-to="$RUNNER_TEMP/realtime.conf" --dry-run
+          cat > "$RUNNER_TEMP/nginx.conf" <<EOF
+          events {}
+          http {
+              include $GITHUB_WORKSPACE/deploy/nginx/realtime-upgrade-map.conf;
+              include $GITHUB_WORKSPACE/deploy/nginx/dynamic-limit-zone.conf;
+              include $GITHUB_WORKSPACE/deploy/nginx/cloudflare-only-map.conf;
+              include $GITHUB_WORKSPACE/deploy/nginx/default-server.conf;
+              include $GITHUB_WORKSPACE/deploy/nginx/redirect-www.conf;
+              server {
+                  listen 8081;
+                  server_name edugames.uz;
+                  root /tmp/edugames-ci-public;
+                  include $GITHUB_WORKSPACE/deploy/nginx/realip.conf;
+                  include $GITHUB_WORKSPACE/deploy/nginx/cloudflare-only.conf;
+                  include $GITHUB_WORKSPACE/deploy/nginx/dynamic-limit.conf;
+                  include $GITHUB_WORKSPACE/deploy/nginx/deny.conf;
+                  include $GITHUB_WORKSPACE/deploy/nginx/canonical-path.conf;
+                  include $GITHUB_WORKSPACE/deploy/nginx/legacy-paths.conf;
+                  include $GITHUB_WORKSPACE/deploy/nginx/legacy-admin-host.conf;
+                  include $GITHUB_WORKSPACE/deploy/nginx/cache.conf;
+                  include $GITHUB_WORKSPACE/deploy/nginx/gzip.conf;
+                  include $RUNNER_TEMP/realtime.conf;
+                  include $GITHUB_WORKSPACE/deploy/nginx/limits.conf;
+                  include $GITHUB_WORKSPACE/deploy/nginx/php-realpath.conf;
+                  location / {
+                      try_files \$uri /index.php?\$query_string;
+                  }
+              }
+              server {
+                  listen 8082;
+                  server_name lara.edugames.uz;
+                  root /tmp/edugames-ci-public;
+                  include $GITHUB_WORKSPACE/deploy/nginx/staging-access.conf;
+                  include $GITHUB_WORKSPACE/deploy/nginx/deny.conf;
+                  include $GITHUB_WORKSPACE/deploy/nginx/canonical-path.conf;
+                  include $GITHUB_WORKSPACE/deploy/nginx/cache.conf;
+                  location / {
+                      try_files \$uri /index.php?\$query_string;
+                  }
+              }
+          }
+          EOF
+          for f in deploy/nginx/*.conf; do
+            grep -qF "$GITHUB_WORKSPACE/$f;" "$RUNNER_TEMP/nginx.conf" || { echo "::error file=$f::not included in the nginx -t wrapper"; exit 1; }
+          done
+          grep -qF "$RUNNER_TEMP/realtime.conf;" "$RUNNER_TEMP/nginx.conf" \
+            || { echo "::error file=deploy/nginx/realtime.conf.template::the rendered template is not included in the nginx -t wrapper"; exit 1; }
+          sudo nginx -t -c "$RUNNER_TEMP/nginx.conf"
+
+      - name: Legacy path redirects
+        run: |
+          install -m 644 public/legacy-reload.js /tmp/edugames-ci-public/legacy-reload.js
+          sudo nginx -c "$RUNNER_TEMP/nginx.conf"
+          bash scripts/verify-legacy-paths.sh http://127.0.0.1:8081 --host=edugames.uz
+          echo x > /tmp/edugames-ci-public/favicon.ico
+          # Nothing listens on the Reverb port here, so the handshake can only
+          # reach the proxy; --allow-no-upstream is what makes that a pass
+          # rather than the failure it would be on a host.
+          REVERB_APP_KEY=citestkeyaaaa0000001 bash scripts/verify-realtime-guard.sh \
+            http://127.0.0.1:8081 --host=edugames.uz --allow-no-upstream
+          # The guard's refusals must be the guard's. Deleting either refusing
+          # location leaves the front controller answering 404 for every probe,
+          # which the verifier cannot tell from a refusal without this marker.
+          grep -qF 'add_header X-Edge-Guard "realtime" always;' "$RUNNER_TEMP/realtime.conf" \
+            || { echo "::error file=deploy/nginx/realtime.conf.template::the rendered guard carries no X-Edge-Guard marker"; exit 1; }
+          bash scripts/verify-dynamic-limit.sh http://127.0.0.1:8081 --host=edugames.uz
+          bash scripts/verify-origin-default.sh 127.0.0.1 --control-host=www.edugames.uz
+          sudo install -d /var/www/letsencrypt/.well-known/acme-challenge
+          echo ci-token | sudo tee /var/www/letsencrypt/.well-known/acme-challenge/ci-probe >/dev/null
+          bash scripts/verify-cloudflare-only.sh "$(hostname -I | awk '{print $1}')" --scheme=http --port=8081 --admin-host= --acme-token=ci-probe
+          install -d /tmp/edugames-ci-public/.well-known/acme-challenge
+          echo ci-token > /tmp/edugames-ci-public/.well-known/acme-challenge/ci-probe
+          bash scripts/verify-staging-access.sh "$(hostname -I | awk '{print $1}')" --scheme=http --port=8082 --probe-path=/favicon.ico --acme-token=ci-probe
+          sudo nginx -s stop -c "$RUNNER_TEMP/nginx.conf"
+
+  # Split from one `laravel` job on 2026-11-18: the combined work measured 20.5 min on a
+  # median runner and 30.2 min on a slow one, which the 30 min cap cancelled mid-suite.
+  # Each job now carries about twice its own normal duration, and the three
+  # run in parallel, so a slow runner no longer cancels the release build.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, sqlite3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install Composer dependencies
+        uses: ramsey/composer-install@v3
+        # package:discover runs here, before "Prepare environment" copies the .env, and
+        # it boots the app: without these the APP_ENV fallback is "production" and the
+        # guard rejects the unset APP_URL, and the default "reverb" broadcaster is built
+        # with a null key. Step-scoped, so phpunit.xml still sets APP_ENV=testing for the
+        # suite — a job-level value would outrank it, because its <env> is not forced.
+        env:
+          APP_ENV: local
+          BROADCAST_CONNECTION: 'null'
+        with:
+          dependency-versions: locked
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # Ahead of every step that renders Blade: the browser specs and the PHP suite both
+      # resolve @vite against public/build, and without the manifest they fail on a
+      # missing file rather than on the behaviour they assert. It reads VITE_* from the
+      # .env written above, so it cannot move any earlier than this.
+      - name: Build frontend assets
+        run: npm run build
+
+      - name: Check hashed media
+        run: php scripts/check-hashed-media.php
+
+      - name: Check entry chunk graph
+        run: php scripts/check-entry-chunks.php
+
+      - name: Check for duplicate global test helpers
+        run: php scripts/check-test-helpers.php
+
+      - name: Scan commits for secrets
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+            bash scripts/secret-scan.sh "origin/${{ github.base_ref }}..HEAD"
+          else
+            bash scripts/secret-scan.sh HEAD
+          fi
+
+      - name: Check code style
+        run: vendor/bin/pint --test
+
+      - name: Run PHPStan
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+      - name: Run PHPStan null-safety gate
+        run: vendor/bin/phpstan analyse -c phpstan-strict.neon --no-progress --memory-limit=1G
+
+      - name: Check realtime server syntax
+        run: |
+          node --check realtime/online-game-server.cjs
+          node --check realtime/online-quiz-server.cjs
+
+      - name: Run JavaScript tests
+        run: npm run test:js
+
+      - name: Run realtime tests
+        run: npm run test:realtime
+
+      # The Postfix pipe handler decides which account a delivery report suppresses, and
+      # its forged-report cases are the only coverage that a hand-made DSN cannot drop a
+      # named account. Standard library only, and it never reaches the real webhook.
+      - name: Run mail feedback handler tests
+        run: python3 scripts/mail-feedback-to-webhook.test.py
+
+      - name: Run npm audit gate tests
+        run: python3 scripts/npm-audit-gate.test.py
+
+      - name: Audit PHP dependencies
+        run: composer audit --locked --no-interaction
+
+      - name: Audit JavaScript dependencies
+        run: python3 scripts/npm-audit-gate.py
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, sqlite3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install Composer dependencies
+        uses: ramsey/composer-install@v3
+        # package:discover runs here, before "Prepare environment" copies the .env, and
+        # it boots the app: without these the APP_ENV fallback is "production" and the
+        # guard rejects the unset APP_URL, and the default "reverb" broadcaster is built
+        # with a null key. Step-scoped, so phpunit.xml still sets APP_ENV=testing for the
+        # suite — a job-level value would outrank it, because its <env> is not forced.
+        env:
+          APP_ENV: local
+          BROADCAST_CONNECTION: 'null'
+        with:
+          dependency-versions: locked
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # Ahead of every step that renders Blade: the browser specs and the PHP suite both
+      # resolve @vite against public/build, and without the manifest they fail on a
+      # missing file rather than on the behaviour they assert. It reads VITE_* from the
+      # .env written above, so it cannot move any earlier than this.
+      - name: Build frontend assets
+        run: npm run build
+
+      - name: Install Playwright browser
+        timeout-minutes: 10
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser tests
+        run: npm run test:browser
+
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, sqlite3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install Composer dependencies
+        uses: ramsey/composer-install@v3
+        # package:discover runs here, before "Prepare environment" copies the .env, and
+        # it boots the app: without these the APP_ENV fallback is "production" and the
+        # guard rejects the unset APP_URL, and the default "reverb" broadcaster is built
+        # with a null key. Step-scoped, so phpunit.xml still sets APP_ENV=testing for the
+        # suite — a job-level value would outrank it, because its <env> is not forced.
+        env:
+          APP_ENV: local
+          BROADCAST_CONNECTION: 'null'
+        with:
+          dependency-versions: locked
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # Ahead of every step that renders Blade: the browser specs and the PHP suite both
+      # resolve @vite against public/build, and without the manifest they fail on a
+      # missing file rather than on the behaviour they assert. It reads VITE_* from the
+      # .env written above, so it cannot move any earlier than this.
+      - name: Build frontend assets
+        run: npm run build
+
+      - name: Run tests
+        run: php artisan test --parallel

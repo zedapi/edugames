@@ -1,0 +1,218 @@
+{
+  "source": "math-en-time-money-easy",
+  "cover": "covers/math-en-time-money-easy.webp",
+  "game_key": "tug_of_war",
+  "title": "Math in English: Time & Money — Easy",
+  "description": "Easy questions in English about clocks, calendars, coins and change for grades 1–4.",
+  "language": "en",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "How many minutes are in 1 hour?",
+      "options": [
+        "60",
+        "100",
+        "30",
+        "24"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "How many hours are in 1 day?",
+      "options": [
+        "12",
+        "7",
+        "60",
+        "24"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "How many days are in 1 week?",
+      "options": [
+        "5",
+        "10",
+        "7",
+        "12"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "How many months are in 1 year?",
+      "options": [
+        "12",
+        "10",
+        "7",
+        "24"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "How many seconds are in 1 minute?",
+      "options": [
+        "100",
+        "60",
+        "10",
+        "30"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "The short hand is on 3 and the long hand is on 12. What time is it?",
+      "options": [
+        "12 o'clock",
+        "Half past 3",
+        "A quarter past 3",
+        "3 o'clock"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Half past 7 is ___.",
+      "options": [
+        "7:45",
+        "7:15",
+        "7:30",
+        "6:30"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "A quarter past 2 is ___.",
+      "options": [
+        "2:30",
+        "2:45",
+        "1:45",
+        "2:15"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What day comes after Monday?",
+      "options": [
+        "Tuesday",
+        "Friday",
+        "Sunday",
+        "Wednesday"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which month comes after March?",
+      "options": [
+        "February",
+        "April",
+        "May",
+        "June"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "You have 50 cents and another 50 cents. How much do you have?",
+      "options": [
+        "50 cents",
+        "2 dollars",
+        "1 dollar",
+        "10 cents"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "How many cents are in 1 dollar?",
+      "options": [
+        "100",
+        "10",
+        "1000",
+        "50"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "A pen costs $3. How much do 2 pens cost?",
+      "options": [
+        "$5",
+        "$6",
+        "$3",
+        "$9"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "You have $10 and spend $4. How much is left?",
+      "options": [
+        "$14",
+        "$4",
+        "$5",
+        "$6"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which coin is worth more: a quarter (25¢) or a dime (10¢)?",
+      "options": [
+        "A dime",
+        "We cannot tell",
+        "A quarter",
+        "They are equal"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "How many days are in a leap year?",
+      "options": [
+        "360",
+        "366",
+        "365",
+        "364"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "School starts at 8:00 and ends at 1:00. How many hours is that?",
+      "options": [
+        "6",
+        "7",
+        "5",
+        "4"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which is longer: 1 hour or 50 minutes?",
+      "options": [
+        "We cannot tell",
+        "1 hour",
+        "They are equal",
+        "50 minutes"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "A toy costs $15. You pay $20. What is your change?",
+      "options": [
+        "$5",
+        "$10",
+        "$15",
+        "$35"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "How many weeks are in a year?",
+      "options": [
+        "About 100",
+        "About 12",
+        "About 30",
+        "About 52"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

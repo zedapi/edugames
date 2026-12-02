@@ -1,0 +1,98 @@
+{
+  "source": "ru-grammar-cases-a2",
+  "cover": "covers/ru-grammar-cases-a2.webp",
+  "game_key": "true_false",
+  "title": "Грамматика русского языка: Предложный и винительный падежи — Средне (A2)",
+  "description": "Правильно ли составлено предложение? Предложный и винительный падежи на уровне A2 для 5–7 классов.",
+  "language": "ru",
+  "subject_code": "rus_tili",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "prompt": "Я живу в Ташкенте.",
+      "correct": true
+    },
+    {
+      "prompt": "Вчера мы были в школа.",
+      "correct": false
+    },
+    {
+      "prompt": "Я читаю интересную книгу.",
+      "correct": true
+    },
+    {
+      "prompt": "Она любит мороженое.",
+      "correct": true
+    },
+    {
+      "prompt": "Я вижу мама.",
+      "correct": false
+    },
+    {
+      "prompt": "Книга лежит на столе.",
+      "correct": true
+    },
+    {
+      "prompt": "Папа работает в больнице.",
+      "correct": true
+    },
+    {
+      "prompt": "Я положил ключи в сумке.",
+      "correct": false
+    },
+    {
+      "prompt": "Он часто думает о брате.",
+      "correct": true
+    },
+    {
+      "prompt": "Я люблю свою сестру.",
+      "correct": true
+    },
+    {
+      "prompt": "Кошка спит на диван.",
+      "correct": false
+    },
+    {
+      "prompt": "Мы говорим о погода.",
+      "correct": false
+    },
+    {
+      "prompt": "Я иду в магазин.",
+      "correct": true
+    },
+    {
+      "prompt": "Она пьёт горячая вода.",
+      "correct": false
+    },
+    {
+      "prompt": "Летом мы отдыхали на море.",
+      "correct": true
+    },
+    {
+      "prompt": "Я хорошо знаю этот город.",
+      "correct": true
+    },
+    {
+      "prompt": "Он ждёт свой друг.",
+      "correct": false
+    },
+    {
+      "prompt": "Мы живём в квартира.",
+      "correct": false
+    },
+    {
+      "prompt": "Ученики внимательно слушают учительница.",
+      "correct": false
+    },
+    {
+      "prompt": "Она положила телефон на стол.",
+      "correct": true
+    }
+  ]
+}

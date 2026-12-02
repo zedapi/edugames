@@ -1,0 +1,26 @@
+# Deletes queued auth-code mail whose code has already expired (EG-MAIL-02 R9,
+# docs/production-operations.md, "Mail queue and bounce feedback").
+#
+#     install -m 0755 deploy/postfix/expire-auth-codes.sh /usr/local/bin/edugames-expire-auth-codes.sh
+#     install -m 0644 deploy/systemd/edugames-expire-auth-codes.service deploy/systemd/edugames-expire-auth-codes.timer /etc/systemd/system/
+#     systemctl daemon-reload
+#     systemctl enable --now edugames-expire-auth-codes.timer
+#
+# Runs as root: postqueue -j, postcat -hq and postsuper -d all read or write the
+# Postfix spool, which no unprivileged user may touch.
+
+[Unit]
+Description=EduGames expired auth-code queue sweep
+After=postfix.service
+Wants=postfix.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/bin/edugames-expire-auth-codes.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=edugames-expire-auth-codes

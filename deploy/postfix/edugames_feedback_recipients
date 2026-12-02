@@ -1,0 +1,6 @@
+# Bounce and feedback-loop mailboxes routed to the edugames-feedback pipe
+# (EG-MAIL-02 R10). Installed as /etc/postfix/edugames_feedback_recipients and
+# hashed with `postmap`; it must stay FIRST in virtual_alias_maps so the sqlite
+# catch-all cannot swallow these two addresses.
+bounce@edugames.uz    bounce@edugames.uz
+fbl@edugames.uz       fbl@edugames.uz

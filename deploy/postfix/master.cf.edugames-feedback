@@ -1,0 +1,5 @@
+# Appended to /etc/postfix/master.cf (EG-MAIL-02 R10). The service user owns only
+# the handler and its config; flags=Rq passes the envelope sender and the queue id
+# so the handler can attribute a DSN to the account that was mailed.
+edugames-feedback  unix  -  n  n  -  10  pipe
+  flags=Rq user=edugames-feedback argv=/usr/local/bin/edugames-mail-feedback.py ${recipient}

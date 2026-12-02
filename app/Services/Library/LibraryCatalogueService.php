@@ -1,0 +1,352 @@
+<?php
+
+namespace App\Services\Library;
+
+use App\Enums\LibraryBookType;
+use App\Models\EducationGrade;
+use App\Models\EducationSubject;
+use App\Models\LibraryBook;
+use App\Models\User;
+use App\Support\ContentLanguages;
+use App\Support\Localization;
+use App\Support\QueryParam;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+
+class LibraryCatalogueService
+{
+    public const SORTS = ['newest', 'popular', 'title'];
+
+    public const ALL_LANGUAGES = 'all';
+
+    private const OPTIONS_CACHE_SECONDS = 300;
+
+    public function __construct(
+        private readonly LibraryCoverUrlService $covers,
+        private readonly LibraryAccessService $access,
+    ) {}
+
+    /**
+     * Every filter is read from the query string and validated against the catalogue, not
+     * trusted: an unknown or out-of-range value is dropped rather than error-ed, and never
+     * reaches the query.
+     *
+     * @return array{language: string, grade: int|null, subject: string|null, type: string|null, q: string, sort: string}
+     */
+    public function filters(Request $request): array
+    {
+        return [
+            'language' => $this->language($request),
+            'grade' => $this->grade($request),
+            'subject' => $this->subject($request),
+            'type' => $this->type($request),
+            'q' => trim(QueryParam::string($request, 'q')),
+            'sort' => $this->sort($request),
+        ];
+    }
+
+    /**
+     * Whether the catalogue holds any listable book at all, regardless of filters.
+     *
+     * The language filter defaults to the request locale, so an empty page is ambiguous:
+     * it can mean the filters matched nothing, or that no book has been published yet.
+     * Only the caller that already knows the page is empty asks this, so the extra
+     * `exists()` never runs on a populated catalogue.
+     */
+    public function hasPublishedBooks(): bool
+    {
+        return LibraryBook::query()->published()->exists();
+    }
+
+    /**
+     * @param  array{language: string, grade: int|null, subject: string|null, type: string|null, q: string, sort: string}  $filters
+     * @return LengthAwarePaginator<int, LibraryBook>
+     */
+    public function paginate(array $filters): LengthAwarePaginator
+    {
+        $perPage = max(1, (int) config('edugames.library.per_page', 12));
+
+        return $this->query($filters)
+            // Lazy loading throws outside production, and each card renders all three.
+            ->with(['subject', 'grades.grade', 'coverMedia'])
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /**
+     * @param  array{language: string, grade: int|null, subject: string|null, type: string|null, q: string, sort: string}  $filters
+     * @return Builder<LibraryBook>
+     */
+    public function query(array $filters): Builder
+    {
+        $query = LibraryBook::query()->published();
+
+        if ($filters['language'] !== self::ALL_LANGUAGES) {
+            $query->where('language', $filters['language']);
+        }
+
+        if ($filters['grade'] !== null) {
+            // Driven from the grade side, which is why that table's index leads on the
+            // denormalised number.
+            $query->whereHas('grades', fn (Builder $grades) => $grades->where('grade_number', $filters['grade']));
+        }
+
+        if ($filters['subject'] !== null) {
+            $query->whereHas('subject', fn (Builder $subject) => $subject->where('slug', $filters['subject']));
+        }
+
+        if ($filters['type'] !== null) {
+            $query->where('book_type', $filters['type']);
+        }
+
+        if ($filters['q'] !== '') {
+            // A LIKE over five columns cannot use a B-tree and leaves `%` and `_`
+            // unescaped. Free text is a title prefix here until the module is registered
+            // with the FULLTEXT search index in its own change.
+            $query->whereRaw("title LIKE ? ESCAPE '!'", [$this->escapeLike($filters['q']).'%']);
+        }
+
+        return $this->applySort($query, $filters['sort']);
+    }
+
+    /**
+     * Every sort ends on a unique column. Without one, pagination duplicates and skips
+     * rows — the defect the legacy listing shipped on every ordering it offered.
+     *
+     * @param  Builder<LibraryBook>  $query
+     * @return Builder<LibraryBook>
+     */
+    private function applySort(Builder $query, string $sort): Builder
+    {
+        return match ($sort) {
+            'popular' => $query->orderByDesc('views_count')->orderByDesc('id'),
+            'title' => $query->orderBy('title')->orderByDesc('id'),
+            default => $query->orderByDesc('created_at')->orderByDesc('id'),
+        };
+    }
+
+    /**
+     * Grades that actually hold a published book in the chosen language: an option that
+     * returns nothing is a dead end the visitor has to discover by clicking it.
+     *
+     * @return Collection<int, array{value: int, label: string}>
+     */
+    public function gradeOptions(string $language): Collection
+    {
+        return $this->rememberOptions('grades', $language, fn (): Collection => $this->gradeOptionsFresh($language));
+    }
+
+    /**
+     * @return Collection<int, array{value: int, label: string}>
+     */
+    private function gradeOptionsFresh(string $language): Collection
+    {
+        $numbers = LibraryBook::query()
+            ->published()
+            ->when($language !== self::ALL_LANGUAGES, fn (Builder $query) => $query->where('language', $language))
+            ->join('library_book_grades', 'library_book_grades.book_id', '=', 'library_books.id')
+            ->whereNotNull('library_book_grades.grade_number')
+            ->distinct()
+            ->orderBy('library_book_grades.grade_number')
+            ->pluck('library_book_grades.grade_number');
+
+        $labels = EducationGrade::query()
+            ->whereIn('number', $numbers->all())
+            ->pluck('name', 'number');
+
+        return $numbers->map(fn ($number): array => [
+            'value' => (int) $number,
+            'label' => (string) ($labels->get($number) ?? $number),
+        ])->values();
+    }
+
+    /**
+     * @return Collection<int, array{value: string, label: string}>
+     */
+    public function subjectOptions(string $language): Collection
+    {
+        return $this->rememberOptions('subjects', $language, fn (): Collection => $this->subjectOptionsFresh($language));
+    }
+
+    /**
+     * @return Collection<int, array{value: string, label: string}>
+     */
+    private function subjectOptionsFresh(string $language): Collection
+    {
+        $ids = LibraryBook::query()
+            ->published()
+            ->when($language !== self::ALL_LANGUAGES, fn (Builder $query) => $query->where('language', $language))
+            ->whereNotNull('subject_id')
+            ->distinct()
+            ->pluck('subject_id');
+
+        return EducationSubject::query()
+            ->whereIn('id', $ids->all())
+            ->orderBy('name')
+            ->get(['slug', 'name'])
+            ->map(fn (EducationSubject $subject): array => [
+                'value' => (string) $subject->slug,
+                'label' => (string) $subject->name,
+            ])
+            ->values();
+    }
+
+    /**
+     * @return Collection<int, array{value: string, label: string}>
+     */
+    public function typeOptions(): Collection
+    {
+        return collect(LibraryBookType::cases())
+            ->map(fn (LibraryBookType $type): array => [
+                'value' => $type->value,
+                'label' => $type->label(),
+            ])
+            ->values();
+    }
+
+    /**
+     * @return Collection<int, array{value: string, label: string}>
+     */
+    public function languageOptions(): Collection
+    {
+        return $this->rememberOptions('languages', self::ALL_LANGUAGES, function (): Collection {
+            $codes = LibraryBook::query()->published()->distinct()->pluck('language');
+
+            return collect(ContentLanguages::all())
+                ->filter(fn (array $language): bool => $codes->contains($language['code']))
+                ->map(fn (array $language): array => [
+                    'value' => (string) $language['code'],
+                    'label' => (string) $language['native'],
+                ])
+                ->values();
+        });
+    }
+
+    /**
+     * The filter bar costs three `DISTINCT` scans over the catalogue on every request,
+     * including every crawler hit, and answers with a list that changes only when a book
+     * is published or withdrawn. A short window rather than an invalidation hook: a stale
+     * filter option is a dead end for at most one window, and an entry the writer forgot
+     * to bust is a dead end forever.
+     *
+     * @param  callable(): Collection<int, mixed>  $resolver
+     * @return Collection<int, mixed>
+     */
+    private function rememberOptions(string $bucket, string $language, callable $resolver): Collection
+    {
+        $key = 'library:options:'.$bucket.':'.$language;
+
+        $cached = Cache::remember($key, now()->addSeconds(self::OPTIONS_CACHE_SECONDS),
+            fn (): array => $resolver()->all());
+
+        return collect($cached);
+    }
+
+    /**
+     * Built field by field. `$book->toArray()` would carry the uploader, the media ids and
+     * the provenance columns that are never rendered to a visitor.
+     *
+     * @return array<string, mixed>
+     */
+    public function cardPayload(LibraryBook $book, string $locale, ?User $viewer = null): array
+    {
+        return [
+            'id' => (string) $book->public_id,
+            'slug' => (string) $book->active_slug,
+            'title' => (string) $book->title,
+            'type' => $book->type()->value,
+            'typeLabel' => $book->type()->label($locale),
+            'language' => (string) $book->language,
+            'accessLevel' => $book->accessLevel()->value,
+            'subject' => $book->subject === null ? null : [
+                'slug' => (string) $book->subject->slug,
+                'name' => (string) $book->subject->name,
+                'icon' => $book->subject->icon,
+                'color' => $book->subject->color,
+            ],
+            'grades' => $book->grades
+                ->filter(fn ($grade): bool => $grade->grade_number !== null)
+                ->map(fn ($grade): array => [
+                    'number' => (int) $grade->grade_number,
+                    'label' => (string) ($grade->grade->name ?? $grade->grade_number),
+                ])
+                ->values()
+                ->all(),
+            'authors' => is_array($book->authors) ? $book->authors : [],
+            'pagesCount' => $book->pages_count,
+            'viewsCount' => (int) $book->views_count,
+            'downloadsCount' => (int) $book->downloads_count,
+            'coverUrl' => $this->covers->forBook($book),
+            'detailUrl' => Localization::path('/library/'.$book->active_slug, $locale),
+            // Resolved server-side once; a view that re-decides is a second gate that can
+            // disagree with the first.
+            'isEntitled' => $this->access->isEntitled($viewer, $book),
+            'readUrl' => Localization::path('/library/'.$book->active_slug.'/read', $locale),
+        ];
+    }
+
+    private function language(Request $request): string
+    {
+        $requested = strtolower(trim(QueryParam::string($request, 'lang')));
+
+        if ($requested === self::ALL_LANGUAGES) {
+            return self::ALL_LANGUAGES;
+        }
+
+        $codes = array_column(ContentLanguages::all(), 'code');
+
+        if (in_array($requested, $codes, true)) {
+            return $requested;
+        }
+
+        // The request locale is the default, and it is a UI locale rather than a content
+        // language: the two lists overlap but are not the same list.
+        $locale = Localization::normalize(app()->getLocale()) ?? Localization::defaultLocale();
+
+        return in_array($locale, $codes, true) ? $locale : self::ALL_LANGUAGES;
+    }
+
+    private function grade(Request $request): ?int
+    {
+        $grade = QueryParam::int($request, 'grade');
+
+        return $grade >= 1 && $grade <= 11 ? $grade : null;
+    }
+
+    private function subject(Request $request): ?string
+    {
+        $slug = trim(QueryParam::string($request, 'subject'));
+
+        if ($slug === '') {
+            return null;
+        }
+
+        return EducationSubject::query()->where('slug', $slug)->exists() ? $slug : null;
+    }
+
+    private function type(Request $request): ?string
+    {
+        return LibraryBookType::tryNormalize(QueryParam::nullable($request, 'type'))?->value;
+    }
+
+    private function sort(Request $request): string
+    {
+        $sort = strtolower(trim(QueryParam::string($request, 'sort')));
+
+        return in_array($sort, self::SORTS, true) ? $sort : 'newest';
+    }
+
+    /**
+     * `!` rather than a backslash, and paired with an explicit `ESCAPE` clause at the call
+     * site: MySQL defaults to backslash and SQLite has no default at all, so an escaped
+     * `%` matched as a wildcard in the one environment the behaviour is asserted in.
+     * Same convention as `SearchService`.
+     */
+    private function escapeLike(string $term): string
+    {
+        return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term);
+    }
+}

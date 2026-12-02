@@ -1,0 +1,146 @@
+{
+  "source": "math-en-fractions-decimals-medium",
+  "cover": "covers/math-en-fractions-decimals-medium.webp",
+  "game_key": "jeopardy",
+  "title": "Math in English: Fractions & Decimals — Medium",
+  "description": "A Jeopardy board in English: fractions, decimals, comparing, converting and word problems for grades 5–7.",
+  "language": "en",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Fractions",
+    "Decimals",
+    "Comparing",
+    "Converting",
+    "Word Problems"
+  ],
+  "questions": [
+    {
+      "category": "Fractions",
+      "points": 100,
+      "prompt": "What is 1/2 + 1/2?",
+      "answer": "1"
+    },
+    {
+      "category": "Fractions",
+      "points": 200,
+      "prompt": "What is 1/4 + 2/4?",
+      "answer": "3/4"
+    },
+    {
+      "category": "Fractions",
+      "points": 300,
+      "prompt": "Simplify 10/15.",
+      "answer": "2/3"
+    },
+    {
+      "category": "Fractions",
+      "points": 400,
+      "prompt": "What is 2/3 of 12?",
+      "answer": "8"
+    },
+    {
+      "category": "Decimals",
+      "points": 100,
+      "prompt": "What is 0.5 + 0.5?",
+      "answer": "1.0"
+    },
+    {
+      "category": "Decimals",
+      "points": 200,
+      "prompt": "What is 2.4 + 1.3?",
+      "answer": "3.7"
+    },
+    {
+      "category": "Decimals",
+      "points": 300,
+      "prompt": "What is 5 − 1.25?",
+      "answer": "3.75"
+    },
+    {
+      "category": "Decimals",
+      "points": 400,
+      "prompt": "What is 0.3 × 0.2?",
+      "answer": "0.06"
+    },
+    {
+      "category": "Comparing",
+      "points": 100,
+      "prompt": "Which is bigger: 1/2 or 1/3?",
+      "answer": "1/2"
+    },
+    {
+      "category": "Comparing",
+      "points": 200,
+      "prompt": "Which is bigger: 0.7 or 0.65?",
+      "answer": "0.7"
+    },
+    {
+      "category": "Comparing",
+      "points": 300,
+      "prompt": "Which is smaller: 3/4 or 2/3?",
+      "answer": "2/3"
+    },
+    {
+      "category": "Comparing",
+      "points": 400,
+      "prompt": "Order from least to greatest: 0.5, 1/4, 0.6",
+      "answer": "1/4, 0.5, 0.6"
+    },
+    {
+      "category": "Converting",
+      "points": 100,
+      "prompt": "Write 1/2 as a decimal.",
+      "answer": "0.5"
+    },
+    {
+      "category": "Converting",
+      "points": 200,
+      "prompt": "Write 0.25 as a fraction.",
+      "answer": "1/4"
+    },
+    {
+      "category": "Converting",
+      "points": 300,
+      "prompt": "Write 3/5 as a decimal.",
+      "answer": "0.6"
+    },
+    {
+      "category": "Converting",
+      "points": 400,
+      "prompt": "Write 1/8 as a decimal.",
+      "answer": "0.125"
+    },
+    {
+      "category": "Word Problems",
+      "points": 100,
+      "prompt": "A pizza has 8 slices. You eat 2. What fraction did you eat?",
+      "answer": "1/4 (2/8)"
+    },
+    {
+      "category": "Word Problems",
+      "points": 200,
+      "prompt": "A ribbon is 3.5 m long. You cut off 1.2 m. How much is left?",
+      "answer": "2.3 m"
+    },
+    {
+      "category": "Word Problems",
+      "points": 300,
+      "prompt": "Sara read 3/4 of a 40-page book. How many pages did she read?",
+      "answer": "30"
+    },
+    {
+      "category": "Word Problems",
+      "points": 400,
+      "prompt": "A shirt costs $12.50. How much do 3 shirts cost?",
+      "answer": "$37.50"
+    }
+  ]
+}

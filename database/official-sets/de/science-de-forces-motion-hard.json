@@ -1,0 +1,218 @@
+{
+  "source": "science-de-forces-motion-hard",
+  "cover": "covers/science-en-forces-motion-hard.webp",
+  "game_key": "tug_of_war",
+  "title": "Naturwissenschaften: Kräfte und Bewegung — Schwer",
+  "description": "Schwere Fragen zu Kräften, den newtonschen Gesetzen, Geschwindigkeit und einfachen Maschinen für die Klassen 8–11.",
+  "language": "de",
+  "subject_code": "fizika",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Woran erkennt man, dass eine Kraft auf einen Körper wirkt?",
+      "options": [
+        "Er wird immer wärmer",
+        "Er wird schwerer",
+        "Er verliert an Masse",
+        "Er wird verformt oder ändert seine Bewegung"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Kraft zieht alle Gegenstände in Richtung Erdmittelpunkt?",
+      "options": [
+        "Die Gewichtskraft",
+        "Die Reibungskraft",
+        "Die Auftriebskraft",
+        "Die Magnetkraft"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "In welcher Einheit wird die Kraft angegeben?",
+      "options": [
+        "Joule (J)",
+        "Watt (W)",
+        "Pascal (Pa)",
+        "Newton (N)"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Kraft bremst eine Kiste, die über den Boden rutscht?",
+      "options": [
+        "Die Auftriebskraft",
+        "Die Reibungskraft",
+        "Die Magnetkraft",
+        "Die Federkraft"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Mit welcher Formel berechnet man die Geschwindigkeit v aus Weg s und Zeit t?",
+      "options": [
+        "v = s : t",
+        "v = s · t",
+        "v = t : s",
+        "v = s + t"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Das erste newtonsche Gesetz nennt man auch …",
+      "options": [
+        "Wechselwirkungsprinzip",
+        "Aktionsprinzip",
+        "Trägheitsprinzip",
+        "Energieerhaltungssatz"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wofür steht a in der Formel F = m · a?",
+      "options": [
+        "Für die Arbeit",
+        "Für die Beschleunigung",
+        "Für die Fläche",
+        "Für den Weg"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Ein Auto beschleunigt in 4 s von 0 auf 20 m/s. Wie groß ist seine Beschleunigung?",
+      "options": [
+        "80 m/s²",
+        "4 m/s²",
+        "5 m/s²",
+        "16 m/s²"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Auf einen Körper mit 3 kg wirkt eine Kraft von 12 N. Wie groß ist die Beschleunigung?",
+      "options": [
+        "36 m/s²",
+        "9 m/s²",
+        "15 m/s²",
+        "4 m/s²"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Gewichtskraft hat ein Körper mit 10 kg Masse auf der Erde (g ≈ 10 N/kg)?",
+      "options": [
+        "100 N",
+        "10 N",
+        "1 N",
+        "1000 N"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welches Gesetz wird oft kurz mit „actio = reactio“ beschrieben?",
+      "options": [
+        "Das erste newtonsche Gesetz",
+        "Das zweite newtonsche Gesetz",
+        "Das dritte newtonsche Gesetz",
+        "Das hookesche Gesetz"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Der Luftwiderstand ist eine Form der …",
+      "options": [
+        "Gewichtskraft",
+        "Reibung",
+        "Magnetkraft",
+        "Federkraft"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Was zeigt der Tachometer eines Autos an?",
+      "options": [
+        "Die Geschwindigkeit",
+        "Die Motortemperatur",
+        "Die Tankfüllung",
+        "Die Masse des Autos"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Ein ruhender Körper bleibt in Ruhe, solange keine … auf ihn wirkt.",
+      "options": [
+        "Kraft",
+        "Wärme",
+        "Zeit",
+        "Spannung"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Was passiert bei Glatteis mit der Reibung zwischen Reifen und Straße?",
+      "options": [
+        "Sie wird größer",
+        "Sie bleibt gleich",
+        "Sie wird kleiner",
+        "Sie verdoppelt sich"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Der Impuls p eines Körpers ist Masse mal …",
+      "options": [
+        "Beschleunigung",
+        "Geschwindigkeit",
+        "Zeit",
+        "Weg"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welche einfache Maschine ist eine Rampe?",
+      "options": [
+        "Der Hebel",
+        "Die feste Rolle",
+        "Der Flaschenzug",
+        "Die schiefe Ebene"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Eine Wippe auf dem Spielplatz ist ein Beispiel für …",
+      "options": [
+        "eine schiefe Ebene",
+        "einen Flaschenzug",
+        "einen Hebel",
+        "einen Keil"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Eine Läuferin schafft 100 m in 10 s. Wie groß ist ihre Durchschnittsgeschwindigkeit?",
+      "options": [
+        "1 m/s",
+        "0,1 m/s",
+        "110 m/s",
+        "10 m/s"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Was passiert mit deiner Masse, wenn du auf dem Mond bist?",
+      "options": [
+        "Sie wird kleiner",
+        "Sie bleibt gleich",
+        "Sie wird größer",
+        "Sie wird null"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

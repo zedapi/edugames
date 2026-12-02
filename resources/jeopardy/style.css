@@ -1,0 +1,1571 @@
+@import '../../public/fonts/app-onest/fonts.css';
+@import '../css/components/game-view-controls.css';
+@import '../css/components/game-play-topbar.css';
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* This page ships without app.css, so it carries its own copy of the utility. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+@media print {
+  .zk-modal {
+    display: none !important;
+  }
+}
+
+:root {
+  --zk-bg-950: #08183c;
+  --zk-bg-900: #0c2760;
+  --zk-bg-850: #12357c;
+
+  --zk-surface: #0a1674;
+  --zk-surface-2: #0e1f8a;
+  --zk-surface-3: #132aa7;
+  --zk-border: #ffd500;
+
+  --zk-text: #edf3ff;
+  --zk-muted: #bfd0ff;
+
+  --zk-primary: #1f53ff;
+  --zk-primary-hover: #1742d6;
+  --zk-secondary: #122a93;
+  --zk-secondary-hover: #0b1d74;
+
+  --zk-success: #1aa15a;
+  --zk-danger: #c93953;
+  --zk-warning: #ffd500;
+
+  --zk-chip-bg: rgba(12, 44, 150, 0.86);
+  --zk-chip-text: #e9f4ff;
+  --zk-card-bg: #0b1d85;
+
+  --zk-radius-xl: 22px;
+  --zk-radius-lg: 16px;
+  --zk-radius-md: 12px;
+
+  --zk-shadow-soft: 0 10px 24px rgba(3, 8, 34, 0.32);
+  --zk-shadow-mid: 0 14px 30px rgba(2, 7, 26, 0.4);
+  --zk-shadow-strong: 0 20px 46px rgba(2, 5, 20, 0.58);
+  --zk-dock-space: 0px;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  font-family: Onest, "Segoe UI", sans-serif;
+  color: var(--zk-text);
+  background:
+    radial-gradient(920px 420px at 12% -22%, rgba(92, 150, 255, 0.28) 0%, transparent 62%),
+    radial-gradient(760px 360px at 102% -12%, rgba(27, 87, 255, 0.24) 0%, transparent 64%),
+    linear-gradient(165deg, var(--zk-bg-950) 0%, var(--zk-bg-900) 56%, var(--zk-bg-850) 100%);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  background: transparent;
+}
+
+input,
+textarea {
+  min-width: 0;
+}
+
+.zk-app {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.zk-app .game-play-topbar {
+  --gpt-surface: #020a34;
+  --gpt-border: rgba(255, 213, 0, 0.5);
+  --gpt-pill-bg: var(--zk-chip-bg);
+  --gpt-pill-border: rgba(159, 192, 255, 0.26);
+  --gpt-text: var(--zk-chip-text);
+  --gpt-accent: var(--zk-warning);
+  --gpt-shadow: 0 8px 22px rgba(3, 8, 20, 0.34);
+}
+
+#activeTeamName {
+  display: inline-block;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.zk-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px 12px;
+}
+
+.zk-security-notice {
+  position: fixed;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  width: min(92vw, 620px);
+  border-radius: 12px;
+  border: 1px solid #ffd3a8;
+  background: rgba(124, 45, 18, 0.96);
+  color: #fff0e0;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  padding: 10px 12px;
+  z-index: 140;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.34);
+}
+
+.zk-security-notice[hidden] {
+  display: none;
+}
+
+body.zk-security-lock .zk-value-cell,
+body.zk-security-lock .zk-team-list-stage {
+  pointer-events: none;
+  opacity: 0.68;
+}
+
+.zk-section {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--zk-dialog-divider);
+}
+
+.zk-section:first-of-type {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.zk-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--zk-dialog-title);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.zk-section-title svg {
+  width: 16px;
+  height: 16px;
+  color: var(--zk-dialog-accent);
+}
+
+.zk-team-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.zk-team-item {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.zk-team-item.active {
+  transform: translateY(-2px);
+}
+
+.zk-team-name {
+  --zk-team-name-size: 24px;
+  display: block;
+  width: 100%;
+  background: transparent;
+  color: #cddcff;
+  padding: 0 3px;
+  font-size: var(--zk-team-name-size);
+  font-weight: 800;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.36);
+  text-align: center;
+  line-height: 1.04;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-wrap: balance;
+}
+
+.zk-team-name:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.zk-team-score {
+  min-width: 90px;
+  text-align: center;
+  color: #ffffff;
+  font-size: clamp(18px, var(--zk-team-score-size, calc(34px * var(--zk-team-scale, 1))), 44px);
+  font-weight: 900;
+  font-family: Onest, sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(255, 255, 255, 0.08);
+  padding: max(5px, calc(8px * var(--zk-team-scale, 1))) 6px;
+}
+
+.zk-team-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: max(8px, calc(14px * var(--zk-team-scale, 1)));
+  padding: max(6px, calc(8px * var(--zk-team-scale, 1))) 0 max(8px, calc(10px * var(--zk-team-scale, 1)));
+}
+
+.zk-team-op {
+  width: clamp(28px, calc(34px * var(--zk-team-scale, 1)), 38px);
+  height: clamp(28px, calc(34px * var(--zk-team-scale, 1)), 38px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-family: Onest, sans-serif;
+  font-size: clamp(22px, calc(24px * var(--zk-team-scale, 1)), 25px);
+  line-height: 1;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+}
+
+.zk-team-op:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.34);
+}
+
+.zk-team-op.plus {
+  color: #ffffff;
+}
+
+.zk-team-op.minus {
+  color: #ffffff;
+}
+
+.zk-panel-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.zk-settings-team-list {
+  display: grid;
+  gap: 8px;
+}
+
+.zk-settings-team-row {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--zk-dialog-border);
+  border-radius: var(--zk-radius-md);
+  background: var(--zk-dialog-raised);
+  padding: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name side";
+  align-items: center;
+  gap: 8px;
+}
+
+.zk-settings-team-row.active {
+  border-color: var(--zk-warning);
+  background: rgba(255, 213, 0, 0.1);
+}
+
+.zk-settings-team-row.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 999px;
+  background: var(--zk-warning);
+}
+
+.zk-settings-team-name {
+  grid-area: name;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid var(--zk-dialog-border);
+  border-radius: 10px;
+  background: var(--zk-dialog-sunken);
+  padding: 8px 10px;
+  color: var(--zk-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.zk-settings-team-name:focus-visible {
+  outline: none;
+  border-color: var(--zk-warning);
+  box-shadow: var(--zk-dialog-focus-ring);
+}
+
+.zk-settings-team-score-wrap {
+  min-width: 86px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+}
+
+.zk-settings-team-side {
+  grid-area: side;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  gap: 8px;
+  min-width: 0;
+}
+
+.zk-settings-team-score {
+  min-width: 70px;
+  text-align: right;
+  color: var(--zk-text);
+  font-family: Onest, sans-serif;
+  font-size: clamp(24px, 2vw, 30px);
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.zk-settings-team-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.zk-settings-team-btn {
+  border: 1px solid var(--zk-dialog-border);
+  border-radius: 10px;
+  background: var(--zk-dialog-raised);
+  color: var(--zk-text);
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.zk-settings-team-btn-icon {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zk-settings-team-btn:hover {
+  border-color: rgba(159, 192, 255, 0.5);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.zk-settings-team-btn.danger {
+  border-color: rgba(201, 57, 83, 0.58);
+  background: rgba(201, 57, 83, 0.22);
+  color: #ffd7de;
+}
+
+.zk-settings-team-btn.danger:hover {
+  border-color: var(--zk-danger);
+  background: rgba(201, 57, 83, 0.36);
+}
+
+.zk-settings-team-btn:focus-visible {
+  outline: 2px solid var(--zk-warning);
+  outline-offset: 2px;
+}
+
+.zk-settings-team-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.zk-btn {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: var(--zk-radius-md);
+  padding: 10px 14px;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.18s ease, filter 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.zk-btn[hidden] {
+  display: none !important;
+}
+
+.zk-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.03);
+}
+
+.zk-btn:focus-visible {
+  outline: 2px solid var(--zk-warning);
+  outline-offset: 2px;
+}
+
+.zk-btn-secondary {
+  background: linear-gradient(180deg, var(--zk-primary) 0%, var(--zk-primary-hover) 100%);
+  border-color: rgba(159, 192, 255, 0.42);
+}
+
+.zk-btn-light {
+  background: var(--zk-dialog-raised);
+  border-color: var(--zk-dialog-border);
+  color: var(--zk-text);
+}
+
+.zk-btn-light:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(159, 192, 255, 0.5);
+}
+
+.zk-btn-success {
+  background: linear-gradient(180deg, #25b45c 0%, var(--zk-success) 100%);
+}
+
+.zk-btn-danger {
+  background: linear-gradient(180deg, #e25466 0%, var(--zk-danger) 100%);
+}
+
+.zk-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+}
+
+.zk-check-row {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--zk-dialog-border);
+  border-radius: var(--zk-radius-md);
+  background: var(--zk-dialog-raised);
+  padding: 8px 12px;
+  color: var(--zk-text);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.zk-check-row:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.zk-check-row:focus-within {
+  border-color: var(--zk-warning);
+  box-shadow: var(--zk-dialog-focus-ring);
+}
+
+.zk-check-row input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--zk-warning);
+  cursor: pointer;
+}
+
+.zk-field {
+  display: grid;
+  gap: 6px;
+}
+
+.zk-field label {
+  color: var(--zk-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.zk-field input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--zk-dialog-border);
+  border-radius: var(--zk-radius-md);
+  background: var(--zk-dialog-sunken);
+  color: var(--zk-text);
+  padding: 8px 12px;
+  font-weight: 700;
+}
+
+.zk-field input:focus-visible {
+  outline: none;
+  border-color: var(--zk-warning);
+  box-shadow: var(--zk-dialog-focus-ring);
+}
+
+.zk-field input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.zk-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.zk-stat {
+  background: var(--zk-dialog-raised);
+  border: 1px solid var(--zk-dialog-border);
+  border-radius: var(--zk-radius-md);
+  padding: 10px 12px;
+}
+
+.zk-stat span {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--zk-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.zk-stat strong {
+  color: var(--zk-warning);
+  font-family: Onest, sans-serif;
+  font-size: clamp(20px, 1.3vw, 26px);
+  font-weight: 800;
+}
+
+/* One quiet frame around the board and one around each cell: the yellow is the
+   accent on the text, not an outline repeated on every surface. */
+.zk-board {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--zk-board-bg);
+  border: 1px solid rgba(159, 192, 255, 0.2);
+  border-radius: var(--zk-radius-xl);
+  box-shadow: var(--zk-shadow-soft);
+  padding: 10px;
+}
+
+/* One frame around the whole strip, not one per team: the cards read as a rail
+   of scores instead of ten competing outlined boxes. */
+.zk-team-stage {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 12px;
+  border-radius: var(--zk-radius-lg);
+  border: 1px solid rgba(159, 192, 255, 0.2);
+  background: linear-gradient(180deg, #101f86 0%, #0a1568 100%);
+  box-shadow: var(--zk-shadow-soft);
+  padding: 10px 12px;
+}
+
+.zk-team-list-stage {
+  --zk-team-count: 2;
+  --zk-team-scale: 1;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 1px;
+  margin: 0;
+  scrollbar-width: thin;
+}
+
+.zk-team-card {
+  position: relative;
+  flex: 1 1 calc((100% - (var(--zk-team-count) - 1) * 10px) / var(--zk-team-count));
+  min-width: 96px;
+  max-width: 190px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(159, 192, 255, 0.22);
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/* The turn is marked once — a single accent outline plus the badge — instead of
+   a border, an inner ring and a glow all at the same time. */
+.zk-team-card.active {
+  border-color: var(--zk-warning);
+  background: rgba(255, 213, 0, 0.1);
+}
+
+.zk-team-card.active .zk-team-name {
+  color: var(--zk-warning);
+}
+
+.zk-team-active-flag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #1a2b52;
+  background: var(--zk-warning);
+}
+
+.zk-team-head {
+  min-height: 0;
+  padding: max(5px, calc(6px * var(--zk-team-scale, 1))) 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.zk-team-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px max(5px, calc(6px * var(--zk-team-scale, 1)));
+}
+
+.zk-chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.zk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 213, 0, 0.5);
+  background: var(--zk-chip-bg);
+  color: var(--zk-chip-text);
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.zk-grid-scroll {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+}
+
+/* Cell size is derived, not fixed: the header row takes what it needs and the
+   remaining height is split evenly over the point rows the set actually has. */
+.zk-grid {
+  --zk-cols: 5;
+  --zk-rows: 5;
+  display: grid;
+  grid-template-columns: repeat(var(--zk-cols), minmax(120px, 1fr));
+  grid-template-rows: auto repeat(var(--zk-rows), minmax(2.6rem, 1fr));
+  gap: 8px;
+  height: 100%;
+  min-width: max(100%, calc(var(--zk-cols) * 130px));
+}
+
+.zk-category-cell {
+  min-height: 2.9rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 213, 0, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffd700;
+  font-family: Onest, sans-serif;
+  font-size: clamp(14px, 1vw, 20px);
+  font-weight: 800;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.32);
+  text-align: center;
+  line-height: 1.25;
+  padding: 10px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.zk-value-cell {
+  appearance: none;
+  min-height: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(159, 192, 255, 0.28);
+  background: var(--zk-cell-bg);
+  color: #ffd700;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  font-family: Onest, sans-serif;
+  font-size: clamp(18px, min(3.3vw, 7.5vh), 56px);
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.zk-value-cell:hover:not(.used):not(.empty) {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.36);
+}
+
+/* Answered: the slot is held so the board never reflows, but nothing of the
+   cell itself is drawn any more — no plate, no border, no points, no check. */
+.zk-value-cell.used {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.zk-value-cell.empty {
+  cursor: default;
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(159, 192, 255, 0.16);
+}
+
+.zk-board-empty {
+  grid-column: 1 / -1;
+  border-radius: 14px;
+  border: 2px dashed rgba(255, 213, 0, 0.7);
+  background: rgba(10, 24, 97, 0.9);
+  color: #ffe89a;
+  font-weight: 700;
+  text-align: center;
+  padding: 36px 12px;
+}
+
+.zk-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100130;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: 12px;
+}
+
+.zk-modal[hidden] {
+  display: none;
+}
+
+.zk-modal-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(6px);
+  animation: zkFadeIn 0.2s ease;
+}
+
+@keyframes zkFadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* The question fills the screen it is projected on: the card takes the whole
+   width the viewport gives it and the content inside sizes from the card, so
+   one rule covers a phone and a classroom projector alike. */
+.zk-modal-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-height: min(94dvh, 1100px);
+  container-type: inline-size;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 187, 0, 0.4);
+  background:
+    radial-gradient(400px 190px at -5% -12%, rgba(68, 171, 255, 0.23) 0%, transparent 62%),
+    linear-gradient(160deg, #0a2458 0%, #0d2f74 100%);
+  box-shadow: 0 22px 56px rgba(0, 0, 0, 0.52);
+  padding: 18px;
+  color: #edf5ff;
+  animation: zkSlideUp 0.22s ease;
+}
+
+@keyframes zkSlideUp {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.zk-modal-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 179, 0, 0.8);
+  background: rgba(7, 24, 58, 0.62);
+  color: #ffe8a1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zk-modal-close:hover {
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
+.zk-modal-close:focus-visible {
+  outline: 2px solid var(--zk-warning);
+  outline-offset: 2px;
+}
+
+.zk-modal-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding-right: 58px;
+}
+
+.zk-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(176, 216, 255, 0.65);
+  background: rgba(235, 246, 255, 0.14);
+  color: #eaf5ff;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.zk-meta-chip i {
+  color: #88d6ff;
+  font-size: 12px;
+}
+
+.zk-modal-meta .zk-timer {
+  border-color: rgba(255, 187, 0, 0.7);
+  background: rgba(255, 183, 0, 0.14);
+  color: #ffd362;
+}
+
+.zk-modal-meta .zk-timer i {
+  color: #ffb700;
+}
+
+.zk-meta-suffix {
+  opacity: 0.86;
+  font-size: 0.88em;
+}
+
+.zk-modal-card h3 {
+  margin-bottom: 12px;
+  text-align: center;
+  font-family: Onest, sans-serif;
+  font-size: clamp(24px, 2.4vw, 36px);
+  font-weight: 800;
+  color: #ffb700;
+}
+
+/* The script picks a size from the text length; the container query caps it so
+   the same question fits a phone and a projector without a second breakpoint. */
+.zk-question-content {
+  min-height: min(34dvh, 300px);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 183, 0, 0.42);
+  background: rgba(9, 31, 73, 0.9);
+  padding: clamp(12px, 2cqi, 28px);
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: #ffffff;
+  font-family: Onest, sans-serif;
+  font-size: clamp(20px, min(var(--zk-question-size, 44px), 7cqi), 72px);
+  font-weight: 700;
+  line-height: 1.24;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.zk-rich-text {
+  display: inline-block;
+  max-width: 100%;
+  line-height: 1.24;
+}
+
+.zk-question-content .zk-rich-text {
+  width: 100%;
+  text-align: center;
+}
+
+.zk-question-content img {
+  width: auto;
+  max-width: 100%;
+  max-height: min(56dvh, 620px);
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid rgba(227, 241, 255, 0.32);
+}
+
+.zk-formula-inline,
+.zk-formula-block {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.zk-formula-block {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.zk-question-content .MathJax_Display,
+.zk-answer .MathJax_Display,
+.zk-caption .MathJax_Display {
+  margin: 0.14em 0 !important;
+}
+
+.zk-question-content .MathJax,
+.zk-answer .MathJax,
+.zk-caption .MathJax {
+  color: inherit !important;
+}
+
+.zk-caption {
+  margin-top: 8px;
+  text-align: center;
+  color: #c8deff;
+  font-size: clamp(14px, min(var(--zk-caption-size, 26px), 3.4cqi), 34px);
+  font-family: Onest, sans-serif;
+  font-weight: 700;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-wrap: balance;
+  max-width: 100%;
+}
+
+.zk-answer-wrap {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.zk-answer {
+  width: 100%;
+  margin-top: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(120, 251, 171, 0.48);
+  background: rgba(39, 137, 77, 0.2);
+  padding: 12px;
+}
+
+.zk-answer h4 {
+  margin-bottom: 6px;
+  color: #9bf4ba;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.zk-answer p {
+  color: #f1fff5;
+  font-size: clamp(16px, min(var(--zk-answer-size, 26px), 4cqi), 40px);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.zk-modal-actions {
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.zk-modal-actions-question {
+  justify-content: center;
+}
+
+.zk-modal-card-finish {
+  width: min(100%, 560px);
+  text-align: center;
+}
+
+.zk-modal-card-confirm {
+  width: min(100%, 420px);
+  text-align: left;
+}
+
+.zk-modal-card-confirm h3 {
+  margin-top: 2px;
+  margin-bottom: 10px;
+  text-align: center;
+  color: #ffd667;
+  font-size: clamp(22px, 2.2vw, 30px);
+  line-height: 1.2;
+}
+
+.zk-modal-card-confirm p {
+  color: #e7f2ff;
+  font-size: clamp(18px, 1.4vw, 22px);
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.zk-modal-card-confirm .zk-modal-actions {
+  margin-top: 18px;
+  justify-content: flex-end;
+}
+
+.zk-modal-card-confirm .zk-btn {
+  font-size: 18px;
+  padding: 11px 16px;
+}
+
+/* The head and the restart action stay put while only the middle band scrolls,
+   so a tall panel never grows past the viewport on a laptop or a phone. */
+.zk-modal-card-settings {
+  width: min(100%, 560px);
+  max-height: min(90dvh, 780px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  padding: 0;
+}
+
+.zk-settings-head {
+  padding: 14px 60px 12px 18px;
+  border-bottom: 1px solid var(--zk-dialog-divider);
+}
+
+.zk-modal-card-settings h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  text-align: start;
+  font-size: clamp(19px, 1.6vw, 24px);
+}
+
+.zk-settings-head h3 svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+
+.zk-settings-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 4px 18px 14px;
+}
+
+.zk-settings-foot {
+  display: grid;
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--zk-dialog-divider);
+}
+
+.zk-modal-meta .zk-timer.is-expired {
+  border-color: rgba(255, 106, 106, 0.8);
+  background: rgba(255, 90, 90, 0.2);
+  color: #ffe7e7;
+  animation: zkTimerExpiredPulse 0.9s ease-in-out infinite;
+}
+
+@keyframes zkTimerExpiredPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 88, 88, 0.46);
+  }
+
+  70% {
+    box-shadow: 0 0 0 7px rgba(255, 88, 88, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 88, 88, 0);
+  }
+}
+
+.zk-finish-icon {
+  width: 74px;
+  height: 74px;
+  margin: 0 auto 12px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #06234f;
+  font-size: 32px;
+  background: linear-gradient(145deg, #ffbb00 0%, #ffa200 100%);
+  box-shadow: 0 10px 28px rgba(255, 162, 0, 0.36);
+}
+
+.zk-modal-card-finish p {
+  color: #d8e8ff;
+  font-size: 14px;
+}
+
+.zk-ranking {
+  margin-top: 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.zk-rank-item {
+  border-radius: 12px;
+  border: 1px solid rgba(194, 220, 255, 0.36);
+  background: rgba(232, 243, 255, 0.12);
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.zk-rank-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #dcedff;
+  color: #0f4d77;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.zk-rank-name {
+  text-align: left;
+  color: #f3f8ff;
+  font-weight: 700;
+}
+
+.zk-rank-score {
+  color: #a7f7bf;
+  font-weight: 900;
+}
+
+@media (max-width: 1180px) {
+  .zk-main {
+    padding: 12px 12px 14px;
+  }
+}
+
+@media (max-width: 760px) {
+  .zk-chip {
+    padding: 3px 7px;
+    font-size: 10px;
+  }
+
+  #activeTeamName {
+    max-width: 74px;
+  }
+
+  .zk-main {
+    padding: 10px 10px 12px;
+  }
+
+  .zk-section {
+    padding: 10px 0;
+  }
+
+  .zk-settings-team-row {
+    padding: 7px;
+    gap: 7px;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .zk-settings-team-score {
+    font-size: clamp(21px, 5.5vw, 27px);
+  }
+
+  .zk-grid {
+    gap: 6px;
+  }
+
+  .zk-category-cell {
+    min-height: 0;
+    font-size: clamp(9px, 2.5vw, 13px);
+    padding: 5px 4px;
+  }
+
+  .zk-value-cell {
+    min-height: 0;
+    font-size: clamp(13px, min(5vw, 4.6vh), 40px);
+  }
+
+  .zk-team-list-stage {
+    gap: 6px;
+  }
+
+  .zk-team-stage {
+    margin-bottom: 10px;
+    padding: 8px 8px;
+  }
+
+  .zk-modal {
+    padding: 8px;
+  }
+
+  .zk-modal-card {
+    padding: 14px;
+    max-height: min(96dvh, 1100px);
+  }
+
+  .zk-caption {
+    font-size: min(var(--zk-caption-size, 24px), 22px);
+  }
+
+  .zk-modal-actions {
+    justify-content: stretch;
+  }
+
+  .zk-modal-actions .zk-btn {
+    width: 100%;
+  }
+
+  .zk-modal-actions-question {
+    justify-content: center;
+  }
+
+  .zk-modal-actions-question .zk-btn {
+    width: auto;
+  }
+
+  .zk-modal-card-confirm h3 {
+    font-size: clamp(20px, 5.5vw, 26px);
+  }
+
+  .zk-modal-card-confirm p {
+    font-size: clamp(16px, 4.6vw, 20px);
+  }
+
+  .zk-modal-card-settings {
+    padding: 0;
+    max-height: min(94dvh, 780px);
+  }
+
+  .zk-settings-head {
+    padding: 12px 56px 10px 14px;
+  }
+
+  .zk-settings-body {
+    padding: 4px 14px 12px;
+  }
+
+  .zk-settings-foot {
+    padding: 10px 14px 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  #activeTeamName {
+    max-width: 84px;
+  }
+
+  .zk-main {
+    padding: 8px 8px 10px;
+  }
+
+  .zk-settings-team-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "name"
+      "side";
+    gap: 6px;
+    padding: 7px;
+  }
+
+  .zk-settings-team-side {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .zk-settings-team-score-wrap {
+    justify-content: flex-start;
+  }
+
+  .zk-settings-team-actions {
+    justify-content: flex-end;
+  }
+
+  .zk-settings-team-score {
+    font-size: clamp(22px, 8.2vw, 30px);
+  }
+
+  .zk-team-list-stage {
+    justify-content: flex-start;
+  }
+
+  .zk-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .zk-chip {
+    font-size: 11px;
+  }
+
+  .zk-value-cell {
+    border-radius: 9px;
+  }
+
+  .zk-caption {
+    font-size: min(var(--zk-caption-size, 22px), 18px);
+  }
+}
+
+/* Surface tokens for the board, cells and dialogs. The board is a fixed design:
+   it does not follow the site theme and offers no background choice, so there is
+   exactly one set of values here. */
+:root {
+  --zk-board-bg: linear-gradient(180deg, #091778 0%, #081367 100%);
+  --zk-cell-bg: linear-gradient(180deg, #0022ff 0%, #0026ff 100%);
+  --zk-dialog-title: #e7efff;
+  --zk-dialog-accent: var(--zk-warning);
+  --zk-dialog-divider: rgba(159, 192, 255, 0.2);
+  --zk-dialog-border: rgba(159, 192, 255, 0.26);
+  --zk-dialog-raised: rgba(255, 255, 255, 0.08);
+  --zk-dialog-sunken: rgba(6, 18, 56, 0.72);
+  --zk-dialog-focus-ring: 0 0 0 3px rgba(255, 213, 0, 0.24);
+}
+
+/* Every icon on this screen comes from the shared component, so one rule sizes
+   them all instead of a per-glyph font-size. */
+.zk-chip svg,
+.zk-meta-chip svg,
+.zk-modal-close svg,
+.zk-settings-team-btn svg,
+.zk-btn svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+.zk-finish-icon svg {
+  width: 34px;
+  height: 34px;
+}
+
+/* Compact team strip: name and score live in one card whose height no longer
+   grows with the +/- controls, and the turn badge sits beside the name instead
+   of on top of it. */
+.zk-team-stage {
+  flex: none;
+  padding: 6px 8px;
+}
+
+.zk-team-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 260px;
+}
+
+.zk-team-card .zk-team-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zk-team-card .zk-team-score {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 8px;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.zk-team-tools {
+  flex: none;
+  display: inline-flex;
+  gap: 4px;
+  margin: 0;
+}
+
+.zk-team-op {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  flex: none;
+}
+
+.zk-team-active-flag {
+  position: static;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 2-10 teams: the strip wraps to a second line before it ever squeezes a card
+   below a readable width, and scrolls only when even that is not enough. */
+@media (max-width: 900px) {
+  .zk-team-list-stage {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .zk-team-card {
+    flex: 1 1 8.5rem;
+  }
+}
+
+/* Mobile portrait shows the whole board at once: every column and point row is
+   sized from the space that is left, so nothing scrolls off the screen. */
+@media (max-width: 760px) {
+  .zk-grid-scroll {
+    overflow: hidden;
+  }
+
+  .zk-grid {
+    grid-template-columns: repeat(var(--zk-cols), minmax(0, 1fr));
+    grid-template-rows: auto repeat(var(--zk-rows), minmax(0, 1fr));
+    min-width: 0;
+    height: 100%;
+  }
+
+  .zk-board {
+    padding: 6px;
+    border-radius: var(--zk-radius-lg);
+  }
+
+  .zk-main {
+    gap: 8px;
+  }
+
+  /* One scrolling row rather than wrapping: the strip keeps a fixed height so
+     the space the board gets does not change with the team count. */
+  .zk-team-stage {
+    padding: 5px 6px;
+    margin-bottom: 8px;
+  }
+
+  .zk-team-list-stage {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .zk-team-card {
+    flex: 1 1 0;
+    min-width: 7.25rem;
+  }
+
+  /* The script sizes the name and score for a desktop strip; on a phone the
+     strip is capped so it never takes height away from the board. */
+  .zk-team-card .zk-team-name {
+    font-size: min(var(--zk-team-name-size, 24px), 17px);
+  }
+
+  .zk-team-card .zk-team-score {
+    font-size: min(var(--zk-team-score-size, 34px), 22px);
+  }
+
+  .zk-team-op {
+    font-size: 19px;
+  }
+}
+
+/* z: clears the cookie banner (100110) and stays under the dialogs (100130),
+   which must cover it. Tokens: this board ships a fixed dark palette and no
+   `html.dark`, so the component's dark values are set here. */
+.view-controls {
+  --gvc-z: 100115;
+  --gvc-surface: rgba(15, 27, 48, 0.94);
+  --gvc-surface-strong: rgba(15, 27, 48, 0.98);
+  --gvc-border: rgba(148, 163, 184, 0.22);
+  --gvc-border-strong: rgba(96, 165, 250, 0.45);
+  --gvc-fg: #93c5fd;
+  --gvc-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  --gvc-shadow-hover: 0 12px 22px rgba(0, 0, 0, 0.46);
+  --gvc-shadow-press: 0 6px 14px rgba(0, 0, 0, 0.4);
+}
+
+.zk-main {
+  padding-bottom: var(--gvc-reserve);
+}
+
+.zk-question-image-unavailable {
+  font-size: 1rem;
+  font-style: italic;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+}

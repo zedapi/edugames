@@ -1,0 +1,34 @@
+APP_BASE="/var/www/edugames"
+APP_USER="www-data"
+APP_GROUP="www-data"
+SOURCE_OWNER="root"
+
+PHP_BIN="/usr/bin/php"
+COMPOSER_BIN="/usr/bin/composer"
+BUILD_PATH="/usr/local/node22/bin"
+BUILD_CACHE="/var/cache/edugames-release"
+NPM_REGISTRY="https://registry.npmjs.org"
+
+GIT_REMOTE="https://github.com/qobilbekuz/edugames.uz.git"
+
+FPM_RELOAD="systemctl reload php8.3-fpm"
+UNITS="edugames-queue.service edugames-reverb.service edugames-game-online.service edugames-online-quiz.service"
+REALTIME_UNITS="edugames-game-online.service=http://127.0.0.1:3100/healthz edugames-online-quiz.service=http://127.0.0.1:3200/healthz"
+REALTIME_DRAIN_SECONDS=300
+REALTIME_DRAIN_INTERVAL=5
+ONESHOT_UNITS="edugames-scheduler.service edugames-backup.service"
+NGINX_VHOSTS="/etc/nginx/sites-available/edugames.uz.conf"
+
+SMOKE_URLS="https://edugames.uz/up https://edugames.uz/"
+SMOKE_ATTEMPTS=5
+SMOKE_DELAY=3
+
+KEEP_RELEASES=5
+SHARED_LINKS=""
+PRE_MIGRATE_BACKUP="systemctl start edugames-backup.service"
+
+REALTIME_NGINX_TARGET="/etc/nginx/snippets/edugames/realtime.conf"
+REALTIME_NGINX_TEST="nginx -t"
+REALTIME_NGINX_RELOAD="nginx -s reload"
+REALTIME_NGINX_VERIFY_URL="https://edugames.uz"
+REALTIME_NGINX_VERIFY_HOST="edugames.uz"

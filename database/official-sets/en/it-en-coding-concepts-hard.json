@@ -1,0 +1,218 @@
+{
+  "source": "it-en-coding-concepts-hard",
+  "cover": "covers/it-en-coding-concepts-hard.webp",
+  "game_key": "tug_of_war",
+  "title": "Computers: Coding Concepts — Hard",
+  "description": "Hard questions in English about algorithms, variables, loops, data types and binary for grades 8–11.",
+  "language": "en",
+  "subject_code": "informatika",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "What is an algorithm?",
+      "options": [
+        "A programming error",
+        "A type of computer",
+        "A computer virus",
+        "A step-by-step set of instructions"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is a bug in programming?",
+      "options": [
+        "A fast program",
+        "An insect in the computer",
+        "An error in the code",
+        "A type of variable"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is a variable?",
+      "options": [
+        "A computer part",
+        "A type of loop",
+        "A fixed number",
+        "A named place to store a value"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What does a loop do?",
+      "options": [
+        "Stops the program",
+        "Runs only once",
+        "Deletes data",
+        "Repeats instructions"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which structure makes a decision in code?",
+      "options": [
+        "An if statement",
+        "A loop",
+        "A variable",
+        "A comment"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is decimal 5 in binary?",
+      "options": [
+        "100",
+        "111",
+        "101",
+        "110"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is binary 1010 in decimal?",
+      "options": [
+        "10",
+        "5",
+        "12",
+        "8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is a function?",
+      "options": [
+        "A keyboard key",
+        "A type of error",
+        "A reusable block of code",
+        "A computer screen"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which data type stores true or false?",
+      "options": [
+        "String",
+        "Integer",
+        "Boolean",
+        "Float"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which data type stores text?",
+      "options": [
+        "Boolean",
+        "String",
+        "Integer",
+        "Float"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is debugging?",
+      "options": [
+        "Writing comments",
+        "Buying software",
+        "Turning off a computer",
+        "Finding and fixing errors"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "In most languages, what does \"==\" check?",
+      "options": [
+        "Ends the program",
+        "If two values are equal",
+        "Assigns a value",
+        "Adds two numbers"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is 7 % 3 (the remainder)?",
+      "options": [
+        "1",
+        "0",
+        "3",
+        "2"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which of these is a programming language?",
+      "options": [
+        "Python",
+        "Excel",
+        "Chrome",
+        "Photoshop"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is an array (list)?",
+      "options": [
+        "A single number",
+        "An ordered collection of values",
+        "An error message",
+        "A type of loop"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What does a compiler or interpreter do?",
+      "options": [
+        "Stores files",
+        "Draws pictures",
+        "Connects to Wi-Fi",
+        "Translates or runs code"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is pseudocode?",
+      "options": [
+        "A computer virus",
+        "Plain-language steps of a program",
+        "A broken program",
+        "A secret password"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What does \"input\" mean in a program?",
+      "options": [
+        "A loop",
+        "Data given to the program",
+        "Data the program shows",
+        "An error"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "In a flowchart, which shape usually means a decision?",
+      "options": [
+        "A diamond",
+        "An arrow",
+        "A circle",
+        "A rectangle"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "x = 3; x = x + 2; print(x). What is printed?",
+      "options": [
+        "2",
+        "32",
+        "5",
+        "3"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+# Online game Socket.IO server for edugames.uz (docs/ai/realtime-production.md,
+# `npm run game-online:ws`).
+#
+#     systemctl enable --now edugames-game-online.service
+#
+# One instance only: rooms, presence and timers live in process memory and the
+# Redis adapter distributes packets, not that state. The server loads the
+# application .env itself (dotenv) from the path in GAME_ONLINE_ENV; it is not
+# an EnvironmentFile= because systemd would parse that file by its own rules
+# (no ${APP_URL} expansion, different quoting) and hand the process values the
+# application never sees. It exits non-zero when Redis is unreachable at start,
+# so Restart=always with RestartSec is the bounded retry; alert on the restart
+# count. Node on this host is /usr/local/bin/node; adjust ExecStart for a
+# distribution or version-manager install.
+
+[Unit]
+Description=edugames.uz (production) game-online Socket.IO server
+After=network-online.target redis-edugames.service mysqld.service
+Wants=network-online.target redis-edugames.service
+
+[Service]
+Type=simple
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/edugames/current
+Environment=GAME_ONLINE_ENV=/www/wwwroot/edugames/current/.env
+# The room timestamps this process formats share a table with PHP readers on app.timezone.
+Environment=TZ=Asia/Tashkent
+Environment=NODE_ENV=production
+ExecStart=/usr/local/bin/node realtime/online-game-server.cjs
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=edugames-game-online
+
+[Install]
+WantedBy=multi-user.target

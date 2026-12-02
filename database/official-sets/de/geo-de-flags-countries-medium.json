@@ -1,0 +1,217 @@
+{
+  "source": "geo-de-flags-countries-medium",
+  "cover": "covers/geo-en-flags-countries-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Geografie: Flaggen und Länder — Mittel",
+  "description": "Fragen auf mittlerem Niveau zu Flaggen, Hauptstädten und bekannten Orten der Welt für die Klassen 5–7.",
+  "language": "de",
+  "subject_code": "geografiya",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Auf der Flagge welches Landes ist ein rotes Ahornblatt zu sehen?",
+      "options": [
+        "USA",
+        "Kanada",
+        "Schweiz",
+        "Österreich"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welches Land hat eine weiße Flagge mit einem roten Kreis in der Mitte?",
+      "options": [
+        "China",
+        "Vietnam",
+        "Indonesien",
+        "Japan"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Die Flagge welches Landes wird „Stars and Stripes“ genannt?",
+      "options": [
+        "Großbritannien",
+        "Kanada",
+        "Frankreich",
+        "USA"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Flagge hat blaue, weiße und grüne Streifen, einen Halbmond und 12 Sterne?",
+      "options": [
+        "Kasachstan",
+        "Turkmenistan",
+        "Usbekistan",
+        "Aserbaidschan"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welche Flagge ist himmelblau mit einer goldenen Sonne und einem fliegenden Adler?",
+      "options": [
+        "Kasachstan",
+        "Kirgisistan",
+        "Usbekistan",
+        "Mongolei"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welche Flagge ist rot und zeigt in der Mitte eine gelbe Sonne mit 40 Strahlen?",
+      "options": [
+        "Vietnam",
+        "China",
+        "Kirgisistan",
+        "Türkei"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welches Land hat eine rote Flagge mit weißem Halbmond und weißem Stern?",
+      "options": [
+        "Pakistan",
+        "Algerien",
+        "Marokko",
+        "Türkei"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Flagge ist grün mit einer gelben Raute und einer blauen Himmelskugel?",
+      "options": [
+        "Argentinien",
+        "Mexiko",
+        "Brasilien",
+        "Portugal"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welches Land hat eine Flagge mit senkrechten Streifen in Blau, Weiß und Rot?",
+      "options": [
+        "Frankreich",
+        "Russland",
+        "Niederlande",
+        "Italien"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welches Land hat eine Flagge mit senkrechten Streifen in Grün, Weiß und Rot ohne Wappen?",
+      "options": [
+        "Irland",
+        "Ungarn",
+        "Italien",
+        "Bulgarien"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welche Flagge hat waagerechte Streifen in Schwarz, Rot und Gold?",
+      "options": [
+        "Belgien",
+        "Spanien",
+        "Österreich",
+        "Deutschland"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welches Land hat eine Flagge mit einem roten Kreis auf grünem Grund?",
+      "options": [
+        "Japan",
+        "Pakistan",
+        "Bangladesch",
+        "Nigeria"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "In welchem Land liegt die Stadt Samarkand?",
+      "options": [
+        "Kasachstan",
+        "Usbekistan",
+        "Tadschikistan",
+        "Turkmenistan"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welches Land der Erde hat die größte Fläche?",
+      "options": [
+        "Russland",
+        "Kanada",
+        "China",
+        "USA"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welches Land hat auf der Landkarte die Form eines Stiefels?",
+      "options": [
+        "Italien",
+        "Griechenland",
+        "Spanien",
+        "Portugal"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "In welchem Land steht das Taj Mahal?",
+      "options": [
+        "Pakistan",
+        "Indien",
+        "Iran",
+        "Nepal"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "In welchem Land liegt die Stadt Kyoto?",
+      "options": [
+        "China",
+        "Südkorea",
+        "Thailand",
+        "Japan"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie heißt die Hauptstadt Frankreichs?",
+      "options": [
+        "Lyon",
+        "Paris",
+        "Marseille",
+        "Nizza"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie heißt die Hauptstadt Italiens?",
+      "options": [
+        "Mailand",
+        "Rom",
+        "Neapel",
+        "Venedig"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welches Land hat eine blaue Flagge mit einem gelben Kreuz?",
+      "options": [
+        "Schweden",
+        "Finnland",
+        "Dänemark",
+        "Norwegen"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

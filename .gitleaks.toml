@@ -1,0 +1,22 @@
+[extend]
+useDefault = true
+
+# Both blocks below match the SECRET VALUE, never the file path. A `paths` key waives the
+# whole file in gitleaks regardless of `condition = "AND"`, which turns that file into a
+# blind spot: a real credential added anywhere in it is never reported. Measured against
+# this gitleaks version on 2026-12-02. Each waived literal is therefore spelled in full.
+
+[[allowlists]]
+description = "Throwaway P-256 web-push material generated for tests/Feature/BrowserPushDeliveryRetryTest.php only, as that file's own header states"
+regexTarget = "secret"
+regexes = [
+  '''^BKzbYJUXneE74d9KqNKu42axkPHTICzzhotVMIYp-LQrg9yyNSBwtlimMYcMA2yDCYpFVdk1wq9IU3-NT3WLFfk$''',
+  '''^X6Iy_guDotNhb9zOFOzXPm34oHNF3yx1VFx7LlzIiT0$''',
+  '''^BEjTKm8y-d0PgTcAxH4jETt5DuMYfU12C-oSTiIFc6x4QeXiMzhomUDbjt2YAZJ-5mfibdUPrjL1ual85asalWc$''',
+  '''^aLyDTfz34tI6QH3OcoEDTg$''',
+]
+
+[[allowlists]]
+description = "Refund idempotency-key fixtures: a request dedupe token, not a credential"
+regexTarget = "secret"
+regexes = ['''^(click|stale)-refund-\d+$''']

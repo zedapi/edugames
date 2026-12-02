@@ -1,0 +1,176 @@
+@extends('layouts.fullscreen-layout')
+
+@push('head')
+    @vite(['resources/css/library-reader.css', 'resources/js/library-reader.js'])
+@endpush
+
+@section('content')
+    <div
+        class="library-reader"
+        data-library-reader
+        data-open-url="{{ $openUrl }}"
+        data-progress-url="{{ $progressUrl }}"
+        data-detail-url="{{ $detailUrl }}"
+        data-book-id="{{ $book->public_id }}"
+        data-pages="{{ (int) $book->pages_count }}"
+        data-store-progress="{{ $canStoreProgress ? '1' : '0' }}"
+    >
+        @php
+            $readerLabels = [
+                'pageOf' => __('library.reader.page_of', ['page' => '{page}', 'total' => '{total}']),
+                'pageLabel' => __('library.reader.page_label', ['page' => '{page}']),
+                'loading' => __('library.reader.loading'),
+                'pageFailed' => __('library.reader.page_failed'),
+                'sessionFailed' => __('library.reader.session_failed'),
+            ];
+        @endphp
+
+        <script type="application/json" data-reader-labels>@json($readerLabels)</script>
+
+        <h1 class="sr-only">{{ $book->title }}</h1>
+
+        <header class="lr-topbar">
+            <a href="{{ \App\Support\Localization::path('/', $locale) }}" class="lr-brand" aria-label="EduGames.uz">
+                <img src="{{ asset('images/logo/logo-horizontal-w.svg') }}" alt="EduGames.uz"
+                    class="lr-brand__logo" width="2204" height="355">
+            </a>
+
+            <p class="lr-title" title="{{ $book->title }}">{{ $book->title }}</p>
+
+            <a href="{{ $detailUrl }}" class="lr-close" data-reader-close>
+                <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
+                <span class="lr-close__text">{{ __('library.reader.close') }}</span>
+            </a>
+        </header>
+
+        <main class="lr-stage" data-reader-stage>
+            <button type="button" class="lr-edge lr-edge--prev" data-reader-prev
+                aria-label="{{ __('library.reader.previous_page') }}" title="{{ __('library.reader.previous_page') }}">
+                <x-menu.icon name="chevron-left" class="h-5 w-5" aria-hidden="true" />
+            </button>
+
+            <div class="lr-spread" data-reader-spread>
+                <figure class="lr-page" data-reader-page="0">
+                    <img class="lr-page__image" data-reader-image alt="" role="img" decoding="async">
+                    <span class="lr-page__state" data-reader-state aria-hidden="true"></span>
+                    <button type="button" class="lr-page__retry" data-reader-retry hidden>
+                        <x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />
+                        {{ __('library.reader.retry') }}
+                    </button>
+                </figure>
+                <figure class="lr-page" data-reader-page="1" hidden>
+                    <img class="lr-page__image" data-reader-image alt="" role="img" decoding="async">
+                    <span class="lr-page__state" data-reader-state aria-hidden="true"></span>
+                    <button type="button" class="lr-page__retry" data-reader-retry hidden>
+                        <x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />
+                        {{ __('library.reader.retry') }}
+                    </button>
+                </figure>
+            </div>
+
+            <button type="button" class="lr-edge lr-edge--next" data-reader-next
+                aria-label="{{ __('library.reader.next_page') }}" title="{{ __('library.reader.next_page') }}">
+                <x-menu.icon name="chevron-right" class="h-5 w-5" aria-hidden="true" />
+            </button>
+        </main>
+
+        <section class="lr-filmstrip" data-reader-filmstrip aria-label="{{ __('library.reader.pages') }}" hidden>
+            <ol class="lr-filmstrip__track" data-reader-filmstrip-track></ol>
+        </section>
+
+        <div class="lr-toolbar" role="toolbar" aria-label="{{ __('library.title') }}">
+            <div class="lr-toolbar__group">
+                <button type="button" class="lr-control" data-reader-prev
+                    aria-label="{{ __('library.reader.previous_page') }}" title="{{ __('library.reader.previous_page') }}">
+                    <x-menu.icon name="chevron-left" class="h-4 w-4" aria-hidden="true" />
+                </button>
+
+                <button type="button" class="lr-control lr-control--wide" data-reader-goto-open
+                    aria-label="{{ __('library.reader.go_to_page') }}" title="{{ __('library.reader.go_to_page') }}">
+                    <span data-reader-counter>1 / {{ (int) $book->pages_count }}</span>
+                </button>
+
+                <button type="button" class="lr-control" data-reader-next
+                    aria-label="{{ __('library.reader.next_page') }}" title="{{ __('library.reader.next_page') }}">
+                    <x-menu.icon name="chevron-right" class="h-4 w-4" aria-hidden="true" />
+                </button>
+            </div>
+
+            <div class="lr-toolbar__group">
+                <button type="button" class="lr-control" data-reader-filmstrip-toggle aria-pressed="false"
+                    aria-label="{{ __('library.reader.toggle_pages') }}" title="{{ __('library.reader.toggle_pages') }}">
+                    <x-menu.icon name="layout-grid" class="h-4 w-4" aria-hidden="true" />
+                </button>
+
+                <button type="button" class="lr-control" data-reader-spread-toggle aria-pressed="false"
+                    aria-label="{{ __('library.reader.spread') }}" title="{{ __('library.reader.spread') }}">
+                    <x-menu.icon name="book-open" class="h-4 w-4" aria-hidden="true" />
+                </button>
+            </div>
+
+            <div class="lr-toolbar__group">
+                <button type="button" class="lr-control" data-reader-zoom-out
+                    aria-label="{{ __('library.reader.zoom_out') }}" title="{{ __('library.reader.zoom_out') }}">
+                    <x-menu.icon name="minus" class="h-4 w-4" aria-hidden="true" />
+                </button>
+
+                <button type="button" class="lr-control lr-control--wide" data-reader-zoom-reset
+                    aria-label="{{ __('library.reader.zoom_reset') }}" title="{{ __('library.reader.zoom_reset') }}">
+                    <span class="sr-only">{{ __('library.reader.zoom_level') }}</span>
+                    <span data-reader-zoom-readout aria-live="polite">100%</span>
+                </button>
+
+                <button type="button" class="lr-control" data-reader-zoom-in
+                    aria-label="{{ __('library.reader.zoom_in') }}" title="{{ __('library.reader.zoom_in') }}">
+                    <x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />
+                </button>
+
+                <button type="button" class="lr-control" data-reader-fullscreen
+                    aria-label="{{ __('library.reader.fullscreen') }}" title="{{ __('library.reader.fullscreen') }}">
+                    <x-menu.icon name="fullscreen-enter" class="h-4 w-4" aria-hidden="true" />
+                </button>
+            </div>
+        </div>
+
+        <div class="lr-goto" data-reader-goto hidden>
+            <form class="lr-goto__panel" data-reader-goto-form>
+                <label class="lr-goto__label" for="library-reader-goto">{{ __('library.reader.go_to_page') }}</label>
+                <input class="lr-goto__input" id="library-reader-goto" data-reader-goto-input type="number"
+                    inputmode="numeric" min="1" max="{{ (int) $book->pages_count }}" step="1"
+                    aria-describedby="library-reader-goto-hint">
+                <p class="lr-goto__hint" id="library-reader-goto-hint">
+                    {{ __('library.reader.go_to_page_hint', ['total' => (int) $book->pages_count]) }}
+                </p>
+                <div class="lr-goto__actions">
+                    <button type="button" class="lr-button" data-reader-goto-cancel>{{ __('library.reader.cancel') }}</button>
+                    <button type="submit" class="lr-button lr-button--primary">{{ __('library.reader.go') }}</button>
+                </div>
+            </form>
+        </div>
+
+        <p class="lr-note">{{ __('library.reader.image_pages') }}</p>
+
+        <details class="lr-shortcuts">
+            <summary class="lr-shortcuts__summary">
+                <x-menu.icon name="keyboard" class="h-4 w-4" aria-hidden="true" />
+                {{ __('library.reader.shortcuts') }}
+            </summary>
+            <dl class="lr-shortcuts__list">
+                <dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt>
+                <dd>{{ __('library.reader.shortcut_turn') }}</dd>
+                <dt><kbd>Home</kbd> <kbd>End</kbd></dt>
+                <dd>{{ __('library.reader.shortcut_ends') }}</dd>
+                <dt><kbd>+</kbd> <kbd>&minus;</kbd> <kbd>0</kbd></dt>
+                <dd>{{ __('library.reader.shortcut_zoom') }}</dd>
+                <dt><kbd>F</kbd></dt>
+                <dd>{{ __('library.reader.shortcut_fullscreen') }}</dd>
+                <dt><kbd>T</kbd></dt>
+                <dd>{{ __('library.reader.shortcut_pages') }}</dd>
+                <dt><kbd>Esc</kbd></dt>
+                <dd>{{ __('library.reader.shortcut_close') }}</dd>
+            </dl>
+        </details>
+
+        <p class="sr-only" aria-live="polite" data-reader-live></p>
+    </div>
+@endsection

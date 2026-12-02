@@ -1,0 +1,146 @@
+{
+  "source": "math-es-fractions-decimals-medium",
+  "cover": "covers/math-en-fractions-decimals-medium.webp",
+  "game_key": "jeopardy",
+  "title": "Matemáticas: Fracciones y decimales — Medio",
+  "description": "Un tablero de Jeopardy en español: fracciones, decimales, comparar, convertir y problemas para alumnos de 5.º a 7.º curso.",
+  "language": "es",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Fracciones",
+    "Decimales",
+    "Comparar",
+    "Convertir",
+    "Problemas"
+  ],
+  "questions": [
+    {
+      "category": "Fracciones",
+      "points": 100,
+      "prompt": "¿Cuánto es 1/3 + 1/3?",
+      "answer": "2/3"
+    },
+    {
+      "category": "Fracciones",
+      "points": 200,
+      "prompt": "¿Cuánto es 3/5 − 1/5?",
+      "answer": "2/5"
+    },
+    {
+      "category": "Fracciones",
+      "points": 300,
+      "prompt": "Simplifica la fracción 12/16.",
+      "answer": "3/4"
+    },
+    {
+      "category": "Fracciones",
+      "points": 400,
+      "prompt": "¿Cuánto es 3/4 de 20?",
+      "answer": "15"
+    },
+    {
+      "category": "Decimales",
+      "points": 100,
+      "prompt": "¿Cuánto es 0,5 + 0,25?",
+      "answer": "0,75"
+    },
+    {
+      "category": "Decimales",
+      "points": 200,
+      "prompt": "¿Cuánto es 3,6 + 2,7?",
+      "answer": "6,3"
+    },
+    {
+      "category": "Decimales",
+      "points": 300,
+      "prompt": "¿Cuánto es 7 − 2,45?",
+      "answer": "4,55"
+    },
+    {
+      "category": "Decimales",
+      "points": 400,
+      "prompt": "¿Cuánto es 0,4 × 0,3?",
+      "answer": "0,12"
+    },
+    {
+      "category": "Comparar",
+      "points": 100,
+      "prompt": "¿Qué es mayor: 1/2 o 1/4?",
+      "answer": "1/2"
+    },
+    {
+      "category": "Comparar",
+      "points": 200,
+      "prompt": "¿Qué es mayor: 0,7 o 0,65?",
+      "answer": "0,7"
+    },
+    {
+      "category": "Comparar",
+      "points": 300,
+      "prompt": "Ordena de menor a mayor: 0,3; 1/4; 0,5",
+      "answer": "1/4; 0,3; 0,5"
+    },
+    {
+      "category": "Comparar",
+      "points": 400,
+      "prompt": "¿Qué es mayor: 2/3 o 3/5?",
+      "answer": "2/3"
+    },
+    {
+      "category": "Convertir",
+      "points": 100,
+      "prompt": "Escribe 1/2 como número decimal.",
+      "answer": "0,5"
+    },
+    {
+      "category": "Convertir",
+      "points": 200,
+      "prompt": "Escribe 0,75 como fracción irreducible.",
+      "answer": "3/4"
+    },
+    {
+      "category": "Convertir",
+      "points": 300,
+      "prompt": "Escribe 3/5 como porcentaje.",
+      "answer": "60 %"
+    },
+    {
+      "category": "Convertir",
+      "points": 400,
+      "prompt": "Escribe 0,125 como fracción irreducible.",
+      "answer": "1/8"
+    },
+    {
+      "category": "Problemas",
+      "points": 100,
+      "prompt": "Una pizza se corta en 8 trozos iguales y te comes 3. ¿Qué fracción de la pizza te has comido?",
+      "answer": "3/8"
+    },
+    {
+      "category": "Problemas",
+      "points": 200,
+      "prompt": "Un cuaderno cuesta 1,25 €. ¿Cuánto cuestan 4 cuadernos?",
+      "answer": "5 €"
+    },
+    {
+      "category": "Problemas",
+      "points": 300,
+      "prompt": "En una clase hay 30 alumnos y 2/5 llevan gafas. ¿Cuántos alumnos llevan gafas?",
+      "answer": "12"
+    },
+    {
+      "category": "Problemas",
+      "points": 400,
+      "prompt": "El lunes caminas 2,4 km y el martes 1,85 km. ¿Cuántos kilómetros caminas en total?",
+      "answer": "4,25 km"
+    }
+  ]
+}

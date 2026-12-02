@@ -1,0 +1,217 @@
+{
+  "source": "science-de-human-body-medium",
+  "cover": "covers/science-en-human-body-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Naturwissenschaften: Der menschliche Körper — Mittel",
+  "description": "Fragen auf mittlerem Niveau zu Organen, Knochen, Blut und Sinnen des Menschen für die Klassen 5–7.",
+  "language": "de",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Welches Organ pumpt das Blut durch den Körper?",
+      "options": [
+        "Die Leber",
+        "Die Lunge",
+        "Das Herz",
+        "Der Magen"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Mit welchem Organ atmen wir?",
+      "options": [
+        "Mit dem Herzen",
+        "Mit den Nieren",
+        "Mit der Lunge",
+        "Mit der Leber"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welche Knochen schützen das Gehirn?",
+      "options": [
+        "Die Schädelknochen",
+        "Die Rippen",
+        "Die Beckenknochen",
+        "Die Fingerknochen"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie viele Knochen hat ein erwachsener Mensch ungefähr?",
+      "options": [
+        "Rund 50",
+        "Rund 206",
+        "Rund 100",
+        "Rund 500"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welches Gas braucht unser Körper aus der Atemluft?",
+      "options": [
+        "Kohlenstoffdioxid",
+        "Helium",
+        "Sauerstoff",
+        "Wasserstoff"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welches Organ steuert unsere Gedanken und Bewegungen?",
+      "options": [
+        "Das Herz",
+        "Der Magen",
+        "Die Haut",
+        "Das Gehirn"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Blutgefäße führen das Blut vom Herzen weg?",
+      "options": [
+        "Die Arterien",
+        "Die Venen",
+        "Die Nerven",
+        "Die Sehnen"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wo gelangen die meisten Nährstoffe aus der Nahrung ins Blut?",
+      "options": [
+        "Im Magen",
+        "In der Speiseröhre",
+        "Im Dünndarm",
+        "Im Mund"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welches ist das größte Organ des Menschen?",
+      "options": [
+        "Das Herz",
+        "Die Lunge",
+        "Das Gehirn",
+        "Die Haut"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Was transportieren die roten Blutkörperchen vor allem?",
+      "options": [
+        "Verdauungssäfte",
+        "Sauerstoff",
+        "Nervensignale",
+        "Fett"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Mit welchem Sinnesorgan riechen wir?",
+      "options": [
+        "Mit der Zunge",
+        "Mit der Nase",
+        "Mit den Ohren",
+        "Mit der Haut"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Was verbindet die Muskeln mit den Knochen?",
+      "options": [
+        "Die Sehnen",
+        "Die Bänder",
+        "Die Nerven",
+        "Die Adern"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welche Organe reinigen das Blut und bilden den Harn?",
+      "options": [
+        "Die Lungen",
+        "Der Magen",
+        "Das Herz",
+        "Die Nieren"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welches System des Körpers bekämpft Krankheitserreger?",
+      "options": [
+        "Das Verdauungssystem",
+        "Das Skelett",
+        "Das Immunsystem",
+        "Die Muskulatur"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welches Vitamin kann die Haut mithilfe von Sonnenlicht bilden?",
+      "options": [
+        "Vitamin D",
+        "Vitamin C",
+        "Vitamin A",
+        "Vitamin B12"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie hoch ist die normale Körpertemperatur eines Menschen?",
+      "options": [
+        "Etwa 37 °C",
+        "Etwa 30 °C",
+        "Etwa 40 °C",
+        "Etwa 42 °C"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Mit welchen Zähnen zermahlen wir die Nahrung?",
+      "options": [
+        "Mit den Schneidezähnen",
+        "Mit den Eckzähnen",
+        "Mit der Zungenspitze",
+        "Mit den Backenzähnen"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wo beginnt die Verdauung?",
+      "options": [
+        "Im Magen",
+        "Im Mund",
+        "Im Dünndarm",
+        "In der Leber"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie nennt man die Zahl der Herzschläge pro Minute?",
+      "options": [
+        "Den Blutdruck",
+        "Die Atemfrequenz",
+        "Den Reflex",
+        "Den Puls"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welcher Nährstoff hilft beim Aufbau der Muskeln?",
+      "options": [
+        "Zucker",
+        "Eiweiß",
+        "Ballaststoffe",
+        "Wasser"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

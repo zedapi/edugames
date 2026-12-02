@@ -1,0 +1,217 @@
+{
+  "source": "science-en-human-body-medium",
+  "cover": "covers/science-en-human-body-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Science: The Human Body — Medium",
+  "description": "Questions in English about organs, bones, blood and the senses for grades 5–7.",
+  "language": "en",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Which organ pumps blood around the body?",
+      "options": [
+        "The stomach",
+        "The heart",
+        "The lungs",
+        "The liver"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which organs help us breathe?",
+      "options": [
+        "The kidneys",
+        "The lungs",
+        "The intestines",
+        "The bones"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which bones protect the brain?",
+      "options": [
+        "The pelvis",
+        "The spine",
+        "The skull",
+        "The ribs"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "About how many bones does an adult human have?",
+      "options": [
+        "106",
+        "206",
+        "300",
+        "150"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which gas does the body need from the air we breathe?",
+      "options": [
+        "Oxygen",
+        "Carbon dioxide",
+        "Nitrogen",
+        "Helium"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which part of the body controls our thoughts and movements?",
+      "options": [
+        "The brain",
+        "The heart",
+        "The skin",
+        "The stomach"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which blood vessels carry blood away from the heart?",
+      "options": [
+        "Veins",
+        "Capillaries",
+        "Arteries",
+        "Nerves"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Where are most nutrients from food absorbed?",
+      "options": [
+        "The esophagus",
+        "The mouth",
+        "The stomach",
+        "The small intestine"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which is the largest organ of the human body?",
+      "options": [
+        "The liver",
+        "The brain",
+        "The skin",
+        "The heart"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What do red blood cells carry around the body?",
+      "options": [
+        "Sound",
+        "Food",
+        "Light",
+        "Oxygen"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which sense organ do we use to smell?",
+      "options": [
+        "The ears",
+        "The nose",
+        "The eyes",
+        "The tongue"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What connects muscles to bones?",
+      "options": [
+        "Nerves",
+        "Cartilage",
+        "Veins",
+        "Tendons"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which organs clean the blood and make urine?",
+      "options": [
+        "The lungs",
+        "The kidneys",
+        "The bones",
+        "The heart"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which body system fights germs?",
+      "options": [
+        "The digestive system",
+        "The muscular system",
+        "The skeletal system",
+        "The immune system"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which vitamin can the skin make in sunlight?",
+      "options": [
+        "Vitamin K",
+        "Vitamin C",
+        "Vitamin A",
+        "Vitamin D"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is the normal human body temperature?",
+      "options": [
+        "About 37 °C",
+        "About 30 °C",
+        "About 40 °C",
+        "About 32 °C"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which teeth do we use to grind food?",
+      "options": [
+        "Molars",
+        "Canines",
+        "Gums",
+        "Incisors"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Where does digestion start?",
+      "options": [
+        "In the heart",
+        "In the stomach",
+        "In the mouth",
+        "In the liver"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What do we call the number of heartbeats per minute?",
+      "options": [
+        "Blood type",
+        "Reflex",
+        "Pulse",
+        "Breath"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which nutrient helps build and repair muscles?",
+      "options": [
+        "Protein",
+        "Fat",
+        "Sugar",
+        "Water"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

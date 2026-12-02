@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <!-- The Linux runners exhaust 512M partway through the suite and die with a
+             Pest fatal, which truncates the report. A ceiling, not an allocation. -->
+        <ini name="memory_limit" value="1G"/>
+        <env name="APP_ENV" value="testing"/>
+        <env name="APP_KEY" value="base64:7LTurdPaBtEy1ghw08bjM3C+YEjW4qisWCquOPMyHeU=" force="true"/>
+        <env name="APP_URL" value="http://localhost"/>
+        <env name="PUBLIC_APP_URL" value="" force="true"/>
+        <env name="APP_LOCALE" value="uz" force="true"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="CACHE_LIMITER_STORE" value="array" force="true"/>
+        <env name="GAME_HUB_CACHE_STORE" value="array"/>
+        <env name="CDN_MEDIA_ENABLED" value="false"/>
+        <env name="LIBRARY_FROZEN" value="false"/>
+        <env name="DB_CONNECTION" value="sqlite"/>
+        <env name="DB_DATABASE" value=":memory:"/>
+        <env name="REDIS_DB" value="13" force="true"/>
+        <env name="REDIS_CACHE_DB" value="14" force="true"/>
+        <env name="LOG_LEVEL" value="error"/>
+        <env name="MAIL_MAILER" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="AI_GENERATION_QUEUE_CONNECTION" value="sync" force="true"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="SUPPORT_ATTACHMENT_SCAN_ENABLED" value="false" force="true"/>
+        <env name="SUPPORT_ATTACHMENT_SCAN_REQUIRE_CLEAN" value="false" force="true"/>
+        <env name="SUPPORT_ATTACHMENT_SCAN_DATABASE" value="" force="true"/>
+        <!-- CI copies .env.example, where every payment credential is blank; pinned here so a
+             local run sees what CI sees and a fixture sets what it needs through config(). -->
+        <env name="CLICK_SERVICE_ID" value="" force="true"/>
+        <env name="CLICK_MERCHANT_ID" value="" force="true"/>
+        <env name="CLICK_MERCHANT_USER_ID" value="" force="true"/>
+        <env name="CLICK_SECRET_KEY" value="" force="true"/>
+        <env name="CLICK_REFUND_URL" value="" force="true"/>
+        <env name="PAYNET_SERVICE_ID" value="" force="true"/>
+        <env name="PAYNET_MERCHANT_CODE" value="" force="true"/>
+        <env name="PAYNET_SECRET_KEY" value="" force="true"/>
+        <env name="PAYNET_BASIC_AUTH_USERNAME" value="" force="true"/>
+        <env name="PAYNET_BASIC_AUTH_PASSWORD" value="" force="true"/>
+        <env name="PAYNET_REFUND_URL" value="" force="true"/>
+        <env name="LEMON_SQUEEZY_API_KEY" value="" force="true"/>
+        <env name="LEMON_SQUEEZY_SIGNING_SECRET" value="" force="true"/>
+        <env name="LEMON_SQUEEZY_STORE_ID" value="" force="true"/>
+        <env name="PULSE_ENABLED" value="false"/>
+        <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="ADMIN_EMAIL_SECOND_FACTOR_ENABLED" value="true" force="true"/>
+    </php>
+</phpunit>

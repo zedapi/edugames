@@ -1,0 +1,98 @@
+{
+  "source": "es-grammar-present-tense-a2",
+  "cover": "covers/en-grammar-present-tenses-a2.webp",
+  "game_key": "true_false",
+  "title": "Gramática española: Presente de indicativo — Medio (A2)",
+  "description": "¿Está bien escrita la frase? Practica el presente de los verbos regulares e irregulares en nivel A2, para alumnos de 5.º a 7.º curso.",
+  "language": "es",
+  "subject_code": "ES_LANG",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "prompt": "Ana juega al tenis todos los sábados.",
+      "correct": true
+    },
+    {
+      "prompt": "Yo sabo nadar muy bien.",
+      "correct": false
+    },
+    {
+      "prompt": "Mi abuela siempre cuenta cuentos.",
+      "correct": true
+    },
+    {
+      "prompt": "Mis hermanos va al colegio en autobús.",
+      "correct": false
+    },
+    {
+      "prompt": "No como carne.",
+      "correct": true
+    },
+    {
+      "prompt": "El agua hierve a 100 grados.",
+      "correct": true
+    },
+    {
+      "prompt": "Mi hermana no quere ir al cine.",
+      "correct": false
+    },
+    {
+      "prompt": "Nosotros vivimos en un piso pequeño.",
+      "correct": true
+    },
+    {
+      "prompt": "Yo pono la mesa cada noche.",
+      "correct": false
+    },
+    {
+      "prompt": "¿A qué hora empiezan tus clases?",
+      "correct": true
+    },
+    {
+      "prompt": "Yo conozo a tu hermano.",
+      "correct": false
+    },
+    {
+      "prompt": "Mis amigos y yo salimos los viernes.",
+      "correct": true
+    },
+    {
+      "prompt": "Ellos queren un perro.",
+      "correct": false
+    },
+    {
+      "prompt": "Vosotros coméis en el comedor del colegio.",
+      "correct": true
+    },
+    {
+      "prompt": "Ella pensa mucho en su abuela.",
+      "correct": false
+    },
+    {
+      "prompt": "Mi padre vuelve del trabajo a las siete.",
+      "correct": true
+    },
+    {
+      "prompt": "Yo vo al cine los domingos.",
+      "correct": false
+    },
+    {
+      "prompt": "Normalmente duermo ocho horas.",
+      "correct": true
+    },
+    {
+      "prompt": "Tú jugas muy bien al fútbol.",
+      "correct": false
+    },
+    {
+      "prompt": "Yo tengo doce años.",
+      "correct": true
+    }
+  ]
+}

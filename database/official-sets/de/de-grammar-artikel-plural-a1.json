@@ -1,0 +1,219 @@
+{
+  "source": "de-grammar-artikel-plural-a1",
+  "cover": "covers/en-grammar-plurals-articles-a1.webp",
+  "game_key": "tug_of_war",
+  "title": "Deutsche Grammatik: Artikel und Plural — Leicht (A1)",
+  "description": "Wähle den richtigen Artikel (der, die, das, ein, eine) oder die richtige Pluralform. Leichtes Niveau A1 für die Klassen 1–4.",
+  "language": "de",
+  "subject_code": "DE_LANG",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "prompt": "___ Katze schläft.",
+      "options": [
+        "Den",
+        "Der",
+        "Die",
+        "Das"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "___ Hund spielt im Garten.",
+      "options": [
+        "Der",
+        "Das",
+        "Dem",
+        "Die"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "___ Haus ist groß.",
+      "options": [
+        "Die",
+        "Das",
+        "Den",
+        "Der"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "___ Sonne scheint.",
+      "options": [
+        "Das",
+        "Der",
+        "Dem",
+        "Die"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "___ Buch liegt auf dem Tisch.",
+      "options": [
+        "Das",
+        "Der",
+        "Die",
+        "Den"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "___ Apfel ist rot.",
+      "options": [
+        "Die",
+        "Den",
+        "Der",
+        "Das"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ein Kind, zwei ___.",
+      "options": [
+        "Kindes",
+        "Kinds",
+        "Kinden",
+        "Kinder"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Ein Hund, drei ___.",
+      "options": [
+        "Hunden",
+        "Hunde",
+        "Hunds",
+        "Hünde"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Eine Katze, zwei ___.",
+      "options": [
+        "Katzen",
+        "Katze",
+        "Katzes",
+        "Kätze"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Ein Buch, viele ___.",
+      "options": [
+        "Bucher",
+        "Buchs",
+        "Bücher",
+        "Büchen"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ein Apfel, zwei ___.",
+      "options": [
+        "Äpfeln",
+        "Apfels",
+        "Apfeln",
+        "Äpfel"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Eine Blume, viele ___.",
+      "options": [
+        "Blumen",
+        "Blümer",
+        "Blumes",
+        "Blume"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Ein Auto, zwei ___.",
+      "options": [
+        "Autoer",
+        "Autos",
+        "Auten",
+        "Autoen"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Eine Maus, drei ___.",
+      "options": [
+        "Mäuse",
+        "Mausen",
+        "Mäusen",
+        "Mause"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Ein Ball, zwei ___.",
+      "options": [
+        "Balls",
+        "Bälle",
+        "Baller",
+        "Bällen"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Das ist ___ Tisch.",
+      "options": [
+        "einen",
+        "einem",
+        "eine",
+        "ein"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Das ist ___ Lampe.",
+      "options": [
+        "ein",
+        "einen",
+        "eine",
+        "einer"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Ich habe ___ Bruder.",
+      "options": [
+        "ein",
+        "einen",
+        "eine",
+        "einem"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welches Wort hat den Artikel „das“?",
+      "options": [
+        "Tisch",
+        "Tür",
+        "Fenster",
+        "Stuhl"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welches Wort hat den Artikel „die“?",
+      "options": [
+        "Ball",
+        "Bleistift",
+        "Auto",
+        "Schule"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

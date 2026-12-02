@@ -1,0 +1,218 @@
+{
+  "source": "math-es-time-money-easy",
+  "cover": "covers/math-en-time-money-easy.webp",
+  "game_key": "tug_of_war",
+  "title": "Matemáticas: La hora y el dinero — Fácil",
+  "description": "Preguntas fáciles en español sobre el reloj, el calendario, las monedas de euro y el cambio, para alumnos de 1.º a 4.º curso.",
+  "language": "es",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "¿Cuántos minutos tiene una hora?",
+      "options": [
+        "24",
+        "30",
+        "100",
+        "60"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuántas horas tiene un día?",
+      "options": [
+        "60",
+        "7",
+        "24",
+        "12"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuántos días tiene una semana?",
+      "options": [
+        "12",
+        "5",
+        "7",
+        "10"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuántos meses tiene un año?",
+      "options": [
+        "7",
+        "12",
+        "10",
+        "24"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Cuántos segundos tiene un minuto?",
+      "options": [
+        "60",
+        "10",
+        "100",
+        "30"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "La aguja corta señala el 3 y la larga señala el 12. ¿Qué hora es?",
+      "options": [
+        "Las tres y media",
+        "Las tres en punto",
+        "Las tres y cuarto",
+        "Las doce en punto"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Las siete y media son las ___.",
+      "options": [
+        "7:30",
+        "7:45",
+        "7:15",
+        "6:30"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Las dos y cuarto son las ___.",
+      "options": [
+        "2:30",
+        "2:45",
+        "2:15",
+        "1:45"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué día va después del lunes?",
+      "options": [
+        "El domingo",
+        "El viernes",
+        "El miércoles",
+        "El martes"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué mes va después de marzo?",
+      "options": [
+        "Junio",
+        "Abril",
+        "Febrero",
+        "Mayo"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Tienes 50 céntimos y te dan otros 50 céntimos. ¿Cuánto tienes?",
+      "options": [
+        "10 céntimos",
+        "50 céntimos",
+        "2 euros",
+        "1 euro"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuántos céntimos tiene un euro?",
+      "options": [
+        "100",
+        "1000",
+        "10",
+        "50"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Un cuaderno cuesta 3 €. ¿Cuánto cuestan 2 cuadernos?",
+      "options": [
+        "5 €",
+        "9 €",
+        "3 €",
+        "6 €"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Tienes 10 € y gastas 4 €. ¿Cuánto te queda?",
+      "options": [
+        "5 €",
+        "6 €",
+        "14 €",
+        "4 €"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué moneda vale más?",
+      "options": [
+        "La de 50 céntimos",
+        "La de 1 euro",
+        "La de 20 céntimos",
+        "La de 2 euros"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Cuántos días tiene un año bisiesto?",
+      "options": [
+        "366",
+        "365",
+        "360",
+        "364"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Las clases empiezan a las 9:00 y terminan a las 14:00. ¿Cuántas horas duran?",
+      "options": [
+        "7",
+        "5",
+        "6",
+        "4"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué es más largo: 1 hora o 50 minutos?",
+      "options": [
+        "No se puede saber",
+        "50 minutos",
+        "1 hora",
+        "Duran lo mismo"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Un juguete cuesta 15 € y pagas con un billete de 20 €. ¿Cuánto te devuelven?",
+      "options": [
+        "15 €",
+        "10 €",
+        "5 €",
+        "35 €"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Cuántas semanas tiene un año, más o menos?",
+      "options": [
+        "Unas 52",
+        "Unas 100",
+        "Unas 12",
+        "Unas 30"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

@@ -1,0 +1,219 @@
+{
+  "source": "en-grammar-present-perfect-b1",
+  "cover": "covers/en-grammar-present-perfect-b1.webp",
+  "game_key": "tug_of_war",
+  "title": "English Grammar: Present Perfect — Hard (B1)",
+  "description": "Choose the correct present perfect form, for/since and already/yet. B1 English grammar for grades 8–11.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "cefr": "B1",
+  "questions": [
+    {
+      "prompt": "I have ___ this film three times.",
+      "options": [
+        "seeing",
+        "saw",
+        "see",
+        "seen"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "She has ___ in London since 2020.",
+      "options": [
+        "lives",
+        "lived",
+        "living",
+        "live"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Have you ever ___ sushi?",
+      "options": [
+        "eating",
+        "ate",
+        "eaten",
+        "eat"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "They ___ just finished their homework.",
+      "options": [
+        "did",
+        "have",
+        "has",
+        "are"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "He has worked here ___ ten years.",
+      "options": [
+        "for",
+        "during",
+        "ago",
+        "since"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "We have known each other ___ 2015.",
+      "options": [
+        "for",
+        "since",
+        "during",
+        "ago"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "I haven't seen him ___.",
+      "options": [
+        "yet",
+        "just",
+        "ever",
+        "already"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "She has ___ arrived. Her bag is here.",
+      "options": [
+        "already",
+        "since",
+        "ever",
+        "yet"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "___ you ever been to Paris?",
+      "options": [
+        "Have",
+        "Has",
+        "Did",
+        "Are"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "My brother has ___ his leg.",
+      "options": [
+        "breaking",
+        "broke",
+        "break",
+        "broken"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "How long ___ you lived here?",
+      "options": [
+        "are",
+        "has",
+        "did",
+        "have"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Look! Someone ___ the window.",
+      "options": [
+        "breaking",
+        "has broken",
+        "have broken",
+        "break"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "This is the best book I have ever ___.",
+      "options": [
+        "reading",
+        "readed",
+        "read",
+        "reads"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "She ___ visited Japan twice.",
+      "options": [
+        "have",
+        "was",
+        "has",
+        "is"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "We haven't ___ our tickets yet.",
+      "options": [
+        "buying",
+        "buy",
+        "buyed",
+        "bought"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Have they ___ to the new museum before?",
+      "options": [
+        "was",
+        "being",
+        "been",
+        "be"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which sentence about finishing work is correct?",
+      "options": [
+        "I have finished my work.",
+        "I finished have my work.",
+        "I has finished my work.",
+        "I have finish my work."
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which sentence about living here is correct?",
+      "options": [
+        "She has live here for five years.",
+        "She has lived here for five years.",
+        "She has lived here since five years.",
+        "She have lived here for five years."
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "\"I have just eaten.\" means I ate ___.",
+      "options": [
+        "a long time ago",
+        "tomorrow",
+        "every day",
+        "a short time ago"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "He has ___ his homework, so he can play now.",
+      "options": [
+        "do",
+        "did",
+        "done",
+        "doing"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

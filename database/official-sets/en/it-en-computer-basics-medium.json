@@ -1,0 +1,217 @@
+{
+  "source": "it-en-computer-basics-medium",
+  "cover": "covers/it-en-computer-basics-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Computers: Hardware & Internet Basics — Medium",
+  "description": "Questions in English about computer parts, files, shortcuts and staying safe online for grades 5–7.",
+  "language": "en",
+  "subject_code": "informatika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Which device is used to type letters?",
+      "options": [
+        "A speaker",
+        "A keyboard",
+        "A printer",
+        "A monitor"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which part is often called the \"brain\" of the computer?",
+      "options": [
+        "The monitor",
+        "The mouse",
+        "The webcam",
+        "The CPU"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which device shows pictures and text on a screen?",
+      "options": [
+        "A monitor",
+        "A keyboard",
+        "A scanner",
+        "A microphone"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What does \"www\" stand for?",
+      "options": [
+        "Web Wide World",
+        "Wide World Web",
+        "World Web Wide",
+        "World Wide Web"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which of these is an input device?",
+      "options": [
+        "A speaker",
+        "A printer",
+        "A projector",
+        "A mouse"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which of these is an output device?",
+      "options": [
+        "A keyboard",
+        "A printer",
+        "A mouse",
+        "A scanner"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which unit is the biggest?",
+      "options": [
+        "Megabyte",
+        "Kilobyte",
+        "Gigabyte",
+        "Byte"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What do we call a program that opens websites?",
+      "options": [
+        "A web browser",
+        "A compiler",
+        "A spreadsheet",
+        "An antivirus"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which memory loses its data when the computer is turned off?",
+      "options": [
+        "A hard disk",
+        "RAM",
+        "A USB flash drive",
+        "An SSD"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which of these is the strongest password?",
+      "options": [
+        "123456",
+        "Tg7#qL9!wz",
+        "your name",
+        "password"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What does Wi-Fi let you do?",
+      "options": [
+        "Print photos",
+        "Make a computer faster",
+        "Connect to a network without cables",
+        "Charge a phone"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which key deletes the character to the left of the cursor?",
+      "options": [
+        "Enter",
+        "Shift",
+        "Tab",
+        "Backspace"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is an email attachment?",
+      "options": [
+        "A spam message",
+        "The email subject",
+        "A file sent with an email",
+        "The sender's address"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which shortcut usually copies selected text?",
+      "options": [
+        "Ctrl + Z",
+        "Ctrl + P",
+        "Ctrl + V",
+        "Ctrl + C"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is malware?",
+      "options": [
+        "Harmful software",
+        "A type of cable",
+        "A fast computer",
+        "A search engine"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "How many bits are in one byte?",
+      "options": [
+        "2",
+        "4",
+        "8",
+        "16"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which file type is usually a picture?",
+      "options": [
+        ".jpg",
+        ".mp3",
+        ".exe",
+        ".txt"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What should you do before opening a link from a stranger?",
+      "options": [
+        "Check if it is safe",
+        "Click it quickly",
+        "Share it with friends",
+        "Enter your password"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is \"the cloud\" in computing?",
+      "options": [
+        "A computer virus",
+        "Weather software",
+        "Storage and services on the internet",
+        "A type of monitor"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which of these is a search engine?",
+      "options": [
+        "Microsoft Word",
+        "Google Search",
+        "Excel",
+        "PowerPoint"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

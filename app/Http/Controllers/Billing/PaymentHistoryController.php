@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Http\Controllers\Billing;
+
+use App\Enums\PaymentStatus;
+use App\Enums\SubscriptionStatus;
+use App\Http\Controllers\Controller;
+use App\Models\Payment;
+use App\Models\PaymentIntent;
+use App\Models\PaymentMethod;
+use App\Models\PaymentTransaction;
+use App\Models\Subscription;
+use App\Services\Billing\CheckoutService;
+use App\Services\Billing\PaymentReceiptService;
+use App\Services\Billing\Providers\ClickCardTokenGateway;
+use App\Services\Billing\Providers\LemonSqueezyClient;
+use App\Services\Billing\Refunds\RefundGatewayResult;
+use App\Services\Billing\SupportRefundRequestService;
+use App\Services\Billing\Webhooks\LemonSqueezyWebhookService;
+use App\Support\QueryParam;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Request;
+
+class PaymentHistoryController extends Controller
+{
+    public function index(
+        Request $request,
+        PaymentReceiptService $receipts,
+        ClickCardTokenGateway $cardGateway,
+        SupportRefundRequestService $refundRequests,
+    ): View {
+        $payments = Payment::query()
+            ->with(['plan', 'provider', 'intent', 'receipt', 'refundRequest.supportTicket'])
+            ->withSum(['transactions as settled_refund_minor' => fn ($query) => $query
+                ->where('type', 'refund')
+                ->where('status', RefundGatewayResult::REFUNDED)], 'amount_minor')
+            ->where('user_id', $request->user()->getKey())
+            ->visibleToOwner()
+            ->latest()
+            ->paginate(12)
+            ->withQueryString();
+
+        $payments->getCollection()
+            ->filter(fn (Payment $payment): bool => $payment->status === PaymentStatus::Paid && ! $payment->receipt)
+            ->each(function (Payment $payment) use ($receipts): void {
+                $paymentId = (int) $payment->getKey();
+
+                dispatch(fn () => $receipts->generate(Payment::query()->findOrFail($paymentId)))->afterResponse();
+            });
+
+        $recurringEnabled = $cardGateway->recurringEnabled();
+
+        // Not gated on the flag: turning it off must not strand a card token its owner can
+        // no longer reach, and this list carries the only delete surface there is.
+        $savedCards = PaymentMethod::query()
+            ->where('user_id', $request->user()->getKey())
+            ->where('status', PaymentMethod::STATUS_ACTIVE)
+            ->latest()
+            ->get();
+
+        $autoRenewByCard = [];
+
+        if ($recurringEnabled && $savedCards->isNotEmpty()) {
+            $autoRenewByCard = Subscription::query()
+                ->where('user_id', $request->user()->getKey())
+                ->whereNotNull('payment_method_id')
+                ->get()
+                ->keyBy('payment_method_id')
+                ->all();
+        }
+
+        $providerSubscription = Subscription::query()
+            ->with('plan:id,name')
+            ->where('user_id', $request->user()->getKey())
+            ->providerManaged()
+            ->whereIn('status', SubscriptionStatus::accessGrantingValues())
+            ->latest('id')
+            ->first();
+
+        $providerSubscriptionRenewing = Subscription::query()
+            ->renewingWithProvider()
+            ->where('user_id', $request->user()->getKey())
+            ->whereIn('status', SubscriptionStatus::accessGrantingValues())
+            ->exists();
+
+        $refundEligibility = $payments->getCollection()
+            ->mapWithKeys(fn (Payment $payment): array => [
+                (int) $payment->getKey() => $refundRequests->eligibility($request->user(), $payment),
+            ])
+            ->all();
+
+        return view('pages.billing.history', [
+            'title' => __('billing.history_title'),
+            'payments' => $payments,
+            'hasProviderInvoice' => $this->providerInvoiceAvailability($payments->getCollection()),
+            'refundEligibility' => $refundEligibility,
+            'recurringEnabled' => $recurringEnabled,
+            'savedCards' => $savedCards,
+            'autoRenewByCard' => $autoRenewByCard,
+            'providerSubscription' => $providerSubscription,
+            'providerSubscriptionRenewing' => $providerSubscriptionRenewing,
+        ]);
+    }
+
+    /**
+     * The provider's own invoice is offered only where the stored charge names a resource
+     * the provider can render one for; otherwise the button would dead-end on a 404.
+     *
+     * @param  Collection<int, Payment>  $payments
+     * @return array<int, bool>
+     */
+    private function providerInvoiceAvailability(Collection $payments): array
+    {
+        $railPaymentIds = $payments
+            ->filter(fn (Payment $payment): bool => $payment->status === PaymentStatus::Paid
+                && $payment->provider?->code === LemonSqueezyWebhookService::PROVIDER_CODE)
+            ->map(fn (Payment $payment): int => (int) $payment->getKey())
+            ->all();
+
+        if ($railPaymentIds === []) {
+            return [];
+        }
+
+        return PaymentTransaction::query()
+            ->whereIn('payment_id', $railPaymentIds)
+            ->where('type', 'charge')
+            ->orderBy('id')
+            ->get(['id', 'payment_id', 'payload'])
+            ->keyBy('payment_id')
+            ->map(fn (PaymentTransaction $charge): bool => LemonSqueezyClient::invoiceTargetFromCharge($charge->payload)[0] !== null)
+            ->filter()
+            ->all();
+    }
+
+    public function providerReturn(Request $request, string $locale, string $provider, CheckoutService $checkout): View
+    {
+        $intent = PaymentIntent::query()
+            ->with(['plan.features', 'provider', 'payment', 'subscription'])
+            ->where('public_id', QueryParam::string($request, 'intent'))
+            ->where('user_id', $request->user()?->getKey())
+            ->first();
+
+        $state = $this->resolveResultState($intent);
+        $payment = $intent?->payment;
+
+        return view('pages.billing.result', [
+            'title' => __('billing.result.heading'),
+            'state' => $state,
+            'intent' => $intent,
+            'provider' => $provider,
+            'subscription' => $intent?->subscription,
+            'payment' => $payment,
+            'resumable' => $state === 'pending' && $intent !== null && $checkout->isResumable($intent),
+        ]);
+    }
+
+    private function resolveResultState(?PaymentIntent $intent): string
+    {
+        if (! $intent) {
+            return 'not_found';
+        }
+
+        return match ((string) $intent->status) {
+            'paid' => 'paid',
+            'failed' => 'failed',
+            'cancelled' => 'cancelled',
+            'expired' => 'expired',
+            default => 'pending',
+        };
+    }
+}

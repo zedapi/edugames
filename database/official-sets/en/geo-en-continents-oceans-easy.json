@@ -1,0 +1,147 @@
+{
+  "source": "geo-en-continents-oceans-easy",
+  "cover": "covers/geo-en-continents-oceans-easy.webp",
+  "game_key": "jeopardy",
+  "title": "Geography: Continents & Oceans — Easy",
+  "description": "An easy Jeopardy board in English about continents, oceans, animals, landmarks and weather for grades 1–4.",
+  "language": "en",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Continents",
+    "Oceans",
+    "Animals of the World",
+    "World Landmarks",
+    "Weather"
+  ],
+  "questions": [
+    {
+      "category": "Continents",
+      "points": 100,
+      "prompt": "How many continents are there?",
+      "answer": "7"
+    },
+    {
+      "category": "Continents",
+      "points": 200,
+      "prompt": "Which continent is Uzbekistan on?",
+      "answer": "Asia"
+    },
+    {
+      "category": "Continents",
+      "points": 300,
+      "prompt": "Which continent is the coldest?",
+      "answer": "Antarctica"
+    },
+    {
+      "category": "Continents",
+      "points": 400,
+      "prompt": "Which continent is Egypt on?",
+      "answer": "Africa"
+    },
+    {
+      "category": "Oceans",
+      "points": 100,
+      "prompt": "What is the biggest ocean?",
+      "answer": "The Pacific Ocean"
+    },
+    {
+      "category": "Oceans",
+      "points": 200,
+      "prompt": "How many oceans are there?",
+      "answer": "5"
+    },
+    {
+      "category": "Oceans",
+      "points": 300,
+      "prompt": "Which ocean is between Europe and North America?",
+      "answer": "The Atlantic Ocean"
+    },
+    {
+      "category": "Oceans",
+      "points": 400,
+      "prompt": "Which ocean is around the North Pole?",
+      "answer": "The Arctic Ocean"
+    },
+    {
+      "category": "Animals of the World",
+      "points": 100,
+      "prompt": "Which animal with a pouch lives in Australia?",
+      "answer": "The kangaroo"
+    },
+    {
+      "category": "Animals of the World",
+      "points": 200,
+      "prompt": "Which black and white bear eats bamboo in China?",
+      "answer": "The giant panda"
+    },
+    {
+      "category": "Animals of the World",
+      "points": 300,
+      "prompt": "Which bird lives in Antarctica and cannot fly?",
+      "answer": "The penguin"
+    },
+    {
+      "category": "Animals of the World",
+      "points": 400,
+      "prompt": "Which big striped cat lives in India?",
+      "answer": "The tiger"
+    },
+    {
+      "category": "World Landmarks",
+      "points": 100,
+      "prompt": "In which city is the Eiffel Tower?",
+      "answer": "Paris"
+    },
+    {
+      "category": "World Landmarks",
+      "points": 200,
+      "prompt": "In which country are the Great Pyramids of Giza?",
+      "answer": "Egypt"
+    },
+    {
+      "category": "World Landmarks",
+      "points": 300,
+      "prompt": "Which very long wall is in China?",
+      "answer": "The Great Wall of China"
+    },
+    {
+      "category": "World Landmarks",
+      "points": 400,
+      "prompt": "In which Uzbek city is the Registan?",
+      "answer": "Samarkand"
+    },
+    {
+      "category": "Weather",
+      "points": 100,
+      "prompt": "What falls from the clouds when it is very cold?",
+      "answer": "Snow"
+    },
+    {
+      "category": "Weather",
+      "points": 200,
+      "prompt": "What colorful arc can we see after rain?",
+      "answer": "A rainbow"
+    },
+    {
+      "category": "Weather",
+      "points": 300,
+      "prompt": "What do we call a very dry place with little rain?",
+      "answer": "A desert"
+    },
+    {
+      "category": "Weather",
+      "points": 400,
+      "prompt": "Which tool measures temperature?",
+      "answer": "A thermometer"
+    }
+  ]
+}

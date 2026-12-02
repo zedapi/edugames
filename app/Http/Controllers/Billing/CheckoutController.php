@@ -1,0 +1,295 @@
+<?php
+
+namespace App\Http\Controllers\Billing;
+
+use App\Exceptions\LegalArchiveUnavailableException;
+use App\Http\Controllers\Controller;
+use App\Models\PaymentIntent;
+use App\Services\Analytics\DailyAnalyticsService;
+use App\Services\Audit\UserAuditLogService;
+use App\Services\Billing\CheckoutService;
+use App\Services\Legal\ConsentContext;
+use App\Services\Legal\ConsentService;
+use App\Support\AnalyticsGoals;
+use App\Support\Billing\CheckoutPanelData;
+use App\Support\Billing\CheckoutQuotePayload;
+use App\Support\QueryParam;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+class CheckoutController extends Controller
+{
+    private const RENEWAL_ACCEPTANCE_VIA = 'checkout_renewal';
+
+    public function index(
+        Request $request,
+        CheckoutService $checkout,
+        DailyAnalyticsService $analytics,
+        CheckoutPanelData $panel,
+    ): View {
+        $analytics->recordUserEvent(DailyAnalyticsService::EVENT_CHECKOUT_VIEWED, $request->user());
+
+        $requestedCode = QueryParam::nullable($request, 'plan');
+        $requestedPlan = $requestedCode !== null
+            ? $checkout->paidPlans()->firstWhere('code', strtolower(trim($requestedCode)))
+            : null;
+        if ($requestedPlan) {
+            $request->session()->put('billing.selected_plan_code', $requestedPlan->code);
+        }
+
+        return view('pages.billing.checkout', array_merge(
+            ['title' => __('billing.checkout_title')],
+            $panel->forUser(
+                $request->user(),
+                (string) old('plan_code', $request->session()->get('billing.selected_plan_code')),
+                (string) old('payment_method', $request->session()->get('billing.selected_provider_code')),
+            ),
+        ));
+    }
+
+    public function viewed(Request $request, DailyAnalyticsService $analytics): Response
+    {
+        $analytics->recordUserEvent(DailyAnalyticsService::EVENT_CHECKOUT_VIEWED, $request->user());
+
+        return response()->noContent();
+    }
+
+    public function selectPlan(Request $request, CheckoutService $checkout): RedirectResponse
+    {
+        $validated = $request->validate([
+            'plan_code' => ['required', 'string', 'max:32'],
+        ]);
+
+        $plan = $checkout->paidPlans()->firstWhere('code', strtolower((string) $validated['plan_code']));
+        abort_unless($plan, 404);
+
+        $request->session()->put('billing.selected_plan_code', $plan->code);
+
+        return redirect()->route('checkout.index', ['locale' => app()->getLocale()]);
+    }
+
+    public function store(
+        Request $request,
+        CheckoutService $checkout,
+        UserAuditLogService $audit,
+        ConsentService $consents,
+        DailyAnalyticsService $analytics,
+    ): JsonResponse|RedirectResponse {
+        try {
+            return $this->initiate($request, $checkout, $audit, $consents);
+        } catch (ValidationException $exception) {
+            $analytics->recordCheckoutRejection($request->user(), DailyAnalyticsService::CHECKOUT_STAGE_SUBMIT, $exception);
+
+            throw $exception;
+        }
+    }
+
+    private function initiate(
+        Request $request,
+        CheckoutService $checkout,
+        UserAuditLogService $audit,
+        ConsentService $consents,
+    ): JsonResponse|RedirectResponse {
+        $providers = array_keys($checkout->providerOptions());
+        $validated = $request->validate([
+            'plan_code' => ['required', 'string', 'max:32'],
+            'payment_method' => ['required', 'string', Rule::in($providers)],
+            'promo_code' => ['nullable', 'string', 'min:5', 'max:15', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'expected_amount_minor' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        // A rail the provider charges again by itself may not be entered without an
+        // explicit acceptance, and an absent field is never one. The local rails are not
+        // asked for it, so the input stays optional for them.
+        $renewingRail = $checkout->providerRenewsAutomatically((string) $validated['payment_method']);
+
+        if ($renewingRail) {
+            $request->validate(
+                ['accept_renewal_terms' => ['accepted']],
+                ['accept_renewal_terms.accepted' => __('billing.errors.renewal_terms_required')],
+            );
+        }
+
+        $result = $checkout->createIntent(
+            $request->user(),
+            (string) $validated['plan_code'],
+            (string) $validated['payment_method'],
+            $validated['promo_code'] ?? null,
+            $request->ip(),
+            // The amount the order lines showed when pay was pressed. A hold that lapsed in
+            // between is refused with a re-quote instead of sending the buyer to a rail that
+            // would take the list price against a screen that said otherwise.
+            $request->filled('expected_amount_minor') ? (int) $request->integer('expected_amount_minor') : null,
+        );
+
+        $intent = $result['intent'];
+        $checkoutResult = $result['checkout'] ?? ['type' => 'redirect'];
+
+        // Recorded once the purchase exists, so a refused checkout leaves no acceptance
+        // behind: the intent carries the evidence unconditionally, and the shared consent
+        // row is still written for an account that holds none.
+        if ($renewingRail) {
+            $checkout->recordRenewalTermsAcceptance($intent, self::RENEWAL_ACCEPTANCE_VIA, app()->getLocale());
+
+            try {
+                $consents->recordAcceptance(
+                    $request->user(),
+                    ConsentContext::fromRequest($request, self::RENEWAL_ACCEPTANCE_VIA, ['offer']),
+                );
+            } catch (LegalArchiveUnavailableException) {
+                // The refused intent is the state an abandoned redirect already leaves, so the
+                // ordering above stands; what may not stand is a 500 on the buyer. The field is
+                // already validated above, so the page renders this where it renders that.
+                throw ValidationException::withMessages([
+                    'accept_renewal_terms' => __('billing.errors.recurring_temporarily_unavailable'),
+                ]);
+            }
+        }
+
+        $request->session()->put('billing.selected_plan_code', $intent->plan?->code);
+        $request->session()->put('billing.selected_provider_code', (string) $validated['payment_method']);
+        $request->session()->put('billing.intent_public_id', $intent->public_id);
+        $audit->recordAction($request->user(), 'billing.checkout.initiated', $request, [
+            'entity_type' => 'payment_intent',
+            'entity_id' => $intent->getKey(),
+            'payment_intent_id' => $intent->public_id,
+            'plan_code' => $intent->plan?->code,
+            'provider' => (string) $validated['payment_method'],
+            'status' => $intent->status,
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'intent' => [
+                    'id' => $intent->public_id,
+                    'status' => $intent->status,
+                ],
+                'checkout' => $checkoutResult,
+                'redirect_url' => ($checkoutResult['type'] ?? null) === 'complete'
+                    ? route('payments.index', ['locale' => app()->getLocale()])
+                    : null,
+            ]);
+        }
+
+        if (($checkoutResult['type'] ?? null) === 'complete') {
+            AnalyticsGoals::queue(AnalyticsGoals::CHECKOUT_PAID);
+
+            return redirect()
+                ->route('payments.index', ['locale' => app()->getLocale()])
+                ->with('success', __('billing.messages.payment_completed'));
+        }
+
+        if (($checkoutResult['type'] ?? null) === 'widget') {
+            return redirect()->away((string) ($checkoutResult['url'] ?? route('checkout.index', ['locale' => app()->getLocale()])));
+        }
+
+        if (is_string($checkoutResult['url'] ?? null) && str_starts_with($checkoutResult['url'], 'http')) {
+            return redirect()->away($checkoutResult['url']);
+        }
+
+        return redirect()
+            ->route('checkout.index', ['locale' => app()->getLocale()])
+            ->with('info', __('billing.messages.payment_created'));
+    }
+
+    public function resume(Request $request, CheckoutService $checkout, UserAuditLogService $audit): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'intent' => ['required', 'string', 'max:64'],
+        ]);
+
+        $intent = PaymentIntent::query()
+            ->with(['plan', 'provider', 'payment'])
+            ->where('public_id', $validated['intent'])
+            ->where('user_id', $request->user()->getKey())
+            ->first();
+
+        if (! $intent instanceof PaymentIntent) {
+            throw ValidationException::withMessages([
+                'intent' => __('billing.errors.payment_session_expired'),
+            ]);
+        }
+
+        $checkoutResult = $checkout->resumeCheckout($intent);
+
+        $audit->recordAction($request->user(), 'billing.checkout.resumed', $request, [
+            'entity_type' => 'payment_intent',
+            'entity_id' => $intent->getKey(),
+            'payment_intent_id' => $intent->public_id,
+            'plan_code' => $intent->plan?->code,
+            'provider' => (string) $intent->provider?->code,
+            'status' => $intent->status,
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json(['checkout' => $checkoutResult]);
+        }
+
+        return redirect()->away((string) $checkoutResult['url']);
+    }
+
+    public function promo(Request $request, CheckoutService $checkout): JsonResponse
+    {
+        $validated = $request->validate([
+            'plan_code' => ['required', 'string', 'max:32'],
+            'payment_method' => ['nullable', 'string', Rule::in(array_keys($checkout->providerOptions()))],
+            'promo_code' => ['nullable', 'string', 'min:5', 'max:15', 'regex:/^[A-Za-z0-9_-]+$/'],
+        ]);
+
+        $plan = $checkout->paidPlans()->firstWhere('code', strtolower((string) $validated['plan_code']));
+        abort_unless($plan, 404);
+
+        // A buyer-facing checkout request, so the campaign applies: this endpoint is what
+        // re-prices the order when the selection changes and when a countdown reaches zero,
+        // and the amount it answers is the amount the submit is checked against.
+        $quote = $checkout->quote($plan, $request->user(), $validated['promo_code'] ?? null, $validated['payment_method'] ?? null, true);
+
+        return response()->json(CheckoutQuotePayload::fromQuote($quote, (string) $plan->code));
+    }
+
+    /**
+     * Opens this buyer's campaign window and answers with the quote it earns. The window is a
+     * durable row, so a second call inside the same local day returns the one they already
+     * have rather than extending it; rendering a page never reaches here.
+     */
+    public function hold(Request $request, CheckoutService $checkout): JsonResponse
+    {
+        return $this->quoteAfterWindowWrite($request, $checkout, false);
+    }
+
+    /**
+     * Re-opens a window that closed, on the buyer pressing the button the lapsed block offers
+     * (O-14). A window still running is left alone, so the countdown the buyer watches is the
+     * one the server holds.
+     */
+    public function restartHold(Request $request, CheckoutService $checkout): JsonResponse
+    {
+        return $this->quoteAfterWindowWrite($request, $checkout, true);
+    }
+
+    private function quoteAfterWindowWrite(Request $request, CheckoutService $checkout, bool $restart): JsonResponse
+    {
+        $validated = $request->validate([
+            'plan_code' => ['required', 'string', 'max:32'],
+            'payment_method' => ['nullable', 'string', Rule::in(array_keys($checkout->providerOptions()))],
+        ]);
+
+        $plan = $checkout->paidPlans()->firstWhere('code', strtolower((string) $validated['plan_code']));
+        abort_unless($plan, 404);
+
+        if ($restart) {
+            $checkout->campaigns()->restartHold($request->user(), $plan);
+        } else {
+            $checkout->campaigns()->startHold($request->user(), $plan);
+        }
+
+        $quote = $checkout->quote($plan, $request->user(), null, $validated['payment_method'] ?? null, true);
+
+        return response()->json(CheckoutQuotePayload::fromQuote($quote, (string) $plan->code));
+    }
+}

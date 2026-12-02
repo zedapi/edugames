@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Http\Controllers\Concerns;
+
+use App\Models\ContentSet;
+use App\Models\OnlineQuizSubject;
+use App\Models\User;
+use App\Services\Audit\UserAuditLogService;
+use App\Services\Games\CreationGate;
+use App\Services\Games\GameSetQuota;
+use App\Support\GameCreationLog;
+use App\Support\Localization;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+trait RespondsToGameSetQuota
+{
+    private function gameSetRefusalResponse(GameSetQuota $quota, UserAuditLogService $audit, User $user, CreationGate $gate, Request $request): RedirectResponse
+    {
+        $reason = (string) $gate->reason;
+
+        GameCreationLog::refused($reason, $gate->surface, $gate->planCode, $user);
+
+        if ($reason === CreationGate::REASON_FAIR_USE) {
+            $audit->recordAction($user, 'game.content_set.fair_use_blocked', $request, $this->gameSetFairUseAuditMetadata($quota, $user, $gate->surface));
+
+            return $this->gameSetFairUseResponse($quota);
+        }
+
+        return $this->gameSetLimitResponse($reason);
+    }
+
+    private function gameSetConsumeRefusal(GameSetQuota $quota, UserAuditLogService $audit, User $user, string $surface, Request $request): RedirectResponse
+    {
+        $gate = $quota->creationGate($user, $surface, false);
+
+        if ($gate->allowed) {
+            $gate = new CreationGate($surface, false, true, $quota->exhaustedReason($user), 0, null, null, [], $gate->planCode);
+        }
+
+        return $this->gameSetRefusalResponse($quota, $audit, $user, $gate, $request);
+    }
+
+    private function gameSetLimitResponse(string $reason): RedirectResponse
+    {
+        [$message, $linkKey] = match ($reason) {
+            CreationGate::REASON_FREE_SCOPED_USED => ['games.errors.game_set_limit_reached_scoped', 'games.errors.paid_plan_link'],
+            CreationGate::REASON_MONTHLY_EXHAUSTED => ['games.errors.game_set_limit_reached_monthly', 'games.errors.higher_plan_link'],
+            default => ['games.errors.game_set_limit_reached', 'games.errors.higher_plan_link'],
+        };
+        $link = (string) __($linkKey);
+
+        return back()
+            ->withInput()
+            ->with('error', __($message, ['link' => $link]))
+            ->with('error_action', [
+                'label' => $link,
+                'url' => Localization::path('/pricing'),
+            ]);
+    }
+
+    private function gameSetBusyResponse(GameSetQuota $quota, User $user, string $surface): RedirectResponse
+    {
+        GameCreationLog::refused(GameCreationLog::REASON_BUSY, $surface, $quota->planCode($user), $user);
+
+        return back()
+            ->withInput()
+            ->with('error', __('games.errors.game_set_busy'));
+    }
+
+    private function gameSetFairUseResponse(GameSetQuota $quota): RedirectResponse
+    {
+        return back()
+            ->withInput()
+            ->with('error', __('games.errors.game_set_fair_use_reached', [
+                'limit' => $quota->fairUseLimit(),
+                'days' => $quota->fairUseWindowDays(),
+            ]));
+    }
+
+    /**
+     * @return array<string, int|string|null>
+     */
+    private function gameSetFairUseAuditMetadata(GameSetQuota $quota, User $user, string $surface): array
+    {
+        return [
+            'result' => 'fair_use_blocked',
+            'game_key' => $surface,
+            'plan_code' => $user->activeSubscription?->plan?->code,
+            'affected_count' => $quota->fairUseCreatedCount($user),
+        ];
+    }
+
+    private function showsCreationLimit(Request $request, CreationGate $gate): bool
+    {
+        return ! $gate->allowed && ! $request->session()->hasOldInput();
+    }
+
+    /**
+     * @param  array{label: string, image: string, hub_url: string}  $gameMeta
+     */
+    private function creationLimitView(User $user, CreationGate $gate, array $gameMeta, string $title): View
+    {
+        GameCreationLog::gateShown($gate, $user);
+
+        return view('pages.games.create-limit', [
+            'title' => $title,
+            'gameMeta' => $gameMeta,
+            'creationGate' => $gate,
+            'creationLimit' => $this->creationLimitData($gate),
+        ]);
+    }
+
+    /**
+     * @return array{reason: string, title: string, message: string, renewal: string|null, actions: list<array{label: string, url: string, icon: string}>, freeGames: list<array{label: string, image: string, url: string}>}|null
+     */
+    private function creationLimitData(CreationGate $gate): ?array
+    {
+        if ($gate->allowed || $gate->reason === null) {
+            return null;
+        }
+
+        $quota = app(GameSetQuota::class);
+        $locale = app()->getLocale();
+        $actions = [];
+        $set = $gate->existingSet;
+
+        if ($set instanceof ContentSet) {
+            $actions[] = ['label' => (string) __('games.creation_gate.actions.edit_existing'), 'url' => route('games.edit', ['locale' => $locale, 'contentSet' => $set]), 'icon' => 'edit'];
+            $actions[] = ['label' => (string) __('games.creation_gate.actions.play_other'), 'url' => route('games.show', ['locale' => $locale, 'contentSet' => $set]), 'icon' => 'play-circle'];
+        } elseif ($set instanceof OnlineQuizSubject) {
+            $actions[] = ['label' => (string) __('games.creation_gate.actions.edit_existing'), 'url' => route('games.online-quiz.subjects.edit', ['locale' => $locale, 'subject' => $set]), 'icon' => 'edit'];
+        }
+
+        $actions[] = $gate->reason === CreationGate::REASON_FAIR_USE
+            ? ['label' => (string) __('games.creation_gate.actions.contact_support'), 'url' => route('support.create', ['locale' => $locale]), 'icon' => 'support']
+            : ['label' => (string) __('games.creation_gate.actions.see_plans'), 'url' => Localization::path('/pricing'), 'icon' => 'crown'];
+
+        return [
+            'reason' => $gate->reason,
+            'title' => (string) __('games.creation_gate.title.'.$gate->reason),
+            'message' => (string) __('games.creation_gate.reason.'.$gate->reason, [
+                'limit' => $quota->fairUseLimit(),
+                'days' => $quota->fairUseWindowDays(),
+            ]),
+            'renewal' => $gate->renewsAt === null
+                ? null
+                : (string) __('games.creation_gate.renews_on', ['date' => $gate->renewsAt->format('d.m.Y')]),
+            'actions' => $actions,
+            'freeGames' => array_map(fn (string $surface): array => $this->creationSurfaceLink($surface), $gate->freeSurfacesLeft),
+        ];
+    }
+
+    /**
+     * @return array{label: string, image: string, url: string}
+     */
+    private function creationSurfaceLink(string $surface): array
+    {
+        if ($surface === GameSetQuota::SURFACE_ONLINE_QUIZ) {
+            $meta = $this->onlineQuizCreationMeta();
+
+            return ['label' => $meta['label'], 'image' => $meta['image'], 'url' => route('games.online-quiz.subjects.create', ['locale' => app()->getLocale()])];
+        }
+
+        $game = (array) config('games.supported_games.'.$surface, []);
+
+        return [
+            'label' => (string) __((string) ($game['label'] ?? $surface)),
+            'image' => asset((string) ($game['image'] ?? '')),
+            'url' => Localization::path('/games/create?game='.str_replace('_', '-', $surface)),
+        ];
+    }
+
+    /**
+     * @return array{label: string, image: string, hub_url: string}
+     */
+    private function onlineQuizCreationMeta(): array
+    {
+        $catalog = (array) config('games.catalog.online_quiz', []);
+
+        return [
+            'label' => (string) __((string) ($catalog['label'] ?? 'games.online_quiz_title')),
+            'image' => asset((string) ($catalog['image'] ?? '')),
+            'hub_url' => route('games.online-quiz.hub', ['locale' => app()->getLocale()]),
+        ];
+    }
+}

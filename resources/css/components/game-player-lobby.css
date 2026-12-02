@@ -1,0 +1,91 @@
+.game-player-lobby {
+    width: 100%;
+    container-type: inline-size;
+}
+
+.game-player-lobby__grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    align-content: flex-start;
+    gap: var(--player-lobby-gap, clamp(10px, 1.5vw, 24px));
+    width: min(100%, var(--player-lobby-grid-width, 100%));
+    margin-inline: auto;
+    transition: width 180ms ease, gap 180ms ease;
+}
+
+.game-player-lobby__card {
+    display: grid;
+    grid-template-columns: clamp(48px, 4.5vw, 64px) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(10px, 1vw, 14px);
+    flex: 0 0 var(--player-lobby-card-width, clamp(120px, 12vw, 180px));
+    width: var(--player-lobby-card-width, clamp(120px, 12vw, 180px));
+    min-height: clamp(72px, 7vw, 92px);
+    border: 0;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.96);
+    color: #111827;
+    padding: clamp(7px, 0.75vw, 10px) clamp(12px, 1vw, 16px) clamp(7px, 0.75vw, 10px) clamp(7px, 0.75vw, 10px);
+    box-shadow: 0 18px 34px rgba(15, 23, 42, 0.12);
+    text-align: left;
+    transition: transform 180ms ease, box-shadow 180ms ease, flex-basis 180ms ease, width 180ms ease;
+}
+
+.game-player-lobby__card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 22px 40px rgba(15, 23, 42, 0.16);
+}
+
+.game-player-lobby__avatar {
+    display: grid;
+    place-items: center;
+    width: clamp(48px, 4.5vw, 64px);
+    height: clamp(48px, 4.5vw, 64px);
+    border-radius: 16px;
+    background: #eef2ff;
+    overflow: hidden;
+    color: #3730a3;
+    font-weight: 900;
+}
+
+.game-player-lobby__avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.game-player-lobby__name {
+    max-width: 10ch;
+    min-width: 0;
+    color: #111827;
+    font-size: clamp(15px, 1.15vw, 18px);
+    font-weight: 900;
+    line-height: 1.05;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.game-player-lobby__empty {
+    margin-inline: auto;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.86);
+    color: #111827;
+    padding: 12px 18px;
+    font-weight: 800;
+}
+
+@container (max-width: 420px) {
+    .game-player-lobby__card {
+        grid-template-columns: 44px minmax(0, 1fr);
+        min-height: 64px;
+        border-radius: 16px;
+    }
+
+    .game-player-lobby__avatar {
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+    }
+}

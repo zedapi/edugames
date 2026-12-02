@@ -1,0 +1,218 @@
+{
+  "source": "geo-de-countries-capitals-hard",
+  "cover": "covers/geo-en-countries-capitals-hard.webp",
+  "game_key": "tug_of_war",
+  "title": "Geografie: Länder und Hauptstädte — Schwer",
+  "description": "Schwere Fragen zu den Hauptstädten von Ländern aus aller Welt, auch aus Zentralasien, für die Klassen 8–11.",
+  "language": "de",
+  "subject_code": "geografiya",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Wie heißt die Hauptstadt von Australien?",
+      "options": [
+        "Sydney",
+        "Canberra",
+        "Melbourne",
+        "Perth"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welche Stadt ist die Hauptstadt von Kanada?",
+      "options": [
+        "Toronto",
+        "Montreal",
+        "Vancouver",
+        "Ottawa"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie heißt die Hauptstadt der Türkei?",
+      "options": [
+        "Ankara",
+        "Istanbul",
+        "Izmir",
+        "Antalya"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welche Stadt ist die Hauptstadt von Brasilien?",
+      "options": [
+        "Rio de Janeiro",
+        "São Paulo",
+        "Salvador",
+        "Brasília"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie heißt die Hauptstadt von Marokko?",
+      "options": [
+        "Rabat",
+        "Casablanca",
+        "Marrakesch",
+        "Fès"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welche Stadt ist die Hauptstadt von Neuseeland?",
+      "options": [
+        "Auckland",
+        "Christchurch",
+        "Queenstown",
+        "Wellington"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Wie heißt die Hauptstadt von Vietnam?",
+      "options": [
+        "Ho-Chi-Minh-Stadt",
+        "Da Nang",
+        "Hue",
+        "Hanoi"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Stadt ist die Hauptstadt von Nigeria?",
+      "options": [
+        "Abuja",
+        "Lagos",
+        "Kano",
+        "Ibadan"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie heißt die Hauptstadt von Südkorea?",
+      "options": [
+        "Seoul",
+        "Busan",
+        "Incheon",
+        "Daegu"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welche Stadt ist die Hauptstadt von Kirgisistan?",
+      "options": [
+        "Osch",
+        "Bischkek",
+        "Karakol",
+        "Naryn"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie heißt die Hauptstadt von Pakistan?",
+      "options": [
+        "Karatschi",
+        "Lahore",
+        "Islamabad",
+        "Peschawar"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welche Stadt ist die Hauptstadt von Tadschikistan?",
+      "options": [
+        "Duschanbe",
+        "Chudschand",
+        "Kulob",
+        "Chorugh"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Wie heißt die Hauptstadt von Argentinien?",
+      "options": [
+        "Córdoba",
+        "Rosario",
+        "Buenos Aires",
+        "Mendoza"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welche Stadt ist die Hauptstadt von Turkmenistan?",
+      "options": [
+        "Türkmenabat",
+        "Aschgabat",
+        "Mary",
+        "Balkanabat"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Wie heißt die Hauptstadt der Vereinigten Staaten von Amerika?",
+      "options": [
+        "New York",
+        "Washington, D.C.",
+        "Los Angeles",
+        "Chicago"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welche Stadt ist die Hauptstadt von Indien?",
+      "options": [
+        "Mumbai",
+        "Kolkata",
+        "Neu-Delhi",
+        "Chennai"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie heißt die Hauptstadt von China?",
+      "options": [
+        "Shanghai",
+        "Guangzhou",
+        "Chengdu",
+        "Peking"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Stadt ist die Hauptstadt von Japan?",
+      "options": [
+        "Osaka",
+        "Kyoto",
+        "Tokio",
+        "Yokohama"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Wie heißt die Hauptstadt von Spanien?",
+      "options": [
+        "Barcelona",
+        "Sevilla",
+        "Madrid",
+        "Valencia"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welche Stadt ist die Hauptstadt von Ägypten?",
+      "options": [
+        "Alexandria",
+        "Kairo",
+        "Gizeh",
+        "Luxor"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

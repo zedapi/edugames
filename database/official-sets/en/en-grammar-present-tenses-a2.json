@@ -1,0 +1,98 @@
+{
+  "source": "en-grammar-present-tenses-a2",
+  "cover": "covers/en-grammar-present-tenses-a2.webp",
+  "game_key": "true_false",
+  "title": "English Grammar: Present Simple vs Continuous — Medium (A2)",
+  "description": "Is the sentence grammatically correct? Practice present simple and present continuous at A2 level for grades 5–7.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "prompt": "She plays tennis every Saturday.",
+      "correct": true
+    },
+    {
+      "prompt": "He is liking chocolate very much.",
+      "correct": false
+    },
+    {
+      "prompt": "Look! The baby is sleeping.",
+      "correct": true
+    },
+    {
+      "prompt": "They are go to school by bus every day.",
+      "correct": false
+    },
+    {
+      "prompt": "I don't eat meat.",
+      "correct": true
+    },
+    {
+      "prompt": "Water boils at 100 degrees Celsius.",
+      "correct": true
+    },
+    {
+      "prompt": "My brother is studying for his exam right now.",
+      "correct": true
+    },
+    {
+      "prompt": "She don't like cold weather.",
+      "correct": false
+    },
+    {
+      "prompt": "Listen! Someone knocks at the door.",
+      "correct": false
+    },
+    {
+      "prompt": "We usually have dinner at seven o'clock.",
+      "correct": true
+    },
+    {
+      "prompt": "Do you know the answer?",
+      "correct": true
+    },
+    {
+      "prompt": "I am understanding this lesson now.",
+      "correct": false
+    },
+    {
+      "prompt": "He works in a hospital.",
+      "correct": true
+    },
+    {
+      "prompt": "Are you watching TV at the moment?",
+      "correct": true
+    },
+    {
+      "prompt": "The sun rise in the east.",
+      "correct": false
+    },
+    {
+      "prompt": "It is raining outside now.",
+      "correct": true
+    },
+    {
+      "prompt": "Tom is never late for school.",
+      "correct": true
+    },
+    {
+      "prompt": "She is having a car.",
+      "correct": false
+    },
+    {
+      "prompt": "Why are you laughing?",
+      "correct": true
+    },
+    {
+      "prompt": "Birds is flying south in winter.",
+      "correct": false
+    }
+  ]
+}

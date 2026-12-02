@@ -1,0 +1,2629 @@
+@import '../css/components/game-view-controls.css';
+@import '../css/components/game-play-topbar.css';
+
+:root {
+    color-scheme: light;
+    --baraban-ui-zoom: 1;
+    --baraban-bg: #f5f7fb;
+    --baraban-surface: #ffffff;
+    --baraban-surface-strong: #ffffff;
+    --baraban-surface-soft: #f9fafb;
+    /* Third surface level so a modal can separate header, body and cards
+       without three white planes stacked on each other. */
+    --baraban-surface-sunken: #f2f4f7;
+    --baraban-text: #101828;
+    --baraban-text-soft: #667085;
+    --baraban-border: #e4e7ec;
+    --baraban-brand: #465fff;
+    --baraban-brand-dark: #3641f5;
+    --baraban-accent: #f97316;
+    --baraban-danger: #f04438;
+    --baraban-danger-dark: #d92d20;
+    --baraban-success: #12b76a;
+    --baraban-success-dark: #039855;
+    --baraban-success-soft: rgba(18, 183, 106, 0.12);
+    --baraban-danger-soft: rgba(240, 68, 56, 0.1);
+    --baraban-shadow: 0 4px 8px -2px rgba(16, 24, 40, 0.1), 0 2px 4px -2px rgba(16, 24, 40, 0.06);
+    --baraban-shadow-soft: 0 1px 3px 0 rgba(16, 24, 40, 0.1), 0 1px 2px 0 rgba(16, 24, 40, 0.06);
+    --baraban-shadow-modal: 0 18px 42px rgba(16, 24, 40, 0.16);
+    --baraban-radius: 14px;
+    --baraban-radius-lg: 16px;
+    --baraban-radius-md: 12px;
+    --baraban-radius-sm: 10px;
+    --baraban-font: "Onest", "Segoe UI", sans-serif;
+    /* One size for every fixed bottom control, including the shared background
+       picker trigger, so nothing in that cluster reads as a different control. */
+    --baraban-control-size: 44px;
+    --baraban-control-radius: 13px;
+    --game-bg-trigger-size: var(--baraban-control-size);
+    --game-bg-trigger-radius: var(--baraban-control-radius);
+    --baraban-control-surface: rgba(255, 255, 255, 0.72);
+    --baraban-control-border: rgba(255, 255, 255, 0.6);
+    --baraban-control-text: #465fff;
+    --baraban-control-shadow: 0 1px 2px 0 rgba(16, 24, 40, 0.05);
+    /* The empty wheel plate is canvas-drawn light in both themes, so text on it
+       keeps light-theme colours; html.dark must not override these two. */
+    --baraban-on-plate: #101828;
+    --baraban-on-plate-soft: #667085;
+    /* Frosted-glass surfaces over the classroom photo (light theme). */
+    --baraban-glass: rgba(255, 255, 255, 0.5);
+    --baraban-glass-strong: rgba(255, 255, 255, 0.66);
+    --baraban-glass-border: rgba(255, 255, 255, 0.55);
+}
+
+:where([hidden]):not([hidden="until-found"]) {
+    display: none !important;
+}
+
+html.dark {
+    color-scheme: dark;
+    --baraban-bg: #0b1220;
+    --baraban-surface: #0f1b30;
+    --baraban-surface-strong: #0f1b30;
+    --baraban-surface-soft: #111c31;
+    --baraban-surface-sunken: #0b1424;
+    --baraban-text: #eef5ff;
+    --baraban-text-soft: #9eb4d6;
+    --baraban-border: rgba(255, 255, 255, 0.08);
+    --baraban-brand: #7592ff;
+    --baraban-brand-dark: #465fff;
+    --baraban-accent: #fb923c;
+    --baraban-danger: #f87171;
+    --baraban-danger-dark: #ef4444;
+    --baraban-success: #4ade80;
+    --baraban-success-dark: #22c55e;
+    --baraban-success-soft: rgba(34, 197, 94, 0.16);
+    --baraban-danger-soft: rgba(248, 113, 113, 0.16);
+    --baraban-shadow: 0 28px 90px rgba(0, 0, 0, 0.36);
+    --baraban-shadow-soft: 0 18px 40px rgba(0, 0, 0, 0.28);
+    --baraban-shadow-modal: 0 24px 54px rgba(0, 0, 0, 0.42);
+    --baraban-control-surface: rgba(15, 27, 48, 0.94);
+    --baraban-control-border: rgba(148, 163, 184, 0.18);
+    --baraban-control-text: #dbeafe;
+    --baraban-control-shadow:
+        0 14px 34px rgba(0, 0, 0, 0.32),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --baraban-glass: rgba(15, 27, 48, 0.6);
+    --baraban-glass-strong: rgba(15, 27, 48, 0.74);
+    --baraban-glass-border: rgba(148, 163, 184, 0.16);
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    min-height: 100%;
+}
+
+html.baraban-loading body {
+    opacity: 0;
+}
+
+/* The background is chosen through the shared game-background picker
+   (`partials.game-background`); the classroom photo is now one selectable
+   option rather than a hardcoded body image. This keeps the solid token as the
+   plain default and the picker paints the chosen backdrop behind the page. */
+body {
+    font-family: var(--baraban-font);
+    color: var(--baraban-text);
+    transition: opacity 0.18s ease;
+    background-color: var(--baraban-bg);
+}
+
+body.baraban-modal-open {
+    overflow: hidden;
+}
+
+html:has(body.baraban-modal-open) {
+    overscroll-behavior-y: none;
+}
+
+body.baraban-modal-open #cookieConsentBanner {
+    visibility: hidden;
+}
+
+button,
+input,
+textarea,
+select {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+img,
+svg {
+    display: block;
+    max-width: 100%;
+}
+
+svg[hidden] {
+    display: none;
+}
+
+svg path[fill="currentColor"] {
+    stroke: none;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Row 1 is the header, row 2 the shell. The header is deliberately outside the
+   scaled stage: it is page chrome, so it spans the viewport and the tally keeps
+   its position no matter how the board is zoomed or refitted. */
+.baraban-app {
+    height: 100dvh;
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* Audio elements are direct children of the app shell; keep them out of the grid. */
+.baraban-app > audio {
+    display: none;
+}
+
+.game-play-topbar:has(#answerDock[hidden]) .baraban-progress-pill {
+    display: none;
+}
+
+/* Shell = the space the board may occupy. It never scales; the bottom padding
+   reserves the fixed view-controls bar. */
+.baraban-shell {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding:
+        clamp(12px, 2vh, 24px)
+        clamp(10px, 1.8vw, 20px)
+        var(--gvc-reserve);
+    overflow: hidden;
+}
+
+/* Stage = the scaled wrapper. --game-scale is fit-to-shell times the user zoom,
+   so the whole board (logo, tabs, tally, wheel, groups) scales as one unit. */
+.baraban-stage {
+    --game-scale: 1;
+    flex: none;
+    transform: scale(var(--game-scale));
+    transform-origin: top center;
+    will-change: transform;
+}
+
+/* Board = a fixed design canvas. Its intrinsic size is what the fit measures,
+   so every breakpoint gets a predictable, stable layout that is then scaled. */
+.baraban-board {
+    --baraban-board-width: 1040px;
+    --baraban-board-height: 650px;
+    /* Width breakpoints set the basis; height breakpoints only lower the cap, so
+       the wheel can never grow wider than the canvas it sits in. */
+    --baraban-wheel-basis: 560px;
+    --baraban-wheel-cap: 9999px;
+    --baraban-wheel-size: min(var(--baraban-wheel-basis), var(--baraban-wheel-cap));
+    width: var(--baraban-board-width);
+    height: var(--baraban-board-height);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 14px;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* Groups need columns, not a wheel-shaped canvas. renderGroups() sets
+   --baraban-groups-width from the column count, so the panel grows only as far
+   as the groups need and never past what the browser offers; the result grid
+   then scrolls. Phone breakpoints keep their own canvas width. */
+@media (min-width: 861px) {
+    .baraban-board.is-groups {
+        --baraban-board-width: clamp(
+            680px,
+            var(--baraban-groups-width, 1040px),
+            calc(100vw - 44px)
+        );
+    }
+}
+
+.baraban-board__body {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+    min-width: 0;
+}
+
+.baraban-wheel-panel {
+    display: grid;
+    place-items: center;
+    min-height: 0;
+}
+
+.baraban-panel,
+.baraban-modal__dialog {
+    border: 1px solid var(--baraban-border);
+    background: var(--baraban-surface);
+    box-shadow: var(--baraban-shadow-soft);
+}
+
+.baraban-panel {
+    border-radius: var(--baraban-radius);
+    padding: clamp(16px, 2vw, 22px);
+}
+
+.baraban-panel--sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.baraban-sidebar {
+    display: grid;
+    gap: 14px;
+    align-content: stretch;
+}
+
+.baraban-kicker {
+    display: inline-flex;
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--baraban-brand);
+}
+
+.baraban-panel__head,
+.baraban-modal__header,
+.baraban-modal__subhead,
+.baraban-question-modal__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.baraban-panel__head h2,
+.baraban-modal__header h2,
+.baraban-modal__subhead h3,
+.baraban-question-modal__header h2 {
+    margin: 6px 0 0;
+    font-size: clamp(1.3rem, 1.6vw, 1.88rem);
+    line-height: 1.12;
+    letter-spacing: -0.03em;
+}
+
+.baraban-panel__hint,
+.baraban-field__hint,
+.baraban-winner-modal__description,
+.baraban-confirm__message,
+.baraban-question-modal__student,
+.baraban-question-modal__progress {
+    color: var(--baraban-text-soft);
+    line-height: 1.6;
+}
+
+.baraban-panel__hint {
+    margin: 0;
+}
+
+/* Fixed design size: the board transform does the scaling, so the wheel needs no
+   viewport maths of its own. The classroom photo (light) / page bg (dark) shows
+   directly behind it. */
+.baraban-wheel-shell {
+    position: relative;
+    width: var(--baraban-wheel-size);
+    height: var(--baraban-wheel-size);
+    display: grid;
+    place-items: center;
+}
+
+/* CSS owns the canvas box; JS only sizes the backing store to the board scale. */
+.baraban-wheel-canvas {
+    width: var(--baraban-wheel-size);
+    height: var(--baraban-wheel-size);
+    border-radius: 50%;
+    box-shadow: none;
+    transform: rotate(0deg);
+    transform-origin: center center;
+    will-change: transform;
+    backface-visibility: hidden;
+    filter: none;
+}
+
+/* White pointer: brand indigo would disappear over the indigo segment, so the
+   fill is white and a soft slate keyline carries the contrast over every segment
+   colour (blue, orange, green, red), plus a drop for depth. */
+.baraban-wheel-pointer {
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 48px;
+    height: 44px;
+    background: #ffffff;
+    clip-path: polygon(50% 100%, 0 0, 100% 0);
+    filter:
+        drop-shadow(1.5px 0 0 rgba(30, 41, 59, 0.34))
+        drop-shadow(-1.5px 0 0 rgba(30, 41, 59, 0.34))
+        drop-shadow(0 1.5px 0 rgba(30, 41, 59, 0.34))
+        drop-shadow(0 -1.5px 0 rgba(30, 41, 59, 0.34))
+        drop-shadow(0 4px 6px rgba(15, 23, 42, 0.26));
+    z-index: 5;
+}
+
+.baraban-spin-button {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    width: 72px;
+    height: 72px;
+    padding: 0;
+    border: 6px solid rgba(255, 255, 255, 0.95);
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--baraban-brand) 0%, var(--baraban-brand-dark) 100%);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 10px 22px rgba(70, 95, 255, 0.24);
+    z-index: 4;
+}
+
+.baraban-spin-button svg {
+    width: 26px;
+    height: 26px;
+}
+
+.baraban-spin-button svg path {
+    fill: currentColor;
+    stroke: none;
+}
+
+.baraban-spin-button:disabled {
+    opacity: 0.72;
+    cursor: not-allowed;
+}
+
+.baraban-wheel-empty {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    text-align: center;
+    padding: 13% 14% 0;
+    opacity: 1;
+    transition: opacity 0.18s ease;
+}
+
+.baraban-wheel-empty.is-hidden {
+    opacity: 0;
+}
+
+.baraban-wheel-empty strong {
+    display: block;
+    color: var(--baraban-on-plate);
+    max-width: 15ch;
+    font-size: clamp(1.7rem, 3vw, 2.8rem);
+    line-height: 1.08;
+    letter-spacing: -0.04em;
+}
+
+.baraban-wheel-empty p {
+    max-width: 28ch;
+    margin: 18px 0 0;
+    font-size: clamp(0.95rem, 1.4vw, 1.08rem);
+    color: var(--baraban-on-plate-soft);
+    line-height: 1.7;
+    transform: translateY(-20px);
+}
+
+/* The overlay itself is click-through so the wheel below stays reachable; this is
+   the one control inside it that must take pointer events. */
+.baraban-wheel-reshuffle {
+    pointer-events: auto;
+    margin-top: 4px;
+    transform: translateY(-20px);
+}
+
+.baraban-btn,
+.baraban-icon-btn,
+.baraban-status-icon-btn {
+    border: 1px solid transparent;
+    transition:
+        transform 0.18s ease,
+        background-color 0.18s ease,
+        border-color 0.18s ease,
+        color 0.18s ease,
+        box-shadow 0.18s ease,
+        opacity 0.18s ease;
+}
+
+.baraban-btn,
+.baraban-status-icon-btn,
+.baraban-icon-btn {
+    color: var(--baraban-text);
+}
+
+.baraban-btn:hover:not(:disabled),
+.baraban-icon-btn:hover:not(:disabled),
+.baraban-status-icon-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.baraban-btn:disabled,
+.baraban-icon-btn:disabled,
+.baraban-status-icon-btn:disabled {
+    opacity: 0.58;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.baraban-btn {
+    min-height: 46px;
+    padding: 12px 18px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-weight: 700;
+}
+
+.baraban-btn svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.9;
+}
+
+.baraban-btn--rect {
+    border-radius: 10px;
+}
+
+/* The one action the teacher is meant to take next: sized so it reads as the
+   primary target from the back of the room. */
+.baraban-btn--lg {
+    min-width: 200px;
+    min-height: 52px;
+    padding-inline: 26px;
+    font-size: 1.02rem;
+}
+
+/* Destructive but secondary: an outline keeps it reachable without competing
+   with the primary action next to it. */
+.baraban-btn--danger-ghost {
+    color: var(--baraban-danger);
+    background: transparent;
+    border-color: currentColor;
+    box-shadow: none;
+}
+
+.baraban-btn--danger-ghost:hover:not(:disabled) {
+    background: var(--baraban-danger-soft);
+}
+
+.baraban-btn--primary {
+    color: #fff;
+    background: var(--baraban-brand);
+    box-shadow: var(--baraban-shadow-soft);
+}
+
+.baraban-btn--ghost {
+    color: var(--baraban-text);
+    background: var(--baraban-surface-soft);
+    border-color: var(--baraban-border);
+}
+
+.baraban-btn--danger {
+    color: #fff;
+    background: var(--baraban-danger);
+    border-color: transparent;
+    box-shadow: var(--baraban-shadow-soft);
+}
+
+.baraban-btn--success {
+    color: #fff;
+    background: var(--baraban-success);
+    box-shadow: var(--baraban-shadow-soft);
+}
+
+.baraban-btn--sm {
+    min-height: 40px;
+    padding: 10px 14px;
+    font-size: 0.92rem;
+}
+
+.baraban-status-icon-btn svg,
+.baraban-icon-btn svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.9;
+}
+
+.baraban-status-grid {
+    display: grid;
+    gap: 10px;
+    grid-auto-rows: minmax(54px, auto);
+}
+
+.baraban-status-item {
+    padding: 10px 13px;
+    border-radius: 12px;
+    border: 1px solid var(--baraban-border);
+    background: var(--baraban-surface-soft);
+    display: grid;
+    gap: 3px;
+    height: 100%;
+    align-content: start;
+}
+
+.baraban-status-item span {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--baraban-brand);
+}
+
+.baraban-status-item strong {
+    font-size: clamp(1rem, 1.1vw, 1.2rem);
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+    word-break: break-word;
+}
+
+.baraban-status-item--actions {
+    gap: 10px;
+}
+
+.baraban-status-item__value {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.baraban-status-item__controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.baraban-status-icon-btn,
+.baraban-icon-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.9);
+    border-color: var(--baraban-border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+html.dark .baraban-status-icon-btn,
+html.dark .baraban-icon-btn {
+    background: rgba(17, 28, 49, 0.9);
+}
+
+.baraban-select-field,
+.baraban-field {
+    display: grid;
+    gap: 8px;
+}
+
+.baraban-select-field--control-only {
+    gap: 0;
+}
+
+.baraban-select-field span,
+.baraban-field span {
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+    font-size: 0.94rem;
+    font-weight: 700;
+}
+
+.baraban-field span svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    color: var(--baraban-brand);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.baraban-select-field select,
+.baraban-field input,
+.baraban-field textarea {
+    width: 100%;
+    border-radius: 18px;
+    border: 1px solid var(--baraban-border);
+    background: rgba(255, 255, 255, 0.94);
+    color: var(--baraban-text);
+    padding: 14px 16px;
+    outline: none;
+}
+
+.baraban-select-field__control {
+    position: relative;
+}
+
+.baraban-select-field__control svg {
+    position: absolute;
+    top: 50%;
+    left: 16px;
+    width: 18px;
+    height: 18px;
+    transform: translateY(-50%);
+    fill: none;
+    stroke: var(--baraban-text-soft);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.9;
+    pointer-events: none;
+}
+
+.baraban-select-field__control select {
+    padding-left: 46px;
+}
+
+html.dark .baraban-select-field select,
+html.dark .baraban-field input,
+html.dark .baraban-field textarea {
+    background: rgba(17, 28, 49, 0.92);
+}
+
+.baraban-select-field select:focus,
+.baraban-field input:focus,
+.baraban-field textarea:focus {
+    border-color: rgba(70, 95, 255, 0.34);
+    box-shadow: 0 0 0 4px rgba(70, 95, 255, 0.12);
+}
+
+.baraban-select-field--compact {
+    min-width: 0;
+}
+
+.baraban-field textarea {
+    min-height: 220px;
+    resize: vertical;
+}
+
+.baraban-modal__actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: end;
+}
+
+/* Controls live on the title row, sized to their content: a full-width form row
+   made a two-second action look like a settings panel. */
+.baraban-group-toolbar {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.baraban-group-toolbar .baraban-select-field select,
+.baraban-group-toolbar .baraban-btn {
+    min-height: 36px;
+    padding-block: 6px;
+    border-radius: 9px;
+    font-size: 0.88rem;
+}
+
+.baraban-group-toolbar .baraban-select-field select {
+    width: auto;
+    min-width: 64px;
+    padding-inline: 10px 28px;
+}
+
+.baraban-group-toolbar .baraban-btn {
+    padding-inline: 12px;
+}
+
+.baraban-group-toolbar .baraban-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+.baraban-group-toolbar .baraban-btn[hidden] {
+    display: none !important;
+}
+
+/* Hugs its content instead of filling the board canvas, but the result grid is
+   bounded by the panel so it scrolls once the groups outgrow the height. */
+.baraban-panel--groups {
+    align-self: start;
+    max-height: 100%;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 14px;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--baraban-glass);
+    border-color: var(--baraban-glass-border);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+}
+
+.baraban-panel--groups .baraban-panel__head {
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+}
+
+.baraban-panel--groups .baraban-panel__head h2 {
+    margin: 0;
+}
+
+.baraban-panel__head-icon {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--baraban-brand);
+    background: rgba(70, 95, 255, 0.12);
+}
+
+.baraban-panel__head-icon svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.9;
+}
+
+.baraban-groups-body {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+}
+
+/* Shown until a division exists; fills the result area so the panel never reads
+   as a half-empty card. */
+.baraban-groups-placeholder {
+    display: grid;
+    place-items: center;
+    min-height: 150px;
+    text-align: center;
+    padding: 24px;
+    border-radius: var(--baraban-radius-md);
+    border: 1px dashed rgba(70, 95, 255, 0.24);
+    background: rgba(255, 255, 255, 0.24);
+}
+
+html.dark .baraban-groups-placeholder {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.baraban-groups-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 12px;
+    align-items: start;
+    align-content: start;
+    grid-auto-rows: min-content;
+    min-height: 0;
+    overflow: auto;
+}
+
+.baraban-groups-grid.is-empty {
+    min-height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--baraban-radius-md);
+    border: 1px dashed rgba(70, 95, 255, 0.18);
+    color: var(--baraban-text-soft);
+    text-align: center;
+    padding: 20px;
+}
+
+.baraban-group-card {
+    --group-accent: #2563eb;
+    --group-accent-rgb: 37 99 235;
+    position: relative;
+    overflow: hidden;
+    padding: 12px;
+    border-radius: var(--baraban-radius-md);
+    border: 1px solid rgba(var(--group-accent-rgb), 0.34);
+    background: linear-gradient(180deg, rgba(var(--group-accent-rgb), 0.14) 0%, rgba(var(--group-accent-rgb), 0.06) 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.05);
+}
+
+html.dark .baraban-group-card {
+    border-color: rgba(var(--group-accent-rgb), 0.34);
+    background: linear-gradient(180deg, rgba(var(--group-accent-rgb), 0.18) 0%, rgba(10, 18, 32, 0.94) 100%);
+}
+
+.baraban-group-card__title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--group-accent);
+    padding: 0;
+}
+
+.baraban-group-card__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.baraban-group-card__icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(var(--group-accent-rgb), 0.12);
+    flex: none;
+}
+
+.baraban-group-card__icon svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.9;
+}
+
+.baraban-group-card__title h3 {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 800;
+    min-width: 0;
+}
+
+.baraban-group-card__title span {
+    min-width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.88);
+    font-weight: 800;
+    color: var(--group-accent);
+}
+
+html.dark .baraban-group-card__title span {
+    background: rgba(8, 14, 26, 0.68);
+}
+
+/* Rows size to their content instead of stretching to fill the card, which is
+   what left the big empty gaps between names. */
+.baraban-group-card ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 6px;
+    grid-auto-rows: min-content;
+    align-content: start;
+    flex: 1;
+}
+
+.baraban-group-card li {
+    padding: 7px 11px;
+    min-height: 34px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(var(--group-accent-rgb), 0.14);
+    color: var(--baraban-text);
+    display: flex;
+    align-items: center;
+    font-size: 0.92rem;
+    font-weight: 600;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+html.dark .baraban-group-card li {
+    background: rgba(8, 14, 26, 0.86);
+}
+
+.baraban-group-card li.is-placeholder {
+    visibility: hidden;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.baraban-modal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 100120;
+}
+
+.baraban-modal.is-hidden {
+    display: none !important;
+}
+
+.baraban-modal__backdrop {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(6px);
+}
+
+.baraban-modal__dialog {
+    position: relative;
+    width: min(100%, 720px);
+    max-height: min(92dvh, 980px);
+    background: var(--baraban-surface-strong);
+    border-radius: var(--baraban-radius);
+    padding: 24px;
+    z-index: 1;
+    animation: barabanModalIn 0.22s ease;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+}
+
+.baraban-modal__dialog--wide {
+    width: min(100%, 1200px);
+}
+
+/* Played in front of a class: the selection card spans the full viewport width
+   edge to edge, so its parent modal drops the horizontal gutter and the card
+   loses its side radius. */
+#winnerModal.baraban-modal {
+    padding: 0;
+}
+
+/* The question is the whole screen while it is open: no gutter, no card edge and
+   no reserved strip for the control bar, which the modal deliberately covers.
+   Scoped by id so the responsive .baraban-modal paddings the other dialogs need
+   cannot win on source order. */
+#questionModal.baraban-modal {
+    padding: 0;
+}
+
+.baraban-modal__dialog--winner {
+    width: 100vw;
+    max-width: 100vw;
+    min-height: 100dvh;
+    max-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 0;
+    border-inline: 0;
+    padding: calc(22px + env(safe-area-inset-top)) clamp(18px, 3vw, 36px) calc(28px + env(safe-area-inset-bottom));
+}
+
+#questionModal .baraban-modal__dialog--question {
+    width: 100dvw;
+    max-width: 100dvw;
+    height: 100dvh;
+    max-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+}
+
+.baraban-modal__dialog--confirm {
+    width: min(100%, 460px);
+    display: block;
+}
+
+.baraban-modal__grid {
+    display: grid;
+    grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.1fr);
+    gap: 18px;
+    margin-top: 18px;
+    min-height: 0;
+}
+
+.baraban-roster-library,
+.baraban-roster-form {
+    padding: 18px;
+    border-radius: var(--baraban-radius-md);
+    border: 1px solid var(--baraban-border);
+    background: var(--baraban-surface-soft);
+    min-height: 0;
+}
+
+.baraban-roster-library {
+    display: grid;
+    align-content: start;
+    min-height: 0;
+}
+
+.baraban-roster-form {
+    display: grid;
+    align-content: start;
+    gap: 16px;
+    min-height: 0;
+    overflow: auto;
+}
+
+.baraban-roster-library__list {
+    margin-top: 16px;
+    display: grid;
+    gap: 10px;
+    min-height: 0;
+    overflow: auto;
+}
+
+.baraban-roster-item {
+    width: 100%;
+    padding: 8px 8px 8px 12px;
+    border-radius: var(--baraban-radius-sm);
+    border: 1px solid var(--baraban-border);
+    background: var(--baraban-surface);
+    color: var(--baraban-text);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 6px;
+}
+
+.baraban-roster-item.is-active {
+    border-color: var(--baraban-brand);
+    box-shadow: 0 0 0 3px rgba(70, 95, 255, 0.16);
+}
+
+.baraban-roster-item.is-editing:not(.is-active) {
+    border-color: rgba(70, 95, 255, 0.5);
+}
+
+.baraban-roster-item__select {
+    width: 100%;
+    padding: 6px 8px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+}
+
+.baraban-roster-item strong,
+.baraban-roster-item span {
+    display: block;
+}
+
+.baraban-roster-item span {
+    margin-top: 6px;
+    font-size: 0.9rem;
+    color: var(--baraban-text-soft);
+}
+
+.baraban-roster-item__delete {
+    color: var(--baraban-danger);
+}
+
+.baraban-roster-item__edit {
+    color: var(--baraban-brand);
+}
+
+.baraban-roster-item__titlerow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.baraban-roster-item .baraban-roster-item__badge {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 0;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(70, 95, 255, 0.12);
+    color: var(--baraban-brand);
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+/* The roster action moved into the header card, so this row now carries only
+   the tablist and stays centred under the logo. */
+.baraban-tabbar {
+    justify-self: center;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px;
+    max-width: 100%;
+    border-radius: 18px;
+    border: 1px solid var(--baraban-glass-border);
+    background: var(--baraban-glass);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+
+/* Top-level tabs: Baraban (wheel) / Guruhlar (groups), centred under the logo
+   as a segmented control. */
+.baraban-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 0;
+    width: max-content;
+    max-width: 100%;
+    border-radius: 12px;
+    border: 0;
+    background: transparent;
+}
+
+.baraban-tab {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: 10px;
+    border: 0;
+    background: transparent;
+    color: var(--baraban-text-soft);
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease;
+}
+
+.baraban-tab:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.baraban-tab svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.baraban-tab:hover {
+    color: var(--baraban-text);
+}
+
+.baraban-tab.is-active {
+    background: var(--baraban-surface);
+    color: var(--baraban-brand);
+    box-shadow: var(--baraban-shadow-soft);
+}
+
+@media (max-width: 540px) {
+    .baraban-tabbar {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .baraban-tabs {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .baraban-tab {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .baraban-source-switch {
+        width: 100%;
+        justify-content: center;
+        padding-inline-start: 0;
+        border-inline-start: 0;
+        border-top: 1px solid var(--baraban-glass-border);
+        padding-top: 5px;
+    }
+}
+
+.baraban-winner-modal__name {
+    margin-top: 8px;
+    padding: 0;
+    color: var(--baraban-brand);
+    font-size: clamp(1.9rem, 3.2vw, 3.4rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    text-align: center;
+    word-break: break-word;
+}
+
+.baraban-winner-modal__description {
+    margin: 12px 0 0;
+    text-align: center;
+}
+
+.baraban-modal__actions--center {
+    justify-content: center;
+    margin-top: 18px;
+}
+
+/* Three surface levels instead of three sheets of white: a tinted header strip,
+   a sunken body, and the question plate and options riding on top of it. */
+.baraban-question-modal__header {
+    margin-bottom: 0;
+    align-items: center;
+    padding: calc(16px + env(safe-area-inset-top)) clamp(16px, 2.4vw, 28px) 16px;
+    border-bottom: 1px solid var(--baraban-border);
+    background: var(--baraban-surface-soft);
+}
+
+/* `safe` matters: once the question outgrows the viewport the block falls back
+   to top alignment instead of centring its overflow out of reach. */
+.baraban-question-modal__body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: safe center;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: clamp(16px, 2.4vw, 28px);
+    padding-bottom: calc(clamp(16px, 2.4vw, 28px) + env(safe-area-inset-bottom));
+    background: var(--baraban-surface-sunken);
+}
+
+/* Icon + title (+ description) heading, shared by the question and preview
+   modals so both read the same way. */
+.baraban-modal__heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.baraban-modal__heading-icon {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--baraban-brand);
+    background: rgba(70, 95, 255, 0.12);
+}
+
+.baraban-modal__heading-icon svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.9;
+}
+
+.baraban-modal__heading h2 {
+    margin: 0;
+    font-size: clamp(1.15rem, 1.4vw, 1.5rem);
+}
+
+.baraban-modal__heading .baraban-panel__hint {
+    margin-top: 4px;
+}
+
+.baraban-modal__heading-icon--danger {
+    color: var(--baraban-danger);
+    background: var(--baraban-danger-soft);
+}
+
+/* Winner + confirm use the same header row as the question modal. */
+.baraban-modal__dialog--winner .baraban-modal__header,
+.baraban-modal__dialog--confirm .baraban-modal__header {
+    align-items: center;
+    margin-bottom: 16px;
+}
+
+.baraban-modal__dialog--winner .baraban-modal__header {
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--baraban-border);
+}
+
+/* The dialog spans the screen; the result itself stays one centred card so the
+   empty full-screen field reads as deliberate framing, not as missing content. */
+.baraban-winner-card {
+    width: min(100%, 440px);
+    margin: auto;
+    padding: clamp(32px, 4vw, 40px) clamp(24px, 3vw, 36px);
+    border: 1px solid var(--baraban-border);
+    border-radius: 24px;
+    background: var(--baraban-surface);
+    box-shadow: var(--baraban-shadow-modal);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.baraban-winner-card__icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    background: rgba(70, 95, 255, 0.12);
+    color: var(--baraban-brand);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.baraban-winner-card__icon svg {
+    width: 26px;
+    height: 26px;
+}
+
+.baraban-winner-card__label {
+    margin: 16px 0 0;
+    font-size: 0.86rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--baraban-text-soft);
+}
+
+.baraban-winner-card .baraban-modal__actions {
+    width: 100%;
+    margin-top: 26px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+}
+
+.baraban-question-modal__header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+/* The student line is the modal title: no kicker, no repeated "Savol" heading. */
+.baraban-question-modal__student {
+    margin: 0;
+    font-size: clamp(1.15rem, 1.4vw, 1.5rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--baraban-text);
+    min-width: 0;
+    word-break: break-word;
+}
+
+.baraban-question-modal__progress {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--baraban-border);
+    background: rgba(241, 247, 255, 0.96);
+    white-space: nowrap;
+    font-weight: 700;
+    color: var(--baraban-text-soft);
+}
+
+.baraban-question-modal__progress svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.9;
+}
+
+.baraban-question-modal__progress strong {
+    font-size: 1.05rem;
+    color: var(--baraban-text);
+}
+
+html.dark .baraban-question-modal__progress {
+    background: rgba(17, 28, 49, 0.9);
+}
+
+.baraban-question-card {
+    min-height: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+}
+
+.baraban-question-number {
+    margin: 0 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--baraban-text-soft);
+}
+
+.baraban-question-number[hidden] {
+    display: none;
+}
+
+.baraban-question-number svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+
+.baraban-question-number.is-effect {
+    align-self: flex-start;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(70, 95, 255, 0.12);
+    color: var(--baraban-brand);
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.baraban-question-prompt {
+    border: 1px solid var(--baraban-border);
+    border-inline-start: 4px solid var(--baraban-brand);
+    border-radius: var(--baraban-radius);
+    background: var(--baraban-surface-strong);
+    padding: clamp(18px, 2.6vw, 30px);
+    font-size: clamp(1.6rem, 2.6vw, 3rem);
+    line-height: 1.16;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    overflow-wrap: anywhere;
+}
+
+.baraban-question-image {
+    margin-top: 24px;
+    width: 100%;
+    max-height: 340px;
+    object-fit: contain;
+    border-radius: 24px;
+    border: 1px solid var(--baraban-border);
+    background: var(--baraban-surface-strong);
+    padding: 18px;
+}
+
+.baraban-question-image[hidden] {
+    display: none !important;
+}
+
+.baraban-question-options {
+    margin-top: 26px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: stretch;
+    grid-auto-rows: 1fr;
+}
+
+.baraban-option {
+    width: 100%;
+    height: 100%;
+    min-height: 92px;
+    padding: 16px 18px;
+    border-radius: 18px;
+    border: 1px solid var(--baraban-border);
+    background: var(--baraban-surface-strong);
+    box-shadow: var(--baraban-shadow-soft);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-align: left;
+    color: var(--baraban-text);
+    transition:
+        transform 0.18s ease,
+        box-shadow 0.18s ease,
+        border-color 0.18s ease,
+        background-color 0.18s ease,
+        opacity 0.18s ease;
+}
+
+.baraban-option:has(.baraban-option__image) {
+    align-items: flex-start;
+}
+
+.baraban-option__body {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 10px;
+    align-content: start;
+}
+
+.baraban-option__image {
+    width: 100%;
+    max-height: 136px;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+    border-radius: 16px;
+    border: 1px solid var(--baraban-border);
+    background: var(--baraban-surface-strong);
+    padding: 10px;
+}
+
+.baraban-option--full {
+    grid-column: 1 / -1;
+}
+
+.baraban-option:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: var(--baraban-shadow-soft);
+}
+
+.baraban-option.is-selected {
+    border-color: rgba(70, 95, 255, 0.72);
+    background: rgba(70, 95, 255, 0.12);
+    box-shadow: 0 0 0 4px rgba(70, 95, 255, 0.12), var(--baraban-shadow-soft);
+}
+
+.baraban-option:disabled {
+    cursor: default;
+}
+
+/* Trailing verdict mark, so a resolved option carries its state in shape as well
+   as colour. */
+.baraban-option__mark {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    align-self: center;
+    margin-inline-start: auto;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.baraban-option__mark svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.baraban-option__key {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #ffffff;
+    background: var(--baraban-brand);
+}
+
+.baraban-option__text {
+    font-size: 1.04rem;
+    line-height: 1.42;
+    overflow-wrap: anywhere;
+}
+
+.baraban-question-answer-panel {
+    margin-top: 26px;
+    display: grid;
+    gap: 12px;
+}
+
+.baraban-question-answer-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+}
+
+.baraban-question-answer-input {
+    min-height: 56px;
+    width: 100%;
+    padding: 0 18px;
+    border-radius: 18px;
+    border: 1px solid var(--baraban-border);
+    background: var(--baraban-surface-strong);
+    color: var(--baraban-text);
+    font: inherit;
+    outline: none;
+}
+
+.baraban-question-answer-form .baraban-btn {
+    min-height: 56px;
+}
+
+.baraban-question-answer-input:focus {
+    border-color: rgba(70, 95, 255, 0.4);
+    box-shadow: 0 0 0 4px rgba(70, 95, 255, 0.12);
+}
+
+
+.baraban-option.is-correct {
+    background: var(--baraban-success);
+    border-color: var(--baraban-success);
+    color: #fff;
+}
+
+.baraban-option.is-wrong {
+    background: var(--baraban-danger);
+    border-color: var(--baraban-danger);
+    color: #fff;
+}
+
+.baraban-option.is-muted {
+    opacity: 0.72;
+}
+
+.baraban-option.is-revealed-correct {
+    border-color: var(--baraban-success);
+    background: var(--baraban-success);
+    color: #fff;
+}
+
+html.dark .baraban-option.is-revealed-correct {
+    background: var(--baraban-success);
+    color: #fff;
+}
+
+.baraban-option.is-correct .baraban-option__key,
+.baraban-option.is-wrong .baraban-option__key {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+}
+
+.baraban-option.is-revealed-correct .baraban-option__key {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+}
+
+.baraban-option.shake {
+    animation: barabanShake 0.35s;
+}
+
+.baraban-question-feedback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 64px;
+    max-width: min(100%, 760px);
+    padding: 16px 24px;
+    border-radius: 20px;
+    border: 1px solid transparent;
+    font-weight: 800;
+    font-size: 1.24rem;
+    line-height: 1.35;
+    background: var(--baraban-surface-soft);
+    animation: barabanFeedbackIn 0.24s ease;
+}
+
+.baraban-question-feedback[hidden] {
+    display: none;
+}
+
+.baraban-question-feedback__icon {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    border-radius: 999px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+.baraban-question-feedback__icon svg {
+    width: 20px;
+    height: 20px;
+}
+
+.baraban-question-footer {
+    margin-top: clamp(14px, 2vw, 22px);
+    padding-top: 0;
+    border-top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Verdict and next action are one block: same width, same column, so the pair
+   reads as a single result rather than two stray controls. */
+.baraban-question-result {
+    min-width: min(300px, 100%);
+    display: inline-flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+}
+
+.baraban-question-result:empty {
+    display: none;
+}
+
+html.dark .baraban-question-footer {
+    border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.baraban-question-footer .baraban-btn {
+    margin-inline-start: 0;
+}
+
+.baraban-question-feedback.is-correct {
+    color: var(--baraban-success);
+    border-color: rgba(22, 163, 74, 0.2);
+    background: var(--baraban-success-soft);
+}
+
+.baraban-question-feedback.is-correct .baraban-question-feedback__icon--correct {
+    display: inline-flex;
+    background: var(--baraban-success);
+    color: #fff;
+}
+
+.baraban-question-feedback.is-wrong {
+    color: var(--baraban-danger);
+    border-color: rgba(239, 68, 68, 0.2);
+    background: var(--baraban-danger-soft);
+}
+
+.baraban-question-feedback.is-wrong .baraban-question-feedback__icon--wrong {
+    display: inline-flex;
+    background: var(--baraban-danger);
+    color: #fff;
+}
+
+.baraban-question-checking {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    display: grid;
+    place-items: center;
+    border-radius: var(--baraban-radius);
+    background: rgba(248, 250, 252, 0.72);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+}
+
+html.dark .baraban-question-checking {
+    background: rgba(11, 20, 36, 0.76);
+}
+
+.baraban-question-checking[hidden] {
+    display: none;
+}
+
+.baraban-question-checking__card {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 58px;
+    padding: 14px 20px;
+    border-radius: 18px;
+    border: 1px solid var(--baraban-border);
+    background: var(--baraban-surface-strong);
+    color: var(--baraban-text);
+    font-weight: 800;
+    box-shadow: var(--baraban-shadow-modal);
+}
+
+.baraban-question-checking__spinner {
+    width: 22px;
+    height: 22px;
+    flex: none;
+    border-radius: 999px;
+    border: 3px solid rgba(70, 95, 255, 0.2);
+    border-top-color: var(--baraban-brand);
+    animation: barabanSpin 0.72s linear infinite;
+}
+
+.baraban-btn.is-loading {
+    cursor: progress;
+}
+
+.view-controls {
+    --gvc-z: 70;
+    --gvc-offset-bottom: calc(var(--gvc-consent-clearance) + max(12px, env(safe-area-inset-bottom)));
+    --gvc-size: 44px;
+    --gvc-size-sm: 44px;
+    /* The picker sits in the settings panel, which wraps onto its own row below
+       640px, so the sheet has to clear two control rows rather than one. */
+    --game-bg-sheet-offset: calc(var(--gvc-offset-bottom) + (var(--gvc-size) * 2) + var(--gvc-gap) + 8px);
+}
+
+/* Dialogs render inside .baraban-app, whose own stacking context caps their
+   z-index below this fixed cluster, so a higher --gvc-z cannot be covered. The
+   cluster is already inert while a dialog is open, so it is hidden outright. */
+body.baraban-modal-open .view-controls {
+    display: none;
+}
+
+.lang-menu .lang-btn.is-active {
+    border-color: rgba(70, 95, 255, 0.3);
+    background: rgba(70, 95, 255, 0.12);
+    color: var(--baraban-brand);
+}
+
+.baraban-source-switch {
+    display: inline-flex;
+    align-self: center;
+    gap: 4px;
+    padding: 0;
+    padding-inline-start: 8px;
+    margin-bottom: 0;
+    border: 0;
+    border-inline-start: 1px solid var(--baraban-glass-border);
+    border-radius: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+.baraban-source-switch[hidden] {
+    display: none;
+}
+
+.baraban-source-option {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--baraban-text-soft);
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+        background-color 0.18s ease,
+        color 0.18s ease,
+        opacity 0.18s ease;
+}
+
+.baraban-source-option svg {
+    width: 17px;
+    height: 17px;
+    flex: none;
+}
+
+.baraban-source-option.is-active {
+    background: var(--baraban-surface);
+    color: var(--baraban-brand);
+    box-shadow: var(--baraban-shadow-soft);
+}
+
+.baraban-source-option:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.baraban-source-option:focus-visible {
+    outline: 2px solid var(--baraban-brand);
+    outline-offset: 2px;
+}
+
+.baraban-toast-stack {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    display: grid;
+    gap: 10px;
+    z-index: 130;
+}
+
+.baraban-toast {
+    min-width: 260px;
+    max-width: 360px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    border: 1px solid var(--baraban-border);
+    background: var(--baraban-surface-strong);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+}
+
+.baraban-toast--danger {
+    border-color: rgba(239, 68, 68, 0.24);
+}
+
+.baraban-toast--success {
+    border-color: rgba(22, 163, 74, 0.24);
+}
+
+.is-hidden {
+    display: none !important;
+}
+
+@keyframes barabanModalIn {
+    from {
+        opacity: 0;
+        transform: translateY(16px) scale(0.985);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes barabanShake {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+
+    25% {
+        transform: translateX(-4px);
+    }
+
+    75% {
+        transform: translateX(4px);
+    }
+}
+
+@keyframes barabanFeedbackIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes barabanSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 1180px) {
+    .baraban-modal__grid {
+        grid-template-columns: 1fr;
+    }
+
+    .baraban-sidebar {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* The board is a fixed design canvas that the fit routine scales, so these
+   breakpoints only pick the canvas proportions -- never the on-screen size. */
+@media (max-width: 1100px) {
+    .baraban-board {
+        --baraban-board-width: 900px;
+        --baraban-board-height: 614px;
+        --baraban-wheel-basis: 520px;
+    }
+}
+
+@media (max-width: 860px) {
+    .baraban-board {
+        --baraban-board-width: 680px;
+        --baraban-board-height: 558px;
+        --baraban-wheel-basis: 460px;
+    }
+}
+
+/* Portrait phones: a narrow canvas keeps type readable instead of downscaling a
+   desktop-width board into a phone viewport. */
+@media (max-width: 620px) {
+    .baraban-board {
+        --baraban-board-width: 420px;
+        --baraban-board-height: 506px;
+        --baraban-wheel-basis: 360px;
+    }
+}
+
+@media (max-width: 420px) {
+    .baraban-board {
+        --baraban-board-width: 360px;
+        --baraban-board-height: 470px;
+        --baraban-wheel-basis: 320px;
+    }
+}
+
+/* Short/landscape viewports: a shallower canvas so the fit does not have to
+   shrink the wheel to reach the available height. */
+@media (max-height: 700px) {
+    .baraban-board {
+        --baraban-board-height: 510px;
+        --baraban-wheel-cap: 400px;
+    }
+}
+
+/* Square (4:3/5:4) and portrait screens. The default canvas is ultra-wide
+   (1040×720) and the fit routine caps at scale 1, so these viewports centre it
+   with dead vertical bands while the wheel stays small. Because the stage is
+   scaled from `top center` inside a centred shell, a fixed canvas taller than
+   the available height would clip the logo; so the height tracks the viewport
+   via dvh (always <= available height -> scale stays 1, no clip) and the wheel
+   grows with it via a dvh cap while staying inside the canvas width. Gated on
+   min-width/min-height so phones and short screens keep their own canvases. */
+@media (min-width: 621px) and (max-aspect-ratio: 7/5) and (min-height: 720px) {
+    .baraban-board {
+        --baraban-board-width: clamp(680px, 94vw, 940px);
+        --baraban-board-height: calc(100dvh - var(--gvc-reserve) - 40px - var(--game-play-topbar-block));
+        --baraban-wheel-basis: 700px;
+        --baraban-wheel-cap: calc(100dvh - var(--gvc-reserve) - 196px - var(--game-play-topbar-block));
+    }
+}
+
+@media (max-width: 920px) {
+    .baraban-modal {
+        padding: 12px;
+    }
+
+    .baraban-modal__dialog {
+        padding: 20px;
+    }
+
+    .baraban-modal__grid {
+        margin-top: 14px;
+    }
+
+    .baraban-modal__dialog--wide {
+        grid-template-rows: auto auto;
+        overflow-y: auto;
+    }
+
+    .baraban-roster-library__list,
+    .baraban-roster-form {
+        max-height: none;
+        overflow: visible;
+    }
+}
+
+@media (max-width: 720px) {
+    .baraban-group-toolbar {
+        grid-template-columns: 1fr;
+    }
+
+    .baraban-modal__actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .baraban-group-toolbar .baraban-btn,
+    .baraban-group-toolbar .baraban-select-field,
+    .baraban-modal__actions .baraban-btn {
+        width: 100%;
+    }
+
+    .baraban-question-options {
+        grid-template-columns: 1fr;
+    }
+
+    .baraban-question-footer {
+        align-items: stretch;
+    }
+
+    .baraban-question-footer .baraban-btn,
+    .baraban-question-feedback {
+        width: 100%;
+    }
+
+    .baraban-question-feedback {
+        font-size: 1.05rem;
+    }
+
+    .baraban-groups-grid {
+        grid-auto-flow: row;
+        grid-template-columns: 1fr;
+        overflow: visible;
+    }
+}
+
+/* Phone roster modal: the desktop paddings, 220px textarea and big empty state
+   made it a full-height sheet. Everything tightens to a compact card. */
+@media (max-width: 600px) {
+    .baraban-modal__dialog--wide {
+        padding: 14px;
+        border-radius: var(--baraban-radius);
+    }
+
+    .baraban-modal__dialog--wide .baraban-modal__header h2 {
+        margin: 0;
+        font-size: 1.05rem;
+    }
+
+    .baraban-modal__dialog--wide .baraban-modal__heading-icon {
+        width: 30px;
+        height: 30px;
+    }
+
+    .baraban-modal__grid {
+        margin-top: 12px;
+        gap: 12px;
+    }
+
+    .baraban-roster-library,
+    .baraban-roster-form {
+        padding: 12px;
+    }
+
+    .baraban-roster-form {
+        gap: 10px;
+    }
+
+    .baraban-modal__subhead h3 {
+        font-size: 0.95rem;
+    }
+
+    .baraban-roster-library__list {
+        margin-top: 10px;
+    }
+
+    /* The empty-state box grew to fill a desktop column; on a phone it only needs
+       to state the hint. */
+    .baraban-roster-library__list .baraban-groups-grid.is-empty {
+        min-height: 0;
+        padding: 12px;
+        font-size: 0.85rem;
+    }
+
+    .baraban-field {
+        gap: 5px;
+    }
+
+    .baraban-field span {
+        font-size: 0.85rem;
+    }
+
+    .baraban-select-field select,
+    .baraban-field input,
+    .baraban-field textarea {
+        padding: 9px 12px;
+        border-radius: var(--baraban-radius-md);
+        font-size: 0.92rem;
+    }
+
+    /* rows="12" gives the textarea a ~260px intrinsic height; an explicit height
+       overrides it so the phone card stays compact. */
+    .baraban-modal__dialog--wide .baraban-field textarea {
+        min-height: 0;
+        height: 104px;
+    }
+
+    .baraban-field__hint {
+        font-size: 0.8rem;
+        line-height: 1.4;
+    }
+
+    .baraban-modal__dialog--wide .baraban-btn--sm {
+        min-height: 34px;
+        padding: 7px 12px;
+        font-size: 0.86rem;
+    }
+
+    .baraban-modal__dialog--wide .baraban-modal__actions .baraban-btn {
+        min-height: 42px;
+    }
+}
+
+@media (max-width: 540px) {
+    .baraban-panel {
+        border-radius: 24px;
+        padding: 16px;
+    }
+
+    .baraban-field textarea {
+        min-height: 180px;
+    }
+
+    .baraban-wheel-empty {
+        padding-top: 16%;
+    }
+
+    .baraban-wheel-empty strong {
+        font-size: 1.48rem;
+    }
+
+    .baraban-wheel-empty p {
+        margin-top: 14px;
+        font-size: 0.92rem;
+        transform: translateY(-14px);
+    }
+
+    .baraban-wheel-reshuffle {
+        transform: translateY(-14px);
+    }
+
+    .baraban-question-prompt {
+        font-size: clamp(1.48rem, 6vw, 2.1rem);
+    }
+
+    .baraban-question-answer-form {
+        grid-template-columns: 1fr;
+    }
+
+    /* Lift toasts above the fixed bottom view-controls (home/settings/zoom/lang)
+       so they never cover the control buttons on small screens. */
+    .baraban-toast-stack {
+        right: 12px;
+        bottom: calc(var(--gvc-reserve) + 16px);
+        left: 12px;
+    }
+
+    .baraban-toast {
+        min-width: 0;
+        max-width: none;
+    }
+}
+
+/* ── Phone flow mode ──────────────────────────────────────────────────────────
+   Above this width the board is a fixed design canvas that fitBoardToViewport()
+   scales into the shell. On phones that model fails in both directions: a canvas
+   shorter than its content clips the groups and roster panels with no way to
+   scroll, and a canvas shorter than the viewport strands dead bands above and
+   below the wheel. Below 620px the board becomes an ordinary fluid block inside
+   a scrollable shell, and the fit routine pins the scale at 1 -- it reads
+   --baraban-flow to detect this mode, so the two must stay in sync.
+   Placed last so it wins over the canvas breakpoints above (incl. max-height). */
+@media (max-width: 620px) {
+    .baraban-shell {
+        align-items: flex-start;
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior-y: contain;
+        -webkit-overflow-scrolling: touch;
+        padding-top: 10px;
+    }
+
+    /* Always top-aligned: centring a short panel (groups before a division) pushed
+       it into the lower half and recreated the empty band this mode removes. */
+    .baraban-stage {
+        width: 100%;
+        min-width: 0;
+        transform: none;
+    }
+
+    .baraban-board {
+        --baraban-flow: 1;
+        --baraban-board-width: 100%;
+        --baraban-board-height: auto;
+        --baraban-wheel-basis: min(88vw, 380px);
+        width: 100%;
+        height: auto;
+        grid-template-rows: auto auto;
+        gap: 10px;
+    }
+
+    /* Both were 1fr rows sized by the fixed canvas; in flow mode they take the
+       height their content actually needs. */
+    .baraban-board__body,
+    .baraban-wheel-panel {
+        grid-template-rows: auto;
+    }
+
+    .baraban-tabbar {
+        width: 100%;
+        justify-content: center;
+    }
+
+    /* The grid scrolled inside the canvas; now the shell scrolls instead. */
+    .baraban-groups-grid {
+        overflow: visible;
+        max-height: none;
+    }
+
+    /* Zoom scales the stage, which flow mode deliberately does not transform, so
+       the control would be inert here. Fullscreen stays. */
+    #zoomOutBtn,
+    #zoomInBtn,
+    .view-label {
+        display: none;
+    }
+
+    .baraban-modal {
+        padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+    }
+
+    .baraban-modal__dialog {
+        max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        padding: 16px;
+    }
+
+    /* The roster form is the only long one; a 180px textarea pushed the save
+       button off-screen for a field that usually holds a handful of names. */
+    .baraban-field textarea {
+        min-height: 128px;
+    }
+
+    /* The ≤720px rule sets grid-template-columns on what is a flex container, so
+       it never stacked. Give the toolbar its own full-width row instead. */
+    .baraban-panel--groups .baraban-panel__head {
+        flex-wrap: wrap;
+    }
+
+    .baraban-group-toolbar {
+        margin-left: 0;
+        width: 100%;
+        justify-content: stretch;
+    }
+
+    .baraban-group-toolbar .baraban-select-field,
+    .baraban-group-toolbar .baraban-btn {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+
+    .baraban-group-toolbar .baraban-select-field select {
+        width: 100%;
+    }
+}
+
+@media (max-width: 639.98px) {
+    .baraban-modal__backdrop {
+        backdrop-filter: none;
+        background: rgba(15, 23, 42, 0.72);
+    }
+
+    #rosterModal.baraban-modal {
+        padding: 0;
+        align-items: stretch;
+    }
+
+    #rosterModal .baraban-modal__dialog--wide {
+        width: 100%;
+        height: var(--baraban-vvh, 100dvh);
+        max-height: var(--baraban-vvh, 100dvh);
+        margin-top: var(--baraban-vv-top, 0px);
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    #rosterModal .baraban-modal__header {
+        flex: none;
+        align-items: center;
+        padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+        border-bottom: 1px solid var(--baraban-border);
+    }
+
+    #rosterModal .baraban-modal__grid {
+        flex: 1;
+        min-height: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 12px 16px 0;
+        scroll-padding-bottom: 80px;
+    }
+
+    #rosterModal .baraban-roster-library.is-empty {
+        display: none;
+    }
+
+    #rosterModal .baraban-roster-form {
+        display: contents;
+    }
+
+    #rosterModal .baraban-modal__actions {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+        margin: auto -16px 0;
+        padding: 10px 16px calc(8px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--baraban-border);
+        background: var(--baraban-surface-strong);
+    }
+
+    #rosterModal .baraban-field input,
+    #rosterModal .baraban-field textarea {
+        font-size: 1rem;
+    }
+
+    #rosterModal .baraban-field input {
+        min-height: 44px;
+    }
+
+    #rosterModal .baraban-field textarea {
+        height: auto;
+        min-height: 8.5rem;
+        max-height: 40dvh;
+        field-sizing: content;
+    }
+
+    #rosterModal .baraban-btn--sm {
+        min-height: 40px;
+    }
+
+    .baraban-question-modal__header {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+    }
+
+    #questionModal .baraban-modal__heading {
+        flex: 1;
+        min-width: 0;
+        gap: 8px;
+        justify-content: flex-start;
+    }
+
+    #questionModal .baraban-modal__heading-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+    }
+
+    #questionModal .baraban-modal__heading-icon svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    .baraban-question-modal__student {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        font-size: 1.05rem;
+        line-height: 1.15;
+        word-break: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .baraban-question-modal__header-actions {
+        flex: none;
+        width: auto;
+        flex-wrap: nowrap;
+        gap: 8px;
+    }
+
+    .baraban-question-modal__progress {
+        min-height: 40px;
+        padding: 0 10px;
+        gap: 6px;
+    }
+
+    .baraban-question-modal__progress strong {
+        font-size: 0.875rem;
+    }
+
+    #closeQuestionModalBtn {
+        width: 40px;
+        height: 40px;
+    }
+
+    .baraban-question-modal__body {
+        justify-content: flex-start;
+    }
+
+    .baraban-question-options {
+        grid-auto-rows: auto;
+        gap: 10px;
+    }
+
+    .baraban-option {
+        min-height: 56px;
+        padding: 8px 12px;
+        gap: 12px;
+    }
+
+    .baraban-option__key {
+        width: 36px;
+        height: 36px;
+        border-radius: 12px;
+    }
+
+    .baraban-option__text {
+        font-size: 1.125rem;
+        line-height: 1.35;
+    }
+}
+
+@media (max-width: 374.98px) {
+    .baraban-question-modal__progress svg {
+        display: none;
+    }
+}
+
+@media (max-width: 359.98px) {
+    #questionModal .baraban-modal__heading-icon {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .baraban-btn,
+    .baraban-icon-btn,
+    .baraban-status-icon-btn,
+    .baraban-wheel-canvas,
+    .baraban-option,
+    .baraban-modal__dialog,
+    .baraban-question-feedback,
+    .baraban-question-checking__spinner {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+@media print {
+    .baraban-modal {
+        display: none !important;
+    }
+}
+
+.baraban-question-image-unavailable {
+    font-size: 0.9375rem;
+    font-style: italic;
+    margin: 0;
+    overflow-wrap: anywhere;
+    text-align: center;
+}

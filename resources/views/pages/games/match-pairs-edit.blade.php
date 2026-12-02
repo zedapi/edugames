@@ -1,0 +1,145 @@
+@extends('layouts.app')
+
+@push('head')
+    @include('partials.mathjax-head')
+    @include('partials.formula-editor-boot')
+    @vite('resources/js/match-pairs-builder.js')
+    @vite('resources/js/games-formula.js')
+@endpush
+
+@section('content')
+    @php
+        use App\Support\Localization;
+
+        // Cover media is a uuid string; the legacy int key is only a deprecated replay fallback.
+        $oldCoverMediaId = trim((string) old('cover_media_uuid', old('cover_media_id', '')));
+        $existingCoverMediaId = (string) ($set->coverMedia?->uuid ?? '');
+        $selectedGradeIds = collect(old('grade_ids', data_get($set->config, 'grade_ids', $set->grade_id ? [$set->grade_id] : [])))
+            ->map(fn ($value): string => trim((string) $value))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    @endphp
+
+    @include('partials.form-feedback', ['builderErrorSummary' => true])
+
+    <div
+        data-match-pairs-builder-root
+        x-data="matchPairsBuilder({
+            min: @js($limits['min']),
+            max: @js($limits['max']),
+            draftKey: @js($draftKey),
+            imageUploadUrl: @js($imageUploadUrl),
+            coverUploadUrl: @js($coverUploadUrl),
+            tempMediaDeleteUrlTemplate: @js(route('games.temp-media.destroy', ['locale' => app()->getLocale(), 'mediaAsset' => '__MEDIA__'], false)),
+            mediaStateUrlTemplate: @js(route('games.temp-media.state', ['locale' => app()->getLocale(), 'mediaAsset' => '__MEDIA__'], false)),
+            draftSyncUrl: @js(app(\App\Services\Games\GameBuilderDraftService::class)->syncUrl(app()->getLocale())),
+            draftLoadUrl: @js(route('games.drafts.show', ['locale' => app()->getLocale()])),
+            draftClearUrl: @js(route('games.drafts.destroy', ['locale' => app()->getLocale()])),
+            draftServerDebounceMs: @js((int) config('games.drafts.server_debounce_ms', 7000)),
+            contentSetUuid: @js($set->uuid),
+            subjects: @js($subjectOptions),
+            imageMaxKb: @js((int) config('games.questions.image_max_kb', \App\Support\UploadPolicy::DEFAULT_IMAGE_MAX_KB)),
+            coverMaxKb: @js((int) config('games.cover.max_kb', \App\Support\UploadPolicy::DEFAULT_IMAGE_MAX_KB)),
+            restoreDraft: @js(!session()->hasOldInput()),
+            allowDraftRestoreOnSeed: true,
+            initial: {
+                game_key: @js(old('game_key', $gameKey)),
+                title: @js(old('title', $set->title)),
+                description: @js(old('description', $set->description ?? '')),
+                coverPreviewUrl: @js($oldCoverMediaId !== '' ? route('games.cover-temp-image', ['locale' => app()->getLocale(), 'mediaAsset' => $oldCoverMediaId], false) : old('cover_preview_url', $set->cover_url ?? '')),
+                coverMediaId: @js($oldCoverMediaId !== '' ? $oldCoverMediaId : $existingCoverMediaId),
+                existingCoverMediaId: @js($existingCoverMediaId),
+                existingCoverPreviewUrl: @js($set->cover_url ?? ''),
+                coverIsTemporary: @js($oldCoverMediaId !== ''),
+                hasExistingCover: @js((bool) $set->cover_media_id),
+                removeCover: @js((bool) old('remove_cover_image')),
+                language: @js(old('language', $set->language)),
+                grade_id: @js(old('grade_id', $set->grade_id ? (string) $set->grade_id : '')),
+                grade_ids: @js($selectedGradeIds),
+                subject_id: @js(old('subject_id', $set->subject_id ? (string) $set->subject_id : (data_get($set->config, 'subject_fallback') === 'other' ? 'other' : ''))),
+                visibility: @js(old('visibility', $set->visibility)),
+                pairs: @js($initialPairs ?: $existingPairs),
+            },
+            serverErrors: @js($errors->getMessages()),
+            labels: {
+                draftSaved: @js(__('games.draft_saved')),
+                draftSuperseded: @js(__('games.draft_superseded')),
+                coverSelected: @js(__('games.cover_selected')),
+                coverNone: @js(__('games.cover_none')),
+                count: @js(__('games.match_pairs.builder.count')),
+                countPlural: @js(__('games.match_pairs.builder.count_plural')),
+                imageSelected: @js(__('games.builder.image_selected')),
+                imageUploading: @js(__('games.builder.image_uploading')),
+                imageUploadFailed: @js(__('uploads.image_upload_failed')),
+                imageProcessing: @js(__('uploads.image_processing')),
+                imageTooLarge: @js(__('uploads.image_too_large', ['max' => ':max'])),
+                imageInvalidType: @js(__('uploads.image_invalid_type')),
+                titleRequired: @js(__('games.validation.title_required')),
+                titleMin: @js(__('games.validation.title_min')),
+                languageRequired: @js(__('games.validation.language_required')),
+                gradeRequired: @js(__('games.validation.grade_required')),
+                subjectRequired: @js(__('games.validation.subject_required')),
+                subjectGrade: @js(__('games.validation.subject_grade')),
+                titleMax: @js(__('games.validation.title_max', ['max' => 150])),
+                descriptionMax: @js(__('games.validation.description_max', ['max' => 300])),
+                pairTextMax: @js(__('games.validation.pair_text_max', ['max' => 1000])),
+                limitReached: @js(__('games.errors.question_limit_reached', ['max' => $limits['max']])),
+                leftTextRequired: @js(__('games.match_pairs.validation.left_text_required')),
+                rightTextRequired: @js(__('games.match_pairs.validation.right_text_required')),
+                leftImageRequired: @js(__('games.match_pairs.validation.left_image_required')),
+                rightImageRequired: @js(__('games.match_pairs.validation.right_image_required')),
+                pairRequired: @js(__('games.match_pairs.validation.pair_required')),
+            },
+        })"
+        x-on:input.debounce.400ms="persistDraft()"
+        x-on:change.debounce.400ms="persistDraft()"
+        x-on:keydown.escape.window="closePreview()"
+        class="space-y-6"
+    >
+        <x-games.builder-page-header
+            :back-href="Localization::path('/games/'.$set->uuid)"
+            :back-label="__('games.back_to_games')"
+            :title="__('games.edit_title', ['title' => $set->title])"
+            :description="$gameMeta['description']"
+        />
+
+        @include('pages.games.partials.match-pairs-form', [
+            'formAction' => route('games.update', ['locale' => app()->getLocale(), 'contentSet' => $set]),
+            'httpMethod' => 'PUT',
+            'submitLabel' => __('games.update_set'),
+            'secondaryLabel' => __('common.cancel'),
+            'secondaryType' => 'link',
+            'secondaryHref' => Localization::path('/games/'.$set->uuid),
+        ])
+
+        <div
+            x-data="uiModal({ close() { closePreview() } })"
+            x-effect="sync(previewModal.open)"
+            x-show="previewModal.open"
+            x-cloak
+            x-on:keydown.escape.window="requestClose()"
+            x-on:keydown.tab="trapFocus($event)"
+            class="fixed inset-0 z-[100120] flex items-center justify-center bg-gray-950/55 p-4 backdrop-blur-sm print:hidden sm:p-6"
+        >
+            <div
+                x-ref="dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="image-preview-modal-title"
+                tabindex="-1"
+                class="relative w-full max-w-3xl rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xl outline-none dark:border-gray-800 dark:bg-gray-900 sm:p-5">
+                <div class="mb-3 flex items-center justify-between gap-3">
+                    <div id="image-preview-modal-title" class="min-w-0 truncate text-base font-semibold text-gray-800 dark:text-white/90" x-text="previewModal.name || @js(__('games.builder.image_selected'))"></div>
+                    <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 text-gray-500 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5" @click="closePreview()" aria-label="{{ __('navigation.close') }}">
+                        <x-menu.icon name="x" class="h-5 w-5" />
+                    </button>
+                </div>
+                <div class="overflow-hidden rounded-xl bg-gray-100 dark:bg-gray-800">
+                    <img :src="previewModal.url" :alt="previewModal.name" class="max-h-[75vh] w-full object-contain">
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection

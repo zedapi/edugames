@@ -1,0 +1,217 @@
+{
+  "source": "math-en-multiply-divide-medium",
+  "cover": "covers/math-en-multiply-divide-medium.webp",
+  "game_key": "tug_of_war",
+  "title": "Math in English: Multiplication & Division — Medium",
+  "description": "Multiplication and division questions in English for grades 5–7.",
+  "language": "en",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "What is 7 × 8?",
+      "options": [
+        "63",
+        "54",
+        "56",
+        "48"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is 9 × 6?",
+      "options": [
+        "45",
+        "54",
+        "56",
+        "63"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is 12 × 12?",
+      "options": [
+        "124",
+        "132",
+        "156",
+        "144"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is 81 ÷ 9?",
+      "options": [
+        "9",
+        "8",
+        "11",
+        "7"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is 72 ÷ 8?",
+      "options": [
+        "6",
+        "8",
+        "7",
+        "9"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is 25 × 4?",
+      "options": [
+        "90",
+        "125",
+        "100",
+        "75"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is 144 ÷ 12?",
+      "options": [
+        "14",
+        "10",
+        "12",
+        "11"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is 15 × 3?",
+      "options": [
+        "48",
+        "45",
+        "53",
+        "35"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is 100 ÷ 4?",
+      "options": [
+        "24",
+        "40",
+        "20",
+        "25"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is 6 × 7?",
+      "options": [
+        "48",
+        "36",
+        "42",
+        "49"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is 8 × 9?",
+      "options": [
+        "72",
+        "64",
+        "81",
+        "63"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is 56 ÷ 7?",
+      "options": [
+        "9",
+        "6",
+        "7",
+        "8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is 11 × 11?",
+      "options": [
+        "111",
+        "131",
+        "121",
+        "112"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "What is 90 ÷ 6?",
+      "options": [
+        "16",
+        "14",
+        "12",
+        "15"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "What is 125 ÷ 5?",
+      "options": [
+        "15",
+        "25",
+        "30",
+        "20"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is 13 × 4?",
+      "options": [
+        "54",
+        "52",
+        "48",
+        "42"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is 0 × 99?",
+      "options": [
+        "0",
+        "990",
+        "99",
+        "1"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is 48 ÷ 6?",
+      "options": [
+        "8",
+        "7",
+        "9",
+        "6"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "What is 20 × 30?",
+      "options": [
+        "500",
+        "600",
+        "60",
+        "6000"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "What is 63 ÷ 9?",
+      "options": [
+        "7",
+        "6",
+        "9",
+        "8"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

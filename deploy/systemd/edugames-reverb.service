@@ -1,0 +1,30 @@
+# Laravel Reverb for edugames.uz (docs/ai/realtime-production.md).
+#
+#     systemctl enable --now edugames-reverb.service
+#
+# One instance only: REVERB_SCALING_ENABLED stays false and a second copy is
+# outside the supported topology. The bind below is deliberate: nginx proxies
+# the public websocket path to loopback, so --host/--port override
+# REVERB_SERVER_HOST/REVERB_SERVER_PORT here rather than exposing the port on
+# every interface. REVERB_HOST, REVERB_PORT and REVERB_SCHEME in .env describe
+# what the browser connects to, not this bind.
+
+[Unit]
+Description=edugames.uz (production) Reverb websocket server
+After=network-online.target redis-edugames.service
+Wants=network-online.target redis-edugames.service
+
+[Service]
+Type=simple
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/edugames/current
+ExecStart=/www/server/php/83/bin/php -d error_reporting=0 artisan reverb:start --host=127.0.0.1 --port=8080
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=edugames-reverb
+
+[Install]
+WantedBy=multi-user.target
