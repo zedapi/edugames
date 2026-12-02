@@ -915,11 +915,13 @@ it('shows the operator the settlement instruction of the rail that returns the m
         )
         ->assertHasNoActionErrors();
 
-    // The panel notification travels in the session; a Livewire request moves the batch to
-    // the claimed key while dehydrating, so both keys are the pair Filament's own component reads.
-    $notice = collect(session()->pull('filament.claimed_notifications')
-        ?? session()->pull('filament.notifications')
-        ?? [])->firstWhere('title', (string) __('admin.refund_requests.approved_title'));
+    // Since Filament v5.12 the panel notification lives in the mailbox service rather than
+    // under a session key of its own, and the component only pulls it on a document GET.
+    // This is the same flush-then-pull the component performs.
+    $mailbox = app(\Filament\Notifications\NotificationMailbox::class);
+    $mailbox->flush();
+    $notice = collect($mailbox->tryPull() ?? [])
+        ->firstWhere('title', (string) __('admin.refund_requests.approved_title'));
 
     $approved = $request->fresh();
 

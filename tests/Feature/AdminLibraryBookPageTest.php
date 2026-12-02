@@ -266,11 +266,15 @@ it('halts an edit whose cover the CDN refuses, keeping the operator other edits'
     $component->assertHasNoFormErrors();
     $component->assertNoRedirect();
 
-    // Read once: mounting the notifications component drains the session store, so a second
-    // assertion through Filament's own helpers would find nothing left.
-    $store = new \Filament\Notifications\Livewire\Notifications;
-    $store->mount();
-    $titles = $store->notifications->map(fn (\Filament\Notifications\Notification $notification): string => (string) $notification->getTitle())->all();
+    // Read once, straight from the mailbox: since Filament v5.12 the notifications component
+    // only pulls on a document GET that is not a Livewire request, so mounting it here returns
+    // an empty collection. This is the same flush-then-pull the component itself performs, and
+    // it drains the mailbox, so a second read would find nothing left.
+    $mailbox = app(\Filament\Notifications\NotificationMailbox::class);
+    $mailbox->flush();
+    $titles = collect($mailbox->tryPull() ?? [])
+        ->map(fn (array $notification): string => (string) \Filament\Notifications\Notification::fromArray($notification)->getTitle())
+        ->all();
 
     // The refusal is reported, and the save is halted with it, so Filament never reports success
     // beside it and never drops the other fields the operator edited.
