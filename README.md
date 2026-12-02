@@ -4,6 +4,18 @@ Laravel 12 application for educational materials and online games.
 
 Production deployment, worker, scheduler, monitoring, rollback, backup, restore and health-check procedures are operated from a separate private repository and are not part of this one. The host-side artefacts this application ships with live under `deploy/` and `scripts/`.
 
+## Continuous Integration
+
+Four workflows run in GitHub Actions. `CI` is the pull-request gate and runs four jobs in
+parallel: `deploy-artefacts` checks the shell and nginx artefacts under `deploy/` and
+`scripts/`, `checks` runs the static gates and the JavaScript, realtime and Python suites,
+`browser` runs the Playwright specs, and `tests` runs the PHP suite. `Release` builds the
+deployment artifact behind the same gate, `Security audit` re-runs the dependency audits
+weekly, and `Lockfile refresh` completes `package-lock.json` on Linux.
+
+`bash scripts/ci-local.sh` reproduces the gate sequence on a development machine; add
+`--quick` to skip the browser suite, the PHP suite, the build and the dependency audits.
+
 ## Requirements
 
 - PHP `8.3+`
