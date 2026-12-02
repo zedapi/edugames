@@ -4,8 +4,8 @@ use App\Filament\Pages\Auth\AdminRequestPasswordReset;
 use App\Models\User;
 use App\Notifications\Auth\AdminPanelPasswordResetNotification;
 use Database\Seeders\RolesAndPermissionsSeeder;
-use Filament\Notifications\Livewire\Notifications as FilamentNotifications;
 use Filament\Notifications\Notification as FilamentNotification;
+use Filament\Notifications\NotificationMailbox;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -112,14 +112,15 @@ it('answers a panel admin and a non-admin address identically', function (): voi
                 ->fillForm(['email' => $email])
                 ->call('request');
 
-            $bag = new FilamentNotifications;
-            $bag->mount();
+            // Read straight from the mailbox: since Filament v5.12 the notifications
+            // component only pulls on a document GET that is not a Livewire request, so
+            // mounting it here returns nothing. Each pull drains what this request queued,
+            // so the answer to it is the last entry.
+            $mailbox = app(NotificationMailbox::class);
+            $mailbox->flush();
+            $last = collect($mailbox->tryPull() ?? [])->last();
 
-            // The bag accumulates across calls in one test, so the answer to
-            // this request is its last entry.
-            $last = $bag->notifications->last();
-
-            return $last instanceof FilamentNotification ? (string) $last->getTitle() : '';
+            return is_array($last) ? (string) FilamentNotification::fromArray($last)->getTitle() : '';
         });
 
     expect($titles->first())->toBe(__(Password::RESET_LINK_SENT))
