@@ -27,6 +27,16 @@ function fixtureSubtree(string $html, string $selector): string
 
 function normalisedMarkup(string $html): string
 {
+    // Alpine event bindings are dropped before the comparison because `fixtureSubtree()`
+    // round-trips the markup through libxml, and whether an `@`-prefixed attribute survives
+    // that depends on the libxml build: 2.9.13 discards `@hub-set-visibility.window` and
+    // `@keydown.escape.stop` while keeping `:class`, and newer builds on the CI runner keep
+    // all three. Comparing them therefore asserted the libxml version, not the markup —
+    // this fixture was recorded where they were dropped and failed everywhere else. The
+    // fixture exists to pin the layout the browser specs drive, and these attributes carry
+    // behaviour the browser specs assert directly, so nothing is lost by normalising them away.
+    $html = (string) preg_replace('/\s@[\w.\-]+="[^"]*"/', '', $html);
+
     return trim((string) preg_replace('/\s+/', ' ', $html));
 }
 
