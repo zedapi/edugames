@@ -83,6 +83,18 @@ return [
             'title' => 'Häufige Fragen - EduGames.uz',
             'description' => 'Fragen und Antworten zu EduGames.uz: Konto und Passwort, Fragensets, Materialien, Tarife und Bezahlung.',
         ],
+        'about_show' => [
+            'description' => 'EduGames.uz vereint interaktive Spiele, KI-gestützte Unterrichtsmaterialien und Live-Quizze für Lehrkräfte. Worum es bei der Plattform geht.',
+        ],
+        'contact_show' => [
+            'description' => 'Senden Sie dem EduGames.uz-Team eine Frage, einen Vorschlag oder eine Beschwerde: Kontaktformular, E-Mail-Adresse und Wege zum Support.',
+        ],
+        'videos_index' => [
+            'description' => 'EduGames.uz-Videolektionen: kurze, praktische Anleitungen zum Erstellen eines Spielsets, zu KI-Materialien und zum Live-Quiz.',
+        ],
+        'materials_public' => [
+            'description' => 'Ein Katalog von Kreuzworträtseln, Arbeitsblättern und Themenaufgaben, die andere Lehrkräfte öffentlich gemacht haben: öffnen, drucken, im Unterricht nutzen.',
+        ],
         'support_index' => [
             'title' => 'Support - EduGames.uz',
             'description' => 'EduGames.uz Support-Anfragen und Antworten.',

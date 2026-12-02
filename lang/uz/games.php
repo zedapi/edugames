@@ -12,7 +12,6 @@ return [
     'page_subtitle' => "Bitta savol to'plamini yarating va uni mavjud o'yinlarda ishlating.",
     'games_hub_subtitle' => "Darsda va uyda o'ynaladigan bepul ta'limiy o'yinlar: ko'pchiligi uchun ro'yxatdan o'tish shart emas.",
     'hub_badges' => [
-        'no_registration' => "Ro'yxatdan o'tmasdan",
         'sign_in_to_host' => "O'tkazish uchun kirish",
     ],
     'hub_intro' => [

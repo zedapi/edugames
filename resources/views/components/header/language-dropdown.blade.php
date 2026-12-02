@@ -1,4 +1,4 @@
-@props(['align' => 'responsive'])
+@props(['align' => 'responsive', 'interfaceOnly' => false])
 
 @php
     use App\Support\Localization;
@@ -6,6 +6,9 @@
     $locales = config('localization.enabled');
     $currentLocale = app()->getLocale();
     $currentMeta = $locales[$currentLocale] ?? null;
+    $persistUrl = auth()->check()
+        ? route('api.me.locale.update', [], false)
+        : ($interfaceOnly ? route('api.locale.update', [], false) : null);
 @endphp
 
 <div
@@ -13,7 +16,7 @@
     x-data="languageDropdown({
         align: @js($align),
         currentLocale: @js($currentLocale),
-        persistUrl: @js(auth()->check() ? route('api.me.locale.update', [], false) : null),
+        persistUrl: @js($persistUrl),
     })"
     @click.away="closeDropdown()"
     @resize.window="repositionIfOpen()"

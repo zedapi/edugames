@@ -330,6 +330,13 @@ class AppServiceProvider extends ServiceProvider
             return $this->apiLimit('profile.avatar.resolve|'.$ip.'|'.$userKey, 10, 60);
         });
 
+        RateLimiter::for('locale.update', function (Request $request) {
+            $ip = $request->ip() ?: 'unknown';
+            $userKey = (string) optional($request->user())->getAuthIdentifier() ?: 'guest';
+
+            return $this->apiLimit('locale.update|'.$ip.'|'.$userKey, 1, 20);
+        });
+
         RateLimiter::for('profile.update', function (Request $request) {
             $ip = $request->ip() ?: 'unknown';
             $userKey = (string) optional($request->user())->getAuthIdentifier() ?: 'guest';

@@ -12,7 +12,6 @@ return [
     'page_subtitle' => 'Create one question set and play it across available game modes.',
     'games_hub_subtitle' => 'Free educational games for lessons and home: most of them need no account.',
     'hub_badges' => [
-        'no_registration' => 'No registration needed',
         'sign_in_to_host' => 'Sign in to host',
     ],
     'hub_intro' => [

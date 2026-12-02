@@ -8,6 +8,7 @@ use App\Models\BlogPostView;
 use App\Models\MediaAsset;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -379,6 +380,72 @@ it('renders compact blog index and related article cards', function () {
         ->assertSee('blog-related-list', false)
         ->assertSee('blog-related-item', false)
         ->assertDontSee('aspect-[16/9]', false);
+});
+
+it('renders a parsable Article JSON-LD block on a blog post', function () {
+    $author = User::factory()->create();
+    $post = createBlogPost($author, [
+        'locale' => 'uz',
+        'title' => 'Structured data post',
+        'slug' => 'structured-data-post',
+        'published_at' => now()->subMinutes(10),
+    ]);
+
+    $content = $this->get('/uz/blog/'.$post->slug)->assertOk()->getContent();
+
+    preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $content, $matches);
+
+    $article = collect($matches[1])
+        ->map(fn (string $block): ?array => json_decode(trim($block), true))
+        ->filter(fn (?array $decoded): bool => ($decoded['@type'] ?? null) === 'Article')
+        ->first();
+
+    expect($article)->not->toBeNull()
+        ->and($article)->toHaveKey('@context')
+        ->and($article['@context'])->toBe('https://schema.org')
+        ->and($article['headline'])->toBe('Structured data post');
+});
+
+it('still renders the Article JSON-LD when the stored title holds an invalid byte', function () {
+    $author = User::factory()->create();
+    $post = createBlogPost($author, [
+        'locale' => 'uz',
+        'title' => 'Buzilgan '."\xB1".' sarlavha',
+        'slug' => 'invalid-byte-post',
+        'published_at' => now()->subMinutes(10),
+    ]);
+
+    $content = $this->get('/uz/blog/'.$post->slug)->assertOk()->getContent();
+
+    preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $content, $matches);
+
+    $article = collect($matches[1])
+        ->map(fn (string $block): ?array => json_decode(trim($block), true))
+        ->filter(fn (?array $decoded): bool => ($decoded['@type'] ?? null) === 'Article')
+        ->first();
+
+    expect($article)->not->toBeNull()
+        ->and($article['@context'])->toBe('https://schema.org');
+});
+
+it('records a blog post view without moving the post timestamp', function () {
+    $author = User::factory()->create();
+    $post = createBlogPost($author, [
+        'locale' => 'uz',
+        'title' => 'Freshness post',
+        'slug' => 'freshness-post',
+        'published_at' => now()->subMinutes(10),
+    ]);
+
+    $before = now()->subDays(5)->startOfSecond();
+    DB::table('blog_posts')->where('id', $post->getKey())->update(['updated_at' => $before]);
+
+    $this->get('/uz/blog/'.$post->slug)->assertOk();
+
+    $updated = $post->fresh();
+
+    expect($updated->views_count)->toBe(1)
+        ->and($updated->updated_at->equalTo($before))->toBeTrue();
 });
 
 function createBlogCategory(User $author, array $overrides = []): BlogCategory

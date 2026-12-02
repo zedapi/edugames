@@ -345,18 +345,21 @@ class ContentSet extends Model
     {
         $own = trim((string) $this->description);
 
-        if ($own !== '') {
-            return Str::limit(self::oneLine($own), self::SEO_SUMMARY_LIMIT);
-        }
+        return Str::limit(
+            $own !== '' ? self::oneLine($own) : $this->composedSummary(),
+            self::SEO_SUMMARY_LIMIT,
+        );
+    }
 
+    /** The same sentence, for a surface that has its own truncation and its own fallback. */
+    public function composedSummary(): string
+    {
         $facts = $this->summaryFacts();
         $replacements = ['title' => (string) $this->title, 'game' => $this->gameLabel()];
 
-        $summary = $facts === []
+        return $facts === []
             ? __('games.set_summary.meta_plain', $replacements)
             : __('games.set_summary.meta', $replacements + ['facts' => implode(', ', $facts)]);
-
-        return Str::limit($summary, self::SEO_SUMMARY_LIMIT);
     }
 
     public function seoTitle(): ?string

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RedirectsPastLastPage;
 use App\Models\SavedItem;
 use App\Services\Materials\CrosswordUsageService;
 use App\Services\Materials\SavedMaterialService;
@@ -14,6 +15,8 @@ use Illuminate\View\View;
 
 class MaterialController extends Controller
 {
+    use RedirectsPastLastPage;
+
     public function __construct(
         private readonly CrosswordUsageService $usage,
         private readonly SavedMaterialService $savedMaterials,
@@ -161,19 +164,28 @@ class MaterialController extends Controller
         return view('pages.materials.saved', $payload);
     }
 
-    public function publicIndex(Request $request): View
+    public function publicIndex(Request $request): RedirectResponse|Response|View
     {
         $type = QueryParam::string($request, 'type');
         $activeType = in_array($type, SavedMaterialService::TYPES, true) ? $type : null;
 
+        $materials = $this->savedMaterials->publicFeedPaginated($activeType);
+
+        if ($redirect = $this->redirectPastLastPage($materials)) {
+            return $redirect;
+        }
+
         $payload = [
             'title' => __('materials.public.title'),
-            'materials' => $this->savedMaterials->publicFeedPaginated($activeType),
+            'materials' => $materials,
             'activeType' => $activeType,
+            'seo' => ['page' => $materials],
         ];
 
         if ($request->boolean('panel')) {
-            return view('pages.materials.partials.public-panel', $payload);
+            return response()
+                ->view('pages.materials.partials.public-panel', $payload)
+                ->header('X-Robots-Tag', 'noindex, nofollow, noarchive');
         }
 
         return view('pages.materials.public', $payload);

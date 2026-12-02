@@ -26,22 +26,37 @@
     $metaTitle = $meta['title'] ?? ($pageSeo['title'] ?? null) ?? $suffixedTitle ?? ($defaultSeo['title'] ?? null) ?? $siteName;
     $description = $meta['description'] ?? ($pageSeo['description'] ?? null) ?? ($defaultSeo['description'] ?? null) ?? __('seo.default_description');
     $keywords = $meta['keywords'] ?? ($pageSeo['keywords'] ?? null);
-    $canonical = \App\Support\Localization::configuredAbsoluteUrl((string) ($meta['canonical'] ?? \App\Support\Localization::contentSetCanonicalUrl() ?? url()->current()));
-    $page = request()->integer('page');
-    if ($page > 1) {
-        $canonical .= (str_contains($canonical, '?') ? '&' : '?').'page='.$page;
+    $canonicalBase = \App\Support\Localization::configuredAbsoluteUrl((string) ($meta['canonical'] ?? \App\Support\Localization::contentSetCanonicalUrl() ?? url()->current()));
+    $canonical = $canonicalBase;
+    // From the declared paginator, never the query string, or any integer mints a duplicate.
+    $pageQuery = '';
+    $paginator = $meta['page'] ?? null;
+
+    if ($paginator instanceof \Illuminate\Pagination\LengthAwarePaginator
+        && $paginator->currentPage() > 1
+        && $paginator->currentPage() <= $paginator->lastPage()) {
+        $pageQuery = $paginator->getPageName().'='.$paginator->currentPage();
+    }
+
+    if ($pageQuery !== '') {
+        $canonical .= (str_contains($canonical, '?') ? '&' : '?').$pageQuery;
     }
     // The alternates carry the same page as the canonical, so the hreflang cluster of page N
     // still contains page N's own canonical.
-    $alternatePageSuffix = $page > 1 ? '?page='.$page : '';
+    $alternatePageSuffix = $pageQuery !== '' ? '?'.$pageQuery : '';
+    // hreflang belongs on the canonical document, so a cross-URL canonical publishes none.
+    $isSelfCanonical = $canonicalBase === \App\Support\Localization::configuredAbsoluteUrl(url()->current());
     // A locale the page has no translation in gets no alternate: an index there never links
     // back, and one non-reciprocal pair voids the cluster (SEO-03).
     $alternateLinks = [];
-    foreach (array_keys(config('localization.enabled', [])) as $alternateLocale) {
-        $alternateUrl = \App\Support\Localization::alternateUrlFor((string) $alternateLocale);
 
-        if ($alternateUrl !== null) {
-            $alternateLinks[$alternateLocale] = \App\Support\Localization::configuredAbsoluteUrl($alternateUrl).$alternatePageSuffix;
+    if ($isSelfCanonical) {
+        foreach (array_keys(config('localization.enabled', [])) as $alternateLocale) {
+            $alternateUrl = \App\Support\Localization::alternateUrlFor((string) $alternateLocale);
+
+            if ($alternateUrl !== null) {
+                $alternateLinks[$alternateLocale] = \App\Support\Localization::configuredAbsoluteUrl($alternateUrl).$alternatePageSuffix;
+            }
         }
     }
     $defaultAlternateHref = $alternateLinks[\App\Support\Localization::siteDefaultLocale()] ?? $canonical;
@@ -56,6 +71,14 @@
     }
 
     $robots = $robots ?: config('edugames.seo.robots', 'index, follow');
+    $socialImage = trim((string) ($meta['image'] ?? ''));
+
+    if ($socialImage === '') {
+        $defaultSocialImage = trim((string) config('edugames.seo.social_image', ''));
+        $socialImage = $defaultSocialImage === ''
+            ? ''
+            : \App\Support\Localization::configuredAbsoluteUrl('/'.ltrim($defaultSocialImage, '/'));
+    }
 @endphp
 
 <title>{{ $metaTitle }}</title>
@@ -73,20 +96,22 @@
 @foreach ($alternateLinks as $locale => $alternateHref)
     <link rel="alternate" hreflang="{{ $locale }}" href="{{ $alternateHref }}">
 @endforeach
+@if ($isSelfCanonical)
 <link rel="alternate" hreflang="x-default" href="{{ $defaultAlternateHref }}">
+@endif
 <meta property="og:type" content="{{ $meta['type'] ?? 'website' }}">
 <meta property="og:site_name" content="{{ $siteName }}">
 <meta property="og:locale" content="{{ $regionalLocale }}">
-@foreach ($enabledLocales as $locale => $localeConfig)
+@foreach (array_keys($alternateLinks) as $locale)
     @continue($locale === $currentLocale)
-    <meta property="og:locale:alternate" content="{{ $localeConfig['regional'] ?? str_replace('-', '_', $locale) }}">
+    <meta property="og:locale:alternate" content="{{ $enabledLocales[$locale]['regional'] ?? str_replace('-', '_', $locale) }}">
 @endforeach
 <meta property="og:url" content="{{ $canonical }}">
 <meta property="og:title" content="{{ $meta['og_title'] ?? $metaTitle }}">
 <meta property="og:description" content="{{ $meta['og_description'] ?? $description }}">
-@if (! empty($meta['image']))
-    <meta property="og:image" content="{{ $meta['image'] }}">
-    <meta name="twitter:image" content="{{ $meta['image'] }}">
+@if ($socialImage !== '')
+    <meta property="og:image" content="{{ $socialImage }}">
+    <meta name="twitter:image" content="{{ $socialImage }}">
 @endif
 @if (($meta['type'] ?? 'website') === 'article')
     @if (! empty($meta['article_published_time']))
@@ -112,6 +137,6 @@
 @endphp
 @foreach ($jsonLdItems as $jsonLdItem)
     <script type="application/ld+json">
-        {!! json_encode($jsonLdItem, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_PRETTY_PRINT) !!}
+        {!! json_encode($jsonLdItem, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE) !!}
     </script>
 @endforeach

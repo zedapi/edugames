@@ -2,20 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RedirectsPastLastPage;
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Services\Blog\BlogViewService;
 use App\Support\QueryParam;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class BlogController extends Controller
 {
+    use RedirectsPastLastPage;
+
     public function __construct(
         private readonly BlogViewService $views,
     ) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): RedirectResponse|View
     {
         $sort = $this->normalizeSort(QueryParam::nullable($request, 'sort'));
         $locale = app()->getLocale();
@@ -29,6 +33,10 @@ class BlogController extends Controller
             ->paginate(9)
             ->withQueryString();
 
+        if ($redirect = $this->redirectPastLastPage($posts)) {
+            return $redirect;
+        }
+
         $categories = $this->categoryNavigation($locale);
 
         return view('pages.blog.index', [
@@ -37,6 +45,7 @@ class BlogController extends Controller
                 'title' => __('blog.page_title').' - EduGames.uz',
                 'description' => __('blog.page_description'),
                 'canonical' => url()->current(),
+                'page' => $posts,
             ],
             'posts' => $posts,
             'categories' => $categories,
@@ -45,7 +54,7 @@ class BlogController extends Controller
         ]);
     }
 
-    public function category(Request $request, string $locale, string $slug): View
+    public function category(Request $request, string $locale, string $slug): RedirectResponse|View
     {
         $sort = $this->normalizeSort(QueryParam::nullable($request, 'sort'));
         $category = BlogCategory::query()
@@ -64,12 +73,17 @@ class BlogController extends Controller
             ->paginate(9)
             ->withQueryString();
 
+        if ($redirect = $this->redirectPastLastPage($posts)) {
+            return $redirect;
+        }
+
         return view('pages.blog.index', [
             'title' => $category->title,
             'seo' => [
                 'title' => $category->title.' - '.__('blog.page_title'),
                 'description' => $category->description ?: __('blog.page_description'),
                 'canonical' => url()->current(),
+                'page' => $posts,
             ],
             'posts' => $posts,
             'categories' => $this->categoryNavigation(app()->getLocale()),

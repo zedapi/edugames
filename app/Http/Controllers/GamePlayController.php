@@ -64,7 +64,10 @@ class GamePlayController extends Controller
      */
     private function authorizeSetAccess(Request $request, ContentSet $contentSet): void
     {
+        // After the access check: a refusal must not disclose the set's language.
         if ($this->games->canView($request->user(), $contentSet)) {
+            $this->redirectToContentLocale($request, $contentSet);
+
             return;
         }
 
@@ -75,6 +78,27 @@ class GamePlayController extends Controller
         }
 
         abort(response()->view('pages.games.unpublished-set', [], 403));
+    }
+
+    /** One set, one address: a foreign locale prefix answers 301 (O-309). */
+    private function redirectToContentLocale(Request $request, ContentSet $contentSet): void
+    {
+        $routeName = $request->route()?->getName();
+
+        if (! in_array($routeName, Localization::CONTENT_SET_ROUTES, true) || $request->expectsJson()) {
+            return;
+        }
+
+        $contentLocale = Localization::contentSetLocale($contentSet);
+
+        if ($request->route('locale') === $contentLocale) {
+            return;
+        }
+
+        $target = route($routeName, ['locale' => $contentLocale, 'contentSet' => $contentSet]);
+        $query = $request->getQueryString();
+
+        abort(redirect()->to($query !== null && $query !== '' ? $target.'?'.$query : $target, 301));
     }
 
     /**
@@ -197,7 +221,7 @@ class GamePlayController extends Controller
                     'contentSet' => $contentSet,
                 ]),
                 'playLabel' => __('tickets.play_button'),
-                'board' => $this->games->ticketsBoard($contentSet, app()->getLocale()),
+                'board' => $this->games->ticketsBoard($contentSet, $locale),
                 'canSeeAnswers' => $canSeeAnswers,
             ]);
         }

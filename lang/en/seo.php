@@ -83,6 +83,18 @@ return [
             'title' => 'Frequently asked questions - EduGames.uz',
             'description' => 'Questions and answers about EduGames.uz: account and password, game sets, materials, plans and payments.',
         ],
+        'about_show' => [
+            'description' => 'EduGames.uz brings interactive games, AI-assisted teaching materials and live quizzes together for teachers. What the platform is and what it is for.',
+        ],
+        'contact_show' => [
+            'description' => 'Send the EduGames.uz team a question, a suggestion or a complaint: the contact form, the e-mail address and the ways to reach support.',
+        ],
+        'videos_index' => [
+            'description' => 'EduGames.uz video lessons: short, practical guides to building a game set, generating AI materials and running a live quiz.',
+        ],
+        'materials_public' => [
+            'description' => 'A catalogue of crosswords, worksheets and topic assignments other teachers have made public: open one, print it and use it in your lesson.',
+        ],
         'support_index' => [
             'title' => 'Support - EduGames.uz',
             'description' => 'EduGames.uz support tickets and replies.',

@@ -9,7 +9,7 @@
 
 @if ($oqPublicScope)
     <div x-show="false" class="dashboard-surface-body" aria-hidden="true">
-        <div class="grid w-full gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <div class="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             @for ($i = 0; $i < 6; $i++)
                 <div class="h-80 rounded-[10px] border border-gray-100 bg-gray-50 motion-safe:animate-pulse dark:border-gray-800 dark:bg-white/[0.03]"></div>
             @endfor
@@ -261,9 +261,13 @@
                                             <x-menu.icon name="article" class="h-3.5 w-3.5 text-brand-500" />
                                             {{ trans_choice('online-quiz.manage.questions', $questionCount, ['count' => $questionCount]) }}
                                         </span>
-                                        <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 {{ $visibility === GameContentService::VISIBILITY_PUBLIC ? 'bg-success-50 text-success-700 ring-success-100 dark:bg-success-500/10 dark:text-success-300 dark:ring-success-500/20' : 'bg-gray-100 text-gray-600 ring-gray-200 dark:bg-white/5 dark:text-gray-300 dark:ring-gray-700' }}" :class="visibility === 'public' ? 'bg-success-50 text-success-700 ring-success-100 dark:bg-success-500/10 dark:text-success-300 dark:ring-success-500/20' : 'bg-gray-100 text-gray-600 ring-gray-200 dark:bg-white/5 dark:text-gray-300 dark:ring-gray-700'">
-                                            <x-menu.icon name="shield-check" class="h-3.5 w-3.5" />
-                                            <span x-text="visibility === 'public' ? @js(__('games.public_label')) : @js(__('games.private_label'))">{{ $visibility === GameContentService::VISIBILITY_PUBLIC ? __('games.public_label') : __('games.private_label') }}</span>
+                                        <span
+                                            x-show="visibility !== 'public'"
+                                            @if ($visibility === GameContentService::VISIBILITY_PUBLIC) style="display: none;" @endif
+                                            class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-600 ring-1 ring-gray-200 dark:bg-white/5 dark:text-gray-300 dark:ring-gray-700"
+                                        >
+                                            <x-menu.icon name="lock" class="h-3.5 w-3.5" aria-hidden="true" />
+                                            <span x-text="@js(__('games.private_label'))">@if ($visibility !== GameContentService::VISIBILITY_PUBLIC){{ __('games.private_label') }}@endif</span>
                                         </span>
                                     </div>
 

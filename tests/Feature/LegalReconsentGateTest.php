@@ -79,6 +79,22 @@ it('keeps the legal documents, the consent screen and sign-out reachable from be
     $this->actingAs($user)->post('/uz/logout')->assertRedirect();
 });
 
+it('keeps both language controls reachable from behind the gate', function (): void {
+    enableReconsentGate();
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->withHeaders(browserApiHeaders())
+        ->patchJson('/api/v1/me/locale', ['locale' => 'ru'])
+        ->assertOk();
+
+    $this->actingAs($user)
+        ->withHeaders(browserApiHeaders())
+        ->patchJson('/api/v1/locale', ['locale' => 'ru'])
+        ->assertOk();
+});
+
 it('never gates the admin panel, which authenticates on its own guard', function (): void {
     enableReconsentGate();
 

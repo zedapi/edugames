@@ -137,14 +137,14 @@ it('builds labels in the requested locale and restores the caller locale', funct
         ->and($ru->label)->not->toBe($uz->label);
 });
 
-it('shows only paid plans on the home page pricing card', function (): void {
+it('shows every public plan on the home page pricing card, the free one included', function (): void {
     $facts = app(PublicPricingFactsBuilder::class)->build('uz');
     $free = collect($facts->plans)->first(fn (PlanFacts $plan): bool => $plan->isFree);
 
     expect($free)->not->toBeNull()
         ->and(collect($facts->paidPlans())->pluck('code'))->not->toContain($free->code);
 
-    $response = $this->get('/uz')->assertOk()->assertDontSee(__('pricing.free_cta', [], 'uz'));
+    $response = $this->get('/uz')->assertOk()->assertSee(__('pricing.free_cta', [], 'uz'));
 
     foreach ($facts->paidPlans() as $plan) {
         $response->assertSee($plan->price);

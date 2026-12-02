@@ -13,23 +13,30 @@
         ? route('materials.crossword.create', ['locale' => $locale])
         : $registrationTargetUrl;
     $heroSecondaryUrl = route('games.index', ['locale' => $locale]);
-    $homepageImage = static function (string $path): string {
+    $homepageImage = static function (string $path): array {
         $normalizedPath = ltrim(trim($path), '/');
 
         if ($normalizedPath === '' || preg_match('/^https?:\/\//i', $normalizedPath) === 1) {
-            return $path;
+            return ['src' => $path, 'width' => null, 'height' => null];
         }
 
         $extension = strtolower(pathinfo($normalizedPath, PATHINFO_EXTENSION));
-        if ($extension === 'svg' || $extension === 'webp') {
-            return asset($normalizedPath);
+
+        if ($extension !== 'svg' && $extension !== 'webp') {
+            $webpPath = preg_replace('/\.(png|jpe?g)$/i', '.webp', $normalizedPath);
+
+            if (is_string($webpPath) && $webpPath !== $normalizedPath && is_file(public_path($webpPath))) {
+                $normalizedPath = $webpPath;
+            }
         }
 
-        $webpPath = preg_replace('/\.(png|jpe?g)$/i', '.webp', $normalizedPath);
+        $size = $extension === 'svg' ? false : @getimagesize(public_path($normalizedPath));
 
-        return is_string($webpPath) && $webpPath !== $normalizedPath && is_file(public_path($webpPath))
-            ? asset($webpPath)
-            : asset($normalizedPath);
+        return [
+            'src' => asset($normalizedPath),
+            'width' => is_array($size) ? $size[0] : null,
+            'height' => is_array($size) ? $size[1] : null,
+        ];
     };
     $gameCatalog = collect((array) config('games.catalog', []));
     $featuredGames = $gameCatalog
@@ -67,11 +74,11 @@
             'action' => __('home.materials.crossword_action'),
         ],
         [
-            'title' => __('home.materials.math_crossword_title'),
-            'text' => __('home.materials.math_crossword_text'),
-            'image' => $homepageImage('images/materials/ede216ee-29dd-5166-8e4a-19b178cca2c7.webp'),
-            'url' => $materialUrl('materials.math-crossword.create'),
-            'action' => __('home.materials.math_crossword_action'),
+            'title' => __('home.materials.worksheet_title'),
+            'text' => __('home.materials.worksheet_text'),
+            'image' => $homepageImage('images/materials/93f7ff3d-9d50-5707-b00c-06be1ac540f0.webp'),
+            'url' => $materialUrl('materials.worksheet.create'),
+            'action' => __('home.materials.worksheet_action'),
         ],
         [
             'title' => __('home.materials.topic_title'),
@@ -218,7 +225,7 @@
         ],
         'query-input' => 'required name=search_term_string',
     ],
-], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}
+], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) !!}
 </script>
 <script type="application/ld+json">
 {!! json_encode([
@@ -238,7 +245,7 @@
         trim((string) data_get(config('edugames.social_links'), 'youtube.href', '')),
         trim((string) data_get(config('edugames.social_links'), 'x.href', '')),
     ])),
-], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}
+], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) !!}
 </script>
 @endpush
 
@@ -334,7 +341,8 @@
                     <article class="{{ $mediaCardBaseClass }}">
                         <div class="aspect-[16/9] overflow-hidden border-b border-gray-100 bg-brand-50/60 dark:border-gray-800 dark:bg-gray-900/80">
                             <img
-                                src="{{ $product['image'] }}"
+                                src="{{ $product['image']['src'] }}"
+                                @if ($product['image']['width']) width="{{ $product['image']['width'] }}" height="{{ $product['image']['height'] }}" @endif
                                 alt=""
                                 class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                                 loading="lazy"
@@ -378,7 +386,7 @@
                         <article class="group relative flex flex-col overflow-hidden rounded-[10px] border border-gray-200 bg-white shadow-theme-xs transition hover:-translate-y-1 hover:border-brand-200 hover:shadow-theme-md dark:border-gray-800 dark:bg-gray-900/40 dark:hover:border-brand-500/30">
                             <a href="{{ $game['url'] }}" class="absolute inset-0 z-10 rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900" aria-label="{{ $game['title'] }}"></a>
                             <div class="aspect-[16/10] w-full overflow-hidden bg-gray-50 dark:bg-gray-900">
-                                <img src="{{ $game['image'] }}" alt="{{ $game['title'] }}" class="h-full w-full object-cover" loading="lazy">
+                                <img src="{{ $game['image']['src'] }}" @if ($game['image']['width']) width="{{ $game['image']['width'] }}" height="{{ $game['image']['height'] }}" @endif alt="{{ $game['title'] }}" class="h-full w-full object-cover" loading="lazy">
                             </div>
                             <div class="flex flex-1 flex-col p-4">
                                 <h3 class="text-lg font-semibold tracking-tight text-gray-900 hyphens-auto break-words dark:text-white/90">{{ $game['title'] }}</h3>
@@ -415,13 +423,13 @@
             <div class="grid items-start gap-5 pt-6 lg:grid-cols-2 lg:gap-7">
                 <figure class="overflow-hidden rounded-[10px] border border-gray-200 bg-brand-50/60 dark:border-gray-800 dark:bg-gray-900/80 lg:mt-8">
                     <img
-                        src="{{ $onlineIllustration }}"
+                        src="{{ $onlineIllustration['src'] }}"
                         alt="{{ __('home.online.illustration_alt') }}"
                         class="block aspect-[600/202] h-full w-full object-cover"
                         loading="lazy"
                         decoding="async"
-                        width="1800"
-                        height="606"
+                        width="{{ $onlineIllustration['width'] ?? 1800 }}"
+                        height="{{ $onlineIllustration['height'] ?? 606 }}"
                     >
                 </figure>
 
@@ -486,7 +494,8 @@
                         <article class="{{ $mediaCardBaseClass }}">
                             <div class="aspect-[16/10] overflow-hidden border-b border-gray-100 bg-brand-50/60 dark:border-gray-800 dark:bg-gray-900/80">
                                 <img
-                                    src="{{ $tool['image'] }}"
+                                    src="{{ $tool['image']['src'] }}"
+                                    @if ($tool['image']['width']) width="{{ $tool['image']['width'] }}" height="{{ $tool['image']['height'] }}" @endif
                                     alt=""
                                     class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                                     loading="lazy"
@@ -524,7 +533,8 @@
                     <li class="{{ $mediaCardBaseClass }}">
                         <div class="aspect-[16/10] overflow-hidden border-b border-gray-100 bg-brand-50/60 dark:border-gray-800 dark:bg-gray-900/80">
                             <img
-                                src="{{ $step['image'] }}"
+                                src="{{ $step['image']['src'] }}"
+                                @if ($step['image']['width']) width="{{ $step['image']['width'] }}" height="{{ $step['image']['height'] }}" @endif
                                 alt=""
                                 class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                                 loading="lazy"
@@ -557,7 +567,8 @@
                     <article class="{{ $mediaCardBaseClass }}">
                         <div class="aspect-[16/10] overflow-hidden border-b border-gray-100 bg-brand-50/60 dark:border-gray-800 dark:bg-gray-900/80">
                             <img
-                                src="{{ $item['image'] }}"
+                                src="{{ $item['image']['src'] }}"
+                                @if ($item['image']['width']) width="{{ $item['image']['width'] }}" height="{{ $item['image']['height'] }}" @endif
                                 alt=""
                                 class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                                 loading="lazy"
@@ -628,10 +639,8 @@
         {{-- PRICING --}}
         @include('pages.pricing.partials.pricing-card', [
             'facts' => $facts,
-            'plans' => $facts->paidPlans(),
             'activePlanCode' => $activePlanCode,
             'headingLevel' => 'h2',
-            'showBillingNote' => false,
         ])
 
         {{-- LEARNING RESOURCES --}}
@@ -650,7 +659,8 @@
                     <article class="{{ $mediaCardBaseClass }}">
                         <div class="aspect-[16/10] overflow-hidden border-b border-gray-100 bg-brand-50/60 dark:border-gray-800 dark:bg-gray-900/80">
                             <img
-                                src="{{ $resource['image'] }}"
+                                src="{{ $resource['image']['src'] }}"
+                                @if ($resource['image']['width']) width="{{ $resource['image']['width'] }}" height="{{ $resource['image']['height'] }}" @endif
                                 alt=""
                                 class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                                 loading="lazy"

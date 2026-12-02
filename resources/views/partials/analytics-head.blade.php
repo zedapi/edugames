@@ -1,5 +1,8 @@
 @php
-    $analyticsEnabled = (bool) config('edugames.analytics.enabled', false);
+    // A single-use credential in the URL would travel to both properties: Metrika is handed
+    // `location.href` and gtag sends the same URL as `page_location`.
+    $urlCarriesCredential = \App\Support\AdsVisibility::requestCarriesCredential();
+    $analyticsEnabled = ! $urlCarriesCredential && (bool) config('edugames.analytics.enabled', false);
     $googleMeasurementId = (string) config('edugames.analytics.google_measurement_id', '');
     $yandexMetrikaId = (string) config('edugames.analytics.yandex_metrika_id', '');
 
@@ -21,6 +24,6 @@
             webvisor: @json((bool) config('edugames.analytics.yandex.webvisor', true)),
             clickmap: @json((bool) config('edugames.analytics.yandex.clickmap', true)),
         },
-        goals: @json(\App\Support\AnalyticsGoals::pull(), \App\Support\Json::SCRIPT),
+        goals: @json($urlCarriesCredential ? [] : \App\Support\AnalyticsGoals::pull(), \App\Support\Json::SCRIPT),
     };
 </script>

@@ -83,6 +83,18 @@ return [
             'title' => "Ko'p so'raladigan savollar - EduGames.uz",
             'description' => "EduGames.uz bo'yicha savol-javob: hisob va parol, o'yin to'plamlari, materiallar, tariflar va to'lovlar.",
         ],
+        'about_show' => [
+            'description' => "EduGames.uz — o'qituvchilar uchun platforma: interaktiv o'yinlar, AI yordamidagi dars materiallari va jonli viktorinalar bitta joyda.",
+        ],
+        'contact_show' => [
+            'description' => "EduGames.uz jamoasiga savol, taklif yoki shikoyat yuborish: aloqa formasi, elektron pochta va qo'llab-quvvatlashga murojaat yo'llari.",
+        ],
+        'videos_index' => [
+            'description' => "EduGames.uz video darslari: o'yin to'plami yaratish, AI materiallar tayyorlash va jonli viktorina o'tkazish bo'yicha amaliy qo'llanmalar.",
+        ],
+        'materials_public' => [
+            'description' => "Boshqa o'qituvchilar ommaviy qilgan krossvord, ishchi varaq va mavzu topshiriqlari katalogi: ochib ko'ring, chop eting va darsda foydalaning.",
+        ],
         'support_index' => [
             'title' => 'Yordam - EduGames.uz',
             'description' => "EduGames.uz qo'llab-quvvatlash murojaatlari va javoblari.",

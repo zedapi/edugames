@@ -85,7 +85,7 @@
             <div class="app-header__utility-actions flex shrink-0 items-center gap-1.5 whitespace-nowrap sm:gap-2">
                 <x-header.theme-dropdown />
 
-                <x-header.language-dropdown />
+                <x-header.language-dropdown :interface-only="\App\Support\Localization::isContentSetRoute()" />
 
                 @auth
                     <x-header.notification-dropdown />

@@ -83,6 +83,18 @@ return [
             'title' => 'Preguntas frecuentes - EduGames.uz',
             'description' => 'Preguntas y respuestas sobre EduGames.uz: cuenta y contraseña, sets de preguntas, materiales, planes y pagos.',
         ],
+        'about_show' => [
+            'description' => 'EduGames.uz reúne juegos interactivos, materiales didácticos con ayuda de IA y cuestionarios en vivo para docentes. Qué es la plataforma y para qué sirve.',
+        ],
+        'contact_show' => [
+            'description' => 'Envía al equipo de EduGames.uz una pregunta, una sugerencia o una reclamación: el formulario de contacto, el correo electrónico y el soporte.',
+        ],
+        'videos_index' => [
+            'description' => 'Lecciones en vídeo de EduGames.uz: guías breves y prácticas para crear un set de juego, generar materiales con IA y dirigir un cuestionario en vivo.',
+        ],
+        'materials_public' => [
+            'description' => 'Catálogo de crucigramas, hojas de trabajo y tareas temáticas que otros docentes han hecho públicos: ábrelos, imprímelos y úsalos en clase.',
+        ],
         'support_index' => [
             'title' => 'Soporte - EduGames.uz',
             'description' => 'Tickets y respuestas de soporte de EduGames.uz.',

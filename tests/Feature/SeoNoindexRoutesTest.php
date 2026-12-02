@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\BlogPost;
 use App\Models\User;
 use App\Services\Games\GameContentService;
 use App\Support\Localization;
@@ -8,6 +9,7 @@ use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\Support\GameSetFactory;
 
 uses(RefreshDatabase::class);
@@ -31,7 +33,52 @@ it('marks the per-set tug-of-war question feed noindex for a guest when indexing
         ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
 });
 
+it('marks the baraban question feed and the jeopardy board noindex for a guest when indexing is on', function (): void {
+    config(['edugames.seo.index' => true]);
+    $this->seed(EducationSeeder::class);
+    Storage::fake('local');
+    Cache::flush();
+
+    $owner = User::factory()->create();
+    $set = GameSetFactory::create($owner, GameContentService::GAME_BARABAN);
+    $set->forceFill([
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'status' => 'published',
+    ])->save();
+    auth()->logout();
+
+    $this->getJson('/uz/games/baraban/'.$set->uuid.'/questions')
+        ->assertOk()
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+
+    $this->getJson('/uz/games/jeopardy/'.$set->uuid.'/board')
+        ->assertOk()
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+});
+
+it('marks a refused or missing page noindex even when indexing is on', function (): void {
+    config(['edugames.seo.index' => true]);
+
+    $this->get('/uz/no-such-page-for-this-case')
+        ->assertNotFound()
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+});
+
+it('marks the public materials panel fragment noindex', function (): void {
+    config(['edugames.seo.index' => true]);
+
+    $this->get('/uz/materials/public?panel=1')
+        ->assertOk()
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+
+    $response = $this->get('/uz/materials/public')->assertOk();
+
+    expect($response->headers->has('X-Robots-Tag'))->toBeFalse();
+});
+
 it('keeps only the page number in the canonical of a paginated listing', function (): void {
+    seedBlogPosts(12);
+
     $this->get('/uz/blog?page=2&sort=popular')
         ->assertOk()
         ->assertSee('<link rel="canonical" href="http://localhost/uz/blog?page=2">', false);
@@ -39,10 +86,95 @@ it('keeps only the page number in the canonical of a paginated listing', functio
     $this->get('/uz/blog')
         ->assertOk()
         ->assertSee('<link rel="canonical" href="http://localhost/uz/blog">', false);
+});
 
-    $this->get('/uz/videos?page=2')
+it('keeps a page number out of the canonical of a route that does not paginate', function (): void {
+    $this->get('/uz/about?page=7')
         ->assertOk()
-        ->assertSee('<link rel="canonical" href="http://localhost/uz/videos?page=2">', false);
+        ->assertSee('<link rel="canonical" href="http://localhost/uz/about">', false)
+        ->assertSee('hreflang="ru" href="http://localhost/ru/about"', false)
+        ->assertSee('hreflang="x-default" href="http://localhost/uz/about"', false);
+});
+
+it('redirects a listing page past the last page instead of serving an indexable empty one', function (): void {
+    seedBlogPosts(12);
+
+    $this->get('/uz/blog?page=99')
+        ->assertRedirect('http://localhost/uz/blog?page=2');
+});
+
+it('gives a paginated game hub its own canonical instead of page one', function (): void {
+    config(['edugames.seo.index' => true, 'games.hub_per_page' => 1]);
+    $this->seed(EducationSeeder::class);
+    Storage::fake('local');
+    Cache::flush();
+
+    $owner = User::factory()->create();
+
+    foreach (range(1, 2) as $index) {
+        GameSetFactory::create($owner, GameContentService::GAME_TUG_OF_WAR)
+            ->forceFill([
+                'visibility' => GameContentService::VISIBILITY_PUBLIC,
+                'status' => 'published',
+            ])->save();
+    }
+
+    auth()->logout();
+
+    $this->get('/uz/games/tug-of-war?tab=public&public_page=2')
+        ->assertOk()
+        ->assertSee('<link rel="canonical" href="http://localhost/uz/games/tug-of-war?public_page=2">', false);
+});
+
+it('redirects a game hub past the last page on both paginator names', function (string $pageName): void {
+    config(['edugames.seo.index' => true, 'games.hub_per_page' => 1]);
+    $this->seed(EducationSeeder::class);
+    Storage::fake('local');
+    Cache::flush();
+
+    $owner = User::factory()->create();
+
+    foreach (range(1, 2) as $index) {
+        GameSetFactory::create($owner, GameContentService::GAME_TUG_OF_WAR)
+            ->forceFill([
+                'visibility' => GameContentService::VISIBILITY_PUBLIC,
+                'status' => 'published',
+            ])->save();
+    }
+
+    $tab = $pageName === 'me_page' ? 'me' : 'public';
+
+    $this->actingAs($owner)
+        ->get("/uz/games/tug-of-war?tab={$tab}&grade=&{$pageName}=99")
+        ->assertStatus(302)
+        ->assertRedirectContains($pageName.'=2')
+        ->assertRedirectContains('tab='.$tab);
+})->with(['public_page', 'me_page']);
+
+it('keeps an empty video index out of the sitemap and out of the index', function (): void {
+    config(['edugames.seo.index' => true]);
+    Cache::flush();
+
+    $this->get('/uz/videos')
+        ->assertOk()
+        ->assertSee('<meta name="robots" content="noindex, follow">', false);
+
+    $this->get('/sitemap.xml')
+        ->assertOk()
+        ->assertDontSee('<loc>http://localhost/uz/videos</loc>', false);
+});
+
+it('advertises an og locale alternate only for a locale the page is translated in', function (): void {
+    $this->get('/uz/about')
+        ->assertOk()
+        ->assertSee('<meta property="og:locale:alternate" content="ru_RU">', false);
+
+    seedBlogPosts(1);
+    $post = \App\Models\BlogPost::query()->firstOrFail();
+
+    $response = $this->get('/uz/blog/'.$post->slug)->assertOk();
+
+    expect(substr_count($response->getContent(), 'og:locale:alternate'))->toBe(0);
 });
 
 it('publishes the enabled locale codes as the WebSite inLanguage list', function (): void {
@@ -72,6 +204,8 @@ it('marks the legal archive pages noindex while the live documents stay indexabl
 });
 
 it('carries the page number into every hreflang alternate of a paginated listing', function (): void {
+    seedBlogPosts(12);
+
     $this->get('/uz/blog?page=2')
         ->assertOk()
         ->assertSee('<link rel="canonical" href="http://localhost/uz/blog?page=2">', false)
@@ -91,3 +225,30 @@ it('pins the canonical and the alternates to the configured origin under a forei
         ->assertDontSee('rel="canonical" href="http://evil.example', false)
         ->assertDontSee('hreflang="en" href="http://evil.example', false);
 });
+
+function seedBlogPosts(int $count): void
+{
+    $author = User::factory()->create();
+
+    foreach (range(1, $count) as $index) {
+        BlogPost::query()->create([
+            'public_id' => (string) Str::ulid(),
+            'translation_key' => (string) Str::ulid(),
+            'author_id' => $author->getKey(),
+            'category_id' => null,
+            'locale' => 'uz',
+            'title' => 'Seed post '.$index,
+            'slug' => 'seed-post-'.$index.'-'.Str::lower((string) Str::ulid()),
+            'excerpt' => 'Seed excerpt',
+            'content' => '<p>Seed content</p>',
+            'cover_image_media_id' => null,
+            'views_count' => 0,
+            'is_featured' => false,
+            'is_published' => true,
+            'published_at' => now()->subMinutes($index),
+            'meta_title' => null,
+            'meta_description' => null,
+            'reading_time_minutes' => 1,
+        ]);
+    }
+}

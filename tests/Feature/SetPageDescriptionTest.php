@@ -31,6 +31,29 @@ function ownerlessDescriptionSet(User $owner, string $title): ContentSet
     return $set->fresh();
 }
 
+function setCardChipStrip(DOMXPath $xpath): DOMElement
+{
+    $rows = $xpath->query('//article//div[*[@data-chip]]');
+
+    expect($rows->length)->toBeGreaterThanOrEqual(1);
+
+    return $rows->item(0);
+}
+
+/**
+ * @return array<int, string>
+ */
+function setCardChipLabels(DOMXPath $xpath, DOMElement $row): array
+{
+    $labels = [];
+
+    foreach ($xpath->query('.//*[@data-chip]', $row) as $node) {
+        $labels[] = trim(preg_replace('/\s+/', ' ', $node->textContent));
+    }
+
+    return $labels;
+}
+
 it('gives every set page a meta description of its own', function (): void {
     $owner = User::factory()->create();
     $first = ownerlessDescriptionSet($owner, 'Matematika savollari');
@@ -200,4 +223,152 @@ it('still shows the owner their own private set description on the prefixed play
 
     expect($play)->toBe($plain)
         ->and($play)->toContain('Sinf uchun maxfiy takrorlash');
+});
+
+it('leaves a public set card with no description silent, with no band held open for one', function (): void {
+    $owner = User::factory()->create();
+    $set = ownerlessDescriptionSet($owner, 'Geografiya savollari');
+    $set->forceFill([
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'status' => 'published',
+        'language' => 'uz',
+    ])->save();
+    auth()->logout();
+
+    $html = $this->get('/uz/games/tug-of-war')->assertOk()->getContent();
+
+    expect($html)->toContain('Geografiya savollari')
+        ->and($html)->not->toContain(e("Bu to'plam Arqon tortish o'yini uchun tayyorlangan"))
+        ->and($html)->not->toContain(e(trans('games.no_description', [], 'uz')))
+        // No paragraph at all, and no band reserved for one: the slot the owner struck
+        // through on 2026-11-29 is gone, not merely emptied.
+        ->and($html)->not->toContain('min-h-[3rem]');
+
+    $card = collect(explode('<article', $html))->first(fn (string $chunk): bool => str_contains($chunk, 'Geografiya savollari'));
+
+    expect($card)->not->toBeNull()
+        ->and(substr_count((string) $card, 'class="mt-1 line-clamp-2 text-sm leading-6'))->toBe(0);
+});
+
+it('shows the description its author wrote on a public set card', function (): void {
+    $owner = User::factory()->create();
+    $set = ownerlessDescriptionSet($owner, 'Geografiya savollari');
+    $set->forceFill([
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'status' => 'published',
+        'language' => 'uz',
+        'description' => 'Yettinchi sinf uchun materiklar takrorlanadi',
+    ])->save();
+    auth()->logout();
+
+    $html = $this->get('/uz/games/tug-of-war')->assertOk()->getContent();
+
+    expect($html)->toContain(e('Yettinchi sinf uchun materiklar takrorlanadi'));
+});
+
+it('keeps the empty-description notice the online-quiz panels still render', function (string $locale): void {
+    expect(trans('games.no_description', [], $locale))->not->toBe('games.no_description');
+})->with(['uz', 'en', 'ru', 'de', 'es']);
+
+it('names the card link with the whole title the clamp cuts short', function (): void {
+    $owner = User::factory()->create();
+    $title = "Yettinchi sinf geografiyasi uchun materiklar va okeanlar bo'yicha uzun sarlavhali takrorlash to'plami";
+    $set = ownerlessDescriptionSet($owner, $title);
+    $set->forceFill([
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'status' => 'published',
+        'language' => 'uz',
+    ])->save();
+    auth()->logout();
+
+    $html = $this->get('/uz/games/tug-of-war')->assertOk()->getContent();
+
+    $document = new DOMDocument;
+    libxml_use_internal_errors(true);
+    $document->loadHTML('<?xml encoding="UTF-8">'.$html);
+    libxml_clear_errors();
+    $xpath = new DOMXPath($document);
+
+    $links = $xpath->query('//article//a[@aria-label='.json_encode($title).']');
+
+    expect($links->length)->toBe(1)
+        ->and($links->item(0)->getAttribute('aria-label'))->toBe($title);
+});
+
+it('renders every chip on the card instead of standing them behind one that counts the rest', function (): void {
+    $owner = User::factory()->create();
+    $set = ownerlessDescriptionSet($owner, 'Chiplar tasmasi');
+    $set->forceFill([
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'status' => 'published',
+        'language' => 'uz',
+    ])->save();
+    auth()->logout();
+
+    $html = $this->get('/uz/games/tug-of-war')->assertOk()->getContent();
+
+    $document = new DOMDocument;
+    libxml_use_internal_errors(true);
+    $document->loadHTML('<?xml encoding="UTF-8">'.$html);
+    libxml_clear_errors();
+    $xpath = new DOMXPath($document);
+
+    $row = setCardChipStrip($xpath);
+    $labels = setCardChipLabels($xpath, $row);
+    $expected = trans_choice('games.questions_count', $set->items_count, ['count' => $set->items_count]);
+
+    expect($xpath->query('//*[@data-chip-overflow]')->length)->toBe(0)
+        ->and($xpath->query('//*[@x-data="gameHubChipRow()"]')->length)->toBe(0)
+        ->and($row->getAttribute('class'))->toContain('flex-wrap')
+        ->and($labels)->toContain($expected)
+        ->and($labels)->toContain('UZ');
+});
+
+it('orders the chips with the count a reader scans for first', function (): void {
+    $owner = User::factory()->create();
+    $set = ownerlessDescriptionSet($owner, 'Chip tartibi');
+    $set->forceFill([
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'status' => 'published',
+        'language' => 'uz',
+    ])->save();
+    auth()->logout();
+
+    $html = $this->get('/uz/games/tug-of-war')->assertOk()->getContent();
+
+    $document = new DOMDocument;
+    libxml_use_internal_errors(true);
+    $document->loadHTML('<?xml encoding="UTF-8">'.$html);
+    libxml_clear_errors();
+    $xpath = new DOMXPath($document);
+
+    $labels = setCardChipLabels($xpath, setCardChipStrip($xpath));
+
+    $expected = trans_choice('games.questions_count', $set->items_count, ['count' => $set->items_count]);
+
+    expect($labels)->not->toBeEmpty()
+        ->and($labels[0])->toBe($expected)
+        ->and(array_search('UZ', $labels, true))->toBeGreaterThan(0);
+});
+
+it('gives the hub card grid the same column floor the cards need to stay in their track', function (): void {
+    $owner = User::factory()->create();
+    $set = ownerlessDescriptionSet($owner, 'Ustun poli');
+    $set->forceFill([
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'status' => 'published',
+        'language' => 'uz',
+    ])->save();
+    auth()->logout();
+
+    $html = $this->get('/uz/games/tug-of-war')->assertOk()->getContent();
+
+    $grids = [];
+    preg_match_all('/<div class="(grid w-full[^"]*)"/', $html, $grids);
+
+    expect($grids[1])->not->toBeEmpty();
+
+    foreach ($grids[1] as $classes) {
+        expect($classes)->toContain('grid-cols-1');
+    }
 });

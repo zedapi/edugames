@@ -363,8 +363,8 @@
 }
 
 .free-game-page[data-game="colors"] .modal-card {
-    width: min(90vw, 380px);
-    padding: clamp(44px, 7vw, 56px) clamp(20px, 4vw, 28px) clamp(24px, 5vw, 36px);
+    width: min(92vw, 420px);
+    padding: clamp(28px, 4vw, 36px) clamp(20px, 4vw, 28px) clamp(20px, 3vw, 28px);
     border: 0;
     border-radius: 16px;
     background: #ffffff;
@@ -793,4 +793,66 @@
 .dark .free-game-page[data-game="colors"] .home-btn:disabled {
     color: #94a3b8;
     opacity: 0.65;
+}
+
+/* Two numbers since the score moved to the hero, and two-up where the shared rule
+   stacks below 768px: a deliberate departure, to spend one row instead of two. */
+.free-game-page[data-game="colors"] .modal-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* The box around the paragraph is what reserves the band, so it hides with it. */
+.free-game-page[data-game="colors"] .result-save-alert:has(#score-save-notice[hidden]) {
+    display: none;
+}
+
+.free-game-page[data-game="colors"] .new-record-text:empty {
+    display: none;
+}
+
+/* Flowed, not stacked in one cell: a record line and a save warning can both be up. */
+.free-game-page[data-game="colors"] .result-feedback-slot {
+    min-height: 0;
+    gap: 8px;
+}
+
+.free-game-page[data-game="colors"] .result-feedback-slot > * {
+    grid-area: auto;
+}
+
+/* Under 400px of height the action row stays in the scrollport whatever else scrolls. */
+@media (max-height: 30rem) {
+    .free-game-page[data-game="colors"] .modal-card {
+        padding-block: 14px 10px;
+    }
+
+    .free-game-page[data-game="colors"] .modal-icon {
+        display: none;
+    }
+
+    .free-game-page[data-game="colors"] .modal-score {
+        margin: 6px 0;
+        font-size: clamp(1.5rem, 7vh, 2rem);
+    }
+
+    .free-game-page[data-game="colors"] .modal-message {
+        margin-bottom: 10px;
+    }
+
+    .free-game-page[data-game="colors"] .modal-stats {
+        margin-bottom: 10px;
+        padding: 10px;
+    }
+
+    .free-game-page[data-game="colors"] .modal-buttons {
+        position: sticky;
+        bottom: -10px;
+        margin-top: 10px;
+        padding-block: 8px;
+        background: #ffffff;
+    }
+
+    .dark .free-game-page[data-game="colors"] .modal-buttons {
+        background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(17, 24, 39, 0.82));
+    }
 }

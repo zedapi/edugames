@@ -307,17 +307,20 @@ function ticketsUploadTempQuestionImage(Tests\TestCase $test, User $user): App\M
     return App\Models\MediaAsset::query()->where('uuid', (string) $data['media_uuid'])->firstOrFail();
 }
 
-it('gives the tickets play page the set language as its one canonical', function (): void {
+it('sends the tickets play page to the set language and canonicals it to the set page', function (): void {
     $owner = User::factory()->create();
     $this->actingAs($owner)->post('/uz/games', ticketsPayload())->assertRedirect();
     $set = ContentSet::query()->firstOrFail();
     $set->forceFill(['language' => 'uz'])->save();
-    $own = "http://localhost/uz/games/tickets/{$set->uuid}";
 
-    $html = $this->actingAs($owner)->get("/ru/games/tickets/{$set->uuid}")->assertOk()->getContent();
+    $this->actingAs($owner)
+        ->get("/ru/games/tickets/{$set->uuid}")
+        ->assertRedirect("http://localhost/uz/games/tickets/{$set->uuid}")
+        ->assertStatus(301);
+
+    $html = $this->actingAs($owner)->get("/uz/games/tickets/{$set->uuid}")->assertOk()->getContent();
 
     expect($html)
-        ->toContain('<link rel="canonical" href="'.$own.'">')
-        ->toContain('hreflang="x-default" href="'.$own.'"')
-        ->not->toContain('hreflang="ru"');
+        ->toContain('<link rel="canonical" href="http://localhost/uz/games/'.$set->uuid.'">')
+        ->not->toContain('hreflang=');
 });

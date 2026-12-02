@@ -101,7 +101,7 @@
 @push('scripts')
     <script type="application/ld+json">
         {!! json_encode([
-            '@context' => 'https://schema.org',
+            '@'.'context' => 'https://schema.org',
             '@type' => 'Article',
             'headline' => $post->title,
             'description' => $post->meta_description ?: $post->excerpt,
@@ -113,6 +113,6 @@
             ] : null,
             'image' => $post->cover_url ? [$post->cover_url] : null,
             'mainEntityOfPage' => url()->current(),
-        ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_PRETTY_PRINT) !!}
+        ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE) !!}
     </script>
 @endpush

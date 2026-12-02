@@ -107,3 +107,100 @@ it('publishes no loc that refuses an anonymous visitor', function () {
         expect($this->get($path)->getStatusCode())->toBe(200, $path.' is in the sitemap but does not answer 200 to a guest');
     }
 });
+
+it('dates a legal page from its published version and a game hub from its newest public set', function () {
+    config(['app.public_url' => 'https://edugames.uz', 'legal.versions.offer' => '2026-10-12']);
+
+    $owner = User::factory()->create();
+
+    $set = ContentSet::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'uuid' => (string) Str::uuid(),
+        'owner_id' => $owner->getKey(),
+        'type' => GameContentService::SET_TYPE,
+        'title' => 'Hub set',
+        'slug' => 'hub-set',
+        'language' => 'uz',
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'status' => 'published',
+        'items_count' => 0,
+        'config' => ['game_key' => GameContentService::GAME_JEOPARDY],
+    ]);
+
+    ContentSet::query()->whereKey($set->getKey())->toBase()->update(['updated_at' => '2026-11-20 10:00:00']);
+
+    $xml = $this->get('/sitemap.xml')->assertOk()->getContent();
+
+    $lastmodOf = function (string $loc) use ($xml): string {
+        preg_match('#<url><loc>'.preg_quote($loc, '#').'</loc><lastmod>([^<]+)</lastmod></url>#', $xml, $matches);
+
+        return $matches[1] ?? '';
+    };
+
+    expect($lastmodOf('https://edugames.uz/uz/public-offer'))->toStartWith('2026-10-12')
+        ->and($lastmodOf('https://edugames.uz/en/public-offer'))->toStartWith('2026-10-12')
+        ->and($lastmodOf('https://edugames.uz/uz/games/jeopardy'))->toStartWith('2026-11-20')
+        ->and($lastmodOf('https://edugames.uz/uz/games/baraban'))->toBe('')
+        ->and($lastmodOf('https://edugames.uz/uz/about'))->toBe('');
+});
+
+it('dates a hub from a set that only lists the game among its supported ones', function () {
+    config(['app.public_url' => 'https://edugames.uz']);
+
+    $owner = User::factory()->create();
+
+    $supported = ContentSet::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'uuid' => (string) Str::uuid(),
+        'owner_id' => $owner->getKey(),
+        'type' => GameContentService::SET_TYPE,
+        'title' => 'Supported set',
+        'slug' => 'supported-set',
+        'language' => 'uz',
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'status' => 'published',
+        'items_count' => 0,
+        'config' => ['game_key' => GameContentService::GAME_BARABAN, 'supported_games' => [GameContentService::GAME_TICKETS]],
+    ]);
+
+    $legacy = ContentSet::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'uuid' => (string) Str::uuid(),
+        'owner_id' => $owner->getKey(),
+        'type' => GameContentService::SET_TYPE,
+        'title' => 'Legacy set',
+        'slug' => 'legacy-set',
+        'language' => 'uz',
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'status' => 'published',
+        'items_count' => 0,
+        'config' => ['subject_fallback' => 'other'],
+    ]);
+
+    ContentSet::query()->whereKey($supported->getKey())->toBase()->update(['updated_at' => '2026-11-18 09:00:00']);
+    ContentSet::query()->whereKey($legacy->getKey())->toBase()->update(['updated_at' => '2026-11-19 09:00:00']);
+
+    $xml = $this->get('/sitemap.xml')->assertOk()->getContent();
+
+    expect($xml)->toContain('<loc>https://edugames.uz/uz/games/tickets</loc><lastmod>2026-11-18')
+        ->and($xml)->toContain('<loc>https://edugames.uz/uz/games/tug-of-war</loc><lastmod>2026-11-19');
+});
+
+it('keeps the sitemap answering when a legal version is not a date', function (string $version) {
+    config(['app.public_url' => 'https://edugames.uz', 'legal.versions.offer' => $version]);
+
+    $xml = $this->get('/sitemap.xml')->assertOk()->getContent();
+
+    expect($xml)->toContain('<loc>https://edugames.uz/uz/public-offer</loc></url>')
+        ->and($xml)->not->toContain('https://edugames.uz/uz/public-offer</loc><lastmod>');
+})->with(['draft', '2026-13-45']);
+
+it('keeps the sitemap answering when a legal version is not even a string', function () {
+    // A config value is edited by hand; a list or a null there must not take the sitemap down.
+    config(['app.public_url' => 'https://edugames.uz', 'legal.versions.offer' => ['2026-10-12']]);
+
+    $xml = $this->get('/sitemap.xml')->assertOk()->getContent();
+
+    expect($xml)->toContain('<loc>https://edugames.uz/uz/public-offer</loc></url>')
+        ->and($xml)->not->toContain('https://edugames.uz/uz/public-offer</loc><lastmod>');
+});

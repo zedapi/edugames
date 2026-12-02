@@ -26,6 +26,7 @@ class RequireCurrentLegalConsent
         'profile.avatar.file',
         'impersonation.leave',
         'api.me.account.destroy',
+        'api.locale.update',
         'api.me.locale.update',
     ];
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\GameControllerHelpers;
+use App\Http\Controllers\Concerns\RedirectsPastLastPage;
 use App\Models\ContentSet;
 use App\Models\User;
 use App\Services\Games\GameContentService;
@@ -12,6 +13,7 @@ use App\Support\ContentLanguages;
 use App\Support\QueryParam;
 use App\Support\StructuredData;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
@@ -19,6 +21,7 @@ use Illuminate\View\View;
 class GameHubController extends Controller
 {
     use GameControllerHelpers;
+    use RedirectsPastLastPage;
 
     public function __construct(
         private readonly GameContentService $games,
@@ -26,7 +29,7 @@ class GameHubController extends Controller
         private readonly GameHubCacheService $hubCache,
     ) {}
 
-    public function tugOfWarHub(Request $request): View
+    public function tugOfWarHub(Request $request): RedirectResponse|View
     {
         $user = $request->user();
         $tab = $this->resolveHubTab($request);
@@ -47,11 +50,16 @@ class GameHubController extends Controller
         $mineSets = $user
             ? $this->hubPaginator($request, $user, 'me', GameContentService::GAME_TUG_OF_WAR, $filters, 'me_page')
             : null;
+        $activeSets = $tab === 'me' && $mineSets ? $mineSets : $publicSets;
+
+        if ($redirect = $this->redirectPastLastPage($activeSets)) {
+            return $redirect;
+        }
 
         return view('pages.games.tug-of-war-hub', [
             'title' => __('games.tug_of_war_hub_title'),
-            'seo' => $this->hubSeo(GameContentService::GAME_TUG_OF_WAR, (string) __('games.tug_of_war_hub_title')),
-            'sets' => $tab === 'me' && $mineSets ? $mineSets : $publicSets,
+            'seo' => $this->hubSeo(GameContentService::GAME_TUG_OF_WAR, (string) __('games.tug_of_war_hub_title'), $activeSets),
+            'sets' => $activeSets,
             'demoSets' => $demoSets,
             'publicSets' => $publicSets,
             'mineSets' => $mineSets,
@@ -75,37 +83,37 @@ class GameHubController extends Controller
         ]);
     }
 
-    public function barabanHub(Request $request): View
+    public function barabanHub(Request $request): RedirectResponse|View
     {
         return $this->renderSimpleHub($request, GameContentService::GAME_BARABAN, 'pages.games.baraban-hub', __('baraban.page_title'));
     }
 
-    public function matchPairsHub(Request $request): View
+    public function matchPairsHub(Request $request): RedirectResponse|View
     {
         return $this->renderSimpleHub($request, GameContentService::GAME_MATCH_PAIRS, 'pages.games.match-pairs-hub', __('games.match_pairs_hub_title'));
     }
 
-    public function jeopardyHub(Request $request): View
+    public function jeopardyHub(Request $request): RedirectResponse|View
     {
         return $this->renderSimpleHub($request, GameContentService::GAME_JEOPARDY, 'pages.games.jeopardy-hub', __('jeopardy.hub_title'));
     }
 
-    public function ticketsHub(Request $request): View
+    public function ticketsHub(Request $request): RedirectResponse|View
     {
         return $this->renderSimpleHub($request, GameContentService::GAME_TICKETS, 'pages.games.tickets-hub', __('tickets.hub_title'));
     }
 
-    public function trueFalseHub(Request $request): View
+    public function trueFalseHub(Request $request): RedirectResponse|View
     {
         return $this->renderSimpleHub($request, GameContentService::GAME_TRUE_FALSE, 'pages.games.true-false-hub', __('true_false.hub_title'));
     }
 
-    public function groupingHub(Request $request): View
+    public function groupingHub(Request $request): RedirectResponse|View
     {
         return $this->renderSimpleHub($request, GameContentService::GAME_GROUPING, 'pages.games.grouping-hub', __('grouping.title'));
     }
 
-    private function renderSimpleHub(Request $request, string $gameKey, string $view, string $title): View
+    private function renderSimpleHub(Request $request, string $gameKey, string $view, string $title): RedirectResponse|View
     {
         $user = $request->user();
         $tab = $this->resolveHubTab($request);
@@ -114,11 +122,16 @@ class GameHubController extends Controller
 
         $publicSets = $this->hubPaginator($request, $user, 'public', $gameKey, $filters, 'public_page');
         $mineSets = $user ? $this->hubPaginator($request, $user, 'me', $gameKey, $filters, 'me_page') : null;
+        $activeSets = $tab === 'me' && $mineSets ? $mineSets : $publicSets;
+
+        if ($redirect = $this->redirectPastLastPage($activeSets)) {
+            return $redirect;
+        }
 
         return view($view, [
             'title' => $title,
-            'seo' => $this->hubSeo($gameKey, $title),
-            'sets' => $tab === 'me' && $mineSets ? $mineSets : $publicSets,
+            'seo' => $this->hubSeo($gameKey, $title, $activeSets),
+            'sets' => $activeSets,
             'publicSets' => $publicSets,
             'mineSets' => $mineSets,
             'currentTab' => $tab,
@@ -159,15 +172,16 @@ class GameHubController extends Controller
     // ── private helpers ───────────────────────────────────────────────────────
 
     /**
-     * @return array{json_ld: array<string, mixed>}
+     * @return array{json_ld: array<string, mixed>, page: LengthAwarePaginator}
      */
-    private function hubSeo(string $gameKey, string $title): array
+    private function hubSeo(string $gameKey, string $title, LengthAwarePaginator $activeSets): array
     {
         return [
             'json_ld' => StructuredData::gameBreadcrumbs(
                 $title,
                 route($this->hubRouteName($gameKey), ['locale' => app()->getLocale()]),
             ),
+            'page' => $activeSets,
         ];
     }
 

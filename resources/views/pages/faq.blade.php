@@ -60,7 +60,7 @@
             'text' => $faq['answer'],
         ],
     ], $allItems),
-], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}
+], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) !!}
 </script>
 @endif
 @endpush

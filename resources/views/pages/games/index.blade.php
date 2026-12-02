@@ -53,16 +53,8 @@
                             </div>
 
                             <div class="relative z-10 flex flex-1 flex-col p-5 pointer-events-none">
-                                <div class="mb-3 flex flex-wrap gap-2">
-                                    @if ($game['guest_playable'])
-                                        <span
-                                            data-game-access-badge="guest"
-                                            class="inline-flex items-center gap-1.5 rounded-full bg-success-50 px-2.5 py-1 text-[11px] font-semibold text-success-700 ring-1 ring-success-100 dark:bg-success-500/10 dark:text-success-300 dark:ring-success-500/20"
-                                        >
-                                            <x-menu.icon name="check" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                            <span class="whitespace-nowrap">{{ __('games.hub_badges.no_registration') }}</span>
-                                        </span>
-                                    @else
+                                @unless ($game['guest_playable'])
+                                    <div class="mb-3 flex flex-wrap gap-2">
                                         <span
                                             data-game-access-badge="sign-in"
                                             class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-600 ring-1 ring-gray-200 dark:bg-white/5 dark:text-gray-300 dark:ring-gray-700"
@@ -70,8 +62,8 @@
                                             <x-menu.icon name="lock" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                                             <span class="whitespace-nowrap">{{ __('games.hub_badges.sign_in_to_host') }}</span>
                                         </span>
-                                    @endif
-                                </div>
+                                    </div>
+                                @endunless
                                 <h2 class="text-2xl font-semibold tracking-tight text-gray-900 dark:text-white/90">{{ $game['label'] }}</h2>
                                 <p class="mt-3 line-clamp-3 min-w-0 break-words text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $game['description'] }}</p>
 

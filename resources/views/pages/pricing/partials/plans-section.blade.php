@@ -64,7 +64,7 @@
 @endphp
 
 @if (count($plans) > 0)
-    <div class="px-5 py-6 sm:px-6">
+    <div class="pricing-plan-shell px-5 py-6 sm:px-6">
         <div class="pricing-plan-padding">
             <div class="pricing-plan-grid{{ $planGridClass }}">
                 @foreach ($plans as $plan)
@@ -165,10 +165,11 @@
 
                             <div class="mt-auto pt-5">
                                 @if ($isCurrentPlan)
+                                    {{-- `aria-disabled`, not `disabled`: a scrolling row whose current plan
+                                         carries no focusable control scrolls past the reader's own plan. --}}
                                     <button type="button"
-                                        disabled
                                         aria-disabled="true"
-                                        class="inline-flex min-h-11 w-full cursor-default items-center justify-center gap-2 rounded-xl border py-2.5 border-brand-200 bg-brand-50 px-4 text-sm font-semibold text-brand-700 shadow-theme-xs dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
+                                        class="inline-flex min-h-11 w-full cursor-default items-center justify-center gap-2 rounded-xl border py-2.5 border-brand-200 bg-brand-50 px-4 text-sm font-semibold text-brand-700 shadow-theme-xs focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200 dark:focus-visible:ring-offset-gray-900">
                                         <span>{{ __('pricing.current_plan_cta') }}</span>
                                     </button>
                                 @elseif (! $isFree && auth()->check())

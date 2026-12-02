@@ -8,6 +8,8 @@
     <img
         src="{{ $flagUrl }}"
         alt=""
+        width="20"
+        height="20"
         loading="lazy"
         decoding="async"
         class="h-full w-full object-cover"

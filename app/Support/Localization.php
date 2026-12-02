@@ -86,31 +86,24 @@ class Localization
     public static function detect(Request $request): string
     {
         $routeLocale = self::normalize($request->route('locale'));
+        $addressCarriesTheContentLanguage = self::isContentSetRouteOf($request);
 
-        if (self::isEnabled($routeLocale)) {
+        if (self::isEnabled($routeLocale) && ! $addressCarriesTheContentLanguage) {
             return $routeLocale;
         }
 
-        $requestLocale = self::normalize($request->headers->get('X-Locale') ?: QueryParam::nullable($request, 'locale'));
+        // A per-request override is a client's statement about one response, so on a set route —
+        // where the address is not the reader's choice either — only a kept choice decides (O-310).
+        $readerLocale = $addressCarriesTheContentLanguage
+            ? self::storedPreference($request)
+            : self::readerPreference($request);
 
-        if (self::isEnabled($requestLocale)) {
-            return $requestLocale;
+        if ($readerLocale !== null) {
+            return $readerLocale;
         }
 
-        $user = $request->user();
-
-        foreach (['locale', 'preferred_locale'] as $key) {
-            $userLocale = self::normalize(data_get($user, $key));
-
-            if (self::isEnabled($userLocale)) {
-                return $userLocale;
-            }
-        }
-
-        $cookieLocale = self::normalize($request->cookie('locale'));
-
-        if (self::isEnabled($cookieLocale)) {
-            return $cookieLocale;
+        if (self::isEnabled($routeLocale)) {
+            return $routeLocale;
         }
 
         foreach ($request->getLanguages() as $language) {
@@ -572,6 +565,48 @@ class Localization
         return $locale !== null && self::isEnabled($locale) ? $locale : self::siteDefaultLocale();
     }
 
+    /** A set has one address, so these routes carry no locale choice of their own (O-309). */
+    public static function isContentSetRoute(): bool
+    {
+        return self::isContentSetRouteOf(request());
+    }
+
+    public static function isContentSetRouteOf(Request $request): bool
+    {
+        return in_array($request->route()?->getName(), self::CONTENT_SET_ROUTES, true);
+    }
+
+    /** What this one request asks to be answered in, which is a client's statement and never a stored choice. */
+    public static function requestOverride(Request $request): ?string
+    {
+        $requestLocale = self::normalize($request->headers->get('X-Locale') ?: QueryParam::nullable($request, 'locale'));
+
+        return self::isEnabled($requestLocale) ? $requestLocale : null;
+    }
+
+    /** The language the reader has chosen and kept, or null when they never chose one. */
+    public static function storedPreference(Request $request): ?string
+    {
+        $user = $request->user();
+
+        foreach (['locale', 'preferred_locale'] as $key) {
+            $userLocale = self::normalize(data_get($user, $key));
+
+            if (self::isEnabled($userLocale)) {
+                return $userLocale;
+            }
+        }
+
+        $cookieLocale = self::normalize($request->cookie('locale'));
+
+        return self::isEnabled($cookieLocale) ? $cookieLocale : null;
+    }
+
+    public static function readerPreference(Request $request): ?string
+    {
+        return self::requestOverride($request) ?? self::storedPreference($request);
+    }
+
     public static function contentSetCanonicalUrl(): ?string
     {
         $routeName = request()->route()?->getName();
@@ -581,7 +616,8 @@ class Localization
             return null;
         }
 
-        return self::localizedRoute($routeName, ['locale' => self::contentSetLocale($set), 'contentSet' => $set]);
+        // Every game page of a set consolidates onto the set page (O-308).
+        return self::localizedRoute('games.show', ['locale' => self::contentSetLocale($set), 'contentSet' => $set]);
     }
 
     private static function contentSetUrlFor(string $locale, array $query, bool $strict, string $routeName): ?string
@@ -598,7 +634,8 @@ class Localization
             return '';
         }
 
-        return self::localizedRoute($routeName, ['locale' => $locale, 'contentSet' => $set], $query);
+        // The set's own language, never the requested one, or the link only answers 301 (O-309).
+        return self::localizedRoute($routeName, ['locale' => $contentLocale, 'contentSet' => $set], $query);
     }
 
     private static function localizedRoute(string $name, array $routeParameters, array $query = []): string

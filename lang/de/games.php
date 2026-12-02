@@ -31,7 +31,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'page_subtitle' => 'Erstellen Sie ein Fragenset und verwenden Sie es in den verfügbaren Spielmodi.',
     'games_hub_subtitle' => 'Kostenlose Lernspiele für den Unterricht und für zu Hause: Die meisten lassen sich ohne Konto spielen.',
     'hub_badges' => [
-        'no_registration' => 'Ohne Registrierung',
         'sign_in_to_host' => 'Zum Moderieren anmelden',
     ],
     'hub_intro' => [

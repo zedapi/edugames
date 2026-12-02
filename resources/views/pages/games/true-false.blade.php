@@ -56,7 +56,7 @@
             soundBase: @json(asset('assets/true-false/sound'), \App\Support\Json::SCRIPT),
             homeUrl: @json(Localization::path('/', $locale), \App\Support\Json::SCRIPT),
             hubUrl: @json(route('games.true-false.hub', ['locale' => $locale]), \App\Support\Json::SCRIPT),
-            setUrl: @json(route('games.show', ['locale' => $locale, 'contentSet' => $contentSet]), \App\Support\Json::SCRIPT),
+            setUrl: @json(route('games.show', ['locale' => Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]), \App\Support\Json::SCRIPT),
         };
     </script>
 </head>

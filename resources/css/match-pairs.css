@@ -4,6 +4,7 @@
 :root {
     color-scheme: light dark;
     --mp-card-scale: 1;
+    --mp-flow: 0;
     --mp-board-columns: 4;
     --mp-board-max: 72rem;
     --mp-stage-max: 1320px;
@@ -404,7 +405,8 @@ button {
 }
 
 .mp-board-shell {
-    min-height: clamp(20rem, 54vh, 40rem);
+    min-height: min(clamp(20rem, 54vh, 40rem), var(--mp-board-box-h, 100vh));
+    max-height: var(--mp-board-box-h, none);
     display: grid;
     align-items: center;
     padding: clamp(0.6rem, 1.2vw, 1rem);
@@ -414,6 +416,16 @@ button {
     backdrop-filter: none;
 }
 
+/* The shell is the box the board was fitted to, so it is also the scroller when the card
+   floor beat the box: the page keeps its own height and only the board moves. The gutter
+   is reserved so a scrollbar appearing cannot narrow the box the next fit reads. */
+.mp-board-shell[data-mp-scrolls] {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    align-items: start;
+}
+
 .mp-board {
     display: grid;
     grid-template-columns: repeat(var(--mp-board-columns), minmax(0, 1fr));
@@ -421,7 +433,6 @@ button {
     width: min(100%, calc(var(--mp-board-max) * var(--mp-card-scale)));
     margin-inline: auto;
     align-content: start;
-    transition: width 180ms ease;
 }
 
 .mp-card {
@@ -892,7 +903,6 @@ button {
 @media (min-width: 1600px) {
     :root {
         --mp-stage-max: 1520px;
-        --mp-board-max: 108rem;
     }
 
     .mp-shell {
@@ -903,26 +913,12 @@ button {
 @media (min-width: 2200px) {
     :root {
         --mp-stage-max: 1820px;
-        --mp-board-max: 118rem;
     }
 }
 
 @media (min-width: 2560px) {
     :root {
         --mp-stage-max: 2140px;
-        --mp-board-max: 126rem;
-    }
-}
-
-@media (max-width: 1599.98px) {
-    .mp-board {
-        grid-template-columns: repeat(var(--mp-board-columns-lg, 6), minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 1180px) {
-    .mp-board {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
 
@@ -933,10 +929,14 @@ button {
 
     .mp-board-shell {
         min-height: clamp(16rem, 46vh, 32rem);
+        max-height: none;
         padding: 0.2rem 0;
     }
 
+    /* The flow regime: the cards keep a thumb-sized box and the page scrolls, so the
+       script leaves the board alone here instead of fitting it to the viewport. */
     .mp-board {
+        --mp-flow: 1;
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
@@ -979,7 +979,7 @@ button {
     }
 
     .mp-board-shell {
-        min-height: 18rem;
+        min-height: min(18rem, var(--mp-board-box-h, 18rem));
     }
 }
 
@@ -1023,4 +1023,9 @@ html::backdrop {
     overflow-wrap: anywhere;
     padding: 0.5rem;
     text-align: center;
+}
+
+.view-btn[aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: default;
 }
