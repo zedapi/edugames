@@ -125,7 +125,12 @@ jobs:
         with:
           name: release-${{ github.sha }}
           path: release-*.tar.gz
-          retention-days: 30
+          # Seven days, not thirty (O-325): an artifact is ~107 MB, a deploy takes it
+          # within hours, and on the former account a month of releases filled the
+          # included Actions storage and refused every workflow run with an empty-named
+          # `startup_failure`. This account's quota is not measurable from here, so the
+          # retention stays where the owner put it.
+          retention-days: 7
 
       - name: Deploy checklist
         run: |
