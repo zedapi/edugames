@@ -1257,7 +1257,7 @@ it('purges removed cover media after the update transaction commits', function (
     expect(MediaAsset::query()->whereKey($cover->getKey())->exists())->toBeFalse();
 });
 
-it('points every locale variant of a set page at the set language as its one canonical', function (string $setLanguage, string $viewLocale, string $canonicalLocale): void {
+it('gives a set page one canonical, one cluster member and a switcher that stays on it', function (string $setLanguage, string $canonicalLocale): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -1268,7 +1268,7 @@ it('points every locale variant of a set page at the set language as its one can
     $set->forceFill(['language' => $setLanguage])->save();
     $own = "http://localhost/{$canonicalLocale}/games/{$set->uuid}";
 
-    $html = $this->get("/{$viewLocale}/games/{$set->uuid}")->assertOk()->getContent();
+    $html = $this->get("/{$canonicalLocale}/games/{$set->uuid}")->assertOk()->getContent();
 
     expect($html)
         ->toContain('<link rel="canonical" href="'.$own.'">')
@@ -1276,19 +1276,14 @@ it('points every locale variant of a set page at the set language as its one can
         ->toContain('hreflang="x-default" href="'.$own.'"');
 
     foreach (array_diff(['uz', 'ru', 'en', 'de', 'es'], [$canonicalLocale]) as $other) {
-        expect($html)->not->toContain('hreflang="'.$other.'"');
+        expect($html)
+            ->not->toContain('hreflang="'.$other.'"')
+            ->not->toContain("/{$other}/games/{$set->uuid}");
     }
-
-    $switchTo = $viewLocale === 'en' ? 'de' : 'en';
-    expect($html)->toContain("/{$switchTo}/games/{$set->uuid}");
 })->with([
-    'uz set seen in uz' => ['uz', 'uz', 'uz'],
-    'uz set seen in ru' => ['uz', 'ru', 'uz'],
-    'uz set seen in en' => ['uz', 'en', 'uz'],
-    'ru set seen in uz' => ['ru', 'uz', 'ru'],
-    'ru set seen in ru' => ['ru', 'ru', 'ru'],
-    'kk set seen in ru' => ['kk', 'ru', 'uz'],
-    'kk set seen in de' => ['kk', 'de', 'uz'],
+    'uz set' => ['uz', 'uz'],
+    'ru set' => ['ru', 'ru'],
+    'set language not enabled' => ['kk', 'uz'],
 ]);
 
 it('lists a set whose language is not enabled under the site default locale whatever the requester speaks', function (string $acceptLanguage): void {
@@ -1309,7 +1304,7 @@ it('lists a set whose language is not enabled under the site default locale what
     expect($xml)->not->toContain("/{$acceptLanguage}/games/{$set->uuid}");
 })->with(['ru', 'de']);
 
-it('points every locale variant of a set play page at the set language as its one canonical', function (string $setLanguage, string $viewLocale, string $canonicalLocale): void {
+it('redirects a set page asked for in another locale to the set language', function (string $setLanguage, string $viewLocale, string $canonicalLocale): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -1318,24 +1313,89 @@ it('points every locale variant of a set play page at the set language as its on
 
     $set = ContentSet::query()->firstOrFail();
     $set->forceFill(['language' => $setLanguage])->save();
-    $own = "http://localhost/{$canonicalLocale}/games/tug-of-war/{$set->uuid}";
 
-    $html = $this->actingAs($user)->get("/{$viewLocale}/games/tug-of-war/{$set->uuid}")->assertOk()->getContent();
+    $this->actingAs($user)
+        ->get("/{$viewLocale}/games/tug-of-war/{$set->uuid}")
+        ->assertRedirect("http://localhost/{$canonicalLocale}/games/tug-of-war/{$set->uuid}")
+        ->assertStatus(301);
 
-    expect($html)
-        ->toContain('<link rel="canonical" href="'.$own.'">')
-        ->toContain('hreflang="'.$canonicalLocale.'" href="'.$own.'"')
-        ->toContain('hreflang="x-default" href="'.$own.'"')
-        ->toContain('<meta property="og:url" content="'.$own.'">');
-
-    foreach (array_diff(['uz', 'ru', 'en', 'de', 'es'], [$canonicalLocale]) as $other) {
-        expect($html)->not->toContain('hreflang="'.$other.'"');
-    }
+    $this->actingAs($user)
+        ->get("/{$viewLocale}/games/{$set->uuid}")
+        ->assertRedirect("http://localhost/{$canonicalLocale}/games/{$set->uuid}")
+        ->assertStatus(301);
 })->with([
     'uz set played in ru' => ['uz', 'ru', 'uz'],
     'ru set played in uz' => ['ru', 'uz', 'ru'],
     'kk set played in de' => ['kk', 'de', 'uz'],
 ]);
+
+it('offers the language control on a set page in every locale and gives the set no second address', function (string $locale): void {
+    $owner = User::factory()->create();
+
+    $this->actingAs($owner)
+        ->post('/uz/games', gamePayload(['visibility' => GameContentService::VISIBILITY_PUBLIC]))
+        ->assertRedirect();
+
+    $set = ContentSet::query()->firstOrFail();
+    $set->forceFill(['language' => $locale])->save();
+
+    $setPage = $this->actingAs($owner)->get("/{$locale}/games/{$set->uuid}")->assertOk()->getContent();
+    $hub = $this->actingAs($owner)->get("/{$locale}/games")->assertOk()->getContent();
+
+    // Escaped, or the uz apostrophe turns both assertions into no-ops.
+    $label = e((string) trans('navigation.change_language', [], $locale));
+
+    expect($setPage)->toContain($label)
+        ->and($hub)->toContain($label);
+
+    foreach (['uz', 'ru', 'en', 'de', 'es'] as $other) {
+        if ($other !== $locale) {
+            expect($setPage)->not->toContain("/{$other}/games/{$set->uuid}");
+        }
+    }
+})->with(['uz', 'ru', 'en', 'de', 'es']);
+
+it('refuses a private set in another locale without disclosing its language', function (): void {
+    $owner = User::factory()->create();
+
+    $this->actingAs($owner)
+        ->post('/uz/games', gamePayload(['visibility' => GameContentService::VISIBILITY_PRIVATE]))
+        ->assertRedirect();
+
+    $set = ContentSet::query()->firstOrFail();
+    $set->forceFill(['language' => 'ru'])->save();
+
+    auth()->logout();
+
+    $this->get("/uz/games/{$set->uuid}")->assertForbidden();
+    $this->get("/uz/games/tug-of-war/{$set->uuid}")->assertForbidden();
+});
+
+it('points a set play page at the set page as its one canonical and publishes no cluster of its own', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post('/uz/games', gamePayload(['visibility' => GameContentService::VISIBILITY_PUBLIC]))
+        ->assertRedirect();
+
+    $set = ContentSet::query()->firstOrFail();
+    $set->forceFill(['language' => 'uz'])->save();
+    $setPage = "http://localhost/uz/games/{$set->uuid}";
+
+    $html = $this->actingAs($user)->get("/uz/games/tug-of-war/{$set->uuid}")->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('<link rel="canonical" href="'.$setPage.'">')
+        ->toContain('<meta property="og:url" content="'.$setPage.'">')
+        ->not->toContain('hreflang=');
+
+    $setHtml = $this->actingAs($user)->get("/uz/games/{$set->uuid}")->assertOk()->getContent();
+
+    expect($setHtml)
+        ->toContain('<link rel="canonical" href="'.$setPage.'">')
+        ->toContain('hreflang="uz" href="'.$setPage.'"')
+        ->toContain('hreflang="x-default" href="'.$setPage.'"');
+});
 
 it('covers every set play route with the content-language canonical', function (): void {
     $playRoutes = collect(Route::getRoutes()->getRoutes())

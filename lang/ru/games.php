@@ -31,7 +31,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'page_subtitle' => 'Создайте один набор вопросов и используйте его в доступных игровых режимах.',
     'games_hub_subtitle' => 'Бесплатные обучающие игры для урока и дома: в большинство из них можно играть без регистрации.',
     'hub_badges' => [
-        'no_registration' => 'Без регистрации',
         'sign_in_to_host' => 'Вход — для ведущего',
     ],
     'hub_intro' => [

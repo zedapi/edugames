@@ -1,4 +1,5 @@
 import '../css/match-pairs.css';
+import { BOARD_FIT_DEFAULTS, isFlowRegime, measureBoardBox, resolveBoardFit, resolveZoomState } from './lib/board-fit.js';
 import { renderRich } from './lib/render-rich.js';
 import { goHomeOrBack } from './lib/home-nav.js';
 
@@ -14,6 +15,8 @@ window.addEventListener('load', () => {
 
 const SOUND_KEY = 'edugames:match-pairs:sound';
 const ZOOM_KEY = 'edugames:match-pairs:zoom';
+const ZOOM_MIN_PERCENT = 80;
+const ZOOM_STEP_PERCENT = 10;
 
 const defaultI18n = {
     ready_hint: 'Flip two cards and find their pair.',
@@ -95,6 +98,9 @@ class MatchPairsGame {
 
         this.soundEnabled = true;
         this.zoom = 100;
+        this.zoomMax = 100;
+        this.zoomScalable = true;
+        this.zoomPreference = 100;
         this.elapsedSeconds = 0;
         this.moves = 0;
         this.matchedPairs = 0;
@@ -122,6 +128,8 @@ class MatchPairsGame {
     collectElements() {
         return {
             board: this.root.querySelector('#mpBoard'),
+            boardShell: this.root.querySelector('.mp-board-shell'),
+            shell: this.root.querySelector('.mp-shell'),
             emptyState: this.root.querySelector('#mpEmptyState'),
             status: this.root.querySelector('#mpStatus'),
             timerValue: this.root.querySelector('#mpTimerValue'),
@@ -236,7 +244,7 @@ class MatchPairsGame {
 
     boot() {
         this.soundEnabled = this.resolveSoundState();
-        this.zoom = this.resolveZoom();
+        this.zoomPreference = this.resolveZoom();
 
         this.bindControls();
         this.applySoundState(this.soundEnabled, false);
@@ -302,11 +310,19 @@ class MatchPairsGame {
         });
 
         this.elements.zoomOutBtn?.addEventListener('click', () => {
-            this.applyZoom(this.zoom - 10);
+            if (this.elements.zoomOutBtn.getAttribute('aria-disabled') === 'true') {
+                return;
+            }
+
+            this.applyZoom(this.zoom - ZOOM_STEP_PERCENT);
         });
 
         this.elements.zoomInBtn?.addEventListener('click', () => {
-            this.applyZoom(this.zoom + 10);
+            if (this.elements.zoomInBtn.getAttribute('aria-disabled') === 'true') {
+                return;
+            }
+
+            this.applyZoom(this.zoom + ZOOM_STEP_PERCENT);
         });
 
         this.elements.fullscreenBtn?.addEventListener('click', () => {
@@ -330,6 +346,20 @@ class MatchPairsGame {
         window.addEventListener('resize', () => {
             this.scheduleBoardLayout();
         }, { passive: true });
+
+        // The consent banner changes `.mp-shell`'s padding, which the board's own box
+        // never reports: both elements are observed.
+        if (typeof ResizeObserver === 'function') {
+            this.boardObserver = new ResizeObserver(() => {
+                this.scheduleBoardLayout();
+            });
+
+            [this.elements.boardShell, this.elements.shell].forEach((element) => {
+                if (element) {
+                    this.boardObserver.observe(element);
+                }
+            });
+        }
 
         document.addEventListener('click', (event) => {
             if (!this.viewControlsOpen || !this.elements.viewControls) {
@@ -442,45 +472,49 @@ class MatchPairsGame {
     }
 
     applyBoardLayout(cardCount) {
-        if (!this.elements.board) {
+        const board = this.elements.board;
+        const shell = this.elements.boardShell;
+
+        if (!board || !shell) {
             return;
         }
 
-        const [columns, maxWidth] = this.resolveBoardLayout(cardCount);
-        this.elements.board.style.setProperty('--mp-board-columns', String(columns));
-        this.elements.board.style.setProperty('--mp-board-columns-lg', String(Math.min(columns, 6)));
-        this.elements.board.style.setProperty('--mp-board-max', maxWidth);
-    }
+        const boardStyle = window.getComputedStyle(board);
 
-    // Cards are square, so the grid fills the viewport when columns/rows matches
-    // the viewport's own aspect ratio: columns = sqrt(cardCount * ratio). A column
-    // count that strands the last row still looks worse than one slightly further
-    // from that ideal, so an exact divisor wins ties. Only innerWidth/innerHeight
-    // are read - never a laid-out element - so this never forces a reflow; CSS
-    // caps the result again on smaller breakpoints.
-    resolveBoardLayout(cardCount) {
-        const viewportRatio = clamp(
-            (window.innerWidth || 1) / Math.max(window.innerHeight || 1, 1),
-            0.5,
-            2.6,
-        );
-        const ideal = Math.sqrt(Math.max(cardCount, 1) * viewportRatio);
-        let columns = clamp(Math.round(ideal), 2, 10);
-        let bestScore = Infinity;
+        if (isFlowRegime(boardStyle)) {
+            this.setBoardProperty('--mp-board-columns', '');
+            this.setBoardProperty('--mp-board-max', '');
+            shell.style.removeProperty('--mp-board-box-h');
+            shell.toggleAttribute('data-mp-scrolls', false);
+            this.applyZoomState({ maxZoomPercent: 100, scalable: false });
 
-        for (let candidate = 2; candidate <= 10; candidate += 1) {
-            const orphans = (candidate - (cardCount % candidate)) % candidate;
-            const score = Math.abs(candidate - ideal) + (orphans * 0.75);
-
-            if (score < bestScore) {
-                bestScore = score;
-                columns = candidate;
-            }
+            return;
         }
 
-        const maxWidth = `${clamp(columns * 11.5, 30, 132)}rem`;
+        const box = measureBoardBox(shell, boardStyle);
+        const fit = resolveBoardFit({ cardCount, minCardPx: this.resolveCardFloor(), ...box });
 
-        return [columns, maxWidth];
+        this.setBoardProperty('--mp-board-columns', String(fit.columns));
+        this.setBoardProperty('--mp-board-max', `${Math.round(fit.boardWidth)}px`);
+        shell.style.setProperty('--mp-board-box-h', `${Math.round(box.availHeight)}px`);
+        shell.toggleAttribute('data-mp-scrolls', !fit.fits);
+        this.applyZoomState({ maxZoomPercent: fit.maxZoomPercent, scalable: true });
+    }
+
+    resolveCardFloor() {
+        const hasText = this.deck.some((card) => card.type === 'text');
+
+        return hasText ? BOARD_FIT_DEFAULTS.minTextCardPx : BOARD_FIT_DEFAULTS.minCardPx;
+    }
+
+    setBoardProperty(name, value) {
+        const board = this.elements.board;
+
+        if (!board || board.style.getPropertyValue(name) === value) {
+            return;
+        }
+
+        board.style.setProperty(name, value);
     }
 
     scheduleBoardLayout() {
@@ -873,16 +907,42 @@ class MatchPairsGame {
     }
 
     applyZoom(value, persist = true) {
-        this.zoom = clamp(value, 80, 140);
+        this.zoomPreference = Number.isFinite(value) ? value : this.zoomPreference;
+        this.applyZoomState({ maxZoomPercent: this.zoomMax, scalable: this.zoomScalable, persist });
+    }
+
+    applyZoomState({ maxZoomPercent, scalable, persist = false }) {
+        const state = resolveZoomState({
+            preference: this.zoomPreference,
+            maxZoomPercent,
+            scalable,
+        });
+
+        this.zoomMax = state.ceiling;
+        this.zoomScalable = scalable;
+        this.zoom = state.zoom;
         this.root.style.setProperty('--mp-card-scale', String(this.zoom / 100));
 
-        if (persist) {
+        if (persist && scalable) {
             safeStorageSet(ZOOM_KEY, String(this.zoom));
         }
 
         if (this.elements.zoomLabel) {
             this.elements.zoomLabel.textContent = `${this.zoom}%`;
         }
+
+        this.markZoomControl(this.elements.zoomInBtn, state.canZoomIn);
+        this.markZoomControl(this.elements.zoomOutBtn, state.canZoomOut);
+    }
+
+    // `aria-disabled`, not `disabled`: a button that disables itself under the reader's
+    // own finger hands focus back to the document.
+    markZoomControl(button, available) {
+        if (!button) {
+            return;
+        }
+
+        button.setAttribute('aria-disabled', available ? 'false' : 'true');
     }
 
     async toggleFullscreen() {

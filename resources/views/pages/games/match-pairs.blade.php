@@ -48,7 +48,7 @@
             cardBackIconUrl: @json(asset('images/logo/icon-w.svg'), \App\Support\Json::SCRIPT),
             homeUrl: @json(Localization::path('/', $locale), \App\Support\Json::SCRIPT),
             hubUrl: @json(route('games.match-pairs.hub', ['locale' => $locale]), \App\Support\Json::SCRIPT),
-            setUrl: @json(route('games.show', ['locale' => $locale, 'contentSet' => $contentSet]), \App\Support\Json::SCRIPT),
+            setUrl: @json(route('games.show', ['locale' => Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]), \App\Support\Json::SCRIPT),
             i18n: @json(array_merge((array) trans('games.match_pairs.play'), ['image_unavailable' => __('uploads.image_unavailable')]), \App\Support\Json::SCRIPT),
         };
     </script>
@@ -90,7 +90,7 @@
                         <h2>{{ __('games.match_pairs.play.empty_title') }}</h2>
                         <p>{{ __('games.match_pairs.play.empty_text') }}</p>
                         <div class="mp-empty-state__actions">
-                            <a href="{{ route('games.show', ['locale' => $locale, 'contentSet' => $contentSet]) }}" class="mp-inline-link">
+                            <a href="{{ route('games.show', ['locale' => Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}" class="mp-inline-link">
                                 <x-menu.icon name="article" class="h-4 w-4" />
                                 <span>{{ __('games.match_pairs.play.return_to_set') }}</span>
                             </a>
@@ -194,7 +194,7 @@
                         <x-menu.icon name="refresh" class="h-4 w-4" />
                         <span>{{ __('games.match_pairs.play.restart') }}</span>
                     </button>
-                    <a href="{{ route('games.show', ['locale' => $locale, 'contentSet' => $contentSet]) }}" class="mp-modal__secondary">
+                    <a href="{{ route('games.show', ['locale' => Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}" class="mp-modal__secondary">
                         <x-menu.icon name="article" class="h-4 w-4" />
                         <span>{{ __('games.match_pairs.play.return_to_set') }}</span>
                     </a>

@@ -86,6 +86,7 @@ it('keeps the Uzbek subject chip on the Uzbek hub', function (): void {
 
 it('builds the set page meta description from localized subject and grade names', function (string $locale, string $expected): void {
     $set = localizedNamesSet(User::factory()->create(), $this->subject, $this->grade);
+    $set->forceFill(['language' => $locale])->save();
 
     preg_match('/<meta name="description" content="([^"]*)"/', $this->get('/'.$locale.'/games/'.$set->uuid)->assertOk()->getContent(), $meta);
 

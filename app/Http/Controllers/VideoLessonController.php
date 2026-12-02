@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RedirectsPastLastPage;
 use App\Models\VideoLesson;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class VideoLessonController extends Controller
 {
-    public function index(Request $request): View
+    use RedirectsPastLastPage;
+
+    public function index(Request $request): RedirectResponse|View
     {
         $locale = app()->getLocale();
 
@@ -21,8 +25,15 @@ class VideoLessonController extends Controller
             ->paginate(12)
             ->withQueryString();
 
+        if ($redirect = $this->redirectPastLastPage($lessons)) {
+            return $redirect;
+        }
+
         return view('pages.videos.index', [
             'title' => __('videos.title'),
+            'seo' => $lessons->total() === 0
+                ? ['page' => $lessons, 'robots' => 'noindex, follow']
+                : ['page' => $lessons],
             'lessons' => $lessons,
         ]);
     }

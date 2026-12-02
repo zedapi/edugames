@@ -31,7 +31,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'page_subtitle' => 'Crea un conjunto de preguntas y úsalo en los modos de juego disponibles.',
     'games_hub_subtitle' => 'Juegos educativos gratis para clase y para casa: la mayoría se pueden jugar sin cuenta.',
     'hub_badges' => [
-        'no_registration' => 'Sin registro',
         'sign_in_to_host' => 'Inicie sesión para dirigir',
     ],
     'hub_intro' => [

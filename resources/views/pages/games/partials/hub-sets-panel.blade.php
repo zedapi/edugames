@@ -10,7 +10,7 @@
 
 @if (! $isMine)
     <div x-show="false" class="dashboard-surface-body" aria-hidden="true">
-        <div class="grid w-full gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <div class="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             @for ($i = 0; $i < 6; $i++)
                 <div class="h-80 rounded-[10px] border border-gray-100 bg-gray-50 motion-safe:animate-pulse dark:border-gray-800 dark:bg-white/[0.03]"></div>
             @endfor
@@ -21,7 +21,7 @@
 <div x-show="activeTab === @js($panelScope)" x-cloak id="{{ $panelPrefix }}{{ $panelScope }}" class="scroll-mt-24" role="tabpanel" aria-labelledby="{{ $panelPrefix }}tab-{{ $panelScope }}">
     @if ($showDemos || $sets->count() > 0)
         <div class="dashboard-surface-body">
-            <div class="grid w-full gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <div class="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                 @if ($showDemos)
                     @foreach ($demoSets as $demo)
                         @include('pages.games.partials.tug-demo-card', ['demo' => $demo])

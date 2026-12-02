@@ -71,7 +71,11 @@ final class AdsVisibility
         return $planCode !== '' && $planCode !== FreeSubscriptionService::PLAN_CODE;
     }
 
-    private static function requestCarriesCredential(): bool
+    /**
+     * Public because the rule is about third-party script, not about ads: the analytics
+     * loader reads the same answer, and one credential page must not have two tests.
+     */
+    public static function requestCarriesCredential(): bool
     {
         $request = request();
         $route = $request->route();

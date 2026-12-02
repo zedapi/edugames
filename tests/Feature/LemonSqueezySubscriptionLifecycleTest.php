@@ -52,16 +52,7 @@ function lemonSqueezyLiveSubscription(?User $user = null, array $overrides = [])
     return [$user, LemonSqueezyTestSupport::linkProviderSubscription($subscription)];
 }
 
-/**
- * A renewal or period end inside the paid window `lemonSqueezyLiveSubscription()` creates.
- * Spelled relative to `now()` on purpose: a literal date silently becomes a past date once
- * it passes, which is what turned every access-granting case in the dataset below red on
- * 2026-12-01.
- */
-function lemonSqueezyFuturePeriodEnd(): string
-{
-    return now()->addMonths(2)->toIso8601ZuluString('microsecond');
-}
+$insidePaidPeriod = now()->addMonths(2)->toIso8601ZuluString();
 
 it('maps each provider state to a named local status', function (
     array $attributes,
@@ -83,16 +74,16 @@ it('maps each provider state to a named local status', function (
         ->and((bool) $fresh->cancel_at_period_end)->toBe($expectedCancelAtPeriodEnd)
         ->and($user->activeSubscription()->exists())->toBe($expectedAccess);
 })->with([
-    'active' => [['status' => 'active', 'renews_at' => lemonSqueezyFuturePeriodEnd()], 'active', false, true],
-    'on_trial' => [['status' => 'on_trial', 'renews_at' => lemonSqueezyFuturePeriodEnd()], 'trialing', false, true],
+    'active' => [['status' => 'active', 'renews_at' => $insidePaidPeriod], 'active', false, true],
+    'on_trial' => [['status' => 'on_trial', 'renews_at' => $insidePaidPeriod], 'trialing', false, true],
     // The dunning window is not a lapse: the provider is still retrying the card.
-    'past_due keeps access' => [['status' => 'past_due', 'renews_at' => lemonSqueezyFuturePeriodEnd()], 'past_due', false, true],
-    'paused void ends access' => [['status' => 'paused', 'pause' => ['mode' => 'void'], 'renews_at' => lemonSqueezyFuturePeriodEnd()], 'expired', false, false],
-    'paused free keeps access' => [['status' => 'paused', 'pause' => ['mode' => 'free'], 'renews_at' => lemonSqueezyFuturePeriodEnd()], 'active', false, true],
+    'past_due keeps access' => [['status' => 'past_due', 'renews_at' => $insidePaidPeriod], 'past_due', false, true],
+    'paused void ends access' => [['status' => 'paused', 'pause' => ['mode' => 'void'], 'renews_at' => $insidePaidPeriod], 'expired', false, false],
+    'paused free keeps access' => [['status' => 'paused', 'pause' => ['mode' => 'free'], 'renews_at' => $insidePaidPeriod], 'active', false, true],
     // An absent pause mode takes the least-privileged sibling.
-    'paused with no mode ends access' => [['status' => 'paused', 'renews_at' => lemonSqueezyFuturePeriodEnd()], 'expired', false, false],
-    'unpaid' => [['status' => 'unpaid', 'renews_at' => lemonSqueezyFuturePeriodEnd()], 'expired', false, false],
-    'cancelled but unexpired' => [['status' => 'cancelled', 'ends_at' => lemonSqueezyFuturePeriodEnd()], 'active', true, true],
+    'paused with no mode ends access' => [['status' => 'paused', 'renews_at' => $insidePaidPeriod], 'expired', false, false],
+    'unpaid' => [['status' => 'unpaid', 'renews_at' => $insidePaidPeriod], 'expired', false, false],
+    'cancelled but unexpired' => [['status' => 'cancelled', 'ends_at' => $insidePaidPeriod], 'active', true, true],
     'cancelled and expired' => [['status' => 'cancelled', 'ends_at' => '2020-01-01T00:00:00.000000Z'], 'cancelled', true, false],
     'expired' => [['status' => 'expired', 'ends_at' => '2020-01-01T00:00:00.000000Z'], 'expired', false, false],
 ]);

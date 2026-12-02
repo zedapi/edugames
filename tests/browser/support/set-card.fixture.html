@@ -1,0 +1,132 @@
+<article class="group relative flex h-full cursor-pointer flex-col overflow-visible rounded-[10px] border border-gray-200 bg-white shadow-theme-xs transition hover:-translate-y-1 hover:border-brand-200 hover:shadow-theme-md dark:border-gray-800 dark:bg-gray-900/40 dark:hover:border-brand-500/30" x-data="{
+        ...gameHubSetCard({
+            visibility: 'private',
+            setKey: 'fixture-set-uuid',
+            activeTab: 'public',
+            itemsCount: 10,
+            publicMinItems: 10,
+            linkCopiedMessage: 'Havola nusxalandi.',
+            copyFailedMessage: 'Amalni bajarib bo\u0027lmadi.',
+            visibilityUpdatedMessage: 'Ko\u0027rinish yangilandi.',
+            publicRequiresMinMessage: 'Ommaviy qilish uchun kamida 10 ta savol kerak.',
+        }),
+        menuId: 'tug_of_war-public-card-menu-fixture-set-uuid',
+        openMenu() {
+            this.menuOpen = true;
+            this.$nextTick(() =&gt; this.$refs.firstMenuItem?.focus());
+        },
+        closeMenu(restoreFocus = false) {
+            this.menuOpen = false;
+
+            if (restoreFocus) {
+                this.$nextTick(() =&gt; this.$refs.menuTrigger?.focus());
+            }
+        },
+        toggleMenu() {
+            if (this.menuOpen) {
+                this.closeMenu(true);
+                return;
+            }
+
+            this.openMenu();
+        },
+    }" :class="menuOpen ? 'z-30' : 'z-0'">
+    <a href="/uz/games/fixture-set-uuid" class="absolute inset-0 z-0 rounded-[10px]" aria-label="Takrorlash to'plami"></a>
+
+    <div class="relative z-10 pointer-events-none">
+        <div class="aspect-[16/9] overflow-hidden rounded-t-[10px] border-b border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-gray-900">
+            <img src="http://localhost/images/games/b12d909c-863c-54ce-8bbb-5a06231abc40.webp" alt="Takrorlash to'plami" class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" loading="lazy">
+        </div>
+    </div>
+
+    
+    <div class="relative z-10 flex flex-1 flex-col p-4 pointer-events-none">
+        <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <h2 class="line-clamp-2 text-base font-semibold tracking-tight text-gray-900 dark:text-white/90 sm:text-lg">Takrorlash to'plami</h2>
+                                    <p class="mt-1 line-clamp-2 text-sm leading-6 text-gray-500 dark:text-gray-400">QA to'plami</p>
+                            </div>
+            
+            <span x-show="visibility !== 'public'" class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-600 ring-1 ring-gray-200 dark:bg-white/5 dark:text-gray-300 dark:ring-gray-700">
+                <svg class="h-3.5 w-3.5" aria-hidden="true" width="24" height="24" viewbox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="5.25" y="10.25" width="13.5" height="10" rx="2.2" stroke="currentColor" stroke-width="1.7"></rect>
+            <path d="M8.25 10.25V8.5C8.25 6.29086 10.0409 4.5 12.25 4.5H11.75C13.9591 4.5 15.75 6.29086 15.75 8.5V10.25" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+        </svg>
+                        
+                <span x-text="'Shaxsiy'">Shaxsiy</span>
+            </span>
+        </div>
+
+        <div class="mt-3 flex flex-wrap gap-2 text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                                        <span data-chip class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-brand-700 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-200 dark:ring-brand-500/20">
+                    <svg class="h-3.5 w-3.5 shrink-0" width="24" height="24" viewbox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M8.25 12.25V15.75" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+            <path d="M6.5 14H10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+            <path d="M15.25 13.25H15.35" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path>
+            <path d="M17.5 15.5H17.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path>
+            <path d="M7.25 7.25H16.75C18.1813 7.25 19.4201 8.24412 19.7314 9.64116L20.7034 14.0045C21.1934 16.2048 19.5193 18.25 17.2651 18.25C16.3112 18.25 15.3978 17.8635 14.7335 17.1787L13.5658 15.975H10.4342L9.26649 17.1787C8.60222 17.8635 7.6888 18.25 6.73491 18.25C4.48069 18.25 2.80663 16.2048 3.29662 14.0045L4.26864 9.64116C4.57993 8.24412 5.81872 7.25 7.25 7.25Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
+        </svg>
+                            <span class="min-w-0 truncate">Arqon tortish</span>
+                </span>
+                        <span data-chip class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
+                <svg class="h-3.5 w-3.5 shrink-0 text-brand-500" width="24" height="24" viewbox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M6 3.25C4.48122 3.25 3.25 4.48122 3.25 6V18C3.25 19.5188 4.48122 20.75 6 20.75H18C19.5188 20.75 20.75 19.5188 20.75 18V6C20.75 4.48122 19.5188 3.25 18 3.25H6ZM4.75 6C4.75 5.30964 5.30964 4.75 6 4.75H18C18.6904 4.75 19.25 5.30964 19.25 6V18C19.25 18.6904 18.6904 19.25 18 19.25H6C5.30964 19.25 4.75 18.6904 4.75 18V6ZM7.25 8C7.25 7.58579 7.58579 7.25 8 7.25H16C16.4142 7.25 16.75 7.58579 16.75 8C16.75 8.41421 16.4142 8.75 16 8.75H8C7.58579 8.75 7.25 8.41421 7.25 8ZM7.25 12C7.25 11.5858 7.58579 11.25 8 11.25H16C16.4142 11.25 16.75 11.5858 16.75 12C16.75 12.4142 16.4142 12.75 16 12.75H8C7.58579 12.75 7.25 12.4142 7.25 12ZM8 15.25C7.58579 15.25 7.25 15.5858 7.25 16C7.25 16.4142 7.58579 16.75 8 16.75H13C13.4142 16.75 13.75 16.4142 13.75 16C13.75 15.5858 13.4142 15.25 13 15.25H8Z" fill="currentColor"></path>
+        </svg>
+                        <span class="min-w-0 truncate">10 ta savol</span>
+            </span>
+            <span data-chip class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
+                <svg class="h-3.5 w-3.5 shrink-0 text-brand-500" width="24" height="24" viewbox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 3.25C7.16751 3.25 3.25 7.16751 3.25 12C3.25 16.8325 7.16751 20.75 12 20.75C16.8325 20.75 20.75 16.8325 20.75 12C20.75 7.16751 16.8325 3.25 12 3.25ZM4.75 12C4.75 7.99694 7.99694 4.75 12 4.75C16.0031 4.75 19.25 7.99694 19.25 12C19.25 16.0031 16.0031 19.25 12 19.25C7.99694 19.25 4.75 16.0031 4.75 12ZM10.25 8.94037C10.25 8.24338 11.0148 7.82724 11.5953 8.22353L15.8453 11.2832C16.3584 11.6408 16.3584 12.3592 15.8453 12.7168L11.5953 15.7765C11.0148 16.1728 10.25 15.7566 10.25 15.0596V8.94037Z" fill="currentColor"></path>
+        </svg>
+                        <span class="min-w-0 truncate">0 marta o'ynalgan</span>
+            </span>
+                            <span data-chip class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
+                    <svg class="h-3.5 w-3.5 shrink-0 text-brand-500" width="24" height="24" viewbox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 3.75L20.25 8L12 12.25L3.75 8L12 3.75Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
+            <path d="M4.75 11.25L12 15L19.25 11.25" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M4.75 14.75L12 18.5L19.25 14.75" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+                            <span class="min-w-0 truncate">0-sinf</span>
+                </span>
+                                        <span data-chip class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
+                    <svg class="h-3.5 w-3.5 shrink-0 text-brand-500" width="24" height="24" viewbox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M4.75 5.75C4.75 4.92157 5.42157 4.25 6.25 4.25H9.25C10.7688 4.25 12 5.48122 12 7V19.25C12 18.0074 10.9926 17 9.75 17H6.25C5.42157 17 4.75 16.3284 4.75 15.5V5.75Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
+            <path d="M19.25 5.75C19.25 4.92157 18.5784 4.25 17.75 4.25H14.75C13.2312 4.25 12 5.48122 12 7V19.25C12 18.0074 13.0074 17 14.25 17H17.75C18.5784 17 19.25 16.3284 19.25 15.5V5.75Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
+        </svg>
+                            <span class="min-w-0 truncate">Boshqa</span>
+                </span>
+                        <span data-chip class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
+                <svg class="h-3.5 w-3.5 shrink-0 text-brand-500" width="24" height="24" viewbox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 3.75L13.55 8.45L18.25 10L13.55 11.55L12 16.25L10.45 11.55L5.75 10L10.45 8.45L12 3.75Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
+            <path d="M18 14.75L18.72 16.78L20.75 17.5L18.72 18.22L18 20.25L17.28 18.22L15.25 17.5L17.28 16.78L18 14.75Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
+            <path d="M5.75 14.75L6.22 16.03L7.5 16.5L6.22 16.97L5.75 18.25L5.28 16.97L4 16.5L5.28 16.03L5.75 14.75Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
+        </svg>
+                        <span class="min-w-0 truncate">UZ</span>
+            </span>
+        </div>
+
+        <div class="mt-3 flex items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
+            <svg class="h-4 w-4 shrink-0" width="24" height="24" viewbox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 3.5C7.30558 3.5 3.5 7.30558 3.5 12C3.5 14.1526 4.3002 16.1184 5.61936 17.616C6.17279 15.3096 8.24852 13.5955 10.7246 13.5955H13.2746C15.7509 13.5955 17.8268 15.31 18.38 17.6167C19.6996 16.119 20.5 14.153 20.5 12C20.5 7.30558 16.6944 3.5 12 3.5ZM17.0246 18.8566V18.8455C17.0246 16.7744 15.3457 15.0955 13.2746 15.0955H10.7246C8.65354 15.0955 6.97461 16.7744 6.97461 18.8455V18.856C8.38223 19.8895 10.1198 20.5 12 20.5C13.8798 20.5 15.6171 19.8898 17.0246 18.8566ZM2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12ZM11.9991 7.25C10.8847 7.25 9.98126 8.15342 9.98126 9.26784C9.98126 10.3823 10.8847 11.2857 11.9991 11.2857C13.1135 11.2857 14.0169 10.3823 14.0169 9.26784C14.0169 8.15342 13.1135 7.25 11.9991 7.25ZM8.48126 9.26784C8.48126 7.32499 10.0563 5.75 11.9991 5.75C13.9419 5.75 15.5169 7.32499 15.5169 9.26784C15.5169 11.2107 13.9419 12.7857 11.9991 12.7857C10.0563 12.7857 8.48126 11.2107 8.48126 9.26784Z" fill="currentColor"></path>
+        </svg>
+                    <span class="min-w-0 truncate">Muallif: Sayyora Abdulazizovna</span>
+        </div>
+
+        <div class="mt-auto flex flex-col gap-2 pt-4 pointer-events-auto">
+            <a href="http://localhost/uz/games/tug-of-war/fixture-set-uuid" class="relative z-20 inline-flex h-11 w-full whitespace-nowrap items-center justify-center gap-2 rounded-2xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-sm transition hover:-translate-y-0.5 hover:bg-brand-600 hover:shadow-theme-md">
+                <svg class="h-4 w-4" width="24" height="24" viewbox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 3.25C7.16751 3.25 3.25 7.16751 3.25 12C3.25 16.8325 7.16751 20.75 12 20.75C16.8325 20.75 20.75 16.8325 20.75 12C20.75 7.16751 16.8325 3.25 12 3.25ZM4.75 12C4.75 7.99694 7.99694 4.75 12 4.75C16.0031 4.75 19.25 7.99694 19.25 12C19.25 16.0031 16.0031 19.25 12 19.25C7.99694 19.25 4.75 16.0031 4.75 12ZM10.25 8.94037C10.25 8.24338 11.0148 7.82724 11.5953 8.22353L15.8453 11.2832C16.3584 11.6408 16.3584 12.3592 15.8453 12.7168L11.5953 15.7765C11.0148 16.1728 10.25 15.7566 10.25 15.0596V8.94037Z" fill="currentColor"></path>
+        </svg>
+                        O'ynash
+            </a>
+            <a href="/uz/games/fixture-set-uuid" class="inline-flex h-11 w-full whitespace-nowrap items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white/90 px-4 text-sm font-semibold text-gray-700 shadow-theme-xs transition hover:-translate-y-0.5 hover:border-brand-200 hover:text-brand-600 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-200 dark:hover:border-brand-500/30">
+                <svg class="h-4 w-4" width="24" height="24" viewbox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3C7.02944 3 3 7.02944 3 12C3 16.9706 7.02944 21 12 21Z" stroke="currentColor" stroke-width="1.7"></path>
+            <path d="M9.75 9.4C9.75 8.16 10.76 7.15 12 7.15C13.24 7.15 14.25 8.16 14.25 9.4C14.25 10.5 13.46 11.42 12.42 11.61C12.17 11.66 12 11.88 12 12.13V13.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+            <path d="M12 16.25H12.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"></path>
+        </svg>
+                        Savollar
+            </a>
+        </div>
+    </div>
+</article>

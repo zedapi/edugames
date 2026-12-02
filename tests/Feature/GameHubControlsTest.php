@@ -119,7 +119,9 @@ it('builds chip links without the tab, dropping the subject with the grade and e
     $subject = (string) collect(app(\App\Http\Controllers\GameHubController::class)->tugOfWarHub(request())->getData()['subjectCatalog'] ?? [])
         ->first(fn (array $option): bool => in_array($grade, $option['grade_ids'] ?? [], true))['id'];
 
-    $html = $this->get('/uz/games/tug-of-war?tab=public&grade='.$grade.'&subject='.$subject.'&language=en&public_page=3')
+    // The active paginator stays in range so the page is served; the sibling page number is
+    // what the chips must still drop (a page past the end now redirects).
+    $html = $this->get('/uz/games/tug-of-war?tab=public&grade='.$grade.'&subject='.$subject.'&language=en&public_page=1&me_page=3')
         ->assertOk()
         ->getContent();
 

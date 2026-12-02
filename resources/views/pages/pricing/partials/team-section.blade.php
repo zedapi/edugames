@@ -53,7 +53,7 @@
     );
 @endphp
 
-<div class="px-5 py-6 sm:px-6" x-data="teamSeatPricing(@js($stepperState))">
+<div class="pricing-plan-shell px-5 py-6 sm:px-6" x-data="teamSeatPricing(@js($stepperState))">
     <div class="pricing-plan-padding">
         <div class="team-plan-layout">
             <div class="flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03]">

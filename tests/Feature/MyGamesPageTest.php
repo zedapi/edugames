@@ -611,3 +611,61 @@ it('offers a bare reset link when the ordering is the default one', function ():
         ->assertOk()
         ->assertSee('href="'.route('games.mine', ['locale' => 'uz']).'"', false);
 });
+
+it('badges a private card and keeps the badge off a public one', function (): void {
+    // Titles carrying neither label word, or a card would match its own name.
+    myGameSet($this->owner, 'Alfa toplam', visibility: 'private');
+    myGameSet($this->owner, 'Beta toplam', visibility: GameContentService::VISIBILITY_PUBLIC);
+
+    $html = $this->actingAs($this->owner)->get('/uz/my-games')->assertOk()->getContent();
+    $cards = Str::of($html)->explode('<article');
+
+    $badge = function (string $card): ?string {
+        preg_match('/<span\s+x-show="visibility !== \'public\'"([^>]*)>/', $card, $matches);
+
+        return $matches[1] ?? null;
+    };
+
+    $private = $cards->first(fn (string $card): bool => str_contains($card, 'Alfa toplam'));
+    $public = $cards->first(fn (string $card): bool => str_contains($card, 'Beta toplam'));
+
+    expect($badge($private))->not->toBeNull()
+        ->and($badge($private))->not->toContain('display: none')
+        ->and($badge($public))->not->toBeNull()
+        ->and($badge($public))->toContain('display: none')
+        // Seeded as text only where it is true, so a reader that never runs the script
+        // is not told a public set is private. The word still appears in the `x-text`
+        // attribute, which is a script expression and not page text.
+        ->and($private)->toContain('>'.e(__('games.private_label')).'</span>')
+        ->and($public)->not->toContain('>'.e(__('games.private_label')).'</span>');
+});
+
+it('gives every card grid a column floor, so a card cannot break out of its track', function (): void {
+    myGameSet($this->owner, 'Alfa toplam');
+
+    $html = $this->actingAs($this->owner)->get('/uz/my-games')->assertOk()->getContent();
+
+    $grids = [];
+    preg_match_all('/<div class="(grid w-full[^"]*)"/', $html, $grids);
+
+    expect($grids[1])->not->toBeEmpty();
+
+    foreach ($grids[1] as $classes) {
+        expect($classes)->toContain('grid-cols-1');
+    }
+});
+
+it('gives the online-quiz panel grid the same column floor', function (): void {
+    myQuizSubject($this->owner, 'Viktorina paneli');
+
+    $html = $this->actingAs($this->owner)->get('/uz/games/online-quiz/subjects')->assertOk()->getContent();
+
+    $grids = [];
+    preg_match_all('/<div class="(grid w-full[^"]*)"/', $html, $grids);
+
+    expect($grids[1])->not->toBeEmpty();
+
+    foreach ($grids[1] as $classes) {
+        expect($classes)->toContain('grid-cols-1');
+    }
+});

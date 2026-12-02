@@ -121,7 +121,7 @@
             <div x-show="activeTab === @js($setsTab)" x-cloak id="hub-panel-{{ $setsTab }}" class="scroll-mt-24" role="tabpanel">
                 @if ($sets->count() > 0)
                     <div class="dashboard-surface-body">
-                        <div class="grid w-full gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                        <div class="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                             @foreach ($sets as $set)
                                 @php
                                     $setGameKey = (string) data_get($set->config, 'game_key', '');
@@ -198,7 +198,7 @@
                         </div>
                     </form>
                     <div class="dashboard-surface-body">
-                        <div class="grid w-full gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                        <div class="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                             @foreach ($quizSubjects as $entry)
                                 @include('pages.games.partials.my-games-quiz-card', ['entry' => $entry])
                             @endforeach

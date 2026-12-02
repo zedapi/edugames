@@ -96,13 +96,14 @@ class ProfileSettingsController extends Controller
         app()->setLocale($locale);
         URL::defaults(['locale' => $locale]);
 
+        // The sanctioned write: `SetLocale` records a language only on a navigation, which this is not.
         return ApiResponse::success(
             'locale_updated',
             'profile.locale_updated',
             [
                 'locale' => $user->locale,
             ],
-        );
+        )->withCookie(cookie('locale', (string) $user->locale, 60 * 24 * 365));
     }
 
     public function updateCountry(UpdateCountryRequest $request): JsonResponse

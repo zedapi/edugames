@@ -22,8 +22,10 @@ class UpdateLocaleRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $locale = $this->input('locale');
+
         $this->merge([
-            'locale' => Localization::normalize($this->input('locale')),
+            'locale' => is_string($locale) ? Localization::normalize($locale) : $locale,
         ]);
     }
 }

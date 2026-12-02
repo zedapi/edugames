@@ -13,7 +13,7 @@
         id="groupingGame"
         class="grouping-game"
         data-check-url="{{ $checkUrl }}"
-        data-back-url="{{ route('games.show', ['locale' => app()->getLocale(), 'contentSet' => $contentSet]) }}"
+        data-back-url="{{ route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}"
         data-home-url="{{ \App\Support\Localization::path('/', app()->getLocale()) }}"
     >
         @php
@@ -135,7 +135,7 @@
                 </div>
                 <div class="gg-modal__actions">
                     <button type="button" data-play-again><x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />{{ __('grouping.play_ui.again') }}</button>
-                    <a href="{{ route('games.show', ['locale' => app()->getLocale(), 'contentSet' => $contentSet]) }}"><x-menu.icon name="chevron-left" class="h-4 w-4" aria-hidden="true" />{{ __('grouping.play_ui.back') }}</a>
+                    <a href="{{ route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}"><x-menu.icon name="chevron-left" class="h-4 w-4" aria-hidden="true" />{{ __('grouping.play_ui.back') }}</a>
                 </div>
             </div>
         </div>

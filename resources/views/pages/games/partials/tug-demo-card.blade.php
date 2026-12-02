@@ -50,10 +50,6 @@
 
         <div class="mt-3 flex flex-wrap gap-2 text-[11px] font-medium text-gray-500 dark:text-gray-400">
             <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
-                <x-menu.icon name="shield-check" class="h-3.5 w-3.5 text-brand-500" />
-                {{ __('games.public_label') }}
-            </span>
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
                 <x-menu.icon name="sparkles" class="h-3.5 w-3.5 text-brand-500" />
                 {{ $languageLabel }}
             </span>

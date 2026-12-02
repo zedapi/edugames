@@ -183,10 +183,11 @@ describe('dashboard pagination standard', () => {
     });
 
     it('sends every page link to its url and keeps it styled', () => {
-        const numberedLink = paginationView.match(/<a[^>]*aria-label="\{\{ __\('pagination\.page'[\s\S]*?>/);
+        // `[^>]*` cannot cross the `->` inside a Blade url call, so the tag is matched
+        // from its href to the label it ends with.
+        const numberedLink = paginationView.match(/<a href="\{\{ \$paginator->url\(\$page\) \}\}"[\s\S]*?aria-label="\{\{ __\('pagination\.page'[\s\S]*?\}\}">/);
 
         assert.ok(numberedLink, 'the numbered page link is missing');
-        assert.match(numberedLink[0], /href="\{\{ \$url \}\}"/);
         assert.match(numberedLink[0], /class="\{\{ \$pageControl \}\}/);
 
         for (const link of paginationView.match(/<a\b[^>]*>/g) ?? []) {

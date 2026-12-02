@@ -68,7 +68,7 @@
             rosterDeleteUrlTemplate: @json(route('games.baraban.rosters.destroy', ['locale' => $locale, 'roster' => '__ROSTER__']), \App\Support\Json::SCRIPT),
             rosterDivideUrlTemplate: @json(route('games.baraban.rosters.divide', ['locale' => $locale, 'roster' => '__ROSTER__']), \App\Support\Json::SCRIPT),
             hubUrl: @json(route('games.baraban.hub', ['locale' => $locale]), \App\Support\Json::SCRIPT),
-            setUrl: @json(route('games.show', ['locale' => $locale, 'contentSet' => $contentSet]), \App\Support\Json::SCRIPT),
+            setUrl: @json(route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]), \App\Support\Json::SCRIPT),
             homeUrl: @json(\App\Support\Localization::path('/', $locale), \App\Support\Json::SCRIPT),
             localeOptions: @json($localeOptions, \App\Support\Json::SCRIPT),
             currentLocale: @json($currentLocaleOption, \App\Support\Json::SCRIPT),

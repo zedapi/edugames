@@ -147,3 +147,29 @@ it('states the renewal terms once, under the action they describe', function ():
         ->and($panel)->not->toContain(e(__('billing.promo_hint')))
         ->and($panel)->not->toContain('checkout-processor-note');
 });
+
+it('leaves the current plan reachable by keyboard instead of disabling it out of the row', function (): void {
+    $user = User::factory()->create();
+
+    \App\Models\Subscription::query()->create([
+        'user_id' => $user->getKey(),
+        'plan_id' => \App\Models\Plan::query()->where('code', 'plus')->value('id'),
+        'status' => \App\Enums\SubscriptionStatus::Active->value,
+        'source' => 'admin',
+        'starts_at' => now(),
+        'ends_at' => now()->addMonth(),
+        'current_period_starts_at' => now(),
+        'current_period_ends_at' => now()->addMonth(),
+    ]);
+
+    $html = $this->actingAs($user)->get('/uz/pricing')->assertOk()->getContent();
+    $xpath = pricingDocument($html);
+    $buttons = $xpath->query('//button[@aria-disabled="true"][.//text()[contains(., '.json_encode(__('pricing.current_plan_cta')).')]]');
+
+    expect($buttons->length)->toBeGreaterThanOrEqual(1);
+
+    foreach ($buttons as $button) {
+        expect($button->hasAttribute('disabled'))->toBeFalse()
+            ->and($button->getAttribute('type'))->toBe('button');
+    }
+});

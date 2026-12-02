@@ -92,6 +92,7 @@ it('shows the grade chip on public hub cards in the page locale', function (stri
 it('shows the same localized grade on the set page as on its card', function (): void {
     $grade = badgeGrade(7, '7-sinf');
     $set = badgeSet($this->owner, 'Graded set', [(int) $grade->getKey()]);
+    $set->forceFill(['language' => 'ru'])->save();
 
     $this->get('/ru/games/'.$set->uuid)
         ->assertOk()

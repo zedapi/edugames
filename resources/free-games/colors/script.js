@@ -1242,10 +1242,8 @@ function showResult(reason, options = {}) {
 
         const finalLevel = safeLevel;
         const finalLevelEl = document.getElementById('final-level');
-        const finalScoreEl = document.getElementById('final-score');
         const finalTimeEl = document.getElementById('final-time');
         if (finalLevelEl) finalLevelEl.innerText = finalLevel;
-        if (finalScoreEl) finalScoreEl.innerText = score;
         if (finalTimeEl) finalTimeEl.innerText = `${lastDuration}s`;
 
         const newRecordText = document.getElementById('new-record-text');

@@ -120,7 +120,8 @@ it('omits absent facts and never names the unchosen subject marker', function ()
 
 it('composes the title in every locale', function (string $locale, string $expected): void {
     $owner = User::factory()->create();
-    $set = titledPublicSet($owner, 'English', 5);
+    // The set carries the locale under test: a set has one address, in its own language (O-309).
+    $set = titledPublicSet($owner, 'English', 5, ['language' => $locale]);
     titledPublicSet($owner, 'English', 6);
     auth()->logout();
 
@@ -138,6 +139,7 @@ it('reads the duplicate titles once rather than on every page view', function ()
     $owner = User::factory()->create();
     $set = titledPublicSet($owner, 'Tarix', 5);
     titledPublicSet($owner, 'Tarix', 6);
+    $ruSet = titledPublicSet($owner, 'Tarix', 7, ['language' => 'ru']);
     auth()->logout();
 
     $scans = 0;
@@ -149,7 +151,7 @@ it('reads the duplicate titles once rather than on every page view', function ()
 
     $this->get('/uz/games/'.$set->uuid)->assertOk();
     $this->get('/uz/games/'.$set->uuid)->assertOk();
-    $this->get('/ru/games/'.$set->uuid)->assertOk();
+    $this->get('/ru/games/'.$ruSet->uuid)->assertOk();
 
     expect($scans)->toBe(1);
 });

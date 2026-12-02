@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminImpersonationController;
 use App\Http\Controllers\Api\BarabanRosterController;
 use App\Http\Controllers\Api\V1\LibraryReaderController;
+use App\Http\Controllers\Api\V1\LocalePreferenceController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\ConfirmPasswordController;
 use App\Http\Controllers\Auth\GoogleAuthController;
@@ -153,6 +154,12 @@ Route::get('/api/search', [SearchController::class, 'api'])
 Route::prefix('/api/v1')
     ->middleware('auth')
     ->group(base_path('routes/browser_api_v1.php'));
+
+// A set page offers the interface language without moving the reader off the set's one
+// address, so a guest's choice has to be written somewhere the next request reads (O-310).
+Route::patch('/api/v1/locale', [LocalePreferenceController::class, 'update'])
+    ->middleware(['browser.api', 'throttle:locale.update'])
+    ->name('api.locale.update');
 
 Route::post('/api/v1/games/{contentSet}/plays', [GamePlayController::class, 'storePlay'])
     ->middleware(['games.refusals:play-count,play', 'browser.api', 'throttle:games.play'])

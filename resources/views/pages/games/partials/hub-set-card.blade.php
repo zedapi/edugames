@@ -13,10 +13,10 @@
     $frozen = $canManage && app(\App\Services\Games\ContentFreeze::class)->frozen(auth()->user(), $set);
     $canPlayDirectly = ! $requiresAuthToPlay || auth()->check();
     $playHref = $canPlayDirectly
-        ? route($playRouteName, ['locale' => app()->getLocale(), 'contentSet' => $set])
+        ? route($playRouteName, ['locale' => Localization::contentSetLocale($set), 'contentSet' => $set])
         : Localization::path('/login');
     $playLabel = $canPlayDirectly ? $playText : __('auth.sign_in');
-    $shareUrl = url(Localization::path('/games/'.$set->uuid));
+    $shareUrl = url(Localization::path('/games/'.$set->uuid, Localization::contentSetLocale($set)));
     $visibilityUrl = route('games.visibility.update', ['locale' => app()->getLocale(), 'contentSet' => $set]);
     $createdLabel = optional($set->created_at)->format('d.m.Y');
 @endphp
@@ -61,7 +61,7 @@
     @keydown.escape.stop="closeMenu(true)"
 >
     <a
-        href="{{ Localization::path('/games/'.$set->uuid) }}"
+        href="{{ Localization::path('/games/'.$set->uuid, Localization::contentSetLocale($set)) }}"
         class="absolute inset-0 z-0 rounded-[10px]"
         aria-label="{{ $set->title }}"
     ></a>
@@ -150,56 +150,63 @@
         <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
                 <h2 class="line-clamp-2 text-base font-semibold tracking-tight text-gray-900 dark:text-white/90 sm:text-lg">{{ $set->title }}</h2>
-                <p class="mt-1 line-clamp-2 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $set->description ?: __('games.no_description') }}</p>
+                @if (filled($set->description))
+                    <p class="mt-1 line-clamp-2 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $set->description }}</p>
+                @endif
             </div>
+            {{-- `display:none` inline, not a `hidden` class: Tailwind emits `.inline-flex`
+                 after `.hidden`, so the class would lose and the badge would show. --}}
             <span
-                class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1"
-                :class="visibility === 'public' ? 'bg-success-50 text-success-700 ring-success-100 dark:bg-success-500/10 dark:text-success-300 dark:ring-success-500/20' : 'bg-gray-100 text-gray-600 ring-gray-200 dark:bg-white/5 dark:text-gray-300 dark:ring-gray-700'"
+                x-show="visibility !== 'public'"
+                @if ($set->visibility === \App\Services\Games\GameContentService::VISIBILITY_PUBLIC) style="display: none;" @endif
+                class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-600 ring-1 ring-gray-200 dark:bg-white/5 dark:text-gray-300 dark:ring-gray-700"
             >
-                <x-menu.icon name="shield-check" class="h-3.5 w-3.5" />
-                <span x-text="visibility === 'public' ? @js(__('games.public_label')) : @js(__('games.private_label'))"></span>
+                <x-menu.icon name="lock" class="h-3.5 w-3.5" aria-hidden="true" />
+                {{-- Seeded only where it is true: a public card's HTML must not say
+                     "private" to a reader that never runs the script. --}}
+                <span x-text="@js(__('games.private_label'))">@if ($set->visibility !== \App\Services\Games\GameContentService::VISIBILITY_PUBLIC){{ __('games.private_label') }}@endif</span>
             </span>
         </div>
 
         <div class="mt-3 flex flex-wrap gap-2 text-[11px] font-medium text-gray-500 dark:text-gray-400">
-            @if (! empty($gameTypeLabel))
-                <span class="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-brand-700 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-200 dark:ring-brand-500/20">
-                    <x-menu.icon name="game" class="h-3.5 w-3.5" />
-                    <span class="whitespace-nowrap">{{ $gameTypeLabel }}</span>
-                </span>
-            @endif
-            @if ($gradeBadge = $set->gradeBadge())
-                <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
-                    <x-menu.icon name="layer-group" class="h-3.5 w-3.5 text-brand-500" />
-                    <span class="whitespace-nowrap">{{ $gradeBadge }}</span>
-                </span>
-            @endif
-            @if ($subjectLabel)
-                <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
-                    <x-menu.icon name="book-open" class="h-3.5 w-3.5 text-brand-500" />
-                    <span class="truncate">{{ $subjectLabel }}</span>
-                </span>
-            @endif
             @if ($frozen)
                 @include('pages.games.partials.frozen-set-badge')
             @endif
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
-                <x-menu.icon name="sparkles" class="h-3.5 w-3.5 text-brand-500" />
-                {{ strtoupper((string) $set->language) }}
+            @if (! empty($gameTypeLabel))
+                <span data-chip class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-brand-700 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-200 dark:ring-brand-500/20">
+                    <x-menu.icon name="game" class="h-3.5 w-3.5 shrink-0" />
+                    <span class="min-w-0 truncate">{{ $gameTypeLabel }}</span>
+                </span>
+            @endif
+            <span data-chip class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
+                <x-menu.icon name="article" class="h-3.5 w-3.5 shrink-0 text-brand-500" />
+                <span class="min-w-0 truncate">{{ $countLabel }}</span>
             </span>
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
-                <x-menu.icon name="article" class="h-3.5 w-3.5 text-brand-500" />
-                {{ $countLabel }}
+            <span data-chip class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
+                <x-menu.icon name="play-circle" class="h-3.5 w-3.5 shrink-0 text-brand-500" />
+                <span class="min-w-0 truncate">{{ $playsLabel }}</span>
             </span>
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
-                <x-menu.icon name="play-circle" class="h-3.5 w-3.5 text-brand-500" />
-                {{ $playsLabel }}
+            @if ($gradeBadge = $set->gradeBadge())
+                <span data-chip class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
+                    <x-menu.icon name="layer-group" class="h-3.5 w-3.5 shrink-0 text-brand-500" />
+                    <span class="min-w-0 truncate">{{ $gradeBadge }}</span>
+                </span>
+            @endif
+            @if ($subjectLabel)
+                <span data-chip class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
+                    <x-menu.icon name="book-open" class="h-3.5 w-3.5 shrink-0 text-brand-500" />
+                    <span class="min-w-0 truncate">{{ $subjectLabel }}</span>
+                </span>
+            @endif
+            <span data-chip class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
+                <x-menu.icon name="sparkles" class="h-3.5 w-3.5 shrink-0 text-brand-500" />
+                <span class="min-w-0 truncate">{{ strtoupper((string) $set->language) }}</span>
             </span>
         </div>
 
-        <div class="mt-3 inline-flex items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
-            <x-menu.icon name="user-profile" class="h-4 w-4" />
-            {{ __('games.by_author', ['name' => $set->authorLabel()]) }}
+        <div class="mt-3 flex items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
+            <x-menu.icon name="user-profile" class="h-4 w-4 shrink-0" />
+            <span class="min-w-0 truncate">{{ __('games.by_author', ['name' => $set->authorLabel()]) }}</span>
         </div>
 
         <div class="mt-auto flex flex-col gap-2 pt-4 pointer-events-auto">
@@ -212,7 +219,7 @@
                 {{ $playLabel }}
             </a>
             <a
-                href="{{ Localization::path('/games/'.$set->uuid) }}"
+                href="{{ Localization::path('/games/'.$set->uuid, Localization::contentSetLocale($set)) }}"
                 class="inline-flex h-11 w-full whitespace-nowrap items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white/90 px-4 text-sm font-semibold text-gray-700 shadow-theme-xs transition hover:-translate-y-0.5 hover:border-brand-200 hover:text-brand-600 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-200 dark:hover:border-brand-500/30"
             >
                 <x-menu.icon name="question-circle" class="h-4 w-4" />

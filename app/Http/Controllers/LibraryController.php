@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RedirectsPastLastPage;
 use App\Models\LibraryBook;
 use App\Models\LibraryBookSave;
 use App\Models\MediaAsset;
@@ -11,12 +12,15 @@ use App\Services\Library\LibraryCatalogueService;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
 use App\Support\MediaAssetUrl;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class LibraryController extends Controller
 {
+    use RedirectsPastLastPage;
+
     public function __construct(
         private readonly LibraryCatalogueService $catalogue,
         private readonly LibraryAccessService $access,
@@ -26,12 +30,17 @@ class LibraryController extends Controller
      * The locale is positional: `Request` first, then `string $locale`, then the rest.
      * The wrong order is a runtime 404 or 500 that an API-only test never reaches.
      */
-    public function index(Request $request, string $locale): View
+    public function index(Request $request, string $locale): RedirectResponse|View
     {
         $this->ensureEnabled();
 
         $filters = $this->catalogue->filters($request);
         $books = $this->catalogue->paginate($filters);
+
+        if ($redirect = $this->redirectPastLastPage($books)) {
+            return $redirect;
+        }
+
         $pageLocale = Localization::normalize($locale) ?? Localization::defaultLocale();
 
         return view('pages.library.index', [
@@ -40,6 +49,7 @@ class LibraryController extends Controller
                 'title' => __('library.seo.index_title'),
                 'description' => __('library.seo.index_description'),
                 'canonical' => url()->current(),
+                'page' => $books,
             ],
             'books' => $books,
             'cards' => $books->getCollection()
@@ -119,7 +129,6 @@ class LibraryController extends Controller
             'seo' => [
                 'title' => $book->title.' - '.__('library.title'),
                 'description' => __('library.seo.index_description'),
-                'canonical' => url(Localization::path('/library/'.$book->active_slug, $pageLocale)),
             ],
             'book' => $book,
             'locale' => $pageLocale,

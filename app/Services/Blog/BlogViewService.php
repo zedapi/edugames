@@ -31,9 +31,7 @@ class BlogViewService
                 'viewed_at' => now(),
             ]);
 
-            BlogPost::query()
-                ->whereKey($post->getKey())
-                ->increment('views_count');
+            DB::table('blog_posts')->where('id', $post->getKey())->increment('views_count');
 
             $request->session()->put($sessionKey, now()->timestamp);
         });

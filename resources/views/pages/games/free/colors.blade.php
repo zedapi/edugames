@@ -220,31 +220,20 @@
                                     <span class="modal-stat-label">{{ __('games.free_games.common.level') }}</span>
                                 </div>
                                 <div class="modal-stat">
-                                    <span class="modal-stat-value" id="final-score">0</span>
-                                    <span class="modal-stat-label">{{ __('games.free_games.common.score') }}</span>
-                                </div>
-                                <div class="modal-stat">
                                     <span class="modal-stat-value" id="final-time">0s</span>
                                     <span class="modal-stat-label">{{ __('games.free_games.common.time') }}</span>
                                 </div>
                             </div>
 
                             <div class="result-feedback-slot">
-
                                 <p class="new-record-text" id="new-record-text"></p>
 
                                 <div class="ma-alert result-save-alert">
-
                                     <span class="ma-alert__icon" aria-hidden="true">
-
                                         <x-menu.icon name="warning" aria-hidden="true" />
-
                                     </span>
-
                                     <p class="ma-alert__text" id="score-save-notice" role="alert" hidden></p>
-
                                 </div>
-
                             </div>
 
                             <div class="modal-buttons">

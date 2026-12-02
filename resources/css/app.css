@@ -904,38 +904,58 @@ body.sidebar-mobile-open .app-shell-main {
     }
   }
 
-  .pricing-plan-padding {
-    @apply px-2 pb-4 pt-3;
+  /* A container cannot be queried by rules that style it, so the wrapper holds the
+     query and every step below carries the scroller's 1rem of padding. */
+  .pricing-plan-shell {
     container-type: inline-size;
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    /* A four-column row keeps its measured card width instead of compressing into
-       it: below that width the row scrolls rather than reflowing the card copy. */
+  }
+
+  .pricing-plan-padding {
+    @apply px-2 pb-4 pt-3;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    /* The row keeps its measured card width instead of compressing into the box: below
+       the width that holds every plan it scrolls, and the snap belongs to this element
+       because snapping is a property of the scroll container, not of its content. */
     overflow-x: auto;
     overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 0.5rem;
   }
 
   /* Column steps are keyed to the grid's own container, not the viewport: the
      290px sidebar means a 1280px viewport gives a narrower track than 1180px. */
   .pricing-plan-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    /* At most 84% of the scrollport, so a peek of the next card always has room. */
+    grid-auto-columns: minmax(min(17rem, max(13.5rem, 84cqi)), 1fr);
     gap: clamp(0.75rem, 1.4vw, 1.25rem);
     align-items: stretch;
-    width: 100%;
+    width: max-content;
+    max-width: 100%;
     min-width: 0;
   }
 
-  @container (min-width: 34rem) {
-    .pricing-plan-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+  .pricing-plan-card {
+    scroll-snap-align: start;
   }
 
-  @container (min-width: 68rem) {
+  /* Every plan fits side by side: the row stops being a scroller and the snap with it,
+     or a reader on a desktop would feel a carousel that has nothing to carry. */
+  @container (min-width: 81rem) {
     .pricing-plan-grid {
-      grid-template-columns: repeat(4, minmax(19rem, 1fr));
+      grid-auto-flow: row;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      width: 100%;
+    }
+
+    .pricing-plan-padding {
+      scroll-snap-type: none;
     }
   }
 
@@ -972,14 +992,16 @@ body.sidebar-mobile-open .app-shell-main {
     white-space: nowrap;
   }
 
-  /* Three plans skip the two-column step so no row is ever left with an orphan. */
-  .pricing-plan-grid--three {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  @container (min-width: 52rem) {
+  /* Three plans need less room than four, so their row stops scrolling earlier. */
+  @container (min-width: 59rem) {
     .pricing-plan-grid--three {
+      grid-auto-flow: row;
       grid-template-columns: repeat(3, minmax(0, 1fr));
+      width: 100%;
+    }
+
+    .pricing-plan-padding:has(> .pricing-plan-grid--three) {
+      scroll-snap-type: none;
     }
   }
 
@@ -992,13 +1014,13 @@ body.sidebar-mobile-open .app-shell-main {
     min-width: 0;
   }
 
-  @container (min-width: 52rem) {
+  @container (min-width: 53rem) {
     .team-plan-layout {
       grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
     }
   }
 
-  @container (min-width: 68rem) {
+  @container (min-width: 69rem) {
     .team-plan-layout {
       grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
     }
@@ -1013,7 +1035,7 @@ body.sidebar-mobile-open .app-shell-main {
     order: 2;
   }
 
-  @container (min-width: 52rem) {
+  @container (min-width: 53rem) {
     .team-plan-layout > .team-plan-wide,
     .team-feature-detail {
       order: 0;
@@ -1314,7 +1336,9 @@ body.sidebar-mobile-open .app-shell-main {
   gap: 0.1875rem;
   padding: 0.375rem 0.25rem;
   border-radius: 10px;
-  color: var(--text-muted, #6b7280);
+  /* The bar is 88% opaque over whatever scrolls behind it, so the label is read
+     against a tint of that band, not against the surface. */
+  color: var(--color-gray-600, #475467);
   font-size: 0.6875rem;
   font-weight: 600;
   line-height: 1.1;
@@ -1355,6 +1379,10 @@ body.sidebar-mobile-open .app-shell-main {
   border-color: var(--surface-border, #243041);
   background: rgba(15, 23, 42, 0.9);
   box-shadow: 0 -6px 24px rgba(2, 6, 23, 0.4);
+}
+
+.dark .mobile-bottom-nav__item {
+  color: var(--text-muted, #98a2b3);
 }
 
 .dark .mobile-bottom-nav__item--active {

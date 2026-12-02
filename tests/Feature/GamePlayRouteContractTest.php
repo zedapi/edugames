@@ -34,6 +34,26 @@ it('redirects a legacy game play url to the canonical one', function (string $ga
     [GameContentService::GAME_TRUE_FALSE, 'true-false'],
 ]);
 
+it('lands a legacy game play url on the set language through permanent hops only', function (): void {
+    $owner = User::factory()->create();
+    $set = GameSetFactory::create($owner, GameContentService::GAME_TUG_OF_WAR);
+    $set->forceFill(['language' => 'ru'])->save();
+
+    $this->actingAs($owner)
+        ->get('/uz/games/'.$set->uuid.'/tug-of-war')
+        ->assertStatus(301)
+        ->assertRedirect('/uz/games/tug-of-war/'.$set->uuid);
+
+    $this->actingAs($owner)
+        ->get('/uz/games/tug-of-war/'.$set->uuid)
+        ->assertStatus(301)
+        ->assertRedirect('http://localhost/ru/games/tug-of-war/'.$set->uuid);
+
+    $this->actingAs($owner)
+        ->get('/ru/games/tug-of-war/'.$set->uuid)
+        ->assertOk();
+});
+
 it('keeps the canonical play url reachable without a redirect hop', function (): void {
     $owner = User::factory()->create();
     $set = GameSetFactory::create($owner, GameContentService::GAME_TUG_OF_WAR);

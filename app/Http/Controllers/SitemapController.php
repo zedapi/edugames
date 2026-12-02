@@ -6,18 +6,39 @@ use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\ContentSet;
 use App\Models\LibraryBook;
+use App\Models\SavedItem;
 use App\Models\VideoLesson;
 use App\Services\Games\GameContentService;
 use App\Support\BlogSupport;
 use App\Support\DatabaseReadiness;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 use XMLWriter;
 
 class SitemapController extends Controller
 {
+    private const LEGAL_PATH_DOCUMENTS = [
+        '/public-offer' => 'offer',
+        '/refund' => 'refund',
+        '/privacy' => 'privacy',
+        '/terms' => 'terms',
+        '/cookies' => 'cookies',
+    ];
+
+    private const HUB_PATHS = [
+        GameContentService::GAME_TUG_OF_WAR => '/games/tug-of-war',
+        GameContentService::GAME_BARABAN => '/games/baraban',
+        GameContentService::GAME_MATCH_PAIRS => '/games/match-pairs',
+        GameContentService::GAME_GROUPING => '/games/grouping',
+        GameContentService::GAME_JEOPARDY => '/games/jeopardy',
+        GameContentService::GAME_TICKETS => '/games/tickets',
+        GameContentService::GAME_TRUE_FALSE => '/games/true-false',
+    ];
+
     public function __construct(private readonly GameContentService $games) {}
 
     public function __invoke(): Response
@@ -65,14 +86,15 @@ class SitemapController extends Controller
                 // signed-in author's own subjects and sends a guest to login, and a crawler is a
                 // guest. The live page is what the old site had indexed here and answers a guest.
                 '/games/online-quiz/live',
-                '/videos',
             ])
             ->unique()
             ->values();
 
+        $staticLastmod = $this->staticLastmod();
+
         foreach ($staticPaths as $path) {
             foreach (Localization::enabledLocales() as $locale) {
-                $writeUrl((string) $path, $locale);
+                $writeUrl((string) $path, $locale, $staticLastmod[(string) $path][$locale] ?? null);
             }
         }
 
@@ -140,6 +162,15 @@ class SitemapController extends Controller
 
         if (DatabaseReadiness::table('video_lessons', 'video_lessons')) {
             foreach (Localization::enabledLocales() as $locale) {
+                // Declared only where it has something to list; an empty listing is a thin page.
+                if (! VideoLesson::query()->forLocale($locale)->published()->exists()) {
+                    continue;
+                }
+
+                $newestLesson = VideoLesson::query()->forLocale($locale)->published()->max('updated_at');
+
+                $writeUrl('/videos', $locale, $newestLesson ? CarbonImmutable::parse($newestLesson) : null);
+
                 VideoLesson::query()
                     ->select(['id', 'slug', 'updated_at'])
                     ->forLocale($locale)
@@ -169,5 +200,92 @@ class SitemapController extends Controller
         $writer->endDocument();
 
         return $writer->outputMemory();
+    }
+
+    /**
+     * A version label is free text in config, so it is a date only when it parses back
+     * to the same day; a shape check alone passes `2026-13-45`, which Carbon then throws
+     * on and takes `/sitemap.xml` down for the whole cache window.
+     */
+    private static function versionDate(mixed $version): ?CarbonImmutable
+    {
+        if (! is_string($version)) {
+            return null;
+        }
+
+        try {
+            $date = CarbonImmutable::createFromFormat('!Y-m-d', $version);
+        } catch (Throwable) {
+            return null;
+        }
+
+        return $date instanceof CarbonImmutable && $date->format('Y-m-d') === $version ? $date : null;
+    }
+
+    /**
+     * A static path carries `lastmod` only where a real content timestamp exists: the
+     * published legal version, the newest row a listing lists. The marketing pages
+     * change with a release and have none, and an invented date is ignored by Google.
+     *
+     * @return array<string, array<string, CarbonImmutable>>
+     */
+    private function staticLastmod(): array
+    {
+        $locales = Localization::enabledLocales();
+        $map = [];
+
+        $everyLocale = function (string $path, $timestamp) use (&$map, $locales): void {
+            if (! $timestamp) {
+                return;
+            }
+
+            foreach ($locales as $locale) {
+                $map[$path][$locale] = CarbonImmutable::parse($timestamp);
+            }
+        };
+
+        foreach (self::LEGAL_PATH_DOCUMENTS as $path => $document) {
+            $everyLocale($path, self::versionDate(config('legal.versions.'.$document)));
+        }
+
+        if (BlogSupport::isReady()) {
+            foreach ($locales as $locale) {
+                $newestPost = BlogPost::query()->forLocale($locale)->published()->max('updated_at');
+
+                if ($newestPost) {
+                    $map['/blog'][$locale] = CarbonImmutable::parse($newestPost);
+                }
+            }
+        }
+
+        if (DatabaseReadiness::table('saved_items', 'saved_items')) {
+            $everyLocale('/materials/public', SavedItem::query()
+                ->where('visibility', SavedItem::VISIBILITY_PUBLIC)
+                ->whereNull('deleted_at')
+                ->max('updated_at'));
+        }
+
+        if (DatabaseReadiness::table('content_sets', 'content_sets')) {
+            foreach (self::HUB_PATHS as $gameKey => $path) {
+                $everyLocale($path, ContentSet::query()
+                    ->where('type', GameContentService::SET_TYPE)
+                    ->where('status', 'published')
+                    ->where('visibility', GameContentService::VISIBILITY_PUBLIC)
+                    // The same game predicate the hub itself lists by, or the date is older
+                    // than the page it dates.
+                    ->where(function ($builder) use ($gameKey): void {
+                        $builder
+                            ->where('config->game_key', $gameKey)
+                            ->orWhereJsonContains('config->supported_games', $gameKey);
+
+                        if ($gameKey === GameContentService::GAME_TUG_OF_WAR) {
+                            $builder->orWhereNull('config->game_key');
+                        }
+                    })
+                    ->max('updated_at'));
+            }
+        }
+
+        return $map;
     }
 }

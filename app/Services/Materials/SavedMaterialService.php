@@ -283,10 +283,19 @@ class SavedMaterialService
 
     public function touchShared(SavedItem $savedItem): void
     {
+        $openedAt = now();
+
+        // A view is not an edit. `updated_at` is what the sitemap publishes as the public
+        // listing's `lastmod`, so the counter moves through the query builder.
+        SavedItem::query()->whereKey($savedItem->getKey())->toBase()->update([
+            'views_count' => DB::raw('COALESCE(views_count, 0) + 1'),
+            'last_opened_at' => $openedAt,
+        ]);
+
         $savedItem->forceFill([
             'views_count' => max(0, (int) $savedItem->views_count) + 1,
-            'last_opened_at' => now(),
-        ])->save();
+            'last_opened_at' => $openedAt,
+        ])->syncOriginal();
     }
 
     public function shareLink(User $user, SavedItem $savedItem, string $locale): array

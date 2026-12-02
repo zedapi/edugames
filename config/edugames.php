@@ -43,6 +43,7 @@ return [
         // and without touching the rows, which a rollback would otherwise have to.
         'legacy_redirects' => (bool) env('LEGACY_REDIRECTS_ENABLED', true),
         'robots' => 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1',
+        'social_image' => 'images/social/og-default-20261202.png',
         'theme_color' => '#16d6eb',
         'alternate_names' => ['EduGames', 'Edu Games', 'EduGames UZ'],
         'sitemap_paths' => [
@@ -86,6 +87,8 @@ return [
             'games.online-quiz.room',
             'games.tug-of-war.demo.questions',
             'games.tug-of-war.questions',
+            'games.baraban.questions',
+            'games.jeopardy.board',
             'materials.shared',
             'materials.shared.token',
             'materials.public.show',

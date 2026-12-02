@@ -48,10 +48,12 @@
                 <x-menu.icon name="article" class="h-3.5 w-3.5 text-brand-500" />
                 {{ trans_choice('online-quiz.manage.questions', $questionCount, ['count' => $questionCount]) }}
             </span>
-            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold ring-1 {{ $isPublic ? 'bg-success-50 text-success-700 ring-success-100 dark:bg-success-500/10 dark:text-success-300 dark:ring-success-500/20' : 'bg-gray-100 text-gray-600 ring-gray-200 dark:bg-white/5 dark:text-gray-300 dark:ring-gray-700' }}">
-                <x-menu.icon name="shield-check" class="h-3.5 w-3.5" />
-                {{ $isPublic ? __('games.public_label') : __('games.private_label') }}
-            </span>
+            @unless ($isPublic)
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 font-semibold text-gray-600 ring-1 ring-gray-200 dark:bg-white/5 dark:text-gray-300 dark:ring-gray-700">
+                    <x-menu.icon name="lock" class="h-3.5 w-3.5" aria-hidden="true" />
+                    {{ __('games.private_label') }}
+                </span>
+            @endunless
         </div>
 
         @if (! $canPlay)

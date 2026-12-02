@@ -27,22 +27,22 @@ function badgeXpath(string $html): DOMXPath
 }
 
 /**
- * Card heading text => the single access badge rendered inside that card.
+ * Card heading text => the access badge inside that card, or null where the card carries none.
  */
 function badgeCardMap(string $html): array
 {
     $xpath = badgeXpath($html);
     $map = [];
 
-    foreach ($xpath->query('//article[.//span[@data-game-access-badge]]') as $card) {
+    foreach ($xpath->query('//article[.//h2]') as $card) {
         $heading = $xpath->query('.//h2', $card)->item(0);
         $badges = $xpath->query('.//span[@data-game-access-badge]', $card);
 
-        if ($heading === null || $badges->length !== 1) {
+        if ($heading === null || $badges->length > 1) {
             continue;
         }
 
-        $map[trim($heading->textContent)] = [
+        $map[trim($heading->textContent)] = $badges->length === 0 ? null : [
             'kind' => $badges->item(0)->getAttribute('data-game-access-badge'),
             'text' => trim($badges->item(0)->textContent),
         ];
@@ -68,40 +68,55 @@ it('declares an explicit guest capability flag for every catalog game', function
     $this->assertSame(['guest' => 12, 'sign-in' => 1], array_count_values($kinds));
 });
 
-it('renders one access badge per card that agrees with the catalog flag', function (string $locale): void {
+it('badges only the card that needs an account, and leaves the other twelve silent', function (string $locale): void {
     $html = (string) $this->get("/{$locale}/games")->assertOk()->getContent();
     $cards = badgeCardMap($html);
 
-    $this->assertCount(13, $cards, "the {$locale} hub did not render 13 single-badge cards");
+    $signIn = trans('games.hub_badges.sign_in_to_host', [], $locale);
 
-    $expectedText = [
-        'guest' => trans('games.hub_badges.no_registration', [], $locale),
-        'sign-in' => trans('games.hub_badges.sign_in_to_host', [], $locale),
-    ];
-
-    foreach (['guest' => 'no_registration', 'sign-in' => 'sign_in_to_host'] as $kind => $key) {
-        $english = trans("games.hub_badges.{$key}", [], 'en');
-
-        if ($locale === 'en') {
-            continue;
-        }
-
+    if ($locale !== 'en') {
         $this->assertNotSame(
-            $english,
-            $expectedText[$kind],
-            "locale {$locale} inherits the English {$kind} badge instead of its own wording",
+            trans('games.hub_badges.sign_in_to_host', [], 'en'),
+            $signIn,
+            "locale {$locale} inherits the English sign-in badge instead of its own wording",
         );
     }
 
+    $badged = 0;
+
     foreach (badgeCatalog() as $key => $game) {
         $label = trans((string) $game['label'], [], $locale);
-        $kind = badgeExpectedKind($game);
 
         $this->assertArrayHasKey($label, $cards, "no card rendered for {$key} in {$locale}");
-        $this->assertSame($kind, $cards[$label]['kind'], "wrong badge kind on the {$key} card in {$locale}");
-        $this->assertSame($expectedText[$kind], $cards[$label]['text'], "wrong badge text on the {$key} card in {$locale}");
+
+        if (badgeExpectedKind($game) === 'guest') {
+            $this->assertNull($cards[$label], "the guest-playable {$key} card still carries a badge in {$locale}");
+
+            continue;
+        }
+
+        $badged++;
+        $this->assertSame('sign-in', $cards[$label]['kind'], "wrong badge kind on the {$key} card in {$locale}");
+        $this->assertSame($signIn, $cards[$label]['text'], "wrong badge text on the {$key} card in {$locale}");
     }
+
+    $this->assertSame(1, $badged, "the {$locale} hub badged {$badged} cards instead of one");
+    // The phrase is a substring of this page's JSON-LD description, so the badge is
+    // looked for as markup.
+    $this->assertSame(
+        0,
+        badgeXpath($html)->query('//span[@data-game-access-badge="guest"]')->length,
+        "the {$locale} hub still renders a guest access badge",
+    );
 })->with(BADGE_LOCALES);
+
+it('leaves no empty badge band on the twelve cards that lost their badge', function (): void {
+    $xpath = badgeXpath((string) $this->get('/uz/games')->assertOk()->getContent());
+    $bands = $xpath->query('//article//div[contains(@class, "mb-3")][contains(@class, "flex-wrap")]');
+
+    expect($bands->length)->toBe(1)
+        ->and($bands->item(0)->getElementsByTagName('span')->length)->toBeGreaterThan(0);
+});
 
 it('moves the badge with the catalog flag rather than hard-coding it', function (): void {
     $flagsLabel = trans('games.flags_title', [], 'uz');
@@ -109,7 +124,7 @@ it('moves the badge with the catalog flag rather than hard-coding it', function 
 
     $before = badgeCardMap((string) $this->get('/uz/games')->assertOk()->getContent());
 
-    $this->assertSame('guest', $before[$flagsLabel]['kind']);
+    $this->assertNull($before[$flagsLabel], 'a guest-playable game carried a badge before the flip');
     $this->assertSame('sign-in', $before[$quizLabel]['kind']);
 
     config()->set('games.catalog.flags.guest_playable', false);
@@ -119,8 +134,7 @@ it('moves the badge with the catalog flag rather than hard-coding it', function 
 
     $this->assertSame('sign-in', $after[$flagsLabel]['kind'], 'the flags badge ignored the flipped catalog flag');
     $this->assertSame(trans('games.hub_badges.sign_in_to_host', [], 'uz'), $after[$flagsLabel]['text']);
-    $this->assertSame('guest', $after[$quizLabel]['kind'], 'the online quiz badge ignored the flipped catalog flag');
-    $this->assertSame(trans('games.hub_badges.no_registration', [], 'uz'), $after[$quizLabel]['text']);
+    $this->assertNull($after[$quizLabel], 'the online quiz card kept a badge after it became guest playable');
 });
 
 it('keeps the badge claim true for a guest on every card target', function (): void {
