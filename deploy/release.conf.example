@@ -9,7 +9,7 @@ BUILD_PATH="/usr/local/node22/bin"
 BUILD_CACHE="/var/cache/edugames-release"
 NPM_REGISTRY="https://registry.npmjs.org"
 
-GIT_REMOTE="https://github.com/qobilbekuz/edugames.uz.git"
+GIT_REMOTE="https://github.com/zedapi/edugames.git"
 
 FPM_RELOAD="systemctl reload php8.3-fpm"
 UNITS="edugames-queue.service edugames-reverb.service edugames-game-online.service edugames-online-quiz.service"
