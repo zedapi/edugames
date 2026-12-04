@@ -159,13 +159,10 @@ it('keeps every hook the browser harness drives', function (): void {
         'data-po-initial',
         'role="dialog"',
         'aria-modal="true"',
-        'x-on:click.stop',
-        'x-bind:disabled="dismissing"',
         'backdrop-blur-sm',
         'x-show="failed"',
         'aria-labelledby="premium-offer-title"',
         'aria-describedby="premium-offer-body"',
-        'data-po-initial',
     ];
 
     $spec = (string) file_get_contents(base_path('tests/browser/premium-offer-modal.spec.js'));

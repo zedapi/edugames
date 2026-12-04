@@ -58,7 +58,7 @@
         x-cloak
         style="display: none;"
     >
-        <div class="fixed inset-0 bg-gray-950/55 backdrop-blur-sm" aria-hidden="true" x-on:click="dismiss()"></div>
+        <div class="fixed inset-0 bg-gray-950/55 backdrop-blur-sm" aria-hidden="true"></div>
 
         <div
             x-ref="dialog"
@@ -67,7 +67,6 @@
             aria-labelledby="{{ $titleId }}"
             aria-describedby="{{ $bodyId }}"
             tabindex="-1"
-            x-on:click.stop
             class="po-modal__panel relative my-auto grid w-full max-w-[49rem] gap-0 overflow-hidden rounded-3xl shadow-theme-xl outline-none sm:grid-cols-[45%_55%]"
         >
             <button
@@ -135,16 +134,6 @@
                         {{ $stage['cta'] }}
                     </button>
                 </form>
-
-                <button
-                    type="button"
-                    x-on:click="dismiss()"
-                    x-bind:disabled="dismissing"
-                    class="flex min-h-10 items-center justify-center gap-2 px-3 py-2 text-sm text-[color:var(--po-muted)] underline-offset-4 transition hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--po-violet)]"
-                >
-                    <x-menu.icon name="clock" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {{ $stage['secondary'] }}
-                </button>
 
             </div>
         </div>
