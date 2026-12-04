@@ -16,7 +16,8 @@
             {
                 "tag": "div",
                 "attributes": {
-                    "class": "app-shell min-h-screen"
+                    "class": "app-shell min-h-screen",
+                    "data-app-shell": ""
                 }
             },
             {
@@ -53,7 +54,8 @@
             {
                 "tag": "div",
                 "attributes": {
-                    "class": "app-shell min-h-screen"
+                    "class": "app-shell min-h-screen",
+                    "data-app-shell": ""
                 }
             },
             {

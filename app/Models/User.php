@@ -140,6 +140,9 @@ class User extends Authenticatable implements FilamentUser, HasEmailAuthenticati
         return $this->hasMany(Subscription::class);
     }
 
+    /**
+     * @return HasOne<Subscription, $this>
+     */
     public function activeSubscription(): HasOne
     {
         return $this->hasOne(Subscription::class)->ofMany(

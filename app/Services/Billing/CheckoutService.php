@@ -2853,6 +2853,11 @@ class CheckoutService
 
             $this->recordPromoRedemption($locked, $payment);
 
+            // The staged offer, if this order carried one, is recorded as sold inside the same
+            // confirmation: left open it would be quoted again on the next page render and the
+            // per-user limit would throw out of that render.
+            app(PremiumOfferService::class)->settleForIntent((int) $locked->getKey());
+
             // A named renewal that settled unrenewable granted nothing: telling the
             // buyer "activated" or counting a renewal would publish a grant that never
             // happened. The payment, receipt and error log still record the money.
@@ -3170,6 +3175,18 @@ class CheckoutService
             ->first();
 
         if (! $promo || ! $promo->is_active) {
+            throw ValidationException::withMessages(['promo_code' => __('billing.errors.promo_invalid')]);
+        }
+
+        // A code minted for a staged offer belongs to the buyer it was granted to (owner,
+        // 2026-12-04). Nothing shows that code to anyone, and no promo input is long enough to
+        // carry it, but the binding is here rather than in those two facts: a fourth entry point
+        // or a widened input would otherwise turn every outstanding code into a transferable one.
+        $grantee = DB::table('premium_offers')
+            ->where('promo_code_id', $promo->getKey())
+            ->value('user_id');
+
+        if ($grantee !== null && (int) $grantee !== (int) $user->getKey()) {
             throw ValidationException::withMessages(['promo_code' => __('billing.errors.promo_invalid')]);
         }
 

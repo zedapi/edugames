@@ -1,0 +1,427 @@
+<?php
+
+use App\Models\PaymentIntent;
+use App\Models\Plan;
+use App\Models\PremiumOffer;
+use App\Models\PremiumOfferCampaign;
+use App\Models\User;
+use App\Services\Billing\PremiumOfferCheckoutContext;
+use App\Services\Billing\PremiumOfferService;
+use Database\Seeders\PlansSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    $this->seed(PlansSeeder::class);
+
+    config([
+        'edugames.payments.click.service_id' => 'click-service',
+        'edugames.payments.click.merchant_id' => 'click-merchant',
+        'edugames.payments.click.checkout_url' => 'https://click.example/pay',
+        'edugames.payments.click.recurring_enabled' => true,
+        'edugames.payments.click.merchant_user_id' => 'click-merchant-user',
+        'edugames.payments.click.secret_key' => 'click-secret',
+        'edugames.payments.click.card_api_url' => 'https://api.click.example/v2/merchant',
+        'edugames.payments.click.recurring_user_ids' => '',
+    ]);
+
+    App\Models\PaymentProvider::query()->updateOrCreate(['code' => 'click'], ['name' => 'Click', 'is_active' => true]);
+    App\Models\PaymentProvider::query()->updateOrCreate(['code' => 'click_card'], ['name' => 'Click Card', 'is_active' => true]);
+
+    Plan::query()->where('code', 'vip')->update(['price_minor' => 19_900_000]);
+
+    $this->plan = Plan::query()->where('code', 'vip')->firstOrFail();
+
+    PremiumOfferCampaign::query()->create([
+        'key' => 'ladder-2026-12',
+        'plan_id' => $this->plan->getKey(),
+        'is_active' => true,
+        'rollout_percentage' => 100,
+        'granted_cap' => 1000,
+        'offer_lifetime_hours' => 72,
+        'stage_gap_days' => 7,
+        'cooldown_days' => 30,
+        'min_charge_minor' => 1_000_000,
+    ]);
+
+    // Eligible under the owner's activity rule: used the product, came back inside the window.
+    $this->buyer = User::factory()->create(['last_login_at' => now()]);
+
+    Illuminate\Support\Facades\DB::table('daily_user_activity_stats')->insert([
+        'stat_date' => now()->subDays(2)->toDateString(),
+        'actor_key' => 'u:'.$this->buyer->getKey(),
+        'user_id' => $this->buyer->getKey(),
+        'event_key' => App\Services\Analytics\DailyAnalyticsService::EVENT_GAMEPLAY_SUBMIT,
+        'context_key' => '',
+        'total_count' => 3,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $this->offer = app(PremiumOfferService::class)->offerFor($this->buyer);
+});
+
+function selectWithOffer(User $buyer, PremiumOffer $offer): Illuminate\Testing\TestResponse
+{
+    return test()->actingAs($buyer)->post(route('checkout.select', ['locale' => 'uz']), [
+        'plan_code' => 'vip',
+        'offer' => $offer->public_id,
+    ]);
+}
+
+it('quotes the checkout at the offer price once the offer is selected', function (): void {
+    selectWithOffer($this->buyer, $this->offer)->assertRedirect();
+
+    $quote = app(App\Support\Billing\CheckoutPanelData::class)
+        ->forUser($this->buyer->fresh())['serverQuote'];
+
+    // 30% off 199 000: the reduction and the charge both come from the one quote.
+    expect($quote['amount_before_minor'])->toBe(19_900_000)
+        ->and($quote['discount_amount_minor'])->toBe(5_970_000)
+        ->and($quote['amount_after_minor'])->toBe(13_930_000);
+});
+
+it('never puts the generated code in the quote payload or in the page', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    $code = $this->offer->fresh()->promoCode->code;
+    $quote = app(App\Support\Billing\CheckoutPanelData::class)
+        ->forUser($this->buyer->fresh())['serverQuote'];
+
+    expect($quote['promo_code'])->toBeNull();
+
+    $this->actingAs($this->buyer)
+        ->get(route('checkout.index', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertDontSee($code, false);
+});
+
+it('moves the offer to clicked when it is selected', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    expect($this->offer->fresh()->status)->toBe(PremiumOffer::STATUS_CLICKED)
+        ->and($this->offer->fresh()->events()->where('event', 'clicked')->count())->toBe(1);
+});
+
+it('binds no offer from another buyer identifier', function (): void {
+    $stranger = User::factory()->create();
+
+    $this->actingAs($stranger)
+        ->post(route('checkout.select', ['locale' => 'uz']), [
+            'plan_code' => 'vip',
+            'offer' => $this->offer->public_id,
+        ])
+        ->assertRedirect();
+
+    expect(session()->has(PremiumOfferCheckoutContext::SESSION_KEY))->toBeFalse()
+        ->and($this->offer->fresh()->status)->toBe(PremiumOffer::STATUS_GRANTED);
+});
+
+it('refuses the promo endpoint while an offer is active', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    // No code in the body: without the offer this is an ordinary re-quote that answers 200,
+    // so the refusal below is the offer's own and not a rejected promo code.
+    $this->actingAs($this->buyer)
+        ->postJson(route('checkout.promo', ['locale' => 'uz']), ['plan_code' => 'vip'])
+        ->assertStatus(422);
+});
+
+it('refuses a campaign window while an offer is active', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    $this->actingAs($this->buyer)
+        ->postJson(route('checkout.hold', ['locale' => 'uz']), ['plan_code' => 'vip'])
+        ->assertStatus(422);
+});
+
+it('refuses the saved-card rail while an offer is active', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    $this->actingAs($this->buyer)
+        ->postJson(route('checkout.card.verify', ['locale' => 'uz']), [
+            'method_id' => 1,
+            'sms_code' => '1234',
+            'plan_code' => 'vip',
+        ])
+        ->assertStatus(422);
+});
+
+it('refuses a submit on any rail but the redirect rail', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    // The saved-card rail is open in this environment, so the refusal below is the offer's
+    // own and not the provider allowlist refusing an unconfigured rail for its own reasons.
+    $this->actingAs($this->buyer)
+        ->postJson(route('checkout.store', ['locale' => 'uz']), [
+            'plan_code' => 'vip',
+            'payment_method' => 'click_card',
+            'expected_amount_minor' => 13_930_000,
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('payment_method');
+});
+
+it('charges the offer amount and ignores a promo code posted with the submit', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    $this->actingAs($this->buyer)
+        ->postJson(route('checkout.store', ['locale' => 'uz']), [
+            'plan_code' => 'vip',
+            'payment_method' => 'click',
+            'promo_code' => 'NOTMINE',
+            'expected_amount_minor' => 13_930_000,
+        ])
+        ->assertOk();
+
+    $intent = PaymentIntent::query()->where('user_id', $this->buyer->getKey())->latest('id')->firstOrFail();
+
+    expect((int) $intent->amount_minor)->toBe(13_930_000)
+        ->and((string) data_get($intent->metadata, 'promo.code'))->toBe($this->offer->fresh()->promoCode->code)
+        ->and((int) $this->offer->fresh()->payment_intent_id)->toBe((int) $intent->getKey());
+});
+
+it('falls back to the list price when the session points at a lapsed offer', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    $this->travel(73)->hours();
+
+    $quote = app(App\Support\Billing\CheckoutPanelData::class)
+        ->forUser($this->buyer->fresh(), 'vip')['serverQuote'];
+
+    expect($quote['amount_after_minor'])->toBe(19_900_000)
+        ->and(session()->has(PremiumOfferCheckoutContext::SESSION_KEY))->toBeFalse();
+});
+
+it('records the offer as sold when the purchase is confirmed and silences the buyer', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    $this->actingAs($this->buyer)
+        ->postJson(route('checkout.store', ['locale' => 'uz']), [
+            'plan_code' => 'vip',
+            'payment_method' => 'click',
+            'expected_amount_minor' => 13_930_000,
+        ])
+        ->assertOk();
+
+    $intent = PaymentIntent::query()->where('user_id', $this->buyer->getKey())->latest('id')->firstOrFail();
+
+    app(App\Services\Billing\CheckoutService::class)->confirmPaid($intent, 'ext-offer-paid', []);
+
+    $offer = $this->offer->fresh();
+    $suppression = App\Models\PremiumOfferSuppression::query()->where('user_id', $this->buyer->getKey())->first();
+
+    expect($offer->status)->toBe(PremiumOffer::STATUS_PURCHASED)
+        ->and($offer->purchased_at)->not->toBeNull()
+        ->and($suppression?->reason)->toBe(App\Models\PremiumOfferSuppression::REASON_PURCHASED)
+        ->and($suppression?->silenced_until)->toBeNull();
+});
+
+it('keeps the page up after the purchase instead of re-quoting the spent code', function (): void {
+    config()->set('profile.country_prompt.enabled', false);
+
+    selectWithOffer($this->buyer, $this->offer);
+
+    $this->actingAs($this->buyer)
+        ->postJson(route('checkout.store', ['locale' => 'uz']), [
+            'plan_code' => 'vip',
+            'payment_method' => 'click',
+            'expected_amount_minor' => 13_930_000,
+        ])
+        ->assertOk();
+
+    $intent = PaymentIntent::query()->where('user_id', $this->buyer->getKey())->latest('id')->firstOrFail();
+    app(App\Services\Billing\CheckoutService::class)->confirmPaid($intent, 'ext-offer-paid-page', []);
+
+    $this->actingAs($this->buyer)
+        ->get(route('games.index', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertDontSee('po-modal__panel', false);
+});
+
+it('re-offers the same stage after a revoke rather than ending the ladder', function (): void {
+    $offers = app(PremiumOfferService::class);
+
+    $this->offer->forceFill(['status' => PremiumOffer::STATUS_REVOKED])->save();
+
+    $next = $offers->offerFor($this->buyer->fresh());
+
+    expect($next)->not->toBeNull()
+        ->and($next->stage)->toBe(1)
+        ->and($next->attempt)->toBe(2);
+});
+
+it('revokes an offer whose code was already redeemed, whatever order the writes arrived in', function (): void {
+    config()->set('profile.country_prompt.enabled', false);
+
+    $this->offer->forceFill(['status' => PremiumOffer::STATUS_CLICKED, 'clicked_at' => now()])->save();
+
+    Illuminate\Support\Facades\DB::table('promo_code_redemptions')->insert([
+        'promo_code_id' => $this->offer->promo_code_id,
+        'user_id' => $this->buyer->getKey(),
+        'plan_id' => $this->plan->getKey(),
+        'code' => $this->offer->promoCode->code,
+        'amount_before_minor' => 19_900_000,
+        'discount_amount_minor' => 5_970_000,
+        'amount_after_minor' => 13_930_000,
+        'redeemed_at' => now(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $this->actingAs($this->buyer)
+        ->get(route('games.index', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertDontSee('po-modal__panel', false);
+
+    expect($this->offer->fresh()->status)->toBe(PremiumOffer::STATUS_REVOKED);
+});
+
+it('renders the page without the modal when the generated code is refused', function (): void {
+    config()->set('profile.country_prompt.enabled', false);
+
+    $this->offer->promoCode->forceFill(['is_active' => false])->save();
+
+    $this->actingAs($this->buyer)
+        ->get(route('games.index', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertDontSee('po-modal__panel', false);
+
+    expect($this->offer->fresh()->status)->toBe(PremiumOffer::STATUS_REVOKED);
+});
+
+it('moves the binding off an unpaid intent and never off a paid one', function (): void {
+    $offers = app(PremiumOfferService::class);
+
+    $first = PaymentIntent::query()->create([
+        'public_id' => 'intent-one',
+        'user_id' => $this->buyer->getKey(),
+        'plan_id' => $this->plan->getKey(),
+        'provider_id' => App\Models\PaymentProvider::query()->where('code', 'click')->value('id'),
+        'amount_minor' => 13_930_000,
+        'currency' => 'UZS',
+        'status' => 'pending',
+        'expires_at' => now()->addHour(),
+    ]);
+
+    $second = PaymentIntent::query()->create([
+        'public_id' => 'intent-two',
+        'user_id' => $this->buyer->getKey(),
+        'plan_id' => $this->plan->getKey(),
+        'provider_id' => App\Models\PaymentProvider::query()->where('code', 'click')->value('id'),
+        'amount_minor' => 13_930_000,
+        'currency' => 'UZS',
+        'status' => 'pending',
+        'expires_at' => now()->addHour(),
+    ]);
+
+    $offers->attachIntent($this->offer, (int) $first->getKey());
+    $offers->attachIntent($this->offer->fresh(), (int) $second->getKey());
+
+    expect((int) $this->offer->fresh()->payment_intent_id)->toBe((int) $second->getKey());
+
+    $second->forceFill(['status' => 'paid'])->save();
+    $offers->attachIntent($this->offer->fresh(), (int) $first->getKey());
+
+    expect((int) $this->offer->fresh()->payment_intent_id)->toBe((int) $second->getKey());
+});
+
+it('refuses the generated code to anyone but its grantee', function (): void {
+    $stranger = User::factory()->create(['last_login_at' => now()]);
+    $code = $this->offer->promoCode->code;
+
+    expect(fn () => app(App\Services\Billing\CheckoutService::class)->quote($this->plan, $stranger, $code, 'click'))
+        ->toThrow(Illuminate\Validation\ValidationException::class);
+
+    $quote = app(App\Services\Billing\CheckoutService::class)->quote($this->plan, $this->buyer, $code, 'click');
+
+    expect((int) $quote['amount_after_minor'])->toBe(13_930_000);
+});
+
+it('spends one ceiling slot per buyer, not per grant', function (): void {
+    $this->campaign = App\Models\PremiumOfferCampaign::query()->firstOrFail();
+    $offers = app(PremiumOfferService::class);
+
+    expect((int) $this->campaign->fresh()->granted_count)->toBe(1);
+
+    $this->offer->forceFill(['status' => PremiumOffer::STATUS_EXPIRED, 'expires_at' => now()->subHour()])->save();
+    $again = $offers->offerFor($this->buyer->fresh());
+
+    expect($again)->not->toBeNull()
+        ->and($again->attempt)->toBe(2)
+        ->and((int) $this->campaign->fresh()->granted_count)->toBe(1);
+
+    $second = User::factory()->create(['last_login_at' => now()]);
+
+    Illuminate\Support\Facades\DB::table('daily_user_activity_stats')->insert([
+        'stat_date' => now()->subDays(2)->toDateString(),
+        'actor_key' => 'u:'.$second->getKey(),
+        'user_id' => $second->getKey(),
+        'event_key' => App\Services\Analytics\DailyAnalyticsService::EVENT_GAMEPLAY_SUBMIT,
+        'context_key' => '',
+        'total_count' => 1,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    expect(app(PremiumOfferService::class)->offerFor($second))->not->toBeNull()
+        ->and((int) $this->campaign->fresh()->granted_count)->toBe(2);
+});
+
+it('settles the offer when the earlier of two intents is the one that pays', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    $this->actingAs($this->buyer)
+        ->postJson(route('checkout.store', ['locale' => 'uz']), [
+            'plan_code' => 'vip',
+            'payment_method' => 'click',
+            'expected_amount_minor' => 13_930_000,
+        ])->assertOk();
+
+    $first = PaymentIntent::query()->where('user_id', $this->buyer->getKey())->latest('id')->firstOrFail();
+
+    $this->actingAs($this->buyer)
+        ->postJson(route('checkout.store', ['locale' => 'uz']), [
+            'plan_code' => 'vip',
+            'payment_method' => 'click',
+            'expected_amount_minor' => 13_930_000,
+        ])->assertOk();
+
+    $second = PaymentIntent::query()->where('user_id', $this->buyer->getKey())->latest('id')->firstOrFail();
+
+    expect((int) $second->getKey())->not->toBe((int) $first->getKey())
+        ->and((int) $this->offer->fresh()->payment_intent_id)->toBe((int) $second->getKey());
+
+    app(App\Services\Billing\CheckoutService::class)->confirmPaid($first, 'ext-earlier-intent', []);
+
+    expect($this->offer->fresh()->status)->toBe(PremiumOffer::STATUS_PURCHASED)
+        ->and(App\Models\PremiumOfferSuppression::query()->where('user_id', $this->buyer->getKey())->exists())->toBeTrue();
+});
+
+it('releases the ceiling slot when the grant transaction fails', function (): void {
+    $campaign = App\Models\PremiumOfferCampaign::query()->firstOrFail();
+    $before = (int) $campaign->fresh()->granted_count;
+
+    $buyer = User::factory()->create(['last_login_at' => now()]);
+
+    Illuminate\Support\Facades\DB::table('daily_user_activity_stats')->insert([
+        'stat_date' => now()->subDays(2)->toDateString(),
+        'actor_key' => 'u:'.$buyer->getKey(),
+        'user_id' => $buyer->getKey(),
+        'event_key' => App\Services\Analytics\DailyAnalyticsService::EVENT_GAMEPLAY_SUBMIT,
+        'context_key' => '',
+        'total_count' => 1,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    App\Models\PremiumOffer::creating(function (): void {
+        throw new RuntimeException('grant interrupted');
+    });
+
+    expect(fn () => app(PremiumOfferService::class)->offerFor($buyer))->toThrow(RuntimeException::class);
+
+    App\Models\PremiumOffer::flushEventListeners();
+
+    expect((int) $campaign->fresh()->granted_count)->toBe($before);
+});

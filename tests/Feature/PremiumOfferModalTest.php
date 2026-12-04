@@ -1,0 +1,290 @@
+<?php
+
+use App\Models\Plan;
+use App\Models\PremiumOffer;
+use App\Models\PremiumOfferCampaign;
+use App\Models\User;
+use App\Services\Billing\PremiumOfferService;
+use Database\Seeders\PlansSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    // The country prompt opens on the dashboard for a profile with no country and the offer
+    // stands down behind it, so these cases state which dialog the render is about.
+    config()->set('profile.country_prompt.enabled', false);
+
+    $this->seed(PlansSeeder::class);
+
+    Plan::query()->where('code', 'vip')->update(['price_minor' => 19_900_000]);
+
+    $this->plan = Plan::query()->where('code', 'vip')->firstOrFail();
+
+    PremiumOfferCampaign::query()->create([
+        'key' => 'ladder-2026-12',
+        'plan_id' => $this->plan->getKey(),
+        'is_active' => true,
+        'rollout_percentage' => 100,
+        'granted_cap' => 1000,
+        'offer_lifetime_hours' => 72,
+        'stage_gap_days' => 7,
+        'cooldown_days' => 30,
+        'min_charge_minor' => 1_000_000,
+    ]);
+
+    // Eligible under the owner's activity rule: used the product, came back inside the window.
+    $this->buyer = User::factory()->create(['last_login_at' => now()]);
+
+    Illuminate\Support\Facades\DB::table('daily_user_activity_stats')->insert([
+        'stat_date' => now()->subDays(2)->toDateString(),
+        'actor_key' => 'u:'.$this->buyer->getKey(),
+        'user_id' => $this->buyer->getKey(),
+        'event_key' => App\Services\Analytics\DailyAnalyticsService::EVENT_GAMEPLAY_SUBMIT,
+        'context_key' => '',
+        'total_count' => 3,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+});
+
+it('renders the modal on an allowlisted route with figures from one quote', function (): void {
+    $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertSee(__('premium_offer.stages.30.headline'))
+        ->assertSee('139 300')
+        ->assertSee('199 000')
+        ->assertSee('−30%', false)
+        ->assertSee('11 609');
+});
+
+it('grants and shows exactly one impression however often the page is opened', function (): void {
+    foreach (range(1, 3) as $ignored) {
+        $this->actingAs($this->buyer)->get(route('dashboard', ['locale' => 'uz']))->assertOk();
+    }
+
+    $offer = PremiumOffer::query()->where('user_id', $this->buyer->getKey())->firstOrFail();
+
+    expect(PremiumOffer::query()->where('user_id', $this->buyer->getKey())->count())->toBe(1)
+        ->and($offer->events()->where('event', 'shown')->count())->toBe(1)
+        ->and($offer->status)->toBe(PremiumOffer::STATUS_SHOWN);
+});
+
+it('never renders the generated code into the page', function (): void {
+    $this->actingAs($this->buyer)->get(route('dashboard', ['locale' => 'uz']))->assertOk();
+
+    $code = PremiumOffer::query()->where('user_id', $this->buyer->getKey())->firstOrFail()->promoCode->code;
+
+    $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertDontSee($code, false);
+});
+
+it('does not render on a route outside the allowlist', function (): void {
+    $this->actingAs($this->buyer)
+        ->get(route('games.mine', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertDontSee(__('premium_offer.stages.30.headline'));
+
+    expect(PremiumOffer::query()->where('user_id', $this->buyer->getKey())->count())->toBe(0);
+});
+
+it('renders nothing for a buyer the campaign does not admit', function (): void {
+    PremiumOfferCampaign::query()->update(['rollout_percentage' => 0]);
+
+    $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertDontSee(__('premium_offer.stages.30.headline'));
+});
+
+it('records a dismissal and stops rendering the modal', function (): void {
+    $this->actingAs($this->buyer)->get(route('dashboard', ['locale' => 'uz']))->assertOk();
+
+    $offer = PremiumOffer::query()->where('user_id', $this->buyer->getKey())->firstOrFail();
+
+    $this->actingAs($this->buyer)
+        ->postJson(route('premium-offer.dismiss', ['locale' => 'uz']), ['offer' => $offer->public_id])
+        ->assertNoContent();
+
+    expect($offer->fresh()->status)->toBe(PremiumOffer::STATUS_DISMISSED)
+        ->and($offer->fresh()->next_stage_at)->not->toBeNull();
+
+    $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertDontSee(__('premium_offer.stages.30.headline'));
+});
+
+it('ignores a dismissal aimed at another buyer offer', function (): void {
+    $this->actingAs($this->buyer)->get(route('dashboard', ['locale' => 'uz']))->assertOk();
+
+    $offer = PremiumOffer::query()->where('user_id', $this->buyer->getKey())->firstOrFail();
+    $stranger = User::factory()->create();
+
+    $this->actingAs($stranger)
+        ->postJson(route('premium-offer.dismiss', ['locale' => 'uz']), ['offer' => $offer->public_id])
+        ->assertNoContent();
+
+    expect($offer->fresh()->status)->toBe(PremiumOffer::STATUS_SHOWN);
+});
+
+it('renders the stage the ladder has reached, in the buyer locale', function (): void {
+    $service = app(PremiumOfferService::class);
+    $service->dismiss($service->offerFor($this->buyer));
+    $this->travel(7)->days();
+
+    $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'ru']))
+        ->assertOk()
+        ->assertSee(__('premium_offer.stages.50.headline', [], 'ru'))
+        ->assertSee('99 500');
+});
+
+/**
+ * The browser spec drives a harness copy of this markup, and nothing else keeps the two equal:
+ * moving one of these hooks in the partial would leave all six of its cases green.
+ */
+it('keeps every hook the browser harness drives', function (): void {
+    $html = $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->getContent();
+
+    $hooks = [
+        'x-data="premiumOfferModal(',
+        'x-ref="dialog"',
+        'data-po-initial',
+        'role="dialog"',
+        'aria-modal="true"',
+        'x-on:click.stop',
+        'x-bind:disabled="dismissing"',
+        'backdrop-blur-sm',
+        'x-show="failed"',
+        'aria-labelledby="premium-offer-title"',
+        'aria-describedby="premium-offer-body"',
+        'data-po-initial',
+    ];
+
+    $spec = (string) file_get_contents(base_path('tests/browser/premium-offer-modal.spec.js'));
+
+    foreach ($hooks as $hook) {
+        expect($html)->toContain($hook)
+            ->and($spec)->toContain($hook);
+    }
+
+    expect($html)->toContain('data-app-shell');
+});
+
+it('ranks itself above a deferrable country prompt and stands down only for a required one', function (): void {
+    config()->set('profile.country_prompt.enabled', true);
+    config()->set('profile.country_prompt.required', false);
+
+    $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertSee('po-modal__panel', false)
+        ->assertSee('z-[100150]', false);
+
+    expect(PremiumOffer::query()->where('user_id', $this->buyer->getKey())->exists())->toBeTrue();
+
+    config()->set('profile.country_prompt.required', true);
+    $other = User::factory()->create(['last_login_at' => now()]);
+
+    Illuminate\Support\Facades\DB::table('daily_user_activity_stats')->insert([
+        'stat_date' => now()->subDays(2)->toDateString(),
+        'actor_key' => 'u:'.$other->getKey(),
+        'user_id' => $other->getKey(),
+        'event_key' => App\Services\Analytics\DailyAnalyticsService::EVENT_GAMEPLAY_SUBMIT,
+        'context_key' => '',
+        'total_count' => 3,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $this->actingAs($other)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertDontSee('po-modal__panel', false);
+
+    expect(PremiumOffer::query()->where('user_id', $other->getKey())->exists())->toBeFalse();
+
+    $this->actingAs($other)
+        ->get(route('games.index', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertSee('po-modal__panel', false);
+});
+
+it('keeps the page up when the impression write fails', function (): void {
+    $this->app->bind(PremiumOfferService::class, function ($app) {
+        return new class($app->make(App\Services\Billing\CheckoutService::class), $app->make(App\Services\Billing\PlanPriceCampaignService::class), $app->make(App\Services\Analytics\DailyAnalyticsService::class)) extends PremiumOfferService
+        {
+            public function markShown(PremiumOffer $offer): void
+            {
+                throw new RuntimeException('impression write failed');
+            }
+        };
+    });
+
+    $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertDontSee('po-modal__panel', false);
+
+    $codes = Illuminate\Support\Facades\DB::table('promo_codes')->count();
+
+    $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertDontSee('po-modal__panel', false);
+
+    expect(Illuminate\Support\Facades\DB::table('promo_codes')->count())->toBe($codes);
+    expect(PremiumOffer::query()->where('user_id', $this->buyer->getKey())->count())->toBe(1);
+});
+
+it('never logs the exception message from the render boundary', function (): void {
+    $leaked = 'EDU-LEAKED-CODE-9931';
+
+    $this->app->bind(PremiumOfferService::class, function ($app) use ($leaked) {
+        return new class($app->make(App\Services\Billing\CheckoutService::class), $app->make(App\Services\Billing\PlanPriceCampaignService::class), $app->make(App\Services\Analytics\DailyAnalyticsService::class), $leaked) extends PremiumOfferService
+        {
+            public function __construct(
+                App\Services\Billing\CheckoutService $checkout,
+                App\Services\Billing\PlanPriceCampaignService $campaigns,
+                App\Services\Analytics\DailyAnalyticsService $analytics,
+                private readonly string $leaked,
+            ) {
+                parent::__construct($checkout, $campaigns, $analytics);
+            }
+
+            public function offerFor(?User $user): ?PremiumOffer
+            {
+                throw new Illuminate\Database\QueryException(
+                    'sqlite',
+                    'insert into "promo_codes" ("code") values (?)',
+                    [$this->leaked],
+                    new PDOException('UNIQUE constraint failed: promo_codes.code'),
+                );
+            }
+        };
+    });
+
+    $captured = [];
+
+    Illuminate\Support\Facades\Log::shouldReceive('error')
+        ->once()
+        ->andReturnUsing(function (string $event, array $context) use (&$captured): void {
+            $captured = ['event' => $event, 'context' => $context];
+        });
+
+    $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertDontSee('po-modal__panel', false);
+
+    expect($captured['event'])->toBe('offer.render_failed');
+    expect(json_encode($captured['context']))->not->toContain($leaked);
+    expect($captured['context'])->not->toHaveKey('message');
+});

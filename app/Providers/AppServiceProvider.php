@@ -24,6 +24,7 @@ use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\Plan;
 use App\Models\PlanPriceCampaign;
+use App\Models\PremiumOfferCampaign;
 use App\Models\PromoCode;
 use App\Models\SavedItem;
 use App\Models\Subscription;
@@ -48,6 +49,7 @@ use App\Policies\PaymentPolicy;
 use App\Policies\PermissionPolicy;
 use App\Policies\PlanPolicy;
 use App\Policies\PlanPriceCampaignPolicy;
+use App\Policies\PremiumOfferCampaignPolicy;
 use App\Policies\PromoCodePolicy;
 use App\Policies\RolePolicy;
 use App\Policies\SubscriptionPolicy;
@@ -155,6 +157,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(PaymentEvent::class, PaymentEventPolicy::class);
         Gate::policy(Plan::class, PlanPolicy::class);
         Gate::policy(PlanPriceCampaign::class, PlanPriceCampaignPolicy::class);
+        Gate::policy(PremiumOfferCampaign::class, PremiumOfferCampaignPolicy::class);
         Gate::policy(PromoCode::class, PromoCodePolicy::class);
         Gate::policy(Subscription::class, SubscriptionPolicy::class);
         Gate::policy(SupportTicket::class, SupportTicketPolicy::class);
@@ -518,6 +521,15 @@ class AppServiceProvider extends ServiceProvider
             $userKey = (string) optional($request->user())->getAuthIdentifier() ?: 'guest';
 
             return $this->authLimit('billing.checkout|'.$ip.'|'.$userKey, 10, 10, 'payment_method');
+        });
+
+        // Dismissals come from a dialog the buyer may open on five routes, so they get their
+        // own bucket rather than the one the payment submit draws on.
+        RateLimiter::for('billing.premium_offer', function (Request $request) {
+            $ip = $request->ip() ?: 'unknown';
+            $userKey = (string) optional($request->user())->getAuthIdentifier() ?: 'guest';
+
+            return $this->apiLimit('billing.premium_offer|'.$ip.'|'.$userKey, 20, 60);
         });
 
         // The checkout view beacon fires on an opened modal, so it may never spend the

@@ -12,6 +12,7 @@ use App\Http\Controllers\Billing\CheckoutController;
 use App\Http\Controllers\Billing\LemonSqueezySubscriptionController;
 use App\Http\Controllers\Billing\PaymentHistoryController;
 use App\Http\Controllers\Billing\PaymentReceiptController;
+use App\Http\Controllers\Billing\PremiumOfferController;
 use App\Http\Controllers\Billing\ProviderInvoiceController;
 use App\Http\Controllers\Billing\TeamCheckoutController;
 use App\Http\Controllers\BlogController;
@@ -269,6 +270,10 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
     Route::get('/dashboard', [DashboardController::class, 'show'])
         ->middleware('auth')
         ->name('dashboard');
+
+    Route::post('/premium-offer/dismiss', [PremiumOfferController::class, 'dismiss'])
+        ->middleware(['auth', 'throttle:billing.premium_offer', 'impersonation.critical'])
+        ->name('premium-offer.dismiss');
 
     Route::get('/my-games', [MyGamesController::class, 'index'])
         ->middleware('auth')

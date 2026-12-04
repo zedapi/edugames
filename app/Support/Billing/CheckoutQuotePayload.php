@@ -9,10 +9,14 @@ final class CheckoutQuotePayload
      * client formatter divides, so a pre-divided value here would be a second conversion of
      * the same amount.
      *
+     * `$redactPromo` is set whenever the quote was taken with an offer's generated code. That
+     * code is never typed, never shown and never sent: it is longer than any promo input
+     * accepts, so echoing it here would be the one way it could reach a client at all.
+     *
      * @param  array<string, mixed>  $quote
      * @return array<string, mixed>
      */
-    public static function fromQuote(array $quote, string $planCode): array
+    public static function fromQuote(array $quote, string $planCode, bool $redactPromo = false): array
     {
         return [
             // The selection this quote answers for. The block renders only while it matches
@@ -32,7 +36,7 @@ final class CheckoutQuotePayload
             'discount_amount_minor' => (int) $quote['discount_amount_minor'],
             'proration_credit_minor' => (int) $quote['proration_credit_minor'],
             'amount_after_minor' => (int) $quote['amount_after_minor'],
-            'promo_code' => $quote['promo_code'],
+            'promo_code' => $redactPromo ? null : $quote['promo_code'],
             'change_type' => (string) $quote['change_type'],
             // Without the currency the recomputed total renders under whichever label the
             // page last had, which is the wrong one the moment a rail prices in dollars.

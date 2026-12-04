@@ -9,6 +9,7 @@ use App\Models\Subscription;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Audit\UserAuditLogService;
 use App\Services\Billing\CheckoutService;
+use App\Services\Billing\PremiumOfferCheckoutContext;
 use App\Services\Legal\ConsentContext;
 use App\Services\Legal\ConsentService;
 use Illuminate\Database\Eloquent\Builder;
@@ -87,6 +88,12 @@ class CardTokenController extends Controller
         UserAuditLogService $audit,
         ConsentService $consents,
     ): JsonResponse {
+
+        // This path charges with auto-renew hardcoded on and binds the card, which is the one
+        // thing an offer purchase may never do. The offer is refused here rather than hidden.
+        if (app(PremiumOfferCheckoutContext::class)->isActive($request->user(), $request->session())) {
+            throw ValidationException::withMessages(['auto_renew' => __('premium_offer.checkout_locked')]);
+        }
 
         $validated = $request->validate([
             'method_id' => ['required', 'integer'],

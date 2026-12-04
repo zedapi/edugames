@@ -67,6 +67,7 @@ it('schedules every recurring maintenance task with the expected cron expression
     'audit log retention' => ['audit:prune-user-logs', '5 4 * * *'],
     'login event retention' => ['auth:prune-login-events', '15 4 * * *'],
     'payment event retention' => ['billing:prune-payment-events', '20 4 * * *'],
+    'premium offer retention' => ['billing:prune-premium-offers', '20 4 * * *'],
     'consent seal verification' => ['legal:verify-consents', '40 4 * * 1'],
     'unverified saved card sweep' => ['billing:sweep-pending-cards', '0 * * * *'],
     'card charge reconciliation' => ['billing:reconcile-card-charges', '*/5 * * * *'],
@@ -80,7 +81,7 @@ it('registers every scheduled task the application declares', function (): void 
     $registered = count(scheduledEvents());
 
     // Guards the dataset above against a task added without coverage.
-    expect($registered)->toBe(38);
+    expect($registered)->toBe(39);
 });
 
 /**
