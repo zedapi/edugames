@@ -6,10 +6,14 @@ use App\Enums\SubscriptionStatus;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing\CheckoutService;
+use App\Services\Billing\PremiumOfferCheckoutContext;
 
 final readonly class CheckoutPanelData
 {
-    public function __construct(private CheckoutService $checkout) {}
+    public function __construct(
+        private CheckoutService $checkout,
+        private PremiumOfferCheckoutContext $offerContext,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -18,22 +22,39 @@ final readonly class CheckoutPanelData
     {
         $plans = $this->checkout->paidPlans();
         $providers = $this->checkout->checkoutProviderOptions();
-        $selectedPlan = $this->checkout->defaultPlan((string) $planCode);
-        $selectedProvider = $this->checkout->checkoutDefaultProvider($user, (string) $providerCode);
+        $session = request()->hasSession() ? request()->session() : null;
+        $offer = $this->offerContext->activeOffer($user, $session);
+        // An offer fixes both the plan and the rail. Leaving either to the request would let a
+        // discounted quote be rendered against a plan the offer was never granted for.
+        $selectedPlan = $offer === null
+            ? $this->checkout->defaultPlan((string) $planCode)
+            : $plans->firstWhere('code', (string) $offer->plan->code);
+        $selectedProvider = $offer === null
+            ? $this->checkout->checkoutDefaultProvider($user, (string) $providerCode)
+            : PremiumOfferCheckoutContext::RAIL;
+        $offerPromoCode = $offer === null ? null : $this->offerContext->promoCodeFor($user, $session);
 
         return [
-            'plans' => $plans,
+            'plans' => $offer === null ? $plans : $plans->where('code', (string) $offer->plan->code)->values(),
             'selectedPlan' => $selectedPlan,
-            'providers' => $providers,
+            'providers' => $offer === null
+                ? $providers
+                : array_intersect_key($providers, [PremiumOfferCheckoutContext::RAIL => true]),
             'selectedProvider' => $selectedProvider,
+            'premiumOffer' => $offer === null ? null : [
+                'public_id' => (string) $offer->public_id,
+                'stage' => (int) $offer->stage,
+                'discount_percent' => $offer->discountPercent(),
+            ],
             // The campaign block renders from this quote and from nothing else. Rendering a
             // page never opens a window, so this reports the one the buyer already holds and
             // reads as the list price when they hold none (R-B.7).
             'serverQuote' => $selectedPlan === null
                 ? null
                 : CheckoutQuotePayload::fromQuote(
-                    $this->checkout->quote($selectedPlan, $user, null, $selectedProvider, true),
+                    $this->checkout->quote($selectedPlan, $user, $offerPromoCode, $selectedProvider, true),
                     (string) $selectedPlan->code,
+                    $offerPromoCode !== null,
                 ),
             'prorationByPlan' => $plans
                 ->mapWithKeys(fn ($plan): array => [

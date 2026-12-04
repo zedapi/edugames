@@ -55,7 +55,7 @@
     <x-common.preloader/>
     {{-- preloader end --}}
 
-    <div class="app-shell min-h-screen">
+    <div class="app-shell min-h-screen" data-app-shell>
         @include('layouts.backdrop')
         @include('layouts.sidebar')
 
@@ -77,6 +77,7 @@
 
     </div>
 
+    @include('partials.premium-offer-modal')
     <x-common.keyboard-shortcuts />
     <x-common.toast-container />
     @include('partials.pwa')

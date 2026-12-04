@@ -59,9 +59,12 @@ export function trapDialogFocus(dialog, { onEscape = null, initialFocus = null, 
     acquireBodyScrollLock();
 
     const handleKeydown = (event) => {
+        // A handled key goes no further: this capture-phase listener seals the window- and
+        // document-level handlers under the dialog.
         if (event.key === 'Escape') {
             if (typeof onEscape === 'function') {
                 event.preventDefault();
+                event.stopPropagation();
                 onEscape();
             }
 
@@ -76,6 +79,7 @@ export function trapDialogFocus(dialog, { onEscape = null, initialFocus = null, 
 
         if (focusable.length === 0) {
             event.preventDefault();
+            event.stopPropagation();
             dialog.focus({ preventScroll: true });
 
             return;
@@ -87,6 +91,7 @@ export function trapDialogFocus(dialog, { onEscape = null, initialFocus = null, 
 
         if (event.shiftKey && (active === first || !dialog.contains(active))) {
             event.preventDefault();
+            event.stopPropagation();
             last.focus();
 
             return;
@@ -94,8 +99,13 @@ export function trapDialogFocus(dialog, { onEscape = null, initialFocus = null, 
 
         if (!event.shiftKey && (active === last || !dialog.contains(active))) {
             event.preventDefault();
+            event.stopPropagation();
             first.focus();
+
+            return;
         }
+
+        event.stopPropagation();
     };
 
     document.addEventListener('keydown', handleKeydown, true);

@@ -344,6 +344,11 @@ class AccountDeletionService
             'library_book_saves' => 'user_id',
             'library_reading_progress' => 'user_id',
             'online_quiz_subject_deletions' => 'user_id',
+            // The cooldown is settings and goes with the account; the foreign key never fires
+            // because the account is soft-deleted. The offer row itself is kept (owner,
+            // 2026-12-04): the payments and intents it is the discount evidence for are kept
+            // too, and it is the only record of which stage sold them.
+            'premium_offer_suppressions' => 'user_id',
         ] as $table => $column) {
             if ($this->hasColumns($table, [$column])) {
                 DB::table($table)->where($column, $userId)->delete();

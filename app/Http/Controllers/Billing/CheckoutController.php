@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Billing;
 use App\Exceptions\LegalArchiveUnavailableException;
 use App\Http\Controllers\Controller;
 use App\Models\PaymentIntent;
+use App\Models\PremiumOffer;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Audit\UserAuditLogService;
 use App\Services\Billing\CheckoutService;
+use App\Services\Billing\PremiumOfferCheckoutContext;
+use App\Services\Billing\PremiumOfferService;
 use App\Services\Legal\ConsentContext;
 use App\Services\Legal\ConsentService;
 use App\Support\AnalyticsGoals;
@@ -59,14 +62,37 @@ class CheckoutController extends Controller
         return response()->noContent();
     }
 
-    public function selectPlan(Request $request, CheckoutService $checkout): RedirectResponse
-    {
+    public function selectPlan(
+        Request $request,
+        CheckoutService $checkout,
+        PremiumOfferCheckoutContext $offerContext,
+        PremiumOfferService $offers,
+    ): RedirectResponse {
         $validated = $request->validate([
             'plan_code' => ['required', 'string', 'max:32'],
+            'offer' => ['nullable', 'string', 'size:24', 'regex:/^[a-f0-9]+$/'],
         ]);
 
         $plan = $checkout->paidPlans()->firstWhere('code', strtolower((string) $validated['plan_code']));
         abort_unless($plan, 404);
+
+        // Resolved against the signed-in buyer, never trusted from the body: the identifier
+        // only selects which of their own offers is meant, so another buyer's is a 404.
+        $offer = isset($validated['offer'])
+            ? PremiumOffer::query()
+                ->with('plan')
+                ->where('public_id', $validated['offer'])
+                ->where('user_id', $request->user()->getKey())
+                ->first()
+            : null;
+
+        if ($offer instanceof PremiumOffer) {
+            abort_unless($offers->click($offer), 404);
+            abort_unless((string) $offer->plan->code === (string) $plan->code, 404);
+            $offerContext->bind($request->session(), $offer);
+        } else {
+            $offerContext->clear($request->session());
+        }
 
         $request->session()->put('billing.selected_plan_code', $plan->code);
 
@@ -115,11 +141,27 @@ class CheckoutController extends Controller
             );
         }
 
+        // An offer fixes the plan, the rail and the code. The body's own promo code is
+        // dropped rather than refused: the two can never be quoted together, because the
+        // quote keeps whichever reduction is larger and drops the other without a word.
+        $offerContext = app(PremiumOfferCheckoutContext::class);
+        $offerCode = $offerContext->promoCodeFor($request->user(), $request->session());
+
+        if ($offerCode !== null) {
+            if ((string) $validated['payment_method'] !== PremiumOfferCheckoutContext::RAIL) {
+                throw ValidationException::withMessages([
+                    'payment_method' => __('premium_offer.checkout_locked'),
+                ]);
+            }
+
+            $validated['plan_code'] = (string) $offerContext->planCodeFor($request->user(), $request->session());
+        }
+
         $result = $checkout->createIntent(
             $request->user(),
             (string) $validated['plan_code'],
             (string) $validated['payment_method'],
-            $validated['promo_code'] ?? null,
+            $offerCode ?? ($validated['promo_code'] ?? null),
             $request->ip(),
             // The amount the order lines showed when pay was pressed. A hold that lapsed in
             // between is refused with a re-quote instead of sending the buyer to a rail that
@@ -129,6 +171,14 @@ class CheckoutController extends Controller
 
         $intent = $result['intent'];
         $checkoutResult = $result['checkout'] ?? ['type' => 'redirect'];
+
+        if ($offerCode !== null) {
+            $offer = $offerContext->activeOffer($request->user(), $request->session());
+
+            if ($offer !== null) {
+                app(PremiumOfferService::class)->attachIntent($offer, (int) $intent->getKey());
+            }
+        }
 
         // Recorded once the purchase exists, so a refused checkout leaves no acceptance
         // behind: the intent carries the evidence unconditionally, and the shared consent
@@ -233,8 +283,10 @@ class CheckoutController extends Controller
         return redirect()->away((string) $checkoutResult['url']);
     }
 
-    public function promo(Request $request, CheckoutService $checkout): JsonResponse
+    public function promo(Request $request, CheckoutService $checkout, PremiumOfferCheckoutContext $offerContext): JsonResponse
     {
+        $this->refuseWhileOfferActive($request, $offerContext);
+
         $validated = $request->validate([
             'plan_code' => ['required', 'string', 'max:32'],
             'payment_method' => ['nullable', 'string', Rule::in(array_keys($checkout->providerOptions()))],
@@ -257,8 +309,10 @@ class CheckoutController extends Controller
      * durable row, so a second call inside the same local day returns the one they already
      * have rather than extending it; rendering a page never reaches here.
      */
-    public function hold(Request $request, CheckoutService $checkout): JsonResponse
+    public function hold(Request $request, CheckoutService $checkout, PremiumOfferCheckoutContext $offerContext): JsonResponse
     {
+        $this->refuseWhileOfferActive($request, $offerContext);
+
         return $this->quoteAfterWindowWrite($request, $checkout, false);
     }
 
@@ -267,9 +321,22 @@ class CheckoutController extends Controller
      * (O-14). A window still running is left alone, so the countdown the buyer watches is the
      * one the server holds.
      */
-    public function restartHold(Request $request, CheckoutService $checkout): JsonResponse
+    public function restartHold(Request $request, CheckoutService $checkout, PremiumOfferCheckoutContext $offerContext): JsonResponse
     {
+        $this->refuseWhileOfferActive($request, $offerContext);
+
         return $this->quoteAfterWindowWrite($request, $checkout, true);
+    }
+
+    /**
+     * A campaign window and an offer cannot both price one order, and a second promo code
+     * cannot be stacked on one. Hiding the controls is presentation; this is the refusal.
+     */
+    private function refuseWhileOfferActive(Request $request, PremiumOfferCheckoutContext $offerContext): void
+    {
+        if ($offerContext->isActive($request->user(), $request->session())) {
+            throw ValidationException::withMessages(['plan_code' => __('premium_offer.checkout_locked')]);
+        }
     }
 
     private function quoteAfterWindowWrite(Request $request, CheckoutService $checkout, bool $restart): JsonResponse

@@ -519,6 +519,17 @@ return [
             'country_priced_pricing_page_enabled' => false,
         ],
         'providers_order' => ['click', 'click_card', 'lemon_squeezy', 'paynet'],
+        // The staged premium offer's rollout bucket. Changing the salt re-draws which buyers
+        // are inside the percentage, so it moves only with a campaign that has not started.
+        'premium_offer' => [
+            'rollout_salt' => env('PREMIUM_OFFER_ROLLOUT_SALT', 'premium-offer'),
+            // One year from the grant (owner, 2026-12-04). The prune command keeps the longer
+            // of this and its own floor, so an emptied value cannot shorten retention.
+            'retention_days' => (int) env('PREMIUM_OFFER_RETENTION_DAYS', 365),
+            // Owner, 2026-12-04: the offer is tried on buyers who have used the product and
+            // came back inside this window, never on an account that just registered.
+            'active_window_days' => (int) env('PREMIUM_OFFER_ACTIVE_WINDOW_DAYS', 30),
+        ],
         // Presentation only, and reversible without a release: a visitor resolved outside
         // Uzbekistan is offered the international rail first and arrives pre-selected on it,
         // and the local rails follow it, never absent. No amount reads this key - every

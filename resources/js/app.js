@@ -1,6 +1,7 @@
 import './bootstrap';
 import Alpine from 'alpinejs';
 import './layout/stores';
+import './components/premium-offer-modal';
 import { readMigrated } from './lib/storage-migration';
 import { mergeServerErrors, notifyBuilderError, preventImplicitSubmit, revealBuilderError, serverErrorEntries, sortBuilderErrors, waitForPendingWrites } from './lib/builder-error-reveal';
 import { formatMoney, MINOR_SCALE } from './lib/money';

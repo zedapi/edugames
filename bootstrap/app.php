@@ -174,6 +174,11 @@ return Application::configure(basePath: dirname(__DIR__))
             ->withoutOverlapping(120);
 
         $schedule
+            ->command('billing:prune-premium-offers --apply')
+            ->dailyAt('04:20')
+            ->withoutOverlapping(120);
+
+        $schedule
             ->command('auth:prune-verification-codes')
             ->daily()
             ->withoutOverlapping(120);
