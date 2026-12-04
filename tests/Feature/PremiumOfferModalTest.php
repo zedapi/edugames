@@ -285,3 +285,28 @@ it('never logs the exception message from the render boundary', function (): voi
     expect(json_encode($captured['context']))->not->toContain($leaked);
     expect($captured['context'])->not->toHaveKey('message');
 });
+
+it('states the period the price buys from the plan, not a fixed word', function (): void {
+    $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertSee('/ yil');
+
+    $this->plan->forceFill(['duration_months' => 1])->save();
+
+    $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertSee('/ oy')
+        ->assertDontSee('/ yil');
+});
+
+it('renders the offer art from the hashed media manifest', function (): void {
+    $html = $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain(\App\Support\MediaAsset::url('premium-offer/gift.webp'))
+        ->and($html)->toContain(\App\Support\MediaAsset::url('premium-offer/gift-still.webp'));
+});

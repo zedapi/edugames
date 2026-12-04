@@ -6,8 +6,14 @@ return [
     'discount_chip' => '−:percent %',
     'plan_line' => 'Plan VIP de un año',
     'per_month' => 'Son solo :amount UZS al mes',
+    'interval' => [
+        1 => '/ mes',
+        3 => '/ 3 meses',
+        12 => '/ año',
+    ],
     'features' => [
         'Un solo pago: un año de VIP',
+        'Conjuntos de juegos y fichas ilimitados',
         'Todas las funciones VIP',
     ],
     'stages' => [

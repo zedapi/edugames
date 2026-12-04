@@ -40,6 +40,7 @@
 @if ($premiumOffer && $premiumAmounts)
     @php
         $stage = __('premium_offer.stages.'.$premiumOffer->discountPercent());
+        $premiumInterval = data_get(__('premium_offer.interval'), (int) $premiumOffer->plan->duration_months);
         $percent = $premiumOffer->discountPercent();
         $currency = $premiumAmounts['currency'];
         $titleId = 'premium-offer-title';
@@ -78,19 +79,31 @@
                 <x-menu.icon name="x" class="h-5 w-5" aria-hidden="true" />
             </button>
 
-            <div class="po-modal__art flex items-center justify-center px-6 pb-2 pt-10 sm:px-4 sm:py-8">
-                @include('partials.premium-offer-art')
+            <div class="po-modal__art flex items-center justify-center px-6 pb-2 pt-6 sm:px-5 sm:py-6">
+                <img
+                    class="po-modal__art-motion h-36 w-auto sm:h-auto sm:w-full sm:max-w-none"
+                    src="{{ \App\Support\MediaAsset::url('premium-offer/gift.webp') }}"
+                    width="478" height="357" alt="" aria-hidden="true" decoding="async"
+                >
+                <img
+                    class="po-modal__art-still h-36 w-auto sm:h-auto sm:w-full sm:max-w-none"
+                    src="{{ \App\Support\MediaAsset::url('premium-offer/gift-still.webp') }}"
+                    width="984" height="738" alt="" aria-hidden="true" decoding="async"
+                >
             </div>
 
             <div class="po-modal__copy flex flex-col gap-4 px-6 pb-8 pt-2 sm:px-8 sm:py-10">
-                <p class="text-sm font-medium uppercase tracking-wide text-[color:var(--po-violet)]">{{ $stage['eyebrow'] }}</p>
+                <p class="po-modal__badge inline-flex items-center gap-2 self-start rounded-full px-3 py-1.5 text-xs font-semibold uppercase tracking-wide">
+                    <x-menu.icon name="gift" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ $stage['eyebrow'] }}
+                </p>
 
                 <h2 id="{{ $titleId }}" class="text-2xl font-semibold leading-tight sm:text-3xl">{{ $stage['headline'] }}</h2>
 
                 <p id="{{ $bodyId }}" class="text-sm leading-6 text-[color:var(--po-muted)]">{{ $stage['body'] }}</p>
 
-                <div class="flex flex-col gap-1">
-                    <p class="text-sm text-[color:var(--po-muted)]">{{ __('premium_offer.plan_line') }}</p>
+                <div class="po-modal__plate flex flex-col gap-1 rounded-2xl px-4 py-3">
+                    <p class="text-sm font-semibold">{{ __('premium_offer.plan_line') }}</p>
 
                     <p class="flex flex-wrap items-center gap-2">
                         <span class="sr-only">{{ __('premium_offer.price_was') }}</span>
@@ -101,6 +114,9 @@
                     <p class="text-3xl font-bold">
                         <span class="sr-only">{{ __('premium_offer.price_now') }}</span>
                         {{ \App\Support\Money::formatLocalized($premiumAmounts['after_minor'], $currency) }}
+                        @if ($premiumInterval !== null)
+                            <span class="text-base font-semibold text-[color:var(--po-muted)]">{{ $premiumInterval }}</span>
+                        @endif
                     </p>
 
                     <p class="text-sm text-[color:var(--po-muted)]">
@@ -110,8 +126,10 @@
 
                 <ul class="flex flex-col gap-2 border-t border-[color:var(--po-line)] pt-4 text-sm">
                     @foreach (__('premium_offer.features') as $feature)
-                        <li class="flex items-start gap-2">
-                            <x-menu.icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--po-violet)]" aria-hidden="true" />
+                        <li class="flex items-start gap-2.5">
+                            <span class="po-modal__tick mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md">
+                                <x-menu.icon name="check" class="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
                             <span>{{ $feature }}</span>
                         </li>
                     @endforeach
@@ -131,7 +149,8 @@
                         class="po-modal__cta flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--po-violet)]"
                     >
                         <x-menu.icon name="gift" class="h-5 w-5 shrink-0" aria-hidden="true" />
-                        {{ $stage['cta'] }}
+                        <span>{{ $stage['cta'] }}</span>
+                        <x-menu.icon name="arrow-right" class="h-5 w-5 shrink-0" aria-hidden="true" />
                     </button>
                 </form>
 
