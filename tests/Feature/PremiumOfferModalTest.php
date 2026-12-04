@@ -365,3 +365,32 @@ it('closes the hold on the checkout page too once the offer is bound', function 
     expect($html)->toContain('offerBound: true')
         ->and($html)->toContain('startsHoldOnLoad: false');
 });
+
+it('loads the payment panel stylesheet on every page that renders the offer', function (): void {
+    // The surfaces are taken from what this installation answers: `library.index` registers only
+    // while the library is unfrozen, and answers 404 when it is.
+    $checked = 0;
+
+    foreach (['dashboard', 'profile', 'games.index', 'materials.index', 'library.index'] as $route) {
+        if (! Illuminate\Support\Facades\Route::has($route)) {
+            continue;
+        }
+
+        $response = $this->actingAs($this->buyer)->get(route($route, ['locale' => 'uz']));
+
+        if ($response->status() !== 200) {
+            continue;
+        }
+
+        $html = $response->getContent();
+
+        if (! str_contains($html, 'checkout-panel--modal')) {
+            continue;
+        }
+
+        expect($html)->toMatch('#<link[^>]+href="[^"]*materials[^"]*\\.css"#');
+        $checked++;
+    }
+
+    expect($checked)->toBeGreaterThanOrEqual(3);
+});

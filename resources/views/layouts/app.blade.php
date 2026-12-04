@@ -1,3 +1,41 @@
+@php
+    // An allowlist and not a blocklist: a route added later must not inherit this modal, and
+    // three games bind keydown on document or window, so an overlay reaching one of them
+    // would let the game play on underneath.
+    $premiumOfferRoutes = ['dashboard', 'profile', 'games.index', 'materials.index', 'library.index'];
+    // The dashboard country prompt renders on the same page and lives inside the shell this
+    // modal marks inert, so only one of them can be alive. This one is ranked above it and the
+    // prompt goes live the moment this closes and the seal lifts. The exception is a prompt the
+    // dashboard declares required: that one may not be deferred, so the offer stands down and is
+    // granted on a later visit. Closing the prompt is client-side only, so a gate on its mere
+    // presence would hide the offer for good from everyone who never saves a country.
+    $premiumOfferBlockedByDialog = (bool) data_get($dashboardCountryPrompt ?? null, 'required', false);
+    $premiumOfferAllowed = auth()->check()
+        && ! $premiumOfferBlockedByDialog
+        && in_array((string) request()->route()?->getName(), $premiumOfferRoutes, true);
+
+    // The offer is an addition to every page it appears on, never the page itself: one failure
+    // inside the programme must not take the dashboard, the profile, the games hub, the
+    // materials index and the library down with it.
+    try {
+        $offerService = app(\App\Services\Billing\PremiumOfferService::class);
+        $premiumOffer = $premiumOfferAllowed ? $offerService->offerFor(auth()->user()) : null;
+        $premiumAmounts = $premiumOffer === null ? null : $offerService->displayAmounts(auth()->user(), $premiumOffer);
+
+        if ($premiumOffer && $premiumAmounts) {
+            $offerService->markShown($premiumOffer);
+        }
+    } catch (\Throwable $premiumOfferFailure) {
+        // Never getMessage(): a QueryException interpolates its bindings, one of which is the code.
+        \Illuminate\Support\Facades\Log::error(
+            'offer.render_failed',
+            \App\Support\SafeExternalFailure::context($premiumOfferFailure),
+        );
+
+        $premiumOffer = null;
+        $premiumAmounts = null;
+    }
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ in_array(app()->getLocale(), config('localization.rtl', []), true) ? 'rtl' : 'ltr' }}" class="h-full">
 
@@ -30,6 +68,11 @@
         @vite('resources/css/materials.css')
     @elseif (request()->routeIs('library.*'))
         @vite('resources/css/library.css')
+    @endif
+    @if ($premiumOffer && $premiumAmounts && ! request()->routeIs('checkout.*') && ! request()->routeIs('pricing.index'))
+        {{-- The offer's payment dialog is the same panel, so it needs the same stylesheet on
+             every page the offer may appear on. --}}
+        @vite('resources/css/materials.css')
     @endif
     @stack('head')
 
