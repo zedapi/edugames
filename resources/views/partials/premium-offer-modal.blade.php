@@ -45,6 +45,10 @@
         $currency = $premiumAmounts['currency'];
         $titleId = 'premium-offer-title';
         $bodyId = 'premium-offer-body';
+        // Rendered beside the offer and only for its holder, so the panel's quote and per-plan
+        // arithmetic is paid for by the few who were offered something, not by every page view.
+        $premiumOfferPanel = app(\App\Support\Billing\CheckoutPanelData::class)
+            ->forUser(auth()->user(), offer: $premiumOffer);
     @endphp
 
     <div
@@ -139,7 +143,12 @@
                     {{ __('premium_offer.error') }}
                 </p>
 
-                <form method="POST" action="{{ route('checkout.select', ['locale' => app()->getLocale()]) }}" class="mt-1">
+                <form
+                    method="POST"
+                    action="{{ route('checkout.select', ['locale' => app()->getLocale()]) }}"
+                    class="mt-1"
+                    x-on:submit.prevent="openCheckout($event.target)"
+                >
                     @csrf
                     <input type="hidden" name="plan_code" value="{{ $premiumOffer->plan->code }}">
                     <input type="hidden" name="offer" value="{{ $premiumOffer->public_id }}">
@@ -157,4 +166,16 @@
             </div>
         </div>
     </div>
+
+    <x-ui.modal
+        title-id="premium-offer-checkout-title"
+        initial-focus="[data-checkout-focus]"
+        class="checkout-modal-dialog"
+        x-on:checkout:open.window="open = true"
+    >
+        <div class="checkout-modal-body">
+            <h2 id="premium-offer-checkout-title" class="sr-only">{{ __('billing.checkout_heading') }}</h2>
+            @include('pages.billing.partials.checkout-panel', array_merge($premiumOfferPanel, ['context' => 'modal']))
+        </div>
+    </x-ui.modal>
 @endif

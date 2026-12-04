@@ -9,6 +9,7 @@ const FOCUS_LIB = path.resolve(HERE, '../../resources/js/lib/modal-focus.js');
 const ALPINE_SCRIPT = path.resolve(HERE, '../../node_modules/alpinejs/dist/cdn.min.js');
 
 const ORIGIN = 'https://premium-offer-harness.test';
+const SELECT_PATH = '/uz/checkout/select';
 const DISMISS_PATH = '/uz/premium-offer/dismiss';
 
 // The attribute set is the one `resources/views/partials/premium-offer-modal.blade.php` renders.
@@ -30,7 +31,11 @@ const HARNESS_HTML = `<!doctype html>
         <h2 id="premium-offer-title">A small gift from us</h2>
         <p id="premium-offer-body">One year of VIP at a special price.</p>
         <button type="button" id="close" x-on:click="dismiss()" aria-label="close">close</button>
-        <button type="submit" data-po-initial id="cta">buy</button>
+        <form id="cta-form" method="POST" action="${SELECT_PATH}" x-on:submit.prevent="openCheckout($event.target)">
+            <input type="hidden" name="plan_code" value="vip">
+            <input type="hidden" name="offer" value="abc123">
+            <button type="submit" data-po-initial id="cta">buy</button>
+        </form>
         <p x-show="failed" x-cloak role="alert" id="failed">failed</p>
     </div>
 </div>
@@ -238,4 +243,38 @@ test('it leaves focus outside the closed dialog', async ({ page }) => {
 
     await expect(page.locator('.po-modal__panel')).toBeHidden();
     expect(await page.evaluate(() => document.querySelector('[role="dialog"]').contains(document.activeElement))).toBe(false);
+});
+
+test('it opens the payment dialog in place of the page, after the seal is released', async ({ page }) => {
+    const posts = [];
+
+    await page.route(`${ORIGIN}${SELECT_PATH}`, (route) => {
+        posts.push(route.request().postData());
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ plan: 'vip' }) });
+    });
+
+    await serve(page);
+
+    await page.evaluate(() => {
+        window.__opened = null;
+        window.addEventListener('checkout:open', (event) => {
+            // The seal has to be gone by the time the payment dialog is told to open, or it
+            // renders inside an inert shell and nothing in it can be used.
+            window.__opened = {
+                plan: event.detail?.plan,
+                inert: document.querySelector('[data-app-shell]').hasAttribute('inert'),
+                panelVisible: document.querySelector('.po-modal__panel')?.checkVisibility?.() ?? true,
+            };
+        });
+    });
+
+    await page.locator('#cta').click();
+
+    await expect(page.locator('.po-modal__panel')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => window.__opened?.plan)).toBe('vip');
+
+    expect(await page.evaluate(() => window.__opened.inert)).toBe(false);
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toContain('plan_code');
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
 });

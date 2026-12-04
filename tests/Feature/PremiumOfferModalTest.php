@@ -310,3 +310,58 @@ it('renders the offer art from the hashed media manifest', function (): void {
     expect($html)->toContain(\App\Support\MediaAsset::url('premium-offer/gift.webp'))
         ->and($html)->toContain(\App\Support\MediaAsset::url('premium-offer/gift-still.webp'));
 });
+
+it('answers the offer click with the plan instead of a redirect, and still binds it', function (): void {
+    $offer = app(App\Services\Billing\PremiumOfferService::class)->offerFor($this->buyer);
+
+    $this->actingAs($this->buyer)
+        ->postJson(route('checkout.select', ['locale' => 'uz']), [
+            'plan_code' => $this->plan->code,
+            'offer' => $offer->public_id,
+        ])
+        ->assertOk()
+        ->assertExactJson(['plan' => $this->plan->code]);
+
+    expect($offer->fresh()->status)->toBe(App\Models\PremiumOffer::STATUS_CLICKED)
+        ->and(session('billing.selected_plan_code'))->toBe($this->plan->code);
+});
+
+it('renders the payment dialog beside the offer, with the hold closed', function (): void {
+    $html = $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain('checkout-panel--modal')
+        ->and($html)->toContain('offerBound: true')
+        ->and($html)->toContain('startsHoldOnLoad: false');
+});
+
+it('leaves the hold open for a checkout with no offer bound', function (): void {
+    $html = $this->actingAs($this->buyer)
+        ->get(route('checkout.index', ['locale' => 'uz']))
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain('offerBound: false')
+        ->and($html)->toContain('startsHoldOnLoad: true');
+});
+
+it('closes the hold on the checkout page too once the offer is bound', function (): void {
+    $offer = app(App\Services\Billing\PremiumOfferService::class)->offerFor($this->buyer);
+
+    $this->actingAs($this->buyer)
+        ->postJson(route('checkout.select', ['locale' => 'uz']), [
+            'plan_code' => $this->plan->code,
+            'offer' => $offer->public_id,
+        ])
+        ->assertOk();
+
+    $html = $this->actingAs($this->buyer)
+        ->get(route('checkout.index', ['locale' => 'uz']))
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain('offerBound: true')
+        ->and($html)->toContain('startsHoldOnLoad: false');
+});

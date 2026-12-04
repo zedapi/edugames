@@ -67,7 +67,7 @@ class CheckoutController extends Controller
         CheckoutService $checkout,
         PremiumOfferCheckoutContext $offerContext,
         PremiumOfferService $offers,
-    ): RedirectResponse {
+    ): JsonResponse|RedirectResponse {
         $validated = $request->validate([
             'plan_code' => ['required', 'string', 'max:32'],
             'offer' => ['nullable', 'string', 'size:24', 'regex:/^[a-f0-9]+$/'],
@@ -95,6 +95,12 @@ class CheckoutController extends Controller
         }
 
         $request->session()->put('billing.selected_plan_code', $plan->code);
+
+        // The offer's dialog asks for the answer instead of the page: the binding above is the
+        // whole point of the round trip, so it runs either way and only the answer differs.
+        if ($request->expectsJson()) {
+            return response()->json(['plan' => $plan->code]);
+        }
 
         return redirect()->route('checkout.index', ['locale' => app()->getLocale()]);
     }

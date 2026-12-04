@@ -3,6 +3,7 @@
 namespace App\Support\Billing;
 
 use App\Enums\SubscriptionStatus;
+use App\Models\PremiumOffer;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing\CheckoutService;
@@ -18,12 +19,15 @@ final readonly class CheckoutPanelData
     /**
      * @return array<string, mixed>
      */
-    public function forUser(User $user, ?string $planCode = null, ?string $providerCode = null): array
+    public function forUser(User $user, ?string $planCode = null, ?string $providerCode = null, ?PremiumOffer $offer = null): array
     {
         $plans = $this->checkout->paidPlans();
         $providers = $this->checkout->checkoutProviderOptions();
         $session = request()->hasSession() ? request()->session() : null;
-        $offer = $this->offerContext->activeOffer($user, $session);
+        // The offer's own dialog renders this panel before the click that binds the offer, so it
+        // names the offer rather than waiting for the session to carry it. The binding still
+        // happens on that click, and it is the binding the charge reads.
+        $offer ??= $this->offerContext->activeOffer($user, $session);
         // An offer fixes both the plan and the rail. Leaving either to the request would let a
         // discounted quote be rendered against a plan the offer was never granted for.
         $selectedPlan = $offer === null
@@ -32,7 +36,9 @@ final readonly class CheckoutPanelData
         $selectedProvider = $offer === null
             ? $this->checkout->checkoutDefaultProvider($user, (string) $providerCode)
             : PremiumOfferCheckoutContext::RAIL;
-        $offerPromoCode = $offer === null ? null : $this->offerContext->promoCodeFor($user, $session);
+        $offerPromoCode = $offer === null
+            ? null
+            : (($code = (string) $offer->promoCode?->code) === '' ? null : $code);
 
         return [
             'plans' => $offer === null ? $plans : $plans->where('code', (string) $offer->plan->code)->values(),
