@@ -80,7 +80,8 @@
         holdUrl: @js(route('checkout.hold', ['locale' => app()->getLocale()])),
         holdRestartUrl: @js(route('checkout.hold.restart', ['locale' => app()->getLocale()])),
         serverQuote: @js($serverQuote ?? null),
-        startsHoldOnLoad: @js($context === 'page'),
+        startsHoldOnLoad: @js($context === 'page' && ($premiumOffer ?? null) === null),
+        offerBound: @js(($premiumOffer ?? null) !== null),
         checkoutUrl: @js(route('checkout.store', ['locale' => app()->getLocale()])),
         paymentsUrl: @js($paymentsUrl),
         csrfToken: @js(csrf_token()),
@@ -837,6 +838,11 @@
                     // dropping a selection change made while one was in flight.
                     async refreshCampaign(url = config.holdUrl) {
                         if (!this.selectedPlan || !this.selectedProvider) return;
+
+                        // An offer prices itself through its own code, and the endpoints that
+                        // open a plan-price window refuse outright while one is bound: asking
+                        // would answer 422 and paint the retry banner over a working checkout.
+                        if (config.offerBound) return;
 
                         const requestedKey = this.quoteKey;
                         const requestId = ++this.campaignRequestId;

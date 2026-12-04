@@ -17,6 +17,7 @@ const postDismissal = (url, token, offer) => fetch(url, {
 window.premiumOfferModal = (config = {}) => ({
     open: false,
     dismissing: false,
+    checkingOut: false,
     failed: false,
     keyGuard: null,
     releaseTrap: null,
@@ -125,6 +126,43 @@ window.premiumOfferModal = (config = {}) => ({
         }
 
         this.close();
+    },
+    /**
+     * The payment dialog opens in place of the page the form would otherwise post to. The POST
+     * still runs: it is what records the click, refuses a plan the offer was never granted for
+     * and binds the offer to the session, and without that binding the quote is a list-price
+     * quote. This dialog closes first — it marks the app shell inert and seals Escape and Tab,
+     * so a payment dialog opened underneath it would not be interactive at all.
+     */
+    async openCheckout(form) {
+        if (this.checkingOut) {
+            return;
+        }
+
+        this.checkingOut = true;
+
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+                body: new FormData(form),
+                credentials: 'same-origin',
+            });
+
+            if (!response.ok) {
+                throw new Error(String(response.status));
+            }
+
+            const payload = await response.json();
+
+            this.close();
+            window.dispatchEvent(new CustomEvent('checkout:open', { detail: { plan: payload?.plan } }));
+        } catch (_) {
+            // The page rail is still there and still correct, so a refused or lost request
+            // posts the form as it would have without this handler.
+            this.checkingOut = false;
+            form.submit();
+        }
     },
     close() {
         this.open = false;
