@@ -54,15 +54,20 @@ it('falls back to the created date when the payment carries no confirmed date', 
  * licence period and never falls back to the owner's own plan.
  */
 it('dates a licence receipt by the organization licence period and not by the owner personal plan', function (): void {
+    // Both periods are stated relative to the run: the personal one has to stay granting for
+    // `activeSubscription` to resolve at all, and a literal stops granting on its own date.
+    $personalEnds = CarbonImmutable::now()->addMonth()->startOfDay();
+    $licenceEnds = $personalEnds->addYear();
+
     ['payment' => $payment, 'user' => $user, 'subscription' => $subscription] = RefundRequestTestSupport::scenario();
     $subscription->forceFill([
-        'current_period_ends_at' => CarbonImmutable::parse('2026-12-20 00:00:00'),
-        'ends_at' => CarbonImmutable::parse('2026-12-20 00:00:00'),
+        'current_period_ends_at' => $personalEnds,
+        'ends_at' => $personalEnds,
     ])->save();
 
     $licence = OrganizationTestSupport::licence(OrganizationTestSupport::organization($user), attributes: [
-        'current_period_ends_at' => CarbonImmutable::parse('2027-06-30 00:00:00'),
-        'ends_at' => CarbonImmutable::parse('2027-06-30 00:00:00'),
+        'current_period_ends_at' => $licenceEnds,
+        'ends_at' => $licenceEnds,
     ]);
     $payment->forceFill([
         'subscription_id' => null,
@@ -73,6 +78,6 @@ it('dates a licence receipt by the organization licence period and not by the ow
     $data = app(PaymentReceiptService::class)->data($payment->fresh(), 'uz');
 
     // The fixture keeps a distinct personal date so the fallback, if taken, is visible.
-    expect($user->fresh()->activeSubscription?->current_period_ends_at?->format('d.m.Y'))->toBe('20.12.2026')
-        ->and($data['receipt']['end_date'])->toBe('30.06.2027');
+    expect($user->fresh()->activeSubscription?->current_period_ends_at?->format('d.m.Y'))->toBe($personalEnds->format('d.m.Y'))
+        ->and($data['receipt']['end_date'])->toBe($licenceEnds->format('d.m.Y'));
 });
