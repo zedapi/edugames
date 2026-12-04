@@ -25,13 +25,12 @@ const HARNESS_HTML = `<!doctype html>
     style="display: none;">
     <!-- The harness answers the stylesheet import with an empty module, so the utility classes
          carry no geometry here; the inline rule is what gives the backdrop something to hit. -->
-    <div class="fixed inset-0 bg-gray-950/55 backdrop-blur-sm" style="position:fixed;inset:0" aria-hidden="true" x-on:click="dismiss()" id="backdrop"></div>
-    <div x-ref="dialog" role="dialog" aria-modal="true" aria-labelledby="premium-offer-title" aria-describedby="premium-offer-body" tabindex="-1" x-on:click.stop class="po-modal__panel" style="position:relative;z-index:1">
+    <div class="fixed inset-0 bg-gray-950/55 backdrop-blur-sm" style="position:fixed;inset:0" aria-hidden="true" id="backdrop"></div>
+    <div x-ref="dialog" role="dialog" aria-modal="true" aria-labelledby="premium-offer-title" aria-describedby="premium-offer-body" tabindex="-1" class="po-modal__panel" style="position:relative;z-index:1">
         <h2 id="premium-offer-title">A small gift from us</h2>
         <p id="premium-offer-body">One year of VIP at a special price.</p>
         <button type="button" id="close" x-on:click="dismiss()" aria-label="close">close</button>
         <button type="submit" data-po-initial id="cta">buy</button>
-        <button type="button" id="secondary" x-on:click="dismiss()" x-bind:disabled="dismissing">later</button>
         <p x-show="failed" x-cloak role="alert" id="failed">failed</p>
     </div>
 </div>
@@ -131,7 +130,7 @@ test('it seals the page behind the dialog and releases it on dismissal', async (
     await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('hidden');
     expect(await page.evaluate(() => document.querySelector('[data-app-shell]').hasAttribute('inert'))).toBe(true);
 
-    await page.locator('#secondary').click();
+    await page.locator('#close').click();
 
     await expect(page.locator('.po-modal__panel')).toBeHidden();
     expect(await page.evaluate(() => ({
@@ -140,13 +139,15 @@ test('it seals the page behind the dialog and releases it on dismissal', async (
     }))).toEqual({ inert: false, overflow: '' });
 });
 
-test('it dismisses on a click outside the panel', async ({ page }) => {
+test('it stays open and posts nothing when the page behind the panel is clicked', async ({ page }) => {
     const dismissals = await serve(page);
 
     await page.locator('#backdrop').click({ position: { x: 5, y: 5 } });
+    await page.locator('#backdrop').click({ position: { x: 5, y: 5 } });
 
-    await expect(page.locator('.po-modal__panel')).toBeHidden();
-    expect(dismissals).toEqual(['POST']);
+    await expect(page.locator('.po-modal__panel')).toBeVisible();
+    expect(dismissals).toEqual([]);
+    expect(await page.evaluate(() => document.querySelector('[data-app-shell]').hasAttribute('inert'))).toBe(true);
 });
 
 test('it takes the shared body lock once and gives it back on close', async ({ page }) => {
@@ -163,7 +164,7 @@ test('it takes the shared body lock once and gives it back on close', async ({ p
         data.openTrap();
     });
 
-    await page.locator('#secondary').click();
+    await page.locator('#close').click();
     await expect(page.locator('.po-modal__panel')).toBeHidden();
 
     expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
@@ -194,12 +195,20 @@ test('it cycles Tab and Shift+Tab inside the dialog', async ({ page }) => {
         forward.push(await page.evaluate(() => document.activeElement?.id));
     }
 
-    await page.keyboard.down('Shift');
-    await page.keyboard.press('Tab');
-    await page.keyboard.up('Shift');
+    // The order is the assertion, not the membership: a trap pinned to one control satisfies
+    // membership while leaving the other unreachable.
+    expect(forward).toEqual(['close', 'cta', 'close', 'cta']);
 
-    expect(forward.every((id) => ['close', 'cta', 'secondary'].includes(id))).toBe(true);
-    expect(await page.evaluate(() => ['close', 'cta', 'secondary'].includes(document.activeElement?.id))).toBe(true);
+    const backward = [];
+
+    for (let i = 0; i < 2; i++) {
+        await page.keyboard.down('Shift');
+        await page.keyboard.press('Tab');
+        await page.keyboard.up('Shift');
+        backward.push(await page.evaluate(() => document.activeElement?.id));
+    }
+
+    expect(backward).toEqual(['close', 'cta']);
 });
 
 test('it lets the buyer out after a refused dismissal without asking again', async ({ page }) => {
@@ -225,7 +234,7 @@ test('it leaves focus outside the closed dialog', async ({ page }) => {
     await serve(page);
 
     await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('cta');
-    await page.locator('#secondary').click();
+    await page.locator('#close').click();
 
     await expect(page.locator('.po-modal__panel')).toBeHidden();
     expect(await page.evaluate(() => document.querySelector('[role="dialog"]').contains(document.activeElement))).toBe(false);
