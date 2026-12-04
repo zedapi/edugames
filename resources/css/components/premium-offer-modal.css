@@ -52,6 +52,51 @@
     background: radial-gradient(circle at 50% 45%, var(--po-lavender) 0%, transparent 68%);
 }
 
+/* The rendered art carries its own lavender field, so it sits on a plate of the same family in
+   both themes rather than bleeding the light background into the dark panel. */
+.po-modal__art-motion,
+.po-modal__art-still {
+    border-radius: 1rem;
+    background: var(--po-lavender);
+}
+
+.po-modal__art-still {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .po-modal__art-motion {
+        display: none;
+    }
+
+    .po-modal__art-still {
+        display: block;
+    }
+}
+
+.po-modal__badge {
+    background: color-mix(in srgb, var(--po-violet) 14%, transparent);
+    color: var(--po-violet-deep);
+}
+
+.dark .po-modal__badge {
+    color: var(--po-violet);
+}
+
+.po-modal__plate {
+    background: color-mix(in srgb, var(--po-lavender) 34%, transparent);
+    border: 1px solid var(--po-line);
+}
+
+.po-modal__tick {
+    background: color-mix(in srgb, var(--po-violet) 16%, transparent);
+    color: var(--po-violet-deep);
+}
+
+.dark .po-modal__tick {
+    color: var(--po-violet);
+}
+
 .po-modal__cta {
     background: var(--po-gold);
     color: #241a00;
@@ -80,44 +125,9 @@
     background: var(--po-violet-deep);
 }
 
-.po-layer {
-    transform-box: fill-box;
-    transform-origin: center;
-}
-
 .po-modal[data-animate='on'] .po-modal__panel {
     animation: po-panel-in 220ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
-
-.po-modal[data-animate='on'] #po-box-back,
-.po-modal[data-animate='on'] #po-box-front {
-    animation: po-box-settle 320ms cubic-bezier(0.2, 0.8, 0.3, 1) 100ms both;
-}
-
-.po-modal[data-animate='on'] #po-contact-shadow {
-    animation: po-shadow-settle 320ms ease-out 100ms both;
-}
-
-.po-modal[data-animate='on'] #po-lid {
-    animation: po-lid-lift 510ms cubic-bezier(0.2, 0.9, 0.3, 1) 250ms both;
-}
-
-.po-modal[data-animate='on'] #po-voucher-back {
-    animation: po-voucher-back-rise 430ms cubic-bezier(0.2, 0.8, 0.3, 1) 420ms both;
-}
-
-.po-modal[data-animate='on'] #po-voucher-front {
-    animation: po-voucher-front-rise 430ms cubic-bezier(0.2, 0.8, 0.3, 1) 520ms both;
-}
-
-.po-modal[data-animate='on'] .po-star {
-    animation: po-star-pop 300ms ease-out both;
-}
-
-.po-modal[data-animate='on'] .po-star:nth-of-type(1) { animation-delay: 650ms; }
-.po-modal[data-animate='on'] .po-star:nth-of-type(2) { animation-delay: 760ms; }
-.po-modal[data-animate='on'] .po-star:nth-of-type(3) { animation-delay: 870ms; }
-.po-modal[data-animate='on'] .po-star:nth-of-type(4) { animation-delay: 960ms; }
 
 /* The delay is short enough that the control taking initial focus is visible from the moment it
    has the focus ring: at half a second the dialog opened with a ring on nothing. */
@@ -130,58 +140,14 @@
     to { opacity: 1; transform: none; }
 }
 
-@keyframes po-box-settle {
-    from { transform: translateY(10px); }
-    to { transform: none; }
-}
-
-@keyframes po-shadow-settle {
-    from { opacity: 0.25; transform: scaleX(0.82); }
-    to { opacity: 1; transform: none; }
-}
-
-@keyframes po-lid-lift {
-    from { transform: translateY(62px) rotate(0deg); }
-    60% { transform: translateY(-6px) rotate(-20deg); }
-    to { transform: translateY(0) rotate(-18deg); }
-}
-
-@keyframes po-voucher-back-rise {
-    from { opacity: 0; transform: translateY(70px) rotate(0deg); }
-    to { opacity: 1; transform: translateY(0) rotate(9deg); }
-}
-
-@keyframes po-voucher-front-rise {
-    from { opacity: 0; transform: translateY(84px) rotate(0deg); }
-    to { opacity: 1; transform: translateY(0) rotate(-11deg); }
-}
-
-@keyframes po-star-pop {
-    from { opacity: 0; transform: scale(0.4); }
-    to { opacity: 1; transform: none; }
-}
-
 @keyframes po-copy-in {
     from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: none; }
 }
 
-/* The final pose, not a faster animation: every layer is already where it settles, so a
-   reduced-motion viewer sees the composed illustration with no movement at all. */
 @media (prefers-reduced-motion: reduce) {
     .po-modal[data-animate='on'] .po-modal__panel,
-    .po-modal[data-animate='on'] .po-modal__copy,
-    .po-modal[data-animate='on'] #po-box-back,
-    .po-modal[data-animate='on'] #po-box-front,
-    .po-modal[data-animate='on'] #po-contact-shadow,
-    .po-modal[data-animate='on'] #po-lid,
-    .po-modal[data-animate='on'] #po-voucher-back,
-    .po-modal[data-animate='on'] #po-voucher-front,
-    .po-modal[data-animate='on'] .po-star {
+    .po-modal[data-animate='on'] .po-modal__copy {
         animation: none;
     }
 }
-
-#po-lid { transform: rotate(-18deg); }
-#po-voucher-back { transform: rotate(9deg); }
-#po-voucher-front { transform: rotate(-11deg); }

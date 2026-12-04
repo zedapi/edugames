@@ -6,8 +6,14 @@ return [
     'discount_chip' => '−:percent%',
     'plan_line' => 'Bir yillik VIP tarif',
     'per_month' => 'Oyiga atigi :amount so\'mga teng',
+    'interval' => [
+        1 => '/ oy',
+        3 => '/ 3 oy',
+        12 => '/ yil',
+    ],
     'features' => [
         'Bir martalik to\'lov — 1 yillik VIP',
+        'Cheksiz o\'yin to\'plami va ish varaqalari',
         'Barcha VIP imkoniyatlari',
     ],
     'stages' => [
