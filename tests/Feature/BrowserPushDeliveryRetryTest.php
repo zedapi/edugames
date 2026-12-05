@@ -16,17 +16,40 @@ use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Minishlink\WebPush\VAPID;
 
 uses(RefreshDatabase::class);
 
 /**
- * Throwaway P-256 material generated for this file only. Real key agreement runs
- * during encryption, so placeholder strings cannot reach the delivery path.
+ * Throwaway P-256 material, generated once per process rather than pinned as literals.
+ * Real key agreement runs during encryption, so placeholders cannot reach the delivery
+ * path — but a committed P-256 literal reads as a credential to the secret scanner, and
+ * hand-waiving it in `.gitleaks.toml` is what this file used to require.
+ *
+ * @return array{publicKey: string, privateKey: string}
  */
-const PUSH_VAPID_PUBLIC = 'BKzbYJUXneE74d9KqNKu42axkPHTICzzhotVMIYp-LQrg9yyNSBwtlimMYcMA2yDCYpFVdk1wq9IU3-NT3WLFfk';
-const PUSH_VAPID_PRIVATE = 'X6Iy_guDotNhb9zOFOzXPm34oHNF3yx1VFx7LlzIiT0';
-const PUSH_SUBSCRIBER_PUBLIC = 'BEjTKm8y-d0PgTcAxH4jETt5DuMYfU12C-oSTiIFc6x4QeXiMzhomUDbjt2YAZJ-5mfibdUPrjL1ual85asalWc';
-const PUSH_SUBSCRIBER_AUTH = 'aLyDTfz34tI6QH3OcoEDTg';
+function pushTestVapidKeys(): array
+{
+    static $keys = null;
+
+    return $keys ??= VAPID::createVapidKeys();
+}
+
+/**
+ * A subscriber's `p256dh` and `auth` secret. The public value is a second P-256 point; the
+ * auth secret is the 16 random bytes RFC 8291 asks for, base64url without padding.
+ *
+ * @return array{public: string, auth: string}
+ */
+function pushTestSubscriberKeys(): array
+{
+    static $keys = null;
+
+    return $keys ??= [
+        'public' => VAPID::createVapidKeys()['publicKey'],
+        'auth' => rtrim(strtr(base64_encode(random_bytes(16)), '+/', '-_'), '='),
+    ];
+}
 
 beforeEach(function (): void {
     // Creating a recipient queues its own delivery job; faking keeps each test to
@@ -34,8 +57,8 @@ beforeEach(function (): void {
     Queue::fake();
     config()->set('edugames.notifications.browser_push.enabled', true);
     config()->set('edugames.notifications.browser_push.vapid.subject', 'mailto:ops@example.test');
-    config()->set('edugames.notifications.browser_push.vapid.public_key', PUSH_VAPID_PUBLIC);
-    config()->set('edugames.notifications.browser_push.vapid.private_key', PUSH_VAPID_PRIVATE);
+    config()->set('edugames.notifications.browser_push.vapid.public_key', pushTestVapidKeys()['publicKey']);
+    config()->set('edugames.notifications.browser_push.vapid.private_key', pushTestVapidKeys()['privateKey']);
 });
 
 /**
@@ -112,8 +135,8 @@ function pushSubscriptionFor(User $user, string $endpointSuffix, ?int $userDevic
         'user_device_id' => $userDeviceId,
         'endpoint_hash' => hash('sha256', $endpoint),
         'endpoint' => $endpoint,
-        'public_key' => PUSH_SUBSCRIBER_PUBLIC,
-        'auth_token' => PUSH_SUBSCRIBER_AUTH,
+        'public_key' => pushTestSubscriberKeys()['public'],
+        'auth_token' => pushTestSubscriberKeys()['auth'],
         'content_encoding' => 'aes128gcm',
         'locale' => 'en',
         'last_seen_at' => now(),

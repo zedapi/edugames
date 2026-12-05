@@ -1,22 +1,18 @@
 [extend]
 useDefault = true
 
-# Both blocks below match the SECRET VALUE, never the file path. A `paths` key waives the
-# whole file in gitleaks regardless of `condition = "AND"`, which turns that file into a
-# blind spot: a real credential added anywhere in it is never reported. Measured against
-# this gitleaks version on 2026-12-02. Each waived literal is therefore spelled in full.
+# The one allowlist below matches the SECRET VALUE, never the file path, and it exists for a
+# fixture the working tree still reads. A finding that exists only in this history is pinned in
+# .gitleaksignore by fingerprint instead, which leaves the current tree unwaived.
+#
+# Measured on gitleaks 8.30.1, 2026-12-02, because the private repository's `paths` +
+# `condition = "AND"` form was once described here as a blind spot and is not one: in `gitleaks git`,
+# the only mode anything here scans in, a secret in the waived file that does not match the line
+# regex is still reported. The same config in `gitleaks dir` skips the file whole — no gate here
+# runs that mode. What a value regex does cost is reach: it waives that value wherever it appears,
+# which is why only a fixture still read at run time gets one.
 
 [[allowlists]]
-description = "Throwaway P-256 web-push material generated for tests/Feature/BrowserPushDeliveryRetryTest.php only, as that file's own header states"
-regexTarget = "secret"
-regexes = [
-  '''^BKzbYJUXneE74d9KqNKu42axkPHTICzzhotVMIYp-LQrg9yyNSBwtlimMYcMA2yDCYpFVdk1wq9IU3-NT3WLFfk$''',
-  '''^X6Iy_guDotNhb9zOFOzXPm34oHNF3yx1VFx7LlzIiT0$''',
-  '''^BEjTKm8y-d0PgTcAxH4jETt5DuMYfU12C-oSTiIFc6x4QeXiMzhomUDbjt2YAZJ-5mfibdUPrjL1ual85asalWc$''',
-  '''^aLyDTfz34tI6QH3OcoEDTg$''',
-]
-
-[[allowlists]]
-description = "Refund idempotency-key fixtures: a request dedupe token, not a credential"
+description = "Refund idempotency-key fixtures read by tests/Feature/RefundServiceTest.php: a request dedupe token, not a credential"
 regexTarget = "secret"
 regexes = ['''^(click|stale)-refund-\d+$''']
