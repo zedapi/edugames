@@ -464,12 +464,10 @@
                         const wanted = String(code || '');
                         const plan = wanted === '' ? null : this.plans.find((item) => item.code === wanted);
 
-                        // An offer narrows the panel to one plan while the grid still offers all of
-                        // them: naming a plan this panel does not carry is refused rather than
-                        // quietly charged as the bound one.
+                        // A plan this body does not carry is never charged as the bound one and
+                        // never refused either: the dialog fetches a panel for it and replaces
+                        // this one, so the pricing decision stays with the server.
                         if (wanted !== '' && !plan) {
-                            this.notify('warning', config.texts.planUnavailable);
-
                             return;
                         }
 

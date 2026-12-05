@@ -442,7 +442,6 @@ return [
         'provider_unavailable' => 'Die Zahlungsmethode ist vorübergehend nicht verfügbar. Wählen Sie eine andere Methode oder versuchen Sie es später erneut.',
         'provider_invoice_unavailable' => 'Die Rechnung des Zahlungsanbieters konnte gerade nicht geöffnet werden. Laden Sie stattdessen den Beleg herunter oder versuchen Sie es später erneut.',
         'payment_unavailable' => 'Die Zahlung kann derzeit nicht abgeschlossen werden. Bitte versuchen Sie es später erneut.',
-        'plan_unavailable' => 'Dieser Tarif kann hier nicht bezahlt werden. Wählen Sie ihn auf der Preisseite.',
         'payment_not_found' => 'Zahlung nicht gefunden.',
         'amount_changed' => 'Der Bestellbetrag hat sich geändert. Neuer Betrag: :amount. Bitte erneut bestätigen.',
         'promo_length' => 'Der Gutscheincode muss 5 bis 15 Zeichen enthalten.',

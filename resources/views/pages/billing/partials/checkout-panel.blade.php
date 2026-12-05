@@ -126,7 +126,6 @@
             cardInvalidExpiry: @js(__('billing.card.invalid_expiry')),
             renewalTermsRequired: @js(__('billing.errors.renewal_terms_required')),
             providerSubscriptionActive: @js($providerSubscriptionActiveText),
-            planUnavailable: @js(__('billing.errors.plan_unavailable')),
         },
     })"
     @checkout:open.window="openedFor($event.detail?.plan)"
