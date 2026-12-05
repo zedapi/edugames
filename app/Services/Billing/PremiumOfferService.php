@@ -620,9 +620,19 @@ class PremiumOfferService
         $this->recordOnce($offer, PremiumOfferEvent::SHOWN);
     }
 
+    /**
+     * X and Escape always dismiss, including after the buyer has opened the payment dialog once:
+     * a clicked offer stays on screen for the rest of its 72 hours otherwise, and the close
+     * button does nothing at all (owner, 2026-12-05). A dismissal after a click still settles if
+     * the payment lands — {@see settleForIntent()} reads the link, not the status.
+     */
     public function dismiss(PremiumOffer $offer): void
     {
-        if (! in_array($offer->status, [PremiumOffer::STATUS_GRANTED, PremiumOffer::STATUS_SHOWN], true)) {
+        if (! in_array($offer->status, [
+            PremiumOffer::STATUS_GRANTED,
+            PremiumOffer::STATUS_SHOWN,
+            PremiumOffer::STATUS_CLICKED,
+        ], true)) {
             return;
         }
 

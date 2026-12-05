@@ -45,6 +45,7 @@ return [
     'promo_placeholder' => 'PROMO2026',
     'promo_hint' => 'Ingrese un código promocional si lo tiene',
     'promo_unavailable_recurring' => 'Los códigos promocionales no se aplican a este método de pago: el precio mostrado se cobra de nuevo en cada renovación.',
+    'offer_price_recurs' => 'Su oferta también se aplica con este método: el importe mostrado se cobra en cada renovación.',
     'promo_required' => 'El plan o método de pago cambió. Verifique el código nuevamente.',
     'promo_success' => 'Código aplicado. Descuento: :amount UZS.',
     'promo_applied_note' => 'Promo: :code, descuento: :amount.',

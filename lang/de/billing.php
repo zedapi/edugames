@@ -45,6 +45,7 @@ return [
     'promo_placeholder' => 'PROMO2026',
     'promo_hint' => 'Geben Sie einen Gutscheincode ein, falls vorhanden',
     'promo_unavailable_recurring' => 'Bei dieser Zahlungsmethode gelten keine Gutscheincodes: Der angezeigte Preis wird bei jeder Verlängerung erneut abgebucht.',
+    'offer_price_recurs' => 'Ihr Angebot gilt auch bei dieser Zahlungsart: der angezeigte Betrag wird bei jeder Verlängerung abgebucht.',
     'promo_required' => 'Tarif oder Zahlungsmethode wurde geändert. Bitte prüfen Sie den Gutscheincode erneut.',
     'promo_success' => 'Gutschein angewendet. Rabatt: :amount UZS.',
     'promo_applied_note' => 'Gutschein: :code, Rabatt: :amount.',

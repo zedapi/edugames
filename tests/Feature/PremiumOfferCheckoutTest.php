@@ -117,21 +117,53 @@ it('binds no offer from another buyer identifier', function (): void {
         ->and($this->offer->fresh()->status)->toBe(PremiumOffer::STATUS_GRANTED);
 });
 
-it('refuses the promo endpoint while an offer is active', function (): void {
+it('ignores a code typed into the promo endpoint while an offer is active', function (): void {
     selectWithOffer($this->buyer, $this->offer);
 
-    // No code in the body: without the offer this is an ordinary re-quote that answers 200,
-    // so the refusal below is the offer's own and not a rejected promo code.
-    $this->actingAs($this->buyer)
+    // The endpoint re-quotes rather than refusing, and what it quotes is the offer: a code the
+    // buyer types over it changes nothing, and the answer is the same either way.
+    $plain = $this->actingAs($this->buyer)
         ->postJson(route('checkout.promo', ['locale' => 'uz']), ['plan_code' => 'vip'])
-        ->assertStatus(422);
+        ->assertOk()
+        ->json();
+
+    $typed = $this->actingAs($this->buyer)
+        ->postJson(route('checkout.promo', ['locale' => 'uz']), ['plan_code' => 'vip', 'promo_code' => 'NOTMINE'])
+        ->assertOk()
+        ->json();
+
+    expect((int) $plain['amount_after_minor'])->toBe(13_930_000)
+        ->and((int) $typed['amount_after_minor'])->toBe(13_930_000);
 });
 
-it('refuses a campaign window while an offer is active', function (): void {
+/**
+ * The panel re-quotes through this endpoint whenever the buyer changes a rail, so refusing it
+ * left the order with no total and the pay button dead. It answers the offer's own quote now —
+ * without opening a campaign window, which an offer may never share an order with.
+ */
+it('answers the offer quote instead of refusing a re-quote, on every rail the offer sells on', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    foreach (['click', 'click_card'] as $rail) {
+        $body = $this->actingAs($this->buyer)
+            ->postJson(route('checkout.hold', ['locale' => 'uz']), ['plan_code' => 'vip', 'payment_method' => $rail])
+            ->assertOk()
+            ->json();
+
+        expect((int) $body['discount_amount_minor'])->toBeGreaterThan(0)
+            ->and((int) $body['amount_after_minor'])->toBeLessThan((int) $body['amount_before_minor'])
+            // The code never comes back to the client.
+            ->and($body['promo_code'])->toBeNull();
+    }
+
+    expect(App\Models\PremiumOfferCampaign::query()->first())->not->toBeNull();
+});
+
+it('still refuses a re-quote on a rail the offer cannot be paid on', function (): void {
     selectWithOffer($this->buyer, $this->offer);
 
     $this->actingAs($this->buyer)
-        ->postJson(route('checkout.hold', ['locale' => 'uz']), ['plan_code' => 'vip'])
+        ->postJson(route('checkout.hold', ['locale' => 'uz']), ['plan_code' => 'vip', 'payment_method' => 'paynet'])
         ->assertStatus(422);
 });
 
@@ -544,4 +576,35 @@ it('freezes the renewal at the offer price on the saved-card rail', function ():
     $this->offer->forceFill(['payment_intent_id' => $intent->getKey()])->save();
 
     expect($frozen())->toBe(13_930_000);
+});
+
+it('tells an offer buyer on a renewing rail that the offer price is what renews', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    $html = $this->actingAs($this->buyer)
+        ->get(route('checkout.panel', ['locale' => 'uz']))
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain('offerBound: true')
+        ->and($html)->toContain(e(__('billing.offer_price_recurs')))
+        // The ordinary note says the opposite, so it may not render for this buyer.
+        ->and($html)->toContain('selectedProviderRenews && !offerBound');
+});
+
+/**
+ * The defect the owner hit on 2026-12-05: having opened the payment dialog once, the offer came
+ * back on every page load and the close button could not stop it, because a clicked offer is
+ * still an open one and dismissal refused to touch it.
+ */
+it('lets the buyer dismiss an offer they have already opened', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    expect($this->offer->fresh()->status)->toBe(PremiumOffer::STATUS_CLICKED);
+
+    app(PremiumOfferService::class)->dismiss($this->offer->fresh());
+
+    expect($this->offer->fresh()->status)->toBe(PremiumOffer::STATUS_DISMISSED)
+        // And it is gone from the surface that shows it.
+        ->and(app(PremiumOfferService::class)->offerFor($this->buyer->fresh()))->toBeNull();
 });

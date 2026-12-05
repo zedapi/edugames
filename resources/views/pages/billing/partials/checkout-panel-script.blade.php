@@ -9,6 +9,7 @@
                     plans: config.plans,
                     providers: config.providers,
                     providerSubscriptionRenewing: Boolean(config.providerSubscriptionRenewing),
+                    offerBound: Boolean(config.offerBound),
                     selectedPlan: config.initialPlan,
                     selectedProvider: config.initialProvider,
                     promoEnabled: false,
