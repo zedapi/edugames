@@ -81,3 +81,19 @@ it('remembers the rail the buyer paid with last on the dialog, as the page did',
 
     expect($html)->toContain("initialProvider: 'click'");
 });
+
+/**
+ * The quarterly plan is closed (owner, 2026-12-05). Production answers `vip` through its admin
+ * setting; this pins what an installation without that row falls back to, which is the half of
+ * WP-0 that was never ported.
+ */
+it('defaults the dialog to the annual plan, not the closed quarterly one', function (): void {
+    expect(config('edugames.payments.defaults.plan_code'))->toBe('vip');
+
+    $html = $this->actingAs(User::factory()->create())
+        ->get('/uz/checkout/panel')
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain("initialPlan: 'vip'");
+});

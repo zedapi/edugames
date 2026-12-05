@@ -805,7 +805,7 @@ class AdminSettingsService
                 'admin.settings.ai.openai_model',
             ) ?? 'gpt-4o-mini',
             'ai.admin_translation_enabled' => (bool) data_get($data, 'ai.admin_translation_enabled', false),
-            'payments.default_plan_code' => $this->normalizeString(data_get($data, 'payments.default_plan_code'), 64) ?? 'premium',
+            'payments.default_plan_code' => $this->normalizeString(data_get($data, 'payments.default_plan_code'), 64) ?? 'vip',
             'payments.default_provider' => $this->normalizeOption(
                 data_get($data, 'payments.default_provider'),
                 $this->paymentProviderOptions(),
