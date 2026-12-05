@@ -361,6 +361,10 @@ class CheckoutController extends Controller
 
     public function promo(Request $request, CheckoutService $checkout, PremiumOfferCheckoutContext $offerContext): JsonResponse
     {
+        if (($offerQuote = $this->offerQuote($request, $checkout, $offerContext)) !== null) {
+            return $offerQuote;
+        }
+
         $this->refuseWhileOfferActive($request, $offerContext);
 
         $validated = $request->validate([
@@ -387,6 +391,10 @@ class CheckoutController extends Controller
      */
     public function hold(Request $request, CheckoutService $checkout, PremiumOfferCheckoutContext $offerContext): JsonResponse
     {
+        if (($offerQuote = $this->offerQuote($request, $checkout, $offerContext)) !== null) {
+            return $offerQuote;
+        }
+
         $this->refuseWhileOfferActive($request, $offerContext);
 
         return $this->quoteAfterWindowWrite($request, $checkout, false);
@@ -399,9 +407,59 @@ class CheckoutController extends Controller
      */
     public function restartHold(Request $request, CheckoutService $checkout, PremiumOfferCheckoutContext $offerContext): JsonResponse
     {
+        if (($offerQuote = $this->offerQuote($request, $checkout, $offerContext)) !== null) {
+            return $offerQuote;
+        }
+
         $this->refuseWhileOfferActive($request, $offerContext);
 
         return $this->quoteAfterWindowWrite($request, $checkout, true);
+    }
+
+    /**
+     * The re-quote a bound offer answers with. The panel asks this endpoint whenever the buyer
+     * changes something, and since 2026-12-05 the rail is one of the things they may change: a
+     * refusal here leaves the order with no total and the pay button dead. No campaign window is
+     * opened — a campaign and an offer never price one order — and the plan and the code come
+     * from the offer, never from the body. Null means no offer is bound and the ordinary path
+     * takes over.
+     */
+    private function offerQuote(
+        Request $request,
+        CheckoutService $checkout,
+        PremiumOfferCheckoutContext $offerContext,
+    ): ?JsonResponse {
+        $offer = $offerContext->activeOffer($request->user(), $request->session());
+
+        if (! $offer instanceof PremiumOffer) {
+            return null;
+        }
+
+        $validated = $request->validate([
+            'plan_code' => ['required', 'string', 'max:32'],
+            'payment_method' => ['nullable', 'string', Rule::in(array_keys($checkout->providerOptions()))],
+        ]);
+
+        $rail = (string) ($validated['payment_method'] ?? '');
+
+        // A rail the offer cannot be paid on is refused where it has always been refused, so the
+        // buyer reads one message rather than quoting a price the submit would not take.
+        if ($rail !== '' && ! in_array($rail, PremiumOfferCheckoutContext::RAILS, true)) {
+            return null;
+        }
+
+        $plan = $offer->plan;
+        $code = $offerContext->promoCodeFor($request->user(), $request->session());
+        $quote = $checkout->quote(
+            $plan,
+            $request->user(),
+            $code,
+            $rail === '' ? PremiumOfferCheckoutContext::RAIL : $rail,
+            false,
+            true,
+        );
+
+        return response()->json(CheckoutQuotePayload::fromQuote($quote, (string) $plan->code, $code !== null));
     }
 
     /**

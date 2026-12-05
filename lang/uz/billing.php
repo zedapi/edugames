@@ -45,6 +45,7 @@ return [
     'promo_placeholder' => 'PROMO2026',
     'promo_hint' => "Promokod bo'lsa kiriting",
     'promo_unavailable_recurring' => "Bu to'lov usulida promokod qo'llanmaydi: ko'rsatilgan narx har bir yangilanishda qayta yechiladi.",
+    'offer_price_recurs' => "Chegirmangiz bu to'lov usulida ham amal qiladi: ko'rsatilgan summa har bir yangilanishda qayta yechiladi.",
     'promo_required' => "Tarif yoki to'lov usuli o'zgardi. Promokodni qayta tekshiring.",
     'promo_success' => "Promokod qo'llandi. Chegirma: :amount so'm.",
     'promo_applied_note' => 'Promokod: :code, chegirma: :amount.',

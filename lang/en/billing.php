@@ -45,6 +45,7 @@ return [
     'promo_placeholder' => 'PROMO2026',
     'promo_hint' => 'Enter a promo code if you have one',
     'promo_unavailable_recurring' => 'Promo codes do not apply to this payment method: the price shown is charged again at every renewal.',
+    'offer_price_recurs' => 'Your offer applies on this method too: the amount shown is what is charged on every renewal.',
     'promo_required' => 'Plan or payment method changed. Please verify the promo code again.',
     'promo_success' => 'Promo applied. Discount: :amount UZS.',
     'promo_applied_note' => 'Promo: :code, discount: :amount.',

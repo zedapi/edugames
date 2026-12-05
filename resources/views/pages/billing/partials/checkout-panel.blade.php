@@ -221,9 +221,15 @@
                 <x-menu.icon name="crown" class="checkout-plan-card__mark" aria-hidden="true" />
             </div>
 
-            <p x-show="selectedProviderRenews" x-cloak class="checkout-inline-note">
+            {{-- An offer's reduction does price a renewing rail, and every renewal with it, so the
+                 note that says the opposite is for an ordinary order only. --}}
+            <p x-show="selectedProviderRenews && !offerBound" x-cloak class="checkout-inline-note">
                 <x-menu.icon name="info" class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {{ __('billing.promo_unavailable_recurring') }}
+            </p>
+            <p x-show="selectedProviderRenews && offerBound" x-cloak class="checkout-inline-note">
+                <x-menu.icon name="info" class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {{ __('billing.offer_price_recurs') }}
             </p>
 
             <div class="checkout-promo" x-show="!selectedProviderRenews" x-cloak>
