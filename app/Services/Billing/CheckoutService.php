@@ -21,6 +21,7 @@ use App\Models\PaymentTransaction;
 use App\Models\Plan;
 use App\Models\PlanPriceCampaign;
 use App\Models\PlanProviderPrice;
+use App\Models\PremiumOffer;
 use App\Models\PromoCode;
 use App\Models\PromoCodeRedemption;
 use App\Models\Subscription;
@@ -550,7 +551,12 @@ class CheckoutService
      * `true`: the webhook, scheduler, renewal and plan-change callers quote the list price, so
      * a frozen recurring amount can never depend on who happened to call (R-B.5).
      */
-    public function quote(Plan $plan, User $user, ?string $promoCode, ?string $providerCode = null, bool $campaignApplies = false): array
+    /**
+     * `$promoRecurs` marks a code whose reduction is meant to price every renewal, not only the
+     * opening charge: the premium offer, and nothing else. A self-renewing rail charges the same
+     * figure again on each cycle, so an ordinary one-time code is still dropped there.
+     */
+    public function quote(Plan $plan, User $user, ?string $promoCode, ?string $providerCode = null, bool $campaignApplies = false, bool $promoRecurs = false): array
     {
         $requestedProvider = $this->normalizeProvider((string) $providerCode);
         $providerCode = $requestedProvider !== '' ? $requestedProvider : $this->defaultProvider();
@@ -566,7 +572,7 @@ class CheckoutService
         // A self-renewing rail charges custom_price on every renewal, so a one-time promo
         // discount or proration credit applied only to the first charge would silently
         // reduce every future renewal below the disclosed recurring price.
-        $chargesFixedRecurringPrice = $this->providerRenewsAutomatically($providerCode);
+        $chargesFixedRecurringPrice = $this->providerRenewsAutomatically($providerCode) && ! $promoRecurs;
 
         if ($normalizedCode !== '' && ! $chargesFixedRecurringPrice) {
             $promo = $this->resolvePromo($normalizedCode, $plan, $user);
@@ -930,7 +936,7 @@ class CheckoutService
         return max(0, min($priceMinor, (int) round($priceMinor * $ratio)));
     }
 
-    public function createIntent(User $user, string $planCode, string $providerCode, ?string $promoCode, ?string $ipAddress = null, ?int $expectedAmountMinor = null): array
+    public function createIntent(User $user, string $planCode, string $providerCode, ?string $promoCode, ?string $ipAddress = null, ?int $expectedAmountMinor = null, bool $promoRecurs = false): array
     {
         $plan = $this->paidPlans()->firstWhere('code', strtolower(trim($planCode)));
         if (! $plan) {
@@ -941,7 +947,7 @@ class CheckoutService
 
         $providerCode = $this->resolveRequestedProvider($providerCode);
 
-        $quote = $this->quote($plan, $user, $promoCode, $providerCode, true);
+        $quote = $this->quote($plan, $user, $promoCode, $providerCode, true, $promoRecurs);
         $this->assertPersonalPurchaseAllowed($quote);
         $this->assertQuotedAmountMatches($quote, $expectedAmountMinor);
         $this->assertNoProviderManagedSubscription($user);
@@ -2354,6 +2360,24 @@ class CheckoutService
      * the proration credit because neither repeats, so this is the plan's own price on this rail
      * at the moment the buyer agreed to it — a later price change may not reach them.
      */
+    /**
+     * The reduction a premium offer put on this intent, or zero. Read from the offer row's own
+     * link, never from the code: a code the buyer typed carries no such link and so can never
+     * reach a renewal.
+     */
+    private function premiumOfferDiscountMinor(PaymentIntent $intent): int
+    {
+        $soldOnOffer = PremiumOffer::query()
+            ->where('payment_intent_id', $intent->getKey())
+            ->exists();
+
+        if (! $soldOnOffer) {
+            return 0;
+        }
+
+        return max(0, (int) data_get($intent->metadata, 'discount_amount_minor', 0));
+    }
+
     private function openingRenewalAmountMinor(PaymentIntent $intent): ?int
     {
         $intent->loadMissing(['plan', 'user']);
@@ -2378,8 +2402,12 @@ class CheckoutService
         // proration credit — freezing that would make a one-off credit the recurring price.
         $listMinor = (int) $this->quote($plan, $user ?: $intent->user, null, 'click_card')['amount_before_minor'];
         $campaignMinor = max(0, (int) data_get($intent->metadata, 'campaign_discount_minor', 0));
+        // A premium offer's reduction is the price the buyer was sold, renewals included (owner,
+        // 2026-12-05, and the public offer document says so). A typed code is not: it is absent
+        // here because only an offer's intent carries that link.
+        $offerMinor = $this->premiumOfferDiscountMinor($intent);
 
-        return max(0, $listMinor - min($listMinor, $campaignMinor));
+        return max(0, $listMinor - min($listMinor, $campaignMinor + $offerMinor));
     }
 
     /**

@@ -19,11 +19,19 @@ class PremiumOfferCheckoutContext
     public const SESSION_KEY = 'billing.premium_offer_id';
 
     /**
-     * The one rail an offer may be paid on. The redirect rail neither renews nor stores a card,
-     * which is what the one-time decision requires; the saved-card rail charges with auto-renew
-     * hardcoded and is therefore not admitted.
+     * The rail an offer opens on when the buyer has expressed no preference.
      */
     public const RAIL = PremiumOfferService::RAIL;
+
+    /**
+     * Every rail an offer may be paid on (owner, 2026-12-05: buying must have no restrictions).
+     * The saved-card rail renews by itself and the international rail charges its own
+     * `custom_price` on every renewal — on both, the offer's price is what renews, which is the
+     * owner's decision and what the public offer document now states. Paynet is absent because
+     * its terminal collects a configured tariff button rather than a quoted amount, so a
+     * discounted figure cannot reach it at all.
+     */
+    public const RAILS = [PremiumOfferService::RAIL, 'click_card', 'lemon_squeezy'];
 
     private ?PremiumOffer $resolved = null;
 

@@ -135,31 +135,48 @@ it('refuses a campaign window while an offer is active', function (): void {
         ->assertStatus(422);
 });
 
-it('refuses the saved-card rail while an offer is active', function (): void {
+/**
+ * The saved-card rail used to refuse an offer outright. Since 2026-12-05 it takes one, and what
+ * it may never do is take the body's word for the plan or the code: both come from the offer.
+ */
+it('does not refuse the saved-card rail for the offer itself', function (): void {
     selectWithOffer($this->buyer, $this->offer);
 
-    $this->actingAs($this->buyer)
+    $response = $this->actingAs($this->buyer)
         ->postJson(route('checkout.card.verify', ['locale' => 'uz']), [
             'method_id' => 1,
             'sms_code' => '1234',
             'plan_code' => 'vip',
-        ])
-        ->assertStatus(422);
+        ]);
+
+    // Whatever this environment answers for an unknown card, it is no longer the offer's own
+    // refusal: that one named `auto_renew` and came before the card was looked at.
+    expect((array) $response->json('errors'))->not->toHaveKey('auto_renew');
 });
 
-it('refuses a submit on any rail but the redirect rail', function (): void {
+it('refuses a submit on a rail the offer cannot be priced on', function (): void {
     selectWithOffer($this->buyer, $this->offer);
 
-    // The saved-card rail is open in this environment, so the refusal below is the offer's
-    // own and not the provider allowlist refusing an unconfigured rail for its own reasons.
+    // Paynet's terminal collects a configured tariff button rather than a quoted amount, so a
+    // discounted figure cannot reach it. The three rails that can carry one are admitted
+    // (owner, 2026-12-05); this is the refusal that stays.
     $this->actingAs($this->buyer)
         ->postJson(route('checkout.store', ['locale' => 'uz']), [
             'plan_code' => 'vip',
-            'payment_method' => 'click_card',
+            'payment_method' => 'paynet',
             'expected_amount_minor' => 13_930_000,
         ])
         ->assertStatus(422)
         ->assertJsonValidationErrors('payment_method');
+});
+
+it('offers the saved-card and international rails beside the redirect rail', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    $panel = app(App\Support\Billing\CheckoutPanelData::class)->forUser($this->buyer->fresh());
+
+    expect(array_keys($panel['providers']))->toContain('click', 'click_card')
+        ->and($panel['providers'])->not->toHaveKey('paynet');
 });
 
 it('charges the offer amount and ignores a promo code posted with the submit', function (): void {
@@ -446,7 +463,12 @@ it('quotes another plan at its own price while an offer is held, and keeps every
     expect(substr_count($html, 'click_card'))->toBeGreaterThan(0);
 });
 
-it('takes the discount back when the buyer returns to the plan the offer was granted for', function (): void {
+/**
+ * Owner, 2026-12-05: the discount is what the dialog's own call to action carries. A buyer who
+ * walked away from it — to another plan, or by dismissing it — pays the list price until the
+ * next offer is shown, however they reach the plan afterwards.
+ */
+it('does not hand the discount back to a buyer who left the offer for another plan', function (): void {
     selectWithOffer($this->buyer, $this->offer);
 
     $this->actingAs($this->buyer)
@@ -458,8 +480,10 @@ it('takes the discount back when the buyer returns to the plan the offer was gra
         ->assertOk()
         ->getContent();
 
-    expect($html)->toContain('offerBound: true')
-        ->and((int) session(PremiumOfferCheckoutContext::SESSION_KEY))->toBe((int) $this->offer->getKey());
+    expect($html)->toContain('offerBound: false')
+        ->and(session(PremiumOfferCheckoutContext::SESSION_KEY))->toBeNull()
+        // The list price, and every rail open in this environment.
+        ->and($html)->toContain('click_card');
 });
 
 it('leaves an offer the buyer never opened unbound, so the dialog still gets to show it', function (): void {
@@ -472,4 +496,52 @@ it('leaves an offer the buyer never opened unbound, so the dialog still gets to 
 
     expect($html)->toContain('offerBound: false')
         ->and(session(PremiumOfferCheckoutContext::SESSION_KEY))->toBeNull();
+});
+
+/**
+ * Owner, 2026-12-05: the offer's price is what renews. The international rail charges its own
+ * `custom_price` on every cycle, so admitting the code there is what makes that true — and an
+ * ordinary typed code must still be dropped on that rail, which is the contrast below.
+ */
+it('prices the international rail with the offer code, and still drops an ordinary one', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    $checkout = app(App\Services\Billing\CheckoutService::class);
+    $code = $this->offer->fresh()->promoCode->code;
+
+    $withOffer = $checkout->quote($this->plan, $this->buyer->fresh(), $code, 'lemon_squeezy', true, true);
+    $asTypedCode = $checkout->quote($this->plan, $this->buyer->fresh(), $code, 'lemon_squeezy', true, false);
+
+    expect((int) $withOffer['discount_amount_minor'])->toBeGreaterThan(0)
+        ->and((int) $asTypedCode['discount_amount_minor'])->toBe(0);
+});
+
+/**
+ * The saved-card rail renews from a figure frozen on the subscription. The offer's reduction is
+ * part of that figure; a typed code never is, because only an offer's intent carries the link
+ * this reads.
+ */
+it('freezes the renewal at the offer price on the saved-card rail', function (): void {
+    $intent = PaymentIntent::query()->create([
+        'public_id' => 'pi-offer-renewal',
+        'user_id' => $this->buyer->getKey(),
+        'plan_id' => $this->plan->getKey(),
+        'provider_id' => App\Models\PaymentProvider::query()->where('code', 'click_card')->value('id'),
+        'amount_minor' => 13_930_000,
+        'currency' => 'UZS',
+        'status' => 'pending',
+        'expires_at' => now()->addHour(),
+        'metadata' => ['discount_amount_minor' => 5_970_000],
+    ]);
+
+    $service = app(App\Services\Billing\CheckoutService::class);
+    $frozen = fn (): int => (int) (new ReflectionMethod($service, 'openingRenewalAmountMinor'))
+        ->invoke($service, $intent->fresh());
+
+    // Without the offer's own link the intent is an ordinary sale: the list price renews.
+    expect($frozen())->toBe(19_900_000);
+
+    $this->offer->forceFill(['payment_intent_id' => $intent->getKey()])->save();
+
+    expect($frozen())->toBe(13_930_000);
 });

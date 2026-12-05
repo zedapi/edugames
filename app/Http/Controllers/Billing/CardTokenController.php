@@ -10,6 +10,7 @@ use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Audit\UserAuditLogService;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PremiumOfferCheckoutContext;
+use App\Services\Billing\PremiumOfferService;
 use App\Services\Legal\ConsentContext;
 use App\Services\Legal\ConsentService;
 use Illuminate\Database\Eloquent\Builder;
@@ -89,11 +90,12 @@ class CardTokenController extends Controller
         ConsentService $consents,
     ): JsonResponse {
 
-        // This path charges with auto-renew hardcoded on and binds the card, which is the one
-        // thing an offer purchase may never do. The offer is refused here rather than hidden.
-        if (app(PremiumOfferCheckoutContext::class)->isActive($request->user(), $request->session())) {
-            throw ValidationException::withMessages(['auto_renew' => __('premium_offer.checkout_locked')]);
-        }
+        // An offer may be paid on this rail since 2026-12-05 (owner): it binds the card and
+        // renews by itself, and the owner's decision is that the offer's price is what renews.
+        // The plan and the code come from the offer, never from the body.
+        $offerContext = app(PremiumOfferCheckoutContext::class);
+        $offer = $offerContext->activeOffer($request->user(), $request->session());
+        $offerCode = $offerContext->promoCodeFor($request->user(), $request->session());
 
         $validated = $request->validate([
             'method_id' => ['required', 'integer'],
@@ -123,9 +125,9 @@ class CardTokenController extends Controller
 
         $result = $checkout->chargeWithToken(
             $request->user(),
-            $validated['plan_code'],
+            $offer !== null ? (string) $offer->plan->code : $validated['plan_code'],
             $method,
-            $validated['promo_code'] ?? null,
+            $offerCode ?? ($validated['promo_code'] ?? null),
             true,
             $request->ip(),
             self::CARD_RENEWAL_ACCEPTANCE_VIA,
@@ -136,6 +138,12 @@ class CardTokenController extends Controller
         );
 
         $intent = $result['intent'];
+
+        // The offer's own link: it is what settles the offer when the payment lands, and what
+        // the frozen renewal amount reads to keep the offer's price on every later charge.
+        if ($offer !== null) {
+            app(PremiumOfferService::class)->attachIntent($offer, (int) $intent->getKey());
+        }
 
         $request->session()->put('billing.intent_public_id', $intent->public_id);
         $audit->recordAction($request->user(), 'billing.card_payment.charged', $request, [
