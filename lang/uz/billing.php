@@ -2,12 +2,9 @@
 
 return [
     'subscription_required' => 'Yaratish va tahrirlash uchun faol tarif kerak. Avval yaratganlaringiz ochiq qoladi.',
-    'checkout_title' => 'Tarif sotib olish',
     'checkout_heading' => "To'lovni rasmiylashtirish",
     'checkout_tagline' => "Xavfsiz va qulay to'lov",
     'back_to_pricing' => 'Tariflarga qaytish',
-    'selected_plan' => 'Tanlangan tarif',
-    'change_plan' => "Tarifni o'zgartirish",
     'per_month_suffix' => '/oy',
     'one_time_short' => "Bir martalik to'lov · Avtomatik yechib olinmaydi",
     'auto_renew_notice' => 'Avtomatik uzaytirish yoqilgan. Tarif :months oy amal qiladi va muddat tugashidan bir kun oldin xuddi shu kartadan avtomatik yechiladi.',
@@ -445,6 +442,7 @@ return [
         'provider_unavailable' => "To'lov usuli vaqtincha javob bermayapti. Boshqa usulni tanlang yoki keyinroq urinib ko'ring.",
         'provider_invoice_unavailable' => "To'lov provayderining hisob-fakturasini hozir ochib bo'lmadi. Chekni yuklab oling yoki keyinroq qayta urinib ko'ring.",
         'payment_unavailable' => "To'lovni hozir amalga oshirib bo'lmadi. Iltimos, keyinroq urinib ko'ring.",
+        'plan_unavailable' => "Bu tarifni shu yerda to'lab bo'lmaydi. Uni tariflar sahifasidan tanlang.",
         'payment_not_found' => "To'lov topilmadi.",
         'amount_changed' => "Buyurtma summasi o'zgardi. Yangi summa: :amount. Qayta tasdiqlang.",
         'promo_length' => "Promokod 5 dan 15 tagacha belgidan iborat bo'lishi kerak.",

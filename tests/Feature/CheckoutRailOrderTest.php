@@ -50,7 +50,7 @@ function railOrderOffered(object $test, ?string $ip = null): array
 {
     $response = $test->actingAs(User::factory()->create())
         ->withServerVariables($ip === null ? [] : ['REMOTE_ADDR' => $ip])
-        ->get('/uz/checkout')
+        ->get('/uz/checkout/panel')
         ->assertOk();
 
     return array_keys($response->viewData('providers'));
@@ -64,7 +64,7 @@ function railOrderSelected(object $test, ?string $ip = null, array $session = []
     $response = $test->actingAs(User::factory()->create())
         ->withSession($session)
         ->withServerVariables($ip === null ? [] : ['REMOTE_ADDR' => $ip])
-        ->get('/uz/checkout')
+        ->get('/uz/checkout/panel')
         ->assertOk();
 
     return (string) $response->viewData('selectedProvider');
@@ -72,7 +72,7 @@ function railOrderSelected(object $test, ?string $ip = null, array $session = []
 
 it('offers the checkout rails in the shipped order, with paynet last', function (): void {
     $response = $this->actingAs(User::factory()->create())
-        ->get('/uz/checkout')
+        ->get('/uz/checkout/panel')
         ->assertOk();
 
     expect(array_keys($response->viewData('providers')))
@@ -283,7 +283,7 @@ it('keeps the pre-selection off the renewing rail while a local paid period hold
 
     $response = $this->actingAs($user)
         ->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])
-        ->get('/uz/checkout')
+        ->get('/uz/checkout/panel')
         ->assertOk();
 
     expect($response->viewData('selectedProvider'))->toBe('click')
@@ -319,7 +319,7 @@ it('pre-selects the renewing rail for a free-tier visitor abroad', function (): 
 
     $response = $this->actingAs($user)
         ->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])
-        ->get('/uz/checkout')
+        ->get('/uz/checkout/panel')
         ->assertOk();
 
     expect($response->viewData('selectedProvider'))->toBe('lemon_squeezy');

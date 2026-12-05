@@ -328,8 +328,14 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->name('pricing.index');
 
     Route::middleware('auth')->group(function () {
+        // The checkout page is retired: every pay action opens the panel in a dialog, and this
+        // path survives only to carry old links, the sign-in intent and the provider redirects
+        // to the surface that holds the dialog (owner asks 2026-12-04, O-334, O-335).
         Route::get('/checkout', [CheckoutController::class, 'index'])
             ->name('checkout.index');
+        Route::get('/checkout/panel', [CheckoutController::class, 'panel'])
+            ->middleware('throttle:billing.checkout_panel')
+            ->name('checkout.panel');
         Route::post('/checkout/select', [CheckoutController::class, 'selectPlan'])
             ->middleware(['throttle:billing.checkout', 'impersonation.critical'])
             ->name('checkout.select');

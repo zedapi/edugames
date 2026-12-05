@@ -541,6 +541,16 @@ class AppServiceProvider extends ServiceProvider
             return $this->apiLimit('billing.checkout_view|'.$ip.'|'.$userKey, 10, 30);
         });
 
+        // The dialog fetches its panel on the first open, on every surface that carries a pay
+        // action, so it gets its own bucket rather than the view beacon's: one open spends one
+        // of each otherwise.
+        RateLimiter::for('billing.checkout_panel', function (Request $request) {
+            $ip = $request->ip() ?: 'unknown';
+            $userKey = (string) optional($request->user())->getAuthIdentifier() ?: 'guest';
+
+            return $this->apiLimit('billing.checkout_panel|'.$ip.'|'.$userKey, 20, 60);
+        });
+
         // Re-opening an unfinished payment link may not spend the bucket the payment
         // submit itself draws on.
         RateLimiter::for('billing.checkout_resume', function (Request $request) {

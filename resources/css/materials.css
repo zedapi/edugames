@@ -2609,12 +2609,6 @@ html.dark .material-workspace {
   align-content: start;
 }
 
-@media (min-width: 1280px) {
-  .checkout-panel--page {
-    grid-template-columns: minmax(0, 1fr) minmax(21rem, 26rem);
-  }
-}
-
 @media (min-width: 1024px) {
   .checkout-panel--modal {
     grid-template-columns: minmax(0, 1fr) minmax(19rem, 23rem);
@@ -2643,16 +2637,6 @@ html.dark .material-workspace {
   height: max-content;
   border-color: var(--color-brand-100);
   background: linear-gradient(180deg, var(--color-brand-25) 0%, var(--color-gray-25) 100%);
-}
-
-@media (min-width: 1280px) {
-  .checkout-panel--page .checkout-panel__aside {
-    position: sticky;
-    top: calc(var(--app-header-offset) + 1.5rem);
-    max-height: calc(100dvh - var(--app-header-offset) - 3rem);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
 }
 
 
@@ -3377,6 +3361,19 @@ html.dark .checkout-pending__timer {
 
 .checkout-modal-body {
   padding: 1.5rem;
+}
+
+/* Before the body arrives the dialog still has to be a dialog: the status line keeps it from
+   collapsing to nothing while the fetch is in flight, and carries the refusal if it fails. */
+.checkout-modal-shell__status {
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--color-gray-500);
+}
+
+.dark .checkout-modal-shell__status {
+  color: var(--color-gray-400);
 }
 
 @media (min-width: 640px) {

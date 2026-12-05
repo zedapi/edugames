@@ -149,7 +149,7 @@ it('offers the newest resumable payment on checkout with the time the server sto
     $older = pendingIntentFor($user, 'paynet');
     $newest = pendingIntentFor($user, 'click', ['expires_at' => now()->addMinutes(12)]);
 
-    $content = $this->actingAs($user)->get('/uz/checkout')->assertOk()->getContent();
+    $content = $this->actingAs($user)->get('/uz/checkout/panel')->assertOk()->getContent();
 
     expect($content)
         ->toContain(e(__('billing.pending_payment_title')))
@@ -161,7 +161,7 @@ it('offers the newest resumable payment on checkout with the time the server sto
 it('offers no pending block when the account has no resumable payment', function (): void {
     $user = User::factory()->create(['email_verified_at' => now()]);
 
-    $content = $this->actingAs($user)->get('/uz/checkout')->assertOk()->getContent();
+    $content = $this->actingAs($user)->get('/uz/checkout/panel')->assertOk()->getContent();
 
     expect($content)->toContain('pending: null');
 });
@@ -197,7 +197,7 @@ it('refuses to resume a licence payment an organization owner left unfinished', 
         ->postJson('/uz/checkout/resume', ['intent' => $intent->public_id])
         ->assertStatus(422);
 
-    $content = $this->actingAs($user)->get('/uz/checkout')->assertOk()->getContent();
+    $content = $this->actingAs($user)->get('/uz/checkout/panel')->assertOk()->getContent();
 
     expect($content)->toContain('pending: null');
 });
@@ -213,7 +213,7 @@ it('refuses to resume once the purchase has been paid on another rail', function
         ->postJson('/uz/checkout/resume', ['intent' => $intent->public_id])
         ->assertStatus(422);
 
-    $content = $this->actingAs($user)->get('/uz/checkout')->assertOk()->getContent();
+    $content = $this->actingAs($user)->get('/uz/checkout/panel')->assertOk()->getContent();
 
     expect($content)->toContain('pending: null');
 });

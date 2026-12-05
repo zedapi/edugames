@@ -260,7 +260,7 @@ it('publishes the renewing rail as auto-renewing on the checkout page', function
 
     $user = User::factory()->create(['email_verified_at' => now()]);
 
-    $response = $this->actingAs($user)->get('/uz/checkout')->assertOk();
+    $response = $this->actingAs($user)->get('/uz/checkout/panel')->assertOk();
     $providers = $response->viewData('providers');
 
     expect($providers)->toHaveKey('lemon_squeezy')
@@ -281,7 +281,7 @@ it('publishes the renewing rail as auto-renewing on the checkout page', function
 it('discloses the international rail markup as its own line on the checkout page', function (): void {
     $user = User::factory()->create(['email_verified_at' => now()]);
 
-    $content = (string) $this->actingAs($user)->get('/uz/checkout')->assertOk()->getContent();
+    $content = (string) $this->actingAs($user)->get('/uz/checkout/panel')->assertOk()->getContent();
 
     expect($content)
         ->toContain(e(__('billing.provider_service_fee', [], 'uz')))
@@ -311,7 +311,7 @@ it('treats a provider payload without a renews key as renewing', function (): vo
 
     $user = User::factory()->create(['email_verified_at' => now()]);
 
-    $content = (string) $this->actingAs($user)->get('/uz/checkout')->assertOk()->getContent();
+    $content = (string) $this->actingAs($user)->get('/uz/checkout/panel')->assertOk()->getContent();
 
     expect($content)
         ->toContain(jsEscapedJson(['renews' => true]))
@@ -465,7 +465,7 @@ it('recreates the provider row inactive when a webhook audits an unseeded rail',
         ->and((int) WebhookEvent::query()->latest('id')->firstOrFail()->provider_id)->toBe((int) $recreated->getKey());
 
     $user = User::factory()->create(['email_verified_at' => now()]);
-    $providers = $this->actingAs($user)->get('/uz/checkout')->assertOk()->viewData('providers');
+    $providers = $this->actingAs($user)->get('/uz/checkout/panel')->assertOk()->viewData('providers');
 
     expect($providers)->toHaveKey('paynet')
         ->and($providers)->not->toHaveKey('lemon_squeezy')

@@ -113,7 +113,7 @@ it('carries the blank paid game-set limit into the checkout plan payload as not 
     activeLocalPaymentProviders();
 
     $features = blankLimitCheckoutFeatures(
-        $this->actingAs(User::factory()->create())->get('/en/checkout')->assertOk()->getContent(),
+        $this->actingAs(User::factory()->create())->get('/en/checkout/panel')->assertOk()->getContent(),
         'plus',
     );
     $gameSet = collect($features)->firstWhere('key', GameSetQuota::FEATURE);

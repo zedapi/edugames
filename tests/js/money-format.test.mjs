@@ -12,7 +12,9 @@ import { formatMoney, MINOR_SCALE } from '../../resources/js/lib/money.js';
  */
 
 const moneySource = readFileSync(resolve('app/Support/Money.php'), 'utf8');
-const checkoutView = readFileSync(resolve('resources/views/pages/billing/partials/checkout-panel.blade.php'), 'utf8');
+// The panel is two files: the markup it fetches, and the behaviour the page pushes.
+const checkoutView = readFileSync(resolve('resources/views/pages/billing/partials/checkout-panel.blade.php'), 'utf8')
+    + readFileSync(resolve('resources/views/pages/billing/partials/checkout-panel-script.blade.php'), 'utf8');
 const teamSection = readFileSync(resolve('resources/views/pages/pricing/partials/team-section.blade.php'), 'utf8');
 
 describe('client money formatter', () => {

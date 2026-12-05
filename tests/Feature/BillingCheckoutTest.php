@@ -22,7 +22,7 @@ beforeEach(function () {
 it('lists paid game sets in the checkout with the same monthly and unlimited copy as the pricing page', function () {
     $user = User::factory()->create();
 
-    $content = $this->actingAs($user)->get('/en/checkout')->assertOk()->getContent();
+    $content = $this->actingAs($user)->get('/en/checkout/panel')->assertOk()->getContent();
 
     expect($content)->toContain(__('pricing.features_unlimited.game_set', [], 'en'))
         ->and(str_replace('\\', '', $content))->toContain(__('pricing.features_monthly.game_set', ['count' => 25], 'en'))
@@ -38,9 +38,9 @@ it('renders checkout with quarterly plan and paynet selected by default', functi
     $user = User::factory()->create();
 
     $content = $this->actingAs($user)
-        ->get('/uz/checkout')
+        ->get('/uz/checkout/panel')
         ->assertOk()
-        ->assertSee(__('billing.checkout_title'))
+        ->assertSee(__('billing.checkout_heading'))
         ->assertSee(__('billing.checkout_tagline'))
         ->assertSee('PREMIUM')
         ->assertSee('Paynet')
@@ -69,7 +69,7 @@ it('names the international card rail on checkout only while that rail is open',
     );
 
     $content = $this->actingAs(User::factory()->create())
-        ->get('/uz/checkout')
+        ->get('/uz/checkout/panel')
         ->assertOk()
         ->getContent();
 
@@ -85,19 +85,18 @@ it('shows the uzcard humo logo for the click card provider option payload', func
     expect($options['click_card']['logo'] ?? null)->toBe('images/payments/uzcard-humo.webp');
 });
 
-it('confirms only the selected plan on checkout without repeating the plan selector', function () {
+it('confirms only the selected plan in the dialog without repeating the plan selector', function () {
     $user = User::factory()->create();
 
     $response = $this->actingAs($user)
         ->withSession(['billing.selected_plan_code' => 'premium'])
-        ->get('/uz/checkout')
+        ->get('/uz/checkout/panel')
         ->assertOk()
-        ->assertSee(__('billing.selected_plan'))
-        ->assertSee(__('billing.change_plan'))
+        ->assertSee(__('billing.checkout_heading'))
         ->assertSee(__('billing.have_promo'));
 
-    // The pricing comparison lives on the pricing page; checkout must not re-render a
-    // selectable plan grid or per-plan radios.
+    // The pricing comparison lives on the page behind the dialog; the dialog must not
+    // re-render a selectable plan grid or per-plan radios.
     expect($response->getContent())
         ->not->toContain('name="plan_code" value="plus"')
         ->not->toContain('name="plan_code" value="vip"');
@@ -107,7 +106,7 @@ it('renders promo helper text with sample placeholder', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->get('/uz/checkout')
+        ->get('/uz/checkout/panel')
         ->assertOk()
         // Promo is now a disclosure ("Have a promo code?") rather than an always-visible hint.
         ->assertSee(__('billing.have_promo'))
@@ -136,7 +135,7 @@ it('restores the provider chosen on a previous checkout attempt', function () {
 
     $this->actingAs($user)
         ->withSession(['billing.selected_provider_code' => 'click'])
-        ->get('/uz/checkout')
+        ->get('/uz/checkout/panel')
         ->assertOk()
         ->assertSee("initialProvider: 'click'", false);
 });
@@ -182,7 +181,7 @@ it('stores selected plan through backend without checkout query string', functio
 
     $this->actingAs($user)
         ->post('/uz/checkout/select', ['plan_code' => 'vip'])
-        ->assertRedirect('/uz/checkout')
+        ->assertRedirect('/uz/pricing?plan=vip&checkout=open')
         ->assertSessionHas('billing.selected_plan_code', 'vip');
 });
 
@@ -195,7 +194,7 @@ it('does not expose retired global pay checkout options or promo quotes', functi
     expect($options)->not->toHaveKey('global_pay');
 
     $this->actingAs($user)
-        ->get('/uz/checkout')
+        ->get('/uz/checkout/panel')
         ->assertOk()
         ->assertDontSee('Global Pay')
         ->assertDontSee('Visa / Mastercard');

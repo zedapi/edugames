@@ -18,10 +18,6 @@ return [
             'description' => 'Тарифы подписки EduGames.uz и лимиты платформы.',
             'keywords' => 'тарифы EduGames, цена образовательной платформы, подписка для учителей, бесплатный тариф, премиум тариф',
         ],
-        'checkout_index' => [
-            'title' => 'Покупка тарифа - EduGames.uz',
-            'description' => 'Безопасная оплата подписки EduGames.uz через Click и Paynet.',
-        ],
         'payments_index' => [
             'title' => 'История платежей - EduGames.uz',
             'description' => 'Ваши платежи EduGames.uz: оплаченные, возвращённые и ещё обрабатываемые.',

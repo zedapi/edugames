@@ -18,10 +18,6 @@ return [
             'description' => 'EduGames.uz Abonnementtarife und Plattformlimits.',
             'keywords' => 'EduGames Preise, Preis der Lernplattform, Abo für Lehrkräfte, kostenloser Tarif, Premium-Tarif',
         ],
-        'checkout_index' => [
-            'title' => 'Tarif kaufen - EduGames.uz',
-            'description' => 'Sichere EduGames.uz Abo-Zahlungen über Click und Paynet.',
-        ],
         'payments_index' => [
             'title' => 'Zahlungsverlauf - EduGames.uz',
             'description' => 'Ihre EduGames.uz-Zahlungen: bezahlt, erstattet und noch laufend.',

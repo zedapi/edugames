@@ -47,7 +47,7 @@ it('closes the rail while a configured store is incomplete and keeps the live st
     ]);
 
     $user = User::factory()->create(['email_verified_at' => now()]);
-    $providers = $this->actingAs($user)->get('/uz/checkout')->assertOk()->viewData('providers');
+    $providers = $this->actingAs($user)->get('/uz/checkout/panel')->assertOk()->viewData('providers');
 
     expect(app(CheckoutService::class)->isProviderAvailable(LemonSqueezyPaymentProvider::CODE))->toBeFalse()
         ->and(app(CheckoutService::class)->providerOptions())->not->toHaveKey(LemonSqueezyPaymentProvider::CODE)

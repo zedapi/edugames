@@ -23,16 +23,20 @@ function pricingDocument(string $html): DOMXPath
     return new DOMXPath($document);
 }
 
-it('renders the checkout panel on pricing for a signed-in user and opens it from the plan form', function (): void {
+it('carries the checkout dialog on pricing for a signed-in user and opens it from the plan form', function (): void {
     $content = $this->actingAs(User::factory()->create())
         ->get('/uz/pricing')
         ->assertOk()
         ->getContent();
 
+    // The page carries the dialog and the panel's behaviour; the body itself arrives from
+    // checkout.panel on the first open, so the page holds no quote of its own.
     expect($content)
-        ->toContain('checkout-modal-title')
-        ->toContain('billingCheckout(')
-        ->toContain("\$dispatch('checkout:open'");
+        ->toContain('id="checkout-dialog-body"')
+        ->toContain('checkoutDialog({')
+        ->toContain('function billingCheckout(config)')
+        ->toContain("\$dispatch('checkout:open'")
+        ->not->toContain('checkout-panel--modal');
 });
 
 it('keeps the checkout panel out of every tab panel so it opens on any audience tab', function (): void {
@@ -43,15 +47,15 @@ it('keeps the checkout panel out of every tab panel so it opens on any audience 
 
     $xpath = pricingDocument($content);
 
-    expect($xpath->query('//*[@id="checkout-modal-title"]')->length)->toBe(1)
-        ->and($xpath->query('//*[@role="tabpanel"]//*[@id="checkout-modal-title"]')->length)->toBe(0);
+    expect($xpath->query('//*[@id="checkout-dialog-body"]')->length)->toBe(1)
+        ->and($xpath->query('//*[@role="tabpanel"]//*[@id="checkout-dialog-body"]')->length)->toBe(0);
 });
 
 it('renders no checkout panel on pricing for a guest', function (): void {
     $content = $this->get('/uz/pricing')->assertOk()->getContent();
 
     expect($content)
-        ->not->toContain('checkout-modal-title')
+        ->not->toContain('id="checkout-dialog-body"')
         ->not->toContain('billingCheckout(')
         ->not->toContain("\$dispatch('checkout:open'");
 });
@@ -99,7 +103,7 @@ it('records exactly one checkout view for one visit to the checkout page', funct
 
     $user = User::factory()->create();
 
-    $this->actingAs($user)->get('/uz/checkout')->assertOk();
+    $this->actingAs($user)->get('/uz/checkout/panel')->assertOk();
 
     expect(array_values(array_filter($recorded, fn (array $row): bool => $row[0] === DailyAnalyticsService::EVENT_CHECKOUT_VIEWED)))
         ->toBe([[DailyAnalyticsService::EVENT_CHECKOUT_VIEWED, $user->getKey(), null]]);
@@ -122,22 +126,22 @@ it('opens the modal on the order, not on a plan the visitor just picked', functi
     $user = User::factory()->create();
 
     $pricing = $this->actingAs($user)->get('/uz/pricing')->assertOk()->getContent();
-    $checkout = $this->actingAs($user)->get('/uz/checkout')->assertOk()->getContent();
+    $checkout = $this->actingAs($user)->get('/uz/checkout/panel')->assertOk()->getContent();
 
+    // The order lives in the dialog's body and nowhere else: the page behind it may not render
+    // a second summary, and the plan grid stays the only place a plan is picked.
     expect($pricing)
-        ->not->toContain(e(__('billing.selected_plan')))
-        ->not->toContain(e(__('billing.change_plan')))
         ->not->toContain(e(__('billing.plan_includes')))
-        ->toContain(e(__('billing.summary')));
+        ->not->toContain(e(__('billing.summary')));
 
     expect($checkout)
-        ->toContain(e(__('billing.selected_plan')))
-        ->toContain(e(__('billing.change_plan')));
+        ->toContain(e(__('billing.summary')))
+        ->toContain(e(__('billing.checkout_heading')));
 });
 
 it('states the renewal terms once, under the action they describe', function (): void {
     $content = $this->actingAs(User::factory()->create())
-        ->get('/uz/checkout')
+        ->get('/uz/checkout/panel')
         ->assertOk()
         ->getContent();
 

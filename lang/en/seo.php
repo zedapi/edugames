@@ -18,10 +18,6 @@ return [
             'description' => 'EduGames.uz subscription plans and platform limits.',
             'keywords' => 'EduGames pricing, educational platform price, teacher subscription, free plan, premium plan',
         ],
-        'checkout_index' => [
-            'title' => 'Buy a Plan - EduGames.uz',
-            'description' => 'Secure EduGames.uz subscription payments through Click and Paynet.',
-        ],
         'payments_index' => [
             'title' => 'Payment History - EduGames.uz',
             'description' => 'Your EduGames.uz payments: paid, refunded and still in progress.',

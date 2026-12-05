@@ -327,10 +327,10 @@
                             </p>
                         </div>
                     @else
-                        <a href="{{ \App\Support\Localization::path('/checkout') }}" class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600">
+                        <button type="button" x-data x-on:click="$dispatch('checkout:open')" class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600">
                             <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
                             {{ __('billing.new_payment') }}
-                        </a>
+                        </button>
                     @endif
                 </div>
             </div>
@@ -791,4 +791,6 @@
             </x-ui.confirm-modal>
         @endif
     </div>
+
+    <x-billing.checkout-modal />
 @endsection
