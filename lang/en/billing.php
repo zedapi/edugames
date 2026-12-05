@@ -2,12 +2,9 @@
 
 return [
     'subscription_required' => 'Creating and editing need an active plan. Everything you have already made stays available.',
-    'checkout_title' => 'Buy plan',
     'checkout_heading' => 'Complete payment',
     'checkout_tagline' => 'Secure and simple payment',
     'back_to_pricing' => 'Back to plans',
-    'selected_plan' => 'Selected plan',
-    'change_plan' => 'Change plan',
     'per_month_suffix' => '/mo',
     'one_time_short' => 'One-time payment · No automatic charges',
     'auto_renew_notice' => 'Auto-renewal is on. The plan stays active for :months months and is charged to this card automatically one day before it ends.',
@@ -445,6 +442,7 @@ return [
         'provider_unavailable' => 'The payment method is temporarily unavailable. Choose another method or try again later.',
         'provider_invoice_unavailable' => "The payment provider's invoice could not be opened right now. Download the receipt instead, or try the invoice again later.",
         'payment_unavailable' => 'Payment cannot be completed right now. Please try again later.',
+        'plan_unavailable' => 'That plan cannot be paid for here. Choose it on the pricing page.',
         'payment_not_found' => 'Payment not found.',
         'amount_changed' => 'The order amount has changed. The new amount is :amount. Please confirm again.',
         'promo_length' => 'Promo code must contain 5 to 15 characters.',

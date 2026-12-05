@@ -5,6 +5,9 @@ import { expect, test } from '@playwright/test';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CHECKOUT_VIEW = path.resolve(HERE, '../../resources/views/pages/billing/partials/checkout-panel.blade.php');
+// The panel's behaviour is pushed by the page that carries the dialog, so it lives beside the
+// markup rather than inside it.
+const CHECKOUT_SCRIPT = path.resolve(HERE, '../../resources/views/pages/billing/partials/checkout-panel-script.blade.php');
 const MONEY_MODULE = path.resolve(HERE, '../../resources/js/lib/money.js');
 const ALPINE_SCRIPT = path.resolve(HERE, '../../node_modules/alpinejs/dist/cdn.js');
 const ORIGIN = 'https://checkout-breakdown-harness.test';
@@ -31,9 +34,13 @@ function breakdownMarkup() {
 }
 
 function componentSource() {
-    const view = readFileSync(CHECKOUT_VIEW, 'utf8');
+    const view = readFileSync(CHECKOUT_SCRIPT, 'utf8');
     const start = view.indexOf('function billingCheckout(config) {');
     const end = view.indexOf('</script>', start);
+
+    if (start < 0 || end < start) {
+        throw new Error('billingCheckout component not found in checkout-panel-script.blade.php');
+    }
 
     return view.slice(start, end);
 }

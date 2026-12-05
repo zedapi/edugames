@@ -203,7 +203,7 @@ class CheckoutService
         $requested = strtolower(trim((string) $code));
 
         return $plans->firstWhere('code', $requested)
-            ?: $plans->firstWhere('code', (string) config('edugames.payments.defaults.plan_code', 'premium'))
+            ?: $plans->firstWhere('code', (string) config('edugames.payments.defaults.plan_code', 'vip'))
             ?: $plans->first(fn (Plan $plan): bool => (int) $plan->duration_months === 3)
             ?: $plans->first();
     }

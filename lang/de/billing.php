@@ -2,12 +2,9 @@
 
 return [
     'subscription_required' => 'Zum Erstellen und Bearbeiten ist ein aktiver Tarif nötig. Alles bereits Erstellte bleibt verfügbar.',
-    'checkout_title' => 'Tarif kaufen',
     'checkout_heading' => 'Zahlung abschließen',
     'checkout_tagline' => 'Sichere und einfache Zahlung',
     'back_to_pricing' => 'Zurück zu den Tarifen',
-    'selected_plan' => 'Gewählter Tarif',
-    'change_plan' => 'Tarif ändern',
     'per_month_suffix' => '/Mon.',
     'one_time_short' => 'Einmalige Zahlung · Keine automatische Abbuchung',
     'auto_renew_notice' => 'Automatische Verlängerung ist aktiv. Der Tarif gilt :months Monate und wird einen Tag vor Ablauf automatisch über diese Karte verlängert.',
@@ -445,6 +442,7 @@ return [
         'provider_unavailable' => 'Die Zahlungsmethode ist vorübergehend nicht verfügbar. Wählen Sie eine andere Methode oder versuchen Sie es später erneut.',
         'provider_invoice_unavailable' => 'Die Rechnung des Zahlungsanbieters konnte gerade nicht geöffnet werden. Laden Sie stattdessen den Beleg herunter oder versuchen Sie es später erneut.',
         'payment_unavailable' => 'Die Zahlung kann derzeit nicht abgeschlossen werden. Bitte versuchen Sie es später erneut.',
+        'plan_unavailable' => 'Dieser Tarif kann hier nicht bezahlt werden. Wählen Sie ihn auf der Preisseite.',
         'payment_not_found' => 'Zahlung nicht gefunden.',
         'amount_changed' => 'Der Bestellbetrag hat sich geändert. Neuer Betrag: :amount. Bitte erneut bestätigen.',
         'promo_length' => 'Der Gutscheincode muss 5 bis 15 Zeichen enthalten.',

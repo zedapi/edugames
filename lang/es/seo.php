@@ -18,10 +18,6 @@ return [
             'description' => 'Planes de suscripción de EduGames.uz y límites de la plataforma.',
             'keywords' => 'precios EduGames, precio de la plataforma educativa, suscripción para docentes, plan gratis, plan premium',
         ],
-        'checkout_index' => [
-            'title' => 'Comprar plan - EduGames.uz',
-            'description' => 'Pagos seguros de suscripción EduGames.uz mediante Click y Paynet.',
-        ],
         'payments_index' => [
             'title' => 'Historial de pagos - EduGames.uz',
             'description' => 'Sus pagos de EduGames.uz: realizados, reembolsados y aún en curso.',

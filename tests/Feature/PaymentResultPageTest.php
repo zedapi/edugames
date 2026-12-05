@@ -123,13 +123,19 @@ it('links the result page to the payment history only when that payment is liste
     if (! $historyLinked) {
         preg_match_all('/<a href="([^"]+)"/', $actions, $hrefs);
 
-        expect($hrefs[1])->toBe([$primaryPath, '/en/support'])
+        // A retry has no page left to link to: it opens the payment dialog in place, so it is
+        // a button and the support link is the only anchor beside it.
+        expect($hrefs[1])->toBe($primaryPath === null ? ['/en/support'] : [$primaryPath, '/en/support'])
             ->and($actions)->toContain(e(__($primaryKey, [], 'en')));
+
+        if ($primaryPath === null) {
+            expect($actions)->toContain("\$dispatch('checkout:open')");
+        }
     }
 })->with([
     'paid' => ['paid', true, null, null],
     'pending' => ['pending', true, null, null],
     'expired' => ['expired', false, '/en/pricing', 'billing.result.cta_restart'],
-    'cancelled' => ['cancelled', false, '/en/checkout', 'billing.result.cta_retry'],
-    'failed' => ['failed', false, '/en/checkout', 'billing.result.cta_retry'],
+    'cancelled' => ['cancelled', false, null, 'billing.result.cta_retry'],
+    'failed' => ['failed', false, null, 'billing.result.cta_retry'],
 ]);

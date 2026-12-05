@@ -54,7 +54,7 @@
             ['label' => __('billing.result.cta_history'), 'href' => \App\Support\Localization::path('/payments'), 'primary' => false, 'icon' => 'clipboard-list'],
         ],
         'failed', 'cancelled' => [
-            ['label' => __('billing.result.cta_retry'), 'href' => \App\Support\Localization::path('/checkout'), 'primary' => true, 'icon' => 'refresh'],
+            ['label' => __('billing.result.cta_retry'), 'dialog' => true, 'primary' => true, 'icon' => 'refresh'],
             ['label' => __('billing.result.cta_support'), 'href' => \App\Support\Localization::path('/support'), 'primary' => false, 'icon' => 'support'],
         ],
         'expired' => [
@@ -102,14 +102,22 @@
                         </form>
                     @endif
                     @foreach ($ctas as $cta)
-                        <a href="{{ $cta['href'] }}" @class([
+                        @php($ctaClass = \Illuminate\Support\Arr::toCssClasses([
                             'inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition',
                             'bg-brand-500 text-white shadow-theme-sm hover:bg-brand-600' => $cta['primary'],
                             'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/[0.06]' => ! $cta['primary'],
-                        ])>
-                            <x-menu.icon name="{{ $cta['icon'] }}" class="h-4 w-4" aria-hidden="true" />
-                            {{ $cta['label'] }}
-                        </a>
+                        ]))
+                        @if ($cta['dialog'] ?? false)
+                            <button type="button" x-data x-on:click="$dispatch('checkout:open')" class="{{ $ctaClass }}">
+                                <x-menu.icon name="{{ $cta['icon'] }}" class="h-4 w-4" aria-hidden="true" />
+                                {{ $cta['label'] }}
+                            </button>
+                        @else
+                            <a href="{{ $cta['href'] }}" class="{{ $ctaClass }}">
+                                <x-menu.icon name="{{ $cta['icon'] }}" class="h-4 w-4" aria-hidden="true" />
+                                {{ $cta['label'] }}
+                            </a>
+                        @endif
                     @endforeach
                 </div>
             </div>
@@ -191,4 +199,8 @@
             @endif
         </section>
     </div>
+
+    @if (collect($ctas)->contains(fn ($cta): bool => (bool) ($cta['dialog'] ?? false)))
+        <x-billing.checkout-modal />
+    @endif
 @endsection

@@ -37,9 +37,19 @@ it('returns a guest who signs in from a plan button to checkout with that plan s
     $this->post('/uz/login', ['username' => 'returning@example.com', 'password' => 'secret-password'])
         ->assertRedirect('/uz/checkout?plan=vip');
 
+    // The checkout page is retired: the intent lands on the surface that holds the dialog, with
+    // the plan remembered and the dialog asked to open.
     $this->get('/uz/checkout?plan=vip')
+        ->assertRedirect('/uz/pricing?plan=vip&checkout=open')
+        ->assertSessionHas('billing.selected_plan_code', 'vip');
+
+    $this->get('/uz/pricing?plan=vip&checkout=open')
         ->assertOk()
-        ->assertSessionHas('billing.selected_plan_code', 'vip')
+        ->assertSee("plan: 'vip'", false)
+        ->assertSee('autoOpen: true', false);
+
+    $this->get('/uz/checkout/panel?plan=vip')
+        ->assertOk()
         ->assertSee("initialPlan: 'vip'", false);
 });
 
@@ -74,6 +84,11 @@ it('ignores an unknown plan code on checkout and keeps the default selection', f
 
     $this->actingAs($user)
         ->get('/uz/checkout?plan=nonexistent')
+        ->assertRedirect('/uz/pricing?checkout=open')
+        ->assertSessionMissing('billing.selected_plan_code');
+
+    $this->actingAs($user)
+        ->get('/uz/checkout/panel?plan=nonexistent')
         ->assertOk()
         ->assertSessionMissing('billing.selected_plan_code');
 });
@@ -83,6 +98,11 @@ it('ignores a non-string plan query on checkout instead of failing', function ()
 
     $this->actingAs($user)
         ->get('/uz/checkout?plan[]=vip')
+        ->assertRedirect('/uz/pricing?checkout=open')
+        ->assertSessionMissing('billing.selected_plan_code');
+
+    $this->actingAs($user)
+        ->get('/uz/checkout/panel?plan[]=vip')
         ->assertOk()
         ->assertSessionMissing('billing.selected_plan_code');
 });

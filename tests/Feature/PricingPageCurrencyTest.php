@@ -120,7 +120,7 @@ function countryPricedCheckoutCurrency(object $test, string $ip, array $session 
     $response = $test->actingAs($user)
         ->withSession($session)
         ->withServerVariables(['REMOTE_ADDR' => $ip])
-        ->get('/uz/checkout')
+        ->get('/uz/checkout/panel')
         ->assertOk();
 
     $plan = (string) $response->viewData('selectedPlan')->code;
@@ -384,7 +384,7 @@ it('states the dollar amount on the checkout page the buyer sees before leaving 
     LemonSqueezyTestSupport::moveToUsdStore('premium', 1199);
 
     $user = User::factory()->create(['email_verified_at' => now()]);
-    $content = $this->actingAs($user)->get('/uz/checkout')->assertOk()->getContent();
+    $content = $this->actingAs($user)->get('/uz/checkout/panel')->assertOk()->getContent();
 
     expect($content)->toContain('rail_prices')
         ->and($content)->toContain('1199')
@@ -396,7 +396,7 @@ it('states the dollar amount on the checkout page the buyer sees before leaving 
  */
 it('names the checkout difference row after the international rail in every locale', function (string $locale, string $label, string $generic): void {
     $user = User::factory()->create(['email_verified_at' => now()]);
-    $content = $this->actingAs($user)->get('/'.$locale.'/checkout')->assertOk()->getContent();
+    $content = $this->actingAs($user)->get('/'.$locale.'/checkout/panel')->assertOk()->getContent();
 
     expect($content)->toContain(Js::from($label)->toHtml())
         ->and($content)->toContain(Js::from($generic)->toHtml())

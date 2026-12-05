@@ -49,10 +49,7 @@ class MenuHelper
             'icon' => 'credit-card',
             'name' => __('navigation.pricing'),
             'path' => Localization::path('/pricing'),
-            'active_paths' => [
-                Localization::path('/pricing'),
-                Localization::path('/checkout'),
-            ],
+            'active_paths' => [Localization::path('/pricing')],
         ];
 
         return $items;

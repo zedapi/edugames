@@ -14,6 +14,10 @@
         && ! $premiumOfferBlockedByDialog
         && in_array((string) request()->route()?->getName(), $premiumOfferRoutes, true);
 
+    // Every surface that carries a pay action: the dialog is pushed from the page and its
+    // stylesheet is decided here, so one answer serves the head and the body.
+    $checkoutDialogRoutes = ['pricing.index', 'payments.index', 'payments.return', 'dashboard'];
+
     // The offer is an addition to every page it appears on, never the page itself: one failure
     // inside the programme must not take the dashboard, the profile, the games hub, the
     // materials index and the library down with it.
@@ -35,6 +39,11 @@
         $premiumOffer = null;
         $premiumAmounts = null;
     }
+
+    $checkoutDialogPresent = auth()->check() && (
+        in_array((string) request()->route()?->getName(), $checkoutDialogRoutes, true)
+        || ($premiumOffer && $premiumAmounts)
+    );
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ in_array(app()->getLocale(), config('localization.rtl', []), true) ? 'rtl' : 'ltr' }}" class="h-full">
@@ -62,17 +71,14 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @if (request()->routeIs('materials.*'))
         @vite('resources/js/materials/runtime.js')
-    @elseif (request()->routeIs('checkout.*') || (request()->routeIs('pricing.index') && auth()->check()))
-        {{-- Checkout layout styles (.checkout-*, .material-switch) live in materials.css,
-             and the pricing page carries the same panel inside its checkout modal. --}}
+    @elseif ($checkoutDialogPresent || request()->routeIs('checkout.team.*'))
+        {{-- Checkout layout styles (.checkout-*, .material-switch) live in materials.css. The
+             dialog fetches its body, so the stylesheet decision is taken here, once, before the
+             head — the page that showed an unstyled payment screen on 2026-12-05 asked the
+             question twice and got two answers. --}}
         @vite('resources/css/materials.css')
     @elseif (request()->routeIs('library.*'))
         @vite('resources/css/library.css')
-    @endif
-    @if ($premiumOffer && $premiumAmounts && ! request()->routeIs('checkout.*') && ! request()->routeIs('pricing.index'))
-        {{-- The offer's payment dialog is the same panel, so it needs the same stylesheet on
-             every page the offer may appear on. --}}
-        @vite('resources/css/materials.css')
     @endif
     @stack('head')
 
@@ -121,6 +127,9 @@
     </div>
 
     @include('partials.premium-offer-modal')
+    {{-- Dialogs a page asks for, rendered here rather than inside the shell the offer's dialog
+         marks inert. --}}
+    @stack('modals')
     <x-common.keyboard-shortcuts />
     <x-common.toast-container />
     @include('partials.pwa')

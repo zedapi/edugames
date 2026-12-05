@@ -1,3 +1,8 @@
-# The fingerprints the private working repository carried waived findings in commits that
-# this published history does not contain. Current-tree waivers live in .gitleaks.toml as
-# path-and-line allowlists instead, so they survive a rewrite of the commit that holds them.
+# tests/Feature/BrowserPushDeliveryRetryTest.php: the three throwaway P-256 web-push constants as
+# this published history's first commit added them. The working tree generates them per process with
+# VAPID::createVapidKeys() and random_bytes(16), so no literal remains to waive by value — but a
+# published commit cannot be edited, and these three lines are its. Waived 2026-12-02 as history,
+# not as an allowed pattern.
+0d9e496919acabde6ae457e67c4c7351c9996ce3:tests/Feature/BrowserPushDeliveryRetryTest.php:generic-api-key:26
+0d9e496919acabde6ae457e67c4c7351c9996ce3:tests/Feature/BrowserPushDeliveryRetryTest.php:generic-api-key:27
+0d9e496919acabde6ae457e67c4c7351c9996ce3:tests/Feature/BrowserPushDeliveryRetryTest.php:generic-api-key:29

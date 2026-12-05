@@ -512,7 +512,10 @@ return [
         ],
         // Admin-managed: Settings -> Payments.
         'defaults' => [
-            'plan_code' => 'premium',
+            // The quarterly plan is closed (owner, 2026-12-05), so the shipped default names the
+            // annual one. Production already answers `vip` through its admin setting; this is the
+            // value an installation without that row falls back to.
+            'plan_code' => 'vip',
             'provider' => 'paynet',
             // Presentation only (O-247). Ships off. Admin-managed:
             // payments.country_priced_pricing_page_enabled.

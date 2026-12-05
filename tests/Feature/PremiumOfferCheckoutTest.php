@@ -91,7 +91,7 @@ it('never puts the generated code in the quote payload or in the page', function
     expect($quote['promo_code'])->toBeNull();
 
     $this->actingAs($this->buyer)
-        ->get(route('checkout.index', ['locale' => 'uz']))
+        ->get(route('checkout.panel', ['locale' => 'uz']))
         ->assertOk()
         ->assertDontSee($code, false);
 });

@@ -18,10 +18,6 @@ return [
             'description' => 'EduGames.uz obuna tariflari va platforma limitlari.',
             'keywords' => "EduGames tariflari, ta'limiy platforma narxi, o'qituvchilar uchun obuna, bepul tarif, premium tarif",
         ],
-        'checkout_index' => [
-            'title' => 'Tarif sotib olish - EduGames.uz',
-            'description' => "EduGames.uz obunasini Click va Paynet orqali xavfsiz to'lash.",
-        ],
         'payments_index' => [
             'title' => "To'lovlar tarixi - EduGames.uz",
             'description' => "EduGames.uz to'lovlaringiz: to'langan, qaytarilgan va hali yakunlanmagan to'lovlar.",

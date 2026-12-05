@@ -17,7 +17,6 @@ use App\Support\AnalyticsGoals;
 use App\Support\Billing\CheckoutPanelData;
 use App\Support\Billing\CheckoutQuotePayload;
 use App\Support\QueryParam;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,12 +28,35 @@ class CheckoutController extends Controller
 {
     private const RENEWAL_ACCEPTANCE_VIA = 'checkout_renewal';
 
-    public function index(
+    /**
+     * The page is retired. This path stays because the sign-in intent, the provider return and
+     * every old link point at it, and it hands the buyer to the surface whose dialog holds the
+     * panel with the plan already chosen.
+     */
+    public function index(Request $request, CheckoutService $checkout): RedirectResponse
+    {
+        $requestedCode = QueryParam::nullable($request, 'plan');
+        $requestedPlan = $requestedCode !== null
+            ? $checkout->paidPlans()->firstWhere('code', strtolower(trim($requestedCode)))
+            : null;
+        if ($requestedPlan) {
+            $request->session()->put('billing.selected_plan_code', $requestedPlan->code);
+        }
+
+        return $this->dialogRedirect($requestedPlan?->code);
+    }
+
+    /**
+     * The dialog's body, fetched on its first open rather than inlined into every page that
+     * carries a pay action: one buyer's quote, proration and CSRF token are computed when the
+     * dialog is opened and never baked into a page that may sit open past the session.
+     */
+    public function panel(
         Request $request,
         CheckoutService $checkout,
         DailyAnalyticsService $analytics,
         CheckoutPanelData $panel,
-    ): View {
+    ): Response {
         $analytics->recordUserEvent(DailyAnalyticsService::EVENT_CHECKOUT_VIEWED, $request->user());
 
         $requestedCode = QueryParam::nullable($request, 'plan');
@@ -45,14 +67,32 @@ class CheckoutController extends Controller
             $request->session()->put('billing.selected_plan_code', $requestedPlan->code);
         }
 
-        return view('pages.billing.checkout', array_merge(
-            ['title' => __('billing.checkout_title')],
-            $panel->forUser(
-                $request->user(),
-                (string) old('plan_code', $request->session()->get('billing.selected_plan_code')),
-                (string) old('payment_method', $request->session()->get('billing.selected_provider_code')),
-            ),
+        $planCode = $requestedPlan !== null
+            ? (string) $requestedPlan->code
+            : (string) $request->session()->get('billing.selected_plan_code');
+
+        $view = view('pages.billing.partials.checkout-modal-body', $panel->forUser(
+            $request->user(),
+            $planCode,
+            // The page always passed the remembered rail and the pricing page never did; the
+            // dialog is now the only surface, so it carries it.
+            (string) $request->session()->get('billing.selected_provider_code'),
         ));
+
+        return response($view)->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    /**
+     * The surface that carries the dialog, with it asked to open: the one place every redirect
+     * that used to land on the checkout page now points.
+     */
+    private function dialogRedirect(?string $planCode = null): RedirectResponse
+    {
+        return redirect()->route('pricing.index', array_filter([
+            'locale' => app()->getLocale(),
+            'plan' => $planCode,
+            'checkout' => 'open',
+        ]));
     }
 
     public function viewed(Request $request, DailyAnalyticsService $analytics): Response
@@ -102,7 +142,7 @@ class CheckoutController extends Controller
             return response()->json(['plan' => $plan->code]);
         }
 
-        return redirect()->route('checkout.index', ['locale' => app()->getLocale()]);
+        return $this->dialogRedirect($plan->code);
     }
 
     public function store(
@@ -241,15 +281,18 @@ class CheckoutController extends Controller
         }
 
         if (($checkoutResult['type'] ?? null) === 'widget') {
-            return redirect()->away((string) ($checkoutResult['url'] ?? route('checkout.index', ['locale' => app()->getLocale()])));
+            $widgetUrl = $checkoutResult['url'] ?? null;
+
+            return is_string($widgetUrl) && $widgetUrl !== ''
+                ? redirect()->away($widgetUrl)
+                : $this->dialogRedirect($intent->plan?->code);
         }
 
         if (is_string($checkoutResult['url'] ?? null) && str_starts_with($checkoutResult['url'], 'http')) {
             return redirect()->away($checkoutResult['url']);
         }
 
-        return redirect()
-            ->route('checkout.index', ['locale' => app()->getLocale()])
+        return $this->dialogRedirect($intent->plan?->code)
             ->with('info', __('billing.messages.payment_created'));
     }
 

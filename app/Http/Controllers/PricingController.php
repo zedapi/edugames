@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\RecordVisitorAnalytics;
 use App\Services\Analytics\DailyAnalyticsService;
-use App\Support\Billing\CheckoutPanelData;
 use App\Support\OrganizationSupport;
 use App\Support\Pricing\PricingPageCountry;
 use App\Support\Pricing\PublicPricingFactsBuilder;
@@ -24,7 +23,6 @@ class PricingController extends Controller
         Request $request,
         PublicPricingFactsBuilder $pricingFacts,
         DailyAnalyticsService $analytics,
-        CheckoutPanelData $panel,
     ): View|Response {
         if (! RecordVisitorAnalytics::isBotAgent($request->userAgent())) {
             $analytics->recordUserEvent(DailyAnalyticsService::EVENT_PRICING_VIEWED, $request->user());
@@ -41,24 +39,30 @@ class PricingController extends Controller
             ?->plan
             ?->code;
 
-        $checkoutPanel = $user === null || $facts->paidPlans() === []
-            ? null
-            : $panel->forUser($user, (string) $request->session()->get('billing.selected_plan_code'));
+        // The dialog's body is fetched from checkout.panel when it opens, so this page carries
+        // the pay action and nothing of the buyer's quote.
+        $checkoutModal = $user !== null && $facts->paidPlans() !== [];
+        $requestedPlan = QueryParam::string($request, 'plan');
+        $plan = $requestedPlan !== '' ? $requestedPlan : (string) $request->session()->get('billing.selected_plan_code');
 
         $view = view('pages.pricing.index', [
             'title' => __('pricing.title'),
             'facts' => $facts,
             'activePlanCode' => $activePlanCode,
             'audience' => $facts->team !== null && QueryParam::string($request, 'for') === 'team' ? 'team' : 'personal',
-            'checkoutPanel' => $checkoutPanel,
+            'checkoutModal' => $checkoutModal,
+            'checkoutPlanCode' => $plan === '' ? null : strtolower(trim($plan)),
+            // The retired checkout path, the sign-in that carried a plan and a provider's return
+            // all land here asking for the dialog itself.
+            'checkoutAutoOpen' => $checkoutModal && QueryParam::string($request, 'checkout') === 'open',
         ]);
 
-        if ($checkoutPanel === null) {
+        if (! $checkoutModal) {
             return $view;
         }
 
-        // With the panel rendered this page carries one buyer's CSRF token, selected plan and
-        // unfinished payment, so no shared cache may hold it.
+        // The page still names this buyer's active plan and carries the CSRF token its pay
+        // action posts with, so no shared cache may hold it.
         return response($view)->header('Cache-Control', 'private, no-store, max-age=0');
     }
 }

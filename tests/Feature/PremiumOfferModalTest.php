@@ -326,20 +326,23 @@ it('answers the offer click with the plan instead of a redirect, and still binds
         ->and(session('billing.selected_plan_code'))->toBe($this->plan->code);
 });
 
-it('renders the payment dialog beside the offer, with the hold closed', function (): void {
+it('carries the payment dialog on the page the offer appears on', function (): void {
     $html = $this->actingAs($this->buyer)
         ->get(route('dashboard', ['locale' => 'uz']))
         ->assertOk()
         ->getContent();
 
-    expect($html)->toContain('checkout-panel--modal')
-        ->and($html)->toContain('offerBound: true')
-        ->and($html)->toContain('startsHoldOnLoad: false');
+    // The dialog's body is fetched on its first open, so what the page carries is the shell and
+    // the panel's behaviour, not a buyer's quote.
+    expect($html)->toContain('id="checkout-dialog-body"')
+        ->and($html)->toContain('checkoutDialog({')
+        ->and($html)->toContain('function billingCheckout(config)')
+        ->and($html)->not->toContain('checkout-panel--modal');
 });
 
-it('leaves the hold open for a checkout with no offer bound', function (): void {
+it('leaves the hold open for a fetched dialog with no offer bound', function (): void {
     $html = $this->actingAs($this->buyer)
-        ->get(route('checkout.index', ['locale' => 'uz']))
+        ->get(route('checkout.panel', ['locale' => 'uz']))
         ->assertOk()
         ->getContent();
 
@@ -347,7 +350,7 @@ it('leaves the hold open for a checkout with no offer bound', function (): void 
         ->and($html)->toContain('startsHoldOnLoad: true');
 });
 
-it('closes the hold on the checkout page too once the offer is bound', function (): void {
+it('closes the hold once the offer is bound, because the rail refuses it then', function (): void {
     $offer = app(App\Services\Billing\PremiumOfferService::class)->offerFor($this->buyer);
 
     $this->actingAs($this->buyer)
@@ -358,15 +361,16 @@ it('closes the hold on the checkout page too once the offer is bound', function 
         ->assertOk();
 
     $html = $this->actingAs($this->buyer)
-        ->get(route('checkout.index', ['locale' => 'uz']))
+        ->get(route('checkout.panel', ['locale' => 'uz']))
         ->assertOk()
         ->getContent();
 
     expect($html)->toContain('offerBound: true')
-        ->and($html)->toContain('startsHoldOnLoad: false');
+        ->and($html)->toContain('startsHoldOnLoad: false')
+        ->and($html)->toContain('checkout-panel--modal');
 });
 
-it('loads the payment panel stylesheet on every page that renders the offer', function (): void {
+it('loads the payment panel stylesheet on every page that carries the dialog', function (): void {
     // The surfaces are taken from what this installation answers: `library.index` registers only
     // while the library is unfrozen, and answers 404 when it is.
     $checked = 0;
@@ -384,7 +388,7 @@ it('loads the payment panel stylesheet on every page that renders the offer', fu
 
         $html = $response->getContent();
 
-        if (! str_contains($html, 'checkout-panel--modal')) {
+        if (! str_contains($html, 'id="checkout-dialog-body"')) {
             continue;
         }
 

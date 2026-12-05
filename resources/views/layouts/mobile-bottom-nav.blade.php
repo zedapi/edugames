@@ -64,7 +64,7 @@
                 'icon' => 'credit-card',
                 'label' => __('navigation.pricing'),
                 'path' => Localization::path('/pricing'),
-                'active_paths' => [Localization::path('/pricing'), Localization::path('/checkout')],
+                'active_paths' => [Localization::path('/pricing')],
             ],
         [
             'icon' => 'game',

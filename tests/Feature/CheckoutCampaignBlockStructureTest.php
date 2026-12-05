@@ -15,21 +15,32 @@ beforeEach(function (): void {
 
 /**
  * The rendered panel, not the template: what a buyer's browser receives is what decides
- * whether an amount the server never quoted can reach the screen.
+ * whether an amount the server never quoted can reach the screen. The dialog's markup is
+ * fetched and its behaviour is pushed by the page that carries the dialog, so a buyer holds
+ * both halves and so does this string.
  */
 function campaignPanelHtml(): string
 {
-    return test()->actingAs(User::factory()->create())
-        ->get('/uz/checkout')
+    $user = User::factory()->create();
+
+    $fragment = test()->actingAs($user)
+        ->get('/uz/checkout/panel')
         ->assertOk()
         ->getContent();
+
+    $page = test()->actingAs($user)
+        ->get('/uz/pricing')
+        ->assertOk()
+        ->getContent();
+
+    return $fragment.$page;
 }
 
 it('renders every total behind the server-quote gate', function (): void {
     $html = campaignPanelHtml();
 
-    expect(substr_count($html, 'formatMoney(totalAmount)'))->toBe(3)
-        ->and(substr_count($html, 'x-show="totalKnown"'))->toBe(3)
+    expect(substr_count($html, 'formatMoney(totalAmount)'))->toBe(1)
+        ->and(substr_count($html, 'x-show="totalKnown"'))->toBe(1)
         ->and($html)->toContain('get totalKnown()')
         ->and($html)->toContain('&& this.totalKnown');
 });
@@ -74,14 +85,16 @@ it('says the reduction could not be loaded even where the entry quote stands', f
 it('gives the unknown total an accessible value, not a bare dash', function (): void {
     $html = campaignPanelHtml();
 
-    expect(substr_count($html, '<span class="sr-only">Summa hozircha noma'))->toBe(3)
+    expect(substr_count($html, '<span class="sr-only">Summa hozircha noma'))->toBe(1)
         ->and($html)->not->toContain('x-cloak aria-hidden="true">&mdash;');
 });
 
 /**
  * A gate wrapped around markup is a tag change, and a mismatched one leaks the tag itself as
  * text beside the amount. One closed the desktop total with `</span>/span>` and the mobile bar
- * with `</span>n></p>`, and no guard or suite run saw either.
+ * with `</span>n></p>`, and no guard or suite run saw either. The page's own plan summary and
+ * its mobile bar went with the retired checkout page, so the dialog's order total is the one
+ * total left to close.
  */
 it('closes the markup it wrapped around every total', function (): void {
     $html = campaignPanelHtml();
@@ -90,9 +103,9 @@ it('closes the markup it wrapped around every total', function (): void {
         expect($html)->not->toContain('</span>'.$leak);
     }
 
-    expect(substr_count($html, '&mdash;</span></span></div>'))->toBe(1)
-        ->and(substr_count($html, '&mdash;</span></span></span>'))->toBe(1)
-        ->and(substr_count($html, '&mdash;</span></span></p>'))->toBe(1);
+    expect(substr_count($html, '&mdash;</span></span></span>'))->toBe(1)
+        ->and(substr_count($html, '&mdash;</span></span></div>'))->toBe(0)
+        ->and(substr_count($html, '&mdash;</span></span></p>'))->toBe(0);
 });
 
 /**

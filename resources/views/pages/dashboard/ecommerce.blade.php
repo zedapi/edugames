@@ -137,10 +137,11 @@
                             {{ __('dashboard.upgrade_to', ['plan' => $dashboardUpgradePlanName]) }}
                         </a>
                     @else
-                        <a href="{{ Localization::path('/checkout') }}" class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600 sm:w-auto">
+                        <button type="button" x-data x-on:click="$dispatch('checkout:open')" class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600 sm:w-auto">
                             <x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />
                             {{ __('dashboard.renew') }}
-                        </a>
+                        </button>
+                        <x-billing.checkout-modal />
                     @endif
                 </div>
             </div>

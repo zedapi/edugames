@@ -2,12 +2,9 @@
 
 return [
     'subscription_required' => 'Para crear y editar se necesita un plan activo. Todo lo que ya creó sigue disponible.',
-    'checkout_title' => 'Comprar plan',
     'checkout_heading' => 'Completar el pago',
     'checkout_tagline' => 'Pago seguro y sencillo',
     'back_to_pricing' => 'Volver a los planes',
-    'selected_plan' => 'Plan seleccionado',
-    'change_plan' => 'Cambiar plan',
     'per_month_suffix' => '/mes',
     'one_time_short' => 'Pago único · Sin cargos automáticos',
     'auto_renew_notice' => 'La renovación automática está activada. El plan permanece activo :months meses y se cobra automáticamente a esta tarjeta un día antes de vencer.',
@@ -445,6 +442,7 @@ return [
         'provider_unavailable' => 'El método de pago no está disponible temporalmente. Elija otro método o intente más tarde.',
         'provider_invoice_unavailable' => 'No se pudo abrir la factura del proveedor de pago en este momento. Descargue el recibo o inténtelo de nuevo más tarde.',
         'payment_unavailable' => 'No se puede completar el pago ahora. Inténtelo más tarde.',
+        'plan_unavailable' => 'Ese plan no se puede pagar aquí. Elíjalo en la página de precios.',
         'payment_not_found' => 'Pago no encontrado.',
         'amount_changed' => 'El importe del pedido ha cambiado. Nuevo importe: :amount. Confirma de nuevo.',
         'promo_length' => 'El código promocional debe tener entre 5 y 15 caracteres.',

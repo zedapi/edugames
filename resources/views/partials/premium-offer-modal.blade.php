@@ -6,10 +6,6 @@
         $currency = $premiumAmounts['currency'];
         $titleId = 'premium-offer-title';
         $bodyId = 'premium-offer-body';
-        // Rendered beside the offer and only for its holder, so the panel's quote and per-plan
-        // arithmetic is paid for by the few who were offered something, not by every page view.
-        $premiumOfferPanel = app(\App\Support\Billing\CheckoutPanelData::class)
-            ->forUser(auth()->user(), offer: $premiumOffer);
     @endphp
 
     <div
@@ -128,15 +124,8 @@
         </div>
     </div>
 
-    <x-ui.modal
-        title-id="premium-offer-checkout-title"
-        initial-focus="[data-checkout-focus]"
-        class="checkout-modal-dialog"
-        x-on:checkout:open.window="open = true"
-    >
-        <div class="checkout-modal-body">
-            <h2 id="premium-offer-checkout-title" class="sr-only">{{ __('billing.checkout_heading') }}</h2>
-            @include('pages.billing.partials.checkout-panel', array_merge($premiumOfferPanel, ['context' => 'modal']))
-        </div>
-    </x-ui.modal>
+    {{-- The payment dialog is the one every surface uses: its body is fetched after the click
+         that binds the offer, so the quote it shows is the discounted one and its CSRF token is
+         as fresh as the open. --}}
+    <x-billing.checkout-modal />
 @endif
