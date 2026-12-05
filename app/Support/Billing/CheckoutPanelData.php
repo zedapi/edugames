@@ -33,9 +33,17 @@ final readonly class CheckoutPanelData
         $selectedPlan = $offer === null
             ? $this->checkout->defaultPlan((string) $planCode)
             : $plans->firstWhere('code', (string) $offer->plan->code);
+        $offerProviders = $offer === null
+            ? []
+            : array_intersect_key($providers, array_flip(PremiumOfferCheckoutContext::RAILS));
+        $requestedProvider = (string) $providerCode;
         $selectedProvider = $offer === null
-            ? $this->checkout->checkoutDefaultProvider($user, (string) $providerCode)
-            : PremiumOfferCheckoutContext::RAIL;
+            ? $this->checkout->checkoutDefaultProvider($user, $requestedProvider)
+            : (array_key_exists($requestedProvider, $offerProviders)
+                ? $requestedProvider
+                : (array_key_exists(PremiumOfferCheckoutContext::RAIL, $offerProviders)
+                    ? PremiumOfferCheckoutContext::RAIL
+                    : (string) array_key_first($offerProviders)));
         $offerPromoCode = $offer === null
             ? null
             : (($code = (string) $offer->promoCode?->code) === '' ? null : $code);
@@ -43,9 +51,7 @@ final readonly class CheckoutPanelData
         return [
             'plans' => $offer === null ? $plans : $plans->where('code', (string) $offer->plan->code)->values(),
             'selectedPlan' => $selectedPlan,
-            'providers' => $offer === null
-                ? $providers
-                : array_intersect_key($providers, [PremiumOfferCheckoutContext::RAIL => true]),
+            'providers' => $offer === null ? $providers : $offerProviders,
             'selectedProvider' => $selectedProvider,
             'premiumOffer' => $offer === null ? null : [
                 'public_id' => (string) $offer->public_id,
@@ -58,7 +64,7 @@ final readonly class CheckoutPanelData
             'serverQuote' => $selectedPlan === null
                 ? null
                 : CheckoutQuotePayload::fromQuote(
-                    $this->checkout->quote($selectedPlan, $user, $offerPromoCode, $selectedProvider, true),
+                    $this->checkout->quote($selectedPlan, $user, $offerPromoCode, $selectedProvider, true, $offer !== null),
                     (string) $selectedPlan->code,
                     $offerPromoCode !== null,
                 ),

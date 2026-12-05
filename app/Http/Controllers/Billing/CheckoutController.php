@@ -57,7 +57,6 @@ class CheckoutController extends Controller
         DailyAnalyticsService $analytics,
         CheckoutPanelData $panel,
         PremiumOfferCheckoutContext $offerContext,
-        PremiumOfferService $offers,
     ): Response {
         $analytics->recordUserEvent(DailyAnalyticsService::EVENT_CHECKOUT_VIEWED, $request->user());
 
@@ -74,7 +73,7 @@ class CheckoutController extends Controller
             : (string) $request->session()->get('billing.selected_plan_code');
 
         if ($requestedPlan !== null) {
-            $this->followPlanChoice($request, $offerContext, $offers, (string) $requestedPlan->code);
+            $this->followPlanChoice($request, $offerContext, (string) $requestedPlan->code);
         }
 
         $view = view('pages.billing.partials.checkout-modal-body', $panel->forUser(
@@ -89,42 +88,21 @@ class CheckoutController extends Controller
     }
 
     /**
-     * A buyer who holds an offer may still buy anything else: naming another plan stands the
-     * offer down for this quote rather than refusing the plan, and naming the offer's plan again
-     * takes the discount back. The offer row is untouched either way — only the session binding
-     * follows what the buyer is looking at.
+     * A buyer who holds an offer may still buy anything else, and naming another plan stands the
+     * offer down for good in this session: the discount is what the dialog's own call to action
+     * carries, so a buyer who dismissed it or walked away from it pays the list price until the
+     * next offer is shown (owner, 2026-12-05). The offer row is untouched — only the binding is.
      */
     private function followPlanChoice(
         Request $request,
         PremiumOfferCheckoutContext $offerContext,
-        PremiumOfferService $offers,
         string $planCode,
     ): void {
         $session = $request->session();
         $bound = $offerContext->activeOffer($request->user(), $session);
 
-        if ($bound instanceof PremiumOffer) {
-            if ((string) $bound->plan->code !== $planCode) {
-                $offerContext->clear($session);
-            }
-
-            return;
-        }
-
-        // Only an offer the buyer already opened comes back on its own: an untouched grant is
-        // still the dialog's to show, and re-binding it here would spend it unseen.
-        $open = PremiumOffer::query()
-            ->with('plan')
-            ->where('user_id', $request->user()->getKey())
-            ->where('status', PremiumOffer::STATUS_CLICKED)
-            ->where('expires_at', '>', now())
-            ->orderByDesc('id')
-            ->first();
-
-        if ($open instanceof PremiumOffer
-            && (string) $open->plan->code === $planCode
-            && $offers->conflictFree($open)) {
-            $offerContext->bind($session, $open);
+        if ($bound instanceof PremiumOffer && (string) $bound->plan->code !== $planCode) {
+            $offerContext->clear($session);
         }
     }
 
@@ -240,7 +218,7 @@ class CheckoutController extends Controller
         $offerCode = $offerContext->promoCodeFor($request->user(), $request->session());
 
         if ($offerCode !== null) {
-            if ((string) $validated['payment_method'] !== PremiumOfferCheckoutContext::RAIL) {
+            if (! in_array((string) $validated['payment_method'], PremiumOfferCheckoutContext::RAILS, true)) {
                 throw ValidationException::withMessages([
                     'payment_method' => __('premium_offer.checkout_locked'),
                 ]);
@@ -259,6 +237,9 @@ class CheckoutController extends Controller
             // between is refused with a re-quote instead of sending the buyer to a rail that
             // would take the list price against a screen that said otherwise.
             $request->filled('expected_amount_minor') ? (int) $request->integer('expected_amount_minor') : null,
+            // The offer's reduction prices the renewals too, so it survives on a rail that
+            // charges the same figure again (owner, 2026-12-05).
+            $offerCode !== null,
         );
 
         $intent = $result['intent'];

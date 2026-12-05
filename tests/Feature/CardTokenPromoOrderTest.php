@@ -78,9 +78,9 @@ function cardPromoOrderCheckout(ClickCardTokenGateway $gateway, ?Closure $afterQ
     {
         public ?Closure $afterQuote = null;
 
-        public function quote(Plan $plan, User $user, ?string $promoCode, ?string $providerCode = null, bool $campaignApplies = false): array
+        public function quote(Plan $plan, User $user, ?string $promoCode, ?string $providerCode = null, bool $campaignApplies = false, bool $promoRecurs = false): array
         {
-            $quote = parent::quote($plan, $user, $promoCode, $providerCode, $campaignApplies);
+            $quote = parent::quote($plan, $user, $promoCode, $providerCode, $campaignApplies, $promoRecurs);
 
             if ($this->afterQuote instanceof Closure) {
                 ($this->afterQuote)();
