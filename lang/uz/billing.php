@@ -442,7 +442,6 @@ return [
         'provider_unavailable' => "To'lov usuli vaqtincha javob bermayapti. Boshqa usulni tanlang yoki keyinroq urinib ko'ring.",
         'provider_invoice_unavailable' => "To'lov provayderining hisob-fakturasini hozir ochib bo'lmadi. Chekni yuklab oling yoki keyinroq qayta urinib ko'ring.",
         'payment_unavailable' => "To'lovni hozir amalga oshirib bo'lmadi. Iltimos, keyinroq urinib ko'ring.",
-        'plan_unavailable' => "Bu tarifni shu yerda to'lab bo'lmaydi. Uni tariflar sahifasidan tanlang.",
         'payment_not_found' => "To'lov topilmadi.",
         'amount_changed' => "Buyurtma summasi o'zgardi. Yangi summa: :amount. Qayta tasdiqlang.",
         'promo_length' => "Promokod 5 dan 15 tagacha belgidan iborat bo'lishi kerak.",

@@ -89,6 +89,21 @@ test('fetches the panel on the first open and makes the inserted subtree live', 
     await expect(page.locator('[data-panel-plan]')).toHaveText('vip');
 });
 
+/**
+ * A buyer holding an offer is served a panel narrowed to that offer's plan. Picking another plan
+ * must reach the server, which decides whether the offer follows or stands down — the dialog may
+ * not refuse the plan and may not keep showing the previous one.
+ */
+test('fetches again when another plan is asked for', async ({ page }) => {
+    await page.locator('[data-open]').click();
+    await expect(page.locator('[data-panel-plan]')).toHaveText('vip');
+
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('checkout:open', { detail: { plan: 'plus' } })));
+
+    await expect(page.locator('[data-panel-plan]')).toHaveText('plus');
+    expect(await page.evaluate(() => window.__panelInits)).toBe(2);
+});
+
 test('fetches the body once, however many times the dialog is opened', async ({ page }) => {
     let fetches = 0;
     page.on('request', (request) => {
@@ -104,6 +119,7 @@ test('fetches the body once, however many times the dialog is opened', async ({ 
     await page.locator('[data-open]').click();
     await expect(page.locator('[data-panel-plan]')).toHaveCount(1);
 
+    // Same plan every time: the body it already holds is the body it needs.
     expect(fetches).toBe(1);
 });
 

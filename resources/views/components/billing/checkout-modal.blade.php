@@ -41,6 +41,7 @@
                     loading: false,
                     failed: false,
                     loaded: false,
+                    loadedPlan: null,
                     init() {
                         if (!config.autoOpen) return;
 
@@ -52,15 +53,19 @@
                         })));
                     },
                     async load(plan) {
-                        // A second open reaches the panel's own listener, which selects the plan
-                        // and reopens the campaign window.
-                        if (this.loaded || this.loading) return;
+                        const wanted = String(plan || config.plan || '');
+
+                        // A buyer who holds an offer sees a panel narrowed to that offer's plan,
+                        // so another plan is fetched rather than refused: the server decides
+                        // whether the offer follows the choice or stands down.
+                        if (this.loading) return;
+                        if (this.loaded && wanted === this.loadedPlan) return;
 
                         this.loading = true;
                         this.failed = false;
 
                         try {
-                            const code = String(plan || config.plan || '');
+                            const code = wanted;
                             const url = config.url + (code === '' ? '' : '?plan=' + encodeURIComponent(code));
                             const response = await fetch(url, {
                                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
@@ -78,6 +83,7 @@
                             // already-initialized tree is a no-op, which the dialog's spec pins.
                             window.Alpine.initTree(host);
                             this.loaded = true;
+                            this.loadedPlan = wanted;
                         } catch (error) {
                             this.failed = true;
                         } finally {

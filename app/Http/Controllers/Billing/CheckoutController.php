@@ -56,6 +56,8 @@ class CheckoutController extends Controller
         CheckoutService $checkout,
         DailyAnalyticsService $analytics,
         CheckoutPanelData $panel,
+        PremiumOfferCheckoutContext $offerContext,
+        PremiumOfferService $offers,
     ): Response {
         $analytics->recordUserEvent(DailyAnalyticsService::EVENT_CHECKOUT_VIEWED, $request->user());
 
@@ -71,6 +73,10 @@ class CheckoutController extends Controller
             ? (string) $requestedPlan->code
             : (string) $request->session()->get('billing.selected_plan_code');
 
+        if ($requestedPlan !== null) {
+            $this->followPlanChoice($request, $offerContext, $offers, (string) $requestedPlan->code);
+        }
+
         $view = view('pages.billing.partials.checkout-modal-body', $panel->forUser(
             $request->user(),
             $planCode,
@@ -80,6 +86,46 @@ class CheckoutController extends Controller
         ));
 
         return response($view)->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    /**
+     * A buyer who holds an offer may still buy anything else: naming another plan stands the
+     * offer down for this quote rather than refusing the plan, and naming the offer's plan again
+     * takes the discount back. The offer row is untouched either way — only the session binding
+     * follows what the buyer is looking at.
+     */
+    private function followPlanChoice(
+        Request $request,
+        PremiumOfferCheckoutContext $offerContext,
+        PremiumOfferService $offers,
+        string $planCode,
+    ): void {
+        $session = $request->session();
+        $bound = $offerContext->activeOffer($request->user(), $session);
+
+        if ($bound instanceof PremiumOffer) {
+            if ((string) $bound->plan->code !== $planCode) {
+                $offerContext->clear($session);
+            }
+
+            return;
+        }
+
+        // Only an offer the buyer already opened comes back on its own: an untouched grant is
+        // still the dialog's to show, and re-binding it here would spend it unseen.
+        $open = PremiumOffer::query()
+            ->with('plan')
+            ->where('user_id', $request->user()->getKey())
+            ->where('status', PremiumOffer::STATUS_CLICKED)
+            ->where('expires_at', '>', now())
+            ->orderByDesc('id')
+            ->first();
+
+        if ($open instanceof PremiumOffer
+            && (string) $open->plan->code === $planCode
+            && $offers->conflictFree($open)) {
+            $offerContext->bind($session, $open);
+        }
     }
 
     /**

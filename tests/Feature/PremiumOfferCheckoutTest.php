@@ -425,3 +425,51 @@ it('releases the ceiling slot when the grant transaction fails', function (): vo
 
     expect((int) $campaign->fresh()->granted_count)->toBe($before);
 });
+
+/**
+ * The owner's rule of 2026-12-05: a buyer who holds an offer may still buy anything else, with
+ * no refusal and no dead end. The offer follows what the buyer is looking at.
+ */
+it('quotes another plan at its own price while an offer is held, and keeps every rail', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    $html = $this->actingAs($this->buyer)
+        ->get(route('checkout.panel', ['locale' => 'uz', 'plan' => 'plus']))
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain('offerBound: false')
+        ->and($html)->toContain("initialPlan: 'plus'")
+        ->and(session(PremiumOfferCheckoutContext::SESSION_KEY))->toBeNull();
+
+    // Every open rail is offered again, not just the offer's own.
+    expect(substr_count($html, 'click_card'))->toBeGreaterThan(0);
+});
+
+it('takes the discount back when the buyer returns to the plan the offer was granted for', function (): void {
+    selectWithOffer($this->buyer, $this->offer);
+
+    $this->actingAs($this->buyer)
+        ->get(route('checkout.panel', ['locale' => 'uz', 'plan' => 'plus']))
+        ->assertOk();
+
+    $html = $this->actingAs($this->buyer)
+        ->get(route('checkout.panel', ['locale' => 'uz', 'plan' => 'vip']))
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain('offerBound: true')
+        ->and((int) session(PremiumOfferCheckoutContext::SESSION_KEY))->toBe((int) $this->offer->getKey());
+});
+
+it('leaves an offer the buyer never opened unbound, so the dialog still gets to show it', function (): void {
+    expect($this->offer->status)->not->toBe(PremiumOffer::STATUS_CLICKED);
+
+    $html = $this->actingAs($this->buyer)
+        ->get(route('checkout.panel', ['locale' => 'uz', 'plan' => 'vip']))
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain('offerBound: false')
+        ->and(session(PremiumOfferCheckoutContext::SESSION_KEY))->toBeNull();
+});

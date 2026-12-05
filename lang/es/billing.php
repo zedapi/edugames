@@ -442,7 +442,6 @@ return [
         'provider_unavailable' => 'El método de pago no está disponible temporalmente. Elija otro método o intente más tarde.',
         'provider_invoice_unavailable' => 'No se pudo abrir la factura del proveedor de pago en este momento. Descargue el recibo o inténtelo de nuevo más tarde.',
         'payment_unavailable' => 'No se puede completar el pago ahora. Inténtelo más tarde.',
-        'plan_unavailable' => 'Ese plan no se puede pagar aquí. Elíjalo en la página de precios.',
         'payment_not_found' => 'Pago no encontrado.',
         'amount_changed' => 'El importe del pedido ha cambiado. Nuevo importe: :amount. Confirma de nuevo.',
         'promo_length' => 'El código promocional debe tener entre 5 y 15 caracteres.',
