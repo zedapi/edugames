@@ -44,10 +44,11 @@ return [
         'saved' => 'Guardado',
         'locked' => 'Este libro forma parte de una suscripción.',
         'locked_action' => 'Ver planes',
+        'sign_in' => 'Inicia sesión para leer este libro.',
+        'sign_in_action' => 'Iniciar sesión',
     ],
     'stats' => [
         'views' => '{0} Sin visitas|{1} :count visita|[2,*] :count visitas',
-        'downloads' => '{0} Sin descargas|{1} :count descarga|[2,*] :count descargas',
         'pages' => '{1} :count página|[2,*] :count páginas',
     ],
     'empty' => [

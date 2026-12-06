@@ -184,16 +184,20 @@ return [
     'library' => [
         'frozen' => (bool) env('LIBRARY_FROZEN', true),
         'enabled' => (bool) env('LIBRARY_ENABLED', false),
-        // Download only. Page delivery is same-origin and carries no credential.
-        'signed_url_ttl' => (int) env('LIBRARY_SIGNED_URL_TTL', 300),
-        // Well below the CDN's 80 MB document ceiling: the archived corpus tops out at
-        // 7.5 MB, and a refusal here is clearer than one at the far end of an upload.
-        'pdf_max_kb' => (int) env('LIBRARY_PDF_MAX_KB', 51200),
+        // Exactly the CDN's document ceiling of 104792064 bytes (2026-12-05), in KB. The
+        // local limit must never be looser than the remote one, or a rejectable upload
+        // fails opaquely at the far end instead of here. Both importers read this key.
+        // The owner's corpus tops out at 104397184 bytes, so nothing is refused unless
+        // Cloudflare's own 100 MB body cap turns out to be decimal rather than binary --
+        // an open question that one real upload settles.
+        'pdf_max_kb' => (int) env('LIBRARY_PDF_MAX_KB', 102336),
         'per_page' => 12,
         'event_retention_days' => (int) env('LIBRARY_EVENT_RETENTION_DAYS', 90),
-        // D-03 (redistribution rights for the seeded textbooks) is unanswered, so no
-        // title may be charged for yet. The enum and the column keep both levels; what
-        // this gates is an operator's ability to choose the paid one.
+        // Charging is on, per title, by the owner's decision of 2026-12-05. The
+        // repository default stays off until that owner asks for the staging unfreeze.
+        // The enum and the column keep both levels; what this gates is an operator's
+        // ability to choose the paid one. A paid title is refused while this is off,
+        // never downgraded to free.
         'paid_access_enabled' => (bool) env('LIBRARY_PAID_ACCESS_ENABLED', false),
     ],
 

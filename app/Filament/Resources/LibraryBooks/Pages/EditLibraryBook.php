@@ -3,13 +3,12 @@
 namespace App\Filament\Resources\LibraryBooks\Pages;
 
 use App\Filament\Resources\LibraryBooks\LibraryBookResource;
+use App\Filament\Resources\LibraryBooks\LibraryBookTakedownActions;
 use App\Models\LibraryBook;
 use App\Models\User;
 use App\Services\Library\LibraryBookManagementService;
 use App\Services\Media\CdnMediaRefused;
 use Filament\Actions\Action;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
@@ -38,13 +37,12 @@ class EditLibraryBook extends EditRecord
                 ->requiresConfirmation()
                 ->visible(fn (LibraryBook $record): bool => $record->is_active)
                 ->action(fn (LibraryBook $record) => $this->unpublish($record)),
-            DeleteAction::make()->using(function (LibraryBook $record): void {
-                app(LibraryBookManagementService::class)->softDelete($record);
-            }),
+            LibraryBookTakedownActions::deleteAction(),
+            LibraryBookTakedownActions::liftAction(),
             RestoreAction::make()->using(function (LibraryBook $record): Model {
                 return app(LibraryBookManagementService::class)->restore($record);
             }),
-            ForceDeleteAction::make(),
+            LibraryBookTakedownActions::forceDeleteAction(),
         ];
     }
 
@@ -88,21 +86,9 @@ class EditLibraryBook extends EditRecord
             // Both gates a listed book can be walked back out through: the provenance it
             // must be able to answer a takedown with, and the page count the reader clamps
             // against. Anything else is not a refusal and must keep its own handling.
-            $refusal = match ($exception->getMessage()) {
-                'library_book_provenance_missing' => 'provenance',
-                'library_book_not_ready' => 'not_ready',
-                default => null,
-            };
-
-            if ($refusal === null) {
+            if (! $this->notifyRefusal($exception)) {
                 throw $exception;
             }
-
-            Notification::make()
-                ->title(__('admin.library.notifications.'.$refusal.'_title'))
-                ->body(__('admin.library.notifications.'.$refusal.'_body'))
-                ->danger()
-                ->send();
 
             throw new Halt;
         }
@@ -113,17 +99,9 @@ class EditLibraryBook extends EditRecord
         try {
             app(LibraryBookManagementService::class)->publish($record);
         } catch (RuntimeException $exception) {
-            $provenance = $exception->getMessage() === 'library_book_provenance_missing';
-
-            Notification::make()
-                ->title(__($provenance
-                    ? 'admin.library.notifications.provenance_title'
-                    : 'admin.library.notifications.not_ready_title'))
-                ->body(__($provenance
-                    ? 'admin.library.notifications.provenance_body'
-                    : 'admin.library.notifications.not_ready_body'))
-                ->danger()
-                ->send();
+            if (! $this->notifyRefusal($exception)) {
+                throw $exception;
+            }
 
             return;
         }
@@ -136,5 +114,27 @@ class EditLibraryBook extends EditRecord
         app(LibraryBookManagementService::class)->unpublish($record);
 
         Notification::make()->title(__('admin.library.notifications.unpublished'))->success()->send();
+    }
+
+    private function notifyRefusal(RuntimeException $exception): bool
+    {
+        $key = match ($exception->getMessage()) {
+            'library_book_provenance_missing' => 'provenance',
+            'library_book_not_ready' => 'not_ready',
+            'library_book_pages_unreadable' => 'pages_unreadable',
+            default => null,
+        };
+
+        if ($key === null) {
+            return false;
+        }
+
+        Notification::make()
+            ->title(__('admin.library.notifications.'.$key.'_title'))
+            ->body(__('admin.library.notifications.'.$key.'_body'))
+            ->danger()
+            ->send();
+
+        return true;
     }
 }

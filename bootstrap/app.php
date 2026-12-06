@@ -318,6 +318,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'browser.api' => \App\Http\Middleware\EnsureTrustedBrowserApiRequest::class,
             'games.refusals' => \App\Http\Middleware\LogGameRoundRefusals::class,
             'organizations.enabled' => \App\Http\Middleware\EnsureOrganizationsEnabled::class,
+            'library.enabled' => \App\Http\Middleware\EnsureLibraryEnabled::class,
             'registration.open' => \App\Http\Middleware\EnsureRegistrationIsOpen::class,
             'subscription.active' => \App\Http\Middleware\RequireActiveSubscription::class,
             'support.headers' => \App\Http\Middleware\ValidateSupportRequestHeaders::class,
@@ -344,6 +345,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(
             \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
             \App\Http\Middleware\EnforceRememberCookieLifetime::class,
+        );
+        $middleware->prependToPriorityList(
+            \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
+            \App\Http\Middleware\EnsureLibraryEnabled::class,
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -154,7 +154,8 @@ return [
                         'Datos operativos como dirección IP, detalles del navegador y del dispositivo, historial de notificaciones y registros de actividad necesarios para seguridad, moderación o resolución de problemas.',
                         'Datos de planes y pagos como plan seleccionado, referencias de pago, respuestas del proveedor, uso de promociones e historial del estado de la suscripción.',
                         'Datos de la solicitud de reembolso, como el motivo que usted escribe al enviarla, que se almacena cifrado, y, tras la aprobación del reembolso de un pago realizado con un método de pago local, los datos bancarios o de tarjeta que el equipo de soporte pide dentro de la conversación para que el personal realice la transferencia manualmente. Un pago con tarjeta internacional se devuelve a la misma tarjeta a través del proveedor de pago, por lo que no se recogen esos datos.',
-                        'Datos de visitantes sin sesión iniciada, vinculados a un identificador de larga duración guardado en el navegador y no a una cuenta. Incluyen los datos de juegos gratuitos, como el nombre de jugador escrito antes de una partida y la puntuación obtenida, que se usan solo para la clasificación de ese juego y se eliminan :guest_days días después de la partida; y, al abrir un libro de la biblioteca, un registro por libro y día para contar una sola vez a la misma persona, que se elimina :library_event_days días después.',
+                        'Datos de lectura de la biblioteca, como qué títulos abrió la cuenta (un registro por libro y día), la última página leída y los títulos marcados; los registros de apertura se eliminan :library_event_days días después.',
+                        'Datos de visitantes sin sesión iniciada, vinculados a un identificador de larga duración guardado en el navegador y no a una cuenta. Incluyen los datos de juegos gratuitos, como el nombre de jugador escrito antes de una partida y la puntuación obtenida, que se usan solo para la clasificación de ese juego y se eliminan :guest_days días después de la partida.',
                     ],
                 ],
                 [
@@ -277,7 +278,7 @@ return [
             'sections' => [
                 [
                     'title' => '1. Cookies obligatorias',
-                    'body' => 'EduGames.uz utiliza cookies obligatorias y almacenamiento de sesión para el estado de acceso, protección contra fraude, integridad de CSRF/sesión, continuidad de idioma o región y otras funciones esenciales de la plataforma. Se establece una cookie separada de larga duración para los visitantes sin sesión iniciada: contiene un identificador aleatorio que mantiene la puntuación de ese visitante en la clasificación de un juego gratuito entre partidas y cuenta una sola vez al día la apertura de un libro de la biblioteca. No lleva datos de perfil; las filas de clasificación asociadas se eliminan :guest_days días después de la partida y los registros de biblioteca :library_event_days días después de abrir el libro.',
+                    'body' => 'EduGames.uz utiliza cookies obligatorias y almacenamiento de sesión para el estado de acceso, protección contra fraude, integridad de CSRF/sesión, continuidad de idioma o región y otras funciones esenciales de la plataforma. Se establece una cookie separada de larga duración para los visitantes sin sesión iniciada: contiene un identificador aleatorio que mantiene la puntuación de ese visitante en la clasificación de un juego gratuito entre partidas. No lleva datos de perfil; las filas de clasificación asociadas se eliminan :guest_days días después de la partida.',
                 ],
                 [
                     'title' => '2. Rendimiento y analítica',

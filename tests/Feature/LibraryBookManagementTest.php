@@ -12,15 +12,28 @@ use App\Models\LibraryReadingProgress;
 use App\Models\MediaAsset;
 use App\Models\User;
 use App\Services\Library\LibraryBookManagementService;
+use App\Services\Library\LibraryCdnReadMemo;
 use App\Services\Media\CdnMediaClient;
 use App\Services\Media\MediaUploadService;
 use App\Services\Profile\AccountDeletionService;
 use App\Support\LibrarySupport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    config()->set('edugames.media.cdn.enabled', true);
+    config()->set('edugames.media.cdn.internal_url', 'https://cdn.edugames.uz');
+    config()->set('edugames.media.cdn.base_url', 'https://cdn.edugames.uz');
+    config()->set('edugames.media.cdn.api_prefix', '/api/v1');
+    config()->set('edugames.media.cdn.hmac_secret', 'test-secret');
+    config()->set('edugames.media.cdn.ca_bundle', null);
+    Http::fake();
+    app()->forgetInstance(LibraryCdnReadMemo::class);
+});
 
 it('keeps the public library unavailable while the feature is frozen', function (): void {
     config()->set('edugames.library.enabled', true);
@@ -348,6 +361,31 @@ it('prunes reading events past the retention window and leaves fresh ones', func
     expect(LibraryBookEvent::query()->count())->toBe(1);
 });
 
+it('does not prune a reading event inside the seven day floor', function (): void {
+    $operator = libraryOperator();
+    $book = libraryBookRow($operator);
+
+    config()->set('edugames.library.event_retention_days', 1);
+
+    LibraryBookEvent::query()->create([
+        'book_id' => $book->getKey(),
+        'identity_key' => 'u:floor',
+        'event_type' => LibraryBookEvent::TYPE_OPEN,
+        'created_at' => now()->subDays(3),
+    ]);
+    LibraryBookEvent::query()->create([
+        'book_id' => $book->getKey(),
+        'identity_key' => 'u:old',
+        'event_type' => LibraryBookEvent::TYPE_OPEN,
+        'created_at' => now()->subDays(8),
+    ]);
+
+    $this->artisan('library:prune-events')->assertSuccessful();
+
+    expect(LibraryBookEvent::query()->where('identity_key', 'u:floor')->exists())->toBeTrue()
+        ->and(LibraryBookEvent::query()->where('identity_key', 'u:old')->exists())->toBeFalse();
+});
+
 /**
  * A published book with neither a source URL nor a rights note cannot answer where it
  * came from when a takedown arrives, so the launch posture is enforced at the gate
@@ -393,6 +431,39 @@ it('refuses a paid title while paid access is switched off', function (): void {
         ->toBe(LibraryAccessLevel::Paid->value);
 });
 
+it('lets an operator store a paid title when charging is enabled', function (): void {
+    config()->set('edugames.library.paid_access_enabled', true);
+    config()->set('edugames.media.cdn.poll_ready_attempts', 0);
+    Http::swap(new \Illuminate\Http\Client\Factory);
+    Http::fake([
+        'https://cdn.edugames.uz/*' => Http::response([
+            'data' => [
+                'uuid' => (string) Str::uuid(),
+                'status' => 'ready',
+                'scan_status' => 'clean',
+                'visibility' => 'private',
+                'mime_type' => 'application/pdf',
+                'size' => 100,
+                'pages' => 4,
+            ],
+        ], 201),
+    ]);
+
+    $book = libraryService()->create(
+        libraryOperator(),
+        [
+            'title' => 'Pullik kitob',
+            'language' => 'uz',
+            'access_level' => LibraryAccessLevel::Paid->value,
+            'source_url' => 'https://example.test/paid.pdf',
+        ],
+        UploadedFile::fake()->create('paid.pdf', 16, 'application/pdf'),
+    );
+
+    expect($book->access_level)->toBe(LibraryAccessLevel::Paid->value)
+        ->and($book->is_active)->toBeFalse();
+});
+
 it('offers no paid option in the admin form while paid access is switched off', function (): void {
     expect(array_keys(LibraryBookForm::accessOptions()))->toBe([LibraryAccessLevel::Free->value]);
 
@@ -432,10 +503,8 @@ it('allows the same edit while the book is unpublished', function (): void {
 });
 
 /**
- * The other half of the same gate. A replacement file whose `pages` the CDN has not
- * reported yet — the slow-ingest case the state-change webhook exists for — writes a null
- * page count. `is_active` stays true while `scopePublished()` stops matching, so the panel
- * reads listed and the catalogue, the detail page and the reader all disagree with it.
+ * A replacement the CDN marked ready without a page count must not stay listed.
+ * `scopePublished()` would stop matching while the panel still said listed.
  */
 it('refuses a pdf replacement that would leave a listed book with no page count', function (): void {
     $operator = libraryOperator();
@@ -449,7 +518,7 @@ it('refuses a pdf replacement that would leave a listed book with no page count'
         $book->fresh(),
         ['title' => $book->title],
         UploadedFile::fake()->create('replacement.pdf', 16, 'application/pdf'),
-    ))->toThrow(RuntimeException::class, 'library_book_not_ready');
+    ))->toThrow(RuntimeException::class, 'library_book_pages_unreadable');
 
     $stored = $book->fresh();
 
@@ -509,4 +578,171 @@ it('still refuses a paid level the caller actually sends', function (): void {
 
     expect(fn () => libraryService()->update($operator, $book, ['access_level' => 'paid']))
         ->toThrow(RuntimeException::class, 'library_paid_access_disabled');
+});
+
+function libraryCdnState(MediaAsset $asset, string $status, ?int $pages, string $scan = 'clean'): MediaAsset
+{
+    $cdn = (array) data_get($asset->metadata, 'cdn');
+    $cdn['status'] = $status;
+    $cdn['scan_status'] = $scan;
+    $cdn['pages'] = $pages;
+    $asset->forceFill(['metadata' => ['cdn' => $cdn]])->save();
+
+    return $asset->fresh();
+}
+
+it('publishes a book whose asset reported its pages after the upload', function (): void {
+    $operator = libraryOperator();
+    $pdf = libraryCdnState(libraryPdfAsset($operator, null), 'processing', null, 'pending');
+    $book = libraryBookRow($operator, [], $pdf);
+
+    libraryCdnState($pdf, 'ready', 30);
+
+    $published = libraryService()->publish($book->fresh());
+
+    expect($published->is_active)->toBeTrue()
+        ->and($published->pages_count)->toBe(30)
+        ->and(LibraryBook::query()->published()->whereKey($book->getKey())->exists())->toBeTrue();
+});
+
+it('refuses to publish a ready book whose page count could not be read', function (): void {
+    $operator = libraryOperator();
+    $pdf = libraryCdnState(libraryPdfAsset($operator, null), 'ready', null);
+    $book = libraryBookRow($operator, [], $pdf);
+
+    expect(fn () => libraryService()->publish($book->fresh()))
+        ->toThrow(RuntimeException::class, 'library_book_pages_unreadable');
+
+    expect($book->fresh()->is_active)->toBeFalse();
+});
+
+it('keeps refusing a book whose file is still processing', function (): void {
+    $operator = libraryOperator();
+    $pdf = libraryCdnState(libraryPdfAsset($operator, null), 'processing', null, 'pending');
+    $book = libraryBookRow($operator, [], $pdf);
+
+    Http::fake([
+        'https://cdn.edugames.uz/api/v1/media/*' => Http::response([
+            'data' => [
+                'status' => 'processing',
+                'scan_status' => 'pending',
+                'pages' => null,
+            ],
+        ]),
+    ]);
+
+    expect(fn () => libraryService()->publish($book->fresh()))
+        ->toThrow(RuntimeException::class, 'library_book_not_ready');
+
+    expect($book->fresh()->is_active)->toBeFalse();
+});
+
+it('makes no outbound cdn call when the asset is already ready', function (): void {
+    Http::fake();
+    $book = libraryBookRow(libraryOperator());
+
+    libraryService()->publish($book);
+
+    Http::assertNothingSent();
+});
+
+it('refreshes the projection at most once per asset in one request', function (): void {
+    $operator = libraryOperator();
+    $pdf = libraryCdnState(libraryPdfAsset($operator, null), 'processing', null, 'pending');
+    $book = libraryBookRow($operator, [], $pdf);
+
+    Http::fake([
+        'https://cdn.edugames.uz/api/v1/media/*' => Http::response([
+            'data' => [
+                'uuid' => data_get($pdf->metadata, 'cdn.uuid'),
+                'status' => 'processing',
+                'scan_status' => 'pending',
+                'pages' => null,
+            ],
+        ]),
+    ]);
+
+    $judge = function () use ($book): void {
+        try {
+            app(LibraryBookManagementService::class)->publish($book->fresh());
+        } catch (RuntimeException $exception) {
+            expect($exception->getMessage())->toBe('library_book_not_ready');
+
+            return;
+        }
+
+        throw new RuntimeException('publish was not refused');
+    };
+
+    $judge();
+    $judge();
+
+    Http::assertSentCount(1);
+});
+
+it('backfills a page count the reconciler has since healed', function (): void {
+    $operator = libraryOperator();
+    $healed = libraryCdnState(libraryPdfAsset($operator, null), 'ready', 30);
+    $processing = libraryCdnState(libraryPdfAsset($operator, null), 'processing', null, 'pending');
+    $readyBook = libraryBookRow($operator, ['pages_count' => null], $healed);
+    $pendingBook = libraryBookRow($operator, ['pages_count' => null], $processing);
+
+    Http::fake([
+        'https://cdn.edugames.uz/api/v1/media/*' => Http::response([
+            'data' => [
+                'status' => 'processing',
+                'scan_status' => 'pending',
+                'pages' => null,
+            ],
+        ]),
+    ]);
+
+    $this->artisan('library:backfill-pages', ['--apply' => true])
+        ->expectsOutputToContain('updated=1')
+        ->expectsOutputToContain('pending=1')
+        ->assertSuccessful();
+
+    expect($readyBook->fresh()->pages_count)->toBe(30)
+        ->and($pendingBook->fresh()->pages_count)->toBeNull();
+});
+
+it('changes nothing on a second backfill run', function (): void {
+    $operator = libraryOperator();
+    $healed = libraryCdnState(libraryPdfAsset($operator, null), 'ready', 30);
+    $processing = libraryCdnState(libraryPdfAsset($operator, null), 'processing', null, 'pending');
+    libraryBookRow($operator, ['pages_count' => null], $healed);
+    libraryBookRow($operator, ['pages_count' => null], $processing);
+
+    Http::fake([
+        'https://cdn.edugames.uz/api/v1/media/*' => Http::response([
+            'data' => [
+                'status' => 'processing',
+                'scan_status' => 'pending',
+                'pages' => null,
+            ],
+        ]),
+    ]);
+
+    $this->artisan('library:backfill-pages', ['--apply' => true])->assertSuccessful();
+    $stamps = LibraryBook::query()->orderBy('id')->pluck('updated_at')->map(fn ($at): string => (string) $at)->all();
+
+    $this->artisan('library:backfill-pages', ['--apply' => true])
+        ->expectsOutputToContain('updated=0')
+        ->assertSuccessful();
+
+    expect(LibraryBook::query()->orderBy('id')->pluck('updated_at')->map(fn ($at): string => (string) $at)->all())
+        ->toBe($stamps);
+});
+
+it('reports without writing when apply is absent', function (): void {
+    $operator = libraryOperator();
+    $healed = libraryCdnState(libraryPdfAsset($operator, null), 'ready', 30);
+    $book = libraryBookRow($operator, ['pages_count' => null], $healed);
+
+    $this->artisan('library:backfill-pages')
+        ->expectsOutputToContain('would_update=1')
+        ->expectsOutputToContain('updated=0')
+        ->assertSuccessful();
+
+    expect($book->fresh()->pages_count)->toBeNull();
 });

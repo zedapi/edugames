@@ -44,10 +44,11 @@ return [
         'saved' => 'Saqlangan',
         'locked' => 'Bu kitob obuna tarkibiga kiradi.',
         'locked_action' => 'Tariflarni ko\'rish',
+        'sign_in' => 'Bu kitobni o\'qish uchun tizimga kiring.',
+        'sign_in_action' => 'Kirish',
     ],
     'stats' => [
         'views' => '{0} Ko\'rilmagan|{1} :count marta ko\'rilgan|[2,*] :count marta ko\'rilgan',
-        'downloads' => '{0} Yuklanmagan|{1} :count marta yuklangan|[2,*] :count marta yuklangan',
         'pages' => '{1} :count sahifa|[2,*] :count sahifa',
     ],
     'empty' => [

@@ -7,6 +7,8 @@ use App\Enums\LibraryBookType;
 use App\Models\EducationGrade;
 use App\Models\EducationSubject;
 use App\Models\EducationTopic;
+use App\Models\LibraryBook;
+use App\Services\Library\LibraryBookManagementService;
 use App\Support\ContentLanguages;
 use App\Support\LibrarySupport;
 use App\Support\UploadPolicy;
@@ -52,10 +54,11 @@ class LibraryBookForm
                         // outright, and this turns that refusal into a field error.
                         ->rules(['in:'.implode(',', array_keys(self::accessOptions()))])
                         ->required()
-                        // The restrictive value is the default in the UI too: a level
-                        // chosen by not choosing must never be the permissive one. While
-                        // D-03 is open `paid` is not offered at all, so `free` is the only
-                        // choice left and the default follows it.
+                        ->helperText(LibrarySupport::paidAccessEnabled()
+                            ? __('admin.library.fields.access_level_paid_default')
+                            : __('admin.library.fields.access_level_free_default'))
+                        // Charging on: the default is paid. Charging off: paid is not
+                        // offered, so the only remaining choice, free, is the default.
                         ->default(LibrarySupport::paidAccessEnabled()
                             ? LibraryAccessLevel::Paid->value
                             : LibraryAccessLevel::Free->value),
@@ -101,7 +104,7 @@ class LibraryBookForm
                         ->label(__('admin.library.fields.pdf'))
                         ->helperText(__('admin.library.fields.pdf_help'))
                         ->acceptedFileTypes(['application/pdf'])
-                        ->maxSize((int) config('edugames.library.pdf_max_kb', 51200))
+                        ->maxSize(LibrarySupport::panelPdfMaxKb())
                         // Filament never writes to disk: the raw file goes to the service so
                         // the media pipeline stays the single path.
                         ->storeFiles(false)
@@ -122,9 +125,17 @@ class LibraryBookForm
                         ->visibleOn('edit'),
                     Placeholder::make('pages_count')
                         ->label(__('admin.library.fields.pages_count'))
-                        ->content(fn (?object $record): string => $record?->pages_count
-                            ? (string) $record->pages_count
-                            : __('admin.library.fields.pages_unknown'))
+                        ->content(function (?object $record): string {
+                            if (! $record instanceof LibraryBook) {
+                                return __('admin.library.fields.pages_unknown');
+                            }
+
+                            $pages = app(LibraryBookManagementService::class)->displayedPageCount($record);
+
+                            return $pages === null
+                                ? __('admin.library.fields.pages_unknown')
+                                : (string) $pages;
+                        })
                         ->visibleOn('edit'),
                 ]),
 

@@ -222,6 +222,63 @@ class CdnMediaClient
         $this->throwForCdnFailure($response);
     }
 
+    /**
+     * @return array{status: int, media: array<string, mixed>, edge_purge: string}
+     */
+    public function block(MediaAsset $asset): array
+    {
+        return $this->moderate($asset, 'block');
+    }
+
+    /**
+     * @return array{status: int, media: array<string, mixed>, edge_purge: string}
+     */
+    public function unblock(MediaAsset $asset): array
+    {
+        return $this->moderate($asset, 'unblock');
+    }
+
+    /**
+     * 422 is an answer (the file was never servable), not an outage, so it must not go
+     * through the failure path that treats every non-2xx as a transport error.
+     *
+     * @return array{status: int, media: array<string, mixed>, edge_purge: string}
+     */
+    private function moderate(MediaAsset $asset, string $action): array
+    {
+        $uuid = $this->cdnUuid($asset);
+
+        if (! $uuid) {
+            return ['status' => 422, 'media' => [], 'edge_purge' => ''];
+        }
+
+        $user = new User;
+        $user->forceFill(['id' => (int) $asset->user_id]);
+
+        $path = $this->apiPath('/media/'.$uuid.'/'.$action);
+        $response = $this->send($user, 'POST', $path, ['media.admin'],
+            fn (PendingRequest $request): Response => $request->post($this->url($path)));
+
+        $data = $response->json('data');
+        $media = is_array($data) ? $data : [];
+
+        if ($response->status() === 422) {
+            return [
+                'status' => 422,
+                'media' => $media,
+                'edge_purge' => (string) ($media['edge_purge'] ?? ''),
+            ];
+        }
+
+        $this->throwForCdnFailure($response);
+
+        return [
+            'status' => $response->status(),
+            'media' => $media,
+            'edge_purge' => (string) ($media['edge_purge'] ?? ''),
+        ];
+    }
+
     public function cdnUuid(MediaAsset $asset): ?string
     {
         $uuid = data_get($asset->metadata, 'cdn.uuid');

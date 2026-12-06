@@ -154,7 +154,8 @@ return [
                         "Operatsion ma'lumotlar: IP manzil, brauzer va qurilma tafsilotlari, bildirishnoma tarixi va xavfsizlik, moderatsiya yoki nosozliklarni bartaraf etish uchun zarur faoliyat yozuvlari.",
                         "Billing va tarif ma'lumotlari: tanlangan tarif, to'lov referenslari, provayder javob yozuvlari, promokod ishlatilishi va obuna holati tarixi.",
                         "Pul qaytarish so'rovi ma'lumotlari: so'rov yuborilganda yozilgan sabab shifrlangan holda saqlanadi; mahalliy to'lov usulidagi to'lovni qaytarish tasdiqlangach esa o'tkazmani xodimlar qo'lda bajarishi uchun support murojaati ichida so'raladigan bank yoki karta rekvizitlari. Xalqaro karta to'lovi to'lov provayderi orqali o'sha kartaning o'ziga qaytadi, shuning uchun bunday ma'lumot yig'ilmaydi.",
-                        "Tizimga kirmagan mehmonlarning ma'lumotlari hisobga emas, brauzerda saqlanadigan uzoq muddatli identifikatorga bog'lanadi. Bunga bepul o'yin ma'lumotlari — o'yin oldidan kiritilgan o'yinchi ismi va to'plangan ball — kiradi; ular faqat o'sha o'yin reytingi uchun ishlatiladi va o'yindan :guest_days kun o'tgach o'chiriladi. Kutubxona kitobi ochilganda esa bir kitob uchun kuniga bitta yozuv saqlanadi, shunda bir mehmon bir marta hisoblanadi; bu yozuvlar :library_event_days kundan keyin o'chiriladi.",
+                        "Kutubxona o'qish ma'lumotlari: hisob qaysi kitobni ochgani — bir kitob uchun kuniga bir marta hisoblanadi — oxirgi o'qilgan sahifa va xatcho'p qo'yilgan kitoblar; ochilish yozuvlari :library_event_days kundan keyin o'chiriladi.",
+                        "Tizimga kirmagan mehmonlarning ma'lumotlari hisobga emas, brauzerda saqlanadigan uzoq muddatli identifikatorga bog'lanadi. Bunga bepul o'yin ma'lumotlari — o'yin oldidan kiritilgan o'yinchi ismi va to'plangan ball — kiradi; ular faqat o'sha o'yin reytingi uchun ishlatiladi va o'yindan :guest_days kun o'tgach o'chiriladi.",
                     ],
                 ],
                 [
@@ -277,7 +278,7 @@ return [
             'sections' => [
                 [
                     'title' => '1. Zarur cookie lar',
-                    'body' => "EduGames.uz login holati, fraud himoyasi, CSRF va sessiya yaxlitligi, til yoki hudud continuitysi hamda boshqa asosiy platforma funksiyalari uchun zarur cookie va sessiya storage dan foydalanadi. Tizimga kirmagan mehmonlar uchun alohida uzoq muddatli cookie o'rnatiladi: unda tasodifiy identifikator saqlanadi, u mehmonning bepul o'yindagi o'z natijasini reytingda saqlab turadi va kutubxona kitobining kunlik ochilishini bir marta hisoblaydi. U hech qanday profil ma'lumotini tashimaydi; u ko'rsatgan reyting yozuvlari o'yindan :guest_days kun o'tgach, kutubxona yozuvlari esa kitob ochilganidan :library_event_days kun o'tgach o'chiriladi.",
+                    'body' => "EduGames.uz login holati, fraud himoyasi, CSRF va sessiya yaxlitligi, til yoki hudud continuitysi hamda boshqa asosiy platforma funksiyalari uchun zarur cookie va sessiya storage dan foydalanadi. Tizimga kirmagan mehmonlar uchun alohida uzoq muddatli cookie o'rnatiladi: unda tasodifiy identifikator saqlanadi, u mehmonning bepul o'yindagi o'z natijasini reytingda saqlab turadi. U hech qanday profil ma'lumotini tashimaydi; u ko'rsatgan reyting yozuvlari o'yindan :guest_days kun o'tgach o'chiriladi.",
                 ],
                 [
                     'title' => '2. Performance va analytics',

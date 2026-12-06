@@ -84,6 +84,11 @@ class LibraryController extends Controller
             ->firstOrFail();
 
         $card = $this->catalogue->cardPayload($book, $pageLocale, $request->user());
+        $image = $this->socialImage($book, $pageLocale);
+
+        if ($request->user() === null && $request->hasSession()) {
+            $request->session()->put('url.intended', $request->fullUrl());
+        }
 
         return view('pages.library.show', [
             'title' => $book->title,
@@ -94,7 +99,8 @@ class LibraryController extends Controller
                     : __('library.seo.index_description'),
                 'canonical' => url()->current(),
                 'type' => 'article',
-                'image' => $this->socialImage($book, $pageLocale),
+                'image' => $image,
+                'json_ld' => $this->bookJsonLd($book, $image),
             ],
             'book' => $book,
             'card' => $card,
@@ -159,6 +165,44 @@ class LibraryController extends Controller
             'locale' => $locale,
             'mediaAsset' => $asset,
         ], false));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function bookJsonLd(LibraryBook $book, ?string $image): array
+    {
+        $data = [
+            '@context' => 'https://schema.org',
+            '@type' => 'Book',
+            'name' => (string) $book->title,
+            'inLanguage' => (string) $book->language,
+        ];
+
+        $authors = is_array($book->authors) ? $book->authors : [];
+
+        if ($authors !== []) {
+            $data['author'] = array_map(
+                static fn (string $name): array => ['@type' => 'Person', 'name' => $name],
+                $authors,
+            );
+        }
+
+        $publisher = trim((string) $book->publisher);
+
+        if ($publisher !== '') {
+            $data['publisher'] = ['@type' => 'Organization', 'name' => $publisher];
+        }
+
+        if ($book->pages_count !== null) {
+            $data['numberOfPages'] = (int) $book->pages_count;
+        }
+
+        if ($image !== null) {
+            $data['image'] = $image;
+        }
+
+        return $data;
     }
 
     /**

@@ -44,10 +44,11 @@ return [
         'saved' => 'Сохранено',
         'locked' => 'Эта книга входит в подписку.',
         'locked_action' => 'Смотреть тарифы',
+        'sign_in' => 'Войдите, чтобы читать эту книгу.',
+        'sign_in_action' => 'Войти',
     ],
     'stats' => [
         'views' => ':count просмотр|:count просмотра|:count просмотров',
-        'downloads' => ':count загрузка|:count загрузки|:count загрузок',
         'pages' => ':count страница|:count страницы|:count страниц',
     ],
     'empty' => [

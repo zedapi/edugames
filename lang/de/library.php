@@ -44,10 +44,11 @@ return [
         'saved' => 'Gemerkt',
         'locked' => 'Dieses Buch gehört zu einem Abonnement.',
         'locked_action' => 'Tarife ansehen',
+        'sign_in' => 'Melden Sie sich an, um dieses Buch zu lesen.',
+        'sign_in_action' => 'Anmelden',
     ],
     'stats' => [
         'views' => '{0} Keine Aufrufe|{1} :count Aufruf|[2,*] :count Aufrufe',
-        'downloads' => '{0} Keine Downloads|{1} :count Download|[2,*] :count Downloads',
         'pages' => '{1} :count Seite|[2,*] :count Seiten',
     ],
     'empty' => [

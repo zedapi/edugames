@@ -35,6 +35,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $downloads_count
  * @property bool $is_active
  * @property int $sort_order
+ * @property string|null $takedown_outcome
+ * @property \Illuminate\Support\Carbon|null $takedown_attempted_at
+ * @property string|null $import_reference
  * @property int|null $created_by_id
  * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property-read EducationSubject|null $subject
@@ -68,6 +71,9 @@ class LibraryBook extends Model
         'pages_count',
         'is_active',
         'sort_order',
+        'takedown_outcome',
+        'takedown_attempted_at',
+        'import_reference',
         'created_by_id',
     ];
 
@@ -81,6 +87,7 @@ class LibraryBook extends Model
             'downloads_count' => 'integer',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
+            'takedown_attempted_at' => 'datetime',
         ];
     }
 

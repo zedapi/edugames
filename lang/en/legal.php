@@ -154,7 +154,8 @@ return [
                         'Operational data such as IP address, browser and device details, notification history, and activity records required for security, moderation, and troubleshooting.',
                         'Billing and plan data such as selected plan, payment references, provider response records, promo usage, and subscription status history.',
                         'Refund-request data such as the reason you write when submitting a request, which is stored encrypted, and, after an approval of a refund of a payment made by a local payment method, the bank or card details support asks for inside the support ticket so that staff can make the transfer by hand. A refund of an international card payment returns to the same card through the payment provider, so no such details are collected.',
-                        "Data from visitors who are not signed in, tied to a long-lived identifier kept in the browser rather than to an account. It covers free-game entries, such as the player name typed before a round and the score achieved, which are used only for that game's leaderboard and are removed :guest_days days after the round; and, when a library book is opened, one record per book per day so that the same visitor is counted once, removed :library_event_days days later.",
+                        'Library reading data such as which titles an account opened, counted once per book per day, the last page reached, and the titles it bookmarked; the opening records are removed :library_event_days days later.',
+                        "Data from visitors who are not signed in, tied to a long-lived identifier kept in the browser rather than to an account. It covers free-game entries, such as the player name typed before a round and the score achieved, which are used only for that game's leaderboard and are removed :guest_days days after the round.",
                     ],
                 ],
                 [
@@ -277,7 +278,7 @@ return [
             'sections' => [
                 [
                     'title' => '1. Required cookies',
-                    'body' => "EduGames.uz uses required cookies and session storage for login state, fraud protection, CSRF/session integrity, language or region continuity, and other essential platform functions. A separate long-lived cookie is set for visitors who are not signed in: it holds a random identifier that keeps that visitor's own score on a free game's leaderboard between rounds and counts one opening of a library book per day only once. It carries no profile data; the ranking rows it points at are removed :guest_days days after the round, and the library records :library_event_days days after the book is opened.",
+                    'body' => "EduGames.uz uses required cookies and session storage for login state, fraud protection, CSRF/session integrity, language or region continuity, and other essential platform functions. A separate long-lived cookie is set for visitors who are not signed in: it holds a random identifier that keeps that visitor's own score on a free game's leaderboard between rounds. It carries no profile data; the ranking rows it points at are removed :guest_days days after the round.",
                 ],
                 [
                     'title' => '2. Performance and analytics',
