@@ -256,8 +256,13 @@ class CdnMediaClient
         $user->forceFill(['id' => (int) $asset->user_id]);
 
         $path = $this->apiPath('/media/'.$uuid.'/'.$action);
+        // A bodyless `post()` sends `[]` under `application/json`, a JSON *array*. The block
+        // endpoint reads an object (`BlockRequest`, whose `reason` defaults to empty), so the
+        // array failed body validation with 422 before the asset was ever examined — and this
+        // client reads 422 as "nothing was being served", which reported every takedown as
+        // complete while the bytes stayed served. The object is what the contract takes.
         $response = $this->send($user, 'POST', $path, ['media.admin'],
-            fn (PendingRequest $request): Response => $request->post($this->url($path)));
+            fn (PendingRequest $request): Response => $request->post($this->url($path), ['reason' => '']));
 
         $data = $response->json('data');
         $media = is_array($data) ? $data : [];

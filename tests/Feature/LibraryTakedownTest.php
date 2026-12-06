@@ -197,6 +197,38 @@ it('deletes a blocked file and both media rows on force delete', function (): vo
     Http::assertSent(fn ($request): bool => $request->method() === 'DELETE' && str_contains($request->url(), $cover));
 });
 
+/**
+ * A bodyless POST goes out as `[]` under `application/json` — a JSON array. The CDN's block
+ * endpoint reads an object, so the array was refused with 422 before the asset was examined,
+ * and this application reads 422 as "nothing was being served": every takedown reported itself
+ * complete while the file stayed served. Measured on staging 2026-12-06, where four block calls
+ * answered 422 in under 2 ms, one of them for a document the reader had just served 54 pages of.
+ */
+it('sends the block as a json object, which is what the cdn contract reads', function (): void {
+    $owner = User::factory()->create();
+    $book = takedownBook($owner, true);
+    $pdf = (string) data_get($book->pdfMedia->metadata, 'cdn.uuid');
+    $cover = (string) data_get($book->coverMedia->metadata, 'cdn.uuid');
+
+    Http::fake(blockResponse($pdf, 200, 'ok') + blockResponse($cover, 200, 'ok'));
+
+    expect(app(LibraryBookManagementService::class)->softDelete($book))->toBe('successful');
+
+    Http::assertSent(function ($request) use ($pdf): bool {
+        if ($request->method() !== 'POST' || ! str_contains($request->url(), $pdf.'/block')) {
+            return false;
+        }
+
+        $body = $request->body();
+        $decoded = json_decode($body, true);
+
+        return $body !== '[]'
+            && is_array($decoded)
+            && ! array_is_list($decoded)
+            && array_key_exists('reason', $decoded);
+    });
+});
+
 it('blocks both stored files and does not delete them', function (): void {
     $owner = User::factory()->create();
     $book = takedownBook($owner, true);
