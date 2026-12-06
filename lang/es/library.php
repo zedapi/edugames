@@ -8,6 +8,7 @@ return [
         'index_description' => 'Libros de texto, cuadernos de ejercicios y obras de consulta para leer en el navegador.',
     ],
     'filters' => [
+        'toggle' => 'Filtros',
         'grade' => 'Curso',
         'subject' => 'Asignatura',
         'type' => 'Tipo',

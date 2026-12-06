@@ -8,6 +8,7 @@ return [
         'index_description' => 'School textbooks, workbooks and reference books you can read in the browser.',
     ],
     'filters' => [
+        'toggle' => 'Filters',
         'grade' => 'Grade',
         'subject' => 'Subject',
         'type' => 'Type',

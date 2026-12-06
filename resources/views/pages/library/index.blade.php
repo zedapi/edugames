@@ -24,6 +24,19 @@
 
             {{-- Every filter lives in the query string, so a result is linkable and crawlable. --}}
             <form method="GET" action="{{ $resetUrl }}" class="library-filters">
+                {{-- Six controls plus the actions row fill a phone screen, which pushed every
+                     card below the fold. The block collapses under its own button there and
+                     stays open from 640px up, where the grid is two columns. --}}
+                <button type="button" class="library-filters__toggle" data-library-filters-toggle
+                    aria-expanded="true" aria-controls="library-filters-body">
+                    <span class="library-filters__toggle-label">
+                        <x-menu.icon name="filter" class="h-4 w-4" aria-hidden="true" />
+                        {{ __('library.filters.toggle') }}
+                    </span>
+                    <x-menu.icon name="chevron-down" class="library-filters__toggle-chevron h-4 w-4" aria-hidden="true" />
+                </button>
+
+                <div class="library-filters__body" id="library-filters-body" data-library-filters-body>
                 <div class="library-filters__grid">
                     <label class="library-field">
                         <span class="library-field__label">
@@ -123,7 +136,32 @@
                         {{ __('library.filters.reset') }}
                     </a>
                 </div>
+                </div>
             </form>
+
+            {{-- Inline and synchronous: the block is hidden before the first paint, so a phone
+                 never shows the filters and then drops them. Without JavaScript nothing is
+                 hidden and every filter stays reachable. --}}
+            <script nonce="{{ $cspNonce }}">
+                (() => {
+                    const body = document.querySelector('[data-library-filters-body]');
+                    const toggle = document.querySelector('[data-library-filters-toggle]');
+
+                    if (!body || !toggle) {
+                        return;
+                    }
+
+                    const wide = window.matchMedia('(min-width: 640px)');
+                    const set = (open) => {
+                        body.hidden = !open;
+                        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    };
+
+                    set(wide.matches);
+                    toggle.addEventListener('click', () => set(body.hidden));
+                    wide.addEventListener('change', (event) => set(event.matches));
+                })();
+            </script>
 
             @if ($cards !== [])
                 <div class="dashboard-surface-body">

@@ -8,6 +8,7 @@ return [
         'index_description' => 'Brauzerda o\'qish mumkin bo\'lgan darsliklar, mashq daftarlari va ma\'lumotnomalar.',
     ],
     'filters' => [
+        'toggle' => 'Filtrlar',
         'grade' => 'Sinf',
         'subject' => 'Fan',
         'type' => 'Turi',

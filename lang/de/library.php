@@ -8,6 +8,7 @@ return [
         'index_description' => 'Schulbücher, Arbeitshefte und Nachschlagewerke zum Lesen im Browser.',
     ],
     'filters' => [
+        'toggle' => 'Filter',
         'grade' => 'Klasse',
         'subject' => 'Fach',
         'type' => 'Typ',
