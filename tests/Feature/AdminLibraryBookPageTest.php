@@ -540,7 +540,13 @@ it('says nothing was being served when the file was never ready', function (): v
 
     Http::swap(new \Illuminate\Http\Client\Factory);
     Http::fake([
-        'https://cdn.edugames.uz/*' => Http::response(['detail' => 'not ready'], 422),
+        'https://cdn.edugames.uz/*/block' => Http::response(['detail' => 'not ready'], 422),
+        'https://cdn.edugames.uz/*' => Http::response(['data' => [
+            'uuid' => $uuid,
+            'status' => 'processing',
+            'scan_status' => 'pending',
+            'unavailable_reason' => null,
+        ]], 200),
     ]);
 
     Livewire::actingAs($admin, 'admin')
