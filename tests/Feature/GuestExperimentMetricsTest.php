@@ -34,6 +34,9 @@ beforeEach(function (): void {
 
     foreach ([GuestPlayExperiment::CONTROL, GuestPlayExperiment::SOFT, GuestPlayExperiment::HARD] as $variant) {
         foreach ([GuestPlayExperiment::SKETCH_BUCKETED, GuestPlayExperiment::SKETCH_EXPOSED] as $sketch) {
+            // The previous day's sketch is read by the return-rate backfill, so a stale
+            // one left by an earlier run would answer for guests this run never wrote.
+            Redis::del($experiment->sketchKey($date->subDay(), $variant, $sketch));
             Redis::del($experiment->sketchKey($date, $variant, $sketch));
             Redis::del(sprintf('guest-exp-hll-cumulative:%s:%s:%s', $experiment->id(), $variant, $sketch));
         }
@@ -86,4 +89,37 @@ it('folds guest experiment counters and sketches idempotently', function (): voi
     expect(DailyGuestExperimentStat::query()->count())->toBe(3)
         ->and($control->fresh()->round_starts)->toBe(4)
         ->and(Redis::exists('guest-exp-hll-cumulative:metrics-test:control:bucketed'))->toBe(1);
+});
+
+it('fills yesterday\'s return rate from the two days the same guests appear in', function (): void {
+    $experiment = app(GuestPlayExperiment::class);
+    $analytics = app(DailyAnalyticsService::class);
+    $today = CarbonImmutable::today();
+    $yesterday = $today->subDay();
+
+    // Two guests yesterday, one of whom comes back today, plus a guest who appears
+    // only today: the returned count is the intersection, never the union.
+    $experiment->record(GuestPlayExperiment::CONTROL, GuestPlayExperiment::COUNTER_ROUND_STARTS);
+    $experiment->addVisitor(GuestPlayExperiment::CONTROL, GuestPlayExperiment::SKETCH_BUCKETED, 'returning-guest');
+    $experiment->addVisitor(GuestPlayExperiment::CONTROL, GuestPlayExperiment::SKETCH_BUCKETED, 'one-day-guest');
+
+    Redis::rename(
+        $experiment->sketchKey($today, GuestPlayExperiment::CONTROL, GuestPlayExperiment::SKETCH_BUCKETED),
+        $experiment->sketchKey($yesterday, GuestPlayExperiment::CONTROL, GuestPlayExperiment::SKETCH_BUCKETED),
+    );
+
+    $analytics->flush($yesterday);
+
+    $experiment->addVisitor(GuestPlayExperiment::CONTROL, GuestPlayExperiment::SKETCH_BUCKETED, 'returning-guest');
+    $experiment->addVisitor(GuestPlayExperiment::CONTROL, GuestPlayExperiment::SKETCH_BUCKETED, 'today-only-guest');
+
+    $analytics->flush($today);
+
+    $row = DailyGuestExperimentStat::query()
+        ->where('stat_date', $yesterday)
+        ->where('variant', GuestPlayExperiment::CONTROL)
+        ->firstOrFail();
+
+    expect($row->guests_count)->toBe(2)
+        ->and($row->returned_next_day)->toBe(1);
 });

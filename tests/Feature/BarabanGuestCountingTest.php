@@ -26,6 +26,21 @@ function barabanGuestSet(): App\Models\ContentSet
     return $set;
 }
 
+/**
+ * The daily-game counter writes for baraban, which only `recordGamePlay` reaches.
+ *
+ * @return list<array<int, mixed>>
+ */
+function barabanDailyGameWrites(object $redis): array
+{
+    return array_values(array_filter(
+        $redis->writes,
+        fn (array $write): bool => $write[0] === 'hIncrBy'
+            && str_starts_with((string) $write[1], 'analytics:daily-game:')
+            && str_contains((string) $write[2], '|baraban|'),
+    ));
+}
+
 it('boots baraban with the shared page-counted play record and enforces the guest quota', function (): void {
     $set = barabanGuestSet();
 
@@ -82,16 +97,25 @@ it('records one signed-in baraban play even when questions load after the page',
         ])
         ->assertOk();
 
+    // A second board asks for the questions again; the retired seam counted each call,
+    // so the case that pins the move has to drive more than one.
+    $this->getJson('/uz/games/baraban/'.$set->uuid.'/questions')->assertOk();
     $this->getJson('/uz/games/baraban/'.$set->uuid.'/questions')->assertOk();
 
-    $barabanWrites = array_filter(
-        $redis->writes,
-        fn (array $write): bool => $write[0] === 'hIncrBy'
-            && str_starts_with((string) $write[1], 'analytics:daily-game:')
-            && str_contains((string) $write[2], '|baraban|'),
-    );
+    expect(barabanDailyGameWrites($redis))->toHaveCount(1);
+});
 
-    expect($barabanWrites)->toHaveCount(1);
+it('counts a guest\'s baraban play through the page rail', function (): void {
+    $set = barabanGuestSet();
+    $redis = fakeAnalyticsRedis();
+
+    $boot = guestQuotaPlayBoot($this, $set->uuid, 'baraban');
+
+    $this->withHeaders(guestQuotaHeaders((string) session()->token()))
+        ->postJson($boot['url'], ['game' => $boot['game'], 'play_token' => $boot['token']])
+        ->assertOk();
+
+    expect(barabanDailyGameWrites($redis))->toHaveCount(1);
 });
 
 it('ships no play record for a baraban set that projects no question', function (): void {
