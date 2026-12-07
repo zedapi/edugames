@@ -92,7 +92,7 @@
     <template data-icon-template="check"><x-menu.icon name="check" aria-hidden="true" /></template>
 
     <div class="zoom-wrapper">
-        <main class="game-container">
+        <main class="game-container" data-guest-gate-seal>
             <div class="game-wrapper" id="cardStack"></div>
         </main>
     </div>
@@ -177,5 +177,6 @@
             </button>
         </div>
     </div>
+    <x-game.guest-gate :state="$playRecord['guest_gate'] ?? null" />
 </body>
 </html>

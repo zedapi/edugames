@@ -1,0 +1,114 @@
+<?php
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    Cache::flush();
+    keepBrowserSession($this);
+    $this->withHeader('Sec-Fetch-Site', 'same-origin');
+});
+
+dataset('gate destinations', [
+    'google' => ['google', 'http://localhost/auth/google/redirect'],
+    'register' => ['register', 'http://localhost/uz/register'],
+    'login' => ['login', 'http://localhost/uz/login'],
+]);
+
+it('remembers an in-scope play page and sends the guest on', function (string $destination, string $target) {
+    $this->get('/uz/games/continue/'.$destination.'?path=%2Fuz%2Fgames%2Ftug-of-war%2Fchemistry')
+        ->assertRedirect($target);
+
+    expect(session('url.intended'))->toBe('http://localhost/uz/games/tug-of-war/chemistry');
+})->with('gate destinations');
+
+it('still sends the guest on when there is nowhere safe to return to', function (string $candidate) {
+    $this->get('/uz/games/continue/register?path='.urlencode($candidate))
+        ->assertRedirect('http://localhost/uz/register');
+
+    expect(session()->has('url.intended'))->toBeFalse();
+})->with([
+    'an absolute url' => ['https://evil.example/uz/games/tug-of-war/chemistry'],
+    'a protocol-relative url' => ['//evil.example/uz/games/tug-of-war/chemistry'],
+    'a backslash path' => ['/\\evil.example/uz/games/tug-of-war/chemistry'],
+    'a scheme inside the path' => ['/uz/games/tug-of-war/chemistry?next=https://evil.example'],
+    'an out-of-scope page' => ['/uz/dashboard'],
+    'the gate itself' => ['/uz/games/continue/register'],
+    'an unknown path' => ['/uz/no-such-page-at-all'],
+    'nothing at all' => [''],
+]);
+
+it('writes no return path for a navigation another site started', function () {
+    $this->withHeader('Sec-Fetch-Site', 'cross-site')
+        ->get('/uz/games/continue/register?path=%2Fuz%2Fgames%2Fflags')
+        ->assertRedirect('http://localhost/uz/register');
+
+    expect(session()->has('url.intended'))->toBeFalse();
+
+    $this->withHeader('Sec-Fetch-Site', 'same-origin')
+        ->get('/uz/games/continue/register?path=%2Fuz%2Fgames%2Fflags')
+        ->assertRedirect('http://localhost/uz/register');
+
+    expect(session('url.intended'))->toBe('http://localhost/uz/games/flags');
+});
+
+it('writes no return path when the fetch-site signal is absent', function () {
+    $this->withoutHeader('Sec-Fetch-Site')
+        ->get('/uz/games/continue/register?path=%2Fuz%2Fgames%2Fflags')
+        ->assertRedirect('http://localhost/uz/register');
+
+    expect(session()->has('url.intended'))->toBeFalse();
+});
+
+it('remembers the matched path alone, never its query string or an oversized candidate', function () {
+    // Long enough to matter only because the query is stripped after the cap: without the
+    // cap this candidate resolves to a returnable path.
+    $this->get('/uz/games/continue/register?path='.urlencode('/uz/games/flags?next='.str_repeat('a', 600)))
+        ->assertRedirect('http://localhost/uz/register');
+
+    expect(session()->has('url.intended'))->toBeFalse();
+
+    $this->get('/uz/games/continue/register?path='.urlencode('/uz/games/flags?next=%2Fuz%2Fdashboard'))
+        ->assertRedirect('http://localhost/uz/register');
+
+    expect(session('url.intended'))->toBe('http://localhost/uz/games/flags');
+});
+
+it('returns the guest to the game once the account signs in', function () {
+    $user = App\Models\User::factory()->create([
+        'email' => 'quota.player@example.test',
+        'password' => Illuminate\Support\Facades\Hash::make('secret123'),
+        'email_verified_at' => now(),
+    ]);
+
+    $this->get('/uz/games/continue/register?path=%2Fuz%2Fgames%2Fflags')
+        ->assertRedirect('http://localhost/uz/register');
+
+    expect(session('url.intended'))->toBe('http://localhost/uz/games/flags');
+
+    $this->post('/uz/login', [
+        'username' => $user->email,
+        'password' => 'secret123',
+    ])->assertRedirect('http://localhost/uz/games/flags');
+});
+
+it('keeps the gate as the one owner of the return path when the sign-in page also wrote one', function () {
+    $owner = App\Models\User::factory()->create();
+    $set = Tests\Support\GameSetFactory::create($owner, App\Services\Games\GameContentService::GAME_TUG_OF_WAR, [
+        'visibility' => App\Services\Games\GameContentService::VISIBILITY_PRIVATE,
+    ]);
+
+    Illuminate\Support\Facades\Auth::logout();
+
+    // The unpublished-set page is this surface's other writer of the return path.
+    $this->get('/uz/games/tug-of-war/'.$set->uuid)->assertStatus(403);
+
+    expect(session('url.intended'))->toContain($set->uuid);
+
+    $this->get('/uz/games/continue/register?path=%2Fuz%2Fgames%2Fflags')
+        ->assertRedirect('http://localhost/uz/register');
+
+    expect(session('url.intended'))->toBe('http://localhost/uz/games/flags');
+});

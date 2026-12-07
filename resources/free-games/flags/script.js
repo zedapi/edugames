@@ -3,6 +3,7 @@ import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, pers
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
+import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
 const FREE_GAME_CONFIG = window.__FREE_GAME_CONFIG__ || {};
 const LEADERBOARD_ENDPOINT = typeof LEADERBOARD_API !== 'undefined' && LEADERBOARD_API
@@ -1155,6 +1156,7 @@ function finishGame() {
     stopSound(sounds.intro);
     gameActive = false;
     showResultFor(flagsRoundToken);
+    flushGuestGate();
 
     if (progressBar) {
         progressBar.style.width = '100%';
@@ -1219,6 +1221,10 @@ async function startServerRound() {
         }),
     });
 
+    if (gateRefusedRound(response, data)) {
+        throw gateRefusalError();
+    }
+
     if (!response?.ok || !data?.ok || !data?.round_token) {
         const error = new Error(String(tr('startFailed', 'Secure game start failed. Please reload and try again.')));
         error.nameRefused = usernameRefusal(response?.status, data);
@@ -1226,6 +1232,7 @@ async function startServerRound() {
     }
 
     flagsRoundToken = String(data.round_token || '');
+    armGuestGate(data);
     roundProgress.reset();
 
     if (data.username) {
@@ -1279,7 +1286,10 @@ async function startGame() {
             return;
         }
 
-        setIntroNotice(error instanceof Error ? error.message : tr('startFailed', 'Secure game start failed. Please reload and try again.'));
+        if (!error?.guestGate) {
+            setIntroNotice(error instanceof Error ? error.message : tr('startFailed', 'Secure game start failed. Please reload and try again.'));
+        }
+
         return;
     }
 

@@ -6,7 +6,23 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'reason' => 'Ihr Tarif ist abgelaufen, daher kann dieses Set nicht mehr bearbeitet werden. Erneuern Sie Ihren Tarif, um es wieder zu bearbeiten.',
         'cta' => 'Tarife ansehen',
     ],
+    'guest_gate' => [
+        'title_soft' => 'Mit einem Konto sind mehr Spiele kostenlos',
+        'body_soft' => 'Ein Konto hebt das Tageslimit auf, und Ihr Ergebnis in der Rangliste gehört dann zum Konto statt zu diesem Browser.',
+        'title_hard' => 'Die kostenlosen Spiele für heute sind aufgebraucht',
+        'body_hard' => 'Ein Konto hebt das Tageslimit auf, und Ihr Ergebnis in der Rangliste gehört dann zum Konto statt zu diesem Browser.',
+        'title_unbound' => 'Für das Gastspiel sind Cookies nötig',
+        'body_unbound' => 'Dieser Browser speichert nichts, was sich zählen lässt, daher lassen sich Gastrunden nicht erfassen. Mit einem Konto gibt es kein Tageslimit.',
+        'resets_line' => 'Die kostenlosen Spiele erneuern sich um :time Uhr.',
+        'action_google' => 'Mit Google fortfahren',
+        'action_register' => 'Konto erstellen',
+        'action_login' => 'Ich habe bereits ein Konto',
+        'action_dismiss' => 'Als Gast weiterspielen',
+    ],
+
     'errors' => [
+        'guest_round_quota' => 'Die kostenlosen Spiele für heute sind aufgebraucht (:limit). Erstellen Sie ein kostenloses Konto, um weiterzuspielen.',
+        'guest_round_quota_unbound' => 'Für das Spielen als Gast müssen Cookies aktiviert sein. Erstellen Sie ein kostenloses Konto, um auf jedem Gerät weiterzuspielen.',
         'answer_expired' => 'Diese Antwort ist abgelaufen. Laden Sie das Fragenset neu.',
         'game_set_limit_reached_scoped' => 'Das kostenlose Set für dieses Spiel ist verbraucht. Sie können Ihr vorhandenes Set bearbeiten oder es in anderen Spielen spielen. Kostenpflichtige Tarife geben jeden Monat ein neues Kontingent an Spiel-Sets – :link.',
         'paid_plan_link' => 'Tarife ansehen',

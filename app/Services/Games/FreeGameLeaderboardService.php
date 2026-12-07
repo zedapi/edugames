@@ -60,6 +60,7 @@ class FreeGameLeaderboardService
     public function __construct(
         private readonly DailyAnalyticsService $analytics,
         private readonly GameSessionState $state,
+        private readonly GuestRoundQuota $quota,
     ) {}
 
     public function config(string $slug): array
@@ -143,6 +144,10 @@ class FreeGameLeaderboardService
             ? $this->mentalArithmeticTier($settings)
             : $this->roundLevel($slug, (int) ($payload['level'] ?? 0));
 
+        // After the token check and after every check that can still answer 422, so a
+        // request that never reaches a round spends nothing.
+        $gate = $this->quota->enforce($user, request(), GuestRoundQuota::SHAPE_OK);
+
         $roundToken = bin2hex(random_bytes(20));
         $this->storeRoundState($this->roundTokenCacheKey($slug, $roundToken), [
             'identity_key' => $this->identityKey($user, $username, $session),
@@ -160,13 +165,14 @@ class FreeGameLeaderboardService
 
         $this->trackRound($slug, $session, $roundToken);
 
-        return [
+        return array_filter([
             'ok' => true,
             'play_token' => $this->playToken($slug, $session),
             'round_token' => $roundToken,
             'username' => $username,
             'level' => $level,
-        ];
+            'guest_gate' => $gate,
+        ], static fn (mixed $value): bool => $value !== null);
     }
 
     /**

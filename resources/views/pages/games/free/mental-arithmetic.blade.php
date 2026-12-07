@@ -85,7 +85,7 @@
 @endpush
 
 @section('content')
-    <div class="ma-app free-game-page ma-page" data-free-game-page data-game="mental-arithmetic" data-screen="settings">
+    <div class="ma-app free-game-page ma-page" data-free-game-page data-game="mental-arithmetic" data-screen="settings" data-guest-gate-seal>
         <h1 class="sr-only">{{ $title }}</h1>
 
         <template data-icon-template="correct"><x-menu.icon name="check" aria-hidden="true" /></template>
@@ -284,7 +284,7 @@
                             </span>
                             <p class="ma-alert__text" id="ma-start-hint" role="alert" hidden></p>
                         </div>
-                        <button type="button" class="ready-btn ma-start-btn" id="ma-start-btn">
+                        <button type="button" class="ready-btn ma-start-btn" id="ma-start-btn" data-guest-gate-play>
                             <x-menu.icon name="play" aria-hidden="true" />
                             {{ __($ma.'.start') }}
                         </button>
@@ -541,6 +541,8 @@
             <p>{{ __('games.free_game_about.mental_arithmetic.who') }}</p>
         </div>
     </section>
+    <x-game.guest-gate :state="$guestGate ?? null" />
+
 @endsection
 
 @push('scripts')

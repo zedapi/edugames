@@ -80,7 +80,7 @@
             </x-slot:end>
         </x-games.play-topbar>
 
-        <main class="mp-shell">
+        <main class="mp-shell" data-guest-gate-seal>
             <section class="mp-stage">
                 <div class="mp-board-shell">
                     <div id="mpEmptyState" class="mp-empty-state" @if ($pairCount > 0) hidden @endif>
@@ -202,5 +202,6 @@
             </div>
         </div>
     </div>
+    <x-game.guest-gate :state="$playRecord['guest_gate'] ?? null" />
 </body>
 </html>

@@ -22,6 +22,7 @@ class TugOfWarRoundService
         private readonly GamePlayStatsService $stats,
         private readonly DailyAnalyticsService $analytics,
         private readonly GameSessionState $state,
+        private readonly GuestRoundQuota $quota,
     ) {}
 
     public function playTokenForContentSet(ContentSet $contentSet, Session $session): string
@@ -181,6 +182,10 @@ class TugOfWarRoundService
     ): array {
         $this->assertValidPlayToken($sourceKey, $playToken, $session);
 
+        // After the token check and before the round exists: a forged token must not cost
+        // a guest a round, and a refused round must not be counted as started.
+        $gate = $this->quota->enforce($user, request(), GuestRoundQuota::SHAPE_OK);
+
         $roundToken = bin2hex(random_bytes(20));
         $scope = $this->state->scope($session);
         $key = $this->roundStateKey($sourceKey);
@@ -206,11 +211,12 @@ class TugOfWarRoundService
             $analyticsContext,
         );
 
-        return [
+        return array_filter([
             'ok' => true,
             'round_token' => $roundToken,
             'play_token' => $this->playToken($sourceKey, $session),
-        ];
+            'guest_gate' => $gate,
+        ], static fn (mixed $value): bool => $value !== null);
     }
 
     private function completeRound(

@@ -20,7 +20,7 @@
 
 @section('content')
     @include('partials.game-projection-note')
-    <div class="tk-play" x-data="ticketsGame(@js($playBoot))">
+    <div class="tk-play" x-data="ticketsGame(@js($playBoot))" data-guest-gate-seal>
         <x-games.play-topbar :brand-href="route('games.tickets.hub', ['locale' => app()->getLocale()])" :heading="$contentSet->title">
             <x-slot:start>
                 <a
@@ -247,4 +247,5 @@
             </div>
         </div>
     </div>
+    <x-game.guest-gate :state="$playRecord['guest_gate'] ?? null" />
 @endsection

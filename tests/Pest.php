@@ -352,3 +352,118 @@ function clickAnswer(int|string|null $paymentId = null, ?int $paymentStatus = nu
         return Illuminate\Support\Facades\Http::response($answer + ['payment_id' => $paymentId, 'payment_status' => $paymentStatus]);
     };
 }
+
+/*
+|--------------------------------------------------------------------------
+| Guest round quota
+|--------------------------------------------------------------------------
+|
+| Shared by the quota, the return path and the gate page suites: Pest loads every
+| test file into one process, but a helper declared in one file does not exist when
+| another file runs alone.
+|
+*/
+
+function guestQuotaConfig(array $overrides = []): void
+{
+    config(array_merge([
+        // Production carries the durable binding on every HTML page view, and the quota
+        // reads that identity rather than minting one of its own.
+        'edugames.analytics.visitor_cookie_enabled' => true,
+        'edugames.guest_round_quota.counting_enabled' => true,
+        'edugames.guest_round_quota.gate_enabled' => true,
+        'edugames.guest_round_quota.limit' => 3,
+        'edugames.guest_round_quota.unbound_behaviour' => 'allow',
+        'edugames.guest_round_quota.soft_reshow_every' => 6,
+        'edugames.guest_round_quota.soft_max_shows_per_day' => 3,
+        'edugames.guest_round_quota.experiment.id' => 'test-exp',
+        'edugames.guest_round_quota.experiment.salt' => 'test-salt',
+        'edugames.guest_round_quota.experiment.shares' => ['soft' => 0, 'hard' => 10000],
+    ], $overrides));
+}
+
+function guestQuotaHeaders(string $csrf): array
+{
+    return [
+        'User-Agent' => 'Pest Test Browser',
+        'X-Requested-With' => 'XMLHttpRequest',
+        'X-CSRF-TOKEN' => $csrf,
+    ];
+}
+
+/**
+ * One arcade round start. The page load mints the durable binding on this rail, so the
+ * quota reads the same identity a real browser would carry.
+ */
+function guestQuotaStartArcadeRound(Tests\TestCase $t, string $game = 'flags'): Illuminate\Testing\TestResponse
+{
+    $page = $t->withHeader('User-Agent', 'Pest Test Browser')->get('/uz/games/'.$game)->assertOk();
+    $playToken = (string) $page->viewData('playToken');
+
+    return $t->withHeaders(guestQuotaHeaders((string) session()->token()))
+        ->postJson('/uz/api/free-games/'.$game.'/rounds', [
+            'username' => 'Quota Player',
+            'level' => 20,
+            'play_token' => $playToken,
+        ]);
+}
+
+function guestQuotaTrustedHeaders(): array
+{
+    return [
+        'X-Requested-With' => 'XMLHttpRequest',
+        'User-Agent' => 'Mozilla/5.0 Quota Test',
+        'Origin' => 'http://localhost',
+        'Sec-Fetch-Site' => 'same-origin',
+    ];
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function guestQuotaPlayBoot(Tests\TestCase $t, string $uuid, string $path): array
+{
+    $response = $t->withHeader('User-Agent', 'Mozilla/5.0 Quota Test')->get('/uz/games/'.$path.'/'.$uuid)->assertOk();
+
+    preg_match('/<script type="application\\/json" data-game-play-record>(.*?)<\\/script>/s', (string) $response->getContent(), $matches);
+
+    return (array) json_decode((string) ($matches[1] ?? '[]'), true);
+}
+
+/**
+ * One isolated browser: its own session store carrying its own durable binding, on a
+ * caller-chosen address. The HTTP test client keeps one session store for the whole
+ * test, so a second browser can only be modelled here.
+ */
+function guestQuotaBrowser(string $binding, string $ip = '213.230.86.32'): Illuminate\Http\Request
+{
+    $store = new Illuminate\Session\Store(
+        'guest-quota-test',
+        new Illuminate\Session\ArraySessionHandler(120),
+        Illuminate\Support\Str::random(40),
+    );
+
+    $store->put('free_games.session_binding', $binding);
+
+    $request = Illuminate\Http\Request::create(
+        '/uz/api/free-games/flags/rounds',
+        'POST',
+        server: ['REMOTE_ADDR' => $ip, 'HTTP_USER_AGENT' => 'Mozilla/5.0 Quota Test'],
+    );
+
+    $request->setLaravelSession($store);
+
+    return $request;
+}
+
+function guestQuotaBindingHash(): string
+{
+    return (string) \App\Support\GuestBinding::existingHash(session()->driver());
+}
+
+function guestQuotaCounterFor(string $hash): int
+{
+    return (int) \Illuminate\Support\Facades\RateLimiter::attempts(
+        'guest-round-quota:'.config('edugames.guest_round_quota.experiment.id').':'.now()->format('Ymd').':'.$hash
+    );
+}

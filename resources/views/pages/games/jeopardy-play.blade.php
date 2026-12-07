@@ -76,7 +76,7 @@
             </x-slot:end>
         </x-games.play-topbar>
 
-        <main class="zk-main">
+        <main class="zk-main" data-guest-gate-seal>
             <section class="zk-team-stage">
                 <div id="teamList" class="zk-team-list zk-team-list-stage"></div>
             </section>
@@ -272,5 +272,7 @@
             </div>
         </div>
     </div>
+    {{-- This page runs no theme-boot and pins its own dark chrome, so the dialog is pinned with it. --}}
+    <x-game.guest-gate :state="$playRecord['guest_gate'] ?? null" theme="dark" />
 </body>
 </html>

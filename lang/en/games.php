@@ -658,7 +658,23 @@ return [
         'name_required' => 'Please enter a valid title (at least 3 characters).',
     ],
 
+    'guest_gate' => [
+        'title_soft' => 'More games are free with an account',
+        'body_soft' => 'An account lifts the daily limit, and your leaderboard score follows the account instead of this browser.',
+        'title_hard' => 'Today\'s free games are used up',
+        'body_hard' => 'An account lifts the daily limit, and your leaderboard score follows the account instead of this browser.',
+        'title_unbound' => 'Playing as a guest needs cookies',
+        'body_unbound' => 'This browser stores nothing we can count, so guest rounds cannot be tracked. An account plays without a daily limit on any device.',
+        'resets_line' => 'Free games renew at :time.',
+        'action_google' => 'Continue with Google',
+        'action_register' => 'Create an account',
+        'action_login' => 'I already have an account',
+        'action_dismiss' => 'Keep playing as a guest',
+    ],
+
     'errors' => [
+        'guest_round_quota' => 'Today\'s free games are used up (:limit). Create a free account to keep playing.',
+        'guest_round_quota_unbound' => 'Playing as a guest needs cookies enabled. Create a free account to keep playing on any device.',
         'answer_expired' => 'This answer has expired. Reload the question set.',
         'game_set_limit_reached_scoped' => 'You have used the free set for this game. You can edit your existing set or play it in other games. Paid plans give a fresh allowance of game sets every month — :link.',
         'paid_plan_link' => 'see the plans',

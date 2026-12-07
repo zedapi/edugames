@@ -12,8 +12,8 @@ use App\Models\DailyGameStat;
 use App\Models\DailyUserActivityStat;
 use App\Models\DailyUserCountryStat;
 use App\Services\Auth\AdminImpersonationService;
-use App\Services\Auth\IpLocationService;
 use App\Support\GuestBinding;
+use App\Support\GuestNetworkExclusions;
 use App\Support\RequestCountry;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -136,13 +136,13 @@ class DailyAnalyticsService
     private bool $guestWriteReported = false;
 
     /**
-     * Injected rather than resolved per event: IpLocationService opens its mmdb reader
-     * lazily and memoises per address, so one instance for the life of this service is
-     * one reader for the whole request instead of one per recorded play.
+     * Injected rather than resolved per event: the reader behind the country and ASN
+     * lookups memoises per address, so one instance for the life of this service is one
+     * mmdb reader for the whole request instead of one per recorded play.
      */
     public function __construct(
-        private readonly IpLocationService $locations,
         private readonly RequestCountry $countries,
+        private readonly GuestNetworkExclusions $exclusions,
     ) {}
 
     public function recordGamePlay(
@@ -1893,7 +1893,7 @@ class DailyAnalyticsService
 
         $request = $this->currentRequest();
 
-        if (RecordVisitorAnalytics::isBotAgent($request?->userAgent()) || $this->isExcludedNetwork($request)) {
+        if (RecordVisitorAnalytics::isBotAgent($request?->userAgent()) || $this->exclusions->excludes($request)) {
             return;
         }
 
@@ -1917,20 +1917,6 @@ class DailyAnalyticsService
             $this->guestWriteReported = true;
             Log::warning('analytics.guest_write_failed');
         }
-    }
-
-    private function isExcludedNetwork(?Request $request): bool
-    {
-        $excluded = array_map('intval', (array) config('edugames.analytics.guest_excluded_asns', []));
-        $ip = trim((string) $request?->ip());
-
-        if ($excluded === [] || $ip === '') {
-            return false;
-        }
-
-        $asn = $this->locations->asn($ip);
-
-        return $asn !== null && in_array($asn, $excluded, true);
     }
 
     private function flushGuestCountries(CarbonImmutable $date): int

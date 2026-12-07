@@ -4,6 +4,7 @@ import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, isRefusedPlayToken, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
 import { generateSession, LIMITS } from './generator.js';
+import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
 const FREE_GAME_CONFIG = window.__FREE_GAME_CONFIG__ || {};
 const LEADERBOARD_ENDPOINT = typeof LEADERBOARD_API !== 'undefined' && LEADERBOARD_API ? LEADERBOARD_API : String(FREE_GAME_CONFIG.leaderboardUrl || '');
@@ -1212,6 +1213,7 @@ function finishSession(my) {
     stopMusic();
     playSound(sounds.gameOver);
     openSummaryModal();
+    flushGuestGate();
 
     if (individual && percent >= 90) launchConfetti();
 
@@ -1351,7 +1353,11 @@ async function startGame() {
                 openNameModal();
                 return;
             }
-            showStartError();
+
+            if (!error?.guestGate) {
+                showStartError();
+            }
+
             return;
         }
         if (my !== runId) return;
@@ -1417,6 +1423,10 @@ async function startServerRound(sub) {
         }),
     });
 
+    if (gateRefusedRound(response, data)) {
+        throw gateRefusalError();
+    }
+
     if (!response?.ok || !data?.ok || !data?.round_token) {
         const error = new Error(String(tr('roundBlocked', 'Secure game start failed. Please reload and try again.')));
         error.nameRefused = usernameRefusal(response?.status, data);
@@ -1424,6 +1434,7 @@ async function startServerRound(sub) {
     }
 
     mentalRoundToken = String(data.round_token || '');
+    armGuestGate(data);
     serverRoundLevel = Number.isFinite(Number(data.level)) ? Number(data.level) : 0;
     roundProgress.reset();
     submitLocked = false;

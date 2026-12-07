@@ -27,6 +27,7 @@ use App\Http\Controllers\GameContentController;
 use App\Http\Controllers\GameHubController;
 use App\Http\Controllers\GameMediaController;
 use App\Http\Controllers\GamePlayController;
+use App\Http\Controllers\GuestGateController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Legal\ConsentController;
 use App\Http\Controllers\Legal\LegalArchiveController;
@@ -560,6 +561,18 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
             ->whereUuid('roster')
             ->name('games.baraban.rosters.divide');
     });
+
+    Route::get('/games/continue/google', [GuestGateController::class, 'google'])
+        ->middleware('throttle:games.play')
+        ->name('games.guest-gate.google');
+
+    Route::get('/games/continue/register', [GuestGateController::class, 'register'])
+        ->middleware('throttle:games.play')
+        ->name('games.guest-gate.register');
+
+    Route::get('/games/continue/login', [GuestGateController::class, 'login'])
+        ->middleware('throttle:games.play')
+        ->name('games.guest-gate.login');
 
     Route::get('/games/tug-of-war', [GameHubController::class, 'tugOfWarHub'])
         ->name('games.tug-of-war.hub');

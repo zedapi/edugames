@@ -44,7 +44,8 @@
             {
                 "tag": "div",
                 "attributes": {
-                    "class": "tk-play"
+                    "class": "tk-play",
+                    "data-guest-gate-seal": ""
                 }
             }
         ],
@@ -71,7 +72,8 @@
                     "class": "ma-app free-game-page ma-page",
                     "data-free-game-page": "",
                     "data-game": "mental-arithmetic",
-                    "data-screen": "settings"
+                    "data-screen": "settings",
+                    "data-guest-gate-seal": ""
                 }
             }
         ],

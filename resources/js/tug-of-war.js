@@ -1,3 +1,4 @@
+import '../css/guest-gate.css';
 import '../tug-of-war/style.css';
 import '../tug-of-war/audio-panel.css';
 import '../tug-of-war/mathjax.js';

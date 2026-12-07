@@ -1,3 +1,4 @@
+import '../css/guest-gate.css';
 /**
  * Tickets game — Alpine component factories (builder + play).
  *

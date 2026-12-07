@@ -3,8 +3,15 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../../resources/tug-of-war/script.js', import.meta.url), 'utf8')
-    .replace(/^import[\s\S]*?;\s*$/gm, '');
+const read = (relative) => readFileSync(new URL(`../../${relative}`, import.meta.url), 'utf8');
+
+// The gate module is concatenated rather than imported: this harness strips the script's
+// imports, so its helpers have to exist in the same context.
+const gateSource = read('resources/js/lib/guest-gate.js')
+    .replace(/^import .*?;$/gm, '')
+    .replace(/^export /gm, '');
+
+const source = `${gateSource}\n${read('resources/tug-of-war/script.js').replace(/^import[\s\S]*?;\s*$/gm, '')}`;
 
 function jsonResponse(status, body = {}) {
     const response = {

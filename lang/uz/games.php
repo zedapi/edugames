@@ -658,7 +658,23 @@ return [
         'name_required' => "Iltimos, to'g'ri nom kiriting (kamida 3 ta belgi).",
     ],
 
+    'guest_gate' => [
+        'title_soft' => 'Akkaunt bilan ko\'proq o\'yin bepul',
+        'body_soft' => 'Akkaunt kunlik chekni olib tashlaydi va reyting natijangiz shu brauzerga emas, akkauntga bog\'lanadi.',
+        'title_hard' => 'Bugungi bepul o\'yinlar tugadi',
+        'body_hard' => 'Akkaunt kunlik chekni olib tashlaydi va reyting natijangiz shu brauzerga emas, akkauntga bog\'lanadi.',
+        'title_unbound' => 'Mehmon o\'yini uchun cookie kerak',
+        'body_unbound' => 'Bu brauzer hisobga oladigan hech narsa saqlamayapti, shuning uchun mehmon raundlarini kuzatib bo\'lmaydi. Akkaunt bilan kunlik chek bo\'lmaydi.',
+        'resets_line' => 'Bepul o\'yinlar soat :time da yangilanadi.',
+        'action_google' => 'Google bilan davom etish',
+        'action_register' => 'Akkaunt yaratish',
+        'action_login' => 'Akkauntim bor',
+        'action_dismiss' => 'Mehmon sifatida o\'ynashda davom etish',
+    ],
+
     'errors' => [
+        'guest_round_quota' => 'Bugungi bepul o\'yinlar tugadi (:limit). O\'ynashni davom ettirish uchun bepul akkaunt yarating.',
+        'guest_round_quota_unbound' => 'Mehmon sifatida o\'ynash uchun cookie yoqilgan bo\'lishi kerak. Har qanday qurilmada o\'ynash uchun bepul akkaunt yarating.',
         'answer_expired' => 'Bu javob muddati tugadi. Savollar to\'plamini qayta yuklang.',
         'game_set_limit_reached_scoped' => 'Bu o\'yin uchun bepul to\'plam ishlatilgan. Mavjud to\'plamingizni tahrirlashingiz yoki uni boshqa o\'yinlarda o\'ynashingiz mumkin. Pullik tariflarda har oy yangi o\'yin to\'plamlari limiti beriladi — :link.',
         'paid_plan_link' => 'tariflarni ko\'ring',

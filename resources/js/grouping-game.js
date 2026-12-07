@@ -1,3 +1,4 @@
+import '../css/guest-gate.css';
 import '../css/grouping-game.css';
 import { goHomeOrBack } from './lib/home-nav.js';
 import { renderRich } from './lib/render-rich.js';
