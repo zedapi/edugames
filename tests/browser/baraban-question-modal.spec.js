@@ -142,6 +142,10 @@ test.beforeEach(async ({ page }) => {
         if (pathname.startsWith('/resources/')) {
             const file = path.join(ROOT, pathname);
 
+            if (pathname.endsWith('/guest-gate.css')) {
+                return route.fulfill({ status: 200, contentType: 'text/javascript', body: 'export default "";' });
+            }
+
             return route.fulfill({ status: 200, contentType: TYPES[path.extname(file)] || 'text/plain', body: readFileSync(file) });
         }
 
