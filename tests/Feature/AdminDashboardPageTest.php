@@ -9,6 +9,7 @@ use App\Filament\Widgets\Dashboard\DailyTrafficWidget;
 use App\Filament\Widgets\Dashboard\DashboardKpiWidget;
 use App\Filament\Widgets\Dashboard\FreeGameStatsWidget;
 use App\Filament\Widgets\Dashboard\FunnelWidget;
+use App\Filament\Widgets\Dashboard\GuestExperimentWidget;
 use App\Filament\Widgets\Dashboard\PaymentDynamicsWidget;
 use App\Filament\Widgets\Dashboard\PlanBreakdownWidget;
 use App\Filament\Widgets\Dashboard\QueuesWidget;
@@ -177,7 +178,7 @@ it('registers each dashboard widget exactly once', function (): void {
     $widgets = (new Dashboard)->getWidgets();
 
     expect($widgets)->toBe(array_unique($widgets))
-        ->and($widgets)->toHaveCount(12);
+        ->and($widgets)->toHaveCount(13);
 });
 
 it('renders the dashboard widgets in the owner-approved order', function (): void {
@@ -187,6 +188,7 @@ it('renders the dashboard widgets in the owner-approved order', function (): voi
         RegistrationsWidget::class,
         PaymentDynamicsWidget::class,
         FreeGameStatsWidget::class,
+        GuestExperimentWidget::class,
         ContentBreakdownWidget::class,
         FunnelWidget::class,
         SubscriptionStatusWidget::class,
