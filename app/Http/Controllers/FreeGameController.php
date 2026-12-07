@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\EnsuresTrustedBrowserRequest;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Games\FlagGameDatasetService;
 use App\Services\Games\FreeGameLeaderboardService;
+use App\Services\Games\GuestRoundQuota;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,6 +19,7 @@ class FreeGameController extends Controller
         private readonly FreeGameLeaderboardService $freeGames,
         private readonly FlagGameDatasetService $flags,
         private readonly DailyAnalyticsService $analytics,
+        private readonly GuestRoundQuota $quota,
     ) {}
 
     public function show(Request $request, string $locale, string $game): View
@@ -38,6 +40,7 @@ class FreeGameController extends Controller
             // standalone shell would otherwise newly load the third-party script.
             'loadRecaptcha' => false,
             'playToken' => $this->freeGames->playToken($game, $request->session()),
+            'guestGate' => $this->quota->pageState($user, $request),
             'flagDataset' => $flagDataset,
             'questionCounts' => $questionCounts,
             'leaderboardSnapshot' => $leaderboardSnapshot,

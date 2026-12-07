@@ -12,6 +12,7 @@ use App\Services\Games\GameContentService;
 use App\Services\Games\GameHubCacheService;
 use App\Services\Games\GamePlayStatsService;
 use App\Services\Games\GameProjectionService;
+use App\Services\Games\GuestRoundQuota;
 use App\Services\Games\TugOfWarRoundService;
 use App\Support\ApiResponse;
 use App\Support\Localization;
@@ -35,6 +36,7 @@ class GamePlayController extends Controller
         GameContentService::GAME_TRUE_FALSE,
         GameContentService::GAME_MATCH_PAIRS,
         GameContentService::GAME_GROUPING,
+        GameContentService::GAME_BARABAN,
     ];
 
     public function __construct(
@@ -43,6 +45,7 @@ class GamePlayController extends Controller
         private readonly DailyAnalyticsService $analytics,
         private readonly GameHubCacheService $hubCache,
         private readonly TugOfWarRoundService $tugRounds,
+        private readonly GuestRoundQuota $quota,
         private readonly GameProjectionService $projection,
         private readonly ContentFreeze $freeze,
     ) {}
@@ -510,6 +513,7 @@ class GamePlayController extends Controller
             'tugI18n' => $this->tugOfWarI18n(),
             'gameConfig' => [
                 'mode' => 'quiz',
+                'guestGate' => $this->quota->pageState($request->user(), $request),
                 'playToken' => $this->tugRounds->playTokenForContentSet($contentSet, $request->session()),
                 'playTokenUrl' => route('games.tug-of-war.play-token', [
                     'locale' => $locale,
@@ -535,6 +539,7 @@ class GamePlayController extends Controller
     {
         $this->authorizePlay($request, $contentSet, GameContentService::GAME_BARABAN);
         $signedIn = $request->user() !== null;
+        $bundle = $this->projection->payloadFor($contentSet, GameContentService::GAME_BARABAN, $locale);
 
         return view('pages.games.baraban', [
             'seo' => $this->setSeo($contentSet),
@@ -547,6 +552,9 @@ class GamePlayController extends Controller
             ]).'?v='.urlencode((string) $contentSet->updated_at?->timestamp),
             'rostersIndexUrl' => $signedIn ? route('games.baraban.rosters.index', ['locale' => $locale]) : null,
             'rostersStoreUrl' => $signedIn ? route('games.baraban.rosters.store', ['locale' => $locale]) : null,
+            'playRecord' => ($bundle['questions'] ?? []) !== []
+                ? $this->playRecordBoot($request, $contentSet, GameContentService::GAME_BARABAN)
+                : null,
         ]);
     }
 
@@ -629,11 +637,25 @@ class GamePlayController extends Controller
 
         $this->authorizePlay($request, $contentSet, (string) $validated['game']);
 
+        // The token is read before the quota and spent after it: a forged token must not
+        // cost a guest a play, and a refused play must not spend the token. The unit
+        // itself is spent only once the play is recorded, which can still fail.
+        if (! $this->stats->hasOutstandingPlayToken($contentSet, (string) $validated['game'], (string) $validated['play_token'], $request->session())) {
+            return ApiResponse::error('invalid_play_token', 'auth.messages.request_rejected', 403);
+        }
+
+        $gate = $this->quota->enforce($request->user(), $request, GuestRoundQuota::SHAPE_API, spend: false);
+
         if (! $this->stats->recordTokenedPlay($contentSet, (string) $validated['game'], (string) $validated['play_token'], $request->session())) {
             return ApiResponse::error('invalid_play_token', 'auth.messages.request_rejected', 403);
         }
 
-        return response()->json(['data' => ['counted' => true]]);
+        $this->quota->spend($request->user(), $request);
+
+        return response()->json(['data' => array_filter([
+            'counted' => true,
+            'guest_gate' => $gate,
+        ], static fn (mixed $value): bool => $value !== null)]);
     }
 
     public function playCountToken(Request $request, ContentSet $contentSet): JsonResponse
@@ -757,6 +779,7 @@ class GamePlayController extends Controller
             'demoAboutI18n' => $this->tugOfWarDemoAboutI18n($demo['slug'], count($demoQuestions)),
             'gameConfig' => [
                 'mode' => $isMathMode ? 'math' : 'quiz',
+                'guestGate' => $this->quota->pageState($request->user(), $request),
                 'demoSlug' => $demo['slug'],
                 'playToken' => $this->tugRounds->playTokenForDemo((string) $demo['slug'], $request->session()),
                 'playTokenUrl' => route('games.tug-of-war.demo.play-token', [
@@ -861,7 +884,6 @@ class GamePlayController extends Controller
         $bundle = $this->projection->payloadFor($contentSet, GameContentService::GAME_BARABAN, $locale);
 
         if ($bundle['questions'] !== [] && $request->user() !== null) {
-            $this->stats->recordPlay($contentSet, GameContentService::GAME_BARABAN);
             $this->analytics->recordUserEvent(
                 DailyAnalyticsService::EVENT_GAMEPLAY_START,
                 $request->user(),
@@ -997,6 +1019,9 @@ class GamePlayController extends Controller
             'game' => $gameKey,
             'token' => $this->stats->issuePlayToken($contentSet, $gameKey, $request->session()),
             'csrf' => csrf_token(),
+            // The board starts before any round-start answer lands on this rail, so the
+            // refusal has to be on screen before Play is pressed.
+            'guest_gate' => $this->quota->pageState($request->user(), $request),
         ];
     }
 

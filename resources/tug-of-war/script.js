@@ -1,3 +1,4 @@
+import { applyGateResponse, guestGate, isQuotaRefusal, readGateState } from "../js/lib/guest-gate.js";
 import { goHomeOrBack } from "../js/lib/home-nav.js";
 import {
   buildArithmeticPrompt,
@@ -1776,6 +1777,9 @@ class TugOfWarGame {
 
       this.syncTimeSelectionFromUi();
       this.syncTeamNamesFromInputs();
+
+      if (this.guestGateBlocked()) return;
+
       this.prepareRound();
       this.startCountdown();
 
@@ -1788,6 +1792,12 @@ class TugOfWarGame {
       }
 
       await this.beginRoundTracking();
+
+      if (this.roundQuotaRefused) {
+        this.abortCountdown();
+
+        return;
+      }
     } finally {
       this.isStarting = false;
       if (this.elements.startGameBtn) {
@@ -2153,6 +2163,8 @@ class TugOfWarGame {
     try {
       const fullscreenRequest = this.enterFullscreenIfAvailable();
 
+      if (this.guestGateBlocked()) return;
+
       this.prepareRound();
       this.startCountdown();
 
@@ -2164,6 +2176,12 @@ class TugOfWarGame {
       }
 
       await this.beginRoundTracking();
+
+      if (this.roundQuotaRefused) {
+        this.abortCountdown();
+
+        return;
+      }
     } finally {
       this.isStarting = false;
       if (this.elements.playAgainBtn) {
@@ -2977,6 +2995,8 @@ class TugOfWarGame {
       this.triggerConfetti();
       this.submitCompletedRound(result, reason);
     }
+
+    this.flushGuestGate();
   }
 
   getCsrfToken() {
@@ -3070,6 +3090,16 @@ class TugOfWarGame {
       return "retry";
     }
 
+    if (response.status === 403) {
+      const body = await response.clone().json().catch(() => null);
+
+      if (isQuotaRefusal(response.status, body)) {
+        applyGateResponse(response.status, body);
+
+        return "quota";
+      }
+    }
+
     return "final";
   }
 
@@ -3158,7 +3188,15 @@ class TugOfWarGame {
           this.state.playToken = nextPlayToken;
         }
 
+        this.pendingGuestGate = readGateState(body);
+
         return body || {};
+      }
+
+      if (outcome === "quota") {
+        this.roundQuotaRefused = true;
+
+        return null;
       }
 
       if (outcome === "final") return null;
@@ -3189,10 +3227,31 @@ class TugOfWarGame {
     window.edugamesGoal?.(goal);
   }
 
+  guestGateBlocked() {
+    const gate = guestGate();
+
+    if (!gate?.blocked) return false;
+
+    gate.apply(gate.state);
+
+    return true;
+  }
+
+  flushGuestGate() {
+    const pending = this.pendingGuestGate;
+
+    this.pendingGuestGate = null;
+
+    if (pending) {
+      guestGate()?.apply(pending);
+    }
+  }
+
   beginRoundTracking() {
     this.state.roundToken = "";
     this.state.roundResultSubmitted = false;
     this.roundStartBlocked = false;
+    this.roundQuotaRefused = false;
     this.reachGoal("game_start");
 
     const url = String(window.__GAME_CONFIG__?.startRoundUrl || "").trim();

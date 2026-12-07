@@ -91,7 +91,7 @@
 
         <div class="free-game-workspace">
             <div class="free-game-main" data-panel="play" id="colors-play-panel">
-                <section class="game-surface">
+                <section class="game-surface" data-guest-gate-seal>
                     <div class="game-topbar">
                         <a href="{{ $gamesUrl }}" class="free-game-back" aria-label="{{ __('games.back_to_games') }}" title="{{ __('games.back_to_games') }}">
                             <x-menu.icon name="chevron-left" aria-hidden="true" />
@@ -134,7 +134,7 @@
                                     </span>
                                 </button>
 
-                                <button id="ready-btn" class="ready-btn" type="button">
+                                <button id="ready-btn" class="ready-btn" type="button" data-guest-gate-play>
                                     <x-menu.icon name="check" aria-hidden="true" />
                                     {{ __('games.free_games.common.start') }}
                                 </button>
@@ -288,6 +288,8 @@
             <p>{{ __('games.free_game_about.colors.who') }}</p>
         </div>
     </section>
+    <x-game.guest-gate :state="$guestGate ?? null" />
+
 @endsection
 
 @push('scripts')

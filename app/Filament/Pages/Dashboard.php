@@ -9,6 +9,7 @@ use App\Filament\Widgets\Dashboard\DailyTrafficWidget;
 use App\Filament\Widgets\Dashboard\DashboardKpiWidget;
 use App\Filament\Widgets\Dashboard\FreeGameStatsWidget;
 use App\Filament\Widgets\Dashboard\FunnelWidget;
+use App\Filament\Widgets\Dashboard\GuestExperimentWidget;
 use App\Filament\Widgets\Dashboard\PaymentDynamicsWidget;
 use App\Filament\Widgets\Dashboard\PlanBreakdownWidget;
 use App\Filament\Widgets\Dashboard\QueuesWidget;
@@ -64,6 +65,7 @@ class Dashboard extends BaseDashboard
             RegistrationsWidget::class,
             PaymentDynamicsWidget::class,
             FreeGameStatsWidget::class,
+            GuestExperimentWidget::class,
             ContentBreakdownWidget::class,
             FunnelWidget::class,
             SubscriptionStatusWidget::class,

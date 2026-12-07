@@ -9,11 +9,13 @@ use App\Models\DailyActiveGuestCountryStat;
 use App\Models\DailyActiveGuestTotal;
 use App\Models\DailyGameCountryStat;
 use App\Models\DailyGameStat;
+use App\Models\DailyGuestExperimentStat;
 use App\Models\DailyUserActivityStat;
 use App\Models\DailyUserCountryStat;
 use App\Services\Auth\AdminImpersonationService;
-use App\Services\Auth\IpLocationService;
+use App\Services\Games\GuestPlayExperiment;
 use App\Support\GuestBinding;
+use App\Support\GuestNetworkExclusions;
 use App\Support\RequestCountry;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -136,13 +138,13 @@ class DailyAnalyticsService
     private bool $guestWriteReported = false;
 
     /**
-     * Injected rather than resolved per event: IpLocationService opens its mmdb reader
-     * lazily and memoises per address, so one instance for the life of this service is
-     * one reader for the whole request instead of one per recorded play.
+     * Injected rather than resolved per event: the reader behind the country and ASN
+     * lookups memoises per address, so one instance for the life of this service is one
+     * mmdb reader for the whole request instead of one per recorded play.
      */
     public function __construct(
-        private readonly IpLocationService $locations,
         private readonly RequestCountry $countries,
+        private readonly GuestNetworkExclusions $exclusions,
     ) {}
 
     public function recordGamePlay(
@@ -365,7 +367,7 @@ class DailyAnalyticsService
     }
 
     /**
-     * @return array{game_stats:int,user_activities:int,country_stats:int,user_countries:int,guest_countries:int}
+     * @return array{game_stats:int,user_activities:int,country_stats:int,user_countries:int,guest_countries:int,guest_experiments:int}
      */
     public function flush(?CarbonInterface $date = null): array
     {
@@ -378,6 +380,7 @@ class DailyAnalyticsService
                     'country_stats' => $this->flushCountryStats($targetDate),
                     'user_countries' => $this->flushUserCountries($targetDate),
                     'guest_countries' => $this->flushGuestCountries($targetDate),
+                    'guest_experiments' => $this->flushGuestExperiments($targetDate),
                 ];
             } finally {
                 // The day now has persisted rows, so the pending readers must stop adding its
@@ -399,7 +402,7 @@ class DailyAnalyticsService
             // eight days, so skipping costs nothing the next run cannot recover.
             Log::warning('analytics.flush_lock_timeout', ['date' => $targetDate->toDateString()]);
 
-            return ['game_stats' => 0, 'user_activities' => 0, 'country_stats' => 0, 'user_countries' => 0, 'guest_countries' => 0];
+            return ['game_stats' => 0, 'user_activities' => 0, 'country_stats' => 0, 'user_countries' => 0, 'guest_countries' => 0, 'guest_experiments' => 0];
         }
 
         return $result;
@@ -485,13 +488,13 @@ class DailyAnalyticsService
     }
 
     /**
-     * @return array{game_stats:int,user_activities:int,country_stats:int,user_countries:int,guest_countries:int}
+     * @return array{game_stats:int,user_activities:int,country_stats:int,user_countries:int,guest_countries:int,guest_experiments:int}
      */
     public function flushRecent(?CarbonInterface $throughDate = null, int $days = 7): array
     {
         $through = $throughDate ? CarbonImmutable::instance($throughDate)->startOfDay() : CarbonImmutable::yesterday();
         $window = max(1, $days);
-        $totals = ['game_stats' => 0, 'user_activities' => 0, 'country_stats' => 0, 'user_countries' => 0, 'guest_countries' => 0];
+        $totals = ['game_stats' => 0, 'user_activities' => 0, 'country_stats' => 0, 'user_countries' => 0, 'guest_countries' => 0, 'guest_experiments' => 0];
 
         for ($offset = 0; $offset < $window; $offset++) {
             $date = $through->subDays($offset);
@@ -517,9 +520,157 @@ class DailyAnalyticsService
             $totals['country_stats'] += $result['country_stats'];
             $totals['user_countries'] += $result['user_countries'];
             $totals['guest_countries'] += $result['guest_countries'];
+            $totals['guest_experiments'] += $result['guest_experiments'];
         }
 
         return $totals;
+    }
+
+    /**
+     * Fold the guest experiment's Redis counters and sketches without turning an
+     * unavailable Redis read into a row of zeros.
+     */
+    private function flushGuestExperiments(CarbonImmutable $date): int
+    {
+        $experiment = app(GuestPlayExperiment::class);
+        $id = $experiment->id();
+
+        if ($id === '' || ! $experiment->enabled()) {
+            return 0;
+        }
+
+        try {
+            $counters = Redis::hGetAll($experiment->counterKey($date));
+            $rows = [];
+
+            foreach ([GuestPlayExperiment::CONTROL, GuestPlayExperiment::SOFT, GuestPlayExperiment::HARD] as $variant) {
+                $dailyGuestsKey = $experiment->sketchKey($date, $variant, GuestPlayExperiment::SKETCH_BUCKETED);
+                $dailyExposedKey = $experiment->sketchKey($date, $variant, GuestPlayExperiment::SKETCH_EXPOSED);
+                $cumulativeGuestsKey = $this->guestExperimentCumulativeKey($id, $variant, GuestPlayExperiment::SKETCH_BUCKETED);
+                $cumulativeExposedKey = $this->guestExperimentCumulativeKey($id, $variant, GuestPlayExperiment::SKETCH_EXPOSED);
+
+                Redis::command('pfmerge', [$cumulativeGuestsKey, $cumulativeGuestsKey, $dailyGuestsKey]);
+                Redis::command('pfmerge', [$cumulativeExposedKey, $cumulativeExposedKey, $dailyExposedKey]);
+                Redis::expire($cumulativeGuestsKey, 60 * 60 * 24 * 40);
+                Redis::expire($cumulativeExposedKey, 60 * 60 * 24 * 40);
+
+                $rows[$variant] = [
+                    'guests_count' => max(0, (int) Redis::pfCount($dailyGuestsKey)),
+                    'exposed_count' => max(0, (int) Redis::pfCount($dailyExposedKey)),
+                    'cumulative_guests_count' => max(0, (int) Redis::pfCount($cumulativeGuestsKey)),
+                    'cumulative_exposed_count' => max(0, (int) Redis::pfCount($cumulativeExposedKey)),
+                ];
+
+                foreach ([
+                    GuestPlayExperiment::COUNTER_PLAY_PAGE_VIEWS,
+                    GuestPlayExperiment::COUNTER_ROUND_STARTS,
+                    GuestPlayExperiment::COUNTER_LIMIT_REACHED,
+                    GuestPlayExperiment::COUNTER_REFUSALS,
+                    GuestPlayExperiment::COUNTER_MODAL_MARKED,
+                    GuestPlayExperiment::COUNTER_MODAL_DELIVERED,
+                    GuestPlayExperiment::COUNTER_REGISTRATIONS,
+                    GuestPlayExperiment::COUNTER_UNBOUND_STARTS,
+                    GuestPlayExperiment::COUNTER_EXEMPT_STARTS,
+                ] as $counter) {
+                    $rows[$variant][$counter] = max(0, (int) ($counters[$id.'|'.$variant.'|'.$counter] ?? 0));
+                }
+
+                foreach (['google', 'register', 'login'] as $destination) {
+                    $counter = GuestPlayExperiment::COUNTER_GATE_CLICK_PREFIX.$destination;
+                    $rows[$variant]['gate_clicks_'.$destination] = max(0, (int) ($counters[$id.'|'.$variant.'|'.$counter] ?? 0));
+                }
+
+                $rows[$variant]['stat_date'] = $date;
+                $rows[$variant]['experiment'] = $id;
+                $rows[$variant]['variant'] = $variant;
+            }
+
+            $this->backfillGuestExperimentReturnRate($date, $id);
+        } catch (\Throwable $exception) {
+            report($exception);
+            Log::warning('analytics.guest_experiment_write_failed', [
+                'date' => $date->toDateString(),
+                'exception' => $exception::class,
+            ]);
+
+            return 0;
+        }
+
+        $written = 0;
+
+        DB::transaction(function () use ($rows, &$written): void {
+            foreach ($rows as $values) {
+                $row = DailyGuestExperimentStat::query()
+                    ->where('stat_date', $values['stat_date'])
+                    ->where('experiment', $values['experiment'])
+                    ->where('variant', $values['variant'])
+                    ->lockForUpdate()
+                    ->first();
+
+                $payload = [...$values, 'completed_at' => now()];
+
+                if ($row === null) {
+                    DailyGuestExperimentStat::query()->create($payload);
+                    $written++;
+
+                    continue;
+                }
+
+                $changed = false;
+
+                foreach (array_keys($values) as $column) {
+                    if ($column === 'stat_date' || $column === 'experiment' || $column === 'variant') {
+                        continue;
+                    }
+
+                    $next = max((int) $row->{$column}, (int) $values[$column]);
+
+                    if ($next > (int) $row->{$column}) {
+                        $row->{$column} = $next;
+                        $changed = true;
+                    }
+                }
+
+                if ($changed) {
+                    $row->completed_at = now();
+                    $row->save();
+                    $written++;
+                }
+            }
+        });
+
+        return $written;
+    }
+
+    private function guestExperimentCumulativeKey(string $experiment, string $variant, string $sketch): string
+    {
+        return sprintf('guest-exp-hll-cumulative:%s:%s:%s', $experiment, $variant, $sketch);
+    }
+
+    private function backfillGuestExperimentReturnRate(CarbonImmutable $date, string $experiment): void
+    {
+        $previous = $date->subDay();
+        $experimentService = app(GuestPlayExperiment::class);
+
+        foreach ([GuestPlayExperiment::CONTROL, GuestPlayExperiment::SOFT, GuestPlayExperiment::HARD] as $variant) {
+            $previousKey = $experimentService->sketchKey($previous, $variant, GuestPlayExperiment::SKETCH_BUCKETED);
+            $currentKey = $experimentService->sketchKey($date, $variant, GuestPlayExperiment::SKETCH_BUCKETED);
+            $previousCount = (int) Redis::pfCount($previousKey);
+
+            if ($previousCount === 0) {
+                continue;
+            }
+
+            $currentCount = (int) Redis::pfCount($currentKey);
+            $union = max(0, (int) Redis::command('pfcount', [$previousKey, $currentKey]));
+            $returned = max(0, $previousCount + $currentCount - $union);
+
+            DailyGuestExperimentStat::query()
+                ->where('stat_date', $previous)
+                ->where('experiment', $experiment)
+                ->where('variant', $variant)
+                ->update(['returned_next_day' => $returned]);
+        }
     }
 
     private function flushGameStats(CarbonImmutable $date): int
@@ -1893,7 +2044,7 @@ class DailyAnalyticsService
 
         $request = $this->currentRequest();
 
-        if (RecordVisitorAnalytics::isBotAgent($request?->userAgent()) || $this->isExcludedNetwork($request)) {
+        if (RecordVisitorAnalytics::isBotAgent($request?->userAgent()) || $this->exclusions->excludes($request)) {
             return;
         }
 
@@ -1917,20 +2068,6 @@ class DailyAnalyticsService
             $this->guestWriteReported = true;
             Log::warning('analytics.guest_write_failed');
         }
-    }
-
-    private function isExcludedNetwork(?Request $request): bool
-    {
-        $excluded = array_map('intval', (array) config('edugames.analytics.guest_excluded_asns', []));
-        $ip = trim((string) $request?->ip());
-
-        if ($excluded === [] || $ip === '') {
-            return false;
-        }
-
-        $asn = $this->locations->asn($ip);
-
-        return $asn !== null && in_array($asn, $excluded, true);
     }
 
     private function flushGuestCountries(CarbonImmutable $date): int

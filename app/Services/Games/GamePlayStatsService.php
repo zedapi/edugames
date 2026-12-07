@@ -157,6 +157,25 @@ class GamePlayStatsService
         return $token;
     }
 
+    /**
+     * The read-only half of `recordTokenedPlay()`: it answers whether this token would
+     * be spent, without spending it, so a refusal may be decided before the spend.
+     */
+    public function hasOutstandingPlayToken(ContentSet $set, string $gameKey, string $token, Session $session): bool
+    {
+        if ($token === '') {
+            return false;
+        }
+
+        foreach ($this->outstandingPlayTokens($session, $this->playTokenStateKey($set, $gameKey)) as $issued) {
+            if (hash_equals($issued, $token)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function recordTokenedPlay(ContentSet $set, string $gameKey, string $token, Session $session): bool
     {
         $key = $this->playTokenStateKey($set, $gameKey);

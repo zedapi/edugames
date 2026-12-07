@@ -252,7 +252,14 @@ it('skips the flush rather than running a second unlocked one when the lock time
     Redis::shouldReceive('hGetAll')->never();
 
     expect(app(DailyAnalyticsService::class)->flush(now()))
-        ->toBe(['game_stats' => 0, 'user_activities' => 0, 'country_stats' => 0, 'user_countries' => 0, 'guest_countries' => 0]);
+        ->toBe([
+            'game_stats' => 0,
+            'user_activities' => 0,
+            'country_stats' => 0,
+            'user_countries' => 0,
+            'guest_countries' => 0,
+            'guest_experiments' => 0,
+        ]);
 });
 
 it('lets a failure other than a lock timeout propagate instead of re-running the flush unlocked', function (): void {

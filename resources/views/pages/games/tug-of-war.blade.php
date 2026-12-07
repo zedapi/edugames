@@ -292,7 +292,7 @@
                     <x-menu.icon name="arrow-right" aria-hidden="true" />
                 </button>
 
-                <button id="startGameBtn" class="primary-btn nav-btn" type="button" style="display:none;">
+                <button id="startGameBtn" class="primary-btn nav-btn" type="button" style="display:none;" data-guest-gate-play>
                     <x-menu.icon name="play-circle" aria-hidden="true" />
                     <span id="startBtnText">{{ __('tug_of_war.startBtnText') }}</span>
                 </button>
@@ -349,7 +349,7 @@
 
     <main class="game-shell">
         <div class="game-stage" id="gameStage">
-            <div class="game-board" id="gameBoard">
+            <div class="game-board" id="gameBoard" data-guest-gate-seal>
                 <div class="calculator-panel panel-left">
                     <div class="problem-display" id="leftProblem">
                         <span id="leftProblemText">Savol...</span>
@@ -731,5 +731,6 @@
             }
         })();
     </script>
+    <x-game.guest-gate :state="$gameConfig['guestGate'] ?? null" />
 </body>
 </html>

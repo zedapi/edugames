@@ -63,7 +63,7 @@ function gcceEvents(): object
     {
         public function __construct(private readonly object $spy)
         {
-            parent::__construct(app(IpLocationService::class), app(RequestCountry::class));
+            parent::__construct(app(RequestCountry::class), app(App\Support\GuestNetworkExclusions::class));
         }
 
         public function recordUserEvent(
@@ -127,7 +127,7 @@ it('still logs the refusal when the analytics store throws', function (): void {
     {
         public function __construct()
         {
-            parent::__construct(app(IpLocationService::class), app(RequestCountry::class));
+            parent::__construct(app(RequestCountry::class), app(App\Support\GuestNetworkExclusions::class));
         }
 
         public function recordUserEvent(
@@ -156,7 +156,7 @@ it('names the failure by class and never writes the driver message into the log'
     {
         public function __construct()
         {
-            parent::__construct(app(IpLocationService::class), app(RequestCountry::class));
+            parent::__construct(app(RequestCountry::class), app(App\Support\GuestNetworkExclusions::class));
         }
 
         public function recordUserEvent(

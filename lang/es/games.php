@@ -6,7 +6,23 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'reason' => 'Tu plan ha finalizado, por lo que este conjunto ya no se puede editar. Renueva tu plan para volver a editarlo.',
         'cta' => 'Ver planes',
     ],
+    'guest_gate' => [
+        'title_soft' => 'Con una cuenta hay más juegos gratuitos',
+        'body_soft' => 'Una cuenta quita el límite diario y tu resultado en la tabla queda ligado a la cuenta en lugar de a este navegador.',
+        'title_hard' => 'Los juegos gratuitos de hoy se han agotado',
+        'body_hard' => 'Una cuenta quita el límite diario y tu resultado en la tabla queda ligado a la cuenta en lugar de a este navegador.',
+        'title_unbound' => 'Para jugar como invitado hacen falta cookies',
+        'body_unbound' => 'Este navegador no guarda nada que se pueda contar, así que las rondas de invitado no se registran. Con una cuenta no hay límite diario.',
+        'resets_line' => 'Los juegos gratuitos se renuevan a las :time.',
+        'action_google' => 'Continuar con Google',
+        'action_register' => 'Crear una cuenta',
+        'action_login' => 'Ya tengo una cuenta',
+        'action_dismiss' => 'Seguir jugando como invitado',
+    ],
+
     'errors' => [
+        'guest_round_quota' => 'Los juegos gratuitos de hoy se han agotado (:limit). Cree una cuenta gratuita para seguir jugando.',
+        'guest_round_quota_unbound' => 'Para jugar como invitado hacen falta las cookies activadas. Cree una cuenta gratuita para seguir jugando en cualquier dispositivo.',
         'answer_expired' => 'Esta respuesta ha caducado. Vuelva a cargar el conjunto de preguntas.',
         'game_set_limit_reached_scoped' => 'Ya usaste el conjunto gratuito de este juego. Puedes editar tu conjunto o jugarlo en otros juegos. Los planes de pago dan un nuevo cupo de conjuntos de juegos cada mes: :link.',
         'paid_plan_link' => 'ver los planes',

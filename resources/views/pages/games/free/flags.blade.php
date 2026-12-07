@@ -110,7 +110,7 @@
         <template data-icon-template="result-neutral"><x-menu.icon name="globe" aria-hidden="true" /></template>
 
         <div class="flags-shell">
-            <section class="game-surface flags-surface">
+            <section class="game-surface flags-surface" data-guest-gate-seal>
                 <div class="game-topbar flags-surface__topbar">
                     <a href="{{ $gamesUrl }}" class="free-game-back" aria-label="{{ __('games.back_to_games') }}" title="{{ __('games.back_to_games') }}">
                         <x-menu.icon name="chevron-left" aria-hidden="true" />
@@ -355,6 +355,8 @@
             <p>{{ __('games.free_game_about.flags.who') }}</p>
         </div>
     </section>
+    <x-game.guest-gate :state="$guestGate ?? null" />
+
 @endsection
 
 @push('scripts')

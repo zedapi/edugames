@@ -60,7 +60,7 @@
 
         <div class="gg-live sr-only" data-live aria-live="polite"></div>
 
-        <main class="gg-stage" data-stage>
+        <main class="gg-stage" data-stage data-guest-gate-seal>
             <div class="gg-surface">
                 <section class="gg-groups" data-group-grid aria-label="{{ __('grouping.groups') }}"></section>
                 <section class="gg-pool" aria-label="{{ __('grouping.elements') }}" data-pool>
@@ -140,4 +140,5 @@
             </div>
         </div>
     </div>
+    <x-game.guest-gate :state="$playRecord['guest_gate'] ?? null" />
 @endsection

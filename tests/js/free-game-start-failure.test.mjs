@@ -60,3 +60,61 @@ describe('free game first start failure', () => {
         }
     }
 });
+
+const QUOTA_BODY = {
+    ok: false,
+    code: 'guest_round_quota',
+    message: "Today's free games are used up (3).",
+    guest_gate: {
+        variant: 'hard',
+        limit: 3,
+        used: 3,
+        remaining: 0,
+        blocked: true,
+        show_modal: true,
+        resets_at: '2026-12-07T00:00:00+05:00',
+        google_url: '/uz/games/continue/google',
+        register_url: '/uz/games/continue/register',
+        login_url: '/uz/games/continue/login',
+    },
+};
+
+async function quotaRefusedStart(game) {
+    const fetch = async (url) => {
+        if (String(url).startsWith('/round')) {
+            return {
+                ok: false,
+                status: 403,
+                text: async () => JSON.stringify(QUOTA_BODY),
+                json: async () => QUOTA_BODY,
+                clone() {
+                    return this;
+                },
+            };
+        }
+
+        return { ok: true, status: 200, text: async () => '{"ok":true,"words":[]}', json: async () => ({ ok: true, words: [] }) };
+    };
+
+    const harness = loadFreeGame(game, { fetch, i18n: { roundBlocked: MESSAGE, startFailed: MESSAGE } });
+
+    for (let pass = 0; pass < 5; pass += 1) await settle();
+
+    harness.click(game === 'mental-arithmetic' ? 'ma-start-btn' : 'ready-btn');
+
+    for (let pass = 0; pass < 10; pass += 1) await settle();
+
+    const rendered = [...harness.elements.values()];
+
+    return rendered.filter((element) => element.textContent === MESSAGE && harness.isVisible(element));
+}
+
+describe('free game quota refusal', () => {
+    for (const game of ['colors', 'memory', 'mental-arithmetic']) {
+        it(`shows no reload notice when the ${game} round is refused by the quota`, async () => {
+            const shown = await quotaRefusedStart(game);
+
+            assert.equal(shown.length, 0, 'the generic reload notice must not render for a quota refusal');
+        });
+    }
+});

@@ -1,3 +1,4 @@
+import '../css/guest-gate.css';
 import '../css/match-pairs.css';
 import { BOARD_FIT_DEFAULTS, isFlowRegime, measureBoardBox, resolveBoardFit, resolveZoomState } from './lib/board-fit.js';
 import { renderRich } from './lib/render-rich.js';

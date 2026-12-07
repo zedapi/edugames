@@ -3,6 +3,7 @@ import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, pers
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
+import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
 let level = 1;
 const FREE_GAME_CONFIG = window.__FREE_GAME_CONFIG__ || {};
@@ -252,6 +253,10 @@ async function startServerRound(levelValue = 1) {
         }),
     });
 
+    if (gateRefusedRound(response, data)) {
+        throw gateRefusalError();
+    }
+
     if (!response?.ok || !data?.ok || !data?.round_token) {
         const error = new Error(String(tr('roundBlocked', 'Secure game start failed. Please reload and try again.')));
         error.nameRefused = usernameRefusal(response?.status, data);
@@ -259,6 +264,7 @@ async function startServerRound(levelValue = 1) {
     }
 
     memoryRoundToken = String(data.round_token || '');
+    armGuestGate(data);
     roundProgress.reset();
 
     return true;
@@ -1026,7 +1032,7 @@ async function startGame() {
             serverRefusedNames.set(name, error.nameRefused);
             showNameForbidden(name);
             openNameModal();
-        } else {
+        } else if (!error?.guestGate) {
             setStartNotice(tr('roundBlocked', 'Secure game start failed. Please reload and try again.'));
         }
         if (readyBtn) {
@@ -1239,6 +1245,7 @@ function showResult(reason, options = {}) {
     if (gameOver) return;
     gameOver = true;
     showResultFor(memoryRoundToken);
+    flushGuestGate();
     canClick = false;
     clearInterval(gameTimer);
     clearInterval(prepTimer);

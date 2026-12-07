@@ -181,6 +181,15 @@ export const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName = 'Player' }) {
     const view = readFileSync(new URL(`../../../resources/views/pages/games/free/${game}.blade.php`, import.meta.url), 'utf8');
+    const strip = (relative) => readFileSync(new URL(`../../../${relative}`, import.meta.url), 'utf8')
+        .replace(/^import .*?;$/gm, '')
+        .replace(/^import \{[\s\S]*?\} from .*?;$/gm, '')
+        .replace(/^export /gm, '');
+
+    // This harness strips the game's imports, so the gate module and its rail helper are
+    // concatenated into the same realm instead.
+    const gate = `${strip('resources/js/lib/guest-gate.js')}\n${strip('resources/free-games/shared/guest-gate-rail.js')}`;
+
     const script = readFileSync(new URL(`../../../resources/free-games/${game}/script.js`, import.meta.url), 'utf8')
         .replace(/^import[\s\S]*?;\s*$/gm, '')
         .replace(/^\(\(\) => \{\n\s*'use strict';\n/m, '')
@@ -280,7 +289,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
     window.document = document;
     vm.createContext(context);
     globalThis.fetch = fetch;
-    vm.runInContext(script, context);
+    vm.runInContext(`${gate}\n${script}`, context);
 
     return {
         context,

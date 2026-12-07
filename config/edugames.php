@@ -85,6 +85,9 @@ return [
             'games.online-quiz.hub',
             'games.online-quiz.subjects.index',
             'games.online-quiz.room',
+            'games.guest-gate.google',
+            'games.guest-gate.register',
+            'games.guest-gate.login',
             'games.tug-of-war.demo.questions',
             'games.tug-of-war.questions',
             'games.baraban.questions',
@@ -106,6 +109,28 @@ return [
         'adsense' => [
             'enabled' => (bool) env('GOOGLE_ADSENSE_ENABLED', false),
             'client_id' => $envString('GOOGLE_ADSENSE_CLIENT_ID', 'ca-pub-8304047016133499'),
+        ],
+    ],
+
+    // Env-only on purpose: an admin row that beat this config would change the arm
+    // shares of a running experiment, and a gate that refuses players while nothing is
+    // measured is worse than no gate at all.
+    'guest_round_quota' => [
+        'counting_enabled' => (bool) env('GUEST_ROUND_QUOTA_COUNTING_ENABLED', false),
+        'gate_enabled' => (bool) env('GUEST_ROUND_QUOTA_GATE_ENABLED', false),
+        'limit' => max(1, (int) env('GUEST_ROUND_QUOTA_LIMIT', 3)),
+        'unbound_behaviour' => env('GUEST_ROUND_QUOTA_UNBOUND', 'allow'),
+        'soft_reshow_every' => (int) env('GUEST_ROUND_QUOTA_SOFT_RESHOW_EVERY', 6),
+        'soft_max_shows_per_day' => (int) env('GUEST_ROUND_QUOTA_SOFT_MAX_SHOWS', 3),
+        'experiment' => [
+            'id' => env('GUEST_QUOTA_EXPERIMENT_ID', 'guest-gate-2026-12'),
+            // Never config('app.key'): a key rotation would re-randomise every guest
+            // mid-run and silently destroy the experiment.
+            'salt' => env('GUEST_QUOTA_EXPERIMENT_SALT', ''),
+            'shares' => [
+                'soft' => (int) env('GUEST_QUOTA_SHARE_SOFT', 500),
+                'hard' => (int) env('GUEST_QUOTA_SHARE_HARD', 500),
+            ],
         ],
     ],
 

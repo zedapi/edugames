@@ -1,3 +1,5 @@
+import { applyGateResponse } from './guest-gate.js';
+
 function readPlayRecord() {
     const holder = document.querySelector('script[data-game-play-record]');
 
@@ -76,6 +78,18 @@ async function sendPlay(url, game, token, csrf) {
     }
 }
 
+async function announce(response) {
+    if (!response) {
+        return;
+    }
+
+    // A successful body carries the soft arm's `show_modal`, so the success path is parsed
+    // too: reading only the refusal would leave the soft modal invisible on this rail.
+    const payload = await response.clone().json().catch(() => null);
+
+    applyGateResponse(response.status, payload);
+}
+
 export async function recordPlay(playRecord, { delay = wait } = {}) {
     if (!playRecord?.url || !playRecord?.game || !playRecord?.token) {
         return false;
@@ -83,6 +97,8 @@ export async function recordPlay(playRecord, { delay = wait } = {}) {
 
     const csrf = playRecord.csrf || globalThis.document?.querySelector('meta[name="csrf-token"]')?.content || '';
     const response = await sendPlay(playRecord.url, playRecord.game, playRecord.token, csrf);
+
+    await announce(response);
 
     if (response?.ok) {
         return true;
@@ -92,6 +108,8 @@ export async function recordPlay(playRecord, { delay = wait } = {}) {
         await delay(3000);
 
         const resent = await sendPlay(withRetryFlag(playRecord.url), playRecord.game, playRecord.token, csrf);
+
+        await announce(resent);
 
         return Boolean(resent?.ok);
     }
@@ -105,6 +123,8 @@ export async function recordPlay(playRecord, { delay = wait } = {}) {
     if (!fresh) return false;
 
     const retried = await sendPlay(withRetryFlag(playRecord.url), playRecord.game, fresh.token, fresh.csrf);
+
+    await announce(retried);
 
     return Boolean(retried?.ok);
 }

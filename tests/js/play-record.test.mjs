@@ -107,3 +107,39 @@ describe('page play count delivery', () => {
         });
     }
 });
+
+describe('the guest gate on the page-counted rail', () => {
+    afterEach(() => {
+        delete globalThis.__guestGate;
+        delete globalThis.__guestGateBuffer;
+    });
+
+    it('hands a successful body to the gate, so the soft arm exists on this rail at all', async () => {
+        globalThis.__guestGateBuffer = [];
+        globalThis.fetch = async () => reply(200, {
+            data: { counted: true, guest_gate: { variant: 'soft', show_modal: true, blocked: false } },
+        });
+
+        assert.equal(await recordPlay(boot), true);
+        assert.deepEqual(
+            globalThis.__guestGateBuffer.map((entry) => [entry.status, entry.data.data.guest_gate.variant]),
+            [[200, 'soft']]
+        );
+    });
+
+    it('hands the refusal body to the gate and never refreshes the play token for it', async () => {
+        globalThis.__guestGateBuffer = [];
+
+        const calls = [];
+
+        globalThis.fetch = async (url) => {
+            calls.push(String(url));
+
+            return reply(403, { code: 'guest_round_quota', data: { guest_gate: { variant: 'hard', blocked: true } } });
+        };
+
+        assert.equal(await recordPlay(boot), false);
+        assert.deepEqual(calls, ['/api/v1/games/set/plays']);
+        assert.equal(globalThis.__guestGateBuffer[0].data.code, 'guest_round_quota');
+    });
+});

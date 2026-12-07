@@ -1,3 +1,4 @@
+import '../css/guest-gate.css';
 import { bootQuizMathJax } from './lib/quiz-mathjax.js';
 import '../true-false/style.css';
 
