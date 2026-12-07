@@ -8,6 +8,8 @@ const VIEW = readFileSync(path.resolve(HERE, '../../resources/views/pages/librar
 const CSS = readFileSync(path.resolve(HERE, '../../resources/css/library.css'), 'utf8');
 const ORIGIN = 'https://library-filters-harness.test';
 
+const VIEWPORT = { width: 390, height: 844 };
+
 // The page ships its collapse inline so the block is hidden before the first paint. The
 // harness runs that same script rather than a copy of it: an edit that drops it fails here.
 const collapseScript = () => {
@@ -20,7 +22,27 @@ const collapseScript = () => {
     return match[1];
 };
 
-const page = (extra = '') => `<!doctype html>
+// The markup below is a copy, so it would keep passing after the shipped button was
+// deleted. Every hook the script and the CSS select on is read back out of the blade.
+const requireShippedMarkup = () => {
+    const hooks = [
+        'class="library-filters__toggle"',
+        'data-library-filters-toggle',
+        'aria-expanded="true"',
+        'aria-controls="library-filters-body"',
+        'class="library-filters__body"',
+        'id="library-filters-body"',
+        'data-library-filters-body',
+    ];
+
+    const missing = hooks.filter((hook) => !VIEW.includes(hook));
+
+    if (missing.length > 0) {
+        throw new Error(`the catalogue no longer ships: ${missing.join(', ')}`);
+    }
+};
+
+const page = (extra = '') => (requireShippedMarkup(), `<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><title>library filters harness</title>
 <style>${CSS}</style>
 <style>body{margin:0} .library-grid{display:grid;gap:.75rem} .library-card{height:150px;border:1px solid #ccc}</style>
@@ -51,25 +73,29 @@ const page = (extra = '') => `<!doctype html>
 </div>
 ${extra}
 <script>${collapseScript()}</script>
-</body></html>`;
+</body></html>`);
 
 test.beforeEach(async ({ page: p }) => {
     await p.route(`${ORIGIN}/library`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: page() }));
 });
 
 test('a phone meets a book, not six filters', async ({ page: p }) => {
-    await p.setViewportSize({ width: 390, height: 844 });
+    await p.setViewportSize(VIEWPORT);
     await p.goto(`${ORIGIN}/library`);
 
     await expect(p.locator('[data-library-filters-body]')).toBeHidden();
     await expect(p.locator('[data-library-filters-toggle]')).toHaveAttribute('aria-expanded', 'false');
 
+    // Staging measured the first card at y=324 on this viewport. A bound of one whole
+    // screen passes a card that sits one pixel above the fold, so bound it at the
+    // headroom that was measured and assert the card ends above the fold too.
     const card = await p.locator('[data-first-card]').boundingBox();
-    expect(card.y).toBeLessThan(844);
+    expect(card.y).toBeLessThan(VIEWPORT.height / 2);
+    expect(card.y + card.height).toBeLessThanOrEqual(VIEWPORT.height);
 });
 
 test('the toggle opens the block and says so', async ({ page: p }) => {
-    await p.setViewportSize({ width: 390, height: 844 });
+    await p.setViewportSize(VIEWPORT);
     await p.goto(`${ORIGIN}/library`);
 
     await p.locator('[data-library-filters-toggle]').click();
@@ -93,7 +119,7 @@ test('from 640px the filters are open and the toggle is gone', async ({ page: p 
 });
 
 test('widening the viewport opens the block the phone had closed', async ({ page: p }) => {
-    await p.setViewportSize({ width: 390, height: 844 });
+    await p.setViewportSize(VIEWPORT);
     await p.goto(`${ORIGIN}/library`);
     await expect(p.locator('[data-library-filters-body]')).toBeHidden();
 

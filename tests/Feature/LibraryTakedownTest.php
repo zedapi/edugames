@@ -81,6 +81,25 @@ function blockResponse(string $uuid, int $status, string $purge): array
     ];
 }
 
+/**
+ * The object read back after a 422. `validation_failed` is the body for both a block on
+ * an asset that was never servable and a request the service itself refused, so this is
+ * what decides between them.
+ */
+function mediaReadResponse(string $uuid, string $status, ?string $reason): array
+{
+    return [
+        'https://cdn.edugames.uz/api/v1/media/'.$uuid => Http::response([
+            'data' => [
+                'uuid' => $uuid,
+                'status' => $status,
+                'scan_status' => 'clean',
+                'unavailable_reason' => $reason,
+            ],
+        ]),
+    ];
+}
+
 it('withdraws the book before the block and keeps the withdrawal when the cdn fails', function (): void {
     $owner = User::factory()->create();
     $book = takedownBook($owner);
@@ -107,10 +126,34 @@ it('records nothing served when the cdn answers 422', function (): void {
     $book = takedownBook($owner);
     $uuid = (string) data_get($book->pdfMedia->metadata, 'cdn.uuid');
 
-    Http::fake(blockResponse($uuid, 422, ''));
+    Http::fake(blockResponse($uuid, 422, '') + mediaReadResponse($uuid, 'failed', 'encode_failed'));
 
     expect(app(LibraryBookManagementService::class)->softDelete($book))->toBe('nothing_served')
         ->and(LibraryBook::withTrashed()->find($book->getKey())->takedown_outcome)->toBe('nothing_served');
+});
+
+it('refuses to call a takedown finished when the 422 refused the request, not the asset', function (): void {
+    $owner = User::factory()->create();
+    $book = takedownBook($owner);
+    $uuid = (string) data_get($book->pdfMedia->metadata, 'cdn.uuid');
+
+    Http::fake(blockResponse($uuid, 422, '') + mediaReadResponse($uuid, 'ready', null));
+
+    expect(app(LibraryBookManagementService::class)->softDelete($book))->toBe('incomplete')
+        ->and(LibraryBook::withTrashed()->find($book->getKey())->takedown_outcome)->toBe('incomplete');
+});
+
+it('counts an unreadable object as still served', function (): void {
+    $owner = User::factory()->create();
+    $book = takedownBook($owner);
+    $uuid = (string) data_get($book->pdfMedia->metadata, 'cdn.uuid');
+
+    Http::fake(blockResponse($uuid, 422, '') + [
+        'https://cdn.edugames.uz/api/v1/media/'.$uuid => Http::response(['detail' => 'down'], 500),
+    ]);
+
+    expect(app(LibraryBookManagementService::class)->softDelete($book))->toBe('incomplete')
+        ->and(LibraryBook::withTrashed()->find($book->getKey())->takedown_outcome)->toBe('incomplete');
 });
 
 it('treats any incomplete asset as an incomplete takedown', function (): void {

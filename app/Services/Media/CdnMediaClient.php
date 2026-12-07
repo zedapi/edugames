@@ -240,7 +240,10 @@ class CdnMediaClient
 
     /**
      * 422 is an answer (the file was never servable), not an outage, so it must not go
-     * through the failure path that treats every non-2xx as a transport error.
+     * through the failure path that treats every non-2xx as a transport error. The
+     * service spends that one status on both meanings under a single `validation_failed`
+     * body, and `/unblock` never answers it at all, so only a `/block` whose object reads
+     * back as unservable may be reported as a finished takedown.
      *
      * @return array{status: int, media: array<string, mixed>, edge_purge: string}
      */
@@ -267,7 +270,7 @@ class CdnMediaClient
         $data = $response->json('data');
         $media = is_array($data) ? $data : [];
 
-        if ($response->status() === 422) {
+        if ($response->status() === 422 && $action === 'block' && $this->servesNothing($asset)) {
             return [
                 'status' => 422,
                 'media' => $media,
@@ -282,6 +285,26 @@ class CdnMediaClient
             'media' => $media,
             'edge_purge' => (string) ($media['edge_purge'] ?? ''),
         ];
+    }
+
+    /**
+     * The object itself, not the refusal, says whether anything was being served. An
+     * unreadable object counts as serving: an operator told to look again costs less
+     * than bytes reported as blocked while they are still reachable.
+     */
+    private function servesNothing(MediaAsset $asset): bool
+    {
+        try {
+            $media = $this->fetchAsset($asset);
+        } catch (RuntimeException) {
+            return false;
+        }
+
+        if ($media === []) {
+            return false;
+        }
+
+        return ($media['status'] ?? '') !== 'ready' || ($media['unavailable_reason'] ?? null) !== null;
     }
 
     public function cdnUuid(MediaAsset $asset): ?string
