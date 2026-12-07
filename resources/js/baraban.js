@@ -1,6 +1,7 @@
 import { renderRich } from "./lib/render-rich.js";
 import { goHomeOrBack } from "./lib/home-nav.js";
 import { isCsrfMismatch, sendWithCsrfRetry, watchCsrfTokenIdleRefresh } from "./lib/csrf-session.js";
+import "./lib/play-record.js";
 
 const config = window.__BARABAN__ ?? null;
 

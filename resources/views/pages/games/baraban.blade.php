@@ -77,11 +77,12 @@
     </script>
 </head>
 <body>
+    @include('partials.game-play-record')
     @include('partials.game-projection-note')
     @include('partials.analytics-noscript')
     @include('partials.cookie-consent')
 
-    <div id="barabanApp" class="baraban-app">
+    <div id="barabanApp" class="baraban-app" data-guest-gate-seal>
         <audio id="introSound" preload="auto" src="{{ asset('assets/baraban/intro.mp3') }}"></audio>
         <audio id="spinSound" preload="auto" src="{{ asset('assets/baraban/spin.mp3') }}"></audio>
         <audio id="correctSound" preload="auto" src="{{ asset('assets/baraban/correct.mp3') }}"></audio>
@@ -471,6 +472,7 @@
             </div>
         </div>
     </div>
+    <x-game.guest-gate :state="$playRecord['guest_gate'] ?? null" />
 </body>
 </html>
 

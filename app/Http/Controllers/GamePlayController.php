@@ -36,6 +36,7 @@ class GamePlayController extends Controller
         GameContentService::GAME_TRUE_FALSE,
         GameContentService::GAME_MATCH_PAIRS,
         GameContentService::GAME_GROUPING,
+        GameContentService::GAME_BARABAN,
     ];
 
     public function __construct(
@@ -550,6 +551,7 @@ class GamePlayController extends Controller
             ]).'?v='.urlencode((string) $contentSet->updated_at?->timestamp),
             'rostersIndexUrl' => $signedIn ? route('games.baraban.rosters.index', ['locale' => $locale]) : null,
             'rostersStoreUrl' => $signedIn ? route('games.baraban.rosters.store', ['locale' => $locale]) : null,
+            'playRecord' => $this->playRecordBoot($request, $contentSet, GameContentService::GAME_BARABAN),
         ]);
     }
 
@@ -879,7 +881,6 @@ class GamePlayController extends Controller
         $bundle = $this->projection->payloadFor($contentSet, GameContentService::GAME_BARABAN, $locale);
 
         if ($bundle['questions'] !== [] && $request->user() !== null) {
-            $this->stats->recordPlay($contentSet, GameContentService::GAME_BARABAN);
             $this->analytics->recordUserEvent(
                 DailyAnalyticsService::EVENT_GAMEPLAY_START,
                 $request->user(),
