@@ -142,8 +142,18 @@ test.beforeEach(async ({ page }) => {
         if (pathname.startsWith('/resources/')) {
             const file = path.join(ROOT, pathname);
 
+            // The entry imports the stylesheet the way a bundler resolves it, so the raw
+            // module has to answer as JavaScript. Serving the real file rather than an
+            // empty string keeps a broken or missing stylesheet visible here instead of
+            // leaving every case in this spec green over it.
             if (pathname.endsWith('/guest-gate.css')) {
-                return route.fulfill({ status: 200, contentType: 'text/javascript', body: 'export default "";' });
+                const css = readFileSync(path.join(ROOT, 'resources/css/guest-gate.css'), 'utf8');
+
+                return route.fulfill({
+                    status: 200,
+                    contentType: 'text/javascript',
+                    body: `const style = document.createElement('style');\nstyle.textContent = ${JSON.stringify(css)};\ndocument.head.append(style);\nexport default "";`,
+                });
             }
 
             return route.fulfill({ status: 200, contentType: TYPES[path.extname(file)] || 'text/plain', body: readFileSync(file) });
