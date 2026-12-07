@@ -183,8 +183,11 @@ class TugOfWarRoundService
         $this->assertValidPlayToken($sourceKey, $playToken, $session);
 
         // After the token check and before the round exists: a forged token must not cost
-        // a guest a round, and a refused round must not be counted as started.
-        $gate = $this->quota->enforce($user, request(), GuestRoundQuota::SHAPE_OK);
+        // a guest a round, and a refused round must not be counted as started. The unit is
+        // not spent here: the state lock below can still abort with 429, the client reads
+        // that as a cooldown and posts again until the round TTL, so spending before it
+        // costs a guest the whole day's allowance for a round that never started.
+        $gate = $this->quota->enforce($user, request(), GuestRoundQuota::SHAPE_OK, spend: false);
 
         $roundToken = bin2hex(random_bytes(20));
         $scope = $this->state->scope($session);
@@ -200,6 +203,8 @@ class TugOfWarRoundService
         $this->state->exclusivelyIn($scope, $key, function () use ($scope, $key, $round): void {
             $this->storeTrackedRounds($scope, $key, [$round, ...$this->trackedRounds($this->state->getIn($scope, $key))]);
         });
+
+        $this->quota->spend($user, request());
 
         if ($round['user_id'] > 0) {
             $this->rememberRoundScope($round['user_id'], $sourceKey, $scope);

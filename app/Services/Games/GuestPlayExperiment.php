@@ -68,8 +68,9 @@ class GuestPlayExperiment
     public function enabled(): bool
     {
         if (! (bool) config('edugames.guest_round_quota.counting_enabled', false)) {
-            // A gate switched on over counting switched off refuses players while nothing
-            // is measured, which is the one combination worth a log line of its own.
+            // A gate switched on over counting switched off refuses nobody — this method
+            // returns false and `gateEnabled()` follows it — but it is the one combination
+            // that means the operator believes a gate is running, so it is logged.
             if ((bool) config('edugames.guest_round_quota.gate_enabled', false)) {
                 $this->reportMisconfigured();
             }
