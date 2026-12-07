@@ -17,6 +17,18 @@ beforeEach(function (): void {
         'edugames.guest_round_quota.experiment.salt' => 'metrics-test-salt',
         'edugames.guest_round_quota.experiment.shares' => ['soft' => 500, 'hard' => 500],
     ]);
+
+    $experiment = app(GuestPlayExperiment::class);
+    $date = CarbonImmutable::today();
+
+    Redis::del($experiment->counterKey($date));
+
+    foreach ([GuestPlayExperiment::CONTROL, GuestPlayExperiment::SOFT, GuestPlayExperiment::HARD] as $variant) {
+        foreach ([GuestPlayExperiment::SKETCH_BUCKETED, GuestPlayExperiment::SKETCH_EXPOSED] as $sketch) {
+            Redis::del($experiment->sketchKey($date, $variant, $sketch));
+            Redis::del(sprintf('guest-exp-hll-cumulative:%s:%s:%s', $experiment->id(), $variant, $sketch));
+        }
+    }
 });
 
 it('does not fold or create empty rows when counting is disabled', function (): void {

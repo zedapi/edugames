@@ -149,7 +149,7 @@ it('lets a guest play baraban natively and projected without saving anything', f
     $this->postJson('/uz/api/baraban/rosters', ['name' => 'Guest roster', 'students' => "A\nB"])->assertUnauthorized();
 });
 
-it('keeps the roster controls and the play count for a signed-in baraban player', function (): void {
+it('keeps the roster controls for a signed-in baraban player and leaves the play count to the page rail', function (): void {
     $owner = User::factory()->create();
     $set = accessSet($owner, GameContentService::GAME_BARABAN, GameContentService::VISIBILITY_PUBLIC);
     $spy = $this->spy(DailyAnalyticsService::class);
@@ -158,9 +158,11 @@ it('keeps the roster controls and the play count for a signed-in baraban player'
         ->assertOk()
         ->assertSee('id="tabGroupsBtn"', false)
         ->assertSee('data-wheel-source="students"', false);
+
     $this->getJson('/uz/games/baraban/'.$set->uuid.'/questions')->assertOk();
 
-    $spy->shouldHaveReceived('recordGamePlay')->once();
+    $spy->shouldHaveReceived('recordUserEvent')->atLeast()->once();
+    $spy->shouldNotHaveReceived('recordGamePlay');
 });
 
 it('offers baraban to a guest in the switcher of a public set', function (): void {

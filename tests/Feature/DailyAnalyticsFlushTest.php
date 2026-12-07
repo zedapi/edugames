@@ -86,6 +86,7 @@ it('flushes redis-backed daily analytics into the database', function () {
         'country_stats' => 0,
         'user_countries' => 0,
         'guest_countries' => 0,
+        'guest_experiments' => 0,
     ]);
 
     expect($set->fresh()->plays_count)->toBe(14);
@@ -160,6 +161,7 @@ it('leaves every counter where it was when the same day is flushed twice', funct
         'country_stats' => 9,
         'user_countries' => 0,
         'guest_countries' => 0,
+        'guest_experiments' => 0,
     ]);
 
     // The Redis hash holds the running daily total, so a second fold of the same day
@@ -170,6 +172,7 @@ it('leaves every counter where it was when the same day is flushed twice', funct
         'country_stats' => 0,
         'user_countries' => 0,
         'guest_countries' => 0,
+        'guest_experiments' => 0,
     ]);
 
     $gameStat = DailyGameStat::query()
@@ -338,6 +341,7 @@ it('folds the whole day when a user and a set it counted were hard-deleted befor
         'country_stats' => 4,
         'user_countries' => 0,
         'guest_countries' => 0,
+        'guest_experiments' => 0,
     ]);
 
     $orphanedPlays = DailyGameStat::query()
