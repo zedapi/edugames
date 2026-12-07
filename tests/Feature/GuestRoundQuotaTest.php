@@ -633,3 +633,31 @@ it('refuses the page-counted rail with its own envelope, without spending the to
         ->assertOk()
         ->assertJsonPath('data.counted', true);
 });
+
+it('spends no unit when the round state lock times out', function () {
+    guestQuotaConfig();
+
+    $page = $this->withHeader('User-Agent', 'Pest Test Browser')->get('/uz/games/tug-of-war/chemistry')->assertOk();
+    $playToken = (string) data_get($page->viewData('gameConfig'), 'playToken');
+    $hash = guestQuotaBindingHash();
+
+    // The lock is the last step that can still refuse the round, and the client reads its
+    // 429 as a cooldown and posts again until the round TTL: a unit spent here is a unit
+    // the guest never played, three times over. Held for real rather than mocked, because
+    // the session store shares the cache the facade would be mocked out of.
+    $scope = sha1((string) session()->getId());
+    $lockKey = 'games:session-state:'.$scope.':'.sprintf('tug-of-war:%s:round', sha1('demo:chemistry')).':lock';
+    $held = Illuminate\Support\Facades\Cache::lock($lockKey, 30);
+
+    expect($held->get())->toBeTrue();
+
+    try {
+        $this->withHeaders(guestQuotaHeaders((string) session()->token()))
+            ->postJson('/uz/games/tug-of-war/chemistry/rounds', ['play_token' => $playToken])
+            ->assertStatus(429);
+    } finally {
+        $held->release();
+    }
+
+    expect(guestQuotaCounterFor($hash))->toBe(0);
+});
