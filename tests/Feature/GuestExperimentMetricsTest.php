@@ -21,7 +21,16 @@ beforeEach(function (): void {
     $experiment = app(GuestPlayExperiment::class);
     $date = CarbonImmutable::today();
 
-    Redis::del($experiment->counterKey($date));
+    // The counter hash is one key for the whole day and is not namespaced by
+    // experiment, so a wholesale delete would wipe a concurrent suite's counters.
+    $fields = array_filter(
+        (array) Redis::hKeys($experiment->counterKey($date)),
+        fn (string $field): bool => str_starts_with($field, $experiment->id().'|'),
+    );
+
+    if ($fields !== []) {
+        Redis::hDel($experiment->counterKey($date), ...$fields);
+    }
 
     foreach ([GuestPlayExperiment::CONTROL, GuestPlayExperiment::SOFT, GuestPlayExperiment::HARD] as $variant) {
         foreach ([GuestPlayExperiment::SKETCH_BUCKETED, GuestPlayExperiment::SKETCH_EXPOSED] as $sketch) {

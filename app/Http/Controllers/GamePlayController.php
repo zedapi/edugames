@@ -539,6 +539,7 @@ class GamePlayController extends Controller
     {
         $this->authorizePlay($request, $contentSet, GameContentService::GAME_BARABAN);
         $signedIn = $request->user() !== null;
+        $bundle = $this->projection->payloadFor($contentSet, GameContentService::GAME_BARABAN, $locale);
 
         return view('pages.games.baraban', [
             'seo' => $this->setSeo($contentSet),
@@ -551,7 +552,9 @@ class GamePlayController extends Controller
             ]).'?v='.urlencode((string) $contentSet->updated_at?->timestamp),
             'rostersIndexUrl' => $signedIn ? route('games.baraban.rosters.index', ['locale' => $locale]) : null,
             'rostersStoreUrl' => $signedIn ? route('games.baraban.rosters.store', ['locale' => $locale]) : null,
-            'playRecord' => $this->playRecordBoot($request, $contentSet, GameContentService::GAME_BARABAN),
+            'playRecord' => ($bundle['questions'] ?? []) !== []
+                ? $this->playRecordBoot($request, $contentSet, GameContentService::GAME_BARABAN)
+                : null,
         ]);
     }
 

@@ -37,7 +37,10 @@ it('boots baraban with the shared page-counted play record and enforces the gues
     expect($html)
         ->toContain('data-game-play-record')
         ->and($html)->toContain('data-guest-gate-seal')
-        ->and($html)->toContain('"game":"baraban"');
+        ->and($html)->toContain('"game":"baraban"')
+        // Baraban loads its own stylesheet and no Tailwind, so the dialog's sheet has to
+        // reach this page the way it reaches the other ten gate surfaces.
+        ->and($html)->toMatch('/<link[^>]+guest-gate[^>]+\.css/');
 
     foreach (range(1, 3) as $attempt) {
         $boot = guestQuotaPlayBoot($this, $set->uuid, 'baraban');
@@ -89,4 +92,28 @@ it('records one signed-in baraban play even when questions load after the page',
     );
 
     expect($barabanWrites)->toHaveCount(1);
+});
+
+it('ships no play record for a baraban set that projects no question', function (): void {
+    $set = barabanGuestSet();
+
+    $set->items()->delete();
+    $set->refresh();
+
+    $html = (string) $this->withHeader('User-Agent', 'Mozilla/5.0 Quota Test')
+        ->get('/uz/games/baraban/'.$set->uuid)
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->not->toContain('data-game-play-record');
+
+    $playable = barabanGuestSet();
+
+    foreach (range(1, 3) as $attempt) {
+        $boot = guestQuotaPlayBoot($this, $playable->uuid, 'baraban');
+
+        $this->withHeaders(guestQuotaHeaders((string) session()->token()))
+            ->postJson($boot['url'], ['game' => $boot['game'], 'play_token' => $boot['token']])
+            ->assertOk();
+    }
 });
