@@ -4,18 +4,21 @@ namespace App\Services\Library;
 
 use App\Enums\LibraryAccessLevel;
 use App\Enums\LibraryBookType;
+use App\Exceptions\LibraryRefused;
 use App\Models\EducationGrade;
 use App\Models\LibraryBook;
 use App\Models\LibraryBookGrade;
 use App\Models\MediaAsset;
 use App\Models\User;
+use App\Services\Media\CdnMediaClient;
 use App\Services\Media\MediaUploadService;
 use App\Services\Security\MalwareScanner;
+use App\Support\CdnAssetMetadata;
 use App\Support\LibrarySupport;
+use App\Support\MediaAssetUrl;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use RuntimeException;
 use Throwable;
 
 class LibraryBookManagementService
@@ -27,6 +30,8 @@ class LibraryBookManagementService
     public function __construct(
         private readonly MediaUploadService $mediaUploads,
         private readonly MalwareScanner $malwareScanner,
+        private readonly LibraryCdnReadMemo $cdnReads,
+        private readonly CdnMediaClient $cdn,
     ) {}
 
     /**
@@ -35,7 +40,7 @@ class LibraryBookManagementService
     public function create(User $operator, array $data, ?UploadedFile $pdf, ?UploadedFile $cover = null): LibraryBook
     {
         if (! $pdf instanceof UploadedFile) {
-            throw new RuntimeException('library_pdf_required');
+            throw new LibraryRefused('library_pdf_required');
         }
 
         $this->assertAccessLevelPermitted($data);
@@ -74,6 +79,7 @@ class LibraryBookManagementService
                     'pdf_media_id' => $pdfAsset->getKey(),
                     'cover_media_id' => $coverAsset?->getKey(),
                     'pages_count' => $this->pagesFrom($pdfAsset),
+                    'import_reference' => $this->nullableText($data['import_reference'] ?? null),
                     // Publishing is a deliberate act, and a book with an unknown page
                     // count cannot be published at all.
                     'is_active' => false,
@@ -127,7 +133,13 @@ class LibraryBookManagementService
                 $stored[] = $coverAsset;
             }
 
-            $book = DB::transaction(function () use ($book, $data, $pdfAsset, $coverAsset, $removeCover, &$replaced): LibraryBook {
+            $pdfIdForCount = $pdfAsset instanceof MediaAsset ? (int) $pdfAsset->getKey() : $book->pdf_media_id;
+            $countAsset = $pdfIdForCount === null
+                ? null
+                : $this->pdfProjection(MediaAsset::query()->find($pdfIdForCount));
+            $derivedPages = $this->pagesFrom($countAsset);
+
+            $book = DB::transaction(function () use ($book, $data, $pdfAsset, $coverAsset, $removeCover, $pdfIdForCount, $countAsset, $derivedPages, &$replaced): LibraryBook {
                 // `?? null` cannot tell "cleared" from "not sent", so a caller passing a
                 // partial array wiped the description, the authors and both provenance
                 // columns. Only a key that is actually present is written — the same rule
@@ -174,7 +186,10 @@ class LibraryBookManagementService
                     }
 
                     $attributes['pdf_media_id'] = $pdfAsset->getKey();
-                    $attributes['pages_count'] = $this->pagesFrom($pdfAsset);
+                }
+
+                if ($pdfIdForCount !== null) {
+                    $attributes['pages_count'] = $derivedPages;
                 }
 
                 if ($coverAsset instanceof MediaAsset) {
@@ -197,17 +212,11 @@ class LibraryBookManagementService
                 // fields while `is_active` stays true. Read after `fill()`, so the test is
                 // against the state about to be written rather than the stored one.
                 if ($book->is_active === true && ! $this->hasProvenance($book)) {
-                    throw new RuntimeException('library_book_provenance_missing');
+                    throw new LibraryRefused('library_book_provenance_missing');
                 }
 
-                // The other half of the same gate. Replacing the file on a listed book writes
-                // the new asset's page count, and that is null until the CDN reports `pages`
-                // — which is exactly what the ingest webhook exists for on a large PDF. A null
-                // here leaves `is_active` true while `scopePublished()` stops matching, so the
-                // panel says listed and the catalogue, the detail page and the reader all
-                // disagree.
                 if ($book->is_active === true && $book->pages_count === null) {
-                    throw new RuntimeException('library_book_not_ready');
+                    throw new LibraryRefused($this->pageCountRefusal($countAsset, null) ?? 'library_book_not_ready');
                 }
 
                 $book->save();
@@ -240,18 +249,27 @@ class LibraryBookManagementService
      */
     public function publish(LibraryBook $book): LibraryBook
     {
-        if ($book->pdf_media_id === null || $book->pages_count === null) {
-            throw new RuntimeException('library_book_not_ready');
+        $asset = $book->pdf_media_id === null
+            ? null
+            : $this->pdfProjection(MediaAsset::query()->find($book->pdf_media_id));
+        $pages = $this->pagesFrom($asset);
+        $refusal = $this->pageCountRefusal($asset, $pages);
+
+        if ($refusal !== null) {
+            throw new LibraryRefused($refusal);
         }
 
         // D-03 is the reason a title may not be charged for; this is the reason a
         // title may not be listed at all. A published book with neither a source URL
         // nor a rights note cannot answer where it came from when a takedown arrives.
         if (! $this->hasProvenance($book)) {
-            throw new RuntimeException('library_book_provenance_missing');
+            throw new LibraryRefused('library_book_provenance_missing');
         }
 
-        $book->forceFill(['is_active' => true])->save();
+        $book->forceFill([
+            'pages_count' => $pages,
+            'is_active' => true,
+        ])->save();
 
         return $book;
     }
@@ -267,12 +285,141 @@ class LibraryBookManagementService
      * Soft delete releases the slug for reuse; `slug` itself is frozen so the record
      * keeps the name it was published under.
      */
-    public function softDelete(LibraryBook $book): void
+    public function softDelete(LibraryBook $book): string
     {
         DB::transaction(function () use ($book): void {
             $book->forceFill(['is_active' => false, 'active_slug' => null])->save();
             $book->delete();
         });
+
+        $outcome = $this->blockStoredFiles($book);
+        $book->forceFill([
+            'takedown_outcome' => $outcome,
+            'takedown_attempted_at' => now(),
+        ])->save();
+
+        return $outcome;
+    }
+
+    public function liftBlock(LibraryBook $book): string
+    {
+        $book->loadMissing(['pdfMedia', 'coverMedia']);
+        $marks = [];
+
+        foreach ([$book->pdfMedia, $book->coverMedia] as $asset) {
+            if (! $asset instanceof MediaAsset) {
+                continue;
+            }
+
+            if (MediaAssetUrl::cdnTerminalUnusable((array) data_get($asset->metadata, 'cdn')) !== 'blocked') {
+                continue;
+            }
+
+            try {
+                $result = $this->cdn->unblock($asset);
+            } catch (Throwable) {
+                $marks[] = 'incomplete';
+
+                continue;
+            }
+
+            if ($result['status'] === 422 || $result['edge_purge'] !== 'ok') {
+                $marks[] = 'incomplete';
+
+                continue;
+            }
+
+            $this->projectCdn($asset, $result['media']);
+            $marks[] = 'lifted';
+        }
+
+        $outcome = $marks === [] || in_array('incomplete', $marks, true) ? 'incomplete' : 'lifted';
+        $book->forceFill([
+            'takedown_outcome' => $outcome,
+            'takedown_attempted_at' => now(),
+        ])->save();
+
+        return $outcome;
+    }
+
+    public function forceDelete(LibraryBook $book): void
+    {
+        $book->loadMissing(['pdfMedia', 'coverMedia']);
+        $assets = array_values(array_filter(
+            [$book->pdfMedia, $book->coverMedia],
+            static fn (mixed $asset): bool => $asset instanceof MediaAsset,
+        ));
+
+        foreach ($assets as $asset) {
+            $this->mediaUploads->deleteAssetFile($asset, false);
+        }
+
+        DB::transaction(function () use ($book, $assets): void {
+            foreach ($assets as $asset) {
+                $asset->forceDelete();
+            }
+
+            $book->forceDelete();
+        });
+    }
+
+    private function blockStoredFiles(LibraryBook $book): string
+    {
+        $book->loadMissing(['pdfMedia', 'coverMedia']);
+        $marks = [];
+
+        foreach ([$book->pdfMedia, $book->coverMedia] as $asset) {
+            if (! $asset instanceof MediaAsset) {
+                continue;
+            }
+
+            $marks[] = $this->blockOne($asset);
+        }
+
+        if (in_array('incomplete', $marks, true)) {
+            return 'incomplete';
+        }
+
+        if (in_array('successful', $marks, true)) {
+            return 'successful';
+        }
+
+        return 'nothing_served';
+    }
+
+    private function blockOne(MediaAsset $asset): string
+    {
+        try {
+            $result = $this->cdn->block($asset);
+        } catch (Throwable) {
+            return 'incomplete';
+        }
+
+        if ($result['status'] === 422) {
+            return 'nothing_served';
+        }
+
+        if ($result['edge_purge'] !== 'ok') {
+            return 'incomplete';
+        }
+
+        $this->projectCdn($asset, $result['media']);
+
+        return 'successful';
+    }
+
+    /**
+     * @param  array<string, mixed>  $media
+     */
+    private function projectCdn(MediaAsset $asset, array $media): void
+    {
+        if (! array_key_exists('status', $media)) {
+            return;
+        }
+
+        $metadata = (array) $asset->metadata;
+        $metadata['cdn'] = CdnAssetMetadata::project($media, (array) data_get($asset->metadata, 'cdn', []));
+        $asset->forceFill(['metadata' => $metadata])->save();
     }
 
     /**
@@ -300,6 +447,105 @@ class LibraryBookManagementService
         return is_numeric($pages) && (int) $pages > 0 ? (int) $pages : null;
     }
 
+    public function displayedPageCount(LibraryBook $book): ?int
+    {
+        $asset = $book->pdf_media_id === null
+            ? null
+            : $this->pdfProjection(MediaAsset::query()->find($book->pdf_media_id));
+
+        return $this->pagesFrom($asset);
+    }
+
+    public function needsPageCountRefresh(LibraryBook $book): bool
+    {
+        if ($book->pdf_media_id === null) {
+            return false;
+        }
+
+        $asset = MediaAsset::query()->find($book->pdf_media_id);
+
+        return $asset instanceof MediaAsset && ! $this->projectionIsSettled($asset);
+    }
+
+    public function backfillPageCount(LibraryBook $book, bool $apply): string
+    {
+        $asset = $book->pdf_media_id === null
+            ? null
+            : $this->pdfProjection(MediaAsset::query()->find($book->pdf_media_id));
+        $pages = $this->pagesFrom($asset);
+
+        if ($pages === null) {
+            return $this->pageCountRefusal($asset, null) === 'library_book_pages_unreadable'
+                ? 'unreadable'
+                : 'pending';
+        }
+
+        if (! $apply) {
+            return 'would_update';
+        }
+
+        if ($book->pages_count !== null && (int) $book->pages_count === $pages) {
+            return 'unchanged';
+        }
+
+        $book->forceFill(['pages_count' => $pages])->save();
+
+        return 'updated';
+    }
+
+    private function pdfProjection(?MediaAsset $asset): ?MediaAsset
+    {
+        if (! $asset instanceof MediaAsset) {
+            return null;
+        }
+
+        if ($this->projectionIsSettled($asset)) {
+            return $asset;
+        }
+
+        $assetId = (int) $asset->getKey();
+
+        if ($this->cdnReads->has($assetId)) {
+            return $this->cdnReads->get($assetId);
+        }
+
+        $fresh = $this->mediaUploads->refreshCdnState($asset);
+        $this->cdnReads->put($assetId, $fresh);
+
+        return $fresh;
+    }
+
+    private function projectionIsSettled(MediaAsset $asset): bool
+    {
+        $cdn = (array) data_get($asset->metadata, 'cdn');
+
+        if (MediaAssetUrl::cdnStateIsServable($cdn['status'] ?? null, $cdn['scan_status'] ?? null)) {
+            return true;
+        }
+
+        return MediaAssetUrl::cdnTerminalUnusable($cdn) !== null;
+    }
+
+    private function pageCountRefusal(?MediaAsset $asset, ?int $pages): ?string
+    {
+        if (! $asset instanceof MediaAsset) {
+            return 'library_book_not_ready';
+        }
+
+        $cdn = (array) data_get($asset->metadata, 'cdn');
+        $servable = MediaAssetUrl::cdnStateIsServable($cdn['status'] ?? null, $cdn['scan_status'] ?? null);
+
+        if ($servable && $pages !== null) {
+            return null;
+        }
+
+        if ($servable || MediaAssetUrl::cdnTerminalUnusable($cdn) !== null) {
+            return 'library_book_pages_unreadable';
+        }
+
+        return 'library_book_not_ready';
+    }
+
     private function storePdf(User $operator, UploadedFile $file): MediaAsset
     {
         return $this->storeAsset($operator, $file, self::PDF_KIND);
@@ -325,10 +571,16 @@ class LibraryBookManagementService
             // The library never falls back to local storage. Two existing callers of this
             // closure write to the public disk, and a book on the public disk is the one
             // outcome this module exists to prevent.
-            localStore: static fn (): MediaAsset => throw new RuntimeException('library_requires_cdn'),
+            localStore: static fn (): MediaAsset => throw new LibraryRefused('library_requires_cdn'),
         );
 
-        $this->malwareScanner->assertStoredAssetIsClean($asset);
+        try {
+            $this->malwareScanner->assertStoredAssetIsClean($asset);
+        } catch (Throwable $exception) {
+            $this->discard($asset);
+
+            throw $exception;
+        }
 
         return $asset;
     }
@@ -446,7 +698,7 @@ class LibraryBookManagementService
     private function assertAccessLevelPermitted(array $data): void
     {
         if ($this->accessLevel($data) === LibraryAccessLevel::Paid && ! LibrarySupport::paidAccessEnabled()) {
-            throw new RuntimeException('library_paid_access_disabled');
+            throw new LibraryRefused('library_paid_access_disabled');
         }
     }
 

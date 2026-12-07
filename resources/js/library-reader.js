@@ -430,7 +430,11 @@ function start(el) {
     }
 
     el.addEventListener('click', (event) => {
-        const target = event.target instanceof HTMLElement ? event.target : null;
+        // Every control carries its icon as an inline <svg>, and that icon is what the
+        // pointer lands on. An SVGElement is not an HTMLElement, so narrowing to
+        // HTMLElement here dropped every click that hit an icon: the page did not turn
+        // and nothing was reported. Element is the type `closest()` is defined on.
+        const target = event.target instanceof Element ? event.target : null;
 
         if (!target) {
             return;

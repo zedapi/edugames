@@ -88,4 +88,9 @@ class LibraryBookResource extends Resource
     {
         return parent::getEloquentQuery()->with(['subject', 'grades.grade', 'coverMedia', 'pdfMedia']);
     }
+
+    public static function getRecordRouteBindingEloquentQuery(): Builder
+    {
+        return parent::getRecordRouteBindingEloquentQuery()->withTrashed();
+    }
 }

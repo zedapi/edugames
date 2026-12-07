@@ -222,6 +222,91 @@ class CdnMediaClient
         $this->throwForCdnFailure($response);
     }
 
+    /**
+     * @return array{status: int, media: array<string, mixed>, edge_purge: string}
+     */
+    public function block(MediaAsset $asset): array
+    {
+        return $this->moderate($asset, 'block');
+    }
+
+    /**
+     * @return array{status: int, media: array<string, mixed>, edge_purge: string}
+     */
+    public function unblock(MediaAsset $asset): array
+    {
+        return $this->moderate($asset, 'unblock');
+    }
+
+    /**
+     * 422 is an answer (the file was never servable), not an outage, so it must not go
+     * through the failure path that treats every non-2xx as a transport error. The
+     * service spends that one status on both meanings under a single `validation_failed`
+     * body, and `/unblock` never answers it at all, so only a `/block` whose object reads
+     * back as unservable may be reported as a finished takedown.
+     *
+     * @return array{status: int, media: array<string, mixed>, edge_purge: string}
+     */
+    private function moderate(MediaAsset $asset, string $action): array
+    {
+        $uuid = $this->cdnUuid($asset);
+
+        if (! $uuid) {
+            return ['status' => 422, 'media' => [], 'edge_purge' => ''];
+        }
+
+        $user = new User;
+        $user->forceFill(['id' => (int) $asset->user_id]);
+
+        $path = $this->apiPath('/media/'.$uuid.'/'.$action);
+        // A bodyless `post()` sends `[]` under `application/json`, a JSON *array*. The block
+        // endpoint reads an object (`BlockRequest`, whose `reason` defaults to empty), so the
+        // array failed body validation with 422 before the asset was ever examined — and this
+        // client reads 422 as "nothing was being served", which reported every takedown as
+        // complete while the bytes stayed served. The object is what the contract takes.
+        $response = $this->send($user, 'POST', $path, ['media.admin'],
+            fn (PendingRequest $request): Response => $request->post($this->url($path), ['reason' => '']));
+
+        $data = $response->json('data');
+        $media = is_array($data) ? $data : [];
+
+        if ($response->status() === 422 && $action === 'block' && $this->servesNothing($asset)) {
+            return [
+                'status' => 422,
+                'media' => $media,
+                'edge_purge' => (string) ($media['edge_purge'] ?? ''),
+            ];
+        }
+
+        $this->throwForCdnFailure($response);
+
+        return [
+            'status' => $response->status(),
+            'media' => $media,
+            'edge_purge' => (string) ($media['edge_purge'] ?? ''),
+        ];
+    }
+
+    /**
+     * The object itself, not the refusal, says whether anything was being served. An
+     * unreadable object counts as serving: an operator told to look again costs less
+     * than bytes reported as blocked while they are still reachable.
+     */
+    private function servesNothing(MediaAsset $asset): bool
+    {
+        try {
+            $media = $this->fetchAsset($asset);
+        } catch (RuntimeException) {
+            return false;
+        }
+
+        if ($media === []) {
+            return false;
+        }
+
+        return ($media['status'] ?? '') !== 'ready' || ($media['unavailable_reason'] ?? null) !== null;
+    }
+
     public function cdnUuid(MediaAsset $asset): ?string
     {
         $uuid = data_get($asset->metadata, 'cdn.uuid');

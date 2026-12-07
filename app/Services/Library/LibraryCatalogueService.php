@@ -7,6 +7,7 @@ use App\Models\EducationGrade;
 use App\Models\EducationSubject;
 use App\Models\LibraryBook;
 use App\Models\User;
+use App\Services\Search\BooleanModeQuery;
 use App\Support\ContentLanguages;
 use App\Support\Localization;
 use App\Support\QueryParam;
@@ -15,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class LibraryCatalogueService
 {
@@ -103,10 +105,7 @@ class LibraryCatalogueService
         }
 
         if ($filters['q'] !== '') {
-            // A LIKE over five columns cannot use a B-tree and leaves `%` and `_`
-            // unescaped. Free text is a title prefix here until the module is registered
-            // with the FULLTEXT search index in its own change.
-            $query->whereRaw("title LIKE ? ESCAPE '!'", [$this->escapeLike($filters['q']).'%']);
+            $this->intersectSearchDocuments($query, $filters['q']);
         }
 
         return $this->applySort($query, $filters['sort']);
@@ -278,7 +277,6 @@ class LibraryCatalogueService
             'authors' => is_array($book->authors) ? $book->authors : [],
             'pagesCount' => $book->pages_count,
             'viewsCount' => (int) $book->views_count,
-            'downloadsCount' => (int) $book->downloads_count,
             'coverUrl' => $this->covers->forBook($book),
             'detailUrl' => Localization::path('/library/'.$book->active_slug, $locale),
             // Resolved server-side once; a view that re-decides is a second gate that can
@@ -337,6 +335,44 @@ class LibraryCatalogueService
         $sort = strtolower(trim(QueryParam::string($request, 'sort')));
 
         return in_array($sort, self::SORTS, true) ? $sort : 'newest';
+    }
+
+    /**
+     * @param  Builder<LibraryBook>  $query
+     */
+    private function intersectSearchDocuments(Builder $query, string $term): void
+    {
+        $escaped = $this->escapeLike($term);
+        $boolean = BooleanModeQuery::build($term);
+        $fullText = mb_strlen($term) >= 3
+            && $boolean !== ''
+            && in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
+
+        $query->whereIn('library_books.id', function ($sub) use ($term, $escaped, $fullText, $boolean): void {
+            $sub->select('searchable_id')
+                ->from('search_documents')
+                ->where('searchable_type', 'library_book')
+                ->where('status', 'active');
+
+            if ($fullText) {
+                $sub->whereRaw('MATCH(title, description, keywords) AGAINST (? IN BOOLEAN MODE)', [$boolean]);
+
+                return;
+            }
+
+            if (mb_strlen($term) < 3) {
+                $sub->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [mb_strtolower($escaped.'%')]);
+
+                return;
+            }
+
+            $binding = mb_strtolower('%'.$escaped.'%');
+            $sub->where(function ($inner) use ($binding): void {
+                $inner->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$binding])
+                    ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ? ESCAPE '!'", [$binding])
+                    ->orWhereRaw("LOWER(COALESCE(keywords, '')) LIKE ? ESCAPE '!'", [$binding]);
+            });
+        });
     }
 
     /**

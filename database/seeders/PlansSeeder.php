@@ -141,6 +141,7 @@ class PlansSeeder extends Seeder
                     'game_set' => $this->limited(1, 'lifetime'),
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
+                    // Library reading is omitted on FREE. Owner decision 2026-12-05.
                 ],
             ],
             [
@@ -163,6 +164,7 @@ class PlansSeeder extends Seeder
                     'game_set' => $this->limited($this->monthlyGameSets('plus'), 'monthly'),
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
+                    'library' => $this->unlimited(),
                 ],
             ],
             [
@@ -185,6 +187,7 @@ class PlansSeeder extends Seeder
                     'game_set' => $this->limited($this->monthlyGameSets('premium'), 'monthly'),
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
+                    'library' => $this->unlimited(),
                 ],
             ],
             [
@@ -207,6 +210,7 @@ class PlansSeeder extends Seeder
                     'game_set' => $this->unlimited('subscription'),
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
+                    'library' => $this->unlimited(),
                 ],
             ],
             [
@@ -236,6 +240,7 @@ class PlansSeeder extends Seeder
                     'game_set' => $this->limited($this->monthlyGameSets('team'), 'monthly'),
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
+                    'library' => $this->unlimited(),
                 ],
                 'seat_prices' => [
                     ['min_seats' => 3, 'max_seats' => 9, 'unit_price' => 199000],
@@ -263,6 +268,7 @@ class PlansSeeder extends Seeder
                     'game_set' => $this->limited(10),
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
+                    // Library reading is omitted on GIFT. Owner decision 2026-12-05.
                 ],
             ],
         ];

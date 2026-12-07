@@ -10,6 +10,7 @@ use App\Models\PlanFeature;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Library\LibraryAccessService;
+use App\Services\Library\LibraryCatalogueService;
 use App\Services\Library\LibraryProgressService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -98,6 +99,20 @@ function subscribeWithLibraryFeature(User $user, bool $withFeature): void
     ]);
 }
 
+function subscribeToPlanCode(User $user, string $code): void
+{
+    $plan = Plan::query()->where('code', $code)->firstOrFail();
+
+    Subscription::query()->create([
+        'user_id' => $user->getKey(),
+        'plan_id' => $plan->getKey(),
+        'status' => 'active',
+        'starts_at' => now()->subDay(),
+        'current_period_ends_at' => now()->addMonth(),
+        'ends_at' => now()->addMonth(),
+    ]);
+}
+
 /**
  * The gate must fail closed on every absent case: an unreadable access level, an inactive
  * book, a missing subscription and a plan with no `library` row each deny.
@@ -115,8 +130,12 @@ it('denies a withdrawn book to everyone but a manager', function (): void {
         ->and(app(LibraryAccessService::class)->isEntitled(User::factory()->create(), $book))->toBeFalse();
 });
 
-it('allows a guest a published free book', function (): void {
-    expect(app(LibraryAccessService::class)->isEntitled(null, readerBook()))->toBeTrue();
+it('denies a guest a published free book and allows a signed-in account', function (): void {
+    $book = readerBook();
+    $account = User::factory()->create();
+
+    expect(app(LibraryAccessService::class)->isEntitled(null, $book))->toBeFalse()
+        ->and(app(LibraryAccessService::class)->isEntitled($account, $book))->toBeTrue();
 });
 
 it('denies a paid book to a guest and to a plan carrying no library feature', function (): void {
@@ -145,7 +164,8 @@ it('builds a page url with the suffix before the query string', function (): voi
     $book = readerBook();
     fakePagesMint();
 
-    $response = $this->withHeaders(trustedBrowserApiHeaders())
+    $response = $this->actingAs(User::factory()->create())
+        ->withHeaders(trustedBrowserApiHeaders())
         ->postJson('/api/v1/library/'.$book->public_id.'/open');
 
     $template = $response->assertOk()->json('data.pageUrlTemplate');
@@ -160,7 +180,8 @@ it('asks the cdn for the page scope and never for the document one', function ()
     $book = readerBook();
     fakePagesMint();
 
-    $this->withHeaders(trustedBrowserApiHeaders())
+    $this->actingAs(User::factory()->create())
+        ->withHeaders(trustedBrowserApiHeaders())
         ->postJson('/api/v1/library/'.$book->public_id.'/open')
         ->assertOk();
 
@@ -180,12 +201,13 @@ it('stops serving a cached mint before the client would renew on it', function (
     $book = readerBook();
     fakePagesMint(time() + 30);
 
-    $response = $this->withHeaders(trustedBrowserApiHeaders())
+    $account = User::factory()->create();
+    $response = $this->actingAs($account)->withHeaders(trustedBrowserApiHeaders())
         ->postJson('/api/v1/library/'.$book->public_id.'/open')->assertOk();
 
     expect($response->json('data.renewAfter'))->toBeLessThan(time());
 
-    $this->withHeaders(trustedBrowserApiHeaders())
+    $this->actingAs($account)->withHeaders(trustedBrowserApiHeaders())
         ->postJson('/api/v1/library/'.$book->public_id.'/open')->assertOk();
 
     Http::assertSentCount(2);
@@ -195,7 +217,8 @@ it('refuses the reader session for a withdrawn book', function (): void {
     $book = readerBook(['is_active' => false]);
     fakePagesMint();
 
-    $this->withHeaders(trustedBrowserApiHeaders())
+    $this->actingAs(User::factory()->create())
+        ->withHeaders(trustedBrowserApiHeaders())
         ->postJson('/api/v1/library/'.$book->public_id.'/open')
         ->assertForbidden();
 
@@ -214,7 +237,8 @@ it('answers a cdn outage with a retryable refusal rather than a server error', f
         'https://cdn.edugames.uz/api/v1/media/*/signed-url' => Http::response(['detail' => 'boom'], 500),
     ]);
 
-    $this->withHeaders(trustedBrowserApiHeaders())
+    $this->actingAs(User::factory()->create())
+        ->withHeaders(trustedBrowserApiHeaders())
         ->postJson('/api/v1/library/'.$book->public_id.'/open')
         ->assertStatus(503);
 });
@@ -233,20 +257,31 @@ it('counts one view per identity per day however often the book is opened', func
         ->and($book->fresh()->views_count)->toBe(1);
 });
 
-it('serves the reader page to a guest and hides it when the flag is off', function (): void {
+it('sends a guest to sign in for the reader page and hides it when the flag is off', function (): void {
     $book = readerBook();
 
-    $this->get('/uz/library/'.$book->active_slug.'/read')->assertOk();
+    $this->get('/uz/library/'.$book->active_slug.'/read')
+        ->assertRedirect('/uz/login');
+
+    expect(session('url.intended'))->toContain('/library/'.$book->active_slug.'/read');
 
     config()->set('edugames.library.enabled', false);
 
     $this->get('/uz/library/'.$book->active_slug.'/read')->assertNotFound();
+
+    config()->set('edugames.library.enabled', true);
+
+    $this->actingAs(User::factory()->create())
+        ->get('/uz/library/'.$book->active_slug.'/read')
+        ->assertOk();
 });
 
 it('hides the reader page for a withdrawn book', function (): void {
     $book = readerBook(['is_active' => false]);
 
-    $this->get('/uz/library/'.$book->active_slug.'/read')->assertNotFound();
+    $this->actingAs(User::factory()->create())
+        ->get('/uz/library/'.$book->active_slug.'/read')
+        ->assertNotFound();
 });
 
 it('toggles the bookmark as a row and refuses a guest', function (): void {
@@ -291,4 +326,165 @@ it('clamps progress to the book and skips a write that moves nothing', function 
     $progress->remember($book, $user, 40);
 
     expect($row->fresh()->updated_at->eq($before))->toBeTrue();
+});
+
+it('refuses every guest open before a session exists', function (): void {
+    $free = readerBook();
+    $withdrawn = readerBook(['is_active' => false, 'active_slug' => 'withdrawn-'.Str::lower(Str::random(6))]);
+    fakePagesMint();
+
+    $this->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$free->public_id.'/open')
+        ->assertUnauthorized();
+
+    $this->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$withdrawn->public_id.'/open')
+        ->assertUnauthorized();
+
+    Http::fake([
+        'https://cdn.edugames.uz/api/v1/media/*/signed-url' => Http::response(['detail' => 'boom'], 500),
+    ]);
+
+    $this->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$free->public_id.'/open')
+        ->assertUnauthorized();
+});
+
+it('keeps one open per account per book per day without touching the book timestamp', function (): void {
+    $book = readerBook();
+    $user = User::factory()->create();
+    $before = $book->fresh()->updated_at;
+    fakePagesMint();
+
+    $this->actingAs($user)->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')->assertOk();
+    $this->actingAs($user)->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')->assertOk();
+
+    expect(LibraryBookEvent::query()->where('book_id', $book->getKey())->where('identity_key', 'u:'.$user->getKey())->count())->toBe(1)
+        ->and($book->fresh()->views_count)->toBe(1)
+        ->and($book->fresh()->updated_at->eq($before))->toBeTrue();
+});
+
+it('removes a bookmark after the account loses the entitlement that added it', function (): void {
+    $book = readerBook(['access_level' => 'paid']);
+    $user = User::factory()->create();
+    subscribeWithLibraryFeature($user, false);
+    $url = '/api/v1/library/'.$book->public_id.'/save';
+
+    $this->actingAs($user)->withHeaders(trustedBrowserApiHeaders())
+        ->postJson($url)
+        ->assertForbidden();
+
+    LibraryBookSave::query()->create([
+        'book_id' => $book->getKey(),
+        'user_id' => $user->getKey(),
+        'identity_key' => 'u:'.$user->getKey(),
+        'created_at' => now(),
+    ]);
+
+    $this->actingAs($user)->withHeaders(trustedBrowserApiHeaders())
+        ->postJson($url)
+        ->assertOk()
+        ->assertJsonPath('data.saved', false);
+
+    expect(LibraryBookSave::query()->where('book_id', $book->getKey())->count())->toBe(0);
+});
+
+it('throttles the open endpoint per account and not across accounts on one address', function (): void {
+    $book = readerBook();
+    $first = User::factory()->create();
+    $second = User::factory()->create();
+    fakePagesMint();
+    $url = '/api/v1/library/'.$book->public_id.'/open';
+
+    for ($i = 0; $i < 20; $i++) {
+        $this->actingAs($first)->withHeaders(trustedBrowserApiHeaders())->postJson($url)->assertOk();
+    }
+
+    $this->actingAs($first)->withHeaders(trustedBrowserApiHeaders())->postJson($url)->assertStatus(429);
+    $this->actingAs($second)->withHeaders(trustedBrowserApiHeaders())->postJson($url)->assertOk();
+});
+
+it('keeps the reader page and the open endpoint on separate buckets', function (): void {
+    $book = readerBook();
+    $user = User::factory()->create();
+    fakePagesMint();
+
+    for ($i = 0; $i < 20; $i++) {
+        $this->actingAs($user)->get('/uz/library/'.$book->active_slug.'/read')->assertOk();
+    }
+
+    $this->actingAs($user)->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')
+        ->assertOk();
+});
+
+it('opens a paid title for each entitled plan', function (string $code): void {
+    $this->seed(\Database\Seeders\PlansSeeder::class);
+    $book = readerBook(['access_level' => 'paid']);
+    $user = User::factory()->create();
+    subscribeToPlanCode($user, $code);
+    fakePagesMint();
+
+    $this->actingAs($user->fresh())->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')
+        ->assertOk();
+})->with(['plus', 'premium', 'vip', 'team']);
+
+it('refuses a paid title for a free account', function (): void {
+    $this->seed(\Database\Seeders\PlansSeeder::class);
+    $book = readerBook(['access_level' => 'paid']);
+    $user = User::factory()->create();
+    subscribeToPlanCode($user, 'free');
+    fakePagesMint();
+
+    $this->actingAs($user->fresh())->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')
+        ->assertForbidden();
+
+    $card = app(LibraryCatalogueService::class)->cardPayload($book->fresh(), 'uz', $user->fresh());
+
+    expect($card['isEntitled'])->toBeFalse();
+});
+
+it('refuses a paid title when the plan carries no feature row', function (): void {
+    $book = readerBook(['access_level' => 'paid']);
+    $user = User::factory()->create();
+    subscribeWithLibraryFeature($user, false);
+    fakePagesMint();
+
+    $this->actingAs($user->fresh())->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')
+        ->assertForbidden();
+});
+
+it('answers 404 for a withdrawn book even to a manager', function (): void {
+    $book = readerBook();
+    $slug = $book->active_slug;
+    $manager = User::factory()->admin()->create();
+    $manager->givePermissionTo(config('admin.permissions.library_manage'));
+    $uuid = (string) data_get($book->pdfMedia->metadata, 'cdn.uuid');
+
+    Http::fake([
+        'https://cdn.edugames.uz/api/v1/media/'.$uuid.'/block' => Http::response([
+            'data' => [
+                'uuid' => $uuid,
+                'status' => 'failed',
+                'scan_status' => 'clean',
+                'unavailable_reason' => 'blocked',
+                'edge_purge' => 'ok',
+            ],
+        ], 200),
+    ]);
+
+    app(\App\Services\Library\LibraryBookManagementService::class)->softDelete($book);
+
+    $this->actingAs($manager)
+        ->get('/uz/library/'.$slug.'/read')
+        ->assertNotFound();
+
+    $this->actingAs($manager)->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')
+        ->assertNotFound();
 });

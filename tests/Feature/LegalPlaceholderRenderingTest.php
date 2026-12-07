@@ -14,7 +14,7 @@ it('resolves every placeholder in every legal page and locale', function (string
         $response->assertOk();
 
         expect($response->getContent())
-            ->not->toMatch('/:(days|guest_days|suppression_days|fair_use_sets|fair_use_days|plus_game_sets|premium_game_sets|team_game_sets|email)\b/');
+            ->not->toMatch('/:(days|guest_days|suppression_days|library_event_days|fair_use_sets|fair_use_days|plus_game_sets|premium_game_sets|team_game_sets|email)\b/');
     }
 })->with(['offer', 'refund', 'privacy', 'terms', 'cookies']);
 

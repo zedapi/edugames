@@ -8,8 +8,8 @@ use App\Models\User;
 
 /**
  * The only entitlement decision point in the module. The catalogue payload, the detail
- * page, the reader route, the open endpoint and the download endpoint all call this and
- * none of them re-decides; a second copy of this logic is a finding.
+ * page, the reader route and the open endpoint all call this and none of them
+ * re-decides; a second copy of this logic is a finding.
  *
  * Every branch below fails closed. A null subscription, a null plan, an empty feature
  * collection and an unreadable access level each deny, because an absent value read as a
@@ -21,7 +21,7 @@ class LibraryAccessService
 
     public function isEntitled(?User $user, ?LibraryBook $book): bool
     {
-        if (! $book instanceof LibraryBook) {
+        if (! $book instanceof LibraryBook || ! $user instanceof User) {
             return false;
         }
 

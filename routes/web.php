@@ -172,14 +172,13 @@ Route::get('/api/v1/games/{contentSet}/play-token', [GamePlayController::class, 
     ->whereUuid('contentSet')
     ->name('api.games.plays.token');
 
-// The reader's own endpoints sit outside the group above because `open` serves guests:
-// a free book is readable without an account, so `auth` is per-route here rather than
-// on the group. `library.read` and `library.open` are separate buckets on purpose —
-// one reader open is a page load *and* a POST, and a shared bucket would charge it twice.
+// Reading requires an account. Catalogue and detail stay public. `library.read` and
+// `library.open` are separate buckets on purpose — one reader open is a page load
+// *and* a POST, and a shared bucket would charge it twice.
 if (! LibrarySupport::isFrozen()) {
     Route::prefix('/api/v1')->group(function (): void {
         Route::post('/library/{book}/open', [LibraryReaderController::class, 'open'])
-            ->middleware(['browser.api', 'throttle:library.open'])
+            ->middleware(['library.enabled', 'auth', 'browser.api', 'throttle:library.open'])
             ->name('api.library.open');
 
         Route::post('/library/{book}/progress', [LibraryReaderController::class, 'progress'])
@@ -320,7 +319,7 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
             ->name('library.show');
 
         Route::get('/library/{slug}/read', [LibraryController::class, 'read'])
-            ->middleware('throttle:library.read')
+            ->middleware(['library.enabled', 'auth', 'throttle:library.read'])
             ->name('library.read');
     }
 

@@ -8,6 +8,7 @@ return [
         'index_description' => 'School textbooks, workbooks and reference books you can read in the browser.',
     ],
     'filters' => [
+        'toggle' => 'Filters',
         'grade' => 'Grade',
         'subject' => 'Subject',
         'type' => 'Type',
@@ -44,10 +45,11 @@ return [
         'saved' => 'Saved',
         'locked' => 'This book is part of a subscription.',
         'locked_action' => 'See plans',
+        'sign_in' => 'Sign in to read this book.',
+        'sign_in_action' => 'Sign in',
     ],
     'stats' => [
         'views' => '{0} No views|{1} :count view|[2,*] :count views',
-        'downloads' => '{0} No downloads|{1} :count download|[2,*] :count downloads',
         'pages' => '{1} :count page|[2,*] :count pages',
     ],
     'empty' => [

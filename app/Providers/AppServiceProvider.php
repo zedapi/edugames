@@ -64,6 +64,7 @@ use App\Services\Auth\DeviceSessionService;
 use App\Services\Auth\IpLocationService;
 use App\Services\Auth\LoginUserResolver;
 use App\Services\Games\ContentFreeze;
+use App\Services\Library\LibraryCdnReadMemo;
 use App\Services\Materials\AiGenerationConfig;
 use App\Services\Materials\AiGenerationMeter;
 use App\Services\Materials\AiMaterialAttemptState;
@@ -122,6 +123,10 @@ class AppServiceProvider extends ServiceProvider
         // One mmdb reader per request or job: the resolver opens it lazily and memoizes
         // per address, and the country resolver reads this binding on every lookup.
         $this->app->scoped(IpLocationService::class);
+
+        // One CDN read per asset per request. The management service is resolved fresh per
+        // admin-table row, so an instance memo would not bound the call.
+        $this->app->scoped(LibraryCdnReadMemo::class);
     }
 
     /**

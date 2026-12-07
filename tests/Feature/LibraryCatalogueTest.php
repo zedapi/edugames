@@ -6,7 +6,10 @@ use App\Models\LibraryBook;
 use App\Models\LibraryBookGrade;
 use App\Models\MediaAsset;
 use App\Models\User;
+use App\Services\Search\SearchDocumentIndexer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -60,6 +63,9 @@ function catalogueBook(array $overrides = [], array $gradeNumbers = []): Library
             'grade_number' => $number,
         ]);
     }
+
+    $book = $book->fresh(['subject']);
+    app(SearchDocumentIndexer::class)->indexModel($book);
 
     return $book->fresh();
 }
@@ -135,6 +141,8 @@ it('escapes wildcards in the search term rather than matching on them', function
     catalogueBook(['title' => 'Aniq nom']);
 
     $this->get('/uz/library?q=%')->assertOk()->assertDontSee('Aniq nom');
+    $this->get('/uz/library?q='.urlencode('A%q'))->assertOk()->assertDontSee('Aniq nom');
+    $this->get('/uz/library?q=niq')->assertOk()->assertSee('Aniq nom');
 });
 
 /**
@@ -198,8 +206,22 @@ it('shows a paid book with its metadata and a paywall instead of the read action
         ->assertOk()
         ->assertSee('Pulli kitob')
         ->assertSee('Kitob haqida qisqacha')
-        ->assertSee(__('library.detail.locked'))
-        ->assertDontSee(__('library.card.read'));
+        ->assertSee(__('library.detail.sign_in', [], 'uz'))
+        ->assertSee(__('library.detail.sign_in_action', [], 'uz'))
+        ->assertDontSee(__('library.detail.locked', [], 'uz'))
+        ->assertDontSee(__('library.card.read', [], 'uz'));
+
+    expect(session('url.intended'))->toContain('/library/'.$book->active_slug);
+
+    $account = User::factory()->create(['email_verified_at' => now()]);
+
+    $this->actingAs($account)
+        ->get('/uz/library/'.$book->active_slug)
+        ->assertOk()
+        ->assertSee(__('library.detail.locked', [], 'uz'))
+        ->assertSee(__('library.detail.locked_action', [], 'uz'))
+        ->assertDontSee(__('library.detail.sign_in', [], 'uz'))
+        ->assertDontSee(__('library.card.read', [], 'uz'));
 });
 
 it('never renders an unknown page count as zero', function (): void {
@@ -369,4 +391,122 @@ it('keeps the filter wording when a book exists but the language filter hides it
         ->getContent();
 
     expect(substr_count((string) $body, __('library.filters.reset', [], 'uz')))->toBe(2);
+
+    LibraryBook::query()->where('language', 'ru')->update(['is_active' => false]);
+    catalogueBook(['language' => 'uz', 'title' => 'Ozbekcha kitob']);
+    Cache::flush();
+
+    $this->get('/ru/library')
+        ->assertOk()
+        ->assertSee(__('library.empty.title', [], 'ru'))
+        ->assertDontSee(__('library.empty.catalogue_title', [], 'ru'))
+        ->assertSee('value="uz"', false);
+});
+
+it('describes the book once, in its own language, and with the stable cover address', function (): void {
+    $book = catalogueBook([
+        'title' => 'Strukturali kitob',
+        'active_slug' => 'strukturali-kitob',
+        'authors' => ['Alisher Navoiy'],
+        'language' => 'uz',
+        'publisher' => 'Oqituvchi nashriyoti',
+        'pages_count' => 148,
+    ]);
+    $cover = catalogueCover($book);
+    $image = e(url('/uz/images/'.$cover->uuid));
+
+    $this->get('/uz/library/'.$book->active_slug)
+        ->assertOk()
+        ->assertSee('"@type": "Book"', false)
+        ->assertSee('"name": "Strukturali kitob"', false)
+        ->assertSee('"inLanguage": "uz"', false)
+        ->assertSee('"name": "Alisher Navoiy"', false)
+        ->assertSee('"name": "Oqituvchi nashriyoti"', false)
+        ->assertSee('"numberOfPages": 148', false)
+        ->assertSee($image, false)
+        ->assertDontSee('sc=pages', false);
+
+    $sitemap = $this->get('/sitemap.xml')->assertOk()->getContent();
+
+    expect($sitemap)->toContain('/uz/library/strukturali-kitob')
+        ->and($sitemap)->not->toContain('/ru/library/strukturali-kitob');
+});
+
+it('never puts a page credential on a catalogue card', function (): void {
+    config()->set('edugames.media.cdn.enabled', true);
+    config()->set('edugames.media.cdn.internal_url', 'https://cdn.edugames.uz');
+    config()->set('edugames.media.cdn.base_url', 'https://cdn.edugames.uz');
+    config()->set('edugames.media.cdn.api_prefix', '/api/v1');
+    config()->set('edugames.media.cdn.hmac_secret', 'test-secret');
+    config()->set('edugames.media.cdn.ca_bundle', null);
+
+    Http::fake([
+        'https://cdn.edugames.uz/api/v1/media/*/signed-url' => Http::response([
+            'data' => ['url' => 'https://cdn.edugames.uz/s/cover?exp='.(time() + 500).'&sig=abc&c=300'],
+        ]),
+    ]);
+
+    $uploaded = catalogueBook(['title' => 'Yuklangan muqova']);
+    catalogueCover($uploaded);
+    $rendered = catalogueBook(['title' => 'Chizilgan muqova']);
+    catalogueCover($rendered);
+
+    $service = app(App\Services\Library\LibraryCatalogueService::class);
+    $guest = $service->cardPayload($uploaded->fresh(['coverMedia', 'subject', 'grades']), 'uz');
+    $account = User::factory()->create();
+    $signedIn = $service->cardPayload($rendered->fresh(['coverMedia', 'subject', 'grades']), 'uz', $account);
+
+    expect($guest['coverUrl'])->not->toContain('sc=pages')
+        ->and($guest['coverUrl'])->not->toContain('/p/')
+        ->and($signedIn['coverUrl'])->not->toContain('sc=pages')
+        ->and($signedIn['coverUrl'])->not->toContain('/p/');
+
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/signed-url')
+        && ($request->data()['scope'] ?? null) !== 'pages');
+    Http::assertNotSent(fn ($request): bool => ($request->data()['scope'] ?? null) === 'pages');
+});
+
+it('offers no download figure in the card payload', function (): void {
+    $payload = app(App\Services\Library\LibraryCatalogueService::class)
+        ->cardPayload(catalogueBook()->fresh(['coverMedia', 'subject', 'grades']), 'uz');
+
+    expect($payload)->not->toHaveKey('downloadsCount')
+        ->and($payload)->not->toHaveKey('downloads');
+});
+
+it('names no download string in any user-facing language', function (): void {
+    foreach (['en', 'uz', 'ru', 'de', 'es'] as $locale) {
+        /** @var array<string, mixed> $copy */
+        $copy = require lang_path($locale.'/library.php');
+        $stats = is_array($copy['stats'] ?? null) ? $copy['stats'] : [];
+
+        expect($stats)->not->toHaveKey('downloads');
+    }
+});
+
+it('translates the sign-in action in every user-facing language', function (string $locale, string $sentence, string $action): void {
+    $book = catalogueBook(['title' => 'Mehmon kitobi', 'active_slug' => 'mehmon-'.$locale]);
+
+    $this->get('/'.$locale.'/library/'.$book->active_slug)
+        ->assertOk()
+        ->assertSee($sentence)
+        ->assertSee($action)
+        ->assertDontSee('library.detail.sign_in', false);
+})->with([
+    'en' => ['en', 'Sign in to read this book.', 'Sign in'],
+    'uz' => ['uz', 'Bu kitobni o\'qish uchun tizimga kiring.', 'Kirish'],
+    'ru' => ['ru', 'Войдите, чтобы читать эту книгу.', 'Войти'],
+    'de' => ['de', 'Melden Sie sich an, um dieses Buch zu lesen.', 'Anmelden'],
+    'es' => ['es', 'Inicia sesión para leer este libro.', 'Iniciar sesión'],
+]);
+
+it('offers only languages that hold a published book', function (): void {
+    catalogueBook(['language' => 'uz', 'title' => 'Faqat ozbekcha']);
+    Cache::flush();
+
+    $this->get('/uz/library')
+        ->assertOk()
+        ->assertSee('value="uz"', false)
+        ->assertDontSee('value="ru"', false)
+        ->assertDontSee('value="en"', false);
 });

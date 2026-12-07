@@ -3,16 +3,14 @@
 namespace App\Filament\Resources\LibraryBooks\Tables;
 
 use App\Enums\LibraryAccessLevel;
+use App\Filament\Resources\LibraryBooks\LibraryBookTakedownActions;
 use App\Filament\Resources\LibraryBooks\Schemas\LibraryBookForm;
 use App\Models\LibraryBook;
 use App\Services\Library\LibraryBookManagementService;
 use App\Support\AdminIcon;
+use App\Support\MediaAssetUrl;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ForceDeleteAction;
-use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Tables\Columns\IconColumn;
@@ -70,6 +68,21 @@ class LibraryBooksTable
                     ->label(AdminIcon::label('heroicon-o-eye', __('admin.library.fields.is_active')))
                     ->boolean()
                     ->sortable(),
+                TextColumn::make('takedown_outcome')
+                    ->label(__('admin.library.fields.takedown_outcome'))
+                    ->formatStateUsing(fn (?string $state): string => filled($state)
+                        ? __('admin.library.takedown.'.$state)
+                        : ''),
+                TextColumn::make('cdn_blocked')
+                    ->label(__('admin.library.fields.blocked'))
+                    ->state(function (LibraryBook $record): string {
+                        $record->loadMissing('pdfMedia');
+                        $reason = MediaAssetUrl::cdnTerminalUnusable((array) data_get($record->pdfMedia?->metadata, 'cdn'));
+
+                        return $reason === 'blocked'
+                            ? __('admin.library.fields.blocked_yes')
+                            : __('admin.library.fields.blocked_no');
+                    }),
                 TextColumn::make('views_count')
                     ->label(AdminIcon::label('heroicon-o-chart-bar', __('admin.library.fields.views_count')))
                     ->sortable()
@@ -96,23 +109,16 @@ class LibraryBooksTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make()->using(function (LibraryBook $record): void {
-                    app(LibraryBookManagementService::class)->softDelete($record);
-                }),
+                LibraryBookTakedownActions::deleteAction(),
+                LibraryBookTakedownActions::liftAction(),
                 RestoreAction::make()->using(function (LibraryBook $record): LibraryBook {
                     return app(LibraryBookManagementService::class)->restore($record);
                 }),
-                ForceDeleteAction::make(),
+                LibraryBookTakedownActions::forceDeleteAction(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()->using(function ($records): void {
-                        $service = app(LibraryBookManagementService::class);
-
-                        foreach ($records as $record) {
-                            $service->softDelete($record);
-                        }
-                    }),
+                    LibraryBookTakedownActions::bulkDelete(),
                     RestoreBulkAction::make()->using(function ($records): void {
                         $service = app(LibraryBookManagementService::class);
 
@@ -120,7 +126,7 @@ class LibraryBooksTable
                             $service->restore($record);
                         }
                     }),
-                    ForceDeleteBulkAction::make(),
+                    LibraryBookTakedownActions::bulkForceDelete(),
                 ]),
             ]);
     }

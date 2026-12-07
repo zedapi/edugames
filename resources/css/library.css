@@ -12,6 +12,53 @@
     padding: 0 1.25rem 1.25rem;
 }
 
+.library-filters__toggle {
+    align-items: center;
+    background-color: #fff;
+    border: 1px solid var(--color-gray-200, #e4e7ec);
+    border-radius: 0.75rem;
+    color: var(--color-gray-700, #344054);
+    display: flex;
+    font-size: 0.875rem;
+    font-weight: 500;
+    gap: 0.5rem;
+    justify-content: space-between;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.875rem;
+    width: 100%;
+}
+
+.library-filters__toggle-label {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.5rem;
+}
+
+.library-filters__toggle-chevron {
+    transition: transform 150ms ease;
+}
+
+.library-filters__toggle[aria-expanded='true'] .library-filters__toggle-chevron {
+    transform: rotate(180deg);
+}
+
+.library-filters__toggle:focus-visible {
+    border-color: var(--color-brand-400, #7592ff);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgb(70 95 255 / 0.1);
+}
+
+.library-filters__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+}
+
+.library-filters__body[hidden] {
+    display: none;
+}
+
 .library-filters__grid {
     display: grid;
     gap: 0.75rem;
@@ -324,6 +371,12 @@
 }
 
 @media (min-width: 640px) {
+    /* From here the grid is two columns and the whole block fits above the cards, so the
+       button that collapses it has nothing left to do. */
+    .library-filters__toggle {
+        display: none;
+    }
+
     .library-filters__grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -369,6 +422,7 @@
 
 .dark .library-field__control,
 .dark .library-button,
+.dark .library-filters__toggle,
 .dark .library-card {
     background-color: rgb(255 255 255 / 0.03);
     border-color: var(--color-gray-800, #1d2939);

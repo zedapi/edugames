@@ -86,18 +86,22 @@ class LibraryReaderController extends Controller
 
         $viewer = $request->user();
 
-        if ($viewer === null || (! $book->isPublished() && ! $this->access->canManage($viewer))) {
+        if ($viewer === null) {
             return ApiResponse::error('library_forbidden', 'library.reader.forbidden', 403);
         }
 
         $identity = 'u:'.$viewer->getKey();
 
-        $saved = DB::transaction(function () use ($book, $viewer, $identity): bool {
-            $existing = LibraryBookSave::query()
-                ->where('book_id', $book->getKey())
-                ->where('identity_key', $identity)
-                ->first();
+        $existing = LibraryBookSave::query()
+            ->where('book_id', $book->getKey())
+            ->where('identity_key', $identity)
+            ->first();
 
+        if ($existing === null && ! $this->access->isEntitled($viewer, $book)) {
+            return ApiResponse::error('library_forbidden', 'library.reader.forbidden', 403);
+        }
+
+        $saved = DB::transaction(function () use ($book, $viewer, $identity, $existing): bool {
             if ($existing !== null) {
                 $existing->delete();
 

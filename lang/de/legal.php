@@ -154,7 +154,8 @@ return [
                         'Betriebsdaten wie IP-Adresse, Browser- und Gerätedetails, Benachrichtigungshistorie und Aktivitätseinträge, die für Sicherheit, Moderation und Fehlersuche erforderlich sind.',
                         'Tarif- und Zahlungsdaten wie ausgewählter Tarif, Zahlungsreferenzen, Providerantworten, Promo-Nutzung und Verlauf des Abonnementstatus.',
                         'Daten des Erstattungsantrags wie der Grund, den Sie beim Absenden angeben und der verschlüsselt gespeichert wird, sowie nach der Genehmigung einer Erstattung für eine Zahlung mit einer lokalen Zahlungsmethode die Bank- oder Kartendaten, die der Support im Supportvorgang erfragt, damit Mitarbeiter die Überweisung manuell ausführen. Eine Zahlung mit einer internationalen Karte wird über den Zahlungsprovider auf dieselbe Karte zurückerstattet, sodass solche Daten nicht erhoben werden.',
-                        'Daten von nicht angemeldeten Besuchern, die an einer langlebigen Kennung im Browser statt an einem Konto hängen. Dazu gehören Daten aus kostenlosen Spielen, etwa der vor einer Runde eingegebene Spielername und die erreichte Punktzahl; sie dienen nur der Bestenliste dieses Spiels und werden :guest_days Tage nach der Runde gelöscht. Beim Öffnen eines Buches in der Bibliothek kommt ein Eintrag pro Buch und Tag hinzu, damit dieselbe Person einmal gezählt wird; er wird nach :library_event_days Tagen gelöscht.',
+                        'Lesedaten der Bibliothek, etwa welche Titel ein Konto geöffnet hat (ein Eintrag pro Buch und Tag), die zuletzt gelesene Seite und gesetzte Lesezeichen; die Öffnungseinträge werden nach :library_event_days Tagen gelöscht.',
+                        'Daten von nicht angemeldeten Besuchern, die an einer langlebigen Kennung im Browser statt an einem Konto hängen. Dazu gehören Daten aus kostenlosen Spielen, etwa der vor einer Runde eingegebene Spielername und die erreichte Punktzahl; sie dienen nur der Bestenliste dieses Spiels und werden :guest_days Tage nach der Runde gelöscht.',
                     ],
                 ],
                 [
@@ -277,7 +278,7 @@ return [
             'sections' => [
                 [
                     'title' => '1. Erforderliche Cookies',
-                    'body' => 'EduGames.uz verwendet erforderliche Cookies und Sitzungsspeicher für den Login-Status, Betrugsschutz, die Integrität von CSRF/Sitzung, die Fortsetzung von Sprach- oder Regionseinstellungen und andere grundlegende Plattformfunktionen. Ein gesondertes langlebiges Cookie wird für nicht angemeldete Gäste gesetzt: Es enthält eine zufällige Kennung, die das eigene Ergebnis dieses Gastes zwischen den Runden in der Bestenliste eines kostenlosen Spiels hält und das Öffnen eines Bibliotheksbuches einmal pro Tag zählt. Es trägt keine Profildaten; die zugehörigen Ranglisteneinträge werden :guest_days Tage nach der Runde gelöscht, die Bibliothekseinträge :library_event_days Tage nach dem Öffnen des Buches.',
+                    'body' => 'EduGames.uz verwendet erforderliche Cookies und Sitzungsspeicher für den Login-Status, Betrugsschutz, die Integrität von CSRF/Sitzung, die Fortsetzung von Sprach- oder Regionseinstellungen und andere grundlegende Plattformfunktionen. Ein gesondertes langlebiges Cookie wird für nicht angemeldete Gäste gesetzt: Es enthält eine zufällige Kennung, die das eigene Ergebnis dieses Gastes zwischen den Runden in der Bestenliste eines kostenlosen Spiels hält. Es trägt keine Profildaten; die zugehörigen Ranglisteneinträge werden :guest_days Tage nach der Runde gelöscht.',
                 ],
                 [
                     'title' => '2. Performance und Analytik',

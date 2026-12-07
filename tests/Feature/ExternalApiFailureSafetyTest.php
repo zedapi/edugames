@@ -40,6 +40,7 @@ it('keeps an explicit inventory of application HTTP clients', function (): void 
         'app/Services/Billing/Refunds/ClickRefundGateway.php',
         'app/Services/Billing/Refunds/PaynetRefundGateway.php',
         'app/Services/Geoip/GeoipDatabaseUpdater.php',
+        'app/Services/Library/LibraryBookImporter.php',
         'app/Services/Mail/BrevoTransactionalMailService.php',
         'app/Services/Materials/OpenAiResponseService.php',
         'app/Services/Media/CdnMediaClient.php',
@@ -62,6 +63,8 @@ it('rejects raw external failure text outside narrow business-data reads', funct
         'app/Http/Controllers/GameMediaController.php',
         'app/Http/Controllers/TelegramWebhookController.php',
         'app/Jobs/SendContactMessageAlertJob.php',
+        'app/Services/Library/LibraryBookDirectoryImporter.php',
+        'app/Services/Library/LibraryCoverAttacher.php',
         'app/Services/Media/MediaUploadService.php',
     ];
     $scopedFiles = array_values(array_unique([...$httpFiles, ...$adjacentFailureFiles]));
@@ -73,6 +76,7 @@ it('rejects raw external failure text outside narrow business-data reads', funct
     $bodyReadAllowlist = [
         'app/Services/Auth/GoogleProfileAvatarService.php' => ['$binary = $response->body();'],
         'app/Services/Geoip/GeoipDatabaseUpdater.php' => ['$expected = strtolower((string) strtok(trim($response->body()'],
+        'app/Services/Library/LibraryBookImporter.php' => ['$binary = $response->body();'],
         'app/Console/Commands/SeedPlatformBlogPosts.php' => ['$binary = $response->body();'],
     ];
 

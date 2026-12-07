@@ -52,13 +52,22 @@
                                 <x-menu.icon name="book-open" class="h-4 w-4" aria-hidden="true" />
                                 {{ __('library.card.read') }}
                             </a>
-                        @else
+                        @elseif (auth()->check())
                             <div class="library-paywall">
                                 <p class="library-paywall__text">{{ __('library.detail.locked') }}</p>
                                 <a href="{{ \App\Support\Localization::path('/pricing', $locale) }}"
                                     class="library-button library-button--primary library-detail__action">
                                     <x-menu.icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
                                     {{ __('library.detail.locked_action') }}
+                                </a>
+                            </div>
+                        @else
+                            <div class="library-paywall">
+                                <p class="library-paywall__text">{{ __('library.detail.sign_in') }}</p>
+                                <a href="{{ \App\Support\Localization::path('/login', $locale) }}"
+                                    class="library-button library-button--primary library-detail__action">
+                                    <x-menu.icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
+                                    {{ __('library.detail.sign_in_action') }}
                                 </a>
                             </div>
                         @endif
