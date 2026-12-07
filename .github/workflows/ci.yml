@@ -312,6 +312,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
+    # The guest round quota keeps its per-day counters and its experiment sketches in
+    # Redis, not in the cache store `phpunit.xml` fakes, so those cases reach a real
+    # server; without one they fail with "Connection refused [tcp://127.0.0.1:6379]".
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
