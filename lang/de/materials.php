@@ -37,6 +37,9 @@ return array_replace_recursive($base, [
     'topic_title' => 'Aufgaben zum Thema',
     'topic_subtitle' => 'Erstellen Sie Aufgaben passend zu Klasse, Fach und Thema.',
     'topic_default_title' => 'Aufgaben-Entwurf',
+    'presentation_title' => 'Präsentation',
+    'presentation_default_title' => 'Präsentationsentwurf',
+    'presentation_conflict' => 'Diese Präsentation wurde woanders gespeichert. Laden Sie die Seite neu.',
     'topic_official_subtitle' => 'Aufgaben, Lösungen und Exportfunktionen in einem Arbeitsbereich.',
     'topic_card_title' => 'Aufgaben',
     'topic_card_text' => 'Bereiten Sie Tests, Kurzantworten und Lückentext-Aufgaben passend zum Thema vor.',
@@ -231,6 +234,7 @@ return array_replace_recursive($base, [
         'invalid_math_crossword_payload' => 'Die Daten des Mathe-Kreuzworträtsels sind unvollständig. Platzierte Ausdrücke, Hinweise und ausgeblendete Felder sind erforderlich.',
         'invalid_worksheet_payload' => 'Das Arbeitsblatt muss mindestens eine Aufgabe enthalten.',
         'invalid_topic_payload' => 'Die Aufgabenliste darf nicht leer sein.',
+        'invalid_presentation_payload' => 'Die Präsentation konnte nicht gespeichert werden.',
         'task_required' => 'Mindestens eine Aufgabe muss ausgewählt werden.',
         'task_count_mismatch' => 'Die Aufgabenanzahl muss der Summe der ausgewählten Aufgabentyp-Anzahlen entsprechen.',
         'task_type_missing_count' => 'Jeder ausgewählte Aufgabentyp braucht eine positive Anzahl, und deaktivierte Typen müssen bei null bleiben.',
@@ -253,6 +257,7 @@ return array_replace_recursive($base, [
         'worksheet' => 'Arbeitsblatt',
         'math-crossword' => 'Mathe-Kreuzworträtsel',
         'topic' => 'Themenaufgaben',
+        'presentation' => 'Präsentation',
     ],
     'saved_dashboard' => [
         'pagination' => [

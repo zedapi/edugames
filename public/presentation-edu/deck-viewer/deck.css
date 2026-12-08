@@ -242,3 +242,13 @@ button,select,input,textarea{font:inherit;color:inherit}
 
 /* ───────── kichik ekranlar uchun UI ───────── */
 @media (max-width:640px){.btn .lbl{display:none}.bar .count{position:static;transform:none}.panel .row,.panel .row3{grid-template-columns:1fr}}
+
+.workspace{flex:1;min-height:0;display:flex}
+.filmstrip{width:200px;overflow:auto;background:#10131c;display:flex;flex-direction:column;gap:4px;padding:8px;flex:none}
+.filmstrip[hidden]{display:none}
+.film{text-align:left;background:transparent;color:#fff;border:0;border-radius:8px;padding:8px;cursor:pointer}
+.film.is-on{background:rgba(255,255,255,.12)}
+.ed[contenteditable="true"]{outline:2px solid #fff;background:rgba(255,255,255,.14);border-radius:6px}
+#edit-sheet{display:none;width:100%;min-height:88px;margin:0;padding:12px;border:0;background:#1b2044;color:#fff}
+@media (max-width:799px){#edit-sheet.is-open{display:block}}
+.app.is-present .filmstrip{display:none}

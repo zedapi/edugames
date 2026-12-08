@@ -1,0 +1,762 @@
+<?php
+
+use App\Jobs\RunAiMaterialGeneration;
+use App\Models\AiMaterialAttempt;
+use App\Models\AppSetting;
+use App\Models\FeatureUsage;
+use App\Models\Plan;
+use App\Models\SavedItem;
+use App\Models\Subscription;
+use App\Models\User;
+use App\Services\Materials\AiGenerationConfig;
+use App\Services\Materials\AiGenerationMeter;
+use App\Services\Materials\AiMaterialAttemptRunner;
+use App\Services\Materials\SavedMaterialService;
+use App\Services\Presentation\DeckProviderClient;
+use Database\Seeders\PlansSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    $this->seed(PlansSeeder::class);
+    config([
+        'edugames.openai.topic_key' => 'sk-presentation-test',
+        'edugames.openai.crossword_key' => 'sk-crossword-test',
+        'edugames.openai.generation_enabled' => true,
+    ]);
+});
+
+afterEach(function (): void {
+    set_time_limit(0);
+});
+
+function presentationBrowserHeaders(array $overrides = []): array
+{
+    return array_filter([
+        'User-Agent' => 'Pest Test Browser',
+        'Accept' => 'application/json',
+        'Content-Type' => 'application/json',
+        'X-Requested-With' => 'XMLHttpRequest',
+        'Origin' => config('app.url'),
+        'Referer' => config('app.url').'/uz/dashboard',
+        ...$overrides,
+    ], fn (string $value): bool => $value !== '');
+}
+
+function presentationQueueUser(): User
+{
+    $user = User::factory()->create();
+    $plan = Plan::query()->where('code', 'premium')->firstOrFail();
+    $now = now();
+
+    Subscription::query()->create([
+        'user_id' => $user->id,
+        'plan_id' => $plan->id,
+        'status' => 'active',
+        'source' => 'test',
+        'starts_at' => $now,
+        'ends_at' => $now->copy()->addMonths((int) $plan->duration_months)->endOfDay(),
+        'current_period_starts_at' => $now,
+        'current_period_ends_at' => $now->copy()->addMonth()->endOfDay(),
+    ]);
+
+    return $user;
+}
+
+function presentationTopicUsed(User $user): int
+{
+    return (int) FeatureUsage::query()
+        ->where('user_id', $user->id)
+        ->where('feature_key', 'topic')
+        ->value('used_count');
+}
+
+function presentationCrosswordUsed(User $user): int
+{
+    return (int) (app(App\Services\Materials\CrosswordUsageService::class)->snapshot($user)['used'] ?? 0);
+}
+
+function loadDeckEngine(): void
+{
+    require_once app_path('Services/Presentation/DeckEngine.php');
+}
+
+function presentationRawSlides(int $count = 8, array $replace = []): array
+{
+    $slides = [
+        ['layout' => 'title', 'kicker' => 'Fan', 'title' => 'Fotosintez', 'subtitle' => 'Yoruglik', 'note' => 'Kirish'],
+        ['layout' => 'goals', 'title' => 'Maqsadlar', 'items' => ['Bir', 'Ikki', 'Uch', 'Tort']],
+        ['layout' => 'bullets', 'title' => 'Faktlar', 'lead' => 'Asosiy', 'items' => ['A band', 'B band', 'C band', 'D band']],
+        ['layout' => 'formula', 'title' => 'Formula', 'formula' => 'CO_{2}', 'caption' => 'Gaz', 'legend' => [['symbol' => 'CO2', 'meaning' => 'karbonat angidrid']]],
+        ['layout' => 'cards', 'title' => 'Kartalar', 'lead' => 'Uchta', 'cards' => [
+            ['heading' => 'Bir', 'text' => 'Matn bir'],
+            ['heading' => 'Ikki', 'text' => 'Matn ikki'],
+            ['heading' => 'Uch', 'text' => 'Matn uch'],
+        ]],
+        ['layout' => 'table', 'title' => 'Jadval', 'columns' => ['Nom', 'Qiymat'], 'rows' => [['Suv', 'H2O'], ['Gaz', 'CO2']]],
+        ['layout' => 'summary', 'title' => 'Xulosa', 'points' => ['P1', 'P2', 'P3', 'P4', 'P5']],
+        ['layout' => 'closing', 'title' => 'Yakun', 'subtitle' => 'Tugadi', 'homework' => ['Oqing', 'Yozing']],
+    ];
+
+    while (count($slides) < $count) {
+        $fact = [
+            'layout' => 'fact',
+            'title' => 'Fakt '.count($slides),
+            'value' => (string) count($slides),
+            'label' => 'Belgi',
+            'text' => 'Qisqa matn',
+        ];
+        array_splice($slides, count($slides) - 1, 0, [$fact]);
+    }
+
+    foreach ($replace as $index => $slide) {
+        $slides[$index] = $slide;
+    }
+
+    if (count($slides) !== $count) {
+        throw new RuntimeException('presentation fixture slide count');
+    }
+
+    return $slides;
+}
+
+function presentationQuizSlide(): array
+{
+    $question = function (string $suffix, string $answer): array {
+        return [
+            'question' => 'Savol '.$suffix,
+            'options' => ['A'.$suffix, 'B'.$suffix, 'C'.$suffix, 'D'.$suffix],
+            'answer' => $answer,
+            'explanation' => 'Sabab '.$suffix,
+        ];
+    };
+
+    return [
+        'layout' => 'quiz',
+        'title' => 'Test',
+        'questions' => [
+            $question('1', 'A1'),
+            $question('2', 'B2'),
+            $question('3', 'C3'),
+        ],
+    ];
+}
+
+function presentationEnvelope(int $count = 8, array $replace = []): array
+{
+    loadDeckEngine();
+    $raw = presentationRawSlides($count, $replace);
+    $input = deck_normalize_request([
+        'topic' => 'Fotosintez',
+        'slide_count' => $count,
+        'brief' => '',
+    ]);
+
+    return deck_build_envelope($input, deck_normalize_slides(['slides' => $raw], $input), microtime(true));
+}
+
+function savePresentationDeck(User $user, array $envelope): SavedItem
+{
+    return app(SavedMaterialService::class)->save(
+        $user,
+        'presentation',
+        (string) $envelope['title'],
+        ['version' => 1, 'data' => $envelope],
+        null,
+        ['visibility' => 'private', 'status' => 'draft'],
+    );
+}
+
+function postPresentation(User $user, array $overrides = []): Illuminate\Testing\TestResponse
+{
+    return test()->actingAs($user)->postJson('/api/v1/presentation/deck', array_merge([
+        'topic' => 'Fotosintez',
+        'slide_count' => 8,
+    ], $overrides), presentationBrowserHeaders());
+}
+
+function fakePresentationDeck(?array $slides = null): void
+{
+    $slides ??= presentationRawSlides();
+
+    Http::fake([
+        'https://api.openai.com/*' => Http::response([
+            'choices' => [[
+                'message' => ['content' => json_encode(['slides' => $slides], JSON_UNESCAPED_UNICODE)],
+            ]],
+        ]),
+    ]);
+}
+
+function runPushedPresentationJob(): void
+{
+    $job = null;
+    Queue::assertPushed(RunAiMaterialGeneration::class, function (RunAiMaterialGeneration $pushed) use (&$job): bool {
+        $job = $pushed;
+
+        return true;
+    });
+
+    expect($job)->toBeInstanceOf(RunAiMaterialGeneration::class);
+    $job->handle(app(AiMaterialAttemptRunner::class));
+}
+
+function patchPresentation(User $user, SavedItem $saved, array $payload, ?string $updatedAt = null, array $extra = []): Illuminate\Testing\TestResponse
+{
+    return test()->actingAs($user)->patchJson(
+        '/api/v1/materials/presentation/'.$saved->uuid,
+        array_merge($extra, [
+            'payload' => $payload,
+            'updated_at' => $updatedAt ?? $saved->fresh()->updated_at?->toIso8601String(),
+        ]),
+        presentationBrowserHeaders(),
+    );
+}
+
+it('T2-1 refuses a presentation while the admin kill switch is off and writes no attempt', function (): void {
+    config(['edugames.openai.generation_enabled' => true]);
+    AppSetting::query()->create([
+        'group' => 'ai',
+        'key' => 'generation_enabled',
+        'type' => 'bool',
+        'value' => false,
+    ]);
+
+    $user = presentationQueueUser();
+
+    postPresentation($user)
+        ->assertStatus(422)
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('message', __('materials.errors.ai_not_configured'));
+
+    expect(AiMaterialAttempt::query()->count())->toBe(0)
+        ->and(app(AiGenerationMeter::class)->accountSpent($user->getKey()))->toBe(0)
+        ->and(presentationTopicUsed($user))->toBe(0);
+});
+
+it('T2-2 accepts a presentation without calling the provider during the request', function (): void {
+    Queue::fake();
+    fakePresentationDeck();
+    $user = presentationQueueUser();
+
+    postPresentation($user)
+        ->assertStatus(202)
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('status', 'queued')
+        ->assertJsonStructure(['attempt_id', 'poll_url', 'poll_interval_ms', 'max_wait_ms', 'usage', 'message']);
+
+    Http::assertNothingSent();
+    Queue::assertPushed(RunAiMaterialGeneration::class, 1);
+});
+
+it('T2-3 spends the meter once after the provider call is dispatched', function (): void {
+    Queue::fake();
+    fakePresentationDeck();
+    $user = presentationQueueUser();
+
+    postPresentation($user)->assertStatus(202);
+    runPushedPresentationJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail();
+
+    expect($attempt->status)->toBe(AiMaterialAttempt::STATUS_COMPLETED)
+        ->and($attempt->meter_spent_at)->not->toBeNull()
+        ->and(app(AiGenerationMeter::class)->accountSpent($user->getKey()))->toBe(1)
+        ->and(count(Http::recorded()))->toBe(1);
+});
+
+it('T2-4 leaves the meter at zero when the client never reaches the POST', function (): void {
+    loadDeckEngine();
+    Http::fake();
+    $client = Mockery::mock(DeckProviderClient::class);
+    $client->shouldReceive('call')->once()->andThrow(new DeckUpstreamException('stopped before the provider'));
+    app()->instance(DeckProviderClient::class, $client);
+    app()->forgetInstance(App\Services\Presentation\PresentationDeckGenerator::class);
+    app()->forgetInstance(AiMaterialAttemptRunner::class);
+
+    $user = presentationQueueUser();
+    $attempt = AiMaterialAttempt::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'user_id' => $user->getKey(),
+        'kind' => AiMaterialAttempt::KIND_PRESENTATION,
+        'status' => AiMaterialAttempt::STATUS_QUEUED,
+        'locale' => 'uz',
+    ]);
+
+    app(AiMaterialAttemptRunner::class)->run((int) $attempt->getKey(), deck_normalize_request([
+        'topic' => 'Fotosintez',
+        'slide_count' => 8,
+    ]), []);
+
+    expect($attempt->fresh()->meter_spent_at)->toBeNull()
+        ->and(app(AiGenerationMeter::class)->accountSpent($user->getKey()))->toBe(0)
+        ->and(count(Http::recorded()))->toBe(0)
+        ->and($attempt->fresh()->error_code)->toBe('upstream_error');
+});
+
+it('T2-5 refunds the topic allowance when the in-flight insert loses', function (): void {
+    Queue::fake();
+    $user = presentationQueueUser();
+    $holder = User::factory()->create();
+
+    AiMaterialAttempt::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'user_id' => $holder->getKey(),
+        'kind' => AiMaterialAttempt::KIND_PRESENTATION,
+        'status' => AiMaterialAttempt::STATUS_QUEUED,
+        'in_flight_owner' => (string) $user->getKey(),
+        'locale' => 'uz',
+    ]);
+
+    postPresentation($user)
+        ->assertStatus(429)
+        ->assertJsonPath('message', __('materials.errors.ai_in_flight'));
+
+    $usage = FeatureUsage::query()
+        ->where('user_id', $user->id)
+        ->where('feature_key', 'topic')
+        ->first();
+
+    expect($usage)->not->toBeNull()
+        ->and((int) $usage->used_count)->toBe(0)
+        ->and(presentationCrosswordUsed($user))->toBe(0)
+        ->and(AiMaterialAttempt::query()->where('user_id', $user->getKey())->count())->toBe(0);
+
+    Queue::assertNothingPushed();
+});
+
+it('T2-5b refunds the topic allowance when a presentation fails after admission', function (): void {
+    Queue::fake();
+    Http::fake([
+        'https://api.openai.com/*' => Http::response(['error' => ['message' => 'unavailable']], 503),
+    ]);
+    $user = presentationQueueUser();
+
+    postPresentation($user)->assertStatus(202);
+    expect(presentationTopicUsed($user))->toBe(1)
+        ->and(presentationCrosswordUsed($user))->toBe(0);
+
+    runPushedPresentationJob();
+
+    expect(presentationTopicUsed($user))->toBe(0)
+        ->and(presentationCrosswordUsed($user))->toBe(0)
+        ->and(AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail()->error_code)->toBe('upstream_error');
+});
+
+it('T2-6 consumes the topic allowance and leaves the crossword allowance', function (): void {
+    Queue::fake();
+    fakePresentationDeck();
+    $user = presentationQueueUser();
+
+    postPresentation($user)->assertStatus(202);
+
+    expect(presentationTopicUsed($user))->toBe(1)
+        ->and(presentationCrosswordUsed($user))->toBe(0);
+});
+
+it('T2-7 shares the in-flight slot with a crossword request', function (): void {
+    Queue::fake();
+    fakePresentationDeck();
+    $user = presentationQueueUser();
+
+    postPresentation($user)->assertStatus(202);
+
+    test()->actingAs($user)->postJson('/api/v1/materials/crossword/generate', [
+        'topic' => 'Tabiat',
+        'word_count' => 5,
+        'custom_words' => [],
+    ], presentationBrowserHeaders())
+        ->assertStatus(429)
+        ->assertJsonPath('message', __('materials.errors.ai_in_flight'));
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->getKey())->where('kind', AiMaterialAttempt::KIND_PRESENTATION)->firstOrFail();
+
+    expect(presentationTopicUsed($user))->toBe(1)
+        ->and(presentationCrosswordUsed($user))->toBe(0)
+        ->and($attempt->in_flight_owner)->toBe((string) $user->getKey());
+});
+
+it('T2-7 counts every in-flight kind before the unique owner is checked', function (): void {
+    Queue::fake();
+    $user = presentationQueueUser();
+
+    AiMaterialAttempt::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'user_id' => $user->getKey(),
+        'kind' => AiMaterialAttempt::KIND_PRESENTATION,
+        'status' => AiMaterialAttempt::STATUS_QUEUED,
+        'in_flight_owner' => 'not-the-crossword-slot',
+        'locale' => 'uz',
+    ]);
+
+    test()->actingAs($user)->postJson('/api/v1/materials/crossword/generate', [
+        'topic' => 'Tabiat',
+        'word_count' => 5,
+        'custom_words' => [],
+    ], presentationBrowserHeaders())
+        ->assertStatus(429)
+        ->assertJsonPath('message', __('materials.errors.ai_in_flight'));
+
+    expect(presentationCrosswordUsed($user))->toBe(0)
+        ->and(presentationTopicUsed($user))->toBe(0);
+});
+
+it('T2-8 refuses a spent account day at the throttle and sends the limit headers', function (): void {
+    config(['edugames.openai.daily_generation_limit' => 1, 'edugames.openai.daily_platform_limit' => 400]);
+    Queue::fake();
+    $user = presentationQueueUser();
+    app(AiGenerationMeter::class)->spend($user->getKey());
+
+    $response = postPresentation($user)->assertStatus(429);
+
+    expect($response->headers->get('X-RateLimit-Limit'))->not->toBeNull()
+        ->and($response->headers->get('Retry-After'))->not->toBeNull()
+        ->and(AiMaterialAttempt::query()->count())->toBe(0);
+});
+
+it('T2-9 reads the presentation deadline instead of the crossword deadline', function (): void {
+    expect(AiGenerationConfig::deadlineSeconds(AiMaterialAttempt::KIND_PRESENTATION))->toBe(90)
+        ->and(AiGenerationConfig::deadlineSeconds(AiMaterialAttempt::KIND_CROSSWORD))->toBe(45);
+});
+
+it('T2-10a includes a raised presentation deadline in the longest deadline', function (): void {
+    config(['ai_generation.presentation_deadline_seconds' => 140]);
+
+    expect(AiGenerationConfig::longestDeadlineSeconds())->toBe(140);
+});
+
+it('T2-10b reports an invalid timing chain when the presentation deadline passes the job timeout', function (): void {
+    config([
+        'ai_generation.presentation_deadline_seconds' => 140,
+        'ai_generation.job_timeout_seconds' => 130,
+    ]);
+
+    expect(AiGenerationConfig::timingChainIsValid())->toBeFalse();
+});
+
+it('T2-11 keeps the presentation deadline plus the repair budget inside the job timeout', function (): void {
+    $sum = AiGenerationConfig::deadlineSeconds(AiMaterialAttempt::KIND_PRESENTATION)
+        + AiGenerationConfig::presentationRepairSeconds();
+
+    expect($sum)->toBeLessThan(AiGenerationConfig::jobTimeoutSeconds());
+});
+
+it('T2-12 sends at most two provider calls for one attempt', function (): void {
+    Queue::fake();
+    Http::fake([
+        'https://api.openai.com/*' => Http::sequence()
+            ->push(['choices' => [['message' => ['content' => '{"slides":[]}']]]])
+            ->push(['choices' => [['message' => ['content' => '{"slides":[]}']]]])
+            ->push(['choices' => [['message' => ['content' => json_encode(['slides' => presentationRawSlides()])]]]]),
+    ]);
+    $user = presentationQueueUser();
+
+    postPresentation($user)->assertStatus(202);
+    runPushedPresentationJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail();
+
+    expect(count(Http::recorded()))->toBe(2)
+        ->and($attempt->status)->toBe(AiMaterialAttempt::STATUS_FAILED)
+        ->and($attempt->error_code)->toBe('generation_refused');
+});
+
+it('T2-13 fails an upstream provider error as upstream_error', function (): void {
+    Queue::fake();
+    Http::fake([
+        'https://api.openai.com/*' => Http::response(['error' => ['message' => 'unavailable']], 503),
+    ]);
+    $user = presentationQueueUser();
+
+    postPresentation($user)->assertStatus(202);
+    runPushedPresentationJob();
+
+    expect(AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail()->error_code)->toBe('upstream_error');
+});
+
+it('T2-13 fails invalid provider JSON as generation_refused', function (): void {
+    Queue::fake();
+    Http::fake([
+        'https://api.openai.com/*' => Http::response([
+            'choices' => [['message' => ['content' => 'not-json']]],
+        ]),
+    ]);
+    $user = presentationQueueUser();
+
+    postPresentation($user)->assertStatus(202);
+    runPushedPresentationJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail();
+
+    expect($attempt->error_code)->toBe('generation_refused')
+        ->and($attempt->error_code)->not->toBe('internal_error');
+});
+
+it('T2-14 returns the topic usage snapshot for a presentation poll', function (): void {
+    Queue::fake();
+    fakePresentationDeck();
+    $user = presentationQueueUser();
+
+    $accepted = postPresentation($user)->assertStatus(202);
+    runPushedPresentationJob();
+
+    test()->actingAs($user)->getJson((string) $accepted->json('poll_url'), presentationBrowserHeaders())
+        ->assertOk()
+        ->assertJsonPath('status', 'completed')
+        ->assertJsonPath('usage.used', 1);
+
+    expect(presentationTopicUsed($user))->toBe(1)
+        ->and(presentationCrosswordUsed($user))->toBe(0);
+});
+
+it('T2-16 stores a completed presentation as a presentation saved item', function (): void {
+    Queue::fake();
+    fakePresentationDeck();
+    $user = presentationQueueUser();
+
+    postPresentation($user)->assertStatus(202);
+    runPushedPresentationJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail();
+    $saved = SavedItem::query()->where('user_id', $user->getKey())->first();
+
+    expect($attempt->status)->toBe(AiMaterialAttempt::STATUS_COMPLETED)
+        ->and($attempt->error_code)->toBeNull()
+        ->and($saved)->not->toBeNull()
+        ->and($saved->item_type)->toBe('presentation')
+        ->and($saved->visibility)->toBe(SavedItem::VISIBILITY_PRIVATE)
+        ->and($saved->status)->toBe('draft');
+});
+
+it('T2-17 translates the saved type label in each shipped locale', function (): void {
+    Queue::fake();
+    fakePresentationDeck();
+    $user = presentationQueueUser();
+    $user->forceFill(['locale' => null])->save();
+
+    $accepted = postPresentation($user)->assertStatus(202);
+    runPushedPresentationJob();
+
+    $labels = [
+        'uz' => 'Taqdimot',
+        'ru' => 'Презентация',
+        'en' => 'Presentation',
+        'de' => 'Präsentation',
+        'es' => 'Presentación',
+    ];
+
+    foreach ($labels as $locale => $label) {
+        test()->actingAs($user)->getJson((string) $accepted->json('poll_url'), presentationBrowserHeaders([
+            'Accept-Language' => $locale,
+        ]))
+            ->assertOk()
+            ->assertJsonPath('saved.type_label', $label);
+    }
+});
+
+it('T3-1 keeps a presentation private when the save request asks for public', function (): void {
+    $user = presentationQueueUser();
+    $saved = savePresentationDeck($user, presentationEnvelope(10));
+
+    patchPresentation($user, $saved, $saved->payload, null, ['visibility' => 'public'])
+        ->assertOk();
+
+    expect($saved->fresh()->visibility)->toBe(SavedItem::VISIBILITY_PRIVATE)
+        ->and($saved->fresh()->payload['data']['slide_count'] ?? null)->toBe(10);
+});
+
+it('T3-2 hides another teacher deck behind 404 on the page and the patch', function (): void {
+    $owner = presentationQueueUser();
+    $other = presentationQueueUser();
+    $saved = savePresentationDeck($owner, presentationEnvelope());
+
+    test()->withoutExceptionHandling();
+
+    expect(fn () => test()->actingAs($other)->get('/uz/materials/presentation/'.$saved->uuid))
+        ->toThrow(Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+
+    test()->withExceptionHandling();
+
+    patchPresentation($other, $saved, $saved->payload)->assertNotFound();
+    expect($saved->fresh()->title)->toBe($saved->title);
+});
+
+it('T3-3 does not move updated_at when the page opens', function (): void {
+    $user = presentationQueueUser();
+    $saved = savePresentationDeck($user, presentationEnvelope());
+    $saved->forceFill(['updated_at' => now()->subHour()])->saveQuietly();
+    $stamp = $saved->fresh()->updated_at?->toIso8601String();
+
+    test()->actingAs($user)->get('/uz/materials/presentation/'.$saved->uuid)->assertOk();
+
+    expect($saved->fresh()->updated_at?->toIso8601String())->toBe($stamp);
+});
+
+it('T3-4 rejects a stale updated_at and leaves the stored deck', function (): void {
+    $user = presentationQueueUser();
+    $saved = savePresentationDeck($user, presentationEnvelope());
+    $payload = $saved->payload;
+    $payload['data']['deck']['slides'][0]['title'] = 'Boshqa sarlavha';
+
+    patchPresentation($user, $saved, $payload, now()->subDay()->toIso8601String())
+        ->assertStatus(409)
+        ->assertJsonPath('message', __('materials.presentation_conflict'));
+
+    expect(data_get($saved->fresh()->payload, 'data.deck.slides.0.title'))->toBe('Fotosintez');
+});
+
+it('T3-5 rejects an emptied quiz option and keeps the four stored options', function (): void {
+    $user = presentationQueueUser();
+    $saved = savePresentationDeck($user, presentationEnvelope(8, [5 => presentationQuizSlide()]));
+    $payload = $saved->payload;
+    $options = data_get($payload, 'data.deck.slides.5.questions.0.options');
+    $answer = data_get($payload, 'data.deck.slides.5.questions.0.answer');
+    $other = array_search($answer, $options, true) === 0 ? 1 : 0;
+    $payload['data']['deck']['slides'][5]['questions'][0]['options'][$other] = '';
+
+    patchPresentation($user, $saved, $payload)->assertStatus(422);
+
+    expect(data_get($saved->fresh()->payload, 'data.deck.slides.5.questions.0.options'))->toBe($options);
+});
+
+it('T3-6 moves the answer when the option that was the answer changes', function (): void {
+    $user = presentationQueueUser();
+    $saved = savePresentationDeck($user, presentationEnvelope(8, [5 => presentationQuizSlide()]));
+    $payload = $saved->payload;
+    $options = data_get($payload, 'data.deck.slides.5.questions.0.options');
+    $answer = data_get($payload, 'data.deck.slides.5.questions.0.answer');
+    $index = array_search($answer, $options, true);
+    $payload['data']['deck']['slides'][5]['questions'][0]['options'][$index] = 'Yangi javob';
+
+    patchPresentation($user, $saved, $payload)->assertOk();
+
+    $stored = data_get($saved->fresh()->payload, 'data.deck.slides.5.questions.0');
+
+    expect($stored['options'])->toHaveCount(4)
+        ->and($stored['answer'])->toBe('Yangi javob')
+        ->and($stored['options'][$index])->toBe('Yangi javob');
+});
+
+it('T3-7 rejects an answer that matches no option and leaves the slide', function (): void {
+    $user = presentationQueueUser();
+    $saved = savePresentationDeck($user, presentationEnvelope(8, [5 => presentationQuizSlide()]));
+    $before = data_get($saved->payload, 'data.deck.slides.5.questions.0');
+    $payload = $saved->payload;
+    $payload['data']['deck']['slides'][5]['questions'][0]['answer'] = 'nomatch';
+
+    patchPresentation($user, $saved, $payload)->assertStatus(422);
+
+    expect(data_get($saved->fresh()->payload, 'data.deck.slides.5.questions.0'))->toBe($before);
+});
+
+it('T3-8 stores a comparison as written instead of cutting it at the angle bracket', function (): void {
+    $user = presentationQueueUser();
+    $saved = savePresentationDeck($user, presentationEnvelope());
+    $payload = $saved->payload;
+    $payload['data']['deck']['slides'][3]['formula'] = '5<7';
+
+    patchPresentation($user, $saved, $payload)->assertOk();
+
+    expect(data_get($saved->fresh()->payload, 'data.deck.slides.3.formula'))->toBe('5<7');
+});
+
+it('T3-11 resolves the locale page for the owner and sends a guest to login', function (): void {
+    $user = presentationQueueUser();
+    $saved = savePresentationDeck($user, presentationEnvelope());
+
+    $guest = test()->get('/de/materials/presentation/'.$saved->uuid);
+    $guest->assertRedirect();
+    expect($guest->headers->get('Location'))->toContain('login');
+
+    test()->actingAs($user)->get('/de/materials/presentation/'.$saved->uuid)
+        ->assertOk()
+        ->assertSee('data-locale="de"', false)
+        ->assertSee('Fotosintez', false)
+        ->assertDontSee('id="api"', false)
+        ->assertDontSee('id="paste"', false);
+
+    test()->actingAs($user)->get('/uz/materials/presentation/create')
+        ->assertOk()
+        ->assertSee('id="gen"', false)
+        ->assertDontSee('id="api"', false)
+        ->assertDontSee('sample.js', false);
+
+    expect(is_file(public_path('presentation-edu/deck-viewer/index.html')))->toBeFalse()
+        ->and(is_file(public_path('presentation-edu/deck-viewer/sample.js')))->toBeFalse();
+});
+
+it('T3-14 keeps four sequential edits after each response updates the token', function (): void {
+    $user = presentationQueueUser();
+    $saved = savePresentationDeck($user, presentationEnvelope());
+    $payload = $saved->payload;
+    $stamp = $saved->updated_at?->toIso8601String();
+
+    $edits = [
+        function (array &$payload): void {
+            $payload['data']['deck']['slides'][0]['title'] = 'Yangi sarlavha';
+        },
+        function (array &$payload): void {
+            $payload['data']['deck']['slides'][4]['cards'][0]['text'] = 'Yangi karta';
+        },
+        function (array &$payload): void {
+            $payload['data']['deck']['slides'][5]['rows'][0][1] = 'Yangi katak';
+        },
+        function (array &$payload): void {
+            $payload['data']['deck']['slides'][2]['items'][0] = 'Yangi band';
+        },
+    ];
+
+    foreach ($edits as $edit) {
+        $edit($payload);
+        $response = patchPresentation($user, $saved, $payload, $stamp)->assertOk();
+        $stamp = $response->json('updated_at');
+        $this->travel(1)->seconds();
+    }
+
+    $fresh = $saved->fresh();
+
+    expect(data_get($fresh->payload, 'data.deck.slides.0.title'))->toBe('Yangi sarlavha')
+        ->and(data_get($fresh->payload, 'data.deck.slides.4.cards.0.text'))->toBe('Yangi karta')
+        ->and(data_get($fresh->payload, 'data.deck.slides.5.rows.0.1'))->toBe('Yangi katak')
+        ->and(data_get($fresh->payload, 'data.deck.slides.2.items.0'))->toBe('Yangi band');
+
+    $this->travelBack();
+});
+
+it('T3-16 rejects an editor patch that omits the browser header', function (): void {
+    $user = presentationQueueUser();
+    $saved = savePresentationDeck($user, presentationEnvelope());
+
+    test()->flushHeaders();
+    test()->actingAs($user)->patchJson(
+        '/api/v1/materials/presentation/'.$saved->uuid,
+        [
+            'payload' => $saved->payload,
+            'updated_at' => $saved->updated_at?->toIso8601String(),
+        ],
+        presentationBrowserHeaders(['X-Requested-With' => '']),
+    )->assertStatus(403)->assertJsonPath('code', 'browser_context_required');
+
+    expect(data_get($saved->fresh()->payload, 'data.deck.slides.0.title'))->toBe('Fotosintez');
+});
+
+it('keeps the deck viewer off the retired api paste and sample paths', function (): void {
+    $source = file_get_contents(public_path('presentation-edu/deck-viewer/deck.js'));
+
+    expect($source)->not->toContain('deck.api')
+        ->and($source)->not->toContain('paste-go')
+        ->and($source)->not->toContain('json.error')
+        ->and($source)->toContain('data-src')
+        ->and($source)->toContain('X-Requested-With')
+        ->and($source)->toContain('json.data')
+        ->and($source)->toContain('json.message')
+        ->and($source)->toContain('isContentEditable')
+        ->and($source)->toContain("applyUI(app?.dataset.locale || 'uz')")
+        ->and($source)->toContain('Zurück')
+        ->and($source)->toContain('Anterior')
+        ->and($source)->toContain('Oldingi');
+});

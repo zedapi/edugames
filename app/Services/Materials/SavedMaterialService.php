@@ -19,7 +19,11 @@ use Illuminate\Validation\ValidationException;
 
 class SavedMaterialService
 {
-    public const TYPES = ['crossword', 'worksheet', 'topic', 'math-crossword'];
+    public const TYPES = ['crossword', 'worksheet', 'topic', 'math-crossword', 'presentation'];
+
+    private ?array $presentationSubmitted = null;
+
+    private ?string $presentationError = null;
 
     public const VISIBILITIES = [SavedItem::VISIBILITY_PRIVATE, SavedItem::VISIBILITY_PUBLIC];
 
@@ -181,6 +185,9 @@ class SavedMaterialService
     public function save(User $user, string $type, string $title, array $payload, ?SavedItem $savedItem = null, array $options = []): SavedItem
     {
         abort_unless(in_array($type, self::TYPES, true), 422);
+
+        $this->presentationSubmitted = $type === 'presentation' ? $payload : null;
+        $this->presentationError = null;
 
         $record = $savedItem && (int) $savedItem->user_id === (int) $user->getKey()
             ? $savedItem
@@ -1079,20 +1086,7 @@ class SavedMaterialService
 
     private function summaryFor(string $type, array $metadata): string
     {
-        $operationKeys = collect((array) ($metadata['operations'] ?? []))
-            ->filter(fn ($value) => is_string($value) && $value !== '');
-        $operationLabel = $operationKeys->isNotEmpty()
-            ? $operationKeys->map(fn ($value) => __('materials.operations.'.$value))->implode(', ')
-            : (isset($metadata['operation']) ? __('materials.operations.'.$metadata['operation']) : null);
-
-        return collect([
-            $metadata['subject'] ?? null,
-            $metadata['grade'] ?? null,
-            isset($metadata['digits']) ? __('materials.digits').': '.$metadata['digits'] : null,
-            $operationLabel,
-            $type === 'crossword' && isset($metadata['wordCount']) ? __('materials.word_count').': '.$metadata['wordCount'] : null,
-            $type === 'topic' && isset($metadata['taskCount']) ? __('materials.task_count').': '.$metadata['taskCount'] : null,
-        ])->filter()->implode(' • ');
+        return $this->buildSummaryFor($type, $metadata);
     }
 
     private function normalizeVisibility(mixed $value): string
@@ -1229,6 +1223,7 @@ class SavedMaterialService
             $operationLabel,
             $type === 'crossword' && isset($metadata['wordCount']) ? __('materials.word_count').': '.$metadata['wordCount'] : null,
             $type === 'topic' && isset($metadata['taskCount']) ? __('materials.task_count').': '.$metadata['taskCount'] : null,
+            $type === 'presentation' && isset($metadata['slideCount']) ? (string) $metadata['slideCount'] : null,
         ])->filter()->implode(' • ');
     }
 
@@ -1290,6 +1285,14 @@ class SavedMaterialService
                 'taskCount' => $metadata['taskCount'] ?? count((array) data_get($data, 'tasks', [])),
                 'generatedAt' => $metadata['generatedAt'] ?? now()->toIso8601String(),
             ],
+            'presentation' => [
+                'topic' => $data['topic'] ?? ($data['title'] ?? null),
+                'subject' => $data['subject'] ?? data_get($data, 'deck.meta.subject'),
+                'grade' => $data['grade'] ?? data_get($data, 'deck.meta.grade'),
+                'language' => $data['lang'] ?? data_get($data, 'deck.meta.lang'),
+                'slideCount' => (int) ($data['slide_count'] ?? count((array) data_get($data, 'deck.slides', []))),
+                'generatedAt' => $data['created_at'] ?? now()->toIso8601String(),
+            ],
             default => $metadata,
         };
     }
@@ -1322,6 +1325,10 @@ class SavedMaterialService
 
     private function normalizePayload(string $type, array $payload): array
     {
+        if ($type === 'presentation') {
+            return $this->normalizePresentationPayload($payload);
+        }
+
         if (! in_array($type, ['crossword', 'math-crossword'], true)) {
             return $payload;
         }
@@ -1802,6 +1809,10 @@ class SavedMaterialService
         if ($type === 'topic' && count((array) data_get($payload, 'data.tasks', [])) < 1) {
             throw ValidationException::withMessages(['payload' => __('materials.errors.invalid_topic_payload')]);
         }
+
+        if ($type === 'presentation') {
+            $this->validatePresentationPayload($payload);
+        }
     }
 
     private function fallbackTitle(string $type, array $metadata): string
@@ -1816,7 +1827,168 @@ class SavedMaterialService
             'worksheet' => __('materials.worksheet_default_title'),
             'math-crossword' => __('materials.math_crossword_default_title'),
             'topic' => __('materials.topic_default_title'),
+            'presentation' => __('materials.presentation_default_title'),
             default => __('materials.crossword_default_title'),
         };
+    }
+
+    /**
+     * @param  array<string, mixed>  $storedPayload
+     * @param  array<string, mixed>  $submittedPayload
+     * @return array<string, mixed>
+     */
+    public function rewritePresentationAnswers(array $storedPayload, array $submittedPayload): array
+    {
+        $storedSlides = data_get($storedPayload, 'data.deck.slides', []);
+        $slides = data_get($submittedPayload, 'data.deck.slides');
+        if (! is_array($slides) || ! is_array($storedSlides)) {
+            return $submittedPayload;
+        }
+
+        foreach ($slides as $index => &$slide) {
+            if (! is_array($slide) || ($slide['layout'] ?? null) !== 'quiz' || ! is_array($slide['questions'] ?? null)) {
+                continue;
+            }
+
+            $storedQuestions = data_get($storedSlides, $index.'.questions', []);
+            if (! is_array($storedQuestions)) {
+                continue;
+            }
+
+            foreach ($slide['questions'] as $questionIndex => &$question) {
+                if (! is_array($question)) {
+                    continue;
+                }
+
+                $stored = $storedQuestions[$questionIndex] ?? null;
+                $storedOptions = is_array($stored) ? ($stored['options'] ?? null) : null;
+                $submittedOptions = $question['options'] ?? null;
+                if (! is_array($stored) || ! is_array($storedOptions) || ! is_array($submittedOptions)) {
+                    continue;
+                }
+
+                $storedAnswer = $stored['answer'] ?? null;
+                foreach ($storedOptions as $optionIndex => $option) {
+                    if ($option === $storedAnswer && array_key_exists($optionIndex, $submittedOptions) && $submittedOptions[$optionIndex] !== $option) {
+                        $question['answer'] = $submittedOptions[$optionIndex];
+                    }
+                }
+            }
+            unset($question);
+        }
+        unset($slide);
+
+        data_set($submittedPayload, 'data.deck.slides', $slides);
+
+        return $submittedPayload;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function normalizePresentationPayload(array $payload): array
+    {
+        require_once app_path('Services/Presentation/DeckEngine.php');
+
+        $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+        $slides = data_get($data, 'deck.slides');
+        if (! is_array($data) || ! is_array($slides)) {
+            $this->presentationError = (string) __('materials.errors.invalid_presentation_payload');
+
+            return [
+                'version' => $payload['version'] ?? 1,
+                'data' => $data,
+            ];
+        }
+
+        $request = [
+            'topic' => (string) ($data['topic'] ?? ''),
+            'brief' => (string) ($data['brief'] ?? ''),
+            'slide_count' => (int) ($data['slide_count'] ?? count($slides)),
+        ];
+
+        try {
+            $normalized = deck_normalize_slides(['slides' => $this->shieldAngles($slides)], $request);
+            $data['deck']['slides'] = $this->unshieldAngles($normalized);
+            $data['slide_count'] = count($normalized);
+            if (isset($normalized[0]['title']) && is_string($normalized[0]['title']) && $normalized[0]['title'] !== '') {
+                $data['title'] = $normalized[0]['title'];
+            }
+        } catch (\DeckValidationException $exception) {
+            $this->presentationError = $exception->getMessage();
+        }
+
+        return [
+            'version' => $payload['version'] ?? 1,
+            'data' => $data,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function validatePresentationPayload(array $payload): void
+    {
+        if ($this->presentationError !== null) {
+            throw ValidationException::withMessages(['payload' => $this->presentationError]);
+        }
+
+        $submittedSlides = data_get($this->presentationSubmitted, 'data.deck.slides', []);
+        $normalizedSlides = data_get($payload, 'data.deck.slides', []);
+        if (! is_array($submittedSlides)) {
+            throw ValidationException::withMessages(['payload' => __('materials.errors.invalid_presentation_payload')]);
+        }
+
+        foreach ($submittedSlides as $index => $slide) {
+            if (! is_array($slide) || ($slide['layout'] ?? null) !== 'quiz') {
+                continue;
+            }
+
+            foreach ((array) ($slide['questions'] ?? []) as $questionIndex => $question) {
+                if (! is_array($question) || ! is_array($question['options'] ?? null) || count($question['options']) !== 4) {
+                    continue;
+                }
+
+                $options = data_get($normalizedSlides, $index.'.questions.'.$questionIndex.'.options');
+                if (! is_array($options) || count($options) !== 4) {
+                    throw ValidationException::withMessages(['payload' => __('materials.errors.invalid_presentation_payload')]);
+                }
+            }
+        }
+    }
+
+    private function shieldAngles(mixed $value): mixed
+    {
+        if (is_string($value)) {
+            return str_replace(['<', '>'], ["\u{E000}", "\u{E001}"], $value);
+        }
+
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        foreach ($value as $key => $item) {
+            $value[$key] = $this->shieldAngles($item);
+        }
+
+        return $value;
+    }
+
+    private function unshieldAngles(mixed $value): mixed
+    {
+        if (is_string($value)) {
+            return str_replace(["\u{E000}", "\u{E001}"], ['<', '>'], $value);
+        }
+
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        foreach ($value as $key => $item) {
+            $value[$key] = $this->unshieldAngles($item);
+        }
+
+        return $value;
     }
 }

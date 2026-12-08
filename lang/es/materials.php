@@ -37,6 +37,9 @@ return array_replace_recursive($base, [
     'topic_title' => 'Tareas por tema',
     'topic_subtitle' => 'Cree tareas acordes con el grado, la asignatura y el tema.',
     'topic_default_title' => 'Borrador de tareas',
+    'presentation_title' => 'Presentación',
+    'presentation_default_title' => 'Borrador de la presentación',
+    'presentation_conflict' => 'Esta presentación se guardó en otro lugar. Recargue la página.',
     'topic_official_subtitle' => 'Tareas, respuestas y acciones de exportación en un solo espacio de trabajo.',
     'topic_card_title' => 'Tareas por tema',
     'topic_card_text' => 'Prepare pruebas, respuestas cortas y ejercicios para completar sobre un tema.',
@@ -231,6 +234,7 @@ return array_replace_recursive($base, [
         'invalid_math_crossword_payload' => 'Los datos del crucigrama matemático están incompletos. Se requieren expresiones colocadas, pistas y casillas ocultas.',
         'invalid_worksheet_payload' => 'La hoja de trabajo debe contener al menos un ejercicio.',
         'invalid_topic_payload' => 'La lista de tareas no debe estar vacía.',
+        'invalid_presentation_payload' => 'No se pudo guardar la presentación.',
         'task_required' => 'Debe seleccionarse al menos una tarea.',
         'task_count_mismatch' => 'La cantidad de tareas debe coincidir con la suma de las cantidades seleccionadas por tipo de tarea.',
         'task_type_missing_count' => 'Cada tipo de tarea seleccionado necesita una cantidad positiva y los tipos desactivados deben quedarse en cero.',
@@ -253,6 +257,7 @@ return array_replace_recursive($base, [
         'worksheet' => 'Hoja de trabajo',
         'math-crossword' => 'Crucigrama matemático',
         'topic' => 'Tareas por tema',
+        'presentation' => 'Presentación',
     ],
     'saved_dashboard' => [
         'pagination' => [

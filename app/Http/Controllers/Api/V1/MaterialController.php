@@ -500,9 +500,10 @@ class MaterialController extends Controller
      */
     private function usageSnapshot(Request $request, string $kind): array
     {
-        return $kind === AiMaterialAttempt::KIND_TOPIC
-            ? $this->materialUsage->snapshot($request->user(), 'topic')
-            : $this->usage->snapshot($request->user());
+        return match ($kind) {
+            AiMaterialAttempt::KIND_TOPIC, AiMaterialAttempt::KIND_PRESENTATION => $this->materialUsage->snapshot($request->user(), 'topic'),
+            default => $this->usage->snapshot($request->user()),
+        };
     }
 
     public function educationCatalog(Request $request): JsonResponse

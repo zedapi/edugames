@@ -52,10 +52,10 @@ it('reaches the controller once the browser header is sent', function () {
         presentationHeaders()
     );
 
-    // No key configured, so the engine refuses before any provider call. The
-    // point of the case is that it got past browser.api at all.
-    expect($response->status())->toBe(502)
-        ->and($response->json('error_code'))->toBe('UPSTREAM_ERROR');
+    expect($response->status())->toBe(422)
+        ->and($response->json('success'))->toBeFalse()
+        ->and($response->json('message'))->toBe(__('materials.errors.ai_not_configured'))
+        ->and(\App\Models\AiMaterialAttempt::query()->count())->toBe(0);
 });
 
 it('maps a deck validation failure to 422 rather than 500', function () {
@@ -66,7 +66,8 @@ it('maps a deck validation failure to 422 rather than 500', function () {
     );
 
     expect($response->status())->toBe(422)
-        ->and($response->json('error_code'))->toBe('VALIDATION_ERROR');
+        ->and($response->json('success'))->toBeFalse()
+        ->and($response->json('message'))->toBe('topic is required');
 });
 
 it('keeps four options when the model answers with an option letter', function () {

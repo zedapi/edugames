@@ -13,6 +13,8 @@ return [
     // must stay below job_timeout / keys — 65 s at 130 s and two keys (SR-06, OD-C).
     'topic_deadline_seconds' => (int) env('AI_GENERATION_TOPIC_DEADLINE_SECONDS', 120),
     'crossword_deadline_seconds' => (int) env('AI_GENERATION_CROSSWORD_DEADLINE_SECONDS', 45),
+    'presentation_deadline_seconds' => (int) env('AI_GENERATION_PRESENTATION_DEADLINE_SECONDS', 90),
+    'presentation_repair_seconds' => (int) env('AI_GENERATION_PRESENTATION_REPAIR_SECONDS', 20),
     'job_timeout_seconds' => (int) env('AI_GENERATION_JOB_TIMEOUT_SECONDS', 130),
     'lease_seconds' => (int) env('AI_GENERATION_LEASE_SECONDS', 210),
     'max_wait_seconds' => (int) env('AI_GENERATION_MAX_WAIT_SECONDS', 400),

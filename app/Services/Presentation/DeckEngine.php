@@ -9,7 +9,6 @@ declare(strict_types=1);
  * edugames.uz later without coupling the deck engine to Laravel. The browser
  * only receives the normalized deck; the OpenAI key never leaves this process.
  */
-
 const DECK_THEMES = [
     'chalkboard' => "Bo'r doska",
     'notebook' => 'Daftar',
@@ -237,18 +236,21 @@ function deck_normalize_slide(array $raw): array
             if (count($homework) < 2) {
                 throw new DeckValidationException('closing homework needs at least 2 items');
             }
+
             return ['layout' => 'closing', 'title' => deck_required_text($raw, 'title', 240), 'subtitle' => deck_text($raw['subtitle'] ?? null, 320), 'homework' => $homework];
         case 'goals':
             $items = deck_text_list($raw['items'] ?? [], 5, 220);
             if (count($items) < 4) {
                 throw new DeckValidationException('goals needs 4-5 items');
             }
+
             return $common + ['layout' => 'goals', 'items' => $items];
         case 'definition':
             $examples = deck_text_list($raw['examples'] ?? [], 3, 220);
             if (count($examples) < 3) {
                 throw new DeckValidationException('definition needs 3 examples');
             }
+
             return $common + ['layout' => 'definition', 'term' => deck_required_text($raw, 'term', 160), 'definition' => deck_required_text($raw, 'definition', 520), 'examples' => $examples];
         case 'formula':
             $legend = [];
@@ -263,6 +265,7 @@ function deck_normalize_slide(array $raw): array
             if ($legend === []) {
                 throw new DeckValidationException('formula needs a legend');
             }
+
             return $common + ['layout' => 'formula', 'formula' => deck_required_text($raw, 'formula', 220), 'caption' => deck_text($raw['caption'] ?? null, 320), 'legend' => array_slice($legend, 0, 6)];
         case 'cards':
             $cards = [];
@@ -277,12 +280,14 @@ function deck_normalize_slide(array $raw): array
             if (count($cards) < 3) {
                 throw new DeckValidationException('cards needs 3-4 cards');
             }
+
             return $common + ['layout' => 'cards', 'lead' => deck_text($raw['lead'] ?? null, 320), 'cards' => array_slice($cards, 0, 4)];
         case 'steps':
             $steps = deck_text_list($raw['steps'] ?? [], 6, 250);
             if (count($steps) < 3) {
                 throw new DeckValidationException('steps needs 3-6 steps');
             }
+
             return $common + ['layout' => 'steps', 'steps' => $steps, 'task' => deck_text($raw['task'] ?? null, 300), 'result' => deck_text($raw['result'] ?? null, 300)];
         case 'two-col':
             $left = deck_normalize_column($raw['left'] ?? null);
@@ -290,6 +295,7 @@ function deck_normalize_slide(array $raw): array
             if ($left === null || $right === null) {
                 throw new DeckValidationException('two-col needs left and right columns');
             }
+
             return $common + ['layout' => 'two-col', 'lead' => deck_text($raw['lead'] ?? null, 320), 'left' => $left, 'right' => $right];
         case 'timeline':
             $events = [];
@@ -304,6 +310,7 @@ function deck_normalize_slide(array $raw): array
             if (count($events) < 4) {
                 throw new DeckValidationException('timeline needs 4-6 events');
             }
+
             return $common + ['layout' => 'timeline', 'events' => array_slice($events, 0, 6)];
         case 'table':
             $columns = deck_text_list($raw['columns'] ?? [], 8, 100);
@@ -317,6 +324,7 @@ function deck_normalize_slide(array $raw): array
             if (count($columns) < 2 || count($rows) < 2) {
                 throw new DeckValidationException('table needs columns and matching rows');
             }
+
             return $common + ['layout' => 'table', 'lead' => deck_text($raw['lead'] ?? null, 320), 'columns' => $columns, 'rows' => array_slice($rows, 0, 8), 'note' => deck_text($raw['note'] ?? null, 260)];
         case 'fact':
             return $common + ['layout' => 'fact', 'value' => deck_required_text($raw, 'value', 80), 'label' => deck_text($raw['label'] ?? null, 180), 'text' => deck_text($raw['text'] ?? null, 360)];
@@ -325,12 +333,14 @@ function deck_normalize_slide(array $raw): array
             if (count($items) < 4) {
                 throw new DeckValidationException('bullets needs 4-6 items');
             }
+
             return $common + ['layout' => 'bullets', 'lead' => deck_text($raw['lead'] ?? null, 320), 'items' => $items];
         case 'summary':
             $points = deck_text_list($raw['points'] ?? [], 6, 240);
             if (count($points) < 5) {
                 throw new DeckValidationException('summary needs 5-6 points');
             }
+
             return $common + ['layout' => 'summary', 'points' => $points];
         case 'quiz':
             $questions = [];
@@ -353,6 +363,7 @@ function deck_normalize_slide(array $raw): array
             if (count($questions) < 3) {
                 throw new DeckValidationException('quiz needs 3-5 valid questions');
             }
+
             return $common + ['layout' => 'quiz', 'questions' => array_slice($questions, 0, 5)];
     }
 
@@ -402,6 +413,7 @@ function deck_repair_quiz_answer(string $answer, ?string $explanation, array $op
         $pattern = '/^'.preg_quote($option, '/').'\s*(?:[-—–:;,.]\s*|\s+)(.+)$/u';
         if (preg_match($pattern, $answer, $matches) === 1) {
             $explanation = $explanation ?: deck_text($matches[1], 320);
+
             return [$option, $explanation, $options];
         }
     }
@@ -473,132 +485,64 @@ function deck_normalize_slides(array $raw, array $request): array
     return $slides;
 }
 
-function deck_openai(array $request, string $apiKey, ?string $repair = null): array
+function deck_build_envelope(array $request, array $slides, float $startedAt): array
 {
-    if (! function_exists('curl_init')) {
-        throw new DeckUpstreamException('PHP cURL extension is required');
-    }
+    $title = $slides[0]['title'];
+    $now = gmdate('c');
+    $id = random_int(1000, 999999);
 
-    $payload = [
-        'model' => deck_env('OPENAI_MODEL', 'gpt-4o-mini'),
-        'messages' => deck_build_prompt($request, $repair),
-        'temperature' => 0.4,
-        'max_tokens' => deck_max_tokens((int) $request['slide_count']),
-        'response_format' => ['type' => 'json_object'],
-    ];
-
-    $handle = curl_init('https://api.openai.com/v1/chat/completions');
-    curl_setopt_array($handle, [
-        CURLOPT_POST => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 10,
-        CURLOPT_TIMEOUT => 120,
-        CURLOPT_HTTPHEADER => [
-            'Authorization: Bearer '.$apiKey,
-            'Content-Type: application/json',
-        ],
-        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
-    ]);
-
-    $verify = deck_env('OPENAI_HTTP_VERIFY', '1');
-    if (in_array(strtolower($verify), ['0', 'false', 'off', 'no'], true)) {
-        curl_setopt($handle, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($handle, CURLOPT_SSL_VERIFYHOST, 0);
-    }
-    $caBundle = deck_env('OPENAI_CA_BUNDLE');
-    if ($caBundle !== null) {
-        curl_setopt($handle, CURLOPT_CAINFO, $caBundle);
-    }
-
-    $body = curl_exec($handle);
-    $curlError = curl_error($handle);
-    $status = (int) curl_getinfo($handle, CURLINFO_HTTP_CODE);
-    curl_close($handle);
-
-    if ($body === false || $curlError !== '') {
-        throw new DeckUpstreamException('OpenAI request failed');
-    }
-
-    $decoded = json_decode($body, true);
-    if (! is_array($decoded) || $status < 200 || $status >= 300) {
-        $message = deck_clean_text($decoded['error']['message'] ?? null, 240);
-        throw new DeckUpstreamException($message !== '' ? $message : 'OpenAI returned HTTP '.$status);
-    }
-
-    $content = $decoded['choices'][0]['message']['content'] ?? null;
-    if (! is_string($content) || trim($content) === '') {
-        throw new DeckUpstreamException('OpenAI returned no deck content');
-    }
-
-    $result = json_decode($content, true);
-    if (! is_array($result)) {
-        throw new DeckValidationException('OpenAI content was not valid JSON');
-    }
-
-    return $result;
-}
-
-function deck_generate(array $request): array
-{
-    $started = microtime(true);
-    $apiKey = deck_env('OPENAI_API_KEY');
-    if ($apiKey === null) {
-        throw new DeckUpstreamException('OPENAI_API_KEY is not configured');
-    }
-
-    $repair = null;
-    $lastError = null;
-    for ($attempt = 0; $attempt < 3; $attempt++) {
-        try {
-            $raw = deck_openai($request, $apiKey, $repair);
-            $slides = deck_normalize_slides($raw, $request);
-            $title = $slides[0]['title'];
-            $now = gmdate('c');
-            $id = random_int(1000, 999999);
-
-            return [
-                'id' => $id,
+    return [
+        'id' => $id,
+        'title' => $title,
+        'topic' => $request['topic'],
+        'subject' => $request['subject'],
+        'grade' => $request['grade'],
+        'level' => $request['level'],
+        'lang' => $request['lang'],
+        'brief' => $request['brief'],
+        'theme' => $request['theme'],
+        'theme_requested' => $request['theme_requested'],
+        'images_requested' => $request['images'],
+        'images_planned' => 0,
+        'images_done' => 0,
+        'status' => 'ready',
+        'error_code' => null,
+        'edited' => false,
+        'slide_count' => count($slides),
+        'cover_image' => null,
+        'created_at' => $now,
+        'started_at' => $now,
+        'finished_at' => gmdate('c'),
+        'elapsed_ms' => (int) round((microtime(true) - $startedAt) * 1000),
+        'deck' => [
+            'meta' => [
+                'id' => 'd'.$id,
                 'title' => $title,
-                'topic' => $request['topic'],
                 'subject' => $request['subject'],
                 'grade' => $request['grade'],
                 'level' => $request['level'],
                 'lang' => $request['lang'],
-                'brief' => $request['brief'],
                 'theme' => $request['theme'],
-                'theme_requested' => $request['theme_requested'],
-                'images_requested' => $request['images'],
-                'images_planned' => 0,
-                'images_done' => 0,
-                'status' => 'ready',
-                'error_code' => null,
-                'edited' => false,
-                'slide_count' => count($slides),
-                'cover_image' => null,
-                'created_at' => $now,
-                'started_at' => $now,
-                'finished_at' => gmdate('c'),
-                'elapsed_ms' => (int) round((microtime(true) - $started) * 1000),
-                'deck' => [
-                    'meta' => [
-                        'id' => 'd'.$id,
-                        'title' => $title,
-                        'subject' => $request['subject'],
-                        'grade' => $request['grade'],
-                        'level' => $request['level'],
-                        'lang' => $request['lang'],
-                        'theme' => $request['theme'],
-                    ],
-                    'slides' => $slides,
-                ],
-                'edits' => null,
-                'feedback' => null,
-            ];
-        } catch (DeckValidationException $exception) {
-            $lastError = $exception->getMessage();
-            $repair = $lastError;
-        }
-    }
+            ],
+            'slides' => $slides,
+        ],
+        'edits' => null,
+        'feedback' => null,
+    ];
+}
 
-    throw new DeckValidationException($lastError ?: 'Generated deck failed validation');
+function deck_openai(array $request, string $apiKey, ?string $repair = null): array
+{
+    $timeout = function_exists('config')
+        ? (int) config($repair === null
+            ? 'ai_generation.presentation_deadline_seconds'
+            : 'ai_generation.presentation_repair_seconds', $repair === null ? 90 : 20)
+        : ($repair === null ? 90 : 20);
+
+    return app(\App\Services\Presentation\DeckProviderClient::class)->call($request, max(1, $timeout), $repair);
+}
+
+function deck_generate(array $request): array
+{
+    return app(\App\Services\Presentation\PresentationDeckGenerator::class)->generate($request, microtime(true));
 }
