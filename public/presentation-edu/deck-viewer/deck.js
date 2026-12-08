@@ -11,12 +11,12 @@
     oscillo: 'Ossillograf', euclid: 'Evklid', herbarium: 'Gerbariy', clinic: 'Tibbiyot', sport: 'Sport', bauhaus: 'Bauhaus', paper: "Qog'oz",
   };
   const I18N = {
-    uz: { appTitle: 'Taqdimot', new: 'Yangi', createTitle: 'Taqdimot yaratish', intro: 'Mavzuni kiriting — PHP API slaydlarni tayyorlaydi, bu sahifa ularni chizadi.', topic: 'Mavzu', subject: 'Fan', grade: 'Sinf', language: 'Til', level: 'Daraja', theme: 'Mavzu (dizayn)', brief: "Qo'shimcha talab", slides: 'Slaydlar', generate: 'Yaratish', close: 'Yopish', previous: 'Oldingi', next: 'Keyingi', examples: 'Misollar', reveal: "Javobni ko'rish", answer: 'Javob', homework: 'Uy vazifasi', noTopic: 'Mavzuni kiriting', serverError: 'Server xatosi', school: 'Maktab', college: 'Kollej', university: 'Universitet', edit: 'Tahrirlash', present: "Namoyish" },
-    ru: { appTitle: 'Презентация', new: 'Новая', createTitle: 'Создать презентацию', intro: 'Введите тему — PHP API подготовит слайды, а эта страница их покажет.', topic: 'Тема', subject: 'Предмет', grade: 'Класс', language: 'Язык', level: 'Уровень', theme: 'Тема (дизайн)', brief: 'Дополнительные требования', slides: 'Слайды', generate: 'Создать', close: 'Закрыть', previous: 'Назад', next: 'Далее', examples: 'Примеры', reveal: 'Показать ответ', answer: 'Ответ', homework: 'Домашнее задание', noTopic: 'Введите тему', serverError: 'Ошибка сервера', school: 'Школа', college: 'Колледж', university: 'Университет', edit: 'Править', present: 'Показ' },
-    en: { appTitle: 'Presentation', new: 'New', createTitle: 'Create a presentation', intro: 'Enter a topic — the PHP API prepares slides and this page renders them.', topic: 'Topic', subject: 'Subject', grade: 'Grade', language: 'Language', level: 'Level', theme: 'Theme (design)', brief: 'Additional brief', slides: 'Slides', generate: 'Generate', close: 'Close', previous: 'Previous', next: 'Next', examples: 'Examples', reveal: 'Show answer', answer: 'Answer', homework: 'Homework', noTopic: 'Enter a topic', serverError: 'Server error', school: 'School', college: 'College', university: 'University', edit: 'Edit', present: 'Present' },
-    kg: { appTitle: 'Презентация', new: 'Жаңы', createTitle: 'Презентация түзүү', intro: 'Теманы жазыңыз — PHP API слайддарды даярдайт, бул бет аларды көрсөтөт.', topic: 'Тема', subject: 'Предмет', grade: 'Класс', language: 'Тил', level: 'Деңгээл', theme: 'Тема (дизайн)', brief: 'Кошумча талаптар', slides: 'Слайддар', generate: 'Түзүү', close: 'Жабуу', previous: 'Мурунку', next: 'Кийинки', examples: 'Мисалдар', reveal: 'Жоопту көрсөтүү', answer: 'Жооп', homework: 'Үй тапшырмасы', noTopic: 'Теманы жазыңыз', serverError: 'Сервер катасы', school: 'Мектеп', college: 'Колледж', university: 'Университет', edit: 'Түзөтүү', present: 'Көрсөтүү' },
-    de: { appTitle: 'Präsentation', new: 'Neu', createTitle: 'Präsentation erstellen', intro: 'Thema eingeben — die PHP-API bereitet die Folien vor und diese Seite zeichnet sie.', topic: 'Thema', subject: 'Fach', grade: 'Klasse', language: 'Sprache', level: 'Stufe', theme: 'Thema (Design)', brief: 'Zusatz', slides: 'Folien', generate: 'Erstellen', close: 'Schliessen', previous: 'Zurück', next: 'Weiter', examples: 'Beispiele', reveal: 'Antwort zeigen', answer: 'Antwort', homework: 'Hausaufgabe', noTopic: 'Thema eingeben', serverError: 'Serverfehler', school: 'Schule', college: 'Kolleg', university: 'Universität', edit: 'Bearbeiten', present: 'Vorführen' },
-    es: { appTitle: 'Presentación', new: 'Nueva', createTitle: 'Crear una presentación', intro: 'Escriba un tema — la API PHP prepara las diapositivas y esta página las dibuja.', topic: 'Tema', subject: 'Asignatura', grade: 'Grado', language: 'Idioma', level: 'Nivel', theme: 'Tema (diseño)', brief: 'Indicación', slides: 'Diapositivas', generate: 'Crear', close: 'Cerrar', previous: 'Anterior', next: 'Siguiente', examples: 'Ejemplos', reveal: 'Ver respuesta', answer: 'Respuesta', homework: 'Tarea', noTopic: 'Escriba un tema', serverError: 'Error del servidor', school: 'Escuela', college: 'Instituto', university: 'Universidad', edit: 'Editar', present: 'Presentar' },
+    uz: { appTitle: 'Taqdimot', new: 'Yangi', createTitle: 'Taqdimot yaratish', intro: 'Mavzuni kiriting — PHP API slaydlarni tayyorlaydi, bu sahifa ularni chizadi.', topic: 'Mavzu', subject: 'Fan', grade: 'Sinf', language: 'Til', level: 'Daraja', theme: 'Mavzu (dizayn)', brief: "Qo'shimcha talab", slides: 'Slaydlar', generate: 'Yaratish', close: 'Yopish', previous: 'Oldingi', next: 'Keyingi', examples: 'Misollar', reveal: "Javobni ko'rish", answer: 'Javob', homework: 'Uy vazifasi', noTopic: 'Mavzuni kiriting', serverError: 'Server xatosi', school: 'Maktab', college: 'Kollej', university: 'Universitet', edit: 'Tahrirlash', present: "Namoyish", conflict: "Bu taqdimot boshqa joyda saqlandi. Sahifani yangilang.", editField: "Matn" },
+    ru: { appTitle: 'Презентация', new: 'Новая', createTitle: 'Создать презентацию', intro: 'Введите тему — PHP API подготовит слайды, а эта страница их покажет.', topic: 'Тема', subject: 'Предмет', grade: 'Класс', language: 'Язык', level: 'Уровень', theme: 'Тема (дизайн)', brief: 'Дополнительные требования', slides: 'Слайды', generate: 'Создать', close: 'Закрыть', previous: 'Назад', next: 'Далее', examples: 'Примеры', reveal: 'Показать ответ', answer: 'Ответ', homework: 'Домашнее задание', noTopic: 'Введите тему', serverError: 'Ошибка сервера', school: 'Школа', college: 'Колледж', university: 'Университет', edit: 'Править', present: 'Показ', conflict: 'Эта презентация уже сохранена в другом месте. Обновите страницу.', editField: 'Текст' },
+    en: { appTitle: 'Presentation', new: 'New', createTitle: 'Create a presentation', intro: 'Enter a topic — the PHP API prepares slides and this page renders them.', topic: 'Topic', subject: 'Subject', grade: 'Grade', language: 'Language', level: 'Level', theme: 'Theme (design)', brief: 'Additional brief', slides: 'Slides', generate: 'Generate', close: 'Close', previous: 'Previous', next: 'Next', examples: 'Examples', reveal: 'Show answer', answer: 'Answer', homework: 'Homework', noTopic: 'Enter a topic', serverError: 'Server error', school: 'School', college: 'College', university: 'University', edit: 'Edit', present: 'Present', conflict: 'This presentation was saved somewhere else. Reload it and try again.', editField: 'Text' },
+    kg: { appTitle: 'Презентация', new: 'Жаңы', createTitle: 'Презентация түзүү', intro: 'Теманы жазыңыз — PHP API слайддарды даярдайт, бул бет аларды көрсөтөт.', topic: 'Тема', subject: 'Предмет', grade: 'Класс', language: 'Тил', level: 'Деңгээл', theme: 'Тема (дизайн)', brief: 'Кошумча талаптар', slides: 'Слайддар', generate: 'Түзүү', close: 'Жабуу', previous: 'Мурунку', next: 'Кийинки', examples: 'Мисалдар', reveal: 'Жоопту көрсөтүү', answer: 'Жооп', homework: 'Үй тапшырмасы', noTopic: 'Теманы жазыңыз', serverError: 'Сервер катасы', school: 'Мектеп', college: 'Колледж', university: 'Университет', edit: 'Түзөтүү', present: 'Көрсөтүү', conflict: 'Бул презентация башка жерде сакталды. Баракты жаңылаңыз.', editField: 'Текст' },
+    de: { appTitle: 'Präsentation', new: 'Neu', createTitle: 'Präsentation erstellen', intro: 'Thema eingeben — die PHP-API bereitet die Folien vor und diese Seite zeichnet sie.', topic: 'Thema', subject: 'Fach', grade: 'Klasse', language: 'Sprache', level: 'Stufe', theme: 'Thema (Design)', brief: 'Zusatz', slides: 'Folien', generate: 'Erstellen', close: 'Schliessen', previous: 'Zurück', next: 'Weiter', examples: 'Beispiele', reveal: 'Antwort zeigen', answer: 'Antwort', homework: 'Hausaufgabe', noTopic: 'Thema eingeben', serverError: 'Serverfehler', school: 'Schule', college: 'Kolleg', university: 'Universität', edit: 'Bearbeiten', present: 'Vorführen', conflict: 'Diese Präsentation wurde woanders gespeichert. Laden Sie die Seite neu.', editField: 'Text' },
+    es: { appTitle: 'Presentación', new: 'Nueva', createTitle: 'Crear una presentación', intro: 'Escriba un tema — la API PHP prepara las diapositivas y esta página las dibuja.', topic: 'Tema', subject: 'Asignatura', grade: 'Grado', language: 'Idioma', level: 'Nivel', theme: 'Tema (diseño)', brief: 'Indicación', slides: 'Diapositivas', generate: 'Crear', close: 'Cerrar', previous: 'Anterior', next: 'Siguiente', examples: 'Ejemplos', reveal: 'Ver respuesta', answer: 'Respuesta', homework: 'Tarea', noTopic: 'Escriba un tema', serverError: 'Error del servidor', school: 'Escuela', college: 'Instituto', university: 'Universidad', edit: 'Editar', present: 'Presentar', conflict: 'Esta presentación se guardó en otro lugar. Recargue la página.', editField: 'Texto' },
   };
   const LS = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 
@@ -283,6 +283,7 @@
     if (deck && index >= 0) setByPath(deck.slides[index], el.dataset.path, text);
     if (envelope && index === 0 && el.dataset.path === 'title') envelope.title = text;
     paint(el, text);
+    if (section) fitSlide(section);
     renderFilmstrip();
     schedulePatch();
   }
@@ -292,13 +293,15 @@
     const src = el.dataset.src ?? '';
     if (window.innerWidth < 800) {
       const sheet = $('edit-sheet');
-      if (!sheet) return;
+      const row = $('edit-row');
+      if (!sheet || !row) return;
       sheet.hidden = false;
-      sheet.classList.add('is-open');
+      row.classList.add('is-open');
       sheet.value = src;
       sheet.dataset.path = el.dataset.path || '';
       sheet.dataset.slide = String(slides.indexOf(el.closest('.slide')));
       sheet.focus();
+      resize();
       return;
     }
     el.dataset.editing = '1';
@@ -310,9 +313,10 @@
   function closeSheet() {
     const sheet = $('edit-sheet');
     if (!sheet) return;
-    sheet.classList.remove('is-open');
+    $('edit-row')?.classList.remove('is-open');
     sheet.hidden = true;
     sheet.value = '';
+    resize();
   }
 
   async function apiHeaders() {
@@ -328,7 +332,22 @@
 
   function schedulePatch() {
     if (!savedUuid || !updatedAt || !envelope) return;
-    patchChain = patchChain.then(sendPatch).catch(() => {});
+    patchChain = patchChain.then(sendPatch).catch(() => { setErr(tr('serverError')); });
+  }
+
+  function takeServerAnswers(data) {
+    const remote = data?.deck?.slides;
+    if (!Array.isArray(remote) || !deck?.slides) return;
+    remote.forEach((slide, i) => {
+      if (!slide || slide.layout !== 'quiz' || !Array.isArray(slide.questions)) return;
+      slide.questions.forEach((question, j) => {
+        const local = deck.slides[i]?.questions?.[j];
+        if (!local || !question || local.answer === question.answer) return;
+        local.answer = question.answer;
+        const el = slides[i]?.querySelector(`.ed[data-path="questions.${j}.answer"]`);
+        if (el && el.dataset.editing !== '1' && document.activeElement !== el) paint(el, String(question.answer ?? ''));
+      });
+    });
   }
 
   async function sendPatch() {
@@ -341,11 +360,15 @@
     });
     const json = await res.json().catch(() => null);
     if (res.status === 409) {
-      location.reload();
+      setErr(tr('conflict'));
       return;
     }
-    if (!res.ok) throw new Error(json?.message || tr('serverError'));
-    if (json?.updated_at) updatedAt = json.updated_at;
+    if (!res.ok || !json) {
+      setErr(tr('serverError'));
+      return;
+    }
+    if (json.updated_at) updatedAt = json.updated_at;
+    if (json.data) takeServerAnswers(json.data);
   }
 
   if (stage) stage.addEventListener('click', e => {
@@ -430,7 +453,10 @@
     show(Number(btn.dataset.i));
   });
   document.addEventListener('fullscreenchange', () => { app?.classList.toggle('is-fs', !!document.fullscreenElement); resize(); });
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', () => {
+    if (window.innerWidth >= 800 && $('edit-row')?.classList.contains('is-open')) $('edit-sheet')?.blur();
+    resize();
+  });
   window.addEventListener('hashchange', () => { const n = parseInt((location.hash.match(/s=(\d+)/) || [])[1], 10); if (n) show(n - 1); });
 
   function load(data) {
@@ -497,8 +523,8 @@
         return;
       }
       if (data.data) load(data.data);
-    } catch (e) {
-      setErr(e.message || tr('serverError'));
+    } catch {
+      setErr(tr('serverError'));
     } finally {
       startEl?.classList.remove('busy');
     }
@@ -518,7 +544,7 @@
 
   const boot = $('deck-payload');
   if (boot && boot.textContent.trim()) {
-    try { load(JSON.parse(boot.textContent)); } catch (e) { setErr(e.message); }
+    try { load(JSON.parse(boot.textContent)); } catch { setErr(tr('serverError')); }
   }
 
   window.DeckViewer = { load, show, next, prev, setTheme, setMode };

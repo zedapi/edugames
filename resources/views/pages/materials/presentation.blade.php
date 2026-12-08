@@ -69,12 +69,16 @@
             </div>
           </div>
         </div>
-      @else
-        <div class="err" id="err" hidden></div>
       @endif
-      <textarea id="edit-sheet" hidden></textarea>
     </main>
+    <label class="edit-row" id="edit-row">
+      <span class="edit-label" data-i18n="editField">Matn</span>
+      <textarea id="edit-sheet" hidden></textarea>
+    </label>
   </div>
+  @if(($mode ?? 'create') !== 'create')
+    <div class="err app-alert" id="err" role="alert" hidden></div>
+  @endif
 
   <footer class="bar">
     <div class="progress" id="progress"></div>
