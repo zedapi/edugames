@@ -45,6 +45,6 @@ class PresentationDeckGenerator
             }
         }
 
-        throw $lastError ?? new \DeckValidationException('Generated deck failed validation');
+        throw $lastError;
     }
 }

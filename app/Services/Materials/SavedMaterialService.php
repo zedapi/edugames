@@ -1893,7 +1893,7 @@ class SavedMaterialService
 
         $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
         $slides = data_get($data, 'deck.slides');
-        if (! is_array($data) || ! is_array($slides)) {
+        if (! is_array($slides)) {
             $this->presentationError = (string) __('materials.errors.invalid_presentation_payload');
 
             return [

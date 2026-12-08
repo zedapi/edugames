@@ -87,7 +87,7 @@ function deck_text_list(mixed $value, int $maxItems, int $maxLength = 260): arra
         }
     }
 
-    return array_values($items);
+    return $items;
 }
 
 function deck_text(mixed $value, int $max = 500): ?string
@@ -367,8 +367,6 @@ function deck_normalize_slide(array $raw): array
 
             return $common + ['layout' => 'quiz', 'questions' => array_slice($questions, 0, 5)];
     }
-
-    throw new DeckValidationException('unsupported layout');
 }
 
 function deck_normalize_column(mixed $raw): ?array
