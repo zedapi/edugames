@@ -4562,6 +4562,14 @@ class CheckoutService
                 default => 'notifications.billing.payment_success_started_message',
             };
 
+            $params['thanks'] = __(
+                $extended
+                    ? 'notifications.common.thanks_support'
+                    : 'notifications.common.thanks_choice',
+                [],
+                $locale,
+            );
+
             // The stored copy is rendered with the unit's word, and `params` keeps the code:
             // the row is re-rendered at whatever locale later reads it, so a stored word
             // would freeze this locale's spelling into another reader's sentence.

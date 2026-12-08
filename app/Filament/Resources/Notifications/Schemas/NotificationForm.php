@@ -184,6 +184,9 @@ class NotificationForm
                             ->visibleOn('edit'),
                         RichEditor::make('message')
                             ->label(__('admin.fields.message'))
+                            ->helperText(fn (Get $get): ?string => $get('recipient_mode') === 'broadcast'
+                                ? __('admin.notifications.broadcast_greeting_help')
+                                : null)
                             ->required()
                             ->disabled(fn (?Notification $record): bool => filled($record?->message_key))
                             ->toolbarButtons(NotificationResource::editorToolbar())

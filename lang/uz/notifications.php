@@ -2,6 +2,11 @@
 
 return [
     'title' => 'Bildirishnomalar',
+    'common' => [
+        'thanks_service' => 'EduGames.uz xizmatlaridan foydalanganingiz uchun rahmat.',
+        'thanks_choice' => 'EduGames.uz ni tanlaganingiz uchun rahmat.',
+        'thanks_support' => "Bizni qo'llab-quvvatlaganingiz uchun rahmat.",
+    ],
     'page_title' => 'Bildirishnomalar',
     'page_subtitle' => "So'nggi ogohlantirishlar va yangilanishlar shu yerda ko'rinadi.",
     'view_all' => "Barchasini ko'rish",
@@ -64,7 +69,7 @@ Barcha <b>:tarifname</b> imkoniyatlari shu daqiqadan ochiq.
 <a href=\":support_url\">Agar bu to'lovni siz amalga oshirmagan bo'lsangiz, darhol bog'laning</a>
 <b>To'lov ID:</b> <code>:payment_id</code>
 <b>To'lov usuli:</b> :provider · :platform
-<b>EduGames xizmatlaridan foydalanganingiz uchun minnatdormiz!</b>",
+<b>:thanks</b>",
         'payment_success_extended_message' => "Tabriklaymiz, <b>:name</b> — <b>\":tarifname\"</b> obunangiz uzaytirildi, uzilish bo'lmaydi.
 Barcha <b>:tarifname</b> imkoniyatlari ochiq holicha qoladi.
 <b>Yangi muddat:</b> :expire_date
@@ -73,20 +78,20 @@ Barcha <b>:tarifname</b> imkoniyatlari ochiq holicha qoladi.
 <a href=\":support_url\">Agar bu to'lovni siz amalga oshirmagan bo'lsangiz, darhol bog'laning</a>
 <b>To'lov ID:</b> <code>:payment_id</code>
 <b>To'lov usuli:</b> :provider · :platform
-<b>EduGames xizmatlaridan foydalanganingiz uchun minnatdormiz!</b>",
+<b>:thanks</b>",
         'payment_failed_title' => "To'lov yakunlanmadi",
         'subscription_renewal_held_title' => 'To\'lov tasdiqlanmadi',
         'subscription_renewal_held_message' => 'Karta orqali uzaytirishni tasdiqlay olmadik, shuning uchun kirish vaqtincha to\'xtatildi. Hozir qayta to\'lashingiz mumkin. Agar avvalgi to\'lov baribir o\'tsa, u tarifingizga qo\'shimcha davr sifatida qo\'shiladi — hech narsa yo\'qolmaydi.',
         'payment_success_queued_title' => ':tarifname :start_date kuni uzaytiriladi',
         'payment_success_queued_message' => '<b>":tarifname"</b> uzaytirish to\'lovi qabul qilindi. U :start_date kuni boshlanadi va :expire_date gacha amal qiladi; ungacha joriy tarifingiz amalda qoladi. To\'langan summa: :amount :currency. To\'lov ID: <code>:payment_id</code>.',
-        'payment_failed_message' => ":plan tarifi uchun :amount :currency miqdoridagi to'lovni yakunlab bo'lmadi. To'lov ID: :payment_id. Qayta urinib ko'ring yoki support bilan bog'laning.",
+        'payment_failed_message' => ":plan tarifi uchun :amount :currency miqdoridagi to'lovni yakunlab bo'lmadi. To'lov ID: :payment_id. Qayta urinib ko'ring yoki yordam markaziga murojaat qiling.",
         'subscription_granted_title' => 'Administrator obuna biriktirdi',
         'subscription_granted_message' => "Tabriklaymiz, <b>:name</b> — <b>\":plan\"</b> tarifi hisobingizda faollashtirildi.
 Barcha <b>:plan</b> imkoniyatlari shu daqiqadan ochiq.
 <b>Amal qilish muddati:</b> :date
 <b>Faollashtirish usuli:</b> :actor tomonidan biriktirildi
 <a href=\":support_url\">Agar bu faollashtirishni kutmagan bo'lsangiz, darhol bog'laning</a>
-<b>EduGames xizmatlaridan foydalanganingiz uchun minnatdormiz!</b>",
+<b>:thanks</b>",
         'subscription_granted_payment_message' => "Tabriklaymiz, <b>:name</b> — <b>\":plan\"</b> tarifi hisobingizda faollashtirildi.
 Barcha <b>:plan</b> imkoniyatlari shu daqiqadan ochiq.
 <b>Amal qilish muddati:</b> :date
@@ -94,11 +99,11 @@ Barcha <b>:plan</b> imkoniyatlari shu daqiqadan ochiq.
 <b>To'lov ID:</b> <code>:payment_id</code>
 <b>Faollashtirdi:</b> :actor
 <a href=\":support_url\">Agar bu to'lovni siz amalga oshirmagan bo'lsangiz, darhol bog'laning</a>
-<b>EduGames xizmatlaridan foydalanganingiz uchun minnatdormiz!</b>",
+<b>:thanks</b>",
         'subscription_revoked_title' => 'Administrator obunani bekor qildi',
         'subscription_granted_queued_message' => 'Tabriklaymiz, <b>:name</b> — <b>":plan"</b> tarifi :start kuni boshlanadi va :date gacha amal qiladi. Ungacha joriy tarifingiz amalda qoladi. :actor tomonidan biriktirildi. <a href=":support_url">Agar buni kutmagan bo\'lsangiz, darhol bog\'laning</a>',
         'subscription_granted_payment_queued_message' => 'Tabriklaymiz, <b>:name</b> — <b>":plan"</b> tarifi :start kuni boshlanadi va :date gacha amal qiladi. Ungacha joriy tarifingiz amalda qoladi. To\'lov summasi: :amount :currency. To\'lov ID: <code>:payment_id</code>. :actor tomonidan biriktirildi. <a href=":support_url">Agar bu to\'lovni siz amalga oshirmagan bo\'lsangiz, darhol bog\'laning</a>',
-        'subscription_revoked_message' => ':actor akkauntingizdagi :plan obunasini bekor qildi. To\'lov tarixi saqlanib qoldi. Savollar bo\'lsa support bilan bog\'laning.',
+        'subscription_revoked_message' => ':actor hisobingizdagi :plan tarifini bekor qildi. To\'lov tarixi saqlanib qoldi. Savollar bo\'lsa yordam markaziga murojaat qiling.',
         'subscription_auto_renew_stopped_title' => "Avtomatik uzaytirish o'chirildi",
         'subscription_auto_renew_stopped_message' => ":actor hisobingizni :plan tarifiga o'tkazdi. Avtomatik uzaytirish o'chirildi, chunki siz rozi bo'lgan narx endi amal qilmaydi — qayta yoqish uchun keyingi davr uchun to'lang.",
         'subscription_expiring_freeze_message' => ':plan tarifi muddati :date kuni tugaydi. Qolgan muddat: :days kun. Shundan keyin :sets ta to\'plamingiz ochiq qoladi va o\'ynaladi, lekin tahrirlanmaydi. Tahrirlashni davom ettirish uchun tarifni oldindan uzaytiring.',
@@ -125,8 +130,8 @@ Barcha <b>:plan</b> imkoniyatlari shu daqiqadan ochiq.
         'subscription_ended_message' => ':plan tarifidagi obunangiz yakunlandi va pulli imkoniyatlar yopildi. Istalgan vaqtda tarif tanlab, kirishni tiklashingiz mumkin.',
         'renewal_failed_title' => 'Avtomatik yangilash amalga oshmadi',
         'renewal_failed_without_period_title' => 'Avtomatik yangilash amalga oshmadi',
-        'renewal_failed_message' => ':provider orqali :plan tarifi uchun avtomatik to\'lov amalga oshmadi. Karta avtomatik qayta uriniladi, kirish :expire_date sanasigacha davom etadi. Kartani almashtirish kerak bo\'lsa support bilan bog\'laning.',
-        'renewal_failed_without_period_message' => ':provider orqali :plan tarifi uchun avtomatik to\'lov amalga oshmadi. Karta avtomatik qayta uriniladi. Kartani almashtirish kerak bo\'lsa support bilan bog\'laning.',
+        'renewal_failed_message' => ':provider orqali :plan tarifi uchun avtomatik to\'lov amalga oshmadi. Karta avtomatik qayta uriniladi, kirish :expire_date sanasigacha davom etadi. Kartani almashtirish kerak bo\'lsa yordam markaziga murojaat qiling.',
+        'renewal_failed_without_period_message' => ':provider orqali :plan tarifi uchun avtomatik to\'lov amalga oshmadi. Karta avtomatik qayta uriniladi. Kartani almashtirish kerak bo\'lsa yordam markaziga murojaat qiling.',
     ],
     'account' => [
         'new_device_title' => 'Yangi qurilmadan kirish',
@@ -136,9 +141,9 @@ Barcha <b>:plan</b> imkoniyatlari shu daqiqadan ochiq.
         'verified_title' => 'Hisob tasdiqlandi',
         'verified_message' => 'Administrator akkauntingizni tasdiqladi. Tasdiq talab qilinadigan imkoniyatlar endi mavjud.',
         'unverified_title' => 'Tasdiq holati yangilandi',
-        'unverified_message' => "Administrator tasdiq belgisini olib tashladi. Savollar bo'lsa support bilan bog'laning.",
+        'unverified_message' => "Administrator tasdiq belgisini olib tashladi. Savollar bo'lsa yordam markaziga murojaat qiling.",
         'banned_title' => 'Hisobga kirish cheklangan',
-        'banned_message' => "Administrator akkauntingizga kirishni vaqtincha chekladi. Agar bu xato deb hisoblasangiz, support bilan bog'laning.",
+        'banned_message' => "Administrator hisobingizga kirishni vaqtincha chekladi. Ishlaringiz o'chirilmagan. Bu xato deb hisoblasangiz, yordam markaziga murojaat qiling.",
         'unbanned_title' => 'Hisobga kirish qayta tiklandi',
         'unbanned_message' => 'Administrator akkauntingiz uchun kirish cheklovini olib tashladi. Endi qayta tizimga kirishingiz mumkin.',
         'role_changed_title' => 'Hisob roli yangilandi',

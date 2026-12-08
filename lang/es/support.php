@@ -148,19 +148,37 @@ return [
     ],
     'notifications' => [
         'new_ticket_title' => 'Nuevo ticket de soporte',
-        'new_ticket_message' => 'Se creó el ticket :number, ":subject".',
+        'new_ticket_message' => 'Hola, :name
+Se creó el ticket :number, ":subject".
+:thanks',
         'user_reply_title' => 'Respuesta en ticket de soporte',
-        'user_reply_message' => 'Un usuario respondió al ticket :number, ":subject".',
+        'user_reply_message' => 'Hola, :name
+Un usuario respondió al ticket :number, ":subject".
+:thanks',
         'staff_reply_title' => 'Respuesta de soporte recibida',
-        'staff_reply_message' => 'Se agregó una respuesta a su ticket :number, ":subject".',
+        'staff_reply_message' => 'Hola, :name
+Se agregó una respuesta a su ticket :number, ":subject".
+:thanks',
         'thread_staff_title' => '{1} Nuevo mensaje de soporte|[2,*] :count mensajes nuevos de soporte',
-        'thread_staff_message' => '{1} Hay una nueva respuesta en ":subject".|[2,*] Hay nuevas respuestas en ":subject".',
+        'thread_staff_message' => '{1} Hola, :name
+Hay una nueva respuesta en ":subject".
+:thanks|[2,*] Hola, :name
+Hay nuevas respuestas en ":subject".
+:thanks',
         'thread_user_title' => '{1} Nuevo mensaje de usuario|[2,*] :count mensajes nuevos de usuario',
-        'thread_user_message' => '{1} El usuario respondió en ":subject".|[2,*] El usuario envió nuevas respuestas en ":subject".',
+        'thread_user_message' => '{1} Hola, :name
+El usuario respondió en ":subject".
+:thanks|[2,*] Hola, :name
+El usuario envió nuevas respuestas en ":subject".
+:thanks',
         'assignment_title' => 'Se le asignó un ticket de soporte',
-        'assignment_message' => 'El ticket :number, ":subject", fue asignado a usted.',
+        'assignment_message' => 'Hola, :name
+El ticket :number, ":subject", fue asignado a usted.
+:thanks',
         'closed_title' => 'Ticket de soporte cerrado',
-        'closed_message' => 'El ticket :number, ":subject", fue cerrado.',
+        'closed_message' => 'Hola, :name
+El ticket :number, ":subject", fue cerrado.
+:thanks',
     ],
     'canned_replies' => [
         'title' => 'Respuestas rápidas',

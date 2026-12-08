@@ -634,6 +634,7 @@ return [
         'template' => 'Shablon',
         'browser_push' => 'Brauzer push ham yuborilsin',
         'browser_push_help' => 'Sayt ichidagi bildirishnoma bilan birga, ruxsat bergan brauzerlarga qalqib chiquvchi bildirishnoma ham yuboriladi.',
+        'broadcast_greeting_help' => 'Ommaviy xabarga murojaat avtomatik qo\'shiladi; matn maydoniga alohida salomlashuv yozmang.',
         'browser_push_enabled' => 'Yoqilgan',
         'browser_push_disabled' => 'O\'chirilgan',
         'email' => 'Email orqali ham yuborilsin',

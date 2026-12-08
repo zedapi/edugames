@@ -2,6 +2,11 @@
 
 return [
     'title' => 'Уведомления',
+    'common' => [
+        'thanks_service' => 'Спасибо, что пользуетесь EduGames.uz.',
+        'thanks_choice' => 'Спасибо, что выбрали EduGames.uz.',
+        'thanks_support' => 'Спасибо за вашу поддержку.',
+    ],
     'page_title' => 'Уведомления',
     'page_subtitle' => 'Здесь появляются ваши последние оповещения и обновления.',
     'view_all' => 'Показать все',
@@ -64,7 +69,7 @@ return [
 <a href=":support_url">Если этот платеж совершали не вы, срочно свяжитесь с нами</a>
 <b>ID платежа:</b> <code>:payment_id</code>
 <b>Способ оплаты:</b> :provider · :platform
-<b>Спасибо, что пользуетесь EduGames!</b>',
+<b>:thanks</b>',
         'payment_success_extended_message' => 'Поздравляем, <b>:name</b> — подписка <b>":tarifname"</b> продлена, перерыва не будет.
 Все возможности тарифа <b>:tarifname</b> остаются открытыми.
 <b>Новый срок:</b> :expire_date
@@ -73,7 +78,7 @@ return [
 <a href=":support_url">Если этот платеж совершали не вы, срочно свяжитесь с нами</a>
 <b>ID платежа:</b> <code>:payment_id</code>
 <b>Способ оплаты:</b> :provider · :platform
-<b>Спасибо, что пользуетесь EduGames!</b>',
+<b>:thanks</b>',
         'payment_failed_title' => 'Платеж не завершен',
         'subscription_renewal_held_title' => 'Платёж не подтверждён',
         'subscription_renewal_held_message' => 'Мы не смогли подтвердить продление по карте, поэтому доступ приостановлен. Вы можете оплатить снова прямо сейчас. Если прежнее списание всё же пройдёт, оно добавится к тарифу как дополнительный период — ничего не потеряется.',
@@ -86,7 +91,7 @@ return [
 <b>Действует до:</b> :date
 <b>Способ активации:</b> назначен пользователем :actor
 <a href=":support_url">Если вы не ожидали эту активацию, свяжитесь с нами сразу</a>
-<b>Благодарим за использование EduGames!</b>',
+<b>:thanks</b>',
         'subscription_granted_payment_message' => 'Поздравляем, <b>:name</b> — тариф <b>":plan"</b> активирован на вашем аккаунте.
 Все возможности тарифа открыты с этого момента.
 <b>Действует до:</b> :date
@@ -94,7 +99,7 @@ return [
 <b>Номер платежа:</b> <code>:payment_id</code>
 <b>Активировал:</b> :actor
 <a href=":support_url">Если вы не совершали этот платёж, свяжитесь с нами сразу</a>
-<b>Благодарим за использование EduGames!</b>',
+<b>:thanks</b>',
         'subscription_revoked_title' => 'Администратор отменил подписку',
         'subscription_granted_queued_message' => 'Поздравляем, <b>:name</b> — тариф <b>":plan"</b> начнётся :start и будет действовать до :date. До этого действует ваш текущий тариф. Назначил: :actor. <a href=":support_url">Если вы этого не ожидали, сразу свяжитесь с нами</a>',
         'subscription_granted_payment_queued_message' => 'Поздравляем, <b>:name</b> — тариф <b>":plan"</b> начнётся :start и будет действовать до :date. До этого действует ваш текущий тариф. Сумма: :amount :currency. ID платежа: <code>:payment_id</code>. Назначил: :actor. <a href=":support_url">Если вы не совершали этот платёж, сразу свяжитесь с нами</a>',

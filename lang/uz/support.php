@@ -148,19 +148,37 @@ return [
     ],
     'notifications' => [
         'new_ticket_title' => 'Yangi yordam murojaati',
-        'new_ticket_message' => ':number raqamli ":subject" murojaati yaratildi.',
+        'new_ticket_message' => 'Assalomu alaykum, :name
+:number raqamli ":subject" murojaati yaratildi.
+:thanks',
         'user_reply_title' => 'Murojaatga javob yozildi',
-        'user_reply_message' => ':number raqamli ":subject" murojaatiga foydalanuvchi javob yozdi.',
+        'user_reply_message' => 'Assalomu alaykum, :name
+:number raqamli ":subject" murojaatiga foydalanuvchi javob yozdi.
+:thanks',
         'staff_reply_title' => 'Yordam javobi keldi',
-        'staff_reply_message' => ':number raqamli ":subject" murojaatingizga javob yozildi.',
+        'staff_reply_message' => 'Assalomu alaykum, :name
+:number raqamli ":subject" murojaatingizga javob yozildi.
+:thanks',
         'thread_staff_title' => '{1} Yordamdan yangi xabar|[2,*] Yordamdan :count ta yangi xabar',
-        'thread_staff_message' => '{1} ":subject" murojaatingizga yangi javob yozildi.|[2,*] ":subject" murojaatingizda yangi javoblar bor.',
+        'thread_staff_message' => '{1} Assalomu alaykum, :name
+":subject" murojaatingizga yangi javob yozildi.
+:thanks|[2,*] Assalomu alaykum, :name
+":subject" murojaatingizda yangi javoblar bor.
+:thanks',
         'thread_user_title' => '{1} Foydalanuvchidan yangi xabar|[2,*] Foydalanuvchidan :count ta yangi xabar',
-        'thread_user_message' => '{1} ":subject" murojaatiga foydalanuvchi javob yozdi.|[2,*] ":subject" murojaatida foydalanuvchidan yangi javoblar bor.',
+        'thread_user_message' => '{1} Assalomu alaykum, :name
+":subject" murojaatiga foydalanuvchi javob yozdi.
+:thanks|[2,*] Assalomu alaykum, :name
+":subject" murojaatida foydalanuvchidan yangi javoblar bor.
+:thanks',
         'assignment_title' => 'Yordam murojaati sizga biriktirildi',
-        'assignment_message' => ':number raqamli ":subject" murojaati sizga biriktirildi.',
+        'assignment_message' => 'Assalomu alaykum, :name
+:number raqamli ":subject" murojaati sizga biriktirildi.
+:thanks',
         'closed_title' => 'Yordam murojaati yopildi',
-        'closed_message' => ':number raqamli ":subject" murojaati yopildi.',
+        'closed_message' => 'Assalomu alaykum, :name
+:number raqamli ":subject" murojaati yopildi.
+:thanks',
     ],
     'canned_replies' => [
         'title' => 'Tayyor javoblar',

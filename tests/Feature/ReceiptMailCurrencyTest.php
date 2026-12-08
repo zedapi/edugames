@@ -17,7 +17,7 @@ beforeEach(function (): void {
 
 function receiptMailPayment(string $currency, int $amountMinor, string $providerCode = 'paynet'): Payment
 {
-    $user = User::factory()->create(['email_verified_at' => now()]);
+    $user = User::factory()->create(['email_verified_at' => now(), 'name' => 'Dilnoza']);
     $plan = Plan::query()->where('code', 'premium')->firstOrFail();
 
     return Payment::query()->create([
@@ -91,6 +91,12 @@ it('prints the unit of the payment in both receipt views', function (string $cur
     expect($html)->toContain($data['receipt']['amount'])
         ->and($html)->toContain(e($expectedLabel).'</span>')
         ->and($text)->toContain($expectedLine)
+        ->and($html)->toContain('Assalomu alaykum, Dilnoza')
+        ->and($text)->toContain('Assalomu alaykum, Dilnoza')
+        ->and($html)->toContain(e(__('notifications.common.thanks_support', [], 'uz')))
+        ->and($text)->toContain(__('notifications.common.thanks_support', [], 'uz'))
+        ->and($html)->not->toContain('&#x1F512;')
+        ->and($text)->not->toContain('★')
         ->and($data['currencyLabel'])->toBe($expectedLabel);
 })->with([
     'a dollar charge' => ['USD', 1199, 'USD', '11.99 USD'],

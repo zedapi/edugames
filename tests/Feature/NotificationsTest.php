@@ -386,3 +386,93 @@ it('keeps an administrator-composed body readable on every surface', function ()
         ->and($presented['messagePlain'])->toBe("Heading\nFirst paragraph.\nAlpha\nBeta")
         ->and($presented['previewHtml'] ?? null)->toBe('Heading');
 });
+
+it('keeps push previews on the outcome line while preserving links for plain text delivery', function (): void {
+    $user = User::factory()->create(['locale' => 'en', 'name' => 'Dilnoza']);
+    $notification = Notification::query()->create([
+        'type' => 'warning',
+        'title' => 'Payment update',
+        'message' => "Hello, {$user->name}\nYour payment needs attention.\n<a href=\"/support\">Contact the help desk</a>",
+        'created_at' => now(),
+    ]);
+
+    $recipient = NotificationRecipient::query()->create([
+        'notification_id' => $notification->getKey(),
+        'user_id' => $user->getKey(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $presented = app(NotificationService::class)->presentRecipient($recipient);
+
+    expect($presented['preview'])->toBe('Your payment needs attention.')
+        ->and($presented['messagePlain'])->toBe("Hello, {$user->name}\nYour payment needs attention.\nContact the help desk: /support")
+        ->and($presented['preview'])->not->toContain('/support');
+});
+
+it('localizes stored organization notifications and derives their title key', function (): void {
+    $user = User::factory()->create(['locale' => 'en', 'name' => 'Dilnoza']);
+    $notification = Notification::query()->create([
+        'type' => 'success',
+        'title' => 'Old title',
+        'message' => 'Old message',
+        'message_key' => 'organization.notifications.seat_activated',
+        'params' => [
+            'actor' => 'Alex',
+            'organization' => 'Green School',
+        ],
+        'created_at' => now(),
+    ]);
+
+    $recipient = NotificationRecipient::query()->create([
+        'notification_id' => $notification->getKey(),
+        'user_id' => $user->getKey(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $presented = app(NotificationService::class)->presentRecipient($recipient);
+
+    expect($presented['title'])->toBe(__('organization.notifications.seat_activated_title', [], 'en'))
+        ->and($presented['message'])->toBe(__('organization.notifications.seat_activated', [
+            'actor' => 'Alex',
+            'organization' => 'Green School',
+            'name' => 'Dilnoza',
+            'thanks' => __('notifications.common.thanks_service', [], 'en'),
+        ], 'en'))
+        ->and($presented['message'])->not->toContain(':actor')
+        ->and($presented['message'])->not->toContain(':organization')
+        ->and($presented['preview'])->toBe('Alex added you to Green School. Your plan now comes through the school.');
+});
+
+it('backfills the shared gratitude line for an older keyed notification row', function (): void {
+    $user = User::factory()->create(['locale' => 'uz', 'name' => 'Dilnoza']);
+    $notification = Notification::query()->create([
+        'type' => 'success',
+        'title' => 'Old title',
+        'message' => 'Old message',
+        'message_key' => 'notifications.billing.payment_success_started_message',
+        'params' => [
+            'tarifname' => 'Premium',
+            'expire_date' => '31.12.2026',
+            'amount' => '100 000',
+            'currency' => "so'm",
+            'payment_id' => 'PAY-1',
+            'provider' => 'Card',
+            'platform' => 'EduGames.uz',
+        ],
+        'created_at' => now(),
+    ]);
+
+    $recipient = NotificationRecipient::query()->create([
+        'notification_id' => $notification->getKey(),
+        'user_id' => $user->getKey(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $presented = app(NotificationService::class)->presentRecipient($recipient);
+
+    expect($presented['message'])->toContain(__('notifications.common.thanks_choice', [], 'uz'))
+        ->and($presented['message'])->not->toContain(':thanks');
+});

@@ -447,7 +447,10 @@ class NotificationService
     {
         $messageKey = trim((string) ($notification->message_key ?? ''));
 
-        if ($messageKey === '' || ! str_starts_with($messageKey, 'notifications.')) {
+        if ($messageKey === '' || ! (
+            str_starts_with($messageKey, 'notifications.')
+            || str_starts_with($messageKey, 'organization.notifications.')
+        )) {
             return null;
         }
 
@@ -461,6 +464,9 @@ class NotificationService
             'name' => trim((string) ($viewer?->name ?: $viewer?->username ?: '')),
             'support_url' => Localization::appAbsoluteUrl(Localization::path('/support', $locale)),
         ];
+        // Unlike the event facts, this is a locale-dependent closing and must follow a later
+        // language switch even when a newer row already stored its original rendering.
+        $params['thanks'] = __($this->gratitudeKeyForMessage($messageKey), [], $locale);
 
         $message = __($messageKey, $params, $locale);
 
@@ -472,8 +478,11 @@ class NotificationService
             return null;
         }
 
-        // Derive title key: strip trailing _payment_message or _message, append _title
-        $titleKey = (string) preg_replace('/(_payment)?_message$/', '_title', $messageKey);
+        // Most keyed notifications use *_message, while organization notifications use the
+        // message key itself and keep the title at <key>_title.
+        $titleKey = str_ends_with($messageKey, '_message')
+            ? (string) preg_replace('/(_payment)?_message$/', '_title', $messageKey)
+            : $messageKey.'_title';
         $title = ($titleKey !== $messageKey) ? __($titleKey, $params, $locale) : $messageKey;
 
         if ($title === $titleKey) {
@@ -513,10 +522,13 @@ class NotificationService
 
         $viewerId = (int) ($viewer?->getKey() ?: $recipient->user_id);
         $locale = $this->notificationLocale($viewer ?? $recipient->user);
+        $ticketUser = $viewer ?? $recipient->user;
         $ticketParams = [
             'count' => max(1, (int) ($recipient->unread_count ?: data_get($params, 'unread_count', 1))),
             'number' => $ticket->number ?: $ticket->public_id,
             'subject' => $ticket->subject,
+            'name' => trim((string) ($ticketUser?->name ?: $ticketUser?->username ?: '')),
+            'thanks' => __('notifications.common.thanks_service', [], $locale),
         ];
 
         if ($context === 'support-thread') {
@@ -659,6 +671,16 @@ class NotificationService
         return $params;
     }
 
+    private function gratitudeKeyForMessage(string $messageKey): string
+    {
+        return match (true) {
+            str_contains($messageKey, 'payment_success_extended_message') => 'notifications.common.thanks_support',
+            str_contains($messageKey, 'payment_success_started_message') => 'notifications.common.thanks_choice',
+            str_contains($messageKey, 'subscription_granted') => 'notifications.common.thanks_service',
+            default => 'notifications.common.thanks_service',
+        };
+    }
+
     private function titleText(Notification $notification, ?string $message): string
     {
         $title = trim((string) ($notification->title ?? ''));
@@ -680,7 +702,25 @@ class NotificationService
             return null;
         }
 
-        return Str::limit($this->plainText($message), $limit);
+        $lines = collect(preg_split('/\\n/u', $this->normalizeMessageFormatting($message)) ?: [])
+            ->map(fn (string $line): string => $this->plainText($line))
+            ->filter()
+            ->values();
+
+        if ($lines->isEmpty()) {
+            return null;
+        }
+
+        $preview = $this->isAddressLine((string) $lines->first()) && $lines->count() > 1
+            ? (string) $lines->get(1)
+            : (string) $lines->first();
+
+        return Str::limit($preview, $limit);
+    }
+
+    private function isAddressLine(string $line): bool
+    {
+        return preg_match('/^(Assalomu alaykum|Hello|Здравствуйте|Hola|Guten Tag),?\\s+[^.!?]+$/u', trim($line)) === 1;
     }
 
     private function previewHtml(?string $message): ?string
@@ -723,7 +763,7 @@ class NotificationService
         }
 
         $lines = collect(preg_split("/\n/u", $this->normalizeMessageFormatting($message)) ?: [])
-            ->map(fn (string $line): string => $this->plainText($line))
+            ->map(fn (string $line): string => $this->plainTextWithLinks($line))
             ->filter()
             ->values()
             ->all();
@@ -734,6 +774,25 @@ class NotificationService
     private function plainText(string $value): string
     {
         return trim((string) preg_replace('/\s+/u', ' ', strip_tags($value)));
+    }
+
+    private function plainTextWithLinks(string $value): string
+    {
+        $safe = $this->sanitizeAnchorHrefs($value);
+        $expanded = preg_replace_callback(
+            '/<a\\b[^>]*href="([^"]*)"[^>]*>(.*?)<\\/a>/isu',
+            static function (array $matches): string {
+                $label = trim((string) preg_replace('/<[^>]+>/u', '', (string) ($matches[2] ?? '')));
+                $href = trim(html_entity_decode((string) ($matches[1] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+                return $href !== '' && $href !== '#'
+                    ? trim($label).': '.$href
+                    : $label;
+            },
+            $safe,
+        );
+
+        return $this->plainText((string) $expanded);
     }
 
     private function sanitizeInlineHtml(string $value): string

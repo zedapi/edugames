@@ -55,7 +55,9 @@ class WelcomeMailService
                     'supportText' => __('auth.mail.welcome_support', [], $locale),
                     'supportUrl' => $supportUrl,
                     'securityText' => __('auth.mail.welcome_security', [], $locale),
-                    'thanksText' => __('auth.mail.welcome_thanks', [], $locale),
+                    'thanksText' => __('auth.mail.welcome_thanks', [
+                        'thanks' => __('notifications.common.thanks_choice', [], $locale),
+                    ], $locale),
                     'signature' => __('auth.mail.welcome_signature', [], $locale),
                     'footerText' => __('auth.mail.footer', [], $locale),
                 ],

@@ -51,6 +51,10 @@
     };
 @endphp
 
+<p style="margin:0 0 18px;font-size:16px;line-height:1.75;color:#374151;">
+    {{ __('billing.receipt.email_greeting', ['name' => $name ?? ''], $locale) }}
+</p>
+
 {{-- ── TEST MODE ─────────────────────────────────────────── --}}
 @if (!empty($isTestMode))
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 16px;border-radius:14px;background:#fff7ed;border:1px solid #fed7aa;">
@@ -148,13 +152,17 @@
 <p style="margin:0 0 22px;text-align:center;">
     <a href="{{ $dashboardUrl }}"
        style="display:inline-block;min-width:260px;padding:15px 30px;border-radius:999px;background:linear-gradient(135deg,#22c55e 0%,#16a34a 100%);color:#ffffff;text-decoration:none;text-align:center;font-size:15px;font-weight:700;letter-spacing:0.01em;">
-        &#x21BA; &nbsp;{{ $ctaText }}
+        {{ $ctaText }}
     </a>
 </p>
 
 {{-- ── SSL FOOTER ────────────────────────────────────────── --}}
 <p style="margin:0;text-align:center;color:#94a3b8;font-size:12px;font-weight:600;letter-spacing:0.02em;">
-    &#x1F512; &nbsp;{{ $sslLabel }}
+    {{ $sslLabel }}
+</p>
+
+<p style="margin:18px 0 0;text-align:center;color:#64748b;font-size:13px;line-height:1.7;">
+    {{ __('notifications.common.thanks_support', [], $locale) }}
 </p>
 
 @endsection

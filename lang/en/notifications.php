@@ -2,6 +2,11 @@
 
 return [
     'title' => 'Notifications',
+    'common' => [
+        'thanks_service' => 'Thank you for using EduGames.uz.',
+        'thanks_choice' => 'Thank you for choosing EduGames.uz.',
+        'thanks_support' => 'Thank you for supporting us.',
+    ],
     'page_title' => 'Notifications',
     'page_subtitle' => 'Your latest alerts and updates appear here.',
     'view_all' => 'View all',
@@ -64,7 +69,7 @@ Every <b>:tarifname</b> feature is open to you from this moment.
 <a href=":support_url">If you did not make this payment, contact us right away</a>
 <b>Payment ID:</b> <code>:payment_id</code>
 <b>Payment method:</b> :provider · :platform
-<b>Thank you for using EduGames!</b>',
+<b>:thanks</b>',
         'payment_success_extended_message' => 'Congratulations, <b>:name</b> — your <b>":tarifname"</b> subscription has been extended, with no interruption.
 Every <b>:tarifname</b> feature stays open to you.
 <b>New end date:</b> :expire_date
@@ -73,7 +78,7 @@ Every <b>:tarifname</b> feature stays open to you.
 <a href=":support_url">If you did not make this payment, contact us right away</a>
 <b>Payment ID:</b> <code>:payment_id</code>
 <b>Payment method:</b> :provider · :platform
-<b>Thank you for using EduGames!</b>',
+<b>:thanks</b>',
         'payment_failed_title' => 'Payment not completed',
         'subscription_renewal_held_title' => 'Payment not confirmed',
         'subscription_renewal_held_message' => 'We could not confirm your card renewal, so access has paused. You can pay again now. If the earlier charge still goes through, it is added to your plan as an extra period — nothing is lost.',
@@ -86,7 +91,7 @@ Everything the plan includes is open from this moment.
 <b>Valid until:</b> :date
 <b>Activation method:</b> assigned by :actor
 <a href=":support_url">If you were not expecting this activation, contact us right away</a>
-<b>Thank you for using EduGames!</b>',
+<b>:thanks</b>',
         'subscription_granted_payment_message' => 'Congratulations, <b>:name</b> — the <b>":plan"</b> plan is now active on your account.
 Everything the plan includes is open from this moment.
 <b>Valid until:</b> :date
@@ -94,7 +99,7 @@ Everything the plan includes is open from this moment.
 <b>Payment ID:</b> <code>:payment_id</code>
 <b>Activated by:</b> :actor
 <a href=":support_url">If you did not make this payment, contact us right away</a>
-<b>Thank you for using EduGames!</b>',
+<b>:thanks</b>',
         'subscription_revoked_title' => 'Administrator revoked a subscription',
         'subscription_granted_queued_message' => 'Congratulations, <b>:name</b> — the <b>":plan"</b> plan starts on :start and runs until :date. Your current plan stays in force until then. Assigned by :actor. <a href=":support_url">If you were not expecting this, contact us right away</a>',
         'subscription_granted_payment_queued_message' => 'Congratulations, <b>:name</b> — the <b>":plan"</b> plan starts on :start and runs until :date. Your current plan stays in force until then. Amount: :amount :currency. Payment ID: <code>:payment_id</code>. Assigned by :actor. <a href=":support_url">If you did not make this payment, contact us right away</a>',

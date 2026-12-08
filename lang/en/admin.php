@@ -634,6 +634,7 @@ return [
         'template' => 'Template',
         'browser_push' => 'Also send browser push',
         'browser_push_help' => 'Also sends a pop-up notification to browsers that allowed notifications, alongside the in-app alert.',
+        'broadcast_greeting_help' => 'A greeting is added automatically to broadcast mail; do not type one into the body.',
         'browser_push_enabled' => 'Enabled',
         'browser_push_disabled' => 'Disabled',
         'email' => 'Also send by e-mail',

@@ -148,19 +148,37 @@ return [
     ],
     'notifications' => [
         'new_ticket_title' => 'New support ticket',
-        'new_ticket_message' => 'Ticket :number, ":subject", was created.',
+        'new_ticket_message' => 'Hello, :name
+Ticket :number, ":subject", was created.
+:thanks',
         'user_reply_title' => 'Support ticket reply',
-        'user_reply_message' => 'A user replied to ticket :number, ":subject".',
+        'user_reply_message' => 'Hello, :name
+A user replied to ticket :number, ":subject".
+:thanks',
         'staff_reply_title' => 'Support reply received',
-        'staff_reply_message' => 'A reply was added to your ticket :number, ":subject".',
+        'staff_reply_message' => 'Hello, :name
+A reply was added to your ticket :number, ":subject".
+:thanks',
         'thread_staff_title' => '{1} New support message|[2,*] :count new support messages',
-        'thread_staff_message' => '{1} There is a new reply in ":subject".|[2,*] There are new replies in ":subject".',
+        'thread_staff_message' => '{1} Hello, :name
+There is a new reply in ":subject".
+:thanks|[2,*] Hello, :name
+There are new replies in ":subject".
+:thanks',
         'thread_user_title' => '{1} New user message|[2,*] :count new user messages',
-        'thread_user_message' => '{1} The user replied in ":subject".|[2,*] The user sent new replies in ":subject".',
+        'thread_user_message' => '{1} Hello, :name
+The user replied in ":subject".
+:thanks|[2,*] Hello, :name
+The user sent new replies in ":subject".
+:thanks',
         'assignment_title' => 'A support ticket was assigned to you',
-        'assignment_message' => 'Ticket :number, ":subject", was assigned to you.',
+        'assignment_message' => 'Hello, :name
+Ticket :number, ":subject", was assigned to you.
+:thanks',
         'closed_title' => 'Support ticket closed',
-        'closed_message' => 'Ticket :number, ":subject", was closed.',
+        'closed_message' => 'Hello, :name
+Ticket :number, ":subject", was closed.
+:thanks',
     ],
     'canned_replies' => [
         'title' => 'Quick replies',

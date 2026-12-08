@@ -142,6 +142,8 @@ class OrganizationNotificationService
         $params = $extra + [
             'actor' => $this->actorName($actor, $locale),
             'organization' => $organization->name,
+            'name' => trim((string) ($target->name ?: $target->username ?: '')),
+            'thanks' => __('notifications.common.thanks_service', [], $locale),
         ];
 
         $now = now();
