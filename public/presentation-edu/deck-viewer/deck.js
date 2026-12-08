@@ -279,6 +279,8 @@
       const target = new URL(api, window.location.href);
       const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
       if (target.origin === window.location.origin && target.pathname.startsWith('/api/v1/')) {
+        // browser.api rejects the request without this, before the controller runs.
+        headers['X-Requested-With'] = 'XMLHttpRequest';
         const tokenResponse = await fetch('/session-token', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
         const tokenData = await tokenResponse.json().catch(() => null);
         if (!tokenResponse.ok || !tokenData?.token) throw new Error(tr('serverError'));

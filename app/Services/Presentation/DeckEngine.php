@@ -58,21 +58,6 @@ function deck_env(string $key, ?string $default = null): ?string
     return trim((string) $value);
 }
 
-function deck_bootstrap_laravel(): void
-{
-    $basePath = dirname(__DIR__, 2);
-    $autoload = $basePath.'/vendor/autoload.php';
-    $bootstrap = $basePath.'/bootstrap/app.php';
-
-    if (! is_file($autoload) || ! is_file($bootstrap)) {
-        return;
-    }
-
-    require_once $autoload;
-    $app = require $bootstrap;
-    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-}
-
 function deck_clean_text(mixed $value, int $max = 500): string
 {
     if (! is_string($value) && ! is_numeric($value)) {
@@ -179,7 +164,8 @@ timeline: {"layout":"timeline","kicker":"...","title":"...","events":[{"date":".
 table: {"layout":"table","kicker":"...","title":"...","lead":"...","columns":["...","..."],"rows":[["...","..."],["...","..."]],"note":"..."}
 fact: {"layout":"fact","kicker":"...","title":"...","value":"≈21 %","label":"...","text":"..."}
 bullets: {"layout":"bullets","kicker":"...","title":"...","lead":"...","items":["...","...","...","..."]}
-quiz: {"layout":"quiz","kicker":"...","title":"...","questions":[{"question":"...","options":["A","B","C","D"],"answer":"B","explanation":"..."},{"question":"...","options":null,"answer":"...","explanation":"..."}]}
+quiz: {"layout":"quiz","kicker":"...","title":"...","questions":[{"question":"...","options":["birinchi variant jumlasi","ikkinchi variant jumlasi","uchinchi variant jumlasi","to'rtinchi variant jumlasi"],"answer":"ikkinchi variant jumlasi","explanation":"..."},{"question":"...","options":null,"answer":"...","explanation":"..."}]}
+`answer` must repeat one option word for word. Never answer with a letter.
 summary: {"layout":"summary","kicker":"...","title":"...","points":["...","...","...","...","..."]}
 closing: {"layout":"closing","title":"...","subtitle":"...","homework":["...","..."]}
 
@@ -385,9 +371,26 @@ function deck_normalize_column(mixed $raw): ?array
         : null;
 }
 
+function deck_max_tokens(int $slideCount): int
+{
+    // gpt-4o-mini documents 16,384 max output tokens; 20 slides asked for 17,000.
+    return max(6000, min(16384, $slideCount * 850));
+}
+
 function deck_repair_quiz_answer(string $answer, ?string $explanation, array $options): array
 {
     $normalizedAnswer = function_exists('mb_strtolower') ? mb_strtolower($answer) : strtolower($answer);
+
+    // A bare option letter is the model's most common answer shape. Without this
+    // the question falls through to the last branch, loses every option and then
+    // passes the open-question check as if the teacher had asked for it.
+    if (preg_match('/^\s*([a-dA-D])\s*[).:-]?\s*$/', $answer, $letter) === 1) {
+        $index = ord(strtolower($letter[1])) - ord('a');
+        if (isset($options[$index])) {
+            return [$options[$index], $explanation, $options];
+        }
+    }
+
     foreach ($options as $option) {
         $normalizedOption = function_exists('mb_strtolower') ? mb_strtolower($option) : strtolower($option);
         if ($normalizedAnswer === $normalizedOption) {
@@ -480,7 +483,7 @@ function deck_openai(array $request, string $apiKey, ?string $repair = null): ar
         'model' => deck_env('OPENAI_MODEL', 'gpt-4o-mini'),
         'messages' => deck_build_prompt($request, $repair),
         'temperature' => 0.4,
-        'max_tokens' => max(6000, min(18000, $request['slide_count'] * 850)),
+        'max_tokens' => deck_max_tokens((int) $request['slide_count']),
         'response_format' => ['type' => 'json_object'],
     ];
 
@@ -599,55 +602,3 @@ function deck_generate(array $request): array
 
     throw new DeckValidationException($lastError ?: 'Generated deck failed validation');
 }
-
-function deck_json_response(array $payload, int $status): never
-{
-    http_response_code($status);
-    header('Content-Type: application/json; charset=utf-8');
-    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    exit;
-}
-
-function deck_http(): never
-{
-    $allowedOrigin = deck_env('DECK_ALLOWED_ORIGIN', '*');
-    header('Access-Control-Allow-Origin: '.$allowedOrigin);
-    header('Vary: Origin');
-    header('Access-Control-Allow-Headers: Content-Type, Authorization');
-    header('Access-Control-Allow-Methods: POST, OPTIONS');
-    header('Cache-Control: no-store');
-
-    if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-        http_response_code(204);
-        exit;
-    }
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-        deck_json_response(['status' => 'error', 'error_code' => 'METHOD_NOT_ALLOWED', 'error' => 'POST is required'], 405);
-    }
-
-    $body = file_get_contents('php://input') ?: '';
-    if (strlen($body) > 1048576) {
-        deck_json_response(['status' => 'error', 'error_code' => 'PAYLOAD_TOO_LARGE', 'error' => 'Request is too large'], 413);
-    }
-
-    try {
-        $input = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
-        if (! is_array($input)) {
-            throw new DeckValidationException('JSON object is required');
-        }
-        $request = deck_normalize_request($input);
-        deck_json_response(deck_generate($request), 200);
-    } catch (JsonException|DeckValidationException $exception) {
-        deck_json_response(['status' => 'error', 'error_code' => 'VALIDATION_ERROR', 'error' => $exception->getMessage()], 422);
-    } catch (DeckUpstreamException $exception) {
-        deck_json_response(['status' => 'error', 'error_code' => 'UPSTREAM_ERROR', 'error' => $exception->getMessage()], 502);
-    } catch (Throwable) {
-        deck_json_response(['status' => 'error', 'error_code' => 'INTERNAL_ERROR', 'error' => 'Unexpected server error'], 500);
-    }
-}
-
-if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
-    deck_bootstrap_laravel();
-    deck_http();
-}
-
