@@ -782,8 +782,8 @@ class NotificationService
         $expanded = preg_replace_callback(
             '/<a\\b[^>]*href="([^"]*)"[^>]*>(.*?)<\\/a>/isu',
             static function (array $matches): string {
-                $label = trim((string) preg_replace('/<[^>]+>/u', '', (string) ($matches[2] ?? '')));
-                $href = trim(html_entity_decode((string) ($matches[1] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                $label = trim((string) preg_replace('/<[^>]+>/u', '', $matches[2]));
+                $href = trim(html_entity_decode($matches[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 
                 return $href !== '' && $href !== '#'
                     ? trim($label).': '.$href
