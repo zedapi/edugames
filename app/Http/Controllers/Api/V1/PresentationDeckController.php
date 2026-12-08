@@ -9,6 +9,7 @@ use App\Services\Materials\AiGenerationConfig;
 use App\Services\Materials\AiGenerationGate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class PresentationDeckController extends Controller
@@ -34,7 +35,11 @@ class PresentationDeckController extends Controller
         try {
             $normalized = deck_normalize_request($input);
         } catch (\DeckValidationException $exception) {
-            return $this->error($exception->getMessage(), 422);
+            Log::warning('materials.presentation.request_rejected', [
+                'reason' => $exception->getMessage(),
+            ]);
+
+            return $this->error((string) __('materials.errors.unexpected'), 422);
         }
 
         if (AiGenerationGate::decide(AiMaterialAttempt::KIND_PRESENTATION, $normalized) !== AiGenerationGate::DECISION_QUEUE) {

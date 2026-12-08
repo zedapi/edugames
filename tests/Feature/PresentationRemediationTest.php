@@ -466,7 +466,51 @@ it('T2-12 sends at most two provider calls for one attempt', function (): void {
 
     expect(count(Http::recorded()))->toBe(2)
         ->and($attempt->status)->toBe(AiMaterialAttempt::STATUS_FAILED)
-        ->and($attempt->error_code)->toBe('generation_refused');
+        ->and($attempt->error_code)->toBe('generation_refused')
+        ->and($attempt->error_message)->toBe(__('materials.errors.ai_failed'))
+        ->and($attempt->error_message)->not->toContain('model did not return');
+
+    test()->actingAs($user)->getJson((string) route('api.materials.attempts.show', ['attempt' => $attempt->public_id], false), presentationBrowserHeaders())
+        ->assertOk()
+        ->assertJsonPath('status', 'failed')
+        ->assertJsonPath('message', __('materials.errors.ai_failed'));
+});
+
+it('T2-18 names the slide count in the reader locale when it is below 8', function (): void {
+    $names = [
+        'uz' => 'Slaydlar soni',
+        'ru' => 'Количество слайдов',
+        'en' => 'Slide count',
+        'de' => 'Folienzahl',
+        'es' => 'Número de diapositivas',
+    ];
+
+    foreach ($names as $locale => $name) {
+        $user = presentationQueueUser();
+        $user->forceFill(['locale' => $locale])->save();
+
+        $message = (string) postPresentation($user, ['slide_count' => 5])
+            ->assertStatus(422)
+            ->json('errors.slide_count.0.message');
+
+        expect($message)->toContain($name)
+            ->and($message)->toContain('8');
+
+        if ($locale !== 'en') {
+            expect($message)->not->toContain('slide count');
+        }
+    }
+});
+
+it('T2-19 hides the engine sentence when the topic is empty after cleaning', function (): void {
+    $user = presentationQueueUser();
+
+    $message = (string) postPresentation($user, ['topic' => '<b></b>'])
+        ->assertStatus(422)
+        ->json('message');
+
+    expect($message)->toBe(__('materials.errors.unexpected'))
+        ->and($message)->not->toContain('topic is required');
 });
 
 it('T2-13 fails an upstream provider error as upstream_error', function (): void {
@@ -524,7 +568,9 @@ it('T2-13 fails invalid provider JSON as generation_refused', function (): void 
     $attempt = AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail();
 
     expect($attempt->error_code)->toBe('generation_refused')
-        ->and($attempt->error_code)->not->toBe('internal_error');
+        ->and($attempt->error_code)->not->toBe('internal_error')
+        ->and($attempt->error_message)->toBe(__('materials.errors.ai_failed'))
+        ->and($attempt->error_message)->not->toContain('OpenAI');
 });
 
 it('T2-14 returns the topic usage snapshot for a presentation poll', function (): void {
@@ -789,5 +835,7 @@ it('keeps the deck viewer off the retired api paste and sample paths', function 
         ->and($source)->toContain("applyUI(app?.dataset.locale || 'uz')")
         ->and($source)->toContain('Zurück')
         ->and($source)->toContain('Anterior')
-        ->and($source)->toContain('Oldingi');
+        ->and($source)->toContain('Oldingi')
+        ->and($source)->toContain('function fieldError')
+        ->and($source)->toContain('Math.max(8');
 });

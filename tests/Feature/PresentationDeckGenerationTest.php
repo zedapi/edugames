@@ -67,7 +67,8 @@ it('maps a deck validation failure to 422 rather than 500', function () {
 
     expect($response->status())->toBe(422)
         ->and($response->json('success'))->toBeFalse()
-        ->and($response->json('message'))->toBe('topic is required');
+        ->and($response->json('message'))->toBe(__('materials.errors.unexpected'))
+        ->and($response->json('message'))->not->toContain('topic is required');
 });
 
 it('keeps four options when the model answers with an option letter', function () {

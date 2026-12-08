@@ -498,6 +498,25 @@
     setErr(tr('serverError'));
   }
 
+  function fieldError(data) {
+    const errors = data && data.errors;
+    if (!errors || typeof errors !== 'object') return '';
+    for (const value of Object.values(errors)) {
+      const item = Array.isArray(value) ? value[0] : value;
+      if (typeof item === 'string' && item) return item;
+      if (item && typeof item.message === 'string' && item.message) return item.message;
+    }
+    return '';
+  }
+
+  function requestedSlideCount() {
+    const raw = Number($('f-count')?.value);
+    const count = Number.isFinite(raw) ? Math.min(20, Math.max(8, Math.round(raw))) : 8;
+    const input = $('f-count');
+    if (input) input.value = String(count);
+    return count;
+  }
+
   async function generate() {
     setErr('');
     const topic = $('f-topic')?.value.trim() || '';
@@ -511,7 +530,7 @@
       brief: $('f-brief')?.value.trim() || '',
       theme: $('start-theme')?.value || 'chalkboard',
       images: 0,
-      slide_count: Number($('f-count')?.value || 8),
+      slide_count: requestedSlideCount(),
     };
     const startEl = $('start');
     startEl?.classList.add('busy');
@@ -523,14 +542,14 @@
         body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data || data.success === false) throw new Error((data && data.message) || tr('serverError'));
+      if (!res.ok || !data || data.success === false) throw new Error(fieldError(data) || (data && data.message) || tr('serverError'));
       if (data.status === 'queued' && data.poll_url) {
         await poll(data.poll_url, data.max_wait_ms || 400000);
         return;
       }
       if (data.data) load(data.data);
-    } catch {
-      setErr(tr('serverError'));
+    } catch (error) {
+      setErr((error && error.message) || tr('serverError'));
     } finally {
       startEl?.classList.remove('busy');
     }

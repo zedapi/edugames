@@ -250,7 +250,7 @@ class AiMaterialAttemptRunner
 
                 return $this->presentations->generate($input, $jobStartedAt);
             } catch (\DeckValidationException $exception) {
-                throw new MaterialGenerationException($exception->getMessage(), previous: $exception);
+                throw new MaterialGenerationException((string) __('materials.errors.ai_failed'), previous: $exception);
             } catch (\DeckUpstreamException $exception) {
                 throw new PresentationUpstreamException($exception->getMessage(), previous: $exception);
             }
