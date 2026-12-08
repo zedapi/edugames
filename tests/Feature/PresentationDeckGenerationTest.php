@@ -145,6 +145,32 @@ it('keeps a complete deck that is one slide shorter than requested', function ()
         ->and($normalized[6]['layout'])->toBe('closing');
 });
 
+it('rejects a slide that mixes another script into Uzbek', function () {
+    deckEngine();
+
+    $input = ['topic' => 'Fotosintez', 'lang' => 'uz', 'brief' => '', 'slide_count' => 2];
+    $slides = [
+        ['layout' => 'title', 'title' => 'Fotosintez', 'subtitle' => 'O植物lar energiya ishlab chiqaradi'],
+        ['layout' => 'closing', 'title' => 'Yakun', 'homework' => ['Oqing', 'Yozing']],
+    ];
+
+    expect(fn () => deck_normalize_slides(['slides' => $slides], $input))
+        ->toThrow(DeckValidationException::class, 'script outside the requested language');
+});
+
+it('rejects a cut-off Uzbek word instead of showing it to the teacher', function () {
+    deckEngine();
+
+    $input = ['topic' => 'Fotosintez', 'lang' => 'uz', 'brief' => '', 'slide_count' => 2];
+    $slides = [
+        ['layout' => 'title', 'title' => 'Fotosintez', 'subtitle' => 'Olar energiya ishlab chiqarish jarayoni'],
+        ['layout' => 'closing', 'title' => 'Yakun', 'homework' => ['Oqing', 'Yozing']],
+    ];
+
+    expect(fn () => deck_normalize_slides(['slides' => $slides], $input))
+        ->toThrow(DeckValidationException::class, 'word was cut off');
+});
+
 it('names the dropped slide when the returned count is short', function () {
     deckEngine();
 

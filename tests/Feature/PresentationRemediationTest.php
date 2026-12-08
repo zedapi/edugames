@@ -837,5 +837,7 @@ it('keeps the deck viewer off the retired api paste and sample paths', function 
         ->and($source)->toContain('Anterior')
         ->and($source)->toContain('Oldingi')
         ->and($source)->toContain('function fieldError')
-        ->and($source)->toContain('Math.max(8');
+        ->and($source)->toContain('Math.max(8')
+        ->and($source)->toContain('setMode(false)')
+        ->and($source)->not->toContain('setMode(true)');
 });

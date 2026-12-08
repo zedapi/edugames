@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="/presentation-edu/deck-viewer/themes.css">
 </head>
 <body>
-<div id="app" class="app {{ ($mode ?? 'create') === 'show' ? 'is-edit' : '' }}" data-locale="{{ app()->getLocale() }}" @if(!empty($savedUuid)) data-saved="{{ $savedUuid }}" @endif @if(!empty($updatedAt)) data-updated-at="{{ $updatedAt }}" @endif>
+<div id="app" class="app" data-locale="{{ app()->getLocale() }}" @if(!empty($savedUuid)) data-saved="{{ $savedUuid }}" @endif @if(!empty($updatedAt)) data-updated-at="{{ $updatedAt }}" @endif>
   <header class="topbar">
     <div>
       <div class="ttl" id="title">{{ __('materials.presentation_title') }}</div>

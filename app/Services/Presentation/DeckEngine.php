@@ -172,7 +172,8 @@ Rules:
 - Return the exact requested slide count. Slide 1 is title, the last slide is closing.
 - Short classroom-ready text: one sentence per bullet, at least 2 and normally 3–6 list items.
 - Use only verified facts; omit uncertain dates, names, numbers, and formulas.
-- Write in the requested language. For Uzbek use ʻ (U+02BB) in oʻ, gʻ, boʻladi and taʼrif.
+- Write in the requested language, in its normal alphabet only. Uzbek is Latin with ASCII apostrophes: o'simliklar, g'oya, bo'ladi, ta'rif. Never use Chinese, Japanese, Korean, or Cyrillic in Uzbek or English. Never leave a cut-off word such as Olar.
+- Quiz options must be plausible answers from the same school subject. Never use unrelated objects.
 - Inline markup allowed only: **bold**, ==highlight==, CO_{2}, x^{2}.
 - No HTML, links, citations, markdown lists, or images. Emoji only in cards.icon.
 - If brief asks for a test, include a quiz slide with 3–5 questions, including one open question.
@@ -551,7 +552,38 @@ function deck_normalize_slides(array $raw, array $request): array
     }
     unset($slide);
 
+    deck_assert_lesson_script($slides, $request);
+
     return $slides;
+}
+
+function deck_assert_lesson_script(array $slides, array $request): void
+{
+    $lang = (string) ($request['lang'] ?? 'uz');
+    $foreign = in_array($lang, ['ru', 'kg'], true)
+        ? '/\p{Han}|\p{Hiragana}|\p{Katakana}|\p{Hangul}/u'
+        : '/\p{Han}|\p{Hiragana}|\p{Katakana}|\p{Hangul}|\p{Cyrillic}/u';
+
+    $walk = function (mixed $value) use (&$walk, $foreign, $lang): void {
+        if (is_string($value)) {
+            if (preg_match($foreign, $value) === 1) {
+                throw new DeckValidationException('text uses a script outside the requested language');
+            }
+            if ($lang === 'uz' && preg_match('/(?<![\p{L}\'])Olar\b/u', $value) === 1) {
+                throw new DeckValidationException('a word was cut off; rewrite every word in full Uzbek Latin');
+            }
+
+            return;
+        }
+        if (! is_array($value)) {
+            return;
+        }
+        foreach ($value as $child) {
+            $walk($child);
+        }
+    };
+
+    $walk($slides);
 }
 
 function deck_build_envelope(array $request, array $slides, float $startedAt): array

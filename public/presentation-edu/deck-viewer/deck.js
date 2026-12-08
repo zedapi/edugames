@@ -162,7 +162,7 @@
     const mode = $('mode');
     if (mode) mode.hidden = false;
     renderFilmstrip();
-    setMode(true);
+    setMode(false);
   }
 
   function editingField() {
