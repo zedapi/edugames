@@ -62,7 +62,6 @@
             <label><span data-i18n="slides">Slaydlar</span>
               <input id="f-count" type="number" min="8" max="20" value="8">
             </label>
-            <div class="err" id="err"></div>
             <div class="actions">
               <button class="btn primary gen" id="gen" type="button"><span class="spin"></span> <span data-i18n="generate">Yaratish</span></button>
               <button class="btn" id="close-start" type="button" data-i18n="close">Yopish</button>
@@ -76,9 +75,7 @@
       <textarea id="edit-sheet" hidden></textarea>
     </label>
   </div>
-  @if(($mode ?? 'create') !== 'create')
-    <div class="err app-alert" id="err" role="alert" hidden></div>
-  @endif
+  <div class="err app-alert" id="err" role="alert" hidden></div>
 
   <footer class="bar">
     <div class="progress" id="progress"></div>

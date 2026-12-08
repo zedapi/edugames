@@ -466,7 +466,13 @@
     fitAll();
   }
 
-  const setErr = m => { const el = $('err'); if (el) { el.hidden = false; el.textContent = m || ''; } };
+  const setErr = m => {
+    const el = $('err');
+    if (!el) return;
+    const text = m || '';
+    el.textContent = text;
+    el.hidden = text === '';
+  };
 
   async function poll(url, maxWait) {
     const started = Date.now();
