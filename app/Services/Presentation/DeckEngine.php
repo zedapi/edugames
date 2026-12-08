@@ -9,25 +9,23 @@ declare(strict_types=1);
  * edugames.uz later without coupling the deck engine to Laravel. The browser
  * only receives the normalized deck; the OpenAI key never leaves this process.
  */
-const DECK_THEMES = [
-    'chalkboard' => "Bo'r doska",
-    'notebook' => 'Daftar',
-    'kids' => "Boshlang'ich sinf",
-    'periodic' => 'Mendeleyev jadvali',
-    'microscope' => 'Mikroskop',
-    'oscillo' => 'Ossillograf',
-    'euclid' => 'Evklid',
-    'herbarium' => 'Gerbariy',
-    'clinic' => 'Tibbiyot',
-    'sport' => 'Sport',
-    'bauhaus' => 'Bauhaus',
-    'paper' => "Qog'oz",
+const DECK_TEMPLATE_FALLBACK = 'chalkboard';
+
+const DECK_TEMPLATE_IDS = [
+    'chalkboard', 'notebook', 'kids', 'periodic', 'microscope', 'oscillo',
+    'euclid', 'herbarium', 'clinic', 'sport', 'bauhaus', 'paper',
 ];
+
+const DECK_SLIDE_COUNTS = [6, 8, 10, 15];
+
+const DECK_FALLBACK_LANGUAGES = ['uz', 'ru', 'en', 'ky'];
 
 const DECK_LAYOUTS = [
     'title', 'goals', 'definition', 'formula', 'cards', 'steps', 'two-col',
     'timeline', 'table', 'fact', 'bullets', 'quiz', 'summary', 'closing',
 ];
+
+require_once __DIR__.'/DeckScriptMap.php';
 
 final class DeckValidationException extends RuntimeException {}
 final class DeckUpstreamException extends RuntimeException {}
@@ -112,24 +110,78 @@ function deck_object(mixed $value): array
     return is_array($value) ? $value : [];
 }
 
+function deck_template_ids(): array
+{
+    if (function_exists('config')) {
+        $ids = array_values(array_filter(
+            (array) config('presentation_templates.ids', []),
+            fn ($id): bool => is_string($id) && $id !== '',
+        ));
+
+        if ($ids !== []) {
+            return $ids;
+        }
+    }
+
+    return DECK_TEMPLATE_IDS;
+}
+
+function deck_template_fallback(): string
+{
+    if (function_exists('config')) {
+        $fallback = config('presentation_templates.default');
+
+        if (is_string($fallback) && $fallback !== '') {
+            return $fallback;
+        }
+    }
+
+    return DECK_TEMPLATE_FALLBACK;
+}
+
+function deck_slide_counts(): array
+{
+    return DECK_SLIDE_COUNTS;
+}
+
+function deck_language_codes(): array
+{
+    if (function_exists('config')) {
+        $codes = array_keys((array) config('content_languages', []));
+
+        if ($codes !== []) {
+            return array_map('strval', $codes);
+        }
+    }
+
+    return DECK_FALLBACK_LANGUAGES;
+}
+
 function deck_normalize_request(array $input): array
 {
     $topic = deck_text($input['topic'] ?? null, 200);
     if ($topic === null) {
         throw new DeckValidationException('topic is required');
     }
+    if ((function_exists('mb_strlen') ? mb_strlen($topic) : strlen($topic)) < 3) {
+        throw new DeckValidationException('topic must be at least 3 characters');
+    }
 
     $level = deck_clean_text($input['level'] ?? 'school', 20);
     $lang = deck_clean_text($input['lang'] ?? 'uz', 8);
-    $requestedTheme = deck_clean_text($input['theme'] ?? 'chalkboard', 40);
-    $images = max(0, min(10, (int) ($input['images'] ?? 0)));
-    $slideCount = max(8, min(20, (int) ($input['slide_count'] ?? 15)));
+    $requestedTheme = deck_clean_text($input['theme'] ?? deck_template_fallback(), 40);
+    // Absent stays 15: non-HTTP callers (tests, the smoke script) pass partial
+    // arrays, and a strict set with no default turns every one of them into a throw.
+    $slideCount = (int) ($input['slide_count'] ?? 15);
 
     if (! in_array($level, ['school', 'college', 'university'], true)) {
         throw new DeckValidationException('level must be school, college, or university');
     }
-    if (! in_array($lang, ['uz', 'ru', 'en', 'kg'], true)) {
-        throw new DeckValidationException('lang must be uz, ru, en, or kg');
+    if (! in_array($lang, deck_language_codes(), true)) {
+        throw new DeckValidationException('lang must be a supported content language');
+    }
+    if (! in_array($slideCount, deck_slide_counts(), true)) {
+        throw new DeckValidationException('slide_count must be one of '.implode(', ', deck_slide_counts()));
     }
 
     return [
@@ -140,8 +192,8 @@ function deck_normalize_request(array $input): array
         'lang' => $lang,
         'brief' => deck_text($input['brief'] ?? null, 600) ?? '',
         'theme_requested' => $requestedTheme,
-        'theme' => array_key_exists($requestedTheme, DECK_THEMES) ? $requestedTheme : 'chalkboard',
-        'images' => $images,
+        'theme' => in_array($requestedTheme, deck_template_ids(), true) ? $requestedTheme : deck_template_fallback(),
+        'images' => 0,
         'slide_count' => $slideCount,
     ];
 }
@@ -149,49 +201,156 @@ function deck_normalize_request(array $input): array
 function deck_layout_guide(): string
 {
     return <<<'GUIDE'
-Return exactly one JSON object: {"slides":[...]}.
-Every slide must have a layout from this catalogue and only content/structure, never HTML, CSS, image URLs, or design instructions.
-Required shape examples:
-title: {"layout":"title","kicker":"...","title":"...","subtitle":"...","note":"..."}
-goals: {"layout":"goals","kicker":"...","title":"...","items":["...","...","...","..."]}
-definition: {"layout":"definition","kicker":"...","title":"...","term":"...","definition":"...","examples":["...","...","..."]}
-formula: {"layout":"formula","kicker":"...","title":"...","formula":"...","caption":"...","legend":[{"symbol":"...","meaning":"..."}]}
-cards: {"layout":"cards","kicker":"...","title":"...","lead":"...","cards":[{"icon":"☀️","heading":"...","text":"..."},{"icon":"💧","heading":"...","text":"..."},{"icon":"🧪","heading":"...","text":"..."}]}
-steps: {"layout":"steps","kicker":"...","title":"...","steps":["...","...","..."],"task":"...","result":"..."}
-two-col: {"layout":"two-col","kicker":"...","title":"...","lead":"...","left":{"heading":"...","items":["..."],"text":"..."},"right":{"heading":"...","items":["..."],"text":"..."}}
-timeline: {"layout":"timeline","kicker":"...","title":"...","events":[{"date":"...","text":"..."},{"date":"...","text":"..."},{"date":"...","text":"..."},{"date":"...","text":"..."}]}
-table: {"layout":"table","kicker":"...","title":"...","lead":"...","columns":["...","..."],"rows":[["...","..."],["...","..."]],"note":"..."}
-fact: {"layout":"fact","kicker":"...","title":"...","value":"≈21 %","label":"...","text":"..."}
-bullets: {"layout":"bullets","kicker":"...","title":"...","lead":"...","items":["...","...","...","..."]}
-quiz: {"layout":"quiz","kicker":"...","title":"...","questions":[{"question":"...","options":["birinchi variant jumlasi","ikkinchi variant jumlasi","uchinchi variant jumlasi","to'rtinchi variant jumlasi"],"answer":"ikkinchi variant jumlasi","explanation":"..."},{"question":"...","options":null,"answer":"...","explanation":"..."}]}
-`answer` must repeat one option word for word. Never answer with a letter.
-summary: {"layout":"summary","kicker":"...","title":"...","points":["...","...","...","...","..."]}
-closing: {"layout":"closing","title":"...","subtitle":"...","homework":["...","..."]}
+Return one JSON object: {"slides":[...]}. Every slide carries a `layout` from the catalogue below and content only — never HTML, CSS, image URLs or design instructions.
+Fields per layout. `title` is required everywhere; `kicker` is optional on every layout except title and closing; a bracketed range is the allowed item count.
+title: kicker, title, subtitle, note
+goals: items[2-6]
+definition: term, definition, examples[2-3]
+formula: formula, caption, legend[1-6 {symbol, meaning}]
+cards: lead, cards[3-4 {icon (one emoji), heading, text}]
+steps: steps[3-6], task, result
+two-col: lead, left{heading, items[], text}, right{heading, items[], text}
+timeline: events[4-6 {date, text}]
+table: lead, columns[2-8], rows[2-8 arrays matching columns], note
+fact: value, label, text
+bullets: lead, items[2-6]
+summary: points[2-6]
+quiz: questions[3-5], shaped as
+{"layout":"quiz","title":"...","questions":[{"question":"...","options":["birinchi variant","ikkinchi variant","uchinchi variant","to'rtinchi variant"],"answer":"ikkinchi variant","explanation":"..."},{"question":"...","options":null,"answer":"...","explanation":"..."}]}
+closing: title, subtitle, homework[2-3]
 
 Rules:
-- Return the exact requested slide count. Slide 1 is title, the last slide is closing.
-- Short classroom-ready text: one sentence per bullet, at least 2 and normally 3–6 list items.
-- Use only verified facts; omit uncertain dates, names, numbers, and formulas.
-- Write in the requested language, in its normal alphabet only. Uzbek is Latin with ASCII apostrophes: o'simliklar, g'oya, bo'ladi, ta'rif. Never use Chinese, Japanese, Korean, or Cyrillic in Uzbek or English. Never leave a cut-off word such as Olar.
-- Quiz options must be plausible answers from the same school subject. Never use unrelated objects.
-- Inline markup allowed only: **bold**, ==highlight==, CO_{2}, x^{2}.
-- No HTML, links, citations, markdown lists, or images. Emoji only in cards.icon.
-- If brief asks for a test, include a quiz slide with 3–5 questions, including one open question.
-- If brief asks for a survey, questions, or soʻrovnoma, include a bullets slide containing 4–6 discussion questions.
+- Return the requested slide count. Slide 1 is title, the last slide is closing.
+- `answer` repeats one option word for word. Never answer with a letter.
+- The closing slide needs all three: `title` a short thank-you line in the deck language, `subtitle` one sentence carrying the lesson's idea and not a repeat of the title, `homework` 2 to 3 items.
+- Short classroom text: one sentence per bullet, normally 3-6 list items.
+- Only verified facts; omit uncertain dates, names, numbers and formulas.
+- Write in the requested language and in that language's own alphabet. Uzbek is Latin with ASCII apostrophes: o'simliklar, g'oya, ta'rif. Never leave a word cut off.
+- Quiz options are plausible answers from the same school subject.
+- Inline markup allowed only: **bold**, ==highlight==, CO_{2}, x^{2}. No links, citations, markdown lists or images.
+- If the brief asks for a test, include a quiz slide with 3-5 questions, one of them open (options: null).
+- If the brief asks for a survey or questions, include a bullets slide of 4-6 discussion questions.
 GUIDE;
+}
+
+function deck_slide_plan(int $slideCount): string
+{
+    $plans = [
+        6 => 'title, goals, concept, practice, summary, closing',
+        8 => 'title, goals, concept, structure or process, comparison or significance, practice, summary, closing',
+        10 => 'the 8-slide plan plus one further concept slide and one further practice slide',
+        15 => 'title, goals, concept, structure or process, comparison, significance, practice, summary, closing, with further concept and practice slides until the count is reached',
+    ];
+
+    $plan = $plans[$slideCount] ?? $plans[15];
+
+    return "Plan for $slideCount slides: $plan.\n"
+        ."Concept is definition, fact or formula; structure or process is steps or timeline; comparison is two-col or table; practice is quiz or bullets.\n"
+        .'Keep the middle order: concept, structure or process, comparison, significance, practice, summary.';
+}
+
+function deck_language_name(string $code): string
+{
+    $named = [
+        'uz' => 'Uzbek (Latin)',
+        'ru' => 'Russian',
+        'en' => 'English',
+        'ky' => 'Kyrgyz',
+        'kg' => 'Kyrgyz',
+    ];
+
+    if (isset($named[$code])) {
+        return $named[$code];
+    }
+
+    if (function_exists('config')) {
+        $english = config('content_languages.'.$code.'.english');
+
+        if (is_string($english) && $english !== '') {
+            return $english;
+        }
+    }
+
+    return 'Uzbek (Latin)';
+}
+
+/**
+ * Structured Outputs schema for the deck call. `strict` mode requires every property
+ * to be listed in `required` and expresses an optional field as a nullable type;
+ * `anyOf` is refused at the root only, so the layout union sits under `slides.items`.
+ * The normalizer stays the authority: this only shortens the road to a valid deck.
+ *
+ * @return array<string, mixed>
+ */
+function deck_json_schema(): array
+{
+    $string = ['type' => 'string'];
+    $nullable = ['type' => ['string', 'null']];
+    $list = ['type' => 'array', 'items' => $string];
+
+    $object = static function (array $properties): array {
+        return [
+            'type' => 'object',
+            'properties' => $properties,
+            'required' => array_keys($properties),
+            'additionalProperties' => false,
+        ];
+    };
+
+    $layout = static fn (string $name): array => ['type' => 'string', 'enum' => [$name]];
+    $column = $object(['heading' => $string, 'items' => $list, 'text' => $nullable]);
+
+    $variants = [
+        $object(['layout' => $layout('title'), 'kicker' => $nullable, 'title' => $string, 'subtitle' => $nullable, 'note' => $nullable]),
+        $object(['layout' => $layout('goals'), 'kicker' => $nullable, 'title' => $string, 'items' => $list]),
+        $object(['layout' => $layout('definition'), 'kicker' => $nullable, 'title' => $string, 'term' => $string, 'definition' => $string, 'examples' => $list]),
+        $object(['layout' => $layout('formula'), 'kicker' => $nullable, 'title' => $string, 'formula' => $string, 'caption' => $nullable, 'legend' => [
+            'type' => 'array',
+            'items' => $object(['symbol' => $string, 'meaning' => $string]),
+        ]]),
+        $object(['layout' => $layout('cards'), 'kicker' => $nullable, 'title' => $string, 'lead' => $nullable, 'cards' => [
+            'type' => 'array',
+            'items' => $object(['icon' => $string, 'heading' => $string, 'text' => $string]),
+        ]]),
+        $object(['layout' => $layout('steps'), 'kicker' => $nullable, 'title' => $string, 'steps' => $list, 'task' => $nullable, 'result' => $nullable]),
+        $object(['layout' => $layout('two-col'), 'kicker' => $nullable, 'title' => $string, 'lead' => $nullable, 'left' => $column, 'right' => $column]),
+        $object(['layout' => $layout('timeline'), 'kicker' => $nullable, 'title' => $string, 'events' => [
+            'type' => 'array',
+            'items' => $object(['date' => $string, 'text' => $string]),
+        ]]),
+        $object(['layout' => $layout('table'), 'kicker' => $nullable, 'title' => $string, 'lead' => $nullable, 'columns' => $list, 'rows' => [
+            'type' => 'array',
+            'items' => $list,
+        ], 'note' => $nullable]),
+        $object(['layout' => $layout('fact'), 'kicker' => $nullable, 'title' => $string, 'value' => $string, 'label' => $nullable, 'text' => $nullable]),
+        $object(['layout' => $layout('bullets'), 'kicker' => $nullable, 'title' => $string, 'lead' => $nullable, 'items' => $list]),
+        $object(['layout' => $layout('summary'), 'kicker' => $nullable, 'title' => $string, 'points' => $list]),
+        $object(['layout' => $layout('quiz'), 'kicker' => $nullable, 'title' => $string, 'questions' => [
+            'type' => 'array',
+            'items' => $object([
+                'question' => $string,
+                'options' => ['type' => ['array', 'null'], 'items' => $string],
+                'answer' => $string,
+                'explanation' => $nullable,
+            ]),
+        ]]),
+        $object(['layout' => $layout('closing'), 'title' => $string, 'subtitle' => $string, 'homework' => $list]),
+    ];
+
+    return [
+        'name' => 'deck',
+        'strict' => true,
+        'schema' => $object(['slides' => ['type' => 'array', 'items' => ['anyOf' => $variants]]]),
+    ];
 }
 
 function deck_build_prompt(array $request, ?string $repair = null): array
 {
-    $language = [
-        'uz' => 'Uzbek (Latin)',
-        'ru' => 'Russian',
-        'en' => 'English',
-        'kg' => 'Kyrgyz',
-    ][$request['lang']] ?? 'Uzbek (Latin)';
+    $language = deck_language_name((string) $request['lang']);
 
-    $system = "You are an experienced methodologist and classroom teacher. Build a clear, fact-checked lesson presentation for teachers. Output language: $language.\n\n".
-        deck_layout_guide();
+    $system = "You are an experienced methodologist and classroom teacher. Build a clear, fact-checked lesson presentation for teachers. Output language: $language.\n\n"
+        .deck_layout_guide()."\n\n"
+        .deck_slide_plan((int) $request['slide_count']);
 
     $context = [
         'topic' => $request['topic'],
@@ -383,7 +542,6 @@ function deck_normalize_column(mixed $raw): ?array
 
 function deck_max_tokens(int $slideCount): int
 {
-    // gpt-4o-mini documents 16,384 max output tokens; 20 slides asked for 17,000.
     return max(6000, min(16384, $slideCount * 850));
 }
 
@@ -422,19 +580,39 @@ function deck_repair_quiz_answer(string $answer, ?string $explanation, array $op
 
 function deck_fallback_closing(array $request): array
 {
-    $homework = match ($request['lang'] ?? 'uz') {
+    $lang = (string) ($request['lang'] ?? 'uz');
+    $topic = (string) ($request['topic'] ?? '');
+
+    $homework = match ($lang) {
         'ru' => ['Кратко запишите тему в тетрадь', 'Составьте один вопрос по новому материалу'],
         'en' => ['Write a short note about the topic', 'Write one question about the new material'],
-        'kg' => ['Теманы дептерге кыскача жазыңыз', 'Жаңы материал боюнча бир суроо түзүңүз'],
+        'ky', 'kg' => ['Теманы дептерге кыскача жазыңыз', 'Жаңы материал боюнча бир суроо түзүңүз'],
         default => ['Mavzuni daftaringizga qisqacha yozing', 'Yangi tushuncha boʻyicha bitta savol tuzing'],
     };
 
     return [
         'layout' => 'closing',
-        'title' => $request['topic'],
-        'subtitle' => null,
+        'title' => $topic,
+        'subtitle' => deck_closing_subtitle($lang, $topic),
         'homework' => $homework,
     ];
+}
+
+/**
+ * A closing slide that reaches storage without a takeaway line is repaired, never
+ * stored as null: the padding path in deck_fit_requested_count and a model that
+ * omitted the field both land here.
+ */
+function deck_closing_subtitle(string $lang, string $title): string
+{
+    $title = trim($title) === '' ? '' : trim($title);
+
+    return match ($lang) {
+        'ru' => $title === '' ? 'Повторите главную мысль урока.' : 'Главная мысль урока: '.$title.'.',
+        'en' => $title === '' ? 'Review the main idea of the lesson.' : 'The main idea of the lesson: '.$title.'.',
+        'ky', 'kg' => $title === '' ? 'Сабактын негизги оюн кайталаңыз.' : 'Сабактын негизги ою: '.$title.'.',
+        default => $title === '' ? 'Darsning asosiy gʻoyasini takrorlang.' : 'Darsning asosiy gʻoyasi: '.$title.'.',
+    };
 }
 
 function deck_fit_requested_count(array $slides, array $request): array
@@ -550,41 +728,103 @@ function deck_normalize_slides(array $raw, array $request): array
     }
     unset($slide);
 
-    deck_assert_lesson_script($slides, $request);
+    $last = count($slides) - 1;
+    if (($slides[$last]['layout'] ?? null) === 'closing' && deck_text($slides[$last]['subtitle'] ?? null, 320) === null) {
+        $slides[$last]['subtitle'] = deck_closing_subtitle(
+            (string) ($request['lang'] ?? 'uz'),
+            (string) ($slides[$last]['title'] ?? $request['topic'] ?? ''),
+        );
+    }
 
     return $slides;
 }
 
-function deck_assert_lesson_script(array $slides, array $request): void
+/**
+ * Advisory only (OD-P9, 2026-12-08). A finished deck is never thrown away over its
+ * alphabet: the caller re-asks once on a mismatch and delivers the second answer
+ * whatever its script. Returns null when nothing is worth noting.
+ *
+ * @return array{reason: string, lang: string, expected: array<int, string>, found: string|null, slide: int}|null
+ */
+function deck_script_advisory(array $slides, array $request): ?array
 {
     $lang = (string) ($request['lang'] ?? 'uz');
-    $foreign = in_array($lang, ['ru', 'kg'], true)
-        ? '/\p{Han}|\p{Hiragana}|\p{Katakana}|\p{Hangul}/u'
-        : '/\p{Han}|\p{Hiragana}|\p{Katakana}|\p{Hangul}|\p{Cyrillic}/u';
+    $expected = DECK_SCRIPT_FAMILIES[$lang] ?? ['Latin'];
 
-    $walk = function (mixed $value) use (&$walk, $foreign, $lang): void {
-        if (is_string($value)) {
-            if (preg_match($foreign, $value) === 1) {
-                throw new DeckValidationException('text uses a script outside the requested language');
-            }
-            if ($lang === 'uz' && preg_match('/(?<![\p{L}\'])Olar\b/u', $value) === 1) {
-                throw new DeckValidationException('a word was cut off; rewrite every word in full Uzbek Latin');
-            }
+    foreach ($slides as $index => $slide) {
+        $text = deck_flatten_text($slide);
+        $found = deck_dominant_script($text);
 
-            return;
+        if ($found !== null && ! in_array($found, $expected, true)) {
+            return [
+                'reason' => 'script_mismatch',
+                'lang' => $lang,
+                'expected' => $expected,
+                'found' => $found,
+                'slide' => (int) $index,
+            ];
         }
-        if (! is_array($value)) {
-            return;
-        }
-        foreach ($value as $child) {
-            $walk($child);
-        }
-    };
 
-    $walk($slides);
+        if ($lang === 'uz' && preg_match('/(?<![\p{L}\'])Olar\b/u', $text) === 1) {
+            return [
+                'reason' => 'cut_off_word',
+                'lang' => $lang,
+                'expected' => $expected,
+                'found' => null,
+                'slide' => (int) $index,
+            ];
+        }
+    }
+
+    return null;
 }
 
-function deck_build_envelope(array $request, array $slides, float $startedAt): array
+function deck_advisory_repair_hint(array $advisory): string
+{
+    if ($advisory['reason'] === 'cut_off_word') {
+        return 'a word was cut off; rewrite every word in full Uzbek Latin';
+    }
+
+    return 'the text was written in the '.(string) $advisory['found'].' script; rewrite the whole deck in the '
+        .implode(' or ', $advisory['expected']).' script of the requested language';
+}
+
+function deck_flatten_text(mixed $value): string
+{
+    if (is_string($value)) {
+        return $value.' ';
+    }
+
+    if (! is_array($value)) {
+        return '';
+    }
+
+    $text = '';
+    foreach ($value as $child) {
+        $text .= deck_flatten_text($child);
+    }
+
+    return $text;
+}
+
+function deck_dominant_script(string $text): ?string
+{
+    $best = null;
+    $bestCount = 0;
+
+    foreach (DECK_SCRIPT_CANDIDATES as $family) {
+        $count = preg_match_all('/\p{'.$family.'}/u', $text) ?: 0;
+
+        if ($count > $bestCount) {
+            $best = $family;
+            $bestCount = $count;
+        }
+    }
+
+    return $bestCount > 0 ? $best : null;
+}
+
+function deck_build_envelope(array $request, array $slides, float $startedAt, ?array $advisory = null): array
 {
     $title = $slides[0]['title'];
     $now = gmdate('c');
@@ -606,6 +846,7 @@ function deck_build_envelope(array $request, array $slides, float $startedAt): a
         'images_done' => 0,
         'status' => 'ready',
         'error_code' => null,
+        'script_advisory' => $advisory === null ? null : $advisory['reason'],
         'edited' => false,
         'slide_count' => count($slides),
         'cover_image' => null,

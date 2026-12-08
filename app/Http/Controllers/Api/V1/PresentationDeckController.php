@@ -3,37 +3,48 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Materials\GeneratePresentationRequest;
 use App\Models\AiMaterialAttempt;
+use App\Models\EducationGrade;
+use App\Models\EducationSubject;
 use App\Services\Materials\AiGenerationAdmission;
 use App\Services\Materials\AiGenerationConfig;
 use App\Services\Materials\AiGenerationGate;
+use App\Services\Materials\PresentationAllowance;
+use App\Support\PresentationTemplates;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class PresentationDeckController extends Controller
 {
-    public function __construct(private readonly AiGenerationAdmission $admission) {}
+    public function __construct(
+        private readonly AiGenerationAdmission $admission,
+        private readonly PresentationAllowance $allowance,
+    ) {}
 
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(GeneratePresentationRequest $request): JsonResponse
     {
-        $input = $request->validate([
-            'topic' => ['required', 'string', 'max:200'],
-            'subject' => ['nullable', 'string', 'max:100'],
-            'grade' => ['nullable', 'string', 'max:80'],
-            'level' => ['nullable', 'in:school,college,university'],
-            'lang' => ['nullable', 'in:uz,ru,en,kg'],
-            'brief' => ['nullable', 'string', 'max:600'],
-            'theme' => ['nullable', 'string', 'max:40'],
-            'images' => ['nullable', 'integer', 'min:0', 'max:10'],
-            'slide_count' => ['nullable', 'integer', 'min:8', 'max:20'],
-        ]);
+        $input = $request->validated();
 
         require_once app_path('Services/Presentation/DeckEngine.php');
 
+        $grade = $this->grade($input);
+        $subject = $this->subject($input);
+
+        $engineInput = [
+            'topic' => $input['topic'],
+            'subject' => $subject['label'],
+            'grade' => $grade['label'],
+            'level' => $input['level'],
+            'lang' => $input['lang'],
+            'brief' => $input['brief'] ?? '',
+            'theme' => PresentationTemplates::resolve($input['theme'], $subject['slug'], $grade['number']),
+            'slide_count' => $input['slide_count'],
+        ];
+
         try {
-            $normalized = deck_normalize_request($input);
+            $normalized = deck_normalize_request($engineInput);
         } catch (\DeckValidationException $exception) {
             Log::warning('materials.presentation.request_rejected', [
                 'reason' => $exception->getMessage(),
@@ -44,6 +55,18 @@ class PresentationDeckController extends Controller
 
         if (AiGenerationGate::decide(AiMaterialAttempt::KIND_PRESENTATION, $normalized) !== AiGenerationGate::DECISION_QUEUE) {
             return $this->error((string) __('materials.errors.ai_not_configured'), 422);
+        }
+
+        // The allowance refusal carries the presentation copy; admission below is still
+        // the boundary and refuses again, generically, if the allowance goes in a race.
+        $refusal = $this->allowance->refusal($request->user());
+
+        if ($refusal !== null) {
+            return response()->json([
+                'success' => false,
+                'message' => $refusal['message'],
+                'gate' => $refusal,
+            ], 422);
         }
 
         try {
@@ -84,6 +107,50 @@ class PresentationDeckController extends Controller
             'usage' => $result->usage,
             'message' => __('materials.messages.generation_started'),
         ], 202);
+    }
+
+    /**
+     * A catalogue id resolves to its label server-side; the posted text is used only
+     * when no id was sent, which is what the `Other` entry posts.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array{label: string, number: int|null}
+     */
+    private function grade(array $input): array
+    {
+        $id = (int) ($input['grade_id'] ?? 0);
+
+        if ($id > 0) {
+            $grade = EducationGrade::query()->find($id);
+
+            if ($grade !== null) {
+                return [
+                    'label' => $grade->localizedName(),
+                    'number' => $grade->number === null ? null : (int) $grade->number,
+                ];
+            }
+        }
+
+        return ['label' => (string) ($input['grade'] ?? ''), 'number' => null];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array{label: string, slug: string|null}
+     */
+    private function subject(array $input): array
+    {
+        $id = (int) ($input['subject_id'] ?? 0);
+
+        if ($id > 0) {
+            $subject = EducationSubject::query()->find($id);
+
+            if ($subject !== null) {
+                return ['label' => $subject->localizedName(), 'slug' => (string) $subject->slug];
+            }
+        }
+
+        return ['label' => (string) ($input['subject'] ?? ''), 'slug' => null];
     }
 
     private function error(string $message, int $status): JsonResponse

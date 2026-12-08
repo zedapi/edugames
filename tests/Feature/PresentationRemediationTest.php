@@ -67,12 +67,22 @@ function presentationQueueUser(): User
     return $user;
 }
 
-function presentationTopicUsed(User $user): int
+function presentationFeatureUsed(User $user, string $featureKey): int
 {
     return (int) FeatureUsage::query()
         ->where('user_id', $user->id)
-        ->where('feature_key', 'topic')
+        ->where('feature_key', $featureKey)
         ->value('used_count');
+}
+
+function presentationUsed(User $user): int
+{
+    return presentationFeatureUsed($user, 'presentation');
+}
+
+function presentationTopicUsed(User $user): int
+{
+    return presentationFeatureUsed($user, 'topic');
 }
 
 function presentationCrosswordUsed(User $user): int
@@ -175,6 +185,11 @@ function postPresentation(User $user, array $overrides = []): Illuminate\Testing
 {
     return test()->actingAs($user)->postJson('/api/v1/presentation/deck', array_merge([
         'topic' => 'Fotosintez',
+        'grade' => '7-sinf',
+        'subject' => 'Biologiya',
+        'level' => 'school',
+        'lang' => 'uz',
+        'theme' => 'chalkboard',
         'slide_count' => 8,
     ], $overrides), presentationBrowserHeaders());
 }
@@ -235,7 +250,7 @@ it('T2-1 refuses a presentation while the admin kill switch is off and writes no
 
     expect(AiMaterialAttempt::query()->count())->toBe(0)
         ->and(app(AiGenerationMeter::class)->accountSpent($user->getKey()))->toBe(0)
-        ->and(presentationTopicUsed($user))->toBe(0);
+        ->and(presentationUsed($user))->toBe(0);
 });
 
 it('T2-2 accepts a presentation without calling the provider during the request', function (): void {
@@ -273,6 +288,7 @@ it('T2-4 leaves the meter at zero when the client never reaches the POST', funct
     loadDeckEngine();
     Http::fake();
     $client = Mockery::mock(DeckProviderClient::class);
+    $client->shouldReceive('calls')->andReturn(0);
     $client->shouldReceive('call')->once()->andThrow(new DeckUpstreamException('stopped before the provider'));
     app()->instance(DeckProviderClient::class, $client);
     app()->forgetInstance(App\Services\Presentation\PresentationDeckGenerator::class);
@@ -298,7 +314,7 @@ it('T2-4 leaves the meter at zero when the client never reaches the POST', funct
         ->and($attempt->fresh()->error_code)->toBe('upstream_error');
 });
 
-it('T2-5 refunds the topic allowance when the in-flight insert loses', function (): void {
+it('T2-5 refunds the presentation allowance when the in-flight insert loses', function (): void {
     Queue::fake();
     $user = presentationQueueUser();
     $holder = User::factory()->create();
@@ -318,18 +334,19 @@ it('T2-5 refunds the topic allowance when the in-flight insert loses', function 
 
     $usage = FeatureUsage::query()
         ->where('user_id', $user->id)
-        ->where('feature_key', 'topic')
+        ->where('feature_key', 'presentation')
         ->first();
 
     expect($usage)->not->toBeNull()
         ->and((int) $usage->used_count)->toBe(0)
+        ->and(presentationTopicUsed($user))->toBe(0)
         ->and(presentationCrosswordUsed($user))->toBe(0)
         ->and(AiMaterialAttempt::query()->where('user_id', $user->getKey())->count())->toBe(0);
 
     Queue::assertNothingPushed();
 });
 
-it('T2-5b refunds the topic allowance when a presentation fails after admission', function (): void {
+it('T2-5b refunds the presentation allowance when a presentation fails after admission', function (): void {
     Queue::fake();
     Http::fake([
         'https://api.openai.com/*' => Http::response(['error' => ['message' => 'unavailable']], 503),
@@ -337,28 +354,31 @@ it('T2-5b refunds the topic allowance when a presentation fails after admission'
     $user = presentationQueueUser();
 
     postPresentation($user)->assertStatus(202);
-    expect(presentationTopicUsed($user))->toBe(1)
+    expect(presentationUsed($user))->toBe(1)
+        ->and(presentationTopicUsed($user))->toBe(0)
         ->and(presentationCrosswordUsed($user))->toBe(0);
 
     runPushedPresentationJob();
 
     $attempt = AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail();
 
-    expect(presentationTopicUsed($user))->toBe(0)
+    expect(presentationUsed($user))->toBe(0)
+        ->and(presentationTopicUsed($user))->toBe(0)
         ->and(presentationCrosswordUsed($user))->toBe(0)
         ->and($attempt->error_code)->toBe('upstream_error')
         ->and($attempt->error_message)->toBe(__('materials.errors.ai_failed'))
         ->and($attempt->error_message)->not->toContain('unavailable');
 });
 
-it('T2-6 consumes the topic allowance and leaves the crossword allowance', function (): void {
+it('T2-6 consumes the presentation allowance and leaves the topic and crossword allowances', function (): void {
     Queue::fake();
     fakePresentationDeck();
     $user = presentationQueueUser();
 
     postPresentation($user)->assertStatus(202);
 
-    expect(presentationTopicUsed($user))->toBe(1)
+    expect(presentationUsed($user))->toBe(1)
+        ->and(presentationTopicUsed($user))->toBe(0)
         ->and(presentationCrosswordUsed($user))->toBe(0);
 });
 
@@ -379,7 +399,8 @@ it('T2-7 shares the in-flight slot with a crossword request', function (): void 
 
     $attempt = AiMaterialAttempt::query()->where('user_id', $user->getKey())->where('kind', AiMaterialAttempt::KIND_PRESENTATION)->firstOrFail();
 
-    expect(presentationTopicUsed($user))->toBe(1)
+    expect(presentationUsed($user))->toBe(1)
+        ->and(presentationTopicUsed($user))->toBe(0)
         ->and(presentationCrosswordUsed($user))->toBe(0)
         ->and($attempt->in_flight_owner)->toBe((string) $user->getKey());
 });
@@ -406,7 +427,7 @@ it('T2-7 counts every in-flight kind before the unique owner is checked', functi
         ->assertJsonPath('message', __('materials.errors.ai_in_flight'));
 
     expect(presentationCrosswordUsed($user))->toBe(0)
-        ->and(presentationTopicUsed($user))->toBe(0);
+        ->and(presentationUsed($user))->toBe(0);
 });
 
 it('T2-8 refuses a spent account day at the throttle and sends the limit headers', function (): void {
@@ -476,7 +497,7 @@ it('T2-12 sends at most two provider calls for one attempt', function (): void {
         ->assertJsonPath('message', __('materials.errors.ai_failed'));
 });
 
-it('T2-18 names the slide count in the reader locale when it is below 8', function (): void {
+it('T2-18 names the slide count in the reader locale when it is outside the allowed set', function (): void {
     $names = [
         'uz' => 'Slaydlar soni',
         'ru' => 'Количество слайдов',
@@ -493,13 +514,27 @@ it('T2-18 names the slide count in the reader locale when it is below 8', functi
             ->assertStatus(422)
             ->json('errors.slide_count.0.message');
 
-        expect($message)->toContain($name)
-            ->and($message)->toContain('8');
+        expect($message)->toContain($name);
 
         if ($locale !== 'en') {
             expect($message)->not->toContain('slide count');
         }
     }
+});
+
+it('T2-18b accepts every allowed slide count and refuses the rest', function (): void {
+    Queue::fake();
+    fakePresentationDeck();
+
+    foreach ([6, 8, 10, 15] as $count) {
+        postPresentation(presentationQueueUser(), ['slide_count' => $count])->assertStatus(202);
+    }
+
+    foreach ([5, 7, 9, 20] as $count) {
+        postPresentation(presentationQueueUser(), ['slide_count' => $count])->assertStatus(422);
+    }
+
+    expect(AiMaterialAttempt::query()->count())->toBe(4);
 });
 
 it('T2-19 hides the engine sentence when the topic is empty after cleaning', function (): void {
@@ -573,7 +608,7 @@ it('T2-13 fails invalid provider JSON as generation_refused', function (): void 
         ->and($attempt->error_message)->not->toContain('OpenAI');
 });
 
-it('T2-14 returns the topic usage snapshot for a presentation poll', function (): void {
+it('T2-14 returns the presentation usage snapshot for a presentation poll', function (): void {
     Queue::fake();
     fakePresentationDeck();
     $user = presentationQueueUser();
@@ -584,9 +619,11 @@ it('T2-14 returns the topic usage snapshot for a presentation poll', function ()
     test()->actingAs($user)->getJson((string) $accepted->json('poll_url'), presentationBrowserHeaders())
         ->assertOk()
         ->assertJsonPath('status', 'completed')
-        ->assertJsonPath('usage.used', 1);
+        ->assertJsonPath('usage.used', 1)
+        ->assertJsonPath('usage.feature', 'presentation');
 
-    expect(presentationTopicUsed($user))->toBe(1)
+    expect(presentationUsed($user))->toBe(1)
+        ->and(presentationTopicUsed($user))->toBe(0)
         ->and(presentationCrosswordUsed($user))->toBe(0);
 });
 
@@ -756,14 +793,69 @@ it('T3-11 resolves the locale page for the owner and sends a guest to login', fu
         ->assertDontSee('id="api"', false)
         ->assertDontSee('id="paste"', false);
 
-    test()->actingAs($user)->get('/uz/materials/presentation/create')
-        ->assertOk()
-        ->assertSee('id="gen"', false)
-        ->assertDontSee('id="api"', false)
-        ->assertDontSee('sample.js', false);
-
     expect(is_file(public_path('presentation-edu/deck-viewer/index.html')))->toBeFalse()
         ->and(is_file(public_path('presentation-edu/deck-viewer/sample.js')))->toBeFalse();
+});
+
+it('T3-11b opens the create page inside the application shell with no deck stage', function (): void {
+    $user = presentationQueueUser();
+
+    test()->actingAs($user)->get('/uz/materials/presentation/create')
+        ->assertOk()
+        ->assertSee('presentationMaterial(', false)
+        ->assertSee('presentation-template-grid', false)
+        ->assertDontSee('id="gen"', false)
+        ->assertDontSee('id="stage"', false)
+        ->assertDontSee('deck-viewer/deck.js', false)
+        ->assertDontSee('deck-viewer/deck.css', false);
+});
+
+it('T3-11c shows the refusal panel instead of the form once the allowance is spent', function (): void {
+    Queue::fake();
+    fakePresentationDeck();
+    $user = presentationQueueUser();
+    $usage = app(App\Services\Materials\MaterialUsageService::class);
+
+    foreach (range(1, 8) as $ignored) {
+        $usage->consume($user, 'presentation');
+    }
+
+    expect(presentationUsed($user))->toBe(8);
+
+    test()->actingAs($user)->get('/uz/materials/presentation/create')
+        ->assertOk()
+        ->assertSee('data-presentation-gate="monthly_exhausted"', false)
+        ->assertDontSee('presentation-template-grid', false);
+
+    postPresentation($user)
+        ->assertStatus(422)
+        ->assertJsonPath('gate.reason', 'monthly_exhausted');
+
+    expect(presentationUsed($user))->toBe(8);
+    Queue::assertNothingPushed();
+});
+
+it('T3-11d refuses a free teacher a second presentation with the single-trial copy', function (): void {
+    Queue::fake();
+    fakePresentationDeck();
+    $user = User::factory()->create();
+
+    postPresentation($user)->assertStatus(202);
+    expect(presentationUsed($user))->toBe(1);
+
+    AiMaterialAttempt::query()->where('user_id', $user->getKey())->delete();
+
+    $refused = postPresentation($user)->assertStatus(422);
+
+    expect($refused->json('gate.reason'))->toBe('free_trial_used')
+        ->and($refused->json('gate.message'))->toBe(__('materials.presentation_gate.reason.free_trial_used', ['count' => 1]))
+        ->and($refused->json('gate.renewal'))->toBeNull()
+        ->and(presentationUsed($user))->toBe(1);
+
+    test()->actingAs($user)->get('/uz/materials/presentation/create')
+        ->assertOk()
+        ->assertSee('data-presentation-gate="free_trial_used"', false)
+        ->assertDontSee('presentation-template-grid', false);
 });
 
 it('T3-14 keeps four sequential edits after each response updates the token', function (): void {
@@ -830,14 +922,18 @@ it('keeps the deck viewer off the retired api paste and sample paths', function 
         ->and($source)->toContain('data-src')
         ->and($source)->toContain('X-Requested-With')
         ->and($source)->toContain('json.data')
-        ->and($source)->toContain('json.message')
         ->and($source)->toContain('isContentEditable')
         ->and($source)->toContain("applyUI(app?.dataset.locale || 'uz')")
         ->and($source)->toContain('Zurück')
         ->and($source)->toContain('Anterior')
         ->and($source)->toContain('Oldingi')
-        ->and($source)->toContain('function fieldError')
-        ->and($source)->toContain('Math.max(8')
         ->and($source)->toContain('setMode(false)')
-        ->and($source)->not->toContain('setMode(true)');
+        ->and($source)->not->toContain('setMode(true)')
+        // The create overlay left with the create page; only the workspace remains.
+        ->and($source)->not->toContain('function generate')
+        ->and($source)->not->toContain('function fieldError')
+        ->and($source)->not->toContain('close-start')
+        ->and($source)->not->toContain('start-theme')
+        ->and($source)->not->toContain("$('new')")
+        ->and($source)->toContain('deck-templates');
 });

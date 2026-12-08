@@ -102,6 +102,7 @@ window.savedMaterialsPage = (config = {}) => ({
             worksheet: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300',
             'math-crossword': 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300',
             topic: 'bg-fuchsia-50 text-fuchsia-700 dark:bg-fuchsia-500/10 dark:text-fuchsia-300',
+            presentation: 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300',
         }[String(type || '')] || 'bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-gray-300';
     },
     visibilityClasses(visibility) {

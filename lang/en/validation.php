@@ -85,5 +85,7 @@ return [
         'theme' => 'Theme',
         'images' => 'Images',
         'slide_count' => 'Slide count',
+        'grade_id' => 'Grade',
+        'subject_id' => 'Subject',
     ],
 ];

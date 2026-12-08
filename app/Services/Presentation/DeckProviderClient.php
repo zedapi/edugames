@@ -10,11 +10,25 @@ use Illuminate\Support\Facades\Log;
 
 class DeckProviderClient
 {
+    private int $calls = 0;
+
     public function __construct(private readonly AiMaterialAttemptState $attemptState) {}
+
+    /**
+     * Provider calls made for this attempt. The generator spends at most two of them,
+     * whichever road they took: a repair round, or the json_object retry after a
+     * rejected schema.
+     */
+    public function calls(): int
+    {
+        return $this->calls;
+    }
 
     /**
      * @param  array<string, mixed>  $request
      * @return array<string, mixed>
+     *
+     * @phpstan-impure
      */
     public function call(array $request, int $timeoutSeconds, ?string $repair = null): array
     {
@@ -25,12 +39,16 @@ class DeckProviderClient
             throw new \DeckUpstreamException((string) __('materials.errors.ai_not_configured'));
         }
 
+        $schema = $repair === null && (bool) config('ai_generation.presentation_schema_enabled', false);
+
         $payload = [
             'model' => deck_env('OPENAI_MODEL', 'gpt-4o-mini'),
             'messages' => deck_build_prompt($request, $repair),
             'temperature' => 0.4,
             'max_tokens' => deck_max_tokens((int) $request['slide_count']),
-            'response_format' => ['type' => 'json_object'],
+            'response_format' => $schema
+                ? ['type' => 'json_schema', 'json_schema' => deck_json_schema()]
+                : ['type' => 'json_object'],
         ];
 
         $options = ['connect_timeout' => 10];
@@ -48,6 +66,7 @@ class DeckProviderClient
             ->acceptJson();
 
         $this->attemptState->markProviderRequestDispatched();
+        $this->calls++;
 
         try {
             $response = $pending->post('https://api.openai.com/v1/chat/completions', $payload);
@@ -75,6 +94,18 @@ class DeckProviderClient
                 'error_type' => $errorType,
             ]);
 
+            // A model that refuses the schema is retried once on this same attempt with
+            // json_object, and that retry is the second of the two calls an attempt may make.
+            if ($schema && $status === 400) {
+                Log::warning('materials.ai.schema_rejected', [
+                    'model' => $payload['model'],
+                    'error_code' => $errorCode,
+                    'error_type' => $errorType,
+                ]);
+
+                return $this->callWithoutSchema($request, $repair, $payload, $options, $key);
+            }
+
             $authFailure = in_array($status, [401, 403], true)
                 || $errorCode === 'invalid_api_key'
                 || $errorType === 'authentication_error';
@@ -97,6 +128,47 @@ class DeckProviderClient
         }
 
         $result = json_decode($content, true);
+        if (! is_array($result)) {
+            throw new \DeckValidationException('OpenAI content was not valid JSON');
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>  $request
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
+    private function callWithoutSchema(array $request, ?string $repair, array $payload, array $options, string $key): array
+    {
+        $timeout = max(1, (int) config('ai_generation.presentation_repair_seconds', 20));
+        $payload['response_format'] = ['type' => 'json_object'];
+
+        $this->calls++;
+
+        try {
+            $response = Http::withToken($key)
+                ->withOptions($options)
+                ->timeout($timeout)
+                ->acceptJson()
+                ->post('https://api.openai.com/v1/chat/completions', $payload);
+        } catch (ConnectionException|RequestException $exception) {
+            throw new \DeckUpstreamException((string) __('materials.errors.ai_failed'), previous: $exception);
+        }
+
+        $decoded = $response->json();
+        $content = is_array($decoded) ? ($decoded['choices'][0]['message']['content'] ?? null) : null;
+
+        if (! $response->successful() || ! is_string($content) || trim($content) === '') {
+            throw new \DeckUpstreamException((string) __('materials.errors.ai_failed'));
+        }
+
+        $this->attemptState->markProviderResponseReceived();
+
+        $result = json_decode($content, true);
+
         if (! is_array($result)) {
             throw new \DeckValidationException('OpenAI content was not valid JSON');
         }

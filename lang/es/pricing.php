@@ -47,6 +47,7 @@ return [
         'lifetime' => 'Una vez por cuenta',
     ],
     'feature_names' => [
+        'presentation' => 'Presentaciones',
         'worksheet' => 'Hoja de trabajo',
         'math_crossword' => 'Crucigrama matemático',
         'crossword' => 'Crucigrama',
@@ -57,6 +58,7 @@ return [
         'library' => 'Biblioteca',
     ],
     'features' => [
+        'presentation' => ':count presentaciones',
         'worksheet' => ':count hojas de trabajo',
         'math_crossword' => ':count crucigramas matemáticos',
         'crossword' => ':count crucigramas',
@@ -70,6 +72,7 @@ return [
         'game_set' => 'Conjuntos de juegos: :count por juego, hasta :questions preguntas',
     ],
     'features_monthly' => [
+        'presentation' => 'Presentaciones: :count / mes',
         'game_set' => 'Conjuntos de juegos: :count / mes',
     ],
     'features_unlimited' => [

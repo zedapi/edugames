@@ -466,7 +466,11 @@ class AiMaterialAttemptRunner
             'provider_incomplete' => $this->attemptState->providerResponseIncomplete(),
         ]);
 
-        if ($attempt->kind === AiMaterialAttempt::KIND_TOPIC || $attempt->kind === AiMaterialAttempt::KIND_PRESENTATION) {
+        if ($attempt->kind === AiMaterialAttempt::KIND_PRESENTATION) {
+            return $this->materialUsage->rollback($user, PresentationAllowance::FEATURE);
+        }
+
+        if ($attempt->kind === AiMaterialAttempt::KIND_TOPIC) {
             return $this->materialUsage->rollback($user, 'topic');
         }
 
