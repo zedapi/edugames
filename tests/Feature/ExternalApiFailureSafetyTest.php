@@ -46,6 +46,7 @@ it('keeps an explicit inventory of application HTTP clients', function (): void 
         'app/Services/Media/CdnMediaClient.php',
         'app/Services/Notifications/BrowserWebPush.php',
         'app/Services/Notifications/TelegramBotApiClient.php',
+        'app/Services/Presentation/DeckProviderClient.php',
         'app/Services/Security/RecaptchaVerifier.php',
         'app/Services/Support/Ai/AiSupportProviderClient.php',
         'app/Services/VideoLesson/YouTubeOEmbedService.php',

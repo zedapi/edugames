@@ -18,11 +18,18 @@ final class AiGenerationConfig
 
     public static function deadlineSeconds(string $kind): int
     {
-        $key = $kind === AiMaterialAttempt::KIND_TOPIC
-            ? 'ai_generation.topic_deadline_seconds'
-            : 'ai_generation.crossword_deadline_seconds';
+        [$key, $default] = match ($kind) {
+            AiMaterialAttempt::KIND_TOPIC => ['ai_generation.topic_deadline_seconds', 120],
+            AiMaterialAttempt::KIND_PRESENTATION => ['ai_generation.presentation_deadline_seconds', 90],
+            default => ['ai_generation.crossword_deadline_seconds', 45],
+        };
 
-        return max(1, (int) config($key, $kind === AiMaterialAttempt::KIND_TOPIC ? 120 : 45));
+        return max(1, (int) config($key, $default));
+    }
+
+    public static function presentationRepairSeconds(): int
+    {
+        return max(1, (int) config('ai_generation.presentation_repair_seconds', 20));
     }
 
     public static function longestDeadlineSeconds(): int
@@ -30,6 +37,7 @@ final class AiGenerationConfig
         return max(
             self::deadlineSeconds(AiMaterialAttempt::KIND_TOPIC),
             self::deadlineSeconds(AiMaterialAttempt::KIND_CROSSWORD),
+            self::deadlineSeconds(AiMaterialAttempt::KIND_PRESENTATION),
         );
     }
 

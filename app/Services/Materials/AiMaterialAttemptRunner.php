@@ -5,11 +5,13 @@ namespace App\Services\Materials;
 use App\Events\AiMaterialAttemptUpdated;
 use App\Exceptions\MaterialGenerationException;
 use App\Exceptions\MaterialLimitException;
+use App\Exceptions\PresentationUpstreamException;
 use App\Models\AiMaterialAttempt;
 use App\Models\SavedItem;
 use App\Models\User;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Audit\UserAuditLogService;
+use App\Services\Presentation\PresentationDeckGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +33,7 @@ class AiMaterialAttemptRunner
         private readonly DailyAnalyticsService $analytics,
         private readonly AiGenerationMeter $meter,
         private readonly AiMaterialAttemptState $attemptState,
+        private readonly PresentationDeckGenerator $presentations,
     ) {}
 
     /**
@@ -205,6 +208,12 @@ class AiMaterialAttemptRunner
             $data = $this->generateData($attempt, $input);
             $this->spendMeter($attempt);
             $generated = $this->persist($attempt, $user, $data, $input, $context);
+        } catch (PresentationUpstreamException $exception) {
+            $this->spendMeter($attempt);
+            $message = trim($exception->getMessage());
+            $this->fail($attempt, $token, 'upstream_error', $message !== '' ? $message : (string) __('materials.errors.ai_failed'));
+
+            return;
         } catch (ValidationException|MaterialGenerationException|MaterialLimitException $exception) {
             $this->spendMeter($attempt);
             $this->fail($attempt, $token, 'generation_refused', $this->refusalMessage($exception));
@@ -231,6 +240,22 @@ class AiMaterialAttemptRunner
             return $this->topics->generate($input);
         }
 
+        if ($attempt->kind === AiMaterialAttempt::KIND_PRESENTATION) {
+            require_once app_path('Services/Presentation/DeckEngine.php');
+
+            try {
+                $jobStartedAt = $attempt->started_at !== null
+                    ? (float) $attempt->started_at->getTimestamp()
+                    : microtime(true);
+
+                return $this->presentations->generate($input, $jobStartedAt);
+            } catch (\DeckValidationException $exception) {
+                throw new MaterialGenerationException((string) __('materials.errors.ai_failed'), previous: $exception);
+            } catch (\DeckUpstreamException $exception) {
+                throw new PresentationUpstreamException($exception->getMessage(), previous: $exception);
+            }
+        }
+
         return $this->crosswords->generate(
             (string) $input['topic'],
             (int) $input['word_count'],
@@ -251,6 +276,15 @@ class AiMaterialAttemptRunner
                 'topic',
                 (string) data_get($data, 'metadata.topic', data_get($data, 'config.topic_name', '')),
                 ['version' => 1, 'data' => $data],
+            );
+        } elseif ($attempt->kind === AiMaterialAttempt::KIND_PRESENTATION) {
+            $saved = $this->savedMaterials->save(
+                $user,
+                'presentation',
+                (string) ($data['title'] ?? ''),
+                ['version' => 1, 'data' => $data],
+                null,
+                ['visibility' => 'private', 'status' => 'draft'],
             );
         } else {
             $saved = $this->savedMaterials->save(
@@ -432,7 +466,7 @@ class AiMaterialAttemptRunner
             'provider_incomplete' => $this->attemptState->providerResponseIncomplete(),
         ]);
 
-        if ($attempt->kind === AiMaterialAttempt::KIND_TOPIC) {
+        if ($attempt->kind === AiMaterialAttempt::KIND_TOPIC || $attempt->kind === AiMaterialAttempt::KIND_PRESENTATION) {
             return $this->materialUsage->rollback($user, 'topic');
         }
 

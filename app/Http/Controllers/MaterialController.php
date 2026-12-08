@@ -118,6 +118,26 @@ class MaterialController extends Controller
         return $this->renderSavedMaterialView($request, $record);
     }
 
+    public function presentationCreate(): View
+    {
+        return view('pages.materials.presentation', [
+            'title' => __('materials.presentation_title'),
+            'mode' => 'create',
+            'envelope' => null,
+            'updatedAt' => null,
+            'savedUuid' => null,
+        ]);
+    }
+
+    public function presentationShow(Request $request, string $locale, SavedItem $savedItem): View
+    {
+        $record = $this->savedMaterials->findForUser($request->user(), $savedItem);
+        abort_unless($record->item_type === 'presentation', 404);
+        $this->savedMaterials->touchShared($record);
+
+        return $this->renderSavedMaterialView($request, $record);
+    }
+
     /** @deprecated Kept for old saved query links. */
     public function crosswordLegacy(Request $request): View|RedirectResponse
     {
@@ -252,6 +272,13 @@ class MaterialController extends Controller
                 'usage' => $sharedView ? null : $this->materialUsage->snapshot($request->user(), 'topic'),
                 'catalog' => $this->catalog->catalog(app()->getLocale(), $request->user()),
                 'languages' => \App\Support\TopicLanguages::all(),
+            ]),
+            'presentation' => view('pages.materials.presentation', [
+                'title' => $record->title,
+                'mode' => 'show',
+                'envelope' => data_get($record->payload, 'data'),
+                'updatedAt' => $record->updated_at?->toIso8601String(),
+                'savedUuid' => (string) $record->uuid,
             ]),
             default => abort(404),
         };

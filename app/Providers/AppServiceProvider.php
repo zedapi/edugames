@@ -102,6 +102,7 @@ class AppServiceProvider extends ServiceProvider
     private const AI_DISPATCHING_ROUTES = [
         'api.materials.crossword.generate',
         'api.materials.topic.generate',
+        'api.presentation.deck.generate',
     ];
 
     /**

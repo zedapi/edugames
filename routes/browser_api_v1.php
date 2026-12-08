@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\Organizations\GeoController;
 use App\Http\Controllers\Api\V1\Organizations\OrganizationInviteApiController;
 use App\Http\Controllers\Api\V1\Organizations\OrganizationMemberApiController;
 use App\Http\Controllers\Api\V1\Organizations\TeamQuoteController;
+use App\Http\Controllers\Api\V1\PresentationDeckController;
 use App\Http\Controllers\Api\V1\ProfileAvatarController;
 use App\Http\Controllers\Api\V1\ProfileSettingsController;
 use App\Http\Controllers\Api\V1\TelegramConnectionController;
@@ -178,6 +179,15 @@ Route::post('/materials/math-crossword/generate', [ApiMaterialController::class,
 Route::post('/materials/topic/generate', [ApiMaterialController::class, 'generateTopic'])
     ->middleware(['browser.api', 'throttle:materials.crossword.generate'])
     ->name('api.materials.topic.generate');
+
+Route::post('/presentation/deck', PresentationDeckController::class)
+    ->middleware(['browser.api', 'throttle:materials.crossword.generate'])
+    ->name('api.presentation.deck.generate');
+
+Route::patch('/materials/presentation/{savedItem}', [\App\Http\Controllers\Api\V1\PresentationMaterialController::class, 'update'])
+    ->middleware(['browser.api', 'throttle:materials.saved'])
+    ->whereUuid('savedItem')
+    ->name('api.materials.presentation.update');
 
 Route::get('/materials/attempts/{attempt}', [ApiMaterialController::class, 'attemptStatus'])
     ->middleware(['browser.api', 'throttle:materials.attempt.status'])
