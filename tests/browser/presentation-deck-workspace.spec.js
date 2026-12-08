@@ -223,4 +223,19 @@ test('a non-Latin deck prints in a declared face, not whatever the browser subst
         expect(stack).toMatch(/Noto|DejaVu|Arial Unicode/);
         expect(stack.split(',').length).toBeGreaterThan(2);
     }
+
+    // The declared stack is the requirement; this reads back what Chromium actually
+    // painted the Cyrillic text with, so a stack nothing on the machine can satisfy
+    // fails here instead of shipping a per-machine substitute.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+
+    const { root } = await cdp.send('DOM.getDocument');
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.c-title' });
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+    const painted = fonts.map((font) => font.familyName);
+
+    expect(painted.length).toBeGreaterThan(0);
+    expect(painted.join(' ')).toMatch(/Noto|DejaVu|Arial Unicode|Liberation/);
 });
