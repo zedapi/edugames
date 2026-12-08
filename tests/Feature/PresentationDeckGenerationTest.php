@@ -71,6 +71,94 @@ it('maps a deck validation failure to 422 rather than 500', function () {
         ->and($response->json('message'))->not->toContain('topic is required');
 });
 
+it('keeps an eight-slide deck when the summary has three points', function () {
+    deckEngine();
+
+    $slides = [
+        ['layout' => 'title', 'title' => 'Fotosintez'],
+        ['layout' => 'goals', 'title' => 'Maqsadlar', 'items' => ['Bir', 'Ikki', 'Uch']],
+        ['layout' => 'definition', 'title' => 'Atama', 'term' => 'Fotosintez', 'definition' => 'Jarayon', 'examples' => ['Barg', 'Yoruglik']],
+        ['layout' => 'bullets', 'title' => 'Faktlar', 'items' => ['A', 'B']],
+        ['layout' => 'steps', 'title' => 'Bosqichlar', 'steps' => ['Bir', 'Ikki', 'Uch']],
+        ['layout' => 'cards', 'title' => 'Kartalar', 'cards' => [
+            ['heading' => 'Bir', 'text' => 'Matn'],
+            ['heading' => 'Ikki', 'text' => 'Matn'],
+            ['heading' => 'Uch', 'text' => 'Matn'],
+        ]],
+        ['layout' => 'summary', 'title' => 'Xulosa', 'points' => ['P1', 'P2', 'P3']],
+        ['layout' => 'closing', 'title' => 'Yakun', 'homework' => ['Oqing']],
+    ];
+    $input = deck_normalize_request(['topic' => 'Fotosintez', 'slide_count' => 8]);
+    $normalized = deck_normalize_slides(['slides' => $slides], $input);
+
+    expect($normalized)->toHaveCount(8)
+        ->and($normalized[6]['points'])->toBe(['P1', 'P2', 'P3'])
+        ->and($normalized[7]['homework'])->toBe(['Oqing']);
+});
+
+it('adds a closing slide when the model stops one short of the requested count', function () {
+    deckEngine();
+
+    $slides = [
+        ['layout' => 'title', 'title' => 'Fotosintez'],
+        ['layout' => 'goals', 'title' => 'Maqsadlar', 'items' => ['Bir', 'Ikki', 'Uch']],
+        ['layout' => 'definition', 'title' => 'Atama', 'term' => 'Fotosintez', 'definition' => 'Jarayon', 'examples' => ['Barg', 'Yoruglik']],
+        ['layout' => 'bullets', 'title' => 'Faktlar', 'items' => ['A', 'B']],
+        ['layout' => 'steps', 'title' => 'Bosqichlar', 'steps' => ['Bir', 'Ikki', 'Uch']],
+        ['layout' => 'cards', 'title' => 'Kartalar', 'cards' => [
+            ['heading' => 'Bir', 'text' => 'Matn'],
+            ['heading' => 'Ikki', 'text' => 'Matn'],
+            ['heading' => 'Uch', 'text' => 'Matn'],
+        ]],
+        ['layout' => 'quiz', 'title' => 'Test', 'questions' => [
+            ['question' => 'Savol 1', 'options' => ['A', 'B', 'C', 'D'], 'answer' => 'A', 'explanation' => 'Sabab'],
+            ['question' => 'Savol 2', 'options' => ['A', 'B', 'C', 'D'], 'answer' => 'B', 'explanation' => 'Sabab'],
+            ['question' => 'Savol 3', 'options' => null, 'answer' => 'Ochiq', 'explanation' => 'Sabab'],
+        ]],
+    ];
+    $input = deck_normalize_request(['topic' => 'Fotosintez', 'lang' => 'uz', 'slide_count' => 8]);
+    $normalized = deck_normalize_slides(['slides' => $slides], $input);
+
+    expect($normalized)->toHaveCount(8)
+        ->and($normalized[0]['layout'])->toBe('title')
+        ->and($normalized[7]['layout'])->toBe('closing')
+        ->and($normalized[7]['homework'])->toHaveCount(2);
+});
+
+it('keeps a complete deck that is one slide shorter than requested', function () {
+    deckEngine();
+
+    $slides = [
+        ['layout' => 'title', 'title' => 'Fotosintez'],
+        ['layout' => 'goals', 'title' => 'Maqsadlar', 'items' => ['Bir', 'Ikki']],
+        ['layout' => 'bullets', 'title' => 'Faktlar', 'items' => ['A', 'B', 'C']],
+        ['layout' => 'steps', 'title' => 'Bosqichlar', 'steps' => ['Bir', 'Ikki', 'Uch']],
+        ['layout' => 'fact', 'title' => 'Fakt', 'value' => '1', 'label' => 'Belgi', 'text' => 'Matn'],
+        ['layout' => 'summary', 'title' => 'Xulosa', 'points' => ['P1', 'P2']],
+        ['layout' => 'closing', 'title' => 'Yakun', 'homework' => ['Oqing']],
+    ];
+    $input = deck_normalize_request(['topic' => 'Fotosintez', 'slide_count' => 8]);
+    $normalized = deck_normalize_slides(['slides' => $slides], $input);
+
+    expect($normalized)->toHaveCount(7)
+        ->and($normalized[0]['layout'])->toBe('title')
+        ->and($normalized[6]['layout'])->toBe('closing');
+});
+
+it('names the dropped slide when the returned count is short', function () {
+    deckEngine();
+
+    $slides = [
+        ['layout' => 'title', 'title' => 'Fotosintez'],
+        ['layout' => 'summary', 'title' => 'Xulosa', 'points' => ['Bitta']],
+        ['layout' => 'closing', 'title' => 'Yakun', 'homework' => ['Oqing', 'Yozing']],
+    ];
+    $input = deck_normalize_request(['topic' => 'Fotosintez', 'slide_count' => 3]);
+
+    expect(fn () => deck_normalize_slides(['slides' => $slides], $input))
+        ->toThrow(DeckValidationException::class, 'summary needs 2-6 points');
+});
+
 it('keeps four options when the model answers with an option letter', function () {
     deckEngine();
 

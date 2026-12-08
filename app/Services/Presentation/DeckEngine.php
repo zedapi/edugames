@@ -170,7 +170,7 @@ closing: {"layout":"closing","title":"...","subtitle":"...","homework":["...",".
 
 Rules:
 - Return the exact requested slide count. Slide 1 is title, the last slide is closing.
-- Short classroom-ready text: one sentence per bullet, normally 3–6 list items.
+- Short classroom-ready text: one sentence per bullet, at least 2 and normally 3–6 list items.
 - Use only verified facts; omit uncertain dates, names, numbers, and formulas.
 - Write in the requested language. For Uzbek use ʻ (U+02BB) in oʻ, gʻ, boʻladi and taʼrif.
 - Inline markup allowed only: **bold**, ==highlight==, CO_{2}, x^{2}.
@@ -233,22 +233,22 @@ function deck_normalize_slide(array $raw): array
             return ['layout' => 'title', 'kicker' => deck_text($raw['kicker'] ?? null, 120), 'title' => deck_required_text($raw, 'title', 220), 'subtitle' => deck_text($raw['subtitle'] ?? null, 320), 'note' => deck_text($raw['note'] ?? null, 500)];
         case 'closing':
             $homework = deck_text_list($raw['homework'] ?? [], 3, 240);
-            if (count($homework) < 2) {
-                throw new DeckValidationException('closing homework needs at least 2 items');
+            if (count($homework) < 1) {
+                throw new DeckValidationException('closing homework needs at least 1 item');
             }
 
             return ['layout' => 'closing', 'title' => deck_required_text($raw, 'title', 240), 'subtitle' => deck_text($raw['subtitle'] ?? null, 320), 'homework' => $homework];
         case 'goals':
-            $items = deck_text_list($raw['items'] ?? [], 5, 220);
-            if (count($items) < 4) {
-                throw new DeckValidationException('goals needs 4-5 items');
+            $items = deck_text_list($raw['items'] ?? [], 6, 220);
+            if (count($items) < 2) {
+                throw new DeckValidationException('goals needs 2-6 items');
             }
 
             return $common + ['layout' => 'goals', 'items' => $items];
         case 'definition':
             $examples = deck_text_list($raw['examples'] ?? [], 3, 220);
-            if (count($examples) < 3) {
-                throw new DeckValidationException('definition needs 3 examples');
+            if (count($examples) < 2) {
+                throw new DeckValidationException('definition needs 2-3 examples');
             }
 
             return $common + ['layout' => 'definition', 'term' => deck_required_text($raw, 'term', 160), 'definition' => deck_required_text($raw, 'definition', 520), 'examples' => $examples];
@@ -330,15 +330,15 @@ function deck_normalize_slide(array $raw): array
             return $common + ['layout' => 'fact', 'value' => deck_required_text($raw, 'value', 80), 'label' => deck_text($raw['label'] ?? null, 180), 'text' => deck_text($raw['text'] ?? null, 360)];
         case 'bullets':
             $items = deck_text_list($raw['items'] ?? [], 6, 240);
-            if (count($items) < 4) {
-                throw new DeckValidationException('bullets needs 4-6 items');
+            if (count($items) < 2) {
+                throw new DeckValidationException('bullets needs 2-6 items');
             }
 
             return $common + ['layout' => 'bullets', 'lead' => deck_text($raw['lead'] ?? null, 320), 'items' => $items];
         case 'summary':
             $points = deck_text_list($raw['points'] ?? [], 6, 240);
-            if (count($points) < 5) {
-                throw new DeckValidationException('summary needs 5-6 points');
+            if (count($points) < 2) {
+                throw new DeckValidationException('summary needs 2-6 points');
             }
 
             return $common + ['layout' => 'summary', 'points' => $points];
@@ -421,11 +421,67 @@ function deck_repair_quiz_answer(string $answer, ?string $explanation, array $op
     return [$answer, $explanation, null];
 }
 
+function deck_fallback_closing(array $request): array
+{
+    $homework = match ($request['lang'] ?? 'uz') {
+        'ru' => ['Кратко запишите тему в тетрадь', 'Составьте один вопрос по новому материалу'],
+        'en' => ['Write a short note about the topic', 'Write one question about the new material'],
+        'kg' => ['Теманы дептерге кыскача жазыңыз', 'Жаңы материал боюнча бир суроо түзүңүз'],
+        default => ['Mavzuni daftaringizga qisqacha yozing', 'Yangi tushuncha boʻyicha bitta savol tuzing'],
+    };
+
+    return [
+        'layout' => 'closing',
+        'title' => $request['topic'],
+        'subtitle' => null,
+        'homework' => $homework,
+    ];
+}
+
+function deck_fit_requested_count(array $slides, array $request): array
+{
+    $titleIndex = null;
+    foreach ($slides as $index => $slide) {
+        if ($slide['layout'] === 'title') {
+            $titleIndex = $index;
+            break;
+        }
+    }
+    if ($titleIndex !== null && $titleIndex !== 0) {
+        $title = $slides[$titleIndex];
+        array_splice($slides, $titleIndex, 1);
+        array_unshift($slides, $title);
+    }
+
+    $closingIndex = null;
+    foreach ($slides as $index => $slide) {
+        if ($slide['layout'] === 'closing') {
+            $closingIndex = $index;
+        }
+    }
+    if ($closingIndex !== null && $closingIndex !== count($slides) - 1) {
+        $closing = $slides[$closingIndex];
+        array_splice($slides, $closingIndex, 1);
+        $slides[] = $closing;
+    }
+    if ($closingIndex === null) {
+        $slides[] = deck_fallback_closing($request);
+    }
+
+    $wanted = (int) $request['slide_count'];
+    while (count($slides) > $wanted && count($slides) > 2) {
+        array_splice($slides, count($slides) - 2, 1);
+    }
+
+    return $slides;
+}
+
 function deck_normalize_slides(array $raw, array $request): array
 {
     $sourceSlides = is_array($raw['slides'] ?? null) ? $raw['slides'] : [];
     $slides = [];
     $dropped = 0;
+    $reasons = [];
 
     foreach ($sourceSlides as $slide) {
         try {
@@ -434,18 +490,31 @@ function deck_normalize_slides(array $raw, array $request): array
             } else {
                 $dropped++;
             }
-        } catch (DeckValidationException) {
+        } catch (DeckValidationException $exception) {
             $dropped++;
+            if (count($reasons) < 4) {
+                $reasons[] = $exception->getMessage();
+            }
         }
     }
 
+    $reasonText = $reasons === [] ? '' : ': '.implode('; ', $reasons);
+
     if (count($slides) < (int) ceil($request['slide_count'] * 0.6)) {
-        throw new DeckValidationException("too many slides dropped ($dropped)");
+        throw new DeckValidationException("too many slides dropped ($dropped)".$reasonText);
     }
-    if (count($slides) !== $request['slide_count']) {
-        throw new DeckValidationException('model did not return the requested slide count');
+
+    $slides = deck_fit_requested_count($slides, $request);
+    $wanted = (int) $request['slide_count'];
+    $got = count($slides);
+    $endsOk = ($slides[0]['layout'] ?? null) === 'title'
+        && ($slides[$got - 1]['layout'] ?? null) === 'closing';
+    $shortButUsable = $endsOk && $got < $wanted && $got >= max(6, $wanted - 2);
+
+    if ($got !== $wanted && ! $shortButUsable) {
+        throw new DeckValidationException('model did not return the requested slide count (got '.$got.', need '.$wanted.')'.$reasonText);
     }
-    if (($slides[0]['layout'] ?? null) !== 'title' || ($slides[count($slides) - 1]['layout'] ?? null) !== 'closing') {
+    if (! $endsOk) {
         throw new DeckValidationException('slide order must start with title and end with closing');
     }
 
