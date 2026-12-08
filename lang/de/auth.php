@@ -239,19 +239,19 @@ return [
     ],
     'mail' => [
         'email_verification_subject' => 'EduGames.uz E-Mail-Bestätigungscode',
-        'email_verification_body' => 'Guten Tag, :name,
+        'email_verification_body' => 'Guten Tag, :name
 
 Ihr EduGames.uz Bestätigungscode lautet: :code
 
 Der Code ist :minutes Minuten gültig.',
         'password_reset_subject' => 'EduGames.uz Passwort-Wiederherstellungscode',
-        'password_reset_body' => 'Guten Tag, :name,
+        'password_reset_body' => 'Guten Tag, :name
 
 Ihr Passwort-Wiederherstellungscode lautet: :code
 
 Der Code ist :minutes Minuten gültig. Wenn Sie dies nicht angefordert haben, ignorieren Sie diese Nachricht.',
         'password_reset_link_subject' => 'EduGames.uz Passwort-Reset-Link',
-        'password_reset_link_greeting' => 'Guten Tag, :name,',
+        'password_reset_link_greeting' => 'Guten Tag, :name',
         'password_reset_link_intro' => 'Öffnen Sie die sichere Seite zum Zurücksetzen des Passworts über die Schaltfläche unten.',
         'password_reset_link_action' => 'Passwort zurücksetzen',
         'password_reset_link_expires' => 'Dieser Link ist :minutes Minuten gültig.',
@@ -270,7 +270,7 @@ Der Code ist :minutes Minuten gültig. Wenn Sie dies nicht angefordert haben, ig
         'email_rebind_alert_intro' => 'Die E-Mail-Adresse Ihres EduGames.uz-Kontos wurde auf :email geändert. Diese Nachricht ging an die bisherige Adresse.',
         'email_rebind_alert_security_notice' => 'Falls Sie diese Änderung nicht vorgenommen haben, wenden Sie sich sofort an den Support: Ihr Konto könnte gefährdet sein.',
         'email_rebind_alert_next_step' => 'Melden Sie sich ab jetzt mit der neuen Adresse an. An diese Adresse werden keine Kontobenachrichtigungen mehr gesendet.',
-        'greeting' => 'Guten Tag, :name,',
+        'greeting' => 'Guten Tag, :name',
         'email_verification_intro' => 'Verwenden Sie diesen Code, um Ihr EduGames.uz-Konto zu bestätigen.',
         'email_change_subject' => 'EduGames.uz Code für E-Mail-Änderung',
         'email_change_intro' => 'Verwenden Sie diesen Code, um die neue E-Mail für Ihr EduGames.uz-Konto zu bestätigen.',
@@ -332,7 +332,7 @@ Der Code ist :minutes Minuten gültig. Wenn Sie dies nicht angefordert haben, ig
             4 => 'Einen spannenden und nützlichen Lernprozess',
         ],
         'welcome_security' => 'Geben Sie aus Sicherheitsgründen Ihre Kontodaten nicht an Dritte weiter.',
-        'welcome_thanks' => 'Vielen Dank, dass Sie EduGames.uz gewählt haben.',
+        'welcome_thanks' => ':thanks',
         'welcome_signature' => 'Das EduGames.uz-Team',
     ],
 ];

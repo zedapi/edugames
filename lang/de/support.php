@@ -148,19 +148,37 @@ return [
     ],
     'notifications' => [
         'new_ticket_title' => 'Neues Support-Ticket',
-        'new_ticket_message' => 'Ticket :number, ":subject", wurde erstellt.',
+        'new_ticket_message' => 'Guten Tag, :name
+Ticket :number, ":subject", wurde erstellt.
+:thanks',
         'user_reply_title' => 'Antwort im Support-Ticket',
-        'user_reply_message' => 'Ein Benutzer hat auf Ticket :number, ":subject", geantwortet.',
+        'user_reply_message' => 'Guten Tag, :name
+Ein Benutzer hat auf Ticket :number, ":subject", geantwortet.
+:thanks',
         'staff_reply_title' => 'Support-Antwort erhalten',
-        'staff_reply_message' => 'Zu Ihrem Ticket :number, ":subject", wurde eine Antwort hinzugefügt.',
+        'staff_reply_message' => 'Guten Tag, :name
+Zu Ihrem Ticket :number, ":subject", wurde eine Antwort hinzugefügt.
+:thanks',
         'thread_staff_title' => '{1} Neue Support-Nachricht|[2,*] :count neue Support-Nachrichten',
-        'thread_staff_message' => '{1} Es gibt eine neue Antwort in ":subject".|[2,*] Es gibt neue Antworten in ":subject".',
+        'thread_staff_message' => '{1} Guten Tag, :name
+Es gibt eine neue Antwort in ":subject".
+:thanks|[2,*] Guten Tag, :name
+Es gibt neue Antworten in ":subject".
+:thanks',
         'thread_user_title' => '{1} Neue Benutzer-Nachricht|[2,*] :count neue Benutzer-Nachrichten',
-        'thread_user_message' => '{1} Der Benutzer hat in ":subject" geantwortet.|[2,*] Der Benutzer hat neue Antworten in ":subject" gesendet.',
+        'thread_user_message' => '{1} Guten Tag, :name
+Der Benutzer hat in ":subject" geantwortet.
+:thanks|[2,*] Guten Tag, :name
+Der Benutzer hat neue Antworten in ":subject" gesendet.
+:thanks',
         'assignment_title' => 'Ein Support-Ticket wurde Ihnen zugewiesen',
-        'assignment_message' => 'Ticket :number, ":subject", wurde Ihnen zugewiesen.',
+        'assignment_message' => 'Guten Tag, :name
+Ticket :number, ":subject", wurde Ihnen zugewiesen.
+:thanks',
         'closed_title' => 'Support-Ticket geschlossen',
-        'closed_message' => 'Ticket :number, ":subject", wurde geschlossen.',
+        'closed_message' => 'Guten Tag, :name
+Ticket :number, ":subject", wurde geschlossen.
+:thanks',
     ],
     'canned_replies' => [
         'title' => 'Schnellantworten',

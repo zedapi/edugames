@@ -26,17 +26,6 @@
     ];
 @endphp
 
-{{-- ── WAVING HAND HERO ─────────────────────────────────── --}}
-<div style="text-align:center;padding:4px 0 18px;">
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 auto;">
-        <tr>
-            <td style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#dbeafe 0%,#bfdbfe 100%);text-align:center;vertical-align:middle;font-size:38px;line-height:80px;">
-                &#x1F44B;
-            </td>
-        </tr>
-    </table>
-</div>
-
 {{-- ── HEADLINE ─────────────────────────────────────────── --}}
 <h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;color:#0f172a;font-weight:800;text-align:center;letter-spacing:-0.01em;">
     {{ $headline }}

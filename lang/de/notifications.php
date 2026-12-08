@@ -2,6 +2,11 @@
 
 return [
     'title' => 'Benachrichtigungen',
+    'common' => [
+        'thanks_service' => 'Vielen Dank, dass Sie EduGames.uz nutzen.',
+        'thanks_choice' => 'Vielen Dank, dass Sie EduGames.uz gewählt haben.',
+        'thanks_support' => 'Vielen Dank für Ihre Unterstützung.',
+    ],
     'page_title' => 'Benachrichtigungen',
     'page_subtitle' => 'Hier erscheinen Ihre neuesten Hinweise und Aktualisierungen.',
     'view_all' => 'Alle anzeigen',
@@ -64,7 +69,7 @@ Alle <b>:tarifname</b>-Funktionen stehen Ihnen ab sofort offen.
 <a href=":support_url">Falls diese Zahlung nicht von Ihnen stammt, melden Sie sich sofort bei uns</a>
 <b>Zahlungs-ID:</b> <code>:payment_id</code>
 <b>Zahlungsart:</b> :provider · :platform
-<b>Danke, dass Sie EduGames nutzen!</b>',
+<b>:thanks</b>',
         'payment_success_extended_message' => 'Herzlichen Glückwunsch, <b>:name</b> — Ihr Abo <b>":tarifname"</b> wurde verlängert, ohne Unterbrechung.
 Alle <b>:tarifname</b>-Funktionen bleiben Ihnen offen.
 <b>Neues Enddatum:</b> :expire_date
@@ -73,7 +78,7 @@ Alle <b>:tarifname</b>-Funktionen bleiben Ihnen offen.
 <a href=":support_url">Falls diese Zahlung nicht von Ihnen stammt, melden Sie sich sofort bei uns</a>
 <b>Zahlungs-ID:</b> <code>:payment_id</code>
 <b>Zahlungsart:</b> :provider · :platform
-<b>Danke, dass Sie EduGames nutzen!</b>',
+<b>:thanks</b>',
         'payment_failed_title' => 'Zahlung nicht abgeschlossen',
         'subscription_renewal_held_title' => 'Zahlung nicht bestätigt',
         'subscription_renewal_held_message' => 'Wir konnten Ihre Kartenverlängerung nicht bestätigen, deshalb ist der Zugang pausiert. Sie können jetzt erneut zahlen. Geht die frühere Abbuchung doch noch durch, wird sie Ihrem Tarif als zusätzlicher Zeitraum hinzugefügt — es geht nichts verloren.',
@@ -86,7 +91,7 @@ Alle im Tarif enthaltenen Funktionen stehen ab sofort zur Verfügung.
 <b>Gültig bis:</b> :date
 <b>Aktivierungsart:</b> zugewiesen von :actor
 <a href=":support_url">Wenn Sie diese Aktivierung nicht erwartet haben, melden Sie sich sofort bei uns</a>
-<b>Vielen Dank, dass Sie EduGames nutzen!</b>',
+<b>:thanks</b>',
         'subscription_granted_payment_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":plan"</b> ist auf Ihrem Konto aktiv.
 Alle im Tarif enthaltenen Funktionen stehen ab sofort zur Verfügung.
 <b>Gültig bis:</b> :date
@@ -94,7 +99,7 @@ Alle im Tarif enthaltenen Funktionen stehen ab sofort zur Verfügung.
 <b>Zahlungsnummer:</b> <code>:payment_id</code>
 <b>Aktiviert von:</b> :actor
 <a href=":support_url">Wenn Sie diese Zahlung nicht veranlasst haben, melden Sie sich sofort bei uns</a>
-<b>Vielen Dank, dass Sie EduGames nutzen!</b>',
+<b>:thanks</b>',
         'subscription_revoked_title' => 'Administrator hat ein Abo widerrufen',
         'subscription_granted_queued_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":plan"</b> beginnt am :start und gilt bis :date. Bis dahin bleibt Ihr aktueller Tarif bestehen. Zugewiesen von :actor. <a href=":support_url">Wenn Sie das nicht erwartet haben, kontaktieren Sie uns sofort</a>',
         'subscription_granted_payment_queued_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":plan"</b> beginnt am :start und gilt bis :date. Bis dahin bleibt Ihr aktueller Tarif bestehen. Betrag: :amount :currency. Zahlungs-ID: <code>:payment_id</code>. Zugewiesen von :actor. <a href=":support_url">Wenn Sie diese Zahlung nicht getätigt haben, kontaktieren Sie uns sofort</a>',

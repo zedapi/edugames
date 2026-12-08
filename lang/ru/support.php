@@ -148,19 +148,37 @@ return [
     ],
     'notifications' => [
         'new_ticket_title' => 'Новое обращение в поддержку',
-        'new_ticket_message' => 'Создано обращение :number: ":subject".',
+        'new_ticket_message' => 'Здравствуйте, :name
+Создано обращение :number: ":subject".
+:thanks',
         'user_reply_title' => 'Ответ в обращении',
-        'user_reply_message' => 'Пользователь ответил в обращении :number: ":subject".',
+        'user_reply_message' => 'Здравствуйте, :name
+Пользователь ответил в обращении :number: ":subject".
+:thanks',
         'staff_reply_title' => 'Получен ответ поддержки',
-        'staff_reply_message' => 'В ваше обращение :number, ":subject", добавлен ответ.',
+        'staff_reply_message' => 'Здравствуйте, :name
+В ваше обращение :number, ":subject", добавлен ответ.
+:thanks',
         'thread_staff_title' => ':count новое сообщение поддержки|:count новых сообщения поддержки|:count новых сообщений поддержки',
-        'thread_staff_message' => '{1} В обращении ":subject" есть новый ответ.|[2,*] В обращении ":subject" есть новые ответы.',
+        'thread_staff_message' => '{1} Здравствуйте, :name
+В обращении ":subject" есть новый ответ.
+:thanks|[2,*] Здравствуйте, :name
+В обращении ":subject" есть новые ответы.
+:thanks',
         'thread_user_title' => ':count новое сообщение пользователя|:count новых сообщения пользователя|:count новых сообщений пользователя',
-        'thread_user_message' => '{1} Пользователь ответил в обращении ":subject".|[2,*] Пользователь отправил новые ответы в обращении ":subject".',
+        'thread_user_message' => '{1} Здравствуйте, :name
+Пользователь ответил в обращении ":subject".
+:thanks|[2,*] Здравствуйте, :name
+Пользователь отправил новые ответы в обращении ":subject".
+:thanks',
         'assignment_title' => 'Обращение назначено вам',
-        'assignment_message' => 'Обращение :number, ":subject", назначено вам.',
+        'assignment_message' => 'Здравствуйте, :name
+Обращение :number, ":subject", назначено вам.
+:thanks',
         'closed_title' => 'Обращение закрыто',
-        'closed_message' => 'Обращение :number, ":subject", закрыто.',
+        'closed_message' => 'Здравствуйте, :name
+Обращение :number, ":subject", закрыто.
+:thanks',
     ],
     'canned_replies' => [
         'title' => 'Готовые ответы',

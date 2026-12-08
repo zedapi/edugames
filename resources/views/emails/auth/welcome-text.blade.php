@@ -3,7 +3,7 @@
 
 {!! strip_tags($greeting) !!}
 
-✓ {!! $accountReady !!}
+{!! $accountReady !!}
 
 {!! $intro !!}
 

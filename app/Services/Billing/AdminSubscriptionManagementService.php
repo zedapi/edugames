@@ -784,6 +784,7 @@ class AdminSubscriptionManagementService
             'subscription_id' => $subscription->getKey(),
             'payment_id' => $payment?->displayReference(),
             'start' => $startsAt?->format('d.m.Y'),
+            'thanks' => __('notifications.common.thanks_service', [], $locale),
         ];
         $messageKey = $this->subscriptionGrantedMessageKey($payment, $queued);
         $message = __($messageKey, $params, $locale);

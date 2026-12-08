@@ -74,9 +74,12 @@ class LemonSqueezySubscriptionController extends Controller
     private function ownedProviderSubscription(Request $request): Subscription
     {
         // Read by name: the locale prefix shifts positional route-param injection.
-        $subscription = Subscription::query()->findOrFail($request->route('subscription'));
+        $subscription = Subscription::query()
+            ->whereKey($request->route('subscription'))
+            ->where('user_id', $request->user()->getKey())
+            ->first();
 
-        abort_unless((int) $subscription->user_id === (int) $request->user()->getKey(), 403);
+        abort_if($subscription === null, 404);
         abort_unless($subscription->isProviderManaged(), 404);
         abort_if($subscription->hasStatus(SubscriptionStatus::Refunded), 404);
 

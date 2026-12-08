@@ -239,24 +239,24 @@ return [
     ],
     'mail' => [
         'email_verification_subject' => 'EduGames.uz elektron pochta tasdiqlash kodi',
-        'email_verification_body' => 'Hurmatli :name,
+        'email_verification_body' => 'Assalomu alaykum, :name
 
 EduGames.uz akkauntingizni tasdiqlash kodi: :code
 
 Kod :minutes daqiqa amal qiladi.',
         'password_reset_subject' => 'EduGames.uz parolini tiklash kodi',
-        'password_reset_body' => 'Hurmatli :name,
+        'password_reset_body' => 'Assalomu alaykum, :name
 
 Parolni tiklash kodi: :code
 
 Kod :minutes daqiqa amal qiladi. Agar bu so\'rovni siz yubormagan bo\'lsangiz, xabarni e\'tiborsiz qoldiring.',
-        'greeting' => 'Hurmatli :name,',
+        'greeting' => 'Assalomu alaykum, :name',
         'email_verification_intro' => 'Elektron pochta manzilingizni tasdiqlash uchun quyidagi kodni kiriting.',
         'email_change_subject' => 'Yangi elektron pochta manzilini tasdiqlash',
         'email_change_intro' => 'EduGames.uz akkauntingiz uchun yangi elektron pochta manzilini tasdiqlash uchun quyidagi kodni kiriting.',
         'password_reset_intro' => 'EduGames.uz parolingizni tiklash uchun quyidagi kodni kiriting.',
         'password_reset_link_subject' => 'EduGames.uz parolni tiklash havolasi',
-        'password_reset_link_greeting' => 'Hurmatli :name,',
+        'password_reset_link_greeting' => 'Assalomu alaykum, :name',
         'password_reset_link_intro' => 'Parolingizni tiklash uchun quyidagi xavfsiz havoladan foydalaning.',
         'password_reset_link_action' => 'Parolni yangilash',
         'password_reset_link_expires' => 'Havola :minutes daqiqa davomida amal qiladi.',
@@ -297,7 +297,7 @@ Kod :minutes daqiqa amal qiladi. Agar bu so\'rovni siz yubormagan bo\'lsangiz, x
             'Qiziqarli va foydali ta\'lim jarayoni',
         ],
         'welcome_security' => 'Kirish ma\'lumotlaringizni maxfiy saqlang va ularni boshqa shaxslarga bermang.',
-        'welcome_thanks' => 'EduGames.uz platformasini tanlaganingiz uchun tashakkur.',
+        'welcome_thanks' => ':thanks',
         'welcome_signature' => 'EduGames.uz jamoasi',
         'sign_in_alert' => [
             'badge' => 'Xavfsizlik',

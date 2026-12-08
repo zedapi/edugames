@@ -67,7 +67,9 @@ class AdminSubscriptionGrantedMail extends Mailable implements ShouldQueue
                     : null,
                 'periodLine' => __($prefix.'period_line', ['date' => $expiresAt?->format('d.m.Y') ?: '-'] + $copy, $locale),
                 'note' => __($prefix.'note', [], $locale),
-                'thanks' => __('billing.admin_grant_mail.thanks', [], $locale),
+                'thanks' => __('billing.admin_grant_mail.thanks', [
+                    'thanks' => __('notifications.common.thanks_service', [], $locale),
+                ], $locale),
                 'ctaText' => __('billing.admin_grant_mail.cta', [], $locale),
                 'paymentsUrl' => Localization::configuredAbsoluteUrl(Localization::path('/payments', $locale)),
                 'supportLabel' => __('billing.receipt.support', [], $locale),
