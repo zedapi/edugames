@@ -342,9 +342,13 @@ it('T2-5b refunds the topic allowance when a presentation fails after admission'
 
     runPushedPresentationJob();
 
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail();
+
     expect(presentationTopicUsed($user))->toBe(0)
         ->and(presentationCrosswordUsed($user))->toBe(0)
-        ->and(AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail()->error_code)->toBe('upstream_error');
+        ->and($attempt->error_code)->toBe('upstream_error')
+        ->and($attempt->error_message)->toBe(__('materials.errors.ai_failed'))
+        ->and($attempt->error_message)->not->toContain('unavailable');
 });
 
 it('T2-6 consumes the topic allowance and leaves the crossword allowance', function (): void {
@@ -475,7 +479,34 @@ it('T2-13 fails an upstream provider error as upstream_error', function (): void
     postPresentation($user)->assertStatus(202);
     runPushedPresentationJob();
 
-    expect(AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail()->error_code)->toBe('upstream_error');
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail();
+
+    expect($attempt->error_code)->toBe('upstream_error')
+        ->and($attempt->error_message)->toBe(__('materials.errors.ai_failed'))
+        ->and($attempt->error_message)->not->toContain('unavailable');
+});
+
+it('T2-13 stores the fixed failure text when the provider rejects the key', function (): void {
+    Queue::fake();
+    Http::fake([
+        'https://api.openai.com/*' => Http::response([
+            'error' => [
+                'message' => 'Incorrect API key sk-secret',
+                'code' => 'invalid_api_key',
+                'type' => 'authentication_error',
+            ],
+        ], 401),
+    ]);
+    $user = presentationQueueUser();
+
+    postPresentation($user)->assertStatus(202);
+    runPushedPresentationJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail();
+
+    expect($attempt->error_code)->toBe('upstream_error')
+        ->and($attempt->error_message)->toBe(__('materials.errors.ai_not_configured'))
+        ->and($attempt->error_message)->not->toContain('sk-secret');
 });
 
 it('T2-13 fails invalid provider JSON as generation_refused', function (): void {

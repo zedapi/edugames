@@ -6,6 +6,7 @@ use App\Services\Materials\AiMaterialAttemptState;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class DeckProviderClient
 {
@@ -21,7 +22,7 @@ class DeckProviderClient
 
         $key = deck_env('OPENAI_API_KEY');
         if ($key === null || $key === '') {
-            throw new \DeckUpstreamException('OPENAI_API_KEY is not configured');
+            throw new \DeckUpstreamException((string) __('materials.errors.ai_not_configured'));
         }
 
         $payload = [
@@ -51,22 +52,48 @@ class DeckProviderClient
         try {
             $response = $pending->post('https://api.openai.com/v1/chat/completions', $payload);
         } catch (ConnectionException|RequestException $exception) {
-            throw new \DeckUpstreamException('OpenAI request failed', previous: $exception);
+            Log::warning('materials.ai.transport_failed', [
+                'model' => $payload['model'],
+                'timeout_seconds' => $timeoutSeconds,
+                'exception' => $exception::class,
+            ]);
+
+            throw new \DeckUpstreamException((string) __('materials.errors.ai_failed'), previous: $exception);
         }
 
         $decoded = $response->json();
         $status = $response->status();
         if (! is_array($decoded) || $status < 200 || $status >= 300) {
-            $message = deck_clean_text(is_array($decoded) ? ($decoded['error']['message'] ?? null) : null, 240);
+            $error = is_array($decoded) && is_array($decoded['error'] ?? null) ? $decoded['error'] : [];
+            $errorCode = is_string($error['code'] ?? null) ? $error['code'] : '';
+            $errorType = is_string($error['type'] ?? null) ? $error['type'] : '';
 
-            throw new \DeckUpstreamException($message !== '' ? $message : 'OpenAI returned HTTP '.$status);
+            Log::warning('materials.ai.request_rejected', [
+                'model' => $payload['model'],
+                'status' => $status,
+                'error_code' => $errorCode,
+                'error_type' => $errorType,
+            ]);
+
+            $authFailure = in_array($status, [401, 403], true)
+                || $errorCode === 'invalid_api_key'
+                || $errorType === 'authentication_error';
+
+            throw new \DeckUpstreamException((string) __($authFailure
+                ? 'materials.errors.ai_not_configured'
+                : 'materials.errors.ai_failed'));
         }
 
         $this->attemptState->markProviderResponseReceived();
 
         $content = $decoded['choices'][0]['message']['content'] ?? null;
         if (! is_string($content) || trim($content) === '') {
-            throw new \DeckUpstreamException('OpenAI returned no deck content');
+            Log::warning('materials.ai.unreadable_output', [
+                'model' => $payload['model'],
+                'status' => $status,
+            ]);
+
+            throw new \DeckUpstreamException((string) __('materials.errors.ai_failed'));
         }
 
         $result = json_decode($content, true);
