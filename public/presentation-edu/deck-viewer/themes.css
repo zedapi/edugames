@@ -1,0 +1,206 @@
+/* ═════════════ Qo'shimcha mavzular ═════════════
+ * Har bir mavzu: o'zgaruvchilar (.th-<id>) + fon/bezak. Layout CSS (deck.css) faqat shu o'zgaruvchilarni o'qiydi.
+ * Rollar:  --board fon · --chalk matn · --title-c sarlavha · --c-yellow asosiy urg'u (raqam, termin, sana)
+ *          --c-pink kicker · --c-blue ikkinchi urg'u · --c-mint "to'g'ri/natija" · --hand sarlavha shrifti · --body matn shrifti
+ *          --box-bg/--box-sh qutilar · --r* burchak radiuslari · --bw chiziq qalinligi · --ul sarlavha chizig'i
+ */
+
+/* ───────── Shriftlar (faqat latin; ru/kg uchun kirill subsetlarini qo'shing) ───────── */
+@font-face{font-family:"Bad Script";font-weight:400;font-display:swap;src:url(fonts/bad-script-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"PT Sans";font-weight:400;font-display:swap;src:url(fonts/pt-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Rubik";font-weight:700;font-display:swap;src:url(fonts/rubik-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Rubik";font-weight:800;font-display:swap;src:url(fonts/rubik-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"Nunito";font-weight:600;font-display:swap;src:url(fonts/nunito-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Nunito";font-weight:700;font-display:swap;src:url(fonts/nunito-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:600;font-display:swap;src:url(fonts/space-grotesk-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:700;font-display:swap;src:url(fonts/space-grotesk-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:400;font-display:swap;src:url(fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:600;font-display:swap;src:url(fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:500;font-display:swap;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Lora";font-weight:400;font-display:swap;src:url(fonts/lora-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Lora";font-weight:700;font-display:swap;src:url(fonts/lora-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:500;font-display:swap;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:700;font-display:swap;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Cormorant";font-weight:600;font-display:swap;src:url(fonts/cormorant-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Cormorant";font-weight:700;font-display:swap;src:url(fonts/cormorant-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"EB Garamond";font-weight:400;font-display:swap;src:url(fonts/eb-garamond-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Oswald";font-weight:600;font-display:swap;src:url(fonts/oswald-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Oswald";font-weight:700;font-display:swap;src:url(fonts/oswald-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Fira Sans Condensed";font-weight:400;font-display:swap;src:url(fonts/fira-sans-condensed-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Montserrat";font-weight:400;font-display:swap;src:url(fonts/montserrat-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Montserrat";font-weight:800;font-display:swap;src:url(fonts/montserrat-latin-800-normal.woff2) format("woff2")}
+
+/* Yorug' mavzularda "ramka/tray" yo'q; umumiy yorug' sozlamalar */
+.th-paper,.th-notebook,.th-kids,.th-periodic,.th-microscope,.th-euclid,.th-herbarium,.th-clinic,.th-bauhaus{
+  --hand:"Caveat",cursive}
+
+/* ═════════ paper — oddiy qog'oz ═════════ */
+.th-paper{--board:#f7f2e4;--chalk:#2b2a33;--chalk-dim:rgba(43,42,51,.75);--chalk-line:rgba(43,42,51,.45);
+  --c-yellow:#b3541e;--c-pink:#b8325a;--c-blue:#1f6fa5;--c-mint:#2f7d45;--accent:#3d8b63;--letterbox:#e6dfcc;
+  --pad-x:116px;--pad-y:66px;background-image:none}
+
+/* ═════════ notebook — katakli daftar ═════════ */
+.th-notebook{--board:#fcfbf5;--chalk:#22252e;--chalk-dim:#4b4f5c;--chalk-line:rgba(31,63,166,.5);
+  --title-c:#1f3fa6;--c-yellow:#d6453d;--c-pink:#2346b0;--c-blue:#1f7a8c;--c-mint:#2e8b57;--mark:#ffe94d;--ul:transparent;
+  --hand:"Bad Script","Caveat",cursive;--hd-w:400;--hs:.86;--body:"PT Sans","Segoe UI",sans-serif;
+  --r:6px;--r-sm:5px;--r-lg:10px;--r-pill:20px;--r-mark:50%;--bw:2px;--accent:#2346b0;--letterbox:#d9d6cb;
+  --box-bg:#fff9c9;--box-sh:2px 3px 0 rgba(0,0,0,.12);
+  --enter-name:plab-sweep;--enter-dur:.6s;--enter-stagger:80ms;--enter-ease:cubic-bezier(.3,.1,.3,1);
+  background-image:linear-gradient(90deg,transparent 99px,rgba(214,69,65,.6) 99px 101px,transparent 101px),
+    linear-gradient(rgba(70,110,200,.2) 1px,transparent 1px),linear-gradient(90deg,rgba(70,110,200,.2) 1px,transparent 1px);
+  background-size:100% 100%,40px 40px,40px 40px;background-position:0 0,0 12px,0 0}
+.th-notebook .card::before{content:"";position:absolute;top:-12px;left:50%;width:64px;height:22px;margin-left:-32px;background:rgba(190,170,110,.55);transform:rotate(-3deg)}
+.th-notebook .card{position:relative;border-color:rgba(0,0,0,.1);--bw:1px}
+.th-notebook .formula{background:#fff;border-color:#d6453d;color:#d6453d}
+.th-notebook .s-inner{padding-left:calc(var(--pad-x) + 24px)}
+
+/* ═════════ kids — boshlang'ich sinf ═════════ */
+.th-kids{--board:#fff4d6;--chalk:#26304f;--chalk-dim:#4a5578;--chalk-line:rgba(38,48,79,.28);--title-c:#26304f;
+  --c-yellow:#ff7a1a;--c-pink:#d93d42;--c-blue:#1b7cb5;--c-mint:#27935a;--ul:transparent;--letterbox:#ffe7a8;--accent:#ff7a1a;
+  --hand:"Rubik",sans-serif;--hd-w:800;--hs:.8;--body:"Nunito",sans-serif;
+  --r:26px;--r-sm:20px;--r-lg:40px;--r-pill:40px;--r-mark:50%;--bw:3px;--box-bg:#fff;--box-sh:0 7px 0 rgba(38,48,79,.16);
+  --enter-name:plab-bounce;--enter-dur:.8s;--enter-stagger:90ms;--enter-ease:cubic-bezier(.3,.9,.4,1);
+  background-image:radial-gradient(circle at 91% 14%,#ffd23f 0 70px,rgba(255,210,63,.35) 71px 110px,transparent 112px),
+    radial-gradient(ellipse 900px 150px at 30% 108%,#9bdb7c 0 99%,transparent 100%),
+    radial-gradient(ellipse 800px 130px at 85% 110%,#7bcf6a 0 99%,transparent 100%),
+    radial-gradient(circle,rgba(255,122,26,.25) 0 5px,transparent 6px) 0 0/130px 130px,
+    radial-gradient(circle,rgba(27,124,181,.22) 0 4px,transparent 5px) 65px 65px/130px 130px}
+.th-kids .item-mark,.th-kids .q-n,.th-kids .step-n{color:#fff;border:0;background:var(--c-yellow);font-family:"Rubik",sans-serif;font-size:calc(var(--u)*28)}
+.th-kids .item:nth-child(5n+2) .item-mark{background:#27935a}.th-kids .item:nth-child(5n+3) .item-mark{background:#1b7cb5}
+.th-kids .item:nth-child(5n+4) .item-mark{background:#8e5bd8}.th-kids .item:nth-child(5n+5) .item-mark{background:#d93d42}
+.th-kids .step-n{display:grid;place-items:center;width:calc(var(--u)*54);height:calc(var(--u)*54);border-radius:50%}
+.th-kids .card:nth-child(4n+2){border-color:#27935a}.th-kids .card:nth-child(4n+3){border-color:#1b7cb5}.th-kids .card:nth-child(4n+4){border-color:#8e5bd8}
+.th-kids .t-title{font-size:calc(var(--u)*120)}
+
+/* ═════════ periodic — Mendeleyev jadvali (kimyo) ═════════ */
+.th-periodic{--board:#eef3f6;--chalk:#16232e;--chalk-dim:#334655;--chalk-line:#c3d0d8;--title-c:#16232e;
+  --c-yellow:#2f7d95;--c-pink:#1f5668;--c-blue:#6f4bb8;--c-mint:#2f8a5b;--mark:#ffd45c;--ul:#2f7d95;--letterbox:#dde6ea;--accent:#2f7d95;
+  --hand:"Space Grotesk",sans-serif;--hd-w:700;--hs:.86;--body:"IBM Plex Sans",sans-serif;
+  --r:6px;--r-sm:5px;--r-lg:10px;--r-pill:6px;--r-mark:6px;--bw:2px;--box-bg:#fff;--box-sh:0 2px 0 #c3d0d8;
+  --enter-name:plab-up;--enter-dur:.55s;--enter-stagger:65ms;--enter-ease:cubic-bezier(.2,.7,.2,1);
+  background-image:linear-gradient(90deg,#e86f5b 0 20%,#f0b34a 20% 40%,#6fbf73 40% 60%,#4aa3c7 60% 80%,#8e6fd1 80% 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='180'%3E%3Cg fill='none' stroke='%232f7d95' stroke-opacity='.10' stroke-width='2'%3E%3Cpath d='M52 4l46 26v52L52 108 6 82V30z'/%3E%3Cpath d='M52 108v36M6 82l-1 0M98 82l1 0'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:100% 10px,104px 180px;background-repeat:no-repeat,repeat}
+.th-periodic .item-mark,.th-periodic .q-n{border-radius:6px;background:#fff;border-color:var(--c-yellow);font-weight:700;font-size:calc(var(--u)*30)}
+.th-periodic .card{border-top:calc(var(--u)*8) solid var(--c-yellow)}
+.th-periodic .card:nth-child(4n+2){border-top-color:#e86f5b}.th-periodic .card:nth-child(4n+3){border-top-color:#f0b34a}.th-periodic .card:nth-child(4n+4){border-top-color:#8e6fd1}
+.th-periodic .formula{font-weight:600;letter-spacing:.01em}
+
+/* ═════════ microscope — hujayra biologiyasi ═════════ */
+.th-microscope{--board:#f4ebf0;--chalk:#2c2233;--chalk-dim:#4b3d53;--chalk-line:#d8c4d4;--title-c:#2c2233;
+  --c-yellow:#a53c79;--c-pink:#7c2b5b;--c-blue:#5b4a9e;--c-mint:#2f8a6e;--mark:#ffb3d9;--ul:#a53c79;--letterbox:#221a2a;--accent:#a53c79;
+  --hand:"Lora",serif;--hd-w:700;--hs:.86;--body:"IBM Plex Sans",sans-serif;
+  --r:16px;--r-sm:12px;--r-lg:30px;--r-pill:30px;--r-mark:50%;--bw:2px;--box-bg:rgba(255,255,255,.6);
+  --enter-name:plab-focus;--enter-dur:.6s;--enter-stagger:65ms;--enter-ease:ease-out;
+  background-image:radial-gradient(1000px 600px at 20% 20%,rgba(165,60,121,.06),transparent 70%),
+    radial-gradient(700px 500px at 90% 90%,rgba(91,74,158,.08),transparent 70%)}
+.th-microscope::before{content:"";background:
+  radial-gradient(circle at 88% 22%,transparent 0 96px,rgba(165,60,121,.22) 97px 99px,transparent 100px),
+  radial-gradient(circle at 88% 22%,rgba(91,74,158,.22) 0 30px,transparent 31px),
+  radial-gradient(circle at 80% 80%,transparent 0 62px,rgba(165,60,121,.2) 63px 65px,transparent 66px),
+  radial-gradient(circle at 80% 80%,rgba(91,74,158,.2) 0 20px,transparent 21px),
+  radial-gradient(circle at 94% 62%,transparent 0 40px,rgba(165,60,121,.18) 41px 43px,transparent 44px)}
+.th-microscope::after{content:"10 µm";inset:auto auto 46px 700px;font:500 22px/1 "IBM Plex Mono",monospace;color:var(--c-pink);
+  padding-top:8px;border-top:3px solid var(--c-pink);width:120px;text-align:center;opacity:.8}
+.th-microscope .s-kicker{display:table;margin-bottom:6px;background:#fff;border:1.5px solid var(--chalk-line);padding:4px 14px;border-radius:4px;font-family:"IBM Plex Mono",monospace;font-size:calc(var(--u)*24);font-weight:500;text-transform:uppercase;letter-spacing:.08em}
+
+/* ═════════ oscillo — fizika, osilloskop ═════════ */
+.th-oscillo{--board:#060c09;--chalk:#d2f3df;--chalk-dim:#a9d9bd;--chalk-line:rgba(52,224,122,.35);--title-c:#d2f3df;
+  --c-yellow:#2fcf72;--c-pink:#ffbf3c;--c-blue:#5ad1ff;--c-mint:#8cf0b0;--mark:#2fcf72;--ul:#2fcf72;--letterbox:#030705;--accent:#2fcf72;
+  --hand:"JetBrains Mono",monospace;--hd-w:700;--hs:.6;--body:"JetBrains Mono",monospace;
+  --r:4px;--r-sm:3px;--r-lg:8px;--r-pill:4px;--r-mark:4px;--bw:1.5px;--box-bg:rgba(47,207,114,.05);--box-sh:0 0 22px rgba(47,207,114,.12);
+  --enter-name:plab-sweep;--enter-dur:.6s;--enter-stagger:70ms;--enter-ease:linear;
+  background-image:linear-gradient(rgba(52,224,122,.20) 1px,transparent 1px),linear-gradient(90deg,rgba(52,224,122,.20) 1px,transparent 1px),
+    linear-gradient(rgba(52,224,122,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(52,224,122,.07) 1px,transparent 1px),
+    radial-gradient(ellipse at 50% 50%,rgba(47,207,114,.10),transparent 70%);
+  background-size:100px 100px,100px 100px,20px 20px,20px 20px,100% 100%;background-position:0 0}
+.th-oscillo::before{content:"";background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='900' viewBox='0 0 1600 900'%3E%3Cpath d='M0 450 C 100 250 200 250 300 450 S 500 650 600 450 S 800 250 900 450 S 1100 650 1200 450 S 1400 250 1500 450 S 1700 650 1800 450' fill='none' stroke='%232fcf72' stroke-opacity='.18' stroke-width='3'/%3E%3C/svg%3E") center/cover;animation:osc-drift 12s linear infinite}
+@keyframes osc-drift{to{background-position:-300px 0}}
+.th-oscillo::after{content:"";background:repeating-linear-gradient(transparent 0 3px,rgba(0,0,0,.18) 3px 4px);opacity:.5}
+.th-oscillo .s-title,.th-oscillo .t-title,.th-oscillo .c-title,.th-oscillo .term,.th-oscillo .fact-value,.th-oscillo .formula{text-shadow:0 0 14px rgba(47,207,114,.45)}
+.th-oscillo .s-kicker{text-transform:uppercase;letter-spacing:.12em;font-size:calc(var(--u)*22)}
+.th-oscillo .s-kicker::before{content:"CH1 ▸ ";color:var(--c-yellow)}
+.th-oscillo .item-text,.th-oscillo .step-t,.th-oscillo .col-item,.th-oscillo .card-t,.th-oscillo .def{font-size:calc(var(--u)*26)}
+.th-oscillo .def{font-size:calc(var(--u)*29)}
+@media (prefers-reduced-motion:reduce){.th-oscillo::before{animation:none}}
+
+/* ═════════ euclid — geometriya ═════════ */
+.th-euclid{--board:#f1e9d6;--chalk:#211f18;--chalk-dim:#3b3828;--chalk-line:rgba(33,31,24,.5);--title-c:#211f18;
+  --c-yellow:#b23a28;--c-pink:#8e2d1e;--c-blue:#2b4c6f;--c-mint:#4a6b3a;--mark:#e8c9a0;--ul:#b23a28;--letterbox:#211f18;--accent:#b23a28;
+  --hand:"Cormorant",serif;--hd-w:700;--hs:1.08;--body:"EB Garamond",serif;
+  --r:2px;--r-sm:2px;--r-lg:3px;--r-pill:2px;--r-mark:50%;--bw:1.5px;
+  --enter-name:plab-up;--enter-dur:.8s;--enter-stagger:70ms;--enter-ease:cubic-bezier(.2,.7,.2,1)}
+.th-euclid::before{content:"";inset:26px;border:1.5px solid rgba(33,31,24,.55);outline:1px solid rgba(33,31,24,.4);outline-offset:-9px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='420' viewBox='0 0 520 420'%3E%3Cg fill='none' stroke='%23211f18' stroke-opacity='.15' stroke-width='1.3'%3E%3Ccircle cx='200' cy='240' r='150'/%3E%3Ccircle cx='350' cy='240' r='150'/%3E%3Cpath d='M200 240H350L275 110z' stroke='%23b23a28' stroke-opacity='.3'/%3E%3Cpath d='M30 240H520'/%3E%3C/g%3E%3Cg font-family='monospace' font-size='15' fill='%23211f18' fill-opacity='.6'%3E%3Ctext x='188' y='262'%3EA%3C/text%3E%3Ctext x='352' y='262'%3EB%3C/text%3E%3Ctext x='268' y='100'%3EC%3C/text%3E%3C/g%3E%3C/svg%3E") no-repeat right 20px bottom 60px/460px 372px;opacity:1}
+.th-euclid .s-inner{padding-left:calc(var(--pad-x) + 8px)}
+.th-euclid .item-mark,.th-euclid .q-n{font-family:"Cormorant",serif;font-weight:700;font-size:calc(var(--u)*36)}
+.th-euclid .t-title{font-style:italic}
+
+/* ═════════ herbarium — botanika ═════════ */
+.th-herbarium{--board:#ebe4cf;--chalk:#302b22;--chalk-dim:#4a4435;--chalk-line:rgba(48,43,34,.42);--title-c:#302b22;
+  --c-yellow:#5f7a52;--c-pink:#8a5a2b;--c-blue:#4a6a7a;--c-mint:#5f7a52;--mark:#e3c77a;--ul:#8a5a2b;--letterbox:#2b281f;--accent:#5f7a52;
+  --hand:"Lora",serif;--hd-w:700;--hs:.84;--body:"Lora",serif;
+  --r:3px;--r-sm:3px;--r-lg:6px;--r-pill:3px;--r-mark:50%;--bw:1.5px;--box-bg:rgba(250,246,232,.7);--box-sh:1px 2px 6px rgba(48,43,34,.18);
+  --enter-name:plab-up;--enter-dur:.8s;--enter-stagger:75ms;--enter-ease:cubic-bezier(.2,.7,.2,1);
+  background-image:radial-gradient(60px 50px at 12% 78%,rgba(150,110,50,.12),transparent 70%),radial-gradient(90px 60px at 70% 20%,rgba(150,110,50,.10),transparent 70%),
+    radial-gradient(1200px 800px at 50% 50%,transparent 60%,rgba(90,70,30,.18) 100%)}
+.th-herbarium::before{content:"";background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='700' viewBox='0 0 360 700'%3E%3Cg fill='none' stroke='%235f7a52' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M180 690C170 520 200 360 190 120'/%3E%3Cpath d='M186 560c-60-10-110-50-130-110 60 0 110 40 130 110z'/%3E%3Cpath d='M184 470c70-10 120-50 140-110-60 0-120 40-140 110z'/%3E%3Cpath d='M190 360c-50-10-90-40-110-90 50 0 90 30 110 90z'/%3E%3Cpath d='M192 270c55-10 95-40 115-90-50 0-95 30-115 90z'/%3E%3Cpath d='M190 190c-30-10-55-30-65-60 30 0 55 20 65 60z'/%3E%3Cpath d='M190 120c10-30 25-50 40-65 0 30-15 50-40 65z'/%3E%3C/g%3E%3Cg fill='none' stroke='%235f7a52' stroke-width='1' stroke-opacity='.8'%3E%3Cpath d='M186 560c-40-20-70-50-90-95M184 470c45-20 80-50 105-90M190 360c-30-20-50-40-70-70M192 270c35-20 60-40 85-70'/%3E%3C/g%3E%3C/svg%3E") no-repeat right 50px bottom 20px/300px 580px;opacity:.28}
+.th-herbarium .card{position:relative}
+.th-herbarium .card::before{content:"";position:absolute;top:-11px;left:50%;width:76px;height:24px;margin-left:-38px;background:rgba(196,160,98,.6);transform:rotate(-2.5deg)}
+.th-herbarium .term{font-style:italic;background:#faf6e8;border-style:double;--bw:4px}
+.th-herbarium .s-kicker{font-family:"Caveat",cursive;font-size:calc(var(--u)*38)}
+
+/* ═════════ clinic — tibbiyot ═════════ */
+.th-clinic{--board:#f5fafb;--chalk:#1d2c32;--chalk-dim:#37474e;--chalk-line:#b9ced4;--title-c:#1d2c32;
+  --c-yellow:#0f7c86;--c-pink:#c0392b;--c-blue:#2b6a8f;--c-mint:#2f8a5b;--mark:#9fe3df;--ul:#0f7c86;--letterbox:#0a2127;--accent:#0f7c86;
+  --hand:"IBM Plex Sans",sans-serif;--hd-w:600;--hs:.84;--body:"IBM Plex Sans",sans-serif;
+  --r:10px;--r-sm:8px;--r-lg:16px;--r-pill:6px;--r-mark:50%;--bw:1.5px;--box-bg:#fff;--box-sh:0 2px 8px rgba(15,124,134,.10);
+  --enter-name:plab-up;--enter-dur:.66s;--enter-stagger:70ms;--enter-ease:cubic-bezier(.2,.7,.2,1);
+  background-image:linear-gradient(#0f7c86,#0f7c86),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpath d='M26 14h8v12h12v8H34v12h-8V34H14v-8h12z' fill='%230f7c86' fill-opacity='.05'/%3E%3C/svg%3E");
+  background-size:100% 10px,120px 120px;background-repeat:no-repeat,repeat}
+.th-clinic .s-title{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='16' viewBox='0 0 140 16'%3E%3Cpath d='M0 8H46l5-6 6 12 5-9 4 3H140' fill='none' stroke='%230f7c86' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:repeat-x;background-position:0 100%;background-size:140px 14px}
+.th-clinic .s-kicker{font-family:"IBM Plex Mono",monospace;font-weight:500;font-size:calc(var(--u)*24);text-transform:uppercase;letter-spacing:.1em}
+.th-clinic .item-mark,.th-clinic .q-n{border-color:var(--c-yellow);font-family:"IBM Plex Mono",monospace;font-weight:500;font-size:calc(var(--u)*26)}
+.th-clinic .tl-date,.th-clinic .step-n,.th-clinic .leg-s,.th-clinic .tbl td:first-child{font-family:"IBM Plex Mono",monospace;font-weight:500}
+.th-clinic .fact-value{font-family:"IBM Plex Mono",monospace;font-weight:500;background:#0a2127;color:#5ff0c0;border-color:#0a2127}
+.th-clinic .card{border-left:calc(var(--u)*8) solid var(--c-yellow)}
+
+/* ═════════ sport ═════════ */
+.th-sport{--board:#0a0d10;--chalk:#f3f5f7;--chalk-dim:#b4bcc4;--chalk-line:rgba(255,255,255,.28);--title-c:#f3f5f7;
+  --c-yellow:#ffb81c;--c-pink:#ec3b2a;--c-blue:#7cc4ff;--c-mint:#5fe08a;--mark:#ec3b2a;--ul:#ec3b2a;--letterbox:#080a0c;--accent:#ec3b2a;
+  --hand:"Oswald",sans-serif;--hd-w:700;--hs:.9;--title-tr:uppercase;--title-ls:.02em;--body:"Fira Sans Condensed",sans-serif;
+  --r:4px;--r-sm:3px;--r-lg:6px;--r-pill:3px;--r-mark:50%;--bw:2px;--box-bg:rgba(255,255,255,.04);
+  --enter-name:plab-left;--enter-dur:.6s;--enter-stagger:65ms;--enter-ease:cubic-bezier(.2,.8,.2,1);
+  background-image:radial-gradient(900px 500px at 70% 0%,rgba(236,59,42,.12),transparent 70%),
+    linear-gradient(transparent 0 calc(100% - 200px),rgba(255,255,255,.05) calc(100% - 200px) 100%)}
+.th-sport::before{content:"";background:
+  linear-gradient(rgba(255,255,255,.22),rgba(255,255,255,.22)) 0 calc(100% - 140px)/100% 2px no-repeat,
+  linear-gradient(rgba(255,255,255,.18),rgba(255,255,255,.18)) 0 calc(100% - 90px)/100% 2px no-repeat,
+  linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.14)) 0 calc(100% - 40px)/100% 2px no-repeat,
+  radial-gradient(circle at 100% 0%,transparent 0 180px,rgba(255,255,255,.22) 181px 183px,transparent 184px)}
+.th-sport .s-kicker{letter-spacing:.14em;text-transform:uppercase;font-size:calc(var(--u)*26);font-weight:600}
+.th-sport .item-mark,.th-sport .q-n,.th-sport .step-n{border-radius:4px;background:var(--c-pink);color:#fff;border-color:var(--c-pink);font-family:"Oswald",sans-serif;font-size:calc(var(--u)*30);font-weight:700}
+.th-sport .step-n{display:grid;place-items:center;text-align:center;width:calc(var(--u)*52);height:calc(var(--u)*52);border-radius:4px}
+.th-sport .fact-value{color:#ffb81c;background:#050607;border-color:#2a2f35;text-shadow:0 0 18px rgba(255,184,28,.5);letter-spacing:.04em}
+.th-sport .tl-date,.th-sport .term,.th-sport .card-h{text-transform:uppercase}
+
+/* ═════════ bauhaus ═════════ */
+.th-bauhaus{--board:#f3efe4;--chalk:#15140f;--chalk-dim:#55524a;--chalk-line:#15140f;--title-c:#15140f;
+  --c-yellow:#e02c1b;--c-pink:#1f4eb4;--c-blue:#1f4eb4;--c-mint:#2e7d32;--mark:#f5c518;--ul:#15140f;--letterbox:#15140f;--accent:#e02c1b;
+  --hand:"Montserrat",sans-serif;--hd-w:800;--hs:.66;--title-tr:uppercase;--title-ls:.01em;--body:"Montserrat",sans-serif;
+  --r:0;--r-sm:0;--r-lg:0;--r-pill:0;--r-mark:0;--bw:4px;--box-bg:#fff;--box-sh:6px 6px 0 #15140f;
+  --enter-name:plab-pop;--enter-dur:.6s;--enter-stagger:70ms;--enter-ease:cubic-bezier(.3,.9,.4,1);background-image:none}
+.th-bauhaus::before{content:"";background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' viewBox='0 0 360 300'%3E%3Ccircle cx='250' cy='110' r='90' fill='%23e02c1b'/%3E%3Cpath d='M60 250L150 60l90 190z' fill='%23f5c518' stroke='%2315140f' stroke-width='5'/%3E%3Crect x='215' y='150' width='110' height='110' fill='%231f4eb4' stroke='%2315140f' stroke-width='5'/%3E%3C/svg%3E") no-repeat right -6px top 28px/236px 197px;opacity:.95}
+.th-bauhaus .s-inner{padding-right:calc(var(--pad-x) + 20px)}
+.th-bauhaus .slide[data-layout=title] .s-inner,.th-bauhaus .slide[data-layout=closing] .s-inner,.th-bauhaus .slide[data-layout=table] .s-inner{padding-right:var(--pad-x)}
+.th-bauhaus .s-title{border-bottom:calc(var(--u)*8) solid #15140f;padding-bottom:6px;background:none}
+.th-bauhaus .s-kicker{font-weight:800;text-transform:uppercase;letter-spacing:.12em;font-size:calc(var(--u)*22)}
+.th-bauhaus .item-mark,.th-bauhaus .q-n,.th-bauhaus .step-n{background:var(--c-yellow);color:#fff;border:0;font-family:"Montserrat",sans-serif;font-weight:800;font-size:calc(var(--u)*28);padding:0}
+.th-bauhaus .item:nth-child(3n+2) .item-mark{background:#1f4eb4}.th-bauhaus .item:nth-child(3n+3) .item-mark{background:#f5c518;color:#15140f}
+.th-bauhaus .step-n{display:grid;place-items:center;width:calc(var(--u)*50);height:calc(var(--u)*50)}
+.th-bauhaus .card:nth-child(3n+1){background:#fff}.th-bauhaus .card:nth-child(3n+2){background:#f5c518}.th-bauhaus .card:nth-child(3n+3){background:#bcd1f5}
+.th-bauhaus .tl-item::before{border-radius:0;background:var(--c-yellow);border-color:#15140f}
+.th-bauhaus .tl-item:nth-child(3n+2)::before{background:#1f4eb4}.th-bauhaus .tl-item:nth-child(3n+3)::before{background:#f5c518}
+.th-bauhaus .fact-value{color:#e02c1b}
+.th-bauhaus .tbl th{color:#15140f;border-bottom-width:4px}

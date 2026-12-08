@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deck Viewer</title>
+<link rel="stylesheet" href="deck.css">
+<link rel="stylesheet" href="themes.css">
+</head>
+<body>
+<div id="app" class="app">
+  <header class="topbar">
+    <div>
+      <div class="ttl" id="title">Taqdimot</div>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div class="sp"></div>
+    <button class="btn" id="new" type="button">＋ <span class="lbl" data-i18n="new">Yangi</span></button>
+  </header>
+
+  <main class="viewport" id="viewport">
+    <div class="stage th-chalkboard" id="stage"></div>
+
+    <div class="start" id="start">
+      <div class="panel">
+        <h1 data-i18n="createTitle">Taqdimot yaratish</h1>
+        <p data-i18n="intro">Mavzuni kiriting — PHP API (ChatGPT) slaydlarni tayyorlaydi, bu sahifa ularni chizadi.</p>
+        <label><span data-i18n="apiUrl">API manzili</span>
+          <input id="api" type="url" placeholder="/api/v1/presentation/deck">
+        </label>
+        <label><span data-i18n="topic">Mavzu</span>
+          <input id="f-topic" type="text" value="Fotosintez" maxlength="200">
+        </label>
+        <div class="row3">
+          <label><span data-i18n="subject">Fan</span> <input id="f-subject" type="text" value="Biologiya"></label>
+          <label><span data-i18n="grade">Sinf</span> <input id="f-grade" type="text" value="7-sinf"></label>
+          <label><span data-i18n="language">Til</span>
+            <select id="f-lang"><option value="uz">O'zbekcha</option><option value="ru">Русский</option><option value="en">English</option><option value="kg">Кыргызча</option></select>
+          </label>
+        </div>
+        <div class="row">
+          <label><span data-i18n="level">Daraja</span>
+            <select id="f-level"><option value="school" data-i18n="school">Maktab</option><option value="college" data-i18n="college">Kollej</option><option value="university" data-i18n="university">Universitet</option></select>
+          </label>
+          <label><span data-i18n="theme">Mavzu (dizayn)</span> <select id="start-theme"></select></label>
+        </div>
+        <label><span data-i18n="brief">Qo'shimcha talab (brief)</span>
+          <input id="f-brief" type="text" value="test, savol-so'rovnoma">
+        </label>
+        <div class="err" id="err"></div>
+        <div class="actions">
+          <button class="btn primary gen" id="gen" type="button"><span class="spin"></span> <span data-i18n="generate">Yaratish</span></button>
+          <button class="btn" id="sample" type="button" data-i18n="sample">Namunani ko'rish</button>
+          <button class="btn" id="close-start" type="button" data-i18n="close">Yopish</button>
+        </div>
+        <details>
+          <summary data-i18n="pasteJson">Tayyor JSON ni joylash</summary>
+          <textarea id="paste" placeholder='{"deck":{"meta":{...},"slides":[...]}}'></textarea>
+          <div class="actions" style="margin-top:8px"><button class="btn" id="paste-go" type="button" data-i18n="draw">Chizish</button></div>
+        </details>
+      </div>
+    </div>
+  </main>
+
+  <footer class="bar">
+    <div class="progress" id="progress"></div>
+    <button class="btn" id="prev" type="button">◀ <span class="lbl" data-i18n="previous">Oldingi</span></button>
+    <button class="btn primary" id="next" type="button"><span class="lbl" data-i18n="next">Keyingi</span> ▶</button>
+    <div class="count" id="count">0 / 0</div>
+    <div class="sp"></div>
+    <select id="theme" aria-label="Mavzu"></select>
+    <button class="btn" id="fs" type="button" title="To'liq ekran (F)">⛶</button>
+  </footer>
+</div>
+
+<script src="sample.js"></script>
+<script src="deck.js"></script>
+</body>
+</html>
