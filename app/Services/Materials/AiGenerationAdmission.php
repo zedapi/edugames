@@ -69,9 +69,10 @@ class AiGenerationAdmission
             }
 
             try {
-                $usage = $kind === AiMaterialAttempt::KIND_TOPIC
-                    ? $this->materialUsage->consume($user, 'topic')
-                    : $this->crosswordUsage->consume($user);
+                $usage = match ($kind) {
+                    AiMaterialAttempt::KIND_TOPIC, AiMaterialAttempt::KIND_PRESENTATION => $this->materialUsage->consume($user, 'topic'),
+                    default => $this->crosswordUsage->consume($user),
+                };
             } catch (MaterialLimitException $exception) {
                 // The synchronous path rendered this as today's 422; nothing between the
                 // reservation and the kernel renders it, so the refusal is returned here.
@@ -138,7 +139,7 @@ class AiGenerationAdmission
      */
     private function withdrawReservation(User $user, string $kind): void
     {
-        if ($kind === AiMaterialAttempt::KIND_TOPIC) {
+        if ($kind === AiMaterialAttempt::KIND_TOPIC || $kind === AiMaterialAttempt::KIND_PRESENTATION) {
             $this->materialUsage->rollback($user, 'topic');
 
             return;

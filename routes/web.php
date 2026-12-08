@@ -537,6 +537,13 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
             ->whereUuid('savedItem')
             ->name('materials.topic.show');
 
+        Route::get('/materials/presentation/create', [MaterialController::class, 'presentationCreate'])
+            ->name('materials.presentation.create');
+
+        Route::get('/materials/presentation/{savedItem}', [MaterialController::class, 'presentationShow'])
+            ->whereUuid('savedItem')
+            ->name('materials.presentation.show');
+
         Route::get('/materials/saved', [MaterialController::class, 'saved'])
             ->name('materials.saved');
 

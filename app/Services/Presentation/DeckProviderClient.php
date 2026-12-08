@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Services\Presentation;
+
+use App\Services\Materials\AiMaterialAttemptState;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+
+class DeckProviderClient
+{
+    public function __construct(private readonly AiMaterialAttemptState $attemptState) {}
+
+    /**
+     * @param  array<string, mixed>  $request
+     * @return array<string, mixed>
+     */
+    public function call(array $request, int $timeoutSeconds, ?string $repair = null): array
+    {
+        require_once app_path('Services/Presentation/DeckEngine.php');
+
+        $key = deck_env('OPENAI_API_KEY');
+        if ($key === null || $key === '') {
+            throw new \DeckUpstreamException((string) __('materials.errors.ai_not_configured'));
+        }
+
+        $payload = [
+            'model' => deck_env('OPENAI_MODEL', 'gpt-4o-mini'),
+            'messages' => deck_build_prompt($request, $repair),
+            'temperature' => 0.4,
+            'max_tokens' => deck_max_tokens((int) $request['slide_count']),
+            'response_format' => ['type' => 'json_object'],
+        ];
+
+        $options = ['connect_timeout' => 10];
+        $caBundle = trim((string) config('edugames.openai.ca_bundle'));
+        $verify = (bool) config('edugames.openai.http_verify', true);
+        if ($caBundle !== '') {
+            $options['verify'] = $caBundle;
+        } elseif (! $verify) {
+            $options['verify'] = false;
+        }
+
+        $pending = Http::withToken($key)
+            ->withOptions($options)
+            ->timeout(max(1, $timeoutSeconds))
+            ->acceptJson();
+
+        $this->attemptState->markProviderRequestDispatched();
+
+        try {
+            $response = $pending->post('https://api.openai.com/v1/chat/completions', $payload);
+        } catch (ConnectionException|RequestException $exception) {
+            Log::warning('materials.ai.transport_failed', [
+                'model' => $payload['model'],
+                'timeout_seconds' => $timeoutSeconds,
+                'exception' => $exception::class,
+            ]);
+
+            throw new \DeckUpstreamException((string) __('materials.errors.ai_failed'), previous: $exception);
+        }
+
+        $decoded = $response->json();
+        $status = $response->status();
+        if (! is_array($decoded) || $status < 200 || $status >= 300) {
+            $error = is_array($decoded) && is_array($decoded['error'] ?? null) ? $decoded['error'] : [];
+            $errorCode = is_string($error['code'] ?? null) ? $error['code'] : '';
+            $errorType = is_string($error['type'] ?? null) ? $error['type'] : '';
+
+            Log::warning('materials.ai.request_rejected', [
+                'model' => $payload['model'],
+                'status' => $status,
+                'error_code' => $errorCode,
+                'error_type' => $errorType,
+            ]);
+
+            $authFailure = in_array($status, [401, 403], true)
+                || $errorCode === 'invalid_api_key'
+                || $errorType === 'authentication_error';
+
+            throw new \DeckUpstreamException((string) __($authFailure
+                ? 'materials.errors.ai_not_configured'
+                : 'materials.errors.ai_failed'));
+        }
+
+        $this->attemptState->markProviderResponseReceived();
+
+        $content = $decoded['choices'][0]['message']['content'] ?? null;
+        if (! is_string($content) || trim($content) === '') {
+            Log::warning('materials.ai.unreadable_output', [
+                'model' => $payload['model'],
+                'status' => $status,
+            ]);
+
+            throw new \DeckUpstreamException((string) __('materials.errors.ai_failed'));
+        }
+
+        $result = json_decode($content, true);
+        if (! is_array($result)) {
+            throw new \DeckValidationException('OpenAI content was not valid JSON');
+        }
+
+        return $result;
+    }
+}
