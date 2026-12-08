@@ -332,6 +332,75 @@ it('A16 refuses a plan with no presentation row and no free fallback instead of 
     Queue::assertNothingPushed();
 });
 
+it('A16b falls back to the single free trial when the free plan row is missing', function (): void {
+    PlanFeature::query()
+        ->where('plan_id', Plan::query()->where('code', 'free')->value('id'))
+        ->where('feature_key', 'presentation')
+        ->delete();
+
+    $user = User::factory()->create();
+    $snapshot = app(MaterialUsageService::class)->snapshot($user, 'presentation');
+
+    expect($snapshot['allowed'])->toBeTrue()
+        ->and($snapshot['limit'])->toBe((int) config('plans.free_fallback_limits.presentation.limit'))
+        ->and($snapshot['limit'])->toBe(1);
+
+    app(MaterialUsageService::class)->consume($user, 'presentation');
+
+    expect(app(MaterialUsageService::class)->snapshot($user->fresh(), 'presentation')['allowed'])->toBeFalse();
+});
+
+it('A15 writes one presentation row per plan and takes back only what it wrote', function (): void {
+    PlanFeature::query()->where('feature_key', 'presentation')->delete();
+
+    $migration = require database_path('migrations/2026_12_08_120000_add_presentation_plan_allowance.php');
+    $migration->up();
+
+    $rows = PlanFeature::query()
+        ->where('feature_key', 'presentation')
+        ->join('plans', 'plans.id', '=', 'plan_features.plan_id')
+        ->pluck('plan_features.limit_value', 'plans.code')
+        ->map(fn ($value): int => (int) $value)
+        ->all();
+
+    expect($rows)->toBe([
+        'free' => 1,
+        'plus' => 3,
+        'premium' => 8,
+        'vip' => 25,
+        'team' => 25,
+        'gift' => 3,
+    ]);
+
+    $periods = PlanFeature::query()
+        ->where('feature_key', 'presentation')
+        ->join('plans', 'plans.id', '=', 'plan_features.plan_id')
+        ->pluck('plan_features.period', 'plans.code')
+        ->all();
+
+    expect($periods['free'])->toBe('lifetime')
+        ->and($periods['plus'])->toBe('monthly')
+        ->and($periods['gift'])->toBe('subscription');
+
+    // A second run writes nothing over a row that already exists.
+    PlanFeature::query()
+        ->where('feature_key', 'presentation')
+        ->whereIn('plan_id', Plan::query()->where('code', 'vip')->pluck('id'))
+        ->update(['limit_value' => 40]);
+
+    $migration->up();
+
+    expect((int) PlanFeature::query()
+        ->where('feature_key', 'presentation')
+        ->whereIn('plan_id', Plan::query()->where('code', 'vip')->pluck('id'))
+        ->value('limit_value'))->toBe(40);
+
+    $migration->down();
+
+    expect(PlanFeature::query()->where('feature_key', 'presentation')->count())->toBe(1)
+        ->and((int) PlanFeature::query()->where('feature_key', 'presentation')->value('limit_value'))->toBe(40);
+});
+
 it('A17 publishes the presentation row on every plan surface, in the configured order', function (): void {
     $plan = Plan::query()->where('code', 'premium')->with('features')->firstOrFail();
     $keys = $plan->catalogFeatures()->pluck('feature_key')->all();
@@ -357,6 +426,35 @@ it('A18 states one number for the presentation limit on every surface', function
         ->and($refusal['message'])->toBe(__('materials.presentation_gate.reason.free_trial_used', ['count' => (int) $feature->limit_value]))
         ->and(PlanFeatureCopy::label($feature, 'free'))->toContain((string) (int) $feature->limit_value)
         ->and($feature->period)->toBe('lifetime');
+});
+
+it('A20 refuses an edit that grows a stored deck past the generated maximum', function (): void {
+    $user = workspaceUser();
+    $input = deck_normalize_request(['topic' => 'Fotosintez', 'slide_count' => 8]);
+    $envelope = deck_build_envelope($input, deck_normalize_slides(['slides' => workspaceDeckSlides()], $input), microtime(true));
+
+    $saved = app(SavedMaterialService::class)->save(
+        $user,
+        'presentation',
+        (string) $envelope['title'],
+        ['version' => 1, 'data' => $envelope],
+        null,
+        ['visibility' => 'private', 'status' => 'draft'],
+    );
+
+    $payload = $saved->payload;
+    $slide = $payload['data']['deck']['slides'][1];
+    $payload['data']['deck']['slides'] = array_merge(
+        $payload['data']['deck']['slides'],
+        array_fill(0, 9, $slide),
+    );
+
+    test()->actingAs($user)->patchJson('/api/v1/materials/presentation/'.$saved->uuid, [
+        'payload' => $payload,
+        'updated_at' => $saved->fresh()->updated_at?->toIso8601String(),
+    ], workspaceHeaders())->assertStatus(422);
+
+    expect(count((array) data_get($saved->fresh()->payload, 'data.deck.slides')))->toBe(8);
 });
 
 it('A19 keeps the presentation burst bucket apart from the crossword one', function (): void {

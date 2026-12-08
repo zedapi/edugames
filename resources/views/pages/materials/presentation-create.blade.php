@@ -67,6 +67,9 @@
         class="material-page topic-material-page space-y-5"
     >
         <x-materials.outcome-notice />
+        <p x-show="outcome && attemptId" x-cloak class="material-print-hide text-xs text-gray-500 dark:text-gray-400" data-presentation-attempt>
+            {{ __('materials.presentation_attempt_id') }} <code x-text="attemptId"></code>
+        </p>
 
         <div class="material-print-hide rounded-2xl border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-white/[0.03] sm:p-4">
             <div class="material-toolbar">

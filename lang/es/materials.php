@@ -64,6 +64,7 @@ return array_replace_recursive($base, [
     'presentation_meter' => 'Presentaciones usadas: :used de :limit',
     'presentation_meter_unlimited' => 'Presentaciones usadas: :used',
     'presentation_print' => 'Imprimir',
+    'presentation_attempt_id' => 'Número de solicitud para soporte:',
     'choose_template' => 'Elija plantilla',
     'choose_template_hint' => 'La plantilla define los colores, la tipografía y la decoración de cada diapositiva.',
     'template_auto' => 'Que elija la IA',

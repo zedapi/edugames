@@ -27,6 +27,7 @@ window.presentationMaterial = (config = {}) => ({
     otherSubject: '',
     previouslyFocusedElement: null,
     fieldErrors: { topic: '' },
+    attemptId: '',
     form: {
         grade_id: '',
         grade_label: '',
@@ -351,6 +352,8 @@ window.presentationMaterial = (config = {}) => ({
                 this.usage = accepted.usage;
             }
 
+            this.attemptId = String(accepted.attempt_id || '');
+
             this.land(await awaitAttempt(accepted, {
                 kind: KIND,
                 owner: this.owner,
@@ -384,6 +387,7 @@ window.presentationMaterial = (config = {}) => ({
         if (!pending || this.gated || this.busy) return;
 
         this.outcome = null;
+        this.attemptId = String(pending.attempt_id || '');
         this.busy = true;
 
         try {
