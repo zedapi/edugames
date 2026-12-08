@@ -141,6 +141,18 @@ case "${!#}" in
         printf '{"ok":true,"rooms":%s}\n' "$(head -n 1 "$STATE/rooms")"
         [ "$(wc -l < "$STATE/rooms")" -le 1 ] || sed -i 1d "$STATE/rooms"
         ;;
+    *check-runs*)
+        [ ! -f "$STATE/ci-down" ] || exit 1
+        if [ -f "$STATE/ci-fail" ]; then
+            cat <<'JSON'
+{"total_count":5,"check_runs":[{"id":1,"name":"deploy-artefacts","status":"completed","conclusion":"success"},{"id":2,"name":"checks","status":"completed","conclusion":"success"},{"id":3,"name":"browser","status":"completed","conclusion":"success"},{"id":4,"name":"tests","status":"completed","conclusion":"success"},{"id":9,"name":"tests","status":"completed","conclusion":"failure"}]}
+JSON
+            exit 0
+        fi
+        cat <<'JSON'
+{"total_count":5,"check_runs":[{"id":1,"name":"tests","status":"completed","conclusion":"failure"},{"id":2,"name":"deploy-artefacts","status":"completed","conclusion":"success"},{"id":3,"name":"checks","status":"completed","conclusion":"success"},{"id":4,"name":"browser","status":"completed","conclusion":"success"},{"id":5,"name":"tests","status":"completed","conclusion":"success"}]}
+JSON
+        ;;
     *) [ ! -f "$STATE/smoke-fail" ] ;;
 esac
 STUB
@@ -250,6 +262,28 @@ check "refused deploy leaves no release behind" test "$(count)" = "$BEFORE"
 check "refused deploy leaves no partial directory" test -z "$(find "$BASE/releases" -maxdepth 1 -name '*.partial')"
 check "refused deploy never migrated" test "$(cat "$STATE/pending")" = 1
 
+sleep 1
+commit ci-gate > /dev/null
+touch "$STATE/ci-fail"
+BEFORE="$(count)"
+release deploy --ref=main
+check "newer failed CI exits non-zero" test $? -ne 0
+check "newer failed CI leaves current alone" test "$(active)" = "$ID_B"
+check "newer failed CI leaves no release behind" test "$(count)" = "$BEFORE"
+check "newer failed CI leaves no partial directory" test -z "$(find "$BASE/releases" -maxdepth 1 -name '*.partial')"
+rm -f "$STATE/ci-fail"
+
+touch "$STATE/ci-down"
+release deploy --ref=main
+check "unreadable CI exits non-zero" test $? -ne 0
+check "unreadable CI leaves current alone" test "$(active)" = "$ID_B"
+check "unreadable CI leaves no release behind" test "$(count)" = "$BEFORE"
+check "rollback stays allowed when CI cannot be read" release rollback "$ID_A"
+check "rollback moved current while CI cannot be read" test "$(active)" = "$ID_A"
+check "rollback back stays allowed when CI cannot be read" release rollback "$ID_B"
+check "rollback back restored current" test "$(active)" = "$ID_B"
+rm -f "$STATE/ci-down"
+
 check "--no-backup deploys with pending migrations" release deploy --ref=main --no-backup
 check "migrations ran before activation" grep -q "migrate:status" "$STATE/artisan.log"
 check "pending migrations applied" test "$(cat "$STATE/pending")" = 0
@@ -266,6 +300,14 @@ mkdir -p "$WORK/art/vendor" "$WORK/art/public/build"
 touch "$WORK/art/vendor/autoload.php" && echo '{}' > "$WORK/art/public/build/manifest.json"
 tar -czf "$ART" -C "$WORK/art" .
 : > "$STATE/build.log"
+touch "$STATE/ci-fail"
+BEFORE="$(count)"
+ACTIVE="$(active)"
+release deploy --artifact="$ART"
+check "artifact without successful CI exits non-zero" test $? -ne 0
+check "artifact without successful CI leaves current alone" test "$(active)" = "$ACTIVE"
+check "artifact without successful CI leaves no release" test "$(count)" = "$BEFORE"
+rm -f "$STATE/ci-fail"
 check "artifact deploy succeeds" release deploy --artifact="$ART"
 check "artifact deploy skips the build" test ! -s "$STATE/build.log"
 check "artifact deploy is active" test "$(newest)" = "$(active)"

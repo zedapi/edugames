@@ -323,3 +323,27 @@ it('records a payment event for a signed delivery it cannot attribute to a store
     expect($event->event)->toBe(App\Models\PaymentEvent::WEBHOOK_REFUSED_LEMON_SQUEEZY)
         ->and((string) data_get($event->context, 'reason'))->toBe('store_ambiguous');
 });
+
+it('returns 404 for a subscription owned by someone else and for a missing id without calling the provider', function (): void {
+    [$owner, $subscription] = lemonSqueezyStoreRoutingSubscription('default');
+    $stranger = User::factory()->create(['email_verified_at' => now()]);
+    Http::fake();
+
+    $this->actingAs($stranger)
+        ->get('/uz/payments/subscriptions/'.$subscription->getKey().'/portal')
+        ->assertNotFound();
+
+    $this->actingAs($stranger)
+        ->post('/uz/payments/subscriptions/'.$subscription->getKey().'/cancel')
+        ->assertNotFound();
+
+    $this->actingAs($stranger)
+        ->get('/uz/payments/subscriptions/999999999/portal')
+        ->assertNotFound();
+
+    $this->actingAs($owner)
+        ->get('/uz/payments/subscriptions/999999999/portal')
+        ->assertNotFound();
+
+    Http::assertNothingSent();
+});

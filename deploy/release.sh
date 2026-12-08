@@ -802,6 +802,53 @@ discard_unactivated() {
     [ -z "$DISCARD" ] || rm -rf -- "$DISCARD"
 }
 
+require_successful_ci() {
+    local sha="$1" body verdict
+    local -a args=(-fsS --max-time 20
+        -H "Accept: application/vnd.github+json"
+        -H "X-GitHub-Api-Version: 2022-11-28")
+    if [ -n "${RELEASE_GITHUB_TOKEN:-}" ]; then
+        args+=(-H "Authorization: Bearer ${RELEASE_GITHUB_TOKEN}")
+    fi
+    body="$(curl "${args[@]}" "https://api.github.com/repos/zedapi/edugames/commits/${sha}/check-runs?per_page=100")" || die "cannot read CI check-runs for $sha; nothing was deployed"
+    verdict="$(printf '%s' "$body" | python3 -c '
+import json, sys
+required = ("deploy-artefacts", "checks", "browser", "tests")
+def fail(message):
+    print(message)
+    sys.exit(1)
+try:
+    data = json.load(sys.stdin)
+except json.JSONDecodeError:
+    fail("CI response is not JSON")
+runs = data.get("check_runs")
+if not isinstance(runs, list):
+    fail("CI response has no check_runs")
+total = data.get("total_count")
+if not isinstance(total, int) or total != len(runs):
+    fail("CI check-runs page is incomplete")
+best = {}
+for run in runs:
+    name = run.get("name")
+    if name not in required:
+        continue
+    try:
+        rid = int(run["id"])
+    except (KeyError, TypeError, ValueError):
+        fail("CI check-run id is not numeric")
+    prev = best.get(name)
+    if prev is None or rid > prev[0]:
+        best[name] = (rid, run.get("status"), run.get("conclusion"))
+missing = [name for name in required if name not in best]
+if missing:
+    fail("CI has no check-run for " + ", ".join(missing))
+for name in required:
+    _rid, status, conclusion = best[name]
+    if status != "completed" or conclusion != "success":
+        fail("CI " + name + " is " + str(status) + "/" + str(conclusion))
+')" || die "refusing $sha: ${verdict:-unreadable CI}; nothing was deployed"
+}
+
 cmd_deploy() {
     [ -n "$REF" ] || [ -n "$ARTIFACT" ] || die "deploy needs --ref=<git-ref> or --artifact=<file>"
     [ -z "$REF" ] || [ -z "$ARTIFACT" ] || die "use --ref or --artifact, not both"
@@ -819,6 +866,8 @@ cmd_deploy() {
         [ -n "$sha" ] || die "artifact name must be release-<sha>.tar.gz"
         source="artifact:$(basename "$ARTIFACT")"
     fi
+
+    require_successful_ci "$sha"
 
     local id staging dir
     id="$(date '+%Y%m%d-%H%M%S')-${sha:0:7}"
