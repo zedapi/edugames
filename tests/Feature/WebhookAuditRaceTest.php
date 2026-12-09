@@ -4,6 +4,7 @@ use App\Models\PaymentProvider;
 use App\Models\WebhookEvent;
 use App\Services\Billing\WebhookAuditService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
@@ -27,7 +28,7 @@ it('answers from the row a concurrent delivery of the same key inserted first', 
             'provider_id' => $provider->getKey(),
             'external_event_id' => $audit->eventKey('click', 'click:0:90001:raced'),
             'status' => WebhookEvent::STATUS_RECEIVED,
-            'payload' => json_encode(['delivery' => 'first']),
+            'payload' => Crypt::encryptString(json_encode(['delivery' => 'first'], JSON_THROW_ON_ERROR)),
             'created_at' => now(),
             'updated_at' => now(),
         ]);

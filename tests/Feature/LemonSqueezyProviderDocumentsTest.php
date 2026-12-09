@@ -9,11 +9,11 @@ use App\Services\Billing\Providers\LemonSqueezyClient;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Billing\LemonSqueezyTestSupport;
+use Tests\Support\StoredProviderPayloads;
 
 uses(RefreshDatabase::class);
 
@@ -56,15 +56,7 @@ function lemonSqueezyPaidOrder(object $test): array
  */
 function storedDatabaseHaystack(): string
 {
-    $tables = collect(DB::select("select name from sqlite_master where type = 'table'"))
-        ->pluck('name')
-        ->reject(fn (string $name): bool => str_starts_with($name, 'sqlite_'));
-
-    // A JSON column is encoded twice on the way out, so the slashes are unescaped before
-    // the needle is looked for.
-    return str_replace(['\\/', '\\\\/'], '/', $tables
-        ->map(fn (string $table): string => (string) json_encode(DB::table($table)->get()))
-        ->implode("\n"));
+    return StoredProviderPayloads::haystack(StoredProviderPayloads::sqliteTables());
 }
 
 it('generates the provider invoice link per click and stores it nowhere', function (): void {
@@ -95,7 +87,7 @@ it('generates the provider invoice link per click and stores it nowhere', functi
         ->and(storedDatabaseHaystack())->not->toContain(LEMON_SQUEEZY_SIGNED_INVOICE_URL)
         ->and(storedDatabaseHaystack())->not->toContain('SIGNED-9f3a2b');
 
-    $auditPayloads = DB::table('webhook_events')->pluck('payload')->implode("\n");
+    $auditPayloads = StoredProviderPayloads::column('webhook_events');
 
     expect($auditPayloads)->not->toBeEmpty()
         ->and($auditPayloads)->not->toContain('SIGNED-9f3a2b');

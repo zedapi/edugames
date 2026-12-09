@@ -1348,9 +1348,13 @@ class LemonSqueezyWebhookService
                 ->where('provider_id', $providerId)
                 ->where('type', 'charge')
                 ->where('external_id', $candidate)
-                ->where('payload->data->type', $resourceType)
                 ->latest('id')
-                ->first();
+                ->get()
+                ->first(function (PaymentTransaction $row) use ($resourceType): bool {
+                    $stored = data_get($row->payload, 'data.type');
+
+                    return is_scalar($stored) && (string) $stored === $resourceType;
+                });
 
             if ($charge instanceof PaymentTransaction) {
                 return $charge;
@@ -1421,7 +1425,8 @@ class LemonSqueezyWebhookService
             ->where('payment_id', $payment->getKey())
             ->where('type', 'refund')
             ->where('status', RefundGatewayResult::REFUNDED)
-            ->where('payload->origin', RefundService::REFUND_ORIGIN_PROVIDER_WEBHOOK)
+            ->get()
+            ->filter(fn (PaymentTransaction $row): bool => data_get($row->payload, 'origin') === RefundService::REFUND_ORIGIN_PROVIDER_WEBHOOK)
             ->sum('amount_minor');
     }
 
