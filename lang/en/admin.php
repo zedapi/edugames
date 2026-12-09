@@ -1125,7 +1125,6 @@ return [
         'event' => 'Event',
         'severity' => 'Severity',
         'amount' => 'Amount',
-        'amount_minor' => 'Amount (minor units)',
         'payment' => 'Payment',
         'reference' => 'Reference',
         'request' => 'Request',

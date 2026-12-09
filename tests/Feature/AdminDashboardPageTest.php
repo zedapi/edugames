@@ -121,11 +121,14 @@ it('runs no domain query for an actor holding only admin.access', function (): v
         'daily_active_country_stats',
         'online_quiz_questions',
         'online_quiz_subjects',
+        'profiles',
+        'countries',
     ];
 
     foreach ($queries as $sql) {
         foreach ($domainTables as $table) {
-            expect($sql)->not->toContain('from "'.$table.'"');
+            expect($sql)->not->toContain('from "'.$table.'"')
+                ->and($sql)->not->toContain('join "'.$table.'"');
         }
     }
 });

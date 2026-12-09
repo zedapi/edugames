@@ -228,9 +228,10 @@ class AdminDashboardAnalyticsService
 
     /**
      * Registered non-admin users grouped by the country explicitly stored on
-     * their profile. This is intentionally not the active-country report: the
-     * latter resolves request IP activity, while this report answers where
-     * registered users say they are from.
+     * their live profile, the same reading of "has a country" that
+     * ProfileCountryBackfill writes. This is intentionally not the
+     * active-country report: the latter resolves request IP activity, while
+     * this report answers where registered users say they are from.
      *
      * @return array{range:string,rows:list<array{code:string,count:int}>,others:int,unknown:int,total:int,countries:int}
      */
@@ -254,7 +255,7 @@ class AdminDashboardAnalyticsService
                 $grouped = (clone $base)
                     ->join('profiles', 'profiles.user_id', '=', 'users.id')
                     ->join('countries', 'countries.id', '=', 'profiles.country_id')
-                    ->whereNotNull('profiles.country_id')
+                    ->whereNull('profiles.deleted_at')
                     ->selectRaw('countries.code as code, COUNT(users.id) as user_count')
                     ->groupBy('countries.id', 'countries.code')
                     ->orderByDesc('user_count')

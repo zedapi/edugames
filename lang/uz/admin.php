@@ -1125,7 +1125,6 @@ return [
         'event' => 'Hodisa',
         'severity' => 'Darajasi',
         'amount' => 'Summa',
-        'amount_minor' => 'Summa (eng kichik birlik)',
         'payment' => 'To\'lov',
         'reference' => 'Havola',
         'request' => 'So\'rov',

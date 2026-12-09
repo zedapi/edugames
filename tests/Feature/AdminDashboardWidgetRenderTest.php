@@ -8,6 +8,7 @@ use App\Filament\Widgets\Dashboard\CountryActivityWidget;
 use App\Filament\Widgets\Dashboard\DashboardKpiWidget;
 use App\Filament\Widgets\Dashboard\FreeGameStatsWidget;
 use App\Filament\Widgets\Dashboard\FunnelWidget;
+use App\Filament\Widgets\Dashboard\GuestExperimentWidget;
 use App\Filament\Widgets\Dashboard\PaymentDynamicsWidget;
 use App\Filament\Widgets\Dashboard\PlanBreakdownWidget;
 use App\Filament\Widgets\Dashboard\QueuesWidget;
@@ -43,6 +44,7 @@ const DASHBOARD_WIDGETS = [
     RegistrationsWidget::class,
     RegisteredCountriesWidget::class,
     FreeGameStatsWidget::class,
+    GuestExperimentWidget::class,
     SubscriptionStatusWidget::class,
     PlanBreakdownWidget::class,
 ];
@@ -185,6 +187,13 @@ it('canonicalises a hostile period, game key and range from the browser', functi
 
     $games->call('setRange', 'yearly');
     expect($games->instance()->range)->toBe('daily');
+
+    $countries = Livewire::test(RegisteredCountriesWidget::class);
+    $countries->call('setRange', "90d' OR 1=1--");
+    expect($countries->instance()->range)->toBe('all');
+
+    $countries->set('range', '../../etc/passwd');
+    expect($countries->instance()->getStats()['range'])->toBe('all');
 });
 
 it('serializes chart payloads without leaking raw markup or identity data', function (): void {

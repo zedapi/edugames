@@ -21,6 +21,22 @@ class GuestExperimentWidget extends Widget
 
     protected string $view = 'filament.widgets.dashboard.guest-experiment';
 
+    /**
+     * The daily counters that add up across the whole experiment, named as the
+     * view reads them and as the grouped aggregate aliases them.
+     */
+    private const CUMULATIVE_SUMS = [
+        'page_views',
+        'round_starts',
+        'limit_reached',
+        'refusals',
+        'modal_delivered',
+        'gate_clicks_google',
+        'gate_clicks_register',
+        'gate_clicks_login',
+        'registrations',
+    ];
+
     public static function canView(): bool
     {
         return static::canViewUserMetrics();
@@ -58,17 +74,19 @@ class GuestExperimentWidget extends Widget
                 ];
             })->values()->all();
 
+            $variants = [GuestPlayExperiment::CONTROL, GuestPlayExperiment::SOFT, GuestPlayExperiment::HARD];
+            $totals = $this->cumulativeTotals($experiment, $variants);
             $cumulative = [];
 
-            foreach ([GuestPlayExperiment::CONTROL, GuestPlayExperiment::SOFT, GuestPlayExperiment::HARD] as $variant) {
-                $variantRows = DailyGuestExperimentStat::query()
+            foreach ($variants as $variant) {
+                $latest = DailyGuestExperimentStat::query()
                     ->where('experiment', $experiment)
                     ->where('variant', $variant)
-                    ->orderBy('stat_date')
-                    ->get();
+                    ->orderByDesc('stat_date')
+                    ->first();
 
-                if ($variantRows->isNotEmpty()) {
-                    $cumulative[] = $this->cumulativeRow($variantRows);
+                if ($latest !== null) {
+                    $cumulative[] = $this->cumulativeRow($latest, $totals[$variant] ?? []);
                 }
             }
 
@@ -104,53 +122,65 @@ class GuestExperimentWidget extends Widget
     }
 
     /**
+     * One grouped aggregate per experiment instead of the whole stat history:
+     * the table grows by one row per arm per day and the widget is not cached,
+     * so hydrating every day on every render has no upper bound.
+     *
+     * @param  array<int, string>  $variants
+     * @return array<string, array<string, mixed>>
+     */
+    private function cumulativeTotals(string $experiment, array $variants): array
+    {
+        return DailyGuestExperimentStat::query()
+            ->where('experiment', $experiment)
+            ->whereIn('variant', $variants)
+            ->groupBy('variant')
+            ->selectRaw(implode(', ', [
+                'variant',
+                'SUM(play_page_views) as page_views',
+                'SUM(round_starts) as round_starts',
+                'SUM(limit_reached) as limit_reached',
+                'SUM(refusals) as refusals',
+                'SUM(modal_delivered) as modal_delivered',
+                'SUM(gate_clicks_google) as gate_clicks_google',
+                'SUM(gate_clicks_register) as gate_clicks_register',
+                'SUM(gate_clicks_login) as gate_clicks_login',
+                'SUM(registrations) as registrations',
+                'SUM(CASE WHEN returned_next_day IS NULL THEN 0 ELSE guests_count END) as return_denominator',
+                'SUM(COALESCE(returned_next_day, 0)) as returned_total',
+                'COUNT(returned_next_day) as return_days',
+            ]))
+            ->toBase()
+            ->get()
+            ->mapWithKeys(fn (object $row): array => [(string) $row->variant => (array) $row])
+            ->all();
+    }
+
+    /**
      * Daily counters are additive; HLL guest/exposed fields are already
      * cumulative in the latest folded row. Keeping those two concepts separate
      * prevents the dashboard from labelling one day's counters as a cumulative
      * experiment result.
      *
-     * @param  Collection<int, DailyGuestExperimentStat>  $rows
+     * @param  array<string, mixed>  $totals
      * @return array<string,mixed>
      */
-    private function cumulativeRow(Collection $rows): array
+    private function cumulativeRow(DailyGuestExperimentStat $latest, array $totals): array
     {
-        /** @var DailyGuestExperimentStat $latest */
-        $latest = $rows->last();
         $row = $this->row($latest);
-        $sum = static fn (string $column): int => (int) $rows->sum(fn (DailyGuestExperimentStat $item): int => (int) $item->{$column});
 
-        foreach ([
-            'page_views',
-            'round_starts',
-            'limit_reached',
-            'refusals',
-            'modal_delivered',
-            'gate_clicks_google',
-            'gate_clicks_register',
-            'gate_clicks_login',
-            'registrations',
-        ] as $column) {
-            $row[$column] = $sum(match ($column) {
-                'page_views' => 'play_page_views',
-                'round_starts' => 'round_starts',
-                'limit_reached' => 'limit_reached',
-                'refusals' => 'refusals',
-                'modal_delivered' => 'modal_delivered',
-                'gate_clicks_google' => 'gate_clicks_google',
-                'gate_clicks_register' => 'gate_clicks_register',
-                'gate_clicks_login' => 'gate_clicks_login',
-                default => 'registrations',
-            });
+        foreach (self::CUMULATIVE_SUMS as $column) {
+            $row[$column] = (int) ($totals[$column] ?? 0);
         }
+
+        $returned = (int) ($totals['returned_total'] ?? 0);
+        $returnDenominator = (int) ($totals['return_denominator'] ?? 0);
 
         $row['guests'] = $row['cumulative_guests'];
         $row['rounds_per_guest'] = $row['cumulative_guests'] > 0
             ? $row['round_starts'] / $row['cumulative_guests']
             : null;
-        $returnRows = $rows->filter(fn (DailyGuestExperimentStat $item): bool => $item->returned_next_day !== null);
-        $returnDenominator = (int) $returnRows->sum(fn (DailyGuestExperimentStat $item): int => (int) $item->guests_count);
-        $returned = (int) $returnRows->sum(fn (DailyGuestExperimentStat $item): int => (int) $item->returned_next_day);
-        $row['returned_next_day'] = $returnRows->isNotEmpty() ? $returned : null;
+        $row['returned_next_day'] = (int) ($totals['return_days'] ?? 0) > 0 ? $returned : null;
         $row['return_rate'] = $returnDenominator > 0 ? $returned / $returnDenominator : null;
         $row['return_denominator'] = $returnDenominator;
 

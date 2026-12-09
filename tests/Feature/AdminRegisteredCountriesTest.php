@@ -67,3 +67,15 @@ it('excludes admin users from the registration-country report', function (): voi
             ['code' => 'KZ', 'count' => 1],
         ]);
 });
+
+it('reads a trashed profile as a user without a country', function (): void {
+    $user = registeredCountryUser($this->uz, '2026-12-01 10:00:00');
+    Profile::query()->where('user_id', $user->getKey())->delete();
+    registeredCountryUser($this->kz, '2026-12-01 10:00:00');
+
+    $result = app(AdminDashboardAnalyticsService::class)->registeredUsersByCountry($this->actor, 'all');
+
+    expect($result['rows'])->toBe([['code' => 'KZ', 'count' => 1]])
+        ->and($result['unknown'])->toBe(2)
+        ->and($result['countries'])->toBe(1);
+});

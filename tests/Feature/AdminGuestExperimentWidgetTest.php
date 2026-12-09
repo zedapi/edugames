@@ -26,7 +26,9 @@ it('sums daily experiment events without presenting unmatched counts as a conver
     $widget = Livewire::test(GuestExperimentWidget::class)
         ->assertOk()
         ->assertSee(__('admin.dashboard.guest_experiment.comparison_unavailable'))
-        ->assertDontSee(__('admin.dashboard.guest_experiment.registrations_per_exposed'));
+        ->assertSee(__('admin.dashboard.guest_experiment.daily_title'))
+        ->assertDontSee(__('admin.dashboard.guest_experiment.registrations_per_exposed'))
+        ->assertDontSee('admin.dashboard.');
 
     $stats = $widget->instance()->getStats();
     $soft = collect($stats['cumulative'])->firstWhere('variant', 'soft');
@@ -37,4 +39,42 @@ it('sums daily experiment events without presenting unmatched counts as a conver
         ->and($soft['registrations'])->toBe(21)
         ->and($soft)->not->toHaveKey('registrations_per_exposed')
         ->and($stats)->not->toHaveKey('tests');
+});
+
+it('reads the cumulative arms from bounded queries however long the experiment has run', function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole(config('admin.roles.superadmin'));
+    $this->actingAs($admin, 'admin');
+    config()->set('edugames.guest_round_quota.experiment.id', 'widget-bound');
+
+    foreach (range(0, 59) as $offset) {
+        DailyGuestExperimentStat::query()->create([
+            'experiment' => 'widget-bound',
+            'variant' => 'soft',
+            'stat_date' => now()->subDays($offset)->toDateString(),
+            'guests_count' => 10,
+            'cumulative_guests_count' => 10 * (60 - $offset),
+            'round_starts' => 10,
+            'registrations' => 1,
+            'returned_next_day' => $offset % 2 === 0 ? 4 : null,
+        ]);
+    }
+
+    $widget = Livewire::test(GuestExperimentWidget::class)->assertOk()->instance();
+
+    $hydrated = 0;
+    DailyGuestExperimentStat::retrieved(function () use (&$hydrated): void {
+        $hydrated++;
+    });
+
+    $stats = $widget->getStats();
+    $soft = collect($stats['cumulative'])->firstWhere('variant', 'soft');
+
+    expect($soft['round_starts'])->toBe(600)
+        ->and($soft['registrations'])->toBe(60)
+        ->and($soft['returned_next_day'])->toBe(120)
+        ->and($soft['return_denominator'])->toBe(300)
+        ->and($soft['return_rate'])->toBe(0.4)
+        ->and($hydrated)->toBeLessThanOrEqual(45);
 });
