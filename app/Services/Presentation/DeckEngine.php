@@ -42,6 +42,7 @@ function deck_env(string $key, ?string $default = null): ?string
         $value = match ($key) {
             'OPENAI_API_KEY' => config('edugames.openai.topic_key'),
             'OPENAI_MODEL' => config('edugames.openai.model'),
+            'OPENAI_DECK_MODEL' => config('edugames.openai.deck_model'),
             'OPENAI_HTTP_VERIFY' => config('edugames.openai.http_verify'),
             'OPENAI_CA_BUNDLE' => config('edugames.openai.ca_bundle'),
             default => null,

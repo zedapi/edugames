@@ -484,6 +484,13 @@ return [
         'topic_key' => $envString('OPENAI_TOPIC_KEY'),
         // Admin-managed: Settings -> AI.
         'model' => 'gpt-4o-mini',
+        // The deck path is pinned apart from the admin setting (owner, 2026-12-09). Production
+        // carried `gpt-4.1-mini`, which answered a deck that failed normalisation and then lost
+        // the 20-second repair call, so every presentation ended in an upstream error; the same
+        // request on this model returned eight valid slides in 12 seconds. The prompt and the
+        // slide plan were tuned against it. It retires 2027-01-14, so this key is what the
+        // successor is written into.
+        'deck_model' => $envString('OPENAI_DECK_MODEL', 'gpt-4o'),
         'http_verify' => (bool) env('OPENAI_HTTP_VERIFY', true),
         'ca_bundle' => $envString('OPENAI_CA_BUNDLE'),
         'generation_enabled' => (static function (): bool {

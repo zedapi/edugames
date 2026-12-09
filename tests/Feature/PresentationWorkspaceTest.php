@@ -571,3 +571,17 @@ it('A26b sends json_object while the schema flag is off', function (): void {
 
     expect(data_get(Http::recorded()[0][0]->data(), 'response_format.type'))->toBe('json_object');
 });
+
+it('A30 asks the pinned deck model, not the admin setting the other generators read', function (): void {
+    Queue::fake();
+    workspaceFakeProvider();
+    config([
+        'edugames.openai.model' => 'gpt-4.1-mini',
+        'edugames.openai.deck_model' => 'gpt-4o',
+    ]);
+
+    workspacePost(workspaceUser())->assertStatus(202);
+    workspaceRunJob();
+
+    expect(data_get(Http::recorded()[0][0]->data(), 'model'))->toBe('gpt-4o');
+});
