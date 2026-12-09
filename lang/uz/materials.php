@@ -55,7 +55,6 @@ return array_replace_recursive($base, [
     'presentation_field_subject' => 'Fan',
     'presentation_field_topic' => 'Mavzu',
     'presentation_field_language' => 'Til',
-    'presentation_field_template' => 'Shablon',
     'presentation_field_settings' => 'Sozlamalar',
     'presentation_details' => "Taqdimot ma'lumotlari",
     'presentation_design' => 'Taqdimot dizayni',

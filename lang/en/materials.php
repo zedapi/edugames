@@ -53,7 +53,6 @@ return [
     'presentation_field_subject' => 'Subject',
     'presentation_field_topic' => 'Topic',
     'presentation_field_language' => 'Language',
-    'presentation_field_template' => 'Template',
     'presentation_field_settings' => 'Settings',
     'presentation_details' => 'Presentation details',
     'presentation_design' => 'Presentation design',

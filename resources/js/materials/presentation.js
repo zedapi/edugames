@@ -11,7 +11,6 @@ window.presentationMaterial = (config = {}) => ({
     catalog: config.catalog || { grades: [], subjects: [], topics: [] },
     quickLanguages: Array.isArray(config.quickLanguages) ? config.quickLanguages : [],
     restLanguages: Array.isArray(config.restLanguages) ? config.restLanguages : [],
-    languages: Array.isArray(config.languages) ? config.languages : [],
     templates: Array.isArray(config.templates) ? config.templates : [],
     templateFallback: String(config.templateFallback || ''),
     usage: config.usage || null,
@@ -27,6 +26,7 @@ window.presentationMaterial = (config = {}) => ({
     otherGrade: '',
     otherSubject: '',
     subjectChoice: '',
+    topicFromCatalog: false,
     previewReady: false,
     previewTimer: null,
     previouslyFocusedElement: null,
@@ -46,7 +46,9 @@ window.presentationMaterial = (config = {}) => ({
     },
     init() {
         window.addEventListener('message', (event) => {
-            if (event.origin !== window.location.origin || event.data?.type !== 'deck-preview-ready') {
+            if (event.origin !== window.location.origin
+                || event.source !== this.$refs.preview?.contentWindow
+                || event.data?.type !== 'deck-preview-ready') {
                 return;
             }
 
@@ -103,17 +105,11 @@ window.presentationMaterial = (config = {}) => ({
             fallback: this.templateFallback,
             lang: this.form.lang,
             kicker,
-            title: normalizeText(this.form.topic).trim() || String(this.labels.previewTitle || ''),
+            title: normalizeText(this.form.topic).trim() || String(this.labels.previewPlaceholder || ''),
+            placeholder: normalizeText(this.form.topic).trim() === '',
         }, window.location.origin);
     },
 
-    templateLabel(id) {
-        if (!id || id === 'auto') {
-            return this.labels.templateAuto || 'auto';
-        }
-
-        return this.templates.find((template) => template.id === id)?.label || id;
-    },
     templateCountLabel() {
         return String(this.labels.templateCount || '').replace(':count', String(this.templates.length));
     },
@@ -122,9 +118,33 @@ window.presentationMaterial = (config = {}) => ({
         this.form.theme = id;
     },
 
-    languageLabel(value) {
-        const match = this.languages.find((language) => language.code === value);
-        return match?.native || String(value || '').toUpperCase() || '-';
+    /**
+     * The button groups carry the radio role, so they owe its keyboard contract:
+     * one tab stop, arrows between the options.
+     */
+    radioTabIndex(selected, isFirst, anySelected) {
+        return selected || (!anySelected && isFirst) ? 0 : -1;
+    },
+    moveRadio(event) {
+        const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+        const step = keys[event.key];
+
+        if (!step) {
+            return;
+        }
+
+        const options = [...event.currentTarget.querySelectorAll('[role="radio"]:not(:disabled)')];
+        const current = options.indexOf(document.activeElement);
+
+        if (current < 0) {
+            return;
+        }
+
+        event.preventDefault();
+
+        const next = options[(current + step + options.length) % options.length];
+        next.focus();
+        next.click();
     },
 
     gradeButtonLabel(grade) {
@@ -144,7 +164,16 @@ window.presentationMaterial = (config = {}) => ({
     customGrade() {
         return !this.form.grade_id && normalizeText(this.form.grade_label).trim() !== '';
     },
+    dropCatalogTopic() {
+        if (!this.topicFromCatalog) {
+            return;
+        }
+
+        this.topicFromCatalog = false;
+        this.form.topic = '';
+    },
     resetSubject() {
+        this.dropCatalogTopic();
         this.form.subject_id = '';
         this.form.subject_name = '';
         this.subjectChoice = '';
@@ -202,6 +231,7 @@ window.presentationMaterial = (config = {}) => ({
     },
     applySubjectChoice() {
         this.fieldErrors.subject = '';
+        this.dropCatalogTopic();
 
         if (this.subjectChoice === 'other') {
             this.form.subject_id = '';
@@ -263,8 +293,9 @@ window.presentationMaterial = (config = {}) => ({
     },
     chooseCatalogTopic(topic) {
         this.form.topic = String(topic?.label || '');
+        this.topicFromCatalog = true;
         this.fieldErrors.topic = '';
-        this.closeTopicPicker({ restoreFocus: false });
+        this.closeTopicPicker();
     },
     topicIsValid() {
         return normalizeText(this.form.topic).trim().length >= 3;
@@ -283,7 +314,7 @@ window.presentationMaterial = (config = {}) => ({
         if (!this.hasGrade()) {
             this.fieldErrors.grade = this.labels.gradeRequired || '';
 
-            return 'presentation-other-grade';
+            return 'presentation-grade-group';
         }
 
         if (!this.hasSubject()) {
@@ -331,10 +362,11 @@ window.presentationMaterial = (config = {}) => ({
 
         if (invalid) {
             const node = document.getElementById(invalid);
+            const target = node?.matches('[role="radiogroup"]') ? node.querySelector('[role="radio"]') : node;
 
-            if (node instanceof HTMLElement && node.offsetParent !== null) {
-                node.focus();
-                node.scrollIntoView({ block: 'center' });
+            if (target instanceof HTMLElement && target.offsetParent !== null) {
+                target.focus();
+                target.scrollIntoView({ block: 'center' });
             }
 
             return;

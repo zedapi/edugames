@@ -43,7 +43,8 @@
 
     const paint = (state) => {
         const wanted = String(state.theme || '');
-        const theme = allowed.includes(wanted) ? wanted : String(state.fallback || '');
+        const fallback = String(state.fallback || '');
+        const theme = allowed.includes(wanted) ? wanted : (allowed.includes(fallback) ? fallback : '');
 
         const changed = theme !== '' && theme !== painted;
 
@@ -61,6 +62,7 @@
         kicker.textContent = kickerText;
         kicker.hidden = kickerText === '';
         title.textContent = String(state.title || '');
+        title.classList.toggle('is-placeholder', Boolean(state.placeholder));
 
         fit();
 

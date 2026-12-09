@@ -157,6 +157,65 @@ test('refuses an empty topic, keeps every entered value and posts nothing', asyn
     await expect(page.locator('#presentation-subject')).not.toHaveValue('');
 });
 
+test('gives each button radio group one tab stop and moves it with the arrow keys', async ({ page }) => {
+    await serve(page);
+    await open(page, 'create-en');
+
+    const stops = await page.evaluate(() => [...document.querySelectorAll('[role="radiogroup"]')]
+        .map((group) => [...group.querySelectorAll('[role="radio"]')].filter((radio) => radio.tabIndex === 0).length));
+
+    expect(stops.length).toBeGreaterThan(2);
+    expect(stops.every((count) => count === 1)).toBe(true);
+
+    await page.locator('#presentation-grade-group [role="radio"]').first().focus();
+    await page.keyboard.press('ArrowRight');
+
+    await expect(page.locator('#presentation-grade-group [role="radio"]').nth(1)).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#presentation-grade-group [role="radio"]').first()).toHaveAttribute('aria-checked', 'false');
+
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-checked'));
+    expect(focused).toBe('true');
+});
+
+test('names the error on the control it belongs to', async ({ page }) => {
+    await serve(page);
+    await open(page, 'create-en');
+
+    await page.locator('.pres-grade').first().click();
+    await page.locator('#presentation-subject').selectOption({ index: 1 });
+    await page.locator('#presentation-topic').fill('Fo');
+    await page.locator('[data-presentation-submit]').click();
+
+    const topic = page.locator('#presentation-topic');
+    await expect(topic).toHaveAttribute('aria-invalid', 'true');
+    await expect(topic).toHaveAttribute('aria-describedby', /presentation-topic-error/);
+    await expect(page.locator('#presentation-topic-error')).toBeVisible();
+});
+
+test('drops a catalogue topic when the grade it was picked for changes', async ({ page }) => {
+    await serve(page);
+    await open(page, 'create-en');
+
+    const grades = page.locator('.pres-grade:not(.pres-grade--other)');
+
+    await grades.first().click();
+    await page.locator('#presentation-subject').selectOption({ index: 1 });
+
+    // The seeded catalogue carries no topic rows, so the picker cannot be driven
+    // from the modal here; this calls the handler its buttons call.
+    await page.evaluate(() => window.Alpine.$data(document.querySelector('section[x-data^="presentationMaterial("]'))
+        .chooseCatalogTopic({ label: 'Fotosintez' }));
+
+    await expect(page.locator('#presentation-topic')).toHaveValue('Fotosintez');
+
+    await grades.nth(1).click();
+    await expect(page.locator('#presentation-topic')).toHaveValue('');
+
+    await page.locator('#presentation-topic').fill('O\'z mavzusi');
+    await grades.nth(2).click();
+    await expect(page.locator('#presentation-topic')).toHaveValue('O\'z mavzusi');
+});
+
 test('shows the refusal panel instead of the workspace once the allowance is spent', async ({ page }) => {
     await serve(page);
     await open(page, 'gated-en');

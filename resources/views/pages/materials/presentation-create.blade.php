@@ -10,10 +10,6 @@
         ['key' => 'university', 'icon' => 'crown'],
     ];
     $labels = [
-        'selectGrade' => __('materials.select_grade'),
-        'selectSubject' => __('materials.select_subject'),
-        'selectTopic' => __('materials.select_topic'),
-        'otherEntry' => __('materials.other_entry'),
         'templateAuto' => __('materials.template_auto'),
         'topicRequired' => __('materials.errors.presentation_topic_required'),
         'gradeRequired' => __('materials.errors.presentation_grade_required'),
@@ -30,7 +26,7 @@
         'meter' => trans('materials.presentation_meter'),
         'templateCount' => trans('materials.template_count'),
         'meterUnlimited' => trans('materials.presentation_meter_unlimited'),
-        'previewTitle' => trans('materials.presentation_field_topic'),
+        'previewPlaceholder' => trans('materials.presentation_topic_label'),
     ];
 @endphp
 
@@ -41,7 +37,6 @@
             catalog: @js($catalog),
             quickLanguages: @js($quickLanguages),
             restLanguages: @js($restLanguages),
-            languages: @js($languages),
             templates: @js($templates),
             templateFallback: @js($templateFallback),
             usage: @js($usage),
@@ -51,10 +46,10 @@
             routes: {
                 generate: @js(route('api.presentation.deck.generate')),
                 savedIndex: @js(Localization::path('/materials/saved')),
-                preview: @js(asset('presentation-edu/deck-viewer/preview.html')),
+                preview: '/presentation-edu/deck-viewer/preview.html',
             }
         })"
-        class="material-page pres-studio space-y-4"
+        class="material-page space-y-4"
     >
         <x-materials.outcome-notice />
         <p x-show="outcome && attemptId" x-cloak class="material-print-hide text-xs text-gray-500 dark:text-gray-400" data-presentation-attempt>
@@ -108,13 +103,14 @@
 
                     <div class="pres-field">
                         <span class="pres-label" id="presentation-grade-label">{{ __('materials.presentation_field_grade') }}</span>
-                        <div class="pres-grades" role="radiogroup" aria-labelledby="presentation-grade-label">
-                            <template x-for="grade in catalog.grades" :key="grade.id">
+                        <div id="presentation-grade-group" class="pres-grades" role="radiogroup" aria-labelledby="presentation-grade-label" @keydown="moveRadio($event)">
+                            <template x-for="(grade, index) in catalog.grades" :key="grade.id">
                                 <button
                                     type="button"
                                     role="radio"
                                     @click="chooseGrade(grade)"
                                     :aria-checked="Number(form.grade_id) === Number(grade.id) ? 'true' : 'false'"
+                                    :tabindex="radioTabIndex(Number(form.grade_id) === Number(grade.id), index === 0, hasGrade())"
                                     :disabled="busy || redirecting"
                                     class="pres-grade"
                                     :class="Number(form.grade_id) === Number(grade.id) ? 'is-selected' : ''"
@@ -124,7 +120,8 @@
                                 type="button"
                                 role="radio"
                                 @click="openOther('grade')"
-                                :aria-checked="customGrade() ? 'true' : 'false'"
+                                :aria-checked="otherField === 'grade' || customGrade() ? 'true' : 'false'"
+                                :tabindex="radioTabIndex(otherField === 'grade' || customGrade(), false, hasGrade())"
                                 :disabled="busy || redirecting"
                                 class="pres-grade pres-grade--other"
                                 :class="otherField === 'grade' || customGrade() ? 'is-selected' : ''"
@@ -135,7 +132,7 @@
                             <label class="sr-only" for="presentation-other-grade">{{ __('materials.other_grade') }}</label>
                             <input id="presentation-other-grade" x-ref="otherGradeInput" x-model="otherGrade" @input="applyOtherGrade()" type="text" maxlength="80" class="pres-input" placeholder="{{ __('materials.other_grade') }}">
                         </div>
-                        <p x-show="fieldErrors.grade" x-cloak class="pres-error" x-text="fieldErrors.grade" role="alert"></p>
+                        <p id="presentation-grade-error" x-show="fieldErrors.grade" x-cloak class="pres-error" x-text="fieldErrors.grade" role="alert"></p>
                     </div>
 
                     <div class="pres-field">
@@ -148,6 +145,7 @@
                                 @change="applySubjectChoice()"
                                 :disabled="busy || redirecting || !hasGrade()"
                                 :aria-invalid="fieldErrors.subject ? 'true' : 'false'"
+                                :aria-describedby="fieldErrors.subject ? 'presentation-subject-error' : null"
                             >
                                 <option value="">{{ __('materials.select_subject') }}</option>
                                 <template x-for="subject in filteredSubjects()" :key="subject.id">
@@ -161,7 +159,7 @@
                             <label class="sr-only" for="presentation-other-subject">{{ __('materials.other_subject') }}</label>
                             <input id="presentation-other-subject" x-ref="otherSubjectInput" x-model="otherSubject" @input="applyOtherSubject()" type="text" maxlength="100" class="pres-input" placeholder="{{ __('materials.other_subject') }}">
                         </div>
-                        <p x-show="fieldErrors.subject" x-cloak class="pres-error" x-text="fieldErrors.subject" role="alert"></p>
+                        <p id="presentation-subject-error" x-show="fieldErrors.subject" x-cloak class="pres-error" x-text="fieldErrors.subject" role="alert"></p>
                     </div>
 
                     <div class="pres-field">
@@ -175,7 +173,7 @@
                                 maxlength="200"
                                 class="pres-input pres-topic__input"
                                 :aria-invalid="fieldErrors.topic ? 'true' : 'false'"
-                                aria-describedby="presentation-topic-hint"
+                                :aria-describedby="fieldErrors.topic ? 'presentation-topic-error presentation-topic-hint' : 'presentation-topic-hint'"
                                 placeholder="{{ __('materials.presentation_topic_placeholder') }}"></textarea>
                             <div class="pres-topic__foot">
                                 <p id="presentation-topic-hint" class="pres-hint">{{ __('materials.presentation_topic_hint') }}</p>
@@ -185,7 +183,7 @@
                                 </button>
                             </div>
                         </div>
-                        <p x-show="fieldErrors.topic" x-cloak class="pres-error" x-text="fieldErrors.topic" role="alert"></p>
+                        <p id="presentation-topic-error" x-show="fieldErrors.topic" x-cloak class="pres-error" x-text="fieldErrors.topic" role="alert"></p>
                     </div>
 
                     <div class="pres-row">
@@ -210,13 +208,14 @@
 
                         <div class="pres-field">
                             <span class="pres-label" id="presentation-slides-label">{{ __('materials.presentation_slide_count') }}</span>
-                            <div class="pres-segment" role="radiogroup" aria-labelledby="presentation-slides-label">
+                            <div class="pres-segment" role="radiogroup" aria-labelledby="presentation-slides-label" @keydown="moveRadio($event)">
                                 @foreach ($slideCounts as $count)
                                     <button
                                         type="button"
                                         role="radio"
                                         @click="form.slide_count = {{ $count }}"
                                         :aria-checked="form.slide_count === {{ $count }} ? 'true' : 'false'"
+                                        :tabindex="radioTabIndex(form.slide_count === {{ $count }}, false, true)"
                                         :disabled="busy || redirecting"
                                         class="pres-segment__item"
                                         :class="form.slide_count === {{ $count }} ? 'is-selected' : ''"
@@ -241,13 +240,14 @@
                         <div id="presentation-advanced" x-show="advancedOpen" x-cloak class="pres-advanced__body">
                             <div class="pres-field">
                                 <span class="pres-label" id="presentation-level-label">{{ __('materials.presentation_level') }}</span>
-                                <div class="pres-segment" role="radiogroup" aria-labelledby="presentation-level-label">
+                                <div class="pres-segment pres-segment--level" role="radiogroup" aria-labelledby="presentation-level-label" @keydown="moveRadio($event)">
                                     @foreach ($levels as $level)
                                         <button
                                             type="button"
                                             role="radio"
                                             @click="form.level = @js($level['key'])"
                                             :aria-checked="form.level === @js($level['key']) ? 'true' : 'false'"
+                                            :tabindex="radioTabIndex(form.level === @js($level['key']), false, true)"
                                             :disabled="busy || redirecting"
                                             class="pres-segment__item"
                                             :class="form.level === @js($level['key']) ? 'is-selected' : ''"
@@ -305,12 +305,13 @@
                     <div class="pres-field">
                         <span class="pres-label" id="presentation-gallery-label">{{ __('materials.presentation_templates_label') }}</span>
                         <p class="pres-hint" data-template-count x-text="templateCountLabel()"></p>
-                        <div class="presentation-template-grid" role="radiogroup" aria-labelledby="presentation-gallery-label">
+                        <div class="presentation-template-grid" role="radiogroup" aria-labelledby="presentation-gallery-label" @keydown="moveRadio($event)">
                             <button
                                 type="button"
                                 role="radio"
                                 @click="chooseTemplate('auto')"
                                 :aria-checked="form.theme === 'auto' ? 'true' : 'false'"
+                                :tabindex="radioTabIndex(form.theme === 'auto', false, true)"
                                 class="presentation-template"
                                 :class="form.theme === 'auto' ? 'is-selected' : ''"
                             >
@@ -325,6 +326,7 @@
                                     role="radio"
                                     @click="chooseTemplate(template.id)"
                                     :aria-checked="form.theme === template.id ? 'true' : 'false'"
+                                    :tabindex="radioTabIndex(form.theme === template.id, false, true)"
                                     class="presentation-template"
                                     :class="form.theme === template.id ? 'is-selected' : ''"
                                 >

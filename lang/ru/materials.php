@@ -55,7 +55,6 @@ return array_replace_recursive($base, [
     'presentation_field_subject' => 'Предмет',
     'presentation_field_topic' => 'Тема',
     'presentation_field_language' => 'Язык',
-    'presentation_field_template' => 'Шаблон',
     'presentation_field_settings' => 'Настройки',
     'presentation_details' => 'Данные презентации',
     'presentation_design' => 'Дизайн презентации',

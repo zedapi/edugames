@@ -9296,9 +9296,7 @@ html.dark .presentation-template.is-selected {
   font-weight: 600;
   color: #475467;
   transition: background 0.15s ease, color 0.15s ease;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.15;
 }
 
 .pres-segment__item:hover:not(:disabled) {
@@ -9464,6 +9462,15 @@ html.dark .presentation-template.is-selected {
 @media (max-width: 520px) {
   .pres-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pres-segment--level {
+    flex-direction: column;
+  }
+
+  .pres-segment--level .pres-segment__item {
+    flex: none;
+    min-height: 2.4rem;
   }
 
   .pres-head {

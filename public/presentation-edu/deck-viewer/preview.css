@@ -4,3 +4,4 @@
 #viewport{position:fixed;inset:0;overflow:hidden}
 .stage{box-shadow:none}
 .slide{opacity:1;visibility:visible}
+.t-title.is-placeholder{opacity:.45}

@@ -51,7 +51,6 @@ return array_replace_recursive($base, [
     'presentation_field_subject' => 'Fach',
     'presentation_field_topic' => 'Thema',
     'presentation_field_language' => 'Sprache',
-    'presentation_field_template' => 'Vorlage',
     'presentation_field_settings' => 'Einstellungen',
     'presentation_details' => 'Angaben zur Präsentation',
     'presentation_design' => 'Design der Präsentation',
