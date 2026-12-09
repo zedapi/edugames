@@ -322,6 +322,14 @@ fi
 
 check "/assets/notification/new-notification.mp3" "public, max-age=86400, s-maxage=604800"
 check "/images/logo/logo-w.png" "public, max-age=86400, s-maxage=604800"
+# A red line here when the script is pointed at the public hostname and the
+# origin is right means Cloudflare is rewriting the value: Caching ->
+# Configuration -> Browser Cache TTL overrides the origin unless it is set to
+# "Respect Existing Headers". Measured on 2026-12-09 on both zones: the origin
+# sent `max-age=0` and the edge served `max-age=14400`, which delays a new
+# service worker by up to four hours. Check the origin with
+# `curl -sI --resolve <host>:443:127.0.0.1 -k https://<host>/sw.js` before
+# blaming this file.
 check "/sw.js" "public, max-age=0, must-revalidate"
 check "/service-worker.js" "public, max-age=0, must-revalidate"
 check "/bimi/logo.svg" "public, max-age=86400, s-maxage=604800"
@@ -340,12 +348,21 @@ check_gzip "/" "compressed"
 check_gzip "/assets/tug-of-war/main.mp4" "identity"
 
 # cache.conf static catch-all (ARCH-07): a probe for a file this site does not
-# publish must 404 from disk. `ads.txt` and `.well-known/assetlinks.json` are two
+# publish must 404 from disk. `llms.txt` and `.well-known/assetlinks.json` are two
 # of the seven real probe paths that were costing ~8 500 PHP boots a day; both
 # stay absent by owner decision (O-47), so if either is ever published these two
 # lines move to a path that is not.
-check_status "/ads.txt" "404" "the static catch-all in cache.conf is not live"
+#
+# `ads.txt` was the first of the two until AdSense went live: `public/ads.txt`
+# now holds the publisher id, so a 404 there is lost ad revenue, not a win. It is
+# checked in the other direction below.
+check_status "/llms.txt" "404" "the static catch-all in cache.conf is not live"
 check_status "/.well-known/assetlinks.json" "404" "the /.well-known/ block in cache.conf is not live"
+
+# The AdSense publisher file. Google re-fetches it and stops serving ads on a
+# host that answers anything but the file, so this asserts 200 from disk — the
+# `check_status` Set-Cookie line is what proves it did not come from PHP.
+check_status "/ads.txt" "200" "public/ads.txt is not deployed, or a block above the catch-all claims it"
 
 # An asset that is not there must not be cacheable. `/build/` is the block with
 # the year-long `immutable` TTL, so it is the one that hurt; the unhashed image
