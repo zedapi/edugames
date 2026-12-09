@@ -10,10 +10,29 @@
     const slide = document.getElementById('slide');
 
     let allowed = [];
+    let painted = '';
 
     const resize = () => {
         const k = Math.min(viewport.clientWidth / 1600, viewport.clientHeight / 900);
         stage.style.transform = `translate(-50%,-50%) scale(${k})`;
+    };
+
+    const fit = () => {
+        const body = slide.querySelector('.s-body');
+
+        if (!body) {
+            return;
+        }
+
+        let k = 1;
+        slide.style.setProperty('--k', k);
+
+        const over = () => body.scrollHeight > body.clientHeight + 2 || body.scrollWidth > body.clientWidth + 2;
+
+        while (over() && k > 0.5) {
+            k = Math.round((k - 0.04) * 100) / 100;
+            slide.style.setProperty('--k', k);
+        }
     };
 
     const replay = () => {
@@ -26,8 +45,11 @@
         const wanted = String(state.theme || '');
         const theme = allowed.includes(wanted) ? wanted : String(state.fallback || '');
 
-        if (theme) {
+        const changed = theme !== '' && theme !== painted;
+
+        if (changed) {
             stage.className = `stage th-${theme}`;
+            painted = theme;
         }
 
         const lang = String(state.lang || '').slice(0, 12);
@@ -40,7 +62,12 @@
         kicker.hidden = kickerText === '';
         title.textContent = String(state.title || '');
 
-        replay();
+        fit();
+
+        if (changed) {
+            replay();
+        }
+
         resize();
     };
 
