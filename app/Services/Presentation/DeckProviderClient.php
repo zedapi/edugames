@@ -42,7 +42,7 @@ class DeckProviderClient
         $schema = $repair === null && (bool) config('ai_generation.presentation_schema_enabled', false);
 
         $payload = [
-            'model' => deck_env('OPENAI_MODEL', 'gpt-4o-mini'),
+            'model' => deck_env('OPENAI_DECK_MODEL') ?: deck_env('OPENAI_MODEL', 'gpt-4o-mini'),
             'messages' => deck_build_prompt($request, $repair),
             'temperature' => 0.4,
             'max_tokens' => deck_max_tokens((int) $request['slide_count']),
