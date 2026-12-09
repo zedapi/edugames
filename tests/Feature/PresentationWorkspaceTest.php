@@ -502,6 +502,22 @@ it('A28 draws a model answer in LaTeX as text the viewer can paint', function ()
         ->and(deck_clean_text('Narxi $5'))->toBe('Narxi $5');
 });
 
+it('A29 keeps a ratio whole, so a formula breaks at `=` and never mid-fraction', function (): void {
+    // `AB / A'B' = BC / B'C' = CA / C'A'` wrapped between `BC /` and `B'C'` on the
+    // rendered slide of 2026-12-09: half a ratio on each line.
+    $slide = deck_normalize_slide([
+        'layout' => 'formula',
+        'title' => 'Nisbatlar',
+        'formula' => "AB / A'B' = BC / B'C'",
+        'legend' => [['symbol' => 'AB', 'meaning' => 'tomon']],
+    ]);
+
+    expect(substr_count($slide['formula'], "\u{00A0}"))->toBe(4)
+        ->and($slide['formula'])->toBe("AB\u{00A0}/\u{00A0}A'B' = BC\u{00A0}/\u{00A0}B'C'")
+        // `=` keeps its ordinary spaces: it is the one place the line may break.
+        ->and(substr_count($slide['formula'], ' = '))->toBe(1);
+});
+
 it('A27 spells the plan out slide by slide, so no count points at a plan the model cannot read', function (): void {
     foreach (deck_slide_counts() as $count) {
         $roles = deck_slide_roles($count);

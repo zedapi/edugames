@@ -92,6 +92,20 @@ function deck_plain_math(string $text): string
     return preg_replace('/\\\\([a-zA-Z]+)/u', '$1', $text) ?? $text;
 }
 
+/**
+ * A ratio or a fraction is one token to a reader, and the slide has no fraction
+ * bar to hold it together: `AB / A'B' = BC / B'C'` wrapped between `BC /` and
+ * `B'C'` and printed half a ratio on each line. The operands are tied to their
+ * operator with a no-break space, which leaves `=` as the only place a formula
+ * may break.
+ */
+function deck_bind_operands(string $formula): string
+{
+    $bound = preg_replace('/\s*([\/:])\s*/u', "\u{00A0}$1\u{00A0}", $formula);
+
+    return $bound ?? $formula;
+}
+
 function deck_clean_text(mixed $value, int $max = 500): string
 {
     if (! is_string($value) && ! is_numeric($value)) {
@@ -243,7 +257,7 @@ Fields per layout. `title` is required everywhere; `kicker` is optional on every
 title: kicker, title, subtitle, note
 goals: items[2-6]
 definition: term, definition, examples[2-3]
-formula: formula (plain text, like `S_{1} : S = k^{2}` or `P = 2(a + b)`), caption, legend[1-6 {symbol, meaning}]
+formula: formula (plain text, ratios with `:`, like `S_{1} : S = k^{2}`), caption, legend[1-6 {symbol, meaning}, one row per symbol, never the same meaning twice]
 cards: lead, cards[3-4 {icon (one emoji), heading, text}]
 steps: steps[3-6], task, result
 two-col: lead, left{heading, items[], text}, right{heading, items[], text}
@@ -498,7 +512,7 @@ function deck_normalize_slide(array $raw): array
                 throw new DeckValidationException('formula needs a legend');
             }
 
-            return $common + ['layout' => 'formula', 'formula' => deck_required_text($raw, 'formula', 220), 'caption' => deck_text($raw['caption'] ?? null, 320), 'legend' => array_slice($legend, 0, 6)];
+            return $common + ['layout' => 'formula', 'formula' => deck_bind_operands(deck_required_text($raw, 'formula', 220)), 'caption' => deck_text($raw['caption'] ?? null, 320), 'legend' => array_slice($legend, 0, 6)];
         case 'cards':
             $cards = [];
             foreach ((array) ($raw['cards'] ?? []) as $item) {
