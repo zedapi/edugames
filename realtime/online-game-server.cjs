@@ -3329,7 +3329,7 @@ function ensureIdentityCanEnterNewRoom(identityId, socketId, ack) {
 function scheduleDisconnectAction(room, side) {
   setDisconnectTimer(room, side, function () {
     var currentRoom = rooms.get(room.code);
-    if (!currentRoom) return;
+    if (!currentRoom || currentRoom.status === "finished") return;
 
     var player = currentRoom.players[side];
     if (!player || player.connected) return;
