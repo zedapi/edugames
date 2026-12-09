@@ -117,6 +117,16 @@ class DeckProviderClient
 
         $this->attemptState->markProviderResponseReceived();
 
+        $usage = is_array($decoded['usage'] ?? null) ? $decoded['usage'] : [];
+
+        Log::info('materials.presentation.provider_answered', [
+            'model' => $payload['model'],
+            'slide_count' => $request['slide_count'] ?? null,
+            'prompt_tokens' => $usage['prompt_tokens'] ?? null,
+            'completion_tokens' => $usage['completion_tokens'] ?? null,
+            'repair' => $repair !== null,
+        ]);
+
         $content = $decoded['choices'][0]['message']['content'] ?? null;
         if (! is_string($content) || trim($content) === '') {
             Log::warning('materials.ai.unreadable_output', [
