@@ -1,0 +1,7 @@
+/* The create page frames this document as a 16:9 design sample. It reuses the
+ * viewer's own stylesheets, so a template here is the template the deck gets. */
+.preview-body{background:transparent;overflow:hidden}
+#viewport{position:fixed;inset:0;overflow:hidden}
+.stage{box-shadow:none}
+.slide{opacity:1;visibility:visible}
+.t-title.is-placeholder{opacity:.45}

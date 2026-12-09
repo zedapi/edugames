@@ -40,6 +40,15 @@
             'variant' => 'default',
         ],
         [
+            'href' => Localization::path('/materials/presentation/create'),
+            'title' => __('materials.presentation_card_title'),
+            'text' => __('materials.presentation_card_text'),
+            'cta' => __('materials.open_builder'),
+            'icon' => 'edit',
+            'image' => asset('images/materials/presentation-card.webp'),
+            'variant' => 'default',
+        ],
+        [
             'href' => Localization::path('/materials/saved'),
             'title' => __('materials.saved_card_title'),
             'text' => __('materials.saved_card_text'),

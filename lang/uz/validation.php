@@ -85,5 +85,7 @@ return [
         'theme' => 'Mavzu (dizayn)',
         'images' => 'Rasmlar',
         'slide_count' => 'Slaydlar soni',
+        'grade_id' => 'Sinf',
+        'subject_id' => 'Fan',
     ],
 ];

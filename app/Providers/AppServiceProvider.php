@@ -710,6 +710,21 @@ class AppServiceProvider extends ServiceProvider
             return $limits;
         });
 
+        // The deck is the most expensive generation in the application, so it carries its
+        // own bucket — a burst here never spends the crossword route's, nor the reverse.
+        // The two daily ceilings are read here rather than returned as Limit objects:
+        // ThrottleRequests hashes a named limiter's key with the limiter's own name, so a
+        // Limit under a second name would open a second daily bucket and silently lift
+        // both ceilings off the most expensive generation in the application.
+        RateLimiter::for('materials.presentation.generate', function (Request $request) {
+            $ip = $request->ip() ?: 'unknown';
+            $userKey = (string) optional($request->user())->getAuthIdentifier() ?: 'guest';
+            $accountKey = $userKey !== 'guest' ? $userKey : 'ip:'.$ip;
+
+            return $this->dailyAiCeilingRefusal($accountKey)
+                ?? [$this->materialsBurstLimit('materials.presentation.generate|'.$ip.'|'.$userKey, 10, 4)];
+        });
+
         // Polling only: it never spends an AI allowance. Sized from the poll interval and
         // max_wait, so one attempt's whole lifetime plus a reload stays well inside it.
         RateLimiter::for('materials.attempt.status', function (Request $request) {
@@ -921,6 +936,42 @@ class AppServiceProvider extends ServiceProvider
                     'message' => (string) __('materials.errors.ai_not_configured'),
                 ], 429, $headers);
             });
+    }
+
+    /**
+     * The shared daily ceilings, read straight from the meter's own counters so every
+     * dispatching route answers to one platform-wide bound and one per-account bound.
+     */
+    private function dailyAiCeilingRefusal(string $accountKey): ?\Illuminate\Http\JsonResponse
+    {
+        $meter = app(AiGenerationMeter::class);
+        $retryAfter = AiGenerationMeter::decaySeconds();
+
+        $refusal = function (string $message, int $limit) use ($retryAfter): \Illuminate\Http\JsonResponse {
+            return response()->json(['success' => false, 'message' => $message], 429, [
+                'Retry-After' => $retryAfter,
+                'X-RateLimit-Limit' => $limit,
+                'X-RateLimit-Remaining' => 0,
+            ]);
+        };
+
+        $platformLimit = AiGenerationMeter::platformLimit();
+
+        if ($meter->platformSpent() >= $platformLimit) {
+            if (Cache::add('materials.ai.platform_limit_logged', true, $retryAfter)) {
+                Log::warning('materials.ai.platform_limit_reached', ['limit' => $platformLimit]);
+            }
+
+            return $refusal((string) __('materials.errors.ai_not_configured'), $platformLimit);
+        }
+
+        $accountLimit = AiGenerationMeter::accountLimit();
+
+        if ($meter->accountSpent($accountKey) >= $accountLimit) {
+            return $refusal((string) __('materials.errors.daily_ai_limit_reached'), $accountLimit);
+        }
+
+        return null;
     }
 
     private function materialsBurstLimit(string $key, int $decayMinutes, int $maxAttempts): Limit

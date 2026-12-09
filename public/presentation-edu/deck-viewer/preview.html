@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>deck preview</title>
+<link rel="stylesheet" href="deck.css">
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="preview.css">
+</head>
+<body class="preview-body">
+<div class="viewport" id="viewport">
+  <div class="stage th-chalkboard" id="stage">
+    <div class="geo"><svg viewBox="0 0 190 150" fill="none" stroke="#f4f2ea" stroke-width="3" stroke-linecap="round"><path d="M10 140 L70 10 L130 140 Z"/><path d="M70 10 V140"/><circle cx="148" cy="52" r="34"/><path d="M114 52 H182"/></svg></div>
+    <div class="slides">
+      <section class="slide is-active" data-layout="title" id="slide">
+        <div class="s-inner"><div class="s-body"><div class="t-wrap">
+          <div class="t-kicker blk" id="kicker" hidden></div>
+          <h1 class="t-title blk" id="title"></h1>
+        </div></div></div>
+      </section>
+    </div>
+    <i class="fr fr-top"></i><i class="fr fr-bottom"></i><i class="fr fr-left"></i><i class="fr fr-right"></i>
+    <i class="tray-item chalk c1"></i><i class="tray-item chalk c2"></i><i class="tray-item eraser"></i>
+  </div>
+</div>
+<script src="preview.js"></script>
+</body>
+</html>

@@ -14,6 +14,7 @@ return [
         'math_crossword',
         'crossword',
         'topic',
+        'presentation',
         'game_set',
         'game_free',
         'library',
@@ -25,6 +26,7 @@ return [
         'math_crossword' => 20,
         'crossword' => 30,
         'topic' => 40,
+        'presentation' => 45,
         'game_set' => 50,
         'game_free' => 70,
         'library' => 75,
@@ -57,6 +59,18 @@ return [
         'tombstone_retention_days' => env('PLANS_GAME_SET_TOMBSTONE_RETENTION_DAYS', 90),
     ],
 
+    // Presentation allowance per plan, owner decision 2026-12-08 (OD-P1). FREE is a
+    // single lifetime trial; the paid rows are monthly so a yearly plan cannot spend its
+    // whole year on day one; GIFT keeps the `subscription` period its other features use.
+    'presentation_quotas' => [
+        'free' => 1,
+        'plus' => 3,
+        'premium' => 8,
+        'vip' => 25,
+        'team' => 25,
+        'gift' => 3,
+    ],
+
     // Monthly game-set quota per paid plan: PlansSeeder seeds these rows and offer section 4
     // publishes these numbers, so a change here is an offer version bump. Plan rows edited in
     // the admin panel do not reach the sealed offer text.
@@ -81,5 +95,8 @@ return [
     // mirror the free-plan values in database/seeders/PlansSeeder.php.
     'free_fallback_limits' => [
         'game_set' => ['limit' => 1, 'period' => 'lifetime'],
+        // One presentation, ever: OD-P1, 2026-12-08. It never renews, so the free
+        // tier resolves to this trial instead of zero when the row is missing.
+        'presentation' => ['limit' => 1, 'period' => 'lifetime'],
     ],
 ];

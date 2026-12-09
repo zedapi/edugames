@@ -15,6 +15,12 @@ return [
     'crossword_deadline_seconds' => (int) env('AI_GENERATION_CROSSWORD_DEADLINE_SECONDS', 45),
     'presentation_deadline_seconds' => (int) env('AI_GENERATION_PRESENTATION_DEADLINE_SECONDS', 90),
     'presentation_repair_seconds' => (int) env('AI_GENERATION_PRESENTATION_REPAIR_SECONDS', 20),
+
+    // Structured Outputs for the deck call. Off until a staging run proves it: when it
+    // is on, the json_object retry after a schema rejection replaces the repair round,
+    // so an attempt still makes at most two provider calls
+    // (presentation_deadline + presentation_repair < job_timeout: 90 + 20 < 130).
+    'presentation_schema_enabled' => filter_var(env('AI_GENERATION_PRESENTATION_SCHEMA', false), FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? false,
     'job_timeout_seconds' => (int) env('AI_GENERATION_JOB_TIMEOUT_SECONDS', 130),
     'lease_seconds' => (int) env('AI_GENERATION_LEASE_SECONDS', 210),
     'max_wait_seconds' => (int) env('AI_GENERATION_MAX_WAIT_SECONDS', 400),

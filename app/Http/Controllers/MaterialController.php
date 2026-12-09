@@ -22,6 +22,7 @@ class MaterialController extends Controller
         private readonly SavedMaterialService $savedMaterials,
         private readonly \App\Services\Materials\MaterialUsageService $materialUsage,
         private readonly \App\Services\Materials\EducationCatalogService $catalog,
+        private readonly \App\Services\Materials\PresentationAllowance $presentationAllowance,
     ) {}
 
     public function index(): View
@@ -118,14 +119,17 @@ class MaterialController extends Controller
         return $this->renderSavedMaterialView($request, $record);
     }
 
-    public function presentationCreate(): View
+    public function presentationCreate(Request $request): View
     {
-        return view('pages.materials.presentation', [
+        return view('pages.materials.presentation-create', [
             'title' => __('materials.presentation_title'),
-            'mode' => 'create',
-            'envelope' => null,
-            'updatedAt' => null,
-            'savedUuid' => null,
+            'usage' => $this->presentationAllowance->snapshot($request->user()),
+            'gate' => $this->presentationAllowance->refusal($request->user()),
+            'catalog' => $this->catalog->catalog(app()->getLocale(), $request->user()),
+            'quickLanguages' => \App\Support\ContentLanguages::quick(),
+            'restLanguages' => \App\Support\ContentLanguages::rest(),
+            'templates' => \App\Support\PresentationTemplates::all(),
+            'templateFallback' => \App\Support\PresentationTemplates::fallback(),
         ]);
     }
 
@@ -279,6 +283,7 @@ class MaterialController extends Controller
                 'envelope' => data_get($record->payload, 'data'),
                 'updatedAt' => $record->updated_at?->toIso8601String(),
                 'savedUuid' => (string) $record->uuid,
+                'templates' => \App\Support\PresentationTemplates::all(),
             ]),
             default => abort(404),
         };

@@ -181,7 +181,7 @@ Route::post('/materials/topic/generate', [ApiMaterialController::class, 'generat
     ->name('api.materials.topic.generate');
 
 Route::post('/presentation/deck', PresentationDeckController::class)
-    ->middleware(['browser.api', 'throttle:materials.crossword.generate'])
+    ->middleware(['browser.api', 'throttle:materials.presentation.generate'])
     ->name('api.presentation.deck.generate');
 
 Route::patch('/materials/presentation/{savedItem}', [\App\Http\Controllers\Api\V1\PresentationMaterialController::class, 'update'])

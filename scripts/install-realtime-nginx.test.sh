@@ -160,6 +160,18 @@ else
     fail "a first install did not write the target: $(cat "$WORK/err")"
 fi
 
+# A websocket sends no credentials, so a staging host's auth_basic would answer the
+# handshake 401 and the browser would prompt once per reconnect. Only the keyed
+# handshake is exempt: the catch-all above it must keep whatever the server set.
+KEYED="$(awk '/^location = .*\/app\//{f=1} f{print} f&&/^}/{exit}' "$TARGET")"
+CATCHALL="$(awk '/^location \^~ .*\/app\/ \{/{f=1} f{print} f&&/^}/{exit}' "$TARGET")"
+if printf '%s' "$KEYED" | grep -q 'auth_basic off;' \
+    && ! printf '%s' "$CATCHALL" | grep -q 'auth_basic off;'; then
+    pass "the keyed handshake is exempt from auth_basic and the catch-all is not"
+else
+    fail "auth_basic off is missing from the keyed handshake or leaked to the catch-all"
+fi
+
 BEFORE="$(find "$WORK" -name 'realtime.conf.bak-*' | wc -l)"
 if run "${EXPLICIT[@]}" --target="$TARGET" --test='false' --reload='false' \
     && grep -q 'already current' "$WORK/out" \

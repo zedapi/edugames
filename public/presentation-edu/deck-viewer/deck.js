@@ -5,18 +5,29 @@
 (() => {
   'use strict';
 
-  const API = '/api/v1/presentation/deck';
-  const THEMES = {
-    chalkboard: "Bo'r doska", notebook: 'Daftar', kids: 'Boshlangʻich sinf', periodic: 'Mendeleyev jadvali', microscope: 'Mikroskop',
-    oscillo: 'Ossillograf', euclid: 'Evklid', herbarium: 'Gerbariy', clinic: 'Tibbiyot', sport: 'Sport', bauhaus: 'Bauhaus', paper: "Qog'oz",
-  };
+  const THEMES = (() => {
+    // One registry: the page hands the viewer the same list the gallery and the
+    // engine read, so a new template cannot be offered here and refused there.
+    try {
+      const raw = document.getElementById('deck-templates')?.textContent || '[]';
+      const parsed = JSON.parse(raw);
+      const map = {};
+      (Array.isArray(parsed) ? parsed : []).forEach(item => {
+        if (item && typeof item.id === 'string') map[item.id] = String(item.label ?? item.id);
+      });
+      return Object.keys(map).length ? map : { chalkboard: 'chalkboard' };
+    } catch {
+      return { chalkboard: 'chalkboard' };
+    }
+  })();
+
   const I18N = {
-    uz: { appTitle: 'Taqdimot', new: 'Yangi', createTitle: 'Taqdimot yaratish', intro: 'Mavzuni kiriting — PHP API slaydlarni tayyorlaydi, bu sahifa ularni chizadi.', topic: 'Mavzu', subject: 'Fan', grade: 'Sinf', language: 'Til', level: 'Daraja', theme: 'Mavzu (dizayn)', brief: "Qo'shimcha talab", slides: 'Slaydlar', generate: 'Yaratish', close: 'Yopish', previous: 'Oldingi', next: 'Keyingi', examples: 'Misollar', reveal: "Javobni ko'rish", answer: 'Javob', homework: 'Uy vazifasi', noTopic: 'Mavzuni kiriting', serverError: 'Server xatosi', school: 'Maktab', college: 'Kollej', university: 'Universitet', edit: 'Tahrirlash', present: "Namoyish", conflict: "Bu taqdimot boshqa joyda saqlandi. Sahifani yangilang.", editField: "Matn" },
-    ru: { appTitle: 'Презентация', new: 'Новая', createTitle: 'Создать презентацию', intro: 'Введите тему — PHP API подготовит слайды, а эта страница их покажет.', topic: 'Тема', subject: 'Предмет', grade: 'Класс', language: 'Язык', level: 'Уровень', theme: 'Тема (дизайн)', brief: 'Дополнительные требования', slides: 'Слайды', generate: 'Создать', close: 'Закрыть', previous: 'Назад', next: 'Далее', examples: 'Примеры', reveal: 'Показать ответ', answer: 'Ответ', homework: 'Домашнее задание', noTopic: 'Введите тему', serverError: 'Ошибка сервера', school: 'Школа', college: 'Колледж', university: 'Университет', edit: 'Править', present: 'Показ', conflict: 'Эта презентация уже сохранена в другом месте. Обновите страницу.', editField: 'Текст' },
-    en: { appTitle: 'Presentation', new: 'New', createTitle: 'Create a presentation', intro: 'Enter a topic — the PHP API prepares slides and this page renders them.', topic: 'Topic', subject: 'Subject', grade: 'Grade', language: 'Language', level: 'Level', theme: 'Theme (design)', brief: 'Additional brief', slides: 'Slides', generate: 'Generate', close: 'Close', previous: 'Previous', next: 'Next', examples: 'Examples', reveal: 'Show answer', answer: 'Answer', homework: 'Homework', noTopic: 'Enter a topic', serverError: 'Server error', school: 'School', college: 'College', university: 'University', edit: 'Edit', present: 'Present', conflict: 'This presentation was saved somewhere else. Reload it and try again.', editField: 'Text' },
-    kg: { appTitle: 'Презентация', new: 'Жаңы', createTitle: 'Презентация түзүү', intro: 'Теманы жазыңыз — PHP API слайддарды даярдайт, бул бет аларды көрсөтөт.', topic: 'Тема', subject: 'Предмет', grade: 'Класс', language: 'Тил', level: 'Деңгээл', theme: 'Тема (дизайн)', brief: 'Кошумча талаптар', slides: 'Слайддар', generate: 'Түзүү', close: 'Жабуу', previous: 'Мурунку', next: 'Кийинки', examples: 'Мисалдар', reveal: 'Жоопту көрсөтүү', answer: 'Жооп', homework: 'Үй тапшырмасы', noTopic: 'Теманы жазыңыз', serverError: 'Сервер катасы', school: 'Мектеп', college: 'Колледж', university: 'Университет', edit: 'Түзөтүү', present: 'Көрсөтүү', conflict: 'Бул презентация башка жерде сакталды. Баракты жаңылаңыз.', editField: 'Текст' },
-    de: { appTitle: 'Präsentation', new: 'Neu', createTitle: 'Präsentation erstellen', intro: 'Thema eingeben — die PHP-API bereitet die Folien vor und diese Seite zeichnet sie.', topic: 'Thema', subject: 'Fach', grade: 'Klasse', language: 'Sprache', level: 'Stufe', theme: 'Thema (Design)', brief: 'Zusatz', slides: 'Folien', generate: 'Erstellen', close: 'Schliessen', previous: 'Zurück', next: 'Weiter', examples: 'Beispiele', reveal: 'Antwort zeigen', answer: 'Antwort', homework: 'Hausaufgabe', noTopic: 'Thema eingeben', serverError: 'Serverfehler', school: 'Schule', college: 'Kolleg', university: 'Universität', edit: 'Bearbeiten', present: 'Vorführen', conflict: 'Diese Präsentation wurde woanders gespeichert. Laden Sie die Seite neu.', editField: 'Text' },
-    es: { appTitle: 'Presentación', new: 'Nueva', createTitle: 'Crear una presentación', intro: 'Escriba un tema — la API PHP prepara las diapositivas y esta página las dibuja.', topic: 'Tema', subject: 'Asignatura', grade: 'Grado', language: 'Idioma', level: 'Nivel', theme: 'Tema (diseño)', brief: 'Indicación', slides: 'Diapositivas', generate: 'Crear', close: 'Cerrar', previous: 'Anterior', next: 'Siguiente', examples: 'Ejemplos', reveal: 'Ver respuesta', answer: 'Respuesta', homework: 'Tarea', noTopic: 'Escriba un tema', serverError: 'Error del servidor', school: 'Escuela', college: 'Instituto', university: 'Universidad', edit: 'Editar', present: 'Presentar', conflict: 'Esta presentación se guardó en otro lugar. Recargue la página.', editField: 'Texto' },
+    uz: { appTitle: 'Taqdimot', previous: 'Oldingi', next: 'Keyingi', examples: 'Misollar', reveal: "Javobni ko'rish", answer: 'Javob', homework: 'Uy vazifasi', serverError: 'Server xatosi', edit: 'Tahrirlash', present: "Namoyish", conflict: "Bu taqdimot boshqa joyda saqlandi. Sahifani yangilang.", editField: "Matn", print: 'Chop etish' },
+    ru: { appTitle: 'Презентация', previous: 'Назад', next: 'Далее', examples: 'Примеры', reveal: 'Показать ответ', answer: 'Ответ', homework: 'Домашнее задание', serverError: 'Ошибка сервера', edit: 'Править', present: 'Показ', conflict: 'Эта презентация уже сохранена в другом месте. Обновите страницу.', editField: 'Текст', print: 'Печать' },
+    en: { appTitle: 'Presentation', previous: 'Previous', next: 'Next', examples: 'Examples', reveal: 'Show answer', answer: 'Answer', homework: 'Homework', serverError: 'Server error', edit: 'Edit', present: 'Present', conflict: 'This presentation was saved somewhere else. Reload it and try again.', editField: 'Text', print: 'Print' },
+    kg: { appTitle: 'Презентация', previous: 'Мурунку', next: 'Кийинки', examples: 'Мисалдар', reveal: 'Жоопту көрсөтүү', answer: 'Жооп', homework: 'Үй тапшырмасы', serverError: 'Сервер катасы', edit: 'Түзөтүү', present: 'Көрсөтүү', conflict: 'Бул презентация башка жерде сакталды. Баракты жаңылаңыз.', editField: 'Текст', print: 'Басып чыгаруу' },
+    de: { appTitle: 'Präsentation', previous: 'Zurück', next: 'Weiter', examples: 'Beispiele', reveal: 'Antwort zeigen', answer: 'Antwort', homework: 'Hausaufgabe', serverError: 'Serverfehler', edit: 'Bearbeiten', present: 'Vorführen', conflict: 'Diese Präsentation wurde woanders gespeichert. Laden Sie die Seite neu.', editField: 'Text', print: 'Drucken' },
+    es: { appTitle: 'Presentación', previous: 'Anterior', next: 'Siguiente', examples: 'Ejemplos', reveal: 'Ver respuesta', answer: 'Respuesta', homework: 'Tarea', serverError: 'Error del servidor', edit: 'Editar', present: 'Presentar', conflict: 'Esta presentación se guardó en otro lugar. Recargue la página.', editField: 'Texto', print: 'Imprimir' },
   };
   const LS = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 
@@ -46,6 +57,7 @@
     document.documentElement.lang = uiLang;
     document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = tr(el.dataset.i18n); });
     $('fs')?.setAttribute('title', tr('present'));
+    $('print')?.setAttribute('title', tr('print'));
     if (!slides.length && $('title')) $('title').textContent = tr('appTitle');
     if (slides.length && $('sub')) $('sub').textContent = `${THEMES[theme] || ''} · ${cur + 1} / ${slides.length}`;
     const mode = $('mode');
@@ -147,6 +159,8 @@
     const meta = d.meta || {};
     const title = meta.title || data.title || d.slides[0].title || tr('appTitle');
     const th = THEMES[meta.theme] ? meta.theme : theme;
+    const deckLang = String(meta.lang || data.lang || '').trim();
+    if (deckLang) stage.setAttribute('lang', deckLang);
     stage.innerHTML = `
       <div class="geo"><svg viewBox="0 0 190 150" fill="none" stroke="#f4f2ea" stroke-width="3" stroke-linecap="round"><path d="M10 140 L70 10 L130 140 Z"/><path d="M70 10 V140"/><circle cx="148" cy="52" r="34"/><path d="M114 52 H182"/></svg></div>
       <div class="slides">${d.slides.map((s, i) => slideHTML(s, i, d.slides.length, title)).join('')}</div>
@@ -158,7 +172,6 @@
     setTheme(th, false);
     const fromHash = parseInt((location.hash.match(/s=(\d+)/) || [])[1], 10);
     show(fromHash > 0 ? fromHash - 1 : 0);
-    if ($('start')) $('start').hidden = true;
     const mode = $('mode');
     if (mode) mode.hidden = false;
     renderFilmstrip();
@@ -212,7 +225,6 @@
     if (stage) stage.className = 'stage th-' + t;
     if (app && stage) app.style.setProperty('--letterbox', getComputedStyle(stage).getPropertyValue('--letterbox'));
     if ($('theme')) $('theme').value = t;
-    if ($('start-theme')) $('start-theme').value = t;
     LS('deck.theme', t);
     if ($('sub')) $('sub').textContent = `${THEMES[t]} · ${cur + 1} / ${slides.length || 0}`;
     if (refit && slides.length) requestAnimationFrame(fitAll);
@@ -444,8 +456,8 @@
   $('next') && ($('next').onclick = next);
   $('prev') && ($('prev').onclick = prev);
   $('fs') && ($('fs').onclick = toggleFs);
+  $('print') && ($('print').onclick = () => { fitAll(); window.print(); });
   $('theme') && ($('theme').onchange = e => setTheme(e.target.value));
-  $('new') && ($('new').onclick = () => { if ($('start')) $('start').hidden = false; });
   $('mode') && ($('mode').onclick = () => setMode(!editing));
   $('filmstrip') && ($('filmstrip').onclick = e => {
     const btn = e.target.closest('.film');
@@ -474,94 +486,13 @@
     el.hidden = text === '';
   };
 
-  async function poll(url, maxWait) {
-    const started = Date.now();
-    let wait = 1000;
-    while (Date.now() - started < maxWait) {
-      const res = await fetch(url, { credentials: 'same-origin', headers: await apiHeaders() });
-      const json = await res.json().catch(() => null);
-      if (!json) throw new Error(tr('serverError'));
-      if (json.status === 'completed') {
-        if (!json.data) throw new Error(json.message || tr('serverError'));
-        if (json.saved?.uuid) savedUuid = json.saved.uuid;
-        if (json.saved?.updated_at) updatedAt = json.saved.updated_at;
-        load(json.data);
-        return;
-      }
-      if (json.status === 'failed' || json.status === 'superseded') {
-        setErr(json.message || tr('serverError'));
-        return;
-      }
-      wait = json.poll_interval_ms || wait;
-      await new Promise(resolve => setTimeout(resolve, wait));
-    }
-    setErr(tr('serverError'));
-  }
-
-  function fieldError(data) {
-    const errors = data && data.errors;
-    if (!errors || typeof errors !== 'object') return '';
-    for (const value of Object.values(errors)) {
-      const item = Array.isArray(value) ? value[0] : value;
-      if (typeof item === 'string' && item) return item;
-      if (item && typeof item.message === 'string' && item.message) return item.message;
-    }
-    return '';
-  }
-
-  function requestedSlideCount() {
-    const raw = Number($('f-count')?.value);
-    const count = Number.isFinite(raw) ? Math.min(20, Math.max(8, Math.round(raw))) : 8;
-    const input = $('f-count');
-    if (input) input.value = String(count);
-    return count;
-  }
-
-  async function generate() {
-    setErr('');
-    const topic = $('f-topic')?.value.trim() || '';
-    if (!topic) return setErr(tr('noTopic'));
-    const body = {
-      topic,
-      subject: $('f-subject')?.value.trim() || '',
-      grade: $('f-grade')?.value.trim() || '',
-      level: $('f-level')?.value || 'school',
-      lang: $('f-lang')?.value || 'uz',
-      brief: $('f-brief')?.value.trim() || '',
-      theme: $('start-theme')?.value || 'chalkboard',
-      images: 0,
-      slide_count: requestedSlideCount(),
-    };
-    const startEl = $('start');
-    startEl?.classList.add('busy');
-    try {
-      const res = await fetch(API, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: await apiHeaders(),
-        body: JSON.stringify(body),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data || data.success === false) throw new Error(fieldError(data) || (data && data.message) || tr('serverError'));
-      if (data.status === 'queued' && data.poll_url) {
-        await poll(data.poll_url, data.max_wait_ms || 400000);
-        return;
-      }
-      if (data.data) load(data.data);
-    } catch (error) {
-      setErr((error && error.message) || tr('serverError'));
-    } finally {
-      startEl?.classList.remove('busy');
-    }
-  }
-
-  $('gen') && ($('gen').onclick = generate);
-  $('close-start') && ($('close-start').onclick = () => { if (slides.length && $('start')) $('start').hidden = true; });
-
   if ($('theme')) {
-    const options = Object.entries(THEMES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-    $('theme').innerHTML = options;
-    if ($('start-theme')) $('start-theme').innerHTML = options;
+    $('theme').replaceChildren(...Object.entries(THEMES).map(([k, v]) => {
+      const option = document.createElement('option');
+      option.value = k;
+      option.textContent = v;
+      return option;
+    }));
   }
   applyUI(app?.dataset.locale || 'uz');
   setTheme(LS('deck.theme') || 'chalkboard', false);
@@ -572,5 +503,5 @@
     try { load(JSON.parse(boot.textContent)); } catch { setErr(tr('serverError')); }
   }
 
-  window.DeckViewer = { load, show, next, prev, setTheme, setMode };
+  window.DeckViewer = { load, show, next, prev, setTheme, setMode, templates: THEMES };
 })();
