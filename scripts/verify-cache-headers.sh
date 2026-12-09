@@ -180,6 +180,46 @@ check_status() {
     fi
 }
 
+# $1 path, $2 expected HTTP status. The response must carry no cacheable
+# `Cache-Control` from cache.conf.
+#
+# Why: every `add_header Cache-Control` in cache.conf used to end in `always`,
+# which attaches the header to a refusal and a 404 as well as to the file. A
+# client that fetched an asset while the origin was refusing — the staging
+# password gate, a half-finished deploy — stored that refusal under
+# `max-age=31536000, immutable` and kept serving it for a year, with no reload
+# short of Ctrl+Shift+R able to clear it. Measured on lara.edugames.uz on
+# 2026-12-09. A missing asset is the observable case: it must answer 404 with no
+# `max-age` of its own.
+check_error_uncacheable() {
+    path="$1"
+    expected="$2"
+    url="${HOST}${path}"
+    CHECKS=$((CHECKS + 1))
+
+    echo "$url"
+
+    if ! response="$(curl -sS -o /dev/null -D - -w '\nEDUGAMES_METRICS %{http_code}\n' --max-time 20 "$url" 2>&1)"; then
+        fail "unreachable: $response"
+        return
+    fi
+
+    status="$(printf '%s\n' "$response" | grep '^EDUGAMES_METRICS ' | awk '{ print $2 }')"
+    header="$(printf '%s\n' "$response" | tr -d '\r' | grep -i '^cache-control:' || true)"
+
+    if [ "$status" = "$expected" ]; then
+        pass "HTTP $expected"
+    else
+        fail "expected HTTP $expected, got ${status:-<none>}"
+    fi
+
+    case "$(printf '%s' "$header" | tr 'A-Z' 'a-z')" in
+        "") pass "no Cache-Control on the $expected — nothing pins it" ;;
+        *no-store*|*no-cache*|*"max-age=0"*) pass "$header" ;;
+        *) fail "$header — an error response must not carry a TTL; drop \`always\` from the Cache-Control line in cache.conf" ;;
+    esac
+}
+
 # $1 method, $2 path, $3 expected status, $4 expected Content-Type prefix or "-",
 # $5 "reload" | "empty" | "-" for the body the legacy-paths.conf answer carries.
 check_legacy() {
@@ -282,6 +322,14 @@ fi
 
 check "/assets/notification/new-notification.mp3" "public, max-age=86400, s-maxage=604800"
 check "/images/logo/logo-w.png" "public, max-age=86400, s-maxage=604800"
+# A red line here when the script is pointed at the public hostname and the
+# origin is right means Cloudflare is rewriting the value: Caching ->
+# Configuration -> Browser Cache TTL overrides the origin unless it is set to
+# "Respect Existing Headers". Measured on 2026-12-09 on both zones: the origin
+# sent `max-age=0` and the edge served `max-age=14400`, which delays a new
+# service worker by up to four hours. Check the origin with
+# `curl -sI --resolve <host>:443:127.0.0.1 -k https://<host>/sw.js` before
+# blaming this file.
 check "/sw.js" "public, max-age=0, must-revalidate"
 check "/service-worker.js" "public, max-age=0, must-revalidate"
 check "/bimi/logo.svg" "public, max-age=86400, s-maxage=604800"
@@ -300,12 +348,27 @@ check_gzip "/" "compressed"
 check_gzip "/assets/tug-of-war/main.mp4" "identity"
 
 # cache.conf static catch-all (ARCH-07): a probe for a file this site does not
-# publish must 404 from disk. `ads.txt` and `.well-known/assetlinks.json` are two
+# publish must 404 from disk. `llms.txt` and `.well-known/assetlinks.json` are two
 # of the seven real probe paths that were costing ~8 500 PHP boots a day; both
 # stay absent by owner decision (O-47), so if either is ever published these two
 # lines move to a path that is not.
-check_status "/ads.txt" "404" "the static catch-all in cache.conf is not live"
+#
+# `ads.txt` was the first of the two until AdSense went live: `public/ads.txt`
+# now holds the publisher id, so a 404 there is lost ad revenue, not a win. It is
+# checked in the other direction below.
+check_status "/llms.txt" "404" "the static catch-all in cache.conf is not live"
 check_status "/.well-known/assetlinks.json" "404" "the /.well-known/ block in cache.conf is not live"
+
+# The AdSense publisher file. Google re-fetches it and stops serving ads on a
+# host that answers anything but the file, so this asserts 200 from disk — the
+# `check_status` Set-Cookie line is what proves it did not come from PHP.
+check_status "/ads.txt" "200" "public/ads.txt is not deployed, or a block above the catch-all claims it"
+
+# An asset that is not there must not be cacheable. `/build/` is the block with
+# the year-long `immutable` TTL, so it is the one that hurt; the unhashed image
+# prefix is checked too because its 7-day `s-maxage` outlives a release.
+check_error_uncacheable "/build/assets/verify-cache-headers-absent.css" "404"
+check_error_uncacheable "/images/logo/verify-cache-headers-absent.png" "404"
 
 # deny.conf (SEC-05/SEC-07): the dotfile deny. `public/.user.ini` stays on disk
 # for PHP-FPM; only its HTTP path is refused.
