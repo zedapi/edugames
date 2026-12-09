@@ -11,6 +11,7 @@ use App\Filament\Widgets\Dashboard\FunnelWidget;
 use App\Filament\Widgets\Dashboard\PaymentDynamicsWidget;
 use App\Filament\Widgets\Dashboard\PlanBreakdownWidget;
 use App\Filament\Widgets\Dashboard\QueuesWidget;
+use App\Filament\Widgets\Dashboard\RegisteredCountriesWidget;
 use App\Filament\Widgets\Dashboard\RegistrationsWidget;
 use App\Filament\Widgets\Dashboard\SubscriptionStatusWidget;
 use App\Models\DailyGameStat;
@@ -40,6 +41,7 @@ const DASHBOARD_WIDGETS = [
     FunnelWidget::class,
     ContentBreakdownWidget::class,
     RegistrationsWidget::class,
+    RegisteredCountriesWidget::class,
     FreeGameStatsWidget::class,
     SubscriptionStatusWidget::class,
     PlanBreakdownWidget::class,

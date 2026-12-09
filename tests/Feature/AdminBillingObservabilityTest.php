@@ -301,6 +301,8 @@ it('shows recorded payment events and filters them by event, provider and date',
 
     Livewire::test(App\Filament\Resources\PaymentEvents\Pages\ListPaymentEvents::class)
         ->assertCanSeeTableRecords([$clamp, $refusal])
+        ->assertSee('9 601 322')
+        ->assertSee(__('admin.payment_events.amount_minor'))
         ->filterTable('event', [App\Models\PaymentEvent::REFUND_AMOUNT_CLAMPED])
         ->assertCanSeeTableRecords([$clamp])
         ->assertCanNotSeeTableRecords([$refusal])

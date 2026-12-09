@@ -46,8 +46,8 @@ class PaymentEventsTable
                     ->placeholder('-')
                     ->sortable(),
                 TextColumn::make('amount_minor')
-                    ->label(AdminIcon::label('heroicon-o-banknotes', __('admin.payment_events.amount')))
-                    ->formatStateUsing(fn (?int $state): string => $state === null ? '-' : number_format($state / 100, 2, '.', ' '))
+                    ->label(AdminIcon::label('heroicon-o-banknotes', __('admin.payment_events.amount_minor')))
+                    ->formatStateUsing(fn (?int $state): string => $state === null ? '-' : number_format($state, 0, '.', ' '))
                     ->alignEnd()
                     ->sortable(),
                 TextColumn::make('payment_id')

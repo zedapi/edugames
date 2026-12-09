@@ -27,7 +27,7 @@ class GuestExperimentWidget extends Widget
     }
 
     /**
-     * @return array{experiment:string,days:array<int,array<string,mixed>>,cumulative:array<int,array<string,mixed>>,tests:array<string,array<string,mixed>>}|null
+     * @return array{experiment:string,days:array<int,array<string,mixed>>,cumulative:array<int,array<string,mixed>>}|null
      */
     public function getStats(): ?array
     {
@@ -41,7 +41,7 @@ class GuestExperimentWidget extends Widget
             $experiment = trim((string) config('edugames.guest_round_quota.experiment.id', ''));
 
             if ($experiment === '') {
-                return ['experiment' => '', 'days' => [], 'cumulative' => [], 'tests' => []];
+                return ['experiment' => '', 'days' => [], 'cumulative' => []];
             }
 
             $rows = DailyGuestExperimentStat::query()
@@ -61,26 +61,18 @@ class GuestExperimentWidget extends Widget
             $cumulative = [];
 
             foreach ([GuestPlayExperiment::CONTROL, GuestPlayExperiment::SOFT, GuestPlayExperiment::HARD] as $variant) {
-                $row = DailyGuestExperimentStat::query()
+                $variantRows = DailyGuestExperimentStat::query()
                     ->where('experiment', $experiment)
                     ->where('variant', $variant)
-                    ->orderByDesc('stat_date')
-                    ->first();
+                    ->orderBy('stat_date')
+                    ->get();
 
-                if ($row !== null) {
-                    $cumulative[] = $this->row($row);
+                if ($variantRows->isNotEmpty()) {
+                    $cumulative[] = $this->cumulativeRow($variantRows);
                 }
             }
 
-            $control = collect($cumulative)->firstWhere('variant', GuestPlayExperiment::CONTROL);
-            $tests = [];
-
-            foreach ([GuestPlayExperiment::SOFT, GuestPlayExperiment::HARD] as $variant) {
-                $treatment = collect($cumulative)->firstWhere('variant', $variant);
-                $tests[$variant] = $this->zTest($treatment, $control);
-            }
-
-            return compact('experiment', 'days', 'cumulative', 'tests');
+            return compact('experiment', 'days', 'cumulative');
         });
     }
 
@@ -104,46 +96,65 @@ class GuestExperimentWidget extends Widget
             'gate_clicks_register' => (int) $row->gate_clicks_register,
             'gate_clicks_login' => (int) $row->gate_clicks_login,
             'registrations' => (int) $row->registrations,
-            'registrations_per_exposed' => $row->cumulative_exposed_count > 0
-                ? $row->registrations / $row->cumulative_exposed_count
-                : null,
             'returned_next_day' => $row->returned_next_day === null ? null : (int) $row->returned_next_day,
+            'return_rate' => $row->returned_next_day !== null && $row->guests_count > 0
+                ? $row->returned_next_day / $row->guests_count
+                : null,
         ];
     }
 
-    /** @return array{rate:?float,p_value:?float,threshold:float} */
-    private function zTest(?array $treatment, ?array $control): array
+    /**
+     * Daily counters are additive; HLL guest/exposed fields are already
+     * cumulative in the latest folded row. Keeping those two concepts separate
+     * prevents the dashboard from labelling one day's counters as a cumulative
+     * experiment result.
+     *
+     * @param  Collection<int, DailyGuestExperimentStat>  $rows
+     * @return array<string,mixed>
+     */
+    private function cumulativeRow(Collection $rows): array
     {
-        $threshold = (float) config('edugames.guest_round_quota.experiment.registration_threshold', 0.05);
+        /** @var DailyGuestExperimentStat $latest */
+        $latest = $rows->last();
+        $row = $this->row($latest);
+        $sum = static fn (string $column): int => (int) $rows->sum(fn (DailyGuestExperimentStat $item): int => (int) $item->{$column});
 
-        if ($treatment === null || $control === null || $treatment['cumulative_exposed'] < 1 || $control['cumulative_exposed'] < 1) {
-            return ['rate' => null, 'p_value' => null, 'threshold' => $threshold];
+        foreach ([
+            'page_views',
+            'round_starts',
+            'limit_reached',
+            'refusals',
+            'modal_delivered',
+            'gate_clicks_google',
+            'gate_clicks_register',
+            'gate_clicks_login',
+            'registrations',
+        ] as $column) {
+            $row[$column] = $sum(match ($column) {
+                'page_views' => 'play_page_views',
+                'round_starts' => 'round_starts',
+                'limit_reached' => 'limit_reached',
+                'refusals' => 'refusals',
+                'modal_delivered' => 'modal_delivered',
+                'gate_clicks_google' => 'gate_clicks_google',
+                'gate_clicks_register' => 'gate_clicks_register',
+                'gate_clicks_login' => 'gate_clicks_login',
+                default => 'registrations',
+            });
         }
 
-        $treatmentRate = $treatment['registrations'] / $treatment['cumulative_exposed'];
-        $controlRate = $control['registrations'] / $control['cumulative_exposed'];
-        $pooled = ($treatment['registrations'] + $control['registrations'])
-            / ($treatment['cumulative_exposed'] + $control['cumulative_exposed']);
-        $standardError = sqrt(max(0.0, $pooled * (1 - $pooled) * (
-            1 / $treatment['cumulative_exposed'] + 1 / $control['cumulative_exposed']
-        )));
+        $row['guests'] = $row['cumulative_guests'];
+        $row['rounds_per_guest'] = $row['cumulative_guests'] > 0
+            ? $row['round_starts'] / $row['cumulative_guests']
+            : null;
+        $returnRows = $rows->filter(fn (DailyGuestExperimentStat $item): bool => $item->returned_next_day !== null);
+        $returnDenominator = (int) $returnRows->sum(fn (DailyGuestExperimentStat $item): int => (int) $item->guests_count);
+        $returned = (int) $returnRows->sum(fn (DailyGuestExperimentStat $item): int => (int) $item->returned_next_day);
+        $row['returned_next_day'] = $returnRows->isNotEmpty() ? $returned : null;
+        $row['return_rate'] = $returnDenominator > 0 ? $returned / $returnDenominator : null;
+        $row['return_denominator'] = $returnDenominator;
 
-        if ($standardError <= 0.0) {
-            return ['rate' => $treatmentRate, 'p_value' => null, 'threshold' => $threshold];
-        }
-
-        $z = ($treatmentRate - $controlRate) / $standardError;
-        $tail = $this->normalTail(abs($z));
-
-        return ['rate' => $treatmentRate, 'p_value' => min(1.0, 2 * $tail), 'threshold' => $threshold];
-    }
-
-    private function normalTail(float $value): float
-    {
-        $t = 1 / (1 + 0.2316419 * $value);
-        $density = 0.3989422804014327 * exp(-0.5 * $value * $value);
-
-        return $density * $t * (0.319381530 + $t * (-0.356563782 + $t * (1.781477937 + $t * (-1.821255978 + $t * 1.330274429))));
+        return $row;
     }
 
     public function formatCount(int $value): string
@@ -154,10 +165,5 @@ class GuestExperimentWidget extends Widget
     public function formatPercent(?float $value): string
     {
         return $value === null ? '—' : number_format($value * 100, 2, '.', '').'%';
-    }
-
-    public function formatPValue(?float $value): string
-    {
-        return $value === null ? '—' : number_format($value, 4, '.', '');
     }
 }
