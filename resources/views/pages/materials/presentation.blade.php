@@ -38,11 +38,11 @@
     <div class="count" id="count">0 / 0</div>
     <div class="sp"></div>
     <select id="theme" aria-label="{{ __('materials.choose_template') }}"></select>
-    <button class="btn" id="print" type="button" title="{{ __('materials.presentation_print') }}">
-      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg>
+    <button class="btn" id="print" type="button">
+      <x-menu.icon name="printer" class="ico" aria-hidden="true" />
       <span class="lbl" data-i18n="print">Chop etish</span>
     </button>
-    <button class="btn" id="fs" type="button" title="Toʻliq ekran (F)">⛶</button>
+    <button class="btn" id="fs" type="button">⛶</button>
   </footer>
 </div>
 <script type="application/json" id="deck-templates">@json($templates ?? [])</script>

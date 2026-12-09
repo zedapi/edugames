@@ -67,7 +67,6 @@ return array_replace_recursive($base, [
     'presentation_generate' => 'Создать презентацию',
     'presentation_meter' => 'Использовано презентаций: :used из :limit',
     'presentation_meter_unlimited' => 'Использовано презентаций: :used',
-    'presentation_print' => 'Печать',
     'presentation_attempt_id' => 'Номер запроса для поддержки:',
     'choose_template' => 'Выберите шаблон',
     'choose_template_hint' => 'Шаблон задаёт цвета, шрифты и оформление каждого слайда.',

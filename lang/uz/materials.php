@@ -67,7 +67,6 @@ return array_replace_recursive($base, [
     'presentation_generate' => 'Taqdimot yaratish',
     'presentation_meter' => 'Ishlatilgan taqdimotlar: :limit tadan :used ta',
     'presentation_meter_unlimited' => 'Ishlatilgan taqdimotlar: :used ta',
-    'presentation_print' => 'Chop etish',
     'presentation_attempt_id' => 'Yordam uchun so\'rov raqami:',
     'choose_template' => 'Shablonni tanlang',
     'choose_template_hint' => 'Shablon har bir slaydning rangi, shrifti va bezagini belgilaydi.',

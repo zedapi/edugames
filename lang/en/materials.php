@@ -65,7 +65,6 @@ return [
     'presentation_generate' => 'Create presentation',
     'presentation_meter' => 'Presentations used: :used of :limit',
     'presentation_meter_unlimited' => 'Presentations used: :used',
-    'presentation_print' => 'Print',
     'presentation_attempt_id' => 'Request id for support:',
     'choose_template' => 'Choose template',
     'choose_template_hint' => 'The template sets the colours, the type and the decoration of every slide.',

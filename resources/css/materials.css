@@ -8298,6 +8298,13 @@ html.dark .topic-card-busy {
   transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
+/* The grade track is sized for a one- or two-digit number; the word this pill
+   carries needs the whole row in uz/ru/de or it paints outside its own border. */
+.topic-grade-pill--other {
+  grid-column: 1 / -1;
+  padding-inline: 0.75rem;
+}
+
 .topic-grade-pill:hover {
   border-color: #b6c2ff;
 }

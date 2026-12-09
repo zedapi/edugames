@@ -159,7 +159,7 @@
                             <template x-for="grade in catalog.grades" :key="grade.id">
                                 <button type="button" @click="chooseGrade(grade)" :disabled="busy || redirecting" class="topic-grade-pill" :class="Number(form.grade_id) === Number(grade.id) ? 'is-selected' : ''" x-text="gradeButtonLabel(grade)"></button>
                             </template>
-                            <button type="button" @click="openOther('grade')" :disabled="busy || redirecting" class="topic-grade-pill" :class="otherField === 'grade' || (!form.grade_id && form.grade_label) ? 'is-selected' : ''">{{ __('materials.other_entry') }}</button>
+                            <button type="button" @click="openOther('grade')" :disabled="busy || redirecting" class="topic-grade-pill topic-grade-pill--other" :class="otherField === 'grade' || (!form.grade_id && form.grade_label) ? 'is-selected' : ''">{{ __('materials.other_entry') }}</button>
                         </div>
                         <div x-show="otherField === 'grade'" x-cloak class="topic-panel__nav">
                             <label class="sr-only" for="presentation-other-grade">{{ __('materials.other_grade') }}</label>
@@ -215,7 +215,7 @@
                             :aria-invalid="fieldErrors.topic ? 'true' : 'false'"
                             placeholder="{{ __('materials.presentation_topic_placeholder') }}">
                         <p x-show="fieldErrors.topic" x-cloak class="mt-2 text-sm text-error-500" x-text="fieldErrors.topic" role="alert"></p>
-                        <button type="button" @click="openTopicPicker()" class="topic-trigger mt-3">
+                        <button type="button" @click="openTopicPicker()" class="topic-trigger mt-3" data-topic-picker-open>
                             <span class="topic-trigger__icon"><x-menu.icon name="search" class="h-5 w-5" /></span>
                             <span class="topic-trigger__value">{{ __('materials.open_topic_list') }}</span>
                             <x-menu.icon name="arrow-right" class="topic-trigger__arrow h-4 w-4" />
@@ -235,7 +235,7 @@
                                 <button type="button" @click="chooseLanguage(language.code)" class="topic-chip" :class="form.lang === language.code ? 'is-selected' : ''" x-text="language.native"></button>
                             </template>
                         </div>
-                        <button type="button" @click="openLanguageModal()" class="topic-trigger mt-3">
+                        <button type="button" @click="openLanguageModal()" class="topic-trigger mt-3" data-language-modal-open>
                             <span class="topic-trigger__icon"><x-menu.icon name="globe" class="h-5 w-5" /></span>
                             <span class="topic-trigger__value" x-text="languageLabel(form.lang)"></span>
                             <x-menu.icon name="arrow-right" class="topic-trigger__arrow h-4 w-4" />

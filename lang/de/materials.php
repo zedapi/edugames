@@ -63,7 +63,6 @@ return array_replace_recursive($base, [
     'presentation_generate' => 'Präsentation erstellen',
     'presentation_meter' => 'Verbrauchte Präsentationen: :used von :limit',
     'presentation_meter_unlimited' => 'Verbrauchte Präsentationen: :used',
-    'presentation_print' => 'Drucken',
     'presentation_attempt_id' => 'Anfrage-Nummer für den Support:',
     'choose_template' => 'Vorlage wählen',
     'choose_template_hint' => 'Die Vorlage bestimmt Farben, Schrift und Dekoration jeder Folie.',
