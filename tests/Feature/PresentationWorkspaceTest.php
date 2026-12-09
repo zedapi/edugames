@@ -490,6 +490,18 @@ it('A25 keeps the rewritten system prompt measurably smaller than the one it rep
         ->toContain('The deck is exactly 6 slides');
 });
 
+it('A28 draws a model answer in LaTeX as text the viewer can paint', function (): void {
+    // A gpt-4o geometry deck came back with `\\frac{AB}{A'B'}` in its formula slide on
+    // 2026-12-09; the viewer draws plain text, so the backslashes reached the slide.
+    expect(deck_clean_text('\\frac{AB}{A\'B\'} = \\frac{BC}{B\'C\'}'))->toBe("AB / A'B' = BC / B'C'")
+        ->and(deck_clean_text('\\frac{S_{1}}{S_{2}} = \\left(\\frac{a}{b}\\right)^{2}'))->toBe('S_{1} / S_{2} = (a / b)^{2}')
+        ->and(deck_clean_text('\\angle A = \\angle D va \\sqrt{49} = 7'))->toBe('∠ A = ∠ D va √49 = 7')
+        ->and(deck_clean_text('5 \\times 3 = 15'))->toBe('5 × 3 = 15')
+        // The markup the viewer does draw survives untouched, and so does a dollar sign.
+        ->and(deck_clean_text('S_{1} : S = k^{2}'))->toBe('S_{1} : S = k^{2}')
+        ->and(deck_clean_text('Narxi $5'))->toBe('Narxi $5');
+});
+
 it('A27 spells the plan out slide by slide, so no count points at a plan the model cannot read', function (): void {
     foreach (deck_slide_counts() as $count) {
         $roles = deck_slide_roles($count);

@@ -55,13 +55,50 @@ function deck_env(string $key, ?string $default = null): ?string
     return trim((string) $value);
 }
 
+/**
+ * The viewer draws plain text with its own index markup, so a model that answers in
+ * LaTeX would paint the backslashes. Every macro it reaches for is rewritten into
+ * something the slide can show, and an unknown one loses its backslash rather than
+ * its word.
+ */
+function deck_plain_math(string $text): string
+{
+    if (! str_contains($text, '\\')) {
+        return $text;
+    }
+
+    for ($round = 0; $round < 3; $round++) {
+        $text = preg_replace('/\\\\[dt]?frac\s*\{((?:[^{}]|\{[^{}]*\})*)\}\s*\{((?:[^{}]|\{[^{}]*\})*)\}/u', '$1 / $2', $text) ?? $text;
+    }
+
+    $text = preg_replace('/\\\\sqrt\s*\{((?:[^{}]|\{[^{}]*\})*)\}/u', '√$1', $text) ?? $text;
+    $text = preg_replace('/\\\\(left|right|big{1,2}|Big{1,2})\s*/ui', '', $text) ?? $text;
+    $text = preg_replace('/\\\\[()\[\]]/u', '', $text) ?? $text;
+    $text = str_replace('\\\\', ' ', $text);
+
+    $symbols = [
+        '\\angle' => '∠', '\\cdot' => '·', '\\times' => '×', '\\div' => '÷',
+        '\\pm' => '±', '\\mp' => '∓', '\\leq' => '≤', '\\le' => '≤',
+        '\\geq' => '≥', '\\ge' => '≥', '\\neq' => '≠', '\\ne' => '≠',
+        '\\approx' => '≈', '\\sim' => '∼', '\\infty' => '∞', '\\degree' => '°',
+        '\\circ' => '°', '\\pi' => 'π', '\\alpha' => 'α', '\\beta' => 'β',
+        '\\gamma' => 'γ', '\\theta' => 'θ', '\\Delta' => 'Δ', '\\delta' => 'δ',
+        '\\lambda' => 'λ', '\\mu' => 'μ', '\\rightarrow' => '→', '\\to' => '→',
+        '\\Rightarrow' => '⇒', '\\perp' => '⊥', '\\parallel' => '∥', '\\%' => '%',
+    ];
+
+    $text = strtr($text, $symbols);
+
+    return preg_replace('/\\\\([a-zA-Z]+)/u', '$1', $text) ?? $text;
+}
+
 function deck_clean_text(mixed $value, int $max = 500): string
 {
     if (! is_string($value) && ! is_numeric($value)) {
         return '';
     }
 
-    $text = strip_tags((string) $value);
+    $text = deck_plain_math(strip_tags((string) $value));
     $text = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $text) ?? '';
     $text = preg_replace('/\s+/u', ' ', trim($text)) ?? trim($text);
 
@@ -206,7 +243,7 @@ Fields per layout. `title` is required everywhere; `kicker` is optional on every
 title: kicker, title, subtitle, note
 goals: items[2-6]
 definition: term, definition, examples[2-3]
-formula: formula, caption, legend[1-6 {symbol, meaning}]
+formula: formula (plain text, like `S_{1} : S = k^{2}` or `P = 2(a + b)`), caption, legend[1-6 {symbol, meaning}]
 cards: lead, cards[3-4 {icon (one emoji), heading, text}]
 steps: steps[3-6], task, result
 two-col: lead, left{heading, items[], text}, right{heading, items[], text}
@@ -227,7 +264,7 @@ Rules:
 - Every slide carries teachable substance: a rule, a formula, concrete numbers or a worked case. Never restate the title; an example that names letters without values is worthless.
 - `definition.examples` are concrete instances with values or names.
 - A relation between quantities goes on a `formula` slide with every symbol in its `legend`, and one `steps` slide solves a numbered task: `task` gives the values, the steps carry the arithmetic, `result` the answer.
-- Indices and powers use the markup: S_{1}, k^{2}, CO_{2}. Never write TeX commands or math delimiters (\angle, \frac, $…$): spell the word or the sign out.
+- Indices and powers use the markup: S_{1}, k^{2}, CO_{2}. No TeX commands, no math delimiters.
 - Every slide but title and closing carries a short `kicker` naming its section, in the deck language.
 - Only verified facts; omit uncertain dates, names, numbers and formulas.
 - Write in the requested language and in that language's own alphabet. Uzbek is Latin with ASCII apostrophes: o'simliklar, g'oya, ta'rif. Never leave a word cut off.
