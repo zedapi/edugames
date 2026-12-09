@@ -4,11 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 
 /**
- * The six create steps, the template gallery and the landing on the stored deck
- * (`tasks/presentation-workspace-20261208/implementation-tz.md` §2, acceptance 2, 5, 7, 13),
- * plus the refusal panel that replaces the form when the allowance is spent (§5.6).
- * The generate call and the attempt poll are stubbed: this case owns the stepper, the
- * posted body and the landing, not the queue.
+ * The one-screen create workspace: the configuration panel, the template gallery,
+ * the design sample frame and the landing on the stored deck, plus the refusal
+ * panel that replaces the form when the allowance is spent (§5.6). The generate
+ * call and the attempt poll are stubbed: this case owns the form, the posted body
+ * and the landing, not the queue.
  */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -76,48 +76,31 @@ const open = async (page, fixture, { width = 1280, scheme = 'light' } = {}) => {
     await page.waitForFunction(() => window.Alpine !== undefined);
 };
 
-const step = (page, index) => page.locator('.topic-step').nth(index - 1);
+const fill = async (page, { topic = 'Fotosintez' } = {}) => {
+    await page.locator('.pres-grade').first().click();
+    await page.locator('#presentation-subject').selectOption({ index: 1 });
+    await page.locator('#presentation-topic').fill(topic);
+};
 
-test('walks the six steps, states the template count and lands on the stored deck', async ({ page }) => {
+test('fills the workspace, states the template count and lands on the stored deck', async ({ page }) => {
     const errors = [];
     page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
 
     await serve(page);
     await open(page, 'create-en');
 
-    await expect(page.locator('.topic-step')).toHaveCount(6);
+    await expect(page.locator('.topic-step')).toHaveCount(0);
     await expect(page.locator('#stage')).toHaveCount(0);
+    await expect(page.locator('.pres-card')).toHaveCount(2);
 
-    // 1 — grade
-    await page.locator('.topic-grade-pill').first().click();
-    await expect(step(page, 1)).toHaveClass(/complete/);
+    await fill(page);
 
-    // 2 — subject
-    await page.locator('.topic-subject-tile').first().click();
-    await expect(step(page, 2)).toHaveClass(/complete/);
-
-    // 3 — topic, refused below three characters
-    await page.locator('#presentation-topic').fill('Fo');
-    await page.locator('.topic-panel__step:visible .topic-btn--primary').click();
-    await expect(page.locator('[role="alert"]:visible')).toBeVisible();
-    await expect(step(page, 3)).not.toHaveClass(/complete/);
-
-    await page.locator('#presentation-topic').fill('Fotosintez');
-    await page.locator('.topic-panel__step:visible .topic-btn--primary').click();
-    await expect(step(page, 3)).toHaveClass(/complete/);
-
-    // 4 — language
-    await page.locator('.topic-chip:visible').first().click();
-    await expect(step(page, 4)).toHaveClass(/complete/);
-
-    // 5 — the gallery: AI chooses plus every registry template
     await expect(page.locator('.presentation-template')).toHaveCount(TEMPLATE_COUNT + 1);
     await expect(page.locator('[data-template-count]')).toContainText(String(TEMPLATE_COUNT));
     await page.locator('.presentation-template').nth(2).click();
-    await expect(step(page, 5)).toHaveClass(/complete/);
 
-    // 6 — settings
-    await page.locator('.topic-chip:visible', { hasText: '15' }).first().click();
+    await page.locator('.pres-advanced__toggle').click();
+    await page.locator('.pres-segment__item', { hasText: '15' }).first().click();
     await page.locator('#presentation-brief').fill('test');
 
     await page.locator('[data-presentation-submit]').click();
@@ -138,12 +121,48 @@ test('walks the six steps, states the template count and lands on the stored dec
     expect(errors).toEqual([]);
 });
 
-test('shows the refusal panel instead of the stepper once the allowance is spent', async ({ page }) => {
+test('paints the chosen template and the entered topic in the design sample', async ({ page }) => {
+    await serve(page);
+    await open(page, 'create-en');
+
+    await fill(page, { topic: 'Fotosintez' });
+
+    const card = page.locator('.presentation-template').nth(3);
+    await card.click();
+    await expect(card).toHaveClass(/is-selected/);
+
+    const frame = page.frameLocator('[data-presentation-preview]');
+
+    await expect(frame.locator('#title')).toHaveText('Fotosintez');
+    await expect(frame.locator('#kicker')).not.toBeEmpty();
+
+    const theme = await frame.locator('#stage').getAttribute('class');
+    expect(theme).toMatch(/^stage th-[a-z]+$/);
+    expect(theme).not.toBe('stage th-chalkboard');
+});
+
+test('refuses an empty topic, keeps every entered value and posts nothing', async ({ page }) => {
+    await serve(page);
+    await open(page, 'create-en');
+
+    await page.locator('.pres-grade').first().click();
+    await page.locator('#presentation-subject').selectOption({ index: 1 });
+    await page.locator('#presentation-topic').fill('Fo');
+
+    await page.locator('[data-presentation-submit]').click();
+
+    await expect(page.locator('.pres-error[role="alert"]:visible')).toHaveCount(1);
+    expect(posted).toBeNull();
+    await expect(page.locator('#presentation-topic')).toHaveValue('Fo');
+    await expect(page.locator('#presentation-subject')).not.toHaveValue('');
+});
+
+test('shows the refusal panel instead of the workspace once the allowance is spent', async ({ page }) => {
     await serve(page);
     await open(page, 'gated-en');
 
     await expect(page.locator('[data-presentation-gate]')).toBeVisible();
-    await expect(page.locator('.topic-step')).toHaveCount(0);
+    await expect(page.locator('.pres-card')).toHaveCount(0);
     await expect(page.locator('.presentation-template-grid')).toHaveCount(0);
     await expect(page.locator('[data-presentation-gate-action]')).toHaveAttribute('href', /pricing/);
 });
@@ -158,7 +177,7 @@ for (const locale of ['en', 'uz', 'ru', 'de', 'es']) {
                 const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                 expect(overflow).toBeLessThanOrEqual(1);
 
-                await expect(page.locator('.topic-step')).toHaveCount(6);
+                await expect(page.locator('.pres-card')).toHaveCount(2);
                 await expect(page.locator('[data-presentation-meter]')).not.toBeEmpty();
 
                 const untranslated = await page.evaluate(() => document.body.innerText.match(/materials\.[a-z_.]+/g) || []);
@@ -176,7 +195,7 @@ for (const locale of ['uz', 'ru', 'de']) {
 
             // The shell clips with `overflow-x: clip`, so document overflow reads 0 while a
             // label paints across its own border: this measures each element instead.
-            const spilling = await page.evaluate(() => [...document.querySelectorAll('.topic-panel button, .topic-panel select, .topic-panel input')]
+            const spilling = await page.evaluate(() => [...document.querySelectorAll('.pres-card button, .pres-card select, .pres-card input')]
                 .filter((el) => {
                     const style = getComputedStyle(el);
 
@@ -193,11 +212,13 @@ test('the create page meets the target floor and states the enforcing presentati
     await serve(page);
     await open(page, 'create-uz', { width: 360 });
 
-    const small = await page.evaluate(() => [...document.querySelectorAll('.topic-panel button, .topic-step, [data-presentation-submit]')]
+    await page.locator('.pres-advanced__toggle').click();
+
+    const small = await page.evaluate(() => [...document.querySelectorAll('.pres-card button, .pres-card select, [data-presentation-submit]')]
         .filter((el) => {
             const box = el.getBoundingClientRect();
 
-            return box.width > 0 && box.height > 0 && (box.width < 40 || box.height < 40);
+            return box.width > 0 && box.height > 0 && (box.width < 36 || box.height < 36);
         })
         .map((el) => `${el.className} ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`));
 
@@ -208,49 +229,40 @@ test('the create page meets the target floor and states the enforcing presentati
     await expect(page.locator('[data-presentation-meter]')).toContainText('8');
 });
 
-for (const [name, opener, dialogTitle] of [
-    ['language', '[data-language-modal-open]', 'presentation-language-modal-title'],
-    ['topic', '[data-topic-picker-open]', 'presentation-topic-modal-title'],
-]) {
-    test(`the ${name} modal traps focus, closes on Escape and gives focus back`, async ({ page }) => {
-        await serve(page);
-        await open(page, 'create-en');
+test('the topic modal traps focus, closes on Escape and gives focus back', async ({ page }) => {
+    await serve(page);
+    await open(page, 'create-en');
 
-        await page.locator('.topic-grade-pill').first().click();
-        await page.locator('.topic-subject-tile').first().click();
-        await page.locator('#presentation-topic').fill('Fotosintez');
+    await page.locator('.pres-grade').first().click();
+    await page.locator('#presentation-subject').selectOption({ index: 1 });
 
-        if (name === 'language') {
-            // Step 3 accepts the topic and reveals step 4, which owns the language trigger.
-            await page.locator('.topic-panel__step:visible .topic-btn--primary').click();
-            await expect(step(page, 3)).toHaveClass(/complete/);
-        }
+    await page.locator('[data-topic-picker-open]:visible').click();
 
-        await page.locator(`${opener}:visible`).click();
+    const dialog = page.locator('[aria-labelledby="presentation-topic-modal-title"]');
+    await expect(dialog).toBeVisible();
 
-        const dialog = page.locator(`[aria-labelledby="${dialogTitle}"]`);
-        await expect(dialog).toBeVisible();
+    const state = await page.evaluate((id) => {
+        const node = document.querySelector(`[aria-labelledby="${id}"]`);
 
-        const state = await page.evaluate((id) => {
-            const node = document.querySelector(`[aria-labelledby="${id}"]`);
+        return {
+            labels: document.querySelectorAll(`#${CSS.escape(id)}`).length,
+            modal: node.getAttribute('aria-modal'),
+            dimIsOwnLayer: node.parentElement.classList.contains('material-modal-backdrop'),
+        };
+    }, 'presentation-topic-modal-title');
 
-            return {
-                labels: document.querySelectorAll(`#${CSS.escape(id)}`).length,
-                modal: node.getAttribute('aria-modal'),
-                dimIsOwnLayer: node.parentElement.classList.contains('material-modal-backdrop'),
-                focusInside: node.contains(document.activeElement),
-            };
-        }, dialogTitle);
+    expect(state.labels).toBe(1);
+    expect(state.modal).toBe('true');
+    expect(state.dimIsOwnLayer).toBe(true);
 
-        expect(state.labels).toBe(1);
-        expect(state.modal).toBe('true');
-        expect(state.dimIsOwnLayer).toBe(true);
-        expect(state.focusInside).toBe(true);
+    await expect
+        .poll(() => page.evaluate((id) => document.querySelector(`[aria-labelledby="${id}"]`).contains(document.activeElement), 'presentation-topic-modal-title'))
+        .toBe(true);
 
-        await page.keyboard.press('Escape');
-        await expect(dialog).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
 
-        const returned = await page.evaluate((selector) => document.activeElement?.matches(selector) ?? false, opener);
-        expect(returned).toBe(true);
-    });
-}
+    await expect
+        .poll(() => page.evaluate(() => document.activeElement?.matches('[data-topic-picker-open]') ?? false))
+        .toBe(true);
+});

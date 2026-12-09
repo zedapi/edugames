@@ -2,6 +2,7 @@ import { jsonFetch, jsonHeaders, normalizeText, outcomeNotice, toast } from './u
 import { awaitAttempt, pendingAttempt } from './attempt';
 
 const KIND = 'presentation';
+const PREVIEW_DEBOUNCE_MS = 200;
 
 window.presentationMaterial = (config = {}) => ({
     owner: String(config.owner || ''),
@@ -9,24 +10,27 @@ window.presentationMaterial = (config = {}) => ({
     labels: config.labels || {},
     catalog: config.catalog || { grades: [], subjects: [], topics: [] },
     quickLanguages: Array.isArray(config.quickLanguages) ? config.quickLanguages : [],
+    restLanguages: Array.isArray(config.restLanguages) ? config.restLanguages : [],
     languages: Array.isArray(config.languages) ? config.languages : [],
     templates: Array.isArray(config.templates) ? config.templates : [],
+    templateFallback: String(config.templateFallback || ''),
     usage: config.usage || null,
     gated: Boolean(config.gated),
     busy: false,
     redirecting: false,
     waitingMessage: '',
     outcome: null,
-    activeStep: 1,
+    advancedOpen: false,
     topicModalOpen: false,
-    languageModalOpen: false,
     topicSearch: '',
-    languageSearch: '',
     otherField: '',
     otherGrade: '',
     otherSubject: '',
+    subjectChoice: '',
+    previewReady: false,
+    previewTimer: null,
     previouslyFocusedElement: null,
-    fieldErrors: { topic: '' },
+    fieldErrors: { grade: '', subject: '', topic: '' },
     attemptId: '',
     form: {
         grade_id: '',
@@ -41,6 +45,21 @@ window.presentationMaterial = (config = {}) => ({
         slide_count: 10,
     },
     init() {
+        window.addEventListener('message', (event) => {
+            if (event.origin !== window.location.origin || event.data?.type !== 'deck-preview-ready') {
+                return;
+            }
+
+            this.previewReady = true;
+            this.pushPreview();
+        });
+
+        ['theme', 'lang', 'grade_label', 'subject_name'].forEach((field) => {
+            this.$watch(`form.${field}`, () => this.pushPreview());
+        });
+
+        this.$watch('form.topic', () => this.schedulePreview());
+
         this.resumePendingAttempt();
     },
 
@@ -57,6 +76,37 @@ window.presentationMaterial = (config = {}) => ({
             .replace(':limit', String(limit));
     },
 
+    schedulePreview() {
+        window.clearTimeout(this.previewTimer);
+        this.previewTimer = window.setTimeout(() => this.pushPreview(), PREVIEW_DEBOUNCE_MS);
+    },
+    /**
+     * The sample reads the registry this page was handed, so the frame can never
+     * paint a template the gallery does not offer.
+     */
+    pushPreview() {
+        const frame = this.$refs.preview;
+
+        if (!this.previewReady || !frame?.contentWindow) {
+            return;
+        }
+
+        const kicker = [this.form.grade_label, this.form.subject_name]
+            .map((value) => normalizeText(value).trim())
+            .filter(Boolean)
+            .join(' · ');
+
+        frame.contentWindow.postMessage({
+            type: 'deck-preview',
+            templates: this.templates.map((template) => template.id),
+            theme: this.form.theme,
+            fallback: this.templateFallback,
+            lang: this.form.lang,
+            kicker,
+            title: normalizeText(this.form.topic).trim() || String(this.labels.previewTitle || ''),
+        }, window.location.origin);
+    },
+
     templateLabel(id) {
         if (!id || id === 'auto') {
             return this.labels.templateAuto || 'auto';
@@ -70,46 +120,11 @@ window.presentationMaterial = (config = {}) => ({
     chooseTemplate(id) {
         if (this.busy || this.redirecting) return;
         this.form.theme = id;
-        this.completeStep(5);
     },
 
     languageLabel(value) {
         const match = this.languages.find((language) => language.code === value);
         return match?.native || String(value || '').toUpperCase() || '-';
-    },
-    filteredLanguages() {
-        const query = normalizeText(this.languageSearch).toLowerCase().trim();
-        if (!query) {
-            return this.languages;
-        }
-
-        return this.languages.filter((language) => (
-            String(language.native || '').toLowerCase().includes(query)
-            || String(language.english || '').toLowerCase().includes(query)
-            || String(language.code || '').toLowerCase().includes(query)
-        ));
-    },
-    openLanguageModal() {
-        if (this.busy || this.redirecting) return;
-        this.previouslyFocusedElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        this.languageSearch = '';
-        this.languageModalOpen = true;
-        this.$nextTick(() => this.$refs.languageSearchInput?.focus());
-    },
-    closeLanguageModal({ restoreFocus = true } = {}) {
-        this.languageModalOpen = false;
-
-        if (restoreFocus && this.previouslyFocusedElement) {
-            this.$nextTick(() => this.previouslyFocusedElement?.focus?.());
-        }
-
-        this.previouslyFocusedElement = null;
-    },
-    chooseLanguage(code) {
-        if (this.busy || this.redirecting) return;
-        this.form.lang = code;
-        this.closeLanguageModal({ restoreFocus: false });
-        this.completeStep(4);
     },
 
     gradeButtonLabel(grade) {
@@ -123,33 +138,43 @@ window.presentationMaterial = (config = {}) => ({
 
         return match ? match[0] : label;
     },
-    /**
-     * Clones the canonical <x-menu.icon> template rendered in the Blade. Only
-     * allowlisted template ids are reachable, so no markup ever comes from data.
-     */
-    renderSubjectIcon(target, key) {
-        if (!(target instanceof HTMLElement)) {
-            return;
-        }
-
-        const safeKey = String(key || '').replace(/[^a-z0-9_-]/gi, '');
-        const template = document.getElementById('subject-icon-' + safeKey)
-            || document.getElementById('subject-icon-subject');
-
-        target.replaceChildren();
-
-        if (template instanceof HTMLTemplateElement) {
-            target.appendChild(template.content.cloneNode(true));
-        }
+    hasGrade() {
+        return Boolean(this.form.grade_id || normalizeText(this.form.grade_label).trim());
+    },
+    customGrade() {
+        return !this.form.grade_id && normalizeText(this.form.grade_label).trim() !== '';
+    },
+    resetSubject() {
+        this.form.subject_id = '';
+        this.form.subject_name = '';
+        this.subjectChoice = '';
+        this.otherSubject = '';
     },
     chooseGrade(grade) {
         if (this.busy || this.redirecting) return;
         this.otherField = '';
+        this.otherGrade = '';
+        this.fieldErrors.grade = '';
         this.form.grade_id = grade.id;
         this.form.grade_label = grade.label;
-        this.form.subject_id = '';
-        this.form.subject_name = '';
-        this.completeStep(1);
+        this.resetSubject();
+    },
+    openOther(field) {
+        if (this.busy || this.redirecting) return;
+        this.otherField = field;
+
+        if (field === 'grade') {
+            this.form.grade_id = '';
+            this.form.grade_label = normalizeText(this.otherGrade).trim();
+            this.resetSubject();
+        }
+
+        this.$nextTick(() => this.$refs[field === 'grade' ? 'otherGradeInput' : 'otherSubjectInput']?.focus());
+    },
+    applyOtherGrade() {
+        this.fieldErrors.grade = '';
+        this.form.grade_id = '';
+        this.form.grade_label = normalizeText(this.otherGrade).trim();
     },
     catalogSubjectMatchesGrade(subject, gradeId) {
         const normalizedGradeId = Number(gradeId || 0);
@@ -175,35 +200,26 @@ window.presentationMaterial = (config = {}) => ({
 
         return this.catalog.subjects.filter((subject) => this.catalogSubjectMatchesGrade(subject, gradeId));
     },
-    chooseSubject(subject) {
-        if (this.busy || this.redirecting) return;
-        this.otherField = '';
-        this.form.subject_id = subject.id;
-        this.form.subject_name = subject.label;
-        this.completeStep(2);
-    },
+    applySubjectChoice() {
+        this.fieldErrors.subject = '';
 
-    openOther(field) {
-        if (this.busy || this.redirecting) return;
-        this.otherField = field;
-        this.$nextTick(() => this.$refs[field === 'grade' ? 'otherGradeInput' : 'otherSubjectInput']?.focus());
-    },
-    confirmOther(field) {
-        const value = normalizeText(field === 'grade' ? this.otherGrade : this.otherSubject).trim();
-        if (!value) return;
+        if (this.subjectChoice === 'other') {
+            this.form.subject_id = '';
+            this.form.subject_name = normalizeText(this.otherSubject).trim();
+            this.$nextTick(() => this.$refs.otherSubjectInput?.focus());
 
-        if (field === 'grade') {
-            this.form.grade_id = '';
-            this.form.grade_label = value;
-            this.form.subject_id = '';
-            this.form.subject_name = '';
-        } else {
-            this.form.subject_id = '';
-            this.form.subject_name = value;
+            return;
         }
 
-        this.otherField = '';
-        this.completeStep(field === 'grade' ? 1 : 2);
+        const subject = this.filteredSubjects().find((entry) => String(entry.id) === String(this.subjectChoice));
+
+        this.form.subject_id = subject ? subject.id : '';
+        this.form.subject_name = subject ? subject.label : '';
+    },
+    applyOtherSubject() {
+        this.fieldErrors.subject = '';
+        this.form.subject_id = '';
+        this.form.subject_name = normalizeText(this.otherSubject).trim();
     },
 
     topicTimeline(topic) {
@@ -249,58 +265,40 @@ window.presentationMaterial = (config = {}) => ({
         this.form.topic = String(topic?.label || '');
         this.fieldErrors.topic = '';
         this.closeTopicPicker({ restoreFocus: false });
-        this.completeStep(3);
-    },
-    confirmTopic() {
-        if (!this.topicIsValid()) {
-            this.fieldErrors.topic = this.labels.topicRequired || '';
-            return;
-        }
-
-        this.fieldErrors.topic = '';
-        this.completeStep(3);
     },
     topicIsValid() {
         return normalizeText(this.form.topic).trim().length >= 3;
     },
-
-    stepComplete(step) {
-        if (step === 1) return Boolean(this.form.grade_id || this.form.grade_label);
-        if (step === 2) return Boolean(this.form.subject_id || this.form.subject_name);
-        if (step === 3) return this.topicIsValid();
-        if (step === 4) return Boolean(this.form.lang);
-        if (step === 5) return Boolean(this.form.theme);
-        if (step === 6) return Boolean(this.form.slide_count);
-        return false;
-    },
-    stepStatus(step) {
-        if (this.stepComplete(step) && this.activeStep > step) return 'complete';
-        if (this.activeStep === step) return 'active';
-        return this.canOpenStep(step) ? 'ready' : 'locked';
-    },
-    canOpenStep(step) {
-        if (this.busy || this.redirecting) return false;
-        if (step === 1) return true;
-        for (let current = 1; current < step; current += 1) {
-            if (!this.stepComplete(current)) return false;
-        }
-        return true;
-    },
-    openStep(step) {
-        if (!this.canOpenStep(step)) return;
-        this.activeStep = step;
-        this.scrollStep(step);
-    },
-    completeStep(step) {
-        if (this.busy || this.redirecting) return;
-        this.activeStep = Math.min(6, step + 1);
-        this.$nextTick(() => this.scrollStep(this.activeStep));
-    },
-    scrollStep(step) {
-        this.$refs[`step${step}`]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    hasSubject() {
+        return Boolean(this.form.subject_id || normalizeText(this.form.subject_name).trim());
     },
     canSubmit() {
-        return [1, 2, 3, 4, 5].every((step) => this.stepComplete(step));
+        return this.hasGrade() && this.hasSubject() && this.topicIsValid() && Boolean(this.form.lang) && Boolean(this.form.theme);
+    },
+    /**
+     * Server-side validation and the allowance both run again on the request; this
+     * only spares the teacher a round trip and keeps every entered value.
+     */
+    firstInvalid() {
+        if (!this.hasGrade()) {
+            this.fieldErrors.grade = this.labels.gradeRequired || '';
+
+            return 'presentation-other-grade';
+        }
+
+        if (!this.hasSubject()) {
+            this.fieldErrors.subject = this.labels.subjectRequired || '';
+
+            return 'presentation-subject';
+        }
+
+        if (!this.topicIsValid()) {
+            this.fieldErrors.topic = this.labels.topicRequired || '';
+
+            return 'presentation-topic';
+        }
+
+        return '';
     },
 
     payload() {
@@ -328,13 +326,20 @@ window.presentationMaterial = (config = {}) => ({
 
     async generate() {
         if (this.busy || this.redirecting) return;
-        if (!this.topicIsValid()) {
-            this.fieldErrors.topic = this.labels.topicRequired || '';
-            this.openStep(3);
+
+        const invalid = this.firstInvalid();
+
+        if (invalid) {
+            const node = document.getElementById(invalid);
+
+            if (node instanceof HTMLElement && node.offsetParent !== null) {
+                node.focus();
+                node.scrollIntoView({ block: 'center' });
+            }
+
             return;
         }
-        if (!this.stepComplete(1)) return toast('danger', this.labels.gradeRequired);
-        if (!this.stepComplete(2)) return toast('danger', this.labels.subjectRequired);
+
         if (!this.form.lang) return toast('danger', this.labels.languageRequired);
         if (!this.form.theme) return toast('danger', this.labels.templateRequired);
 

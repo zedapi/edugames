@@ -127,8 +127,10 @@ class MaterialController extends Controller
             'gate' => $this->presentationAllowance->refusal($request->user()),
             'catalog' => $this->catalog->catalog(app()->getLocale(), $request->user()),
             'quickLanguages' => \App\Support\ContentLanguages::quick(),
+            'restLanguages' => \App\Support\ContentLanguages::rest(),
             'languages' => \App\Support\ContentLanguages::all(),
             'templates' => \App\Support\PresentationTemplates::all(),
+            'templateFallback' => \App\Support\PresentationTemplates::fallback(),
         ]);
     }
 
