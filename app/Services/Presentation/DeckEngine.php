@@ -224,11 +224,16 @@ Rules:
 - `answer` repeats one option word for word. Never answer with a letter.
 - The closing slide needs all three: `title` a short thank-you line in the deck language, `subtitle` one sentence carrying the lesson's idea and not a repeat of the title, `homework` 2 to 3 items.
 - Short classroom text: one sentence per bullet, normally 3-6 list items.
+- Every slide carries teachable substance: a rule, a formula, concrete numbers or a worked case. Never restate the title; an example that names letters without values is worthless.
+- `definition.examples` are concrete instances with values or names.
+- A relation between quantities goes on a `formula` slide with every symbol in its `legend`, and one `steps` slide solves a numbered task: `task` gives the values, the steps carry the arithmetic, `result` the answer.
+- Indices and powers use the markup: S_{1}, k^{2}, CO_{2}.
+- Every slide but title and closing carries a short `kicker` naming its section, in the deck language.
 - Only verified facts; omit uncertain dates, names, numbers and formulas.
 - Write in the requested language and in that language's own alphabet. Uzbek is Latin with ASCII apostrophes: o'simliklar, g'oya, ta'rif. Never leave a word cut off.
 - Quiz options are plausible answers from the same school subject.
 - Inline markup allowed only: **bold**, ==highlight==, CO_{2}, x^{2}. No links, citations, markdown lists or images.
-- If the brief asks for a test, include a quiz slide with 3-5 questions, one of them open (options: null).
+- Quiz questions carry four options unless the brief asks for another number; if the brief asks for a test, add a quiz slide of 3-5 questions and make one of them open (options: null).
 - If the brief asks for a survey or questions, include a bullets slide of 4-6 discussion questions.
 GUIDE;
 }

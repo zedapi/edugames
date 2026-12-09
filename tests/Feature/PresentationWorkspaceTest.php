@@ -480,8 +480,11 @@ it('A25 keeps the rewritten system prompt measurably smaller than the one it rep
     $request = deck_normalize_request(['topic' => 'Fotosintez', 'slide_count' => 15]);
     $system = deck_build_prompt($request)[0]['content'];
 
-    // The replaced prompt measured 3,423 characters at 15 slides (reports/presentation-workspace-20261208).
-    expect(strlen($system))->toBeLessThan(3423)
+    // The replaced prompt measured 3,423 characters at 15 slides
+    // (reports/presentation-workspace-20261208). The substance rules of 2026-12-09 — the
+    // ones that stopped a geometry deck coming back without a single formula — spend 707
+    // of those saved characters back, and the ceiling is restated here rather than removed.
+    expect(strlen($system))->toBeLessThan(3900)
         ->and($system)->toContain('The deck is exactly 15 slides')
         ->and(deck_build_prompt(deck_normalize_request(['topic' => 'Fotosintez', 'slide_count' => 6]))[0]['content'])
         ->toContain('The deck is exactly 6 slides');
