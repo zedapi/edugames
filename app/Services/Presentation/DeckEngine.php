@@ -276,7 +276,7 @@ function deck_slide_plan(int $slideCount): string
         .implode("\n", $lines)."\n"
         ."concept is definition, fact or formula; structure or process is steps or timeline; comparison is two-col or table; significance is cards, bullets or fact; practice is quiz or bullets.\n"
         ."Before answering, count the objects in `slides`: there must be exactly $count, no more and no fewer. "
-        ."A deck of any other length is rejected by the server and the teacher sees an error.";
+        .'A deck of any other length is rejected by the server and the teacher sees an error.';
 }
 
 function deck_language_name(string $code): string
