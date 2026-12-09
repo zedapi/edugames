@@ -180,6 +180,46 @@ check_status() {
     fi
 }
 
+# $1 path, $2 expected HTTP status. The response must carry no cacheable
+# `Cache-Control` from cache.conf.
+#
+# Why: every `add_header Cache-Control` in cache.conf used to end in `always`,
+# which attaches the header to a refusal and a 404 as well as to the file. A
+# client that fetched an asset while the origin was refusing — the staging
+# password gate, a half-finished deploy — stored that refusal under
+# `max-age=31536000, immutable` and kept serving it for a year, with no reload
+# short of Ctrl+Shift+R able to clear it. Measured on lara.edugames.uz on
+# 2026-12-09. A missing asset is the observable case: it must answer 404 with no
+# `max-age` of its own.
+check_error_uncacheable() {
+    path="$1"
+    expected="$2"
+    url="${HOST}${path}"
+    CHECKS=$((CHECKS + 1))
+
+    echo "$url"
+
+    if ! response="$(curl -sS -o /dev/null -D - -w '\nEDUGAMES_METRICS %{http_code}\n' --max-time 20 "$url" 2>&1)"; then
+        fail "unreachable: $response"
+        return
+    fi
+
+    status="$(printf '%s\n' "$response" | grep '^EDUGAMES_METRICS ' | awk '{ print $2 }')"
+    header="$(printf '%s\n' "$response" | tr -d '\r' | grep -i '^cache-control:' || true)"
+
+    if [ "$status" = "$expected" ]; then
+        pass "HTTP $expected"
+    else
+        fail "expected HTTP $expected, got ${status:-<none>}"
+    fi
+
+    case "$(printf '%s' "$header" | tr 'A-Z' 'a-z')" in
+        "") pass "no Cache-Control on the $expected — nothing pins it" ;;
+        *no-store*|*no-cache*|*"max-age=0"*) pass "$header" ;;
+        *) fail "$header — an error response must not carry a TTL; drop \`always\` from the Cache-Control line in cache.conf" ;;
+    esac
+}
+
 # $1 method, $2 path, $3 expected status, $4 expected Content-Type prefix or "-",
 # $5 "reload" | "empty" | "-" for the body the legacy-paths.conf answer carries.
 check_legacy() {
@@ -306,6 +346,12 @@ check_gzip "/assets/tug-of-war/main.mp4" "identity"
 # lines move to a path that is not.
 check_status "/ads.txt" "404" "the static catch-all in cache.conf is not live"
 check_status "/.well-known/assetlinks.json" "404" "the /.well-known/ block in cache.conf is not live"
+
+# An asset that is not there must not be cacheable. `/build/` is the block with
+# the year-long `immutable` TTL, so it is the one that hurt; the unhashed image
+# prefix is checked too because its 7-day `s-maxage` outlives a release.
+check_error_uncacheable "/build/assets/verify-cache-headers-absent.css" "404"
+check_error_uncacheable "/images/logo/verify-cache-headers-absent.png" "404"
 
 # deny.conf (SEC-05/SEC-07): the dotfile deny. `public/.user.ini` stays on disk
 # for PHP-FPM; only its HTTP path is refused.
