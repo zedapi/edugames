@@ -85,5 +85,7 @@ return [
         'theme' => 'Tema (diseño)',
         'images' => 'Imágenes',
         'slide_count' => 'Número de diapositivas',
+        'grade_id' => 'Grado',
+        'subject_id' => 'Asignatura',
     ],
 ];

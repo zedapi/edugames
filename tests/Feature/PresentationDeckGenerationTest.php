@@ -28,6 +28,19 @@ function presentationUser(): User
     return User::factory()->create();
 }
 
+function presentationDeckBody(array $overrides = []): array
+{
+    return array_merge([
+        'topic' => 'Fotosintez',
+        'grade' => '7-sinf',
+        'subject' => 'Biologiya',
+        'level' => 'school',
+        'lang' => 'uz',
+        'theme' => 'chalkboard',
+        'slide_count' => 8,
+    ], $overrides);
+}
+
 function deckEngine(): void
 {
     require_once app_path('Services/Presentation/DeckEngine.php');
@@ -36,7 +49,7 @@ function deckEngine(): void
 it('refuses a deck request that does not carry the browser header', function () {
     $response = $this->actingAs(presentationUser())->postJson(
         '/api/v1/presentation/deck',
-        ['topic' => 'Fotosintez'],
+        presentationDeckBody(),
         presentationHeaders(['X-Requested-With' => ''])
     );
 
@@ -48,7 +61,7 @@ it('reaches the controller once the browser header is sent', function () {
 
     $response = $this->actingAs(presentationUser())->postJson(
         '/api/v1/presentation/deck',
-        ['topic' => 'Fotosintez'],
+        presentationDeckBody(),
         presentationHeaders()
     );
 
@@ -61,7 +74,7 @@ it('reaches the controller once the browser header is sent', function () {
 it('maps a deck validation failure to 422 rather than 500', function () {
     $response = $this->actingAs(presentationUser())->postJson(
         '/api/v1/presentation/deck',
-        ['topic' => '<b></b>'],
+        presentationDeckBody(['topic' => '<b></b>']),
         presentationHeaders()
     );
 
@@ -145,30 +158,65 @@ it('keeps a complete deck that is one slide shorter than requested', function ()
         ->and($normalized[6]['layout'])->toBe('closing');
 });
 
-it('rejects a slide that mixes another script into Uzbek', function () {
+it('delivers a deck whose script does not match the language and only notes it', function () {
     deckEngine();
 
-    $input = ['topic' => 'Fotosintez', 'lang' => 'uz', 'brief' => '', 'slide_count' => 2];
+    $input = deck_normalize_request(['topic' => 'Fotosintez', 'lang' => 'uz', 'brief' => '', 'slide_count' => 6]);
     $slides = [
-        ['layout' => 'title', 'title' => 'Fotosintez', 'subtitle' => 'O植物lar energiya ishlab chiqaradi'],
-        ['layout' => 'closing', 'title' => 'Yakun', 'homework' => ['Oqing', 'Yozing']],
+        ['layout' => 'title', 'title' => 'Фотосинтез', 'subtitle' => 'Растения производят энергию'],
+        ['layout' => 'goals', 'title' => 'Цели', 'items' => ['Один', 'Два', 'Три']],
+        ['layout' => 'bullets', 'title' => 'Факты', 'items' => ['А', 'Б', 'В']],
+        ['layout' => 'steps', 'title' => 'Этапы', 'steps' => ['Один', 'Два', 'Три']],
+        ['layout' => 'summary', 'title' => 'Итог', 'points' => ['П1', 'П2']],
+        ['layout' => 'closing', 'title' => 'Спасибо', 'subtitle' => 'Идея урока', 'homework' => ['Читать', 'Писать']],
     ];
 
-    expect(fn () => deck_normalize_slides(['slides' => $slides], $input))
-        ->toThrow(DeckValidationException::class, 'script outside the requested language');
+    $normalized = deck_normalize_slides(['slides' => $slides], $input);
+    $advisory = deck_script_advisory($normalized, $input);
+
+    expect($normalized)->toHaveCount(6)
+        ->and($advisory)->not->toBeNull()
+        ->and($advisory['reason'])->toBe('script_mismatch')
+        ->and($advisory['found'])->toBe('Cyrillic')
+        ->and($advisory['expected'])->toBe(['Latin']);
 });
 
-it('rejects a cut-off Uzbek word instead of showing it to the teacher', function () {
+it('says nothing about a Kazakh deck written in Cyrillic', function () {
     deckEngine();
 
-    $input = ['topic' => 'Fotosintez', 'lang' => 'uz', 'brief' => '', 'slide_count' => 2];
+    $input = deck_normalize_request(['topic' => 'Fotosintez', 'lang' => 'kk', 'brief' => '', 'slide_count' => 6]);
     $slides = [
-        ['layout' => 'title', 'title' => 'Fotosintez', 'subtitle' => 'Olar energiya ishlab chiqarish jarayoni'],
-        ['layout' => 'closing', 'title' => 'Yakun', 'homework' => ['Oqing', 'Yozing']],
+        ['layout' => 'title', 'title' => 'Фотосинтез', 'subtitle' => 'Өсімдіктер энергия өндіреді'],
+        ['layout' => 'goals', 'title' => 'Мақсаттар', 'items' => ['Бір', 'Екі', 'Үш']],
+        ['layout' => 'bullets', 'title' => 'Деректер', 'items' => ['А', 'Б', 'В']],
+        ['layout' => 'steps', 'title' => 'Кезеңдер', 'steps' => ['Бір', 'Екі', 'Үш']],
+        ['layout' => 'summary', 'title' => 'Қорытынды', 'points' => ['П1', 'П2']],
+        ['layout' => 'closing', 'title' => 'Рақмет', 'subtitle' => 'Сабақтың негізгі ойы', 'homework' => ['Оқу', 'Жазу']],
     ];
 
-    expect(fn () => deck_normalize_slides(['slides' => $slides], $input))
-        ->toThrow(DeckValidationException::class, 'word was cut off');
+    $normalized = deck_normalize_slides(['slides' => $slides], $input);
+
+    expect(deck_script_advisory($normalized, $input))->toBeNull()
+        ->and($normalized)->toHaveCount(6);
+});
+
+it('notes a cut-off Uzbek word instead of throwing it away', function () {
+    deckEngine();
+
+    $input = deck_normalize_request(['topic' => 'Fotosintez', 'lang' => 'uz', 'brief' => '', 'slide_count' => 6]);
+    $slides = [
+        ['layout' => 'title', 'title' => 'Fotosintez', 'subtitle' => 'Olar energiya ishlab chiqarish jarayoni'],
+        ['layout' => 'goals', 'title' => 'Maqsadlar', 'items' => ['Bir', 'Ikki', 'Uch']],
+        ['layout' => 'bullets', 'title' => 'Faktlar', 'items' => ['A', 'B', 'C']],
+        ['layout' => 'steps', 'title' => 'Bosqichlar', 'steps' => ['Bir', 'Ikki', 'Uch']],
+        ['layout' => 'summary', 'title' => 'Xulosa', 'points' => ['P1', 'P2']],
+        ['layout' => 'closing', 'title' => 'Rahmat', 'subtitle' => 'Darsning asosiy gʻoyasi', 'homework' => ['Oqing', 'Yozing']],
+    ];
+
+    $normalized = deck_normalize_slides(['slides' => $slides], $input);
+
+    expect($normalized)->toHaveCount(6)
+        ->and(deck_script_advisory($normalized, $input)['reason'])->toBe('cut_off_word');
 });
 
 it('names the dropped slide when the returned count is short', function () {
@@ -179,7 +227,7 @@ it('names the dropped slide when the returned count is short', function () {
         ['layout' => 'summary', 'title' => 'Xulosa', 'points' => ['Bitta']],
         ['layout' => 'closing', 'title' => 'Yakun', 'homework' => ['Oqing', 'Yozing']],
     ];
-    $input = deck_normalize_request(['topic' => 'Fotosintez', 'slide_count' => 3]);
+    $input = deck_normalize_request(['topic' => 'Fotosintez', 'slide_count' => 6]);
 
     expect(fn () => deck_normalize_slides(['slides' => $slides], $input))
         ->toThrow(DeckValidationException::class, 'summary needs 2-6 points');

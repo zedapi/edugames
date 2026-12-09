@@ -47,6 +47,7 @@ return [
         'lifetime' => 'Один раз на аккаунт',
     ],
     'feature_names' => [
+        'presentation' => 'Презентации',
         'worksheet' => 'Рабочий лист',
         'math_crossword' => 'Математический кроссворд',
         'crossword' => 'Кроссворд',
@@ -57,6 +58,7 @@ return [
         'library' => 'Библиотека',
     ],
     'features' => [
+        'presentation' => ':count презентаций',
         'worksheet' => ':count рабочих листов',
         'math_crossword' => ':count математических кроссвордов',
         'crossword' => ':count кроссвордов',
@@ -70,6 +72,7 @@ return [
         'game_set' => 'Наборы игр: по :count на каждую игру, до :questions вопросов',
     ],
     'features_monthly' => [
+        'presentation' => 'Презентации: :count / месяц',
         'game_set' => 'Наборы игр: :count / мес.',
     ],
     'features_unlimited' => [

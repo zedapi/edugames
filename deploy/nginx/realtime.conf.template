@@ -78,6 +78,15 @@ location ^~ __REVERB_SERVER_PATH__/app/ {
 location = __REVERB_SERVER_PATH__/app/__REVERB_APP_KEY__ {
     add_header X-Edge-Guard "realtime" always;
 
+    # A websocket carries no HTTP credentials of its own, so a staging host's
+    # `auth_basic` answers the handshake `401` and the browser raises its
+    # credential prompt once per reconnect attempt - a loop the reader cannot
+    # dismiss, on a host where every page behind it has already been entered.
+    # The URI is its own guard: the exact key, the raw form and the websocket
+    # token below refuse everything else, and `verify-realtime-guard.sh` proves
+    # that on every deploy.
+    auth_basic off;
+
     # nginx selects a location on the normalised, percent-decoded URI, while
     # `proxy_pass` forwards the request line unchanged. Without this test
     # `/app//<key>`, `/app/./<key>` and `/app/x/../<key>` all normalise onto

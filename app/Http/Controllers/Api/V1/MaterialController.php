@@ -29,6 +29,7 @@ use App\Services\Materials\CrosswordUsageService;
 use App\Services\Materials\EducationCatalogService;
 use App\Services\Materials\MaterialUsageService;
 use App\Services\Materials\MathCrosswordGeneratorService;
+use App\Services\Materials\PresentationAllowance;
 use App\Services\Materials\SavedMaterialService;
 use App\Services\Materials\TopicGeneratorService;
 use App\Services\Materials\WorksheetGeneratorService;
@@ -501,7 +502,8 @@ class MaterialController extends Controller
     private function usageSnapshot(Request $request, string $kind): array
     {
         return match ($kind) {
-            AiMaterialAttempt::KIND_TOPIC, AiMaterialAttempt::KIND_PRESENTATION => $this->materialUsage->snapshot($request->user(), 'topic'),
+            AiMaterialAttempt::KIND_PRESENTATION => $this->materialUsage->snapshot($request->user(), PresentationAllowance::FEATURE),
+            AiMaterialAttempt::KIND_TOPIC => $this->materialUsage->snapshot($request->user(), 'topic'),
             default => $this->usage->snapshot($request->user()),
         };
     }

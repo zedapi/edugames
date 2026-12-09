@@ -47,6 +47,7 @@ return [
         'lifetime' => 'Hisob uchun bir marta',
     ],
     'feature_names' => [
+        'presentation' => 'Taqdimotlar',
         'worksheet' => 'Ishchi varaq',
         'math_crossword' => 'Matematik krossvord',
         'crossword' => 'Krossvord',
@@ -57,6 +58,7 @@ return [
         'library' => 'Kutubxona',
     ],
     'features' => [
+        'presentation' => ':count ta taqdimot',
         'worksheet' => ':count Ishchi varaq',
         'math_crossword' => ':count Matematik krossvord',
         'crossword' => ':count Krossvord',
@@ -70,6 +72,7 @@ return [
         'game_set' => "O'yin to'plami: har bir o'yindan :count ta, :questions tagacha savol",
     ],
     'features_monthly' => [
+        'presentation' => 'Taqdimotlar: oyiga :count ta',
         'game_set' => 'O\'yin to\'plami: :count / oy',
     ],
     'features_unlimited' => [

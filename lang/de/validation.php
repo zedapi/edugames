@@ -85,5 +85,7 @@ return [
         'theme' => 'Thema (Design)',
         'images' => 'Bilder',
         'slide_count' => 'Folienzahl',
+        'grade_id' => 'Klasse',
+        'subject_id' => 'Fach',
     ],
 ];

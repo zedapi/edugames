@@ -103,6 +103,11 @@ test('it dismisses once on escape from inside the dialog', async ({ page }) => {
 test('it keeps every other key pressed outside the dialog away from a document handler', async ({ page }) => {
     await serve(page);
 
+    // The capture-phase handler this case asserts on is installed by the same step that moves
+    // focus onto the primary action, so a key pressed before focus lands reaches the document
+    // listener and the case fails on scheduling, not on behaviour.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('cta');
+
     await page.evaluate(() => {
         window.__seen = 0;
         document.addEventListener('keydown', () => { window.__seen += 1; });

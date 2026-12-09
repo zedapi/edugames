@@ -70,7 +70,8 @@ class AiGenerationAdmission
 
             try {
                 $usage = match ($kind) {
-                    AiMaterialAttempt::KIND_TOPIC, AiMaterialAttempt::KIND_PRESENTATION => $this->materialUsage->consume($user, 'topic'),
+                    AiMaterialAttempt::KIND_PRESENTATION => $this->materialUsage->consume($user, PresentationAllowance::FEATURE),
+                    AiMaterialAttempt::KIND_TOPIC => $this->materialUsage->consume($user, 'topic'),
                     default => $this->crosswordUsage->consume($user),
                 };
             } catch (MaterialLimitException $exception) {
@@ -135,11 +136,18 @@ class AiGenerationAdmission
 
     /**
      * A dispatch that never reached the queue leaves no row and no reservation behind,
-     * so the teacher sees a 503 and keeps the monthly attempt.
+     * so the teacher keeps the allowance the reservation spent — the monthly attempt, or
+     * the single lifetime presentation on FREE.
      */
     private function withdrawReservation(User $user, string $kind): void
     {
-        if ($kind === AiMaterialAttempt::KIND_TOPIC || $kind === AiMaterialAttempt::KIND_PRESENTATION) {
+        if ($kind === AiMaterialAttempt::KIND_PRESENTATION) {
+            $this->materialUsage->rollback($user, PresentationAllowance::FEATURE);
+
+            return;
+        }
+
+        if ($kind === AiMaterialAttempt::KIND_TOPIC) {
             $this->materialUsage->rollback($user, 'topic');
 
             return;

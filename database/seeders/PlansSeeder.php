@@ -138,6 +138,7 @@ class PlansSeeder extends Seeder
                     'math_crossword' => $this->limited(10),
                     'crossword' => $this->limited(3),
                     'topic' => $this->limited(3),
+                    'presentation' => $this->limited($this->presentations('free'), 'lifetime'),
                     'game_set' => $this->limited(1, 'lifetime'),
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
@@ -161,6 +162,7 @@ class PlansSeeder extends Seeder
                     'math_crossword' => $this->limited(100),
                     'crossword' => $this->limited(15),
                     'topic' => $this->limited(15),
+                    'presentation' => $this->limited($this->presentations('plus'), 'monthly'),
                     'game_set' => $this->limited($this->monthlyGameSets('plus'), 'monthly'),
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
@@ -184,6 +186,7 @@ class PlansSeeder extends Seeder
                     'math_crossword' => $this->limited(200),
                     'crossword' => $this->limited(25),
                     'topic' => $this->limited(25),
+                    'presentation' => $this->limited($this->presentations('premium'), 'monthly'),
                     'game_set' => $this->limited($this->monthlyGameSets('premium'), 'monthly'),
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
@@ -207,6 +210,7 @@ class PlansSeeder extends Seeder
                     'math_crossword' => $this->limited(300),
                     'crossword' => $this->limited(40),
                     'topic' => $this->limited(40),
+                    'presentation' => $this->limited($this->presentations('vip'), 'monthly'),
                     'game_set' => $this->unlimited('subscription'),
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
@@ -237,6 +241,7 @@ class PlansSeeder extends Seeder
                     'math_crossword' => $this->limited(300),
                     'crossword' => $this->limited(40),
                     'topic' => $this->limited(40),
+                    'presentation' => $this->limited($this->presentations('team'), 'monthly'),
                     'game_set' => $this->limited($this->monthlyGameSets('team'), 'monthly'),
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
@@ -265,6 +270,7 @@ class PlansSeeder extends Seeder
                     'math_crossword' => $this->limited(10),
                     'crossword' => $this->limited(10),
                     'topic' => $this->limited(10),
+                    'presentation' => $this->limited($this->presentations('gift')),
                     'game_set' => $this->limited(10),
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
@@ -272,6 +278,11 @@ class PlansSeeder extends Seeder
                 ],
             ],
         ];
+    }
+
+    private function presentations(string $code): int
+    {
+        return max(0, (int) config('plans.presentation_quotas.'.$code, 0));
     }
 
     private function monthlyGameSets(string $code): int

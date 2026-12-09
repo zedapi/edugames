@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Billing\ProviderPayload;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -55,7 +56,7 @@ class WebhookEvent extends Model
     protected function casts(): array
     {
         return [
-            'payload' => 'array',
+            'payload' => ProviderPayload::class.':'.ProviderPayload::ENCRYPTED,
             'processed_at' => 'datetime',
         ];
     }

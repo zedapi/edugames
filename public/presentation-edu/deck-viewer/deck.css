@@ -27,27 +27,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .bar select{height:42px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:#141833}
 .progress{position:absolute;left:0;top:0;height:3px;background:var(--ui-accent,#3d8b63);width:0;transition:width .3s}
 .viewport{position:relative;flex:1;min-height:0;overflow:hidden}
-.app.is-fs .topbar,.app.is-fs .bar{display:none}
-
-/* ───────── Boshlang'ich oyna ───────── */
-.start{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(11,13,18,.92);overflow:auto}
-.start[hidden]{display:none}
-.panel{width:min(640px,100%);background:#1b2044;border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:24px;display:grid;gap:14px}
-.panel h1{margin:0;font-size:22px}
-.panel p{margin:0;font-size:14px;opacity:.7}
-.panel label{display:grid;gap:6px;font-size:13px;opacity:.9}
-.panel input,.panel select,.panel textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:#10142e}
-.panel .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.panel .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
-.panel .actions{display:flex;gap:10px;flex-wrap:wrap}
-.panel .err{color:#ff9aa8;font-size:14px;min-height:1em}
-.panel details{font-size:14px}
-.panel summary{cursor:pointer;opacity:.8}
-.panel textarea{min-height:110px;font-family:ui-monospace,monospace;font-size:12px;margin-top:8px}
-.busy .btn.gen{opacity:.6;pointer-events:none}
-.spin{display:none;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
-.busy .spin{display:inline-block}
-@keyframes spin{to{transform:rotate(360deg)}}
+.app.is-fs .topbar{display:none}
 
 /* ───────── Sahna: 1600×900, viewportga moslab masshtablanadi ───────── */
 .stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform-origin:50% 50%;overflow:hidden;isolation:isolate;
@@ -57,16 +37,23 @@ button,select,input,textarea{font:inherit;color:inherit}
     radial-gradient(540px 220px at 78% 64%,rgba(255,255,255,.05),transparent 70%),
     radial-gradient(1100px 700px at 50% 50%,transparent 55%,rgba(0,0,0,.28) 100%);
   color:var(--chalk);font-family:var(--body);
-  --body:"Didact Gothic","Segoe UI",system-ui,sans-serif;--hs:1;--bw:2.4px;--pad-x:116px;--pad-y:66px;--hand:"Caveat",cursive;--c-yellow:#f8e07a;--c-pink:#f6a9bf;--c-blue:#a9d9f2;--c-mint:#b4e8b0;
+  --cjk:"Noto Sans SC";
+  --script-faces:"Noto Sans",var(--cjk),"Noto Sans Arabic","Noto Sans Hebrew","Noto Sans Armenian","Noto Sans Georgian","Noto Sans Devanagari","Noto Sans Bengali","Noto Sans Gurmukhi","Noto Sans Gujarati","Noto Sans Oriya","Noto Sans Tamil","Noto Sans Telugu","Noto Sans Kannada","Noto Sans Malayalam","Noto Sans Sinhala","Noto Sans Thaana","Noto Sans Thai","Noto Sans Lao","Noto Serif Tibetan","Noto Sans Myanmar","Noto Sans Khmer","Noto Sans Ethiopic","Noto Sans Yi","Noto Sans Canadian Aboriginal";
+  --script-fallback:var(--script-faces),sans-serif;
+  --script-fallback-serif:var(--script-faces),serif;
+  --script-fallback-mono:var(--script-faces),ui-monospace,monospace;
+  --body:"Didact Gothic","Segoe UI",var(--script-fallback);--hs:1;--bw:2.4px;--pad-x:116px;--pad-y:66px;--hand:"Caveat",var(--script-fallback);--c-yellow:#f8e07a;--c-pink:#f6a9bf;--c-blue:#a9d9f2;--c-mint:#b4e8b0;
   --r:18px 14px 22px 12px/14px 22px 12px 20px;--r-sm:16px 12px 18px 10px;--r-lg:34px 26px 38px 24px/26px 38px 24px 34px;
   --r-pill:30px 24px 32px 22px/24px 30px 22px 32px;--r-mark:46% 54% 50% 50%/52% 46% 54% 48%;
   --enter-name:chalk-write;--enter-dur:.85s;--enter-stagger:90ms;--enter-ease:cubic-bezier(.4,.1,.3,1)}
+.stage:lang(ja){--cjk:"Noto Sans JP"}
+.stage:lang(ko){--cjk:"Noto Sans KR"}
 .stage *,.stage *::before,.stage *::after{box-sizing:border-box}
 
 /* ───────── Mavzular: faqat o'zgaruvchilar ───────── */
 .th-chalkboard{--board:#2a4a3b;--chalk:#f4f2ea;--chalk-dim:rgba(244,242,234,.78);--chalk-line:rgba(244,242,234,.55);
   --c-yellow:#f8e07a;--c-pink:#f6a9bf;--c-blue:#a9d9f2;--c-mint:#b4e8b0;--accent:#3d8b63;--letterbox:#1a1410;
-  --hand:"Caveat","Bad Script",cursive;--pad-x:116px;--pad-y:66px}
+  --hand:"Caveat","Bad Script",var(--script-fallback);--pad-x:116px;--pad-y:66px}
 .stage:not(.th-chalkboard) .fr,.stage:not(.th-chalkboard) .tray-item,.stage:not(.th-chalkboard) .geo{display:none}
 .stage::before,.stage::after{content:none;position:absolute;pointer-events:none}
 .stage::before{inset:0;z-index:0}
@@ -240,8 +227,28 @@ button,select,input,textarea{font:inherit;color:inherit}
 .q.shown .q-ans{display:block}
 .q.shown .q-btn{display:none}
 
+/* ───────── Baland yozuvlar uchun qator oralig'i ─────────
+ * Sarlavhalarning 0.95-1.05 oralig'i lotin uchun yozilgan; arab, hind, tay va
+ * ularning qo'shnilari bu oraliqda bir-birining ustiga tushadi. Ko'paytuvchi
+ * deck tilidan olinadi, shuning uchun lotin deck hech narsa yo'qotmaydi. */
+.stage:is(:lang(ar),:lang(fa),:lang(ur),:lang(ps),:lang(sd),:lang(ks),:lang(ug),:lang(he),:lang(yi),:lang(hi),:lang(mr),:lang(ne),:lang(sa),:lang(pi),:lang(bn),:lang(as),:lang(pa),:lang(gu),:lang(or),:lang(ta),:lang(te),:lang(kn),:lang(ml),:lang(si),:lang(th),:lang(lo),:lang(km),:lang(my),:lang(bo),:lang(dz),:lang(dv),:lang(am),:lang(ti)){--lh-mul:1.35}
+.s-kicker,.t-kicker,.c-hw h3,.examples-h,.card-h,.term{line-height:calc(var(--lh-mul,1)*1)}
+.t-title{line-height:calc(var(--lh-mul,1)*.98)}
+.c-title{line-height:calc(var(--lh-mul,1)*.95)}
+.s-title,.formula{line-height:calc(var(--lh-mul,1)*1.02)}
+.col-h,.tbl th{line-height:calc(var(--lh-mul,1)*1.05)}
+
 /* ───────── kichik ekranlar uchun UI ───────── */
-@media (max-width:640px){.btn .lbl{display:none}.bar .count{position:static;transform:none}.panel .row,.panel .row3{grid-template-columns:1fr}}
+/* Telefonda pastki qator faqat ikonkalarga siqiladi: to'liq ekran tugmasi
+ * 360px da ham ekran ichida qolishi shart (OD-P6). 42px tegish maydoni saqlanadi. */
+@media (max-width:640px){
+  .btn .lbl{display:none}
+  .bar{gap:6px;padding:0 8px;flex-wrap:wrap;height:auto;min-height:64px}
+  .bar .sp{display:none}
+  .bar .count{position:static;transform:none;font-size:14px}
+  .bar .btn{width:42px;padding:0;justify-content:center}
+  .bar select{max-width:104px;padding:0 8px}
+}
 
 .workspace{flex:1;min-height:0;display:flex}
 .filmstrip{width:200px;overflow:auto;background:#10131c;display:flex;flex-direction:column;gap:4px;padding:8px;flex:none}
@@ -264,3 +271,33 @@ button,select,input,textarea{font:inherit;color:inherit}
 }
 @media (min-width:800px){.edit-row,.edit-row.is-open{display:none}}
 .app.is-present .filmstrip{display:none}
+
+/* ───────── Chop etish: sahifaning o'z uslublari, chizilgan PDF emas ───────── */
+.btn .ico{width:18px;height:18px;flex:none}
+@media print{
+  @page{size:1600px 900px;margin:0}
+  html,body{height:auto;overflow:visible;background:#fff}
+  .app{position:static;display:block;background:none}
+  .topbar,.bar,.filmstrip,.edit-row,#edit-sheet,.app-alert{display:none !important}
+  .workspace{display:block}
+  .viewport{position:static;flex:none;min-height:0;overflow:visible}
+  .stage{position:static;left:auto;top:auto;width:1600px;height:auto;overflow:visible;transform:none !important}
+  .slides{position:static;inset:auto}
+  /* The slide keeps the per-slide --k its fit measured inside the 1600×900 stage;
+     only the screen-dependent viewport scale is discarded. */
+  .slide{position:relative;inset:auto;visibility:visible !important;opacity:1 !important;
+    width:1600px;height:900px;overflow:hidden;transition:none !important;
+    break-after:page;page-break-after:always;
+    background-color:var(--board);background-image:inherit;background-size:inherit;
+    background-position:inherit;background-repeat:inherit}
+  .slide:last-child{break-after:auto;page-break-after:auto}
+  .slide .blk{animation:none !important;opacity:1 !important;clip-path:none !important;filter:none !important}
+  /* Fixed decoration repeats on every printed page instead of once at the end. */
+  .fr,.tray-item,.geo,.stage::before,.stage::after{position:fixed}
+  /* Javob ham, uni ochadigan tugma ham qog'ozga chiqmaydi. */
+  .q-ans,.q-btn{display:none !important}
+  .q-opt.ok,.q-opt.bad{color:var(--chalk-dim) !important;background:none !important;text-decoration:none !important}
+  .ed[contenteditable="true"]{outline:none !important;background:none !important}
+  *,*::before,*::after{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  :focus,:focus-visible{outline:none !important}
+}

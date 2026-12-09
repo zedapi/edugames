@@ -47,6 +47,7 @@ return [
         'lifetime' => 'Einmal pro Konto',
     ],
     'feature_names' => [
+        'presentation' => 'Präsentationen',
         'worksheet' => 'Arbeitsblatt',
         'math_crossword' => 'Mathe-Kreuzworträtsel',
         'crossword' => 'Kreuzworträtsel',
@@ -57,6 +58,7 @@ return [
         'library' => 'Bibliothek',
     ],
     'features' => [
+        'presentation' => ':count Präsentationen',
         'worksheet' => ':count Arbeitsblätter',
         'math_crossword' => ':count Mathe-Kreuzworträtsel',
         'crossword' => ':count Kreuzworträtsel',
@@ -70,6 +72,7 @@ return [
         'game_set' => 'Spiel-Sets: :count pro Spiel, bis zu :questions Fragen',
     ],
     'features_monthly' => [
+        'presentation' => 'Präsentationen: :count / Monat',
         'game_set' => 'Spiel-Sets: :count / Monat',
     ],
     'features_unlimited' => [
