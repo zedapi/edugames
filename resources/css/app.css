@@ -2070,6 +2070,87 @@ pre[class*='language-'] {
       inset 0 1px 0 rgba(255, 255, 255, 0.38);
   }
 
+  .support-message-markdown > :first-child {
+    margin-top: 0;
+  }
+
+  .support-message-markdown > :last-child {
+    margin-bottom: 0;
+  }
+
+  .support-message-markdown p,
+  .support-message-markdown ul,
+  .support-message-markdown ol,
+  .support-message-markdown blockquote,
+  .support-message-markdown pre,
+  .support-message-markdown h1,
+  .support-message-markdown h2,
+  .support-message-markdown h3 {
+    margin-block: 0.35rem;
+  }
+
+  .support-message-markdown ul,
+  .support-message-markdown ol {
+    padding-inline-start: 1.25rem;
+  }
+
+  .support-message-markdown ul {
+    list-style: disc;
+  }
+
+  .support-message-markdown ol {
+    list-style: decimal;
+  }
+
+  .support-message-markdown blockquote {
+    border-inline-start: 3px solid rgba(148, 163, 184, 0.65);
+    padding-inline-start: 0.75rem;
+    opacity: 0.9;
+  }
+
+  .support-message-markdown h1,
+  .support-message-markdown h2,
+  .support-message-markdown h3 {
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .support-message-markdown h1 {
+    font-size: 1.05rem;
+  }
+
+  .support-message-markdown h2 {
+    font-size: 1rem;
+  }
+
+  .support-message-markdown h3 {
+    font-size: 0.95rem;
+  }
+
+  .support-message-markdown code {
+    border-radius: 0.35rem;
+    background: rgba(15, 23, 42, 0.08);
+    padding: 0.1rem 0.35rem;
+    font-size: 0.9em;
+  }
+
+  .support-message-markdown pre {
+    overflow-x: auto;
+    border-radius: 0.65rem;
+    background: rgba(15, 23, 42, 0.08);
+    padding: 0.65rem 0.75rem;
+  }
+
+  .support-message-markdown pre code {
+    background: transparent;
+    padding: 0;
+  }
+
+  .dark .support-message-markdown code,
+  .dark .support-message-markdown pre {
+    background: rgba(255, 255, 255, 0.1);
+  }
+
   .support-message-meta {
     display: inline-flex;
     align-items: center;

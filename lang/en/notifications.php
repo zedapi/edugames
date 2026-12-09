@@ -61,6 +61,7 @@ return [
         'premium_valid_until' => 'Until :date',
         'premium_cta' => 'Explore your features',
         'payment_receipt_cta' => 'Payment history',
+        'renew_cta' => 'Renew plan',
         'payment_success_message' => 'Congratulations — the <b>:plan</b> plan is now active on your account. Your :amount :currency payment was confirmed.',
         'payment_success_started_message' => 'Congratulations, <b>:name</b> — the <b>":tarifname"</b> plan is now active on your account.
 Every <b>:tarifname</b> feature is open to you from this moment.
@@ -85,7 +86,7 @@ Every <b>:tarifname</b> feature stays open to you.
         'payment_success_queued_title' => ':tarifname renews on :start_date',
         'payment_success_queued_message' => 'Your <b>":tarifname"</b> renewal is paid. It starts on :start_date and runs until :expire_date; your current plan stays in force until then. Amount paid: :amount :currency. Payment ID: <code>:payment_id</code>.',
         'payment_failed_message' => 'We could not complete your :amount :currency payment for the :plan plan. Payment ID: :payment_id. Please try again or contact support.',
-        'subscription_granted_title' => 'Administrator assigned a subscription',
+        'subscription_granted_title' => 'The :plan plan was assigned to you',
         'subscription_granted_message' => 'Congratulations, <b>:name</b> — the <b>":plan"</b> plan is now active on your account.
 Everything the plan includes is open from this moment.
 <b>Valid until:</b> :date

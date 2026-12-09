@@ -61,6 +61,7 @@ return [
         'premium_valid_until' => 'До :date',
         'premium_cta' => 'Посмотреть возможности',
         'payment_receipt_cta' => 'История платежей',
+        'renew_cta' => 'Продлить тариф',
         'payment_success_message' => 'Поздравляем — тариф <b>:plan</b> активирован в вашем аккаунте. Платеж :amount :currency подтвержден.',
         'payment_success_started_message' => 'Поздравляем, <b>:name</b> — тариф <b>":tarifname"</b> активирован в вашем аккаунте.
 Все возможности тарифа <b>:tarifname</b> открыты для вас с этой минуты.
@@ -85,7 +86,7 @@ return [
         'payment_success_queued_title' => ':tarifname продлевается с :start_date',
         'payment_success_queued_message' => 'Продление <b>":tarifname"</b> оплачено. Оно начнётся :start_date и будет действовать до :expire_date; до этого действует ваш текущий тариф. Оплачено: :amount :currency. ID платежа: <code>:payment_id</code>.',
         'payment_failed_message' => 'Не удалось завершить платеж :amount :currency за тариф :plan. ID платежа: :payment_id. Попробуйте еще раз или обратитесь в поддержку.',
-        'subscription_granted_title' => 'Администратор назначил подписку',
+        'subscription_granted_title' => 'Вам назначен тариф «:plan»',
         'subscription_granted_message' => 'Поздравляем, <b>:name</b> — тариф <b>":plan"</b> активирован на вашем аккаунте.
 Все возможности тарифа открыты с этого момента.
 <b>Действует до:</b> :date

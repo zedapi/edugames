@@ -524,6 +524,19 @@ window.profilePage = (config = {}) => ({
                 };
             },
 
+            sessionRevocationMessage() {
+                let message = String(this.messages.sessionRevokeTooFresh || '');
+
+                message = this.replacePlaceholder(message, ':hours', this.sessionRevocation.freshnessHours);
+                message = this.replacePlaceholder(
+                    message,
+                    ':time',
+                    this.sessionRevocation.availableAtLabel || 'keyinroq',
+                );
+
+                return message;
+            },
+
             bindDeviceRefresh() {
                 this.devicesFetchedAt = this.activeSection === 'sessions' ? Date.now() : 0;
                 this.devicesVisibilityHandler = () => this.refreshDevices();

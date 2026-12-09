@@ -123,7 +123,7 @@ class GamePlayController extends Controller
         $canSeeAnswers = $this->games->canSeeAnswers($request->user(), $contentSet);
 
         $contentSet->loadMissing([
-            'owner:id,name',
+            'owner:id,name,is_verified',
             'owner.profile:id,user_id,display_name,avatar_media_id',
             'owner.profile.avatar:id,disk,path,original_name',
             'grade:id,name,name_ru,number',

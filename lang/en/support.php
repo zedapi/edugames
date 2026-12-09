@@ -32,6 +32,7 @@ return [
     'replying_to' => 'Replying to',
     'editing_message' => 'Editing message',
     'edit_text_only' => 'Editing changes the message text only.',
+    'markdown_hint' => 'Formatting: **bold**, *italic*, `code`, [link](https://...)',
     'jump_to_latest' => 'Jump to the latest messages',
     'message_too_long' => 'The message is too long.',
     'message_actions' => 'Message actions',

@@ -61,6 +61,7 @@ return [
         'premium_valid_until' => 'Bis :date',
         'premium_cta' => 'Funktionen entdecken',
         'payment_receipt_cta' => 'Zahlungsverlauf',
+        'renew_cta' => 'Tarif verlängern',
         'payment_success_message' => 'Herzlichen Glückwunsch — der Tarif <b>:plan</b> ist jetzt in Ihrem Konto aktiv. Ihre Zahlung über :amount :currency wurde bestätigt.',
         'payment_success_started_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":tarifname"</b> ist jetzt in Ihrem Konto aktiv.
 Alle <b>:tarifname</b>-Funktionen stehen Ihnen ab sofort offen.
@@ -85,7 +86,7 @@ Alle <b>:tarifname</b>-Funktionen bleiben Ihnen offen.
         'payment_success_queued_title' => ':tarifname verlängert sich am :start_date',
         'payment_success_queued_message' => 'Ihre Verlängerung von <b>":tarifname"</b> ist bezahlt. Sie beginnt am :start_date und gilt bis :expire_date; bis dahin bleibt Ihr aktueller Tarif bestehen. Bezahlt: :amount :currency. Zahlungs-ID: <code>:payment_id</code>.',
         'payment_failed_message' => 'Ihre Zahlung über :amount :currency für den Tarif :plan konnte nicht abgeschlossen werden. Zahlungs-ID: :payment_id. Versuchen Sie es erneut oder kontaktieren Sie den Support.',
-        'subscription_granted_title' => 'Administrator hat ein Abo zugewiesen',
+        'subscription_granted_title' => 'Ihnen wurde der Tarif „:plan“ zugewiesen',
         'subscription_granted_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":plan"</b> ist auf Ihrem Konto aktiv.
 Alle im Tarif enthaltenen Funktionen stehen ab sofort zur Verfügung.
 <b>Gültig bis:</b> :date

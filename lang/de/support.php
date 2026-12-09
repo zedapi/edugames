@@ -32,6 +32,7 @@ return [
     'replying_to' => 'Antwort an',
     'editing_message' => 'Nachricht bearbeiten',
     'edit_text_only' => 'Beim Bearbeiten ändert sich nur der Nachrichtentext.',
+    'markdown_hint' => 'Formatierung: **fett**, *kursiv*, `Code`, [Link](https://...)',
     'jump_to_latest' => 'Zu den neuesten Nachrichten springen',
     'message_too_long' => 'Die Nachricht ist zu lang.',
     'message_actions' => 'Nachrichtenaktionen',

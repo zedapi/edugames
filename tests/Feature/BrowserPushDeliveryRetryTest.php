@@ -126,6 +126,27 @@ function pushBillingRecipient(User $user): NotificationRecipient
     ]);
 }
 
+function pushAccountRecipient(User $user): NotificationRecipient
+{
+    $notification = Notification::query()->create([
+        'type' => 'warning',
+        'title' => 'New device sign-in',
+        'message_key' => 'notifications.account.new_device_message',
+        'params' => [
+            'device' => 'Chrome, Windows',
+            'location' => 'Tashkent',
+            'time' => '09.12.2026 10:00',
+        ],
+        'created_at' => now(),
+    ]);
+
+    return NotificationRecipient::query()->create([
+        'notification_id' => $notification->getKey(),
+        'user_id' => $user->getKey(),
+        'created_at' => now(),
+    ]);
+}
+
 function pushSubscriptionFor(User $user, string $endpointSuffix, ?int $userDeviceId = null): BrowserPushSubscription
 {
     $endpoint = 'https://push.example.test/'.$endpointSuffix;
@@ -208,6 +229,20 @@ it('marks the delivery attempt sent when at least one endpoint accepts the push'
 
     expect($attempt->state)->toBe(NotificationDeliveryAttempt::STATE_SENT);
     expect($attempt->attempts)->toBe(1);
+});
+
+it('sends keyed account and security notifications by default', function (): void {
+    $user = User::factory()->create(['locale' => 'en']);
+    pushSubscriptionFor($user, 'account-alert');
+    $recipient = pushAccountRecipient($user);
+
+    fakePushDelivery([201]);
+    app(BrowserPushDeliveryService::class)->sendForRecipient($recipient);
+
+    expect(NotificationDeliveryAttempt::query()
+        ->where('channel', NotificationDeliveryAttempt::CHANNEL_BROWSER_PUSH)
+        ->sole()
+        ->state)->toBe(NotificationDeliveryAttempt::STATE_SENT);
 });
 
 it('keeps a transient push failure retryable instead of losing it permanently', function (): void {

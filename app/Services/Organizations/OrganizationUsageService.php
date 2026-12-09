@@ -30,7 +30,7 @@ class OrganizationUsageService
     {
         $members = OrganizationMember::query()
             ->with([
-                'user:id,name,email',
+                'user:id,name,email,is_verified',
                 'subscription:id,plan_id,starts_at,current_period_starts_at,current_period_ends_at',
             ])
             ->where('organization_id', $organization->getKey())
@@ -59,6 +59,7 @@ class OrganizationUsageService
                 'member_id' => (int) $member->getKey(),
                 'user_id' => (int) $member->user_id,
                 'name' => (string) ($member->user->name ?? ''),
+                'is_verified' => (bool) ($member->user->is_verified ?? false),
                 'email' => (string) ($member->user->email ?? ''),
                 'role' => $member->role->value,
                 'seat_status' => $member->seat_status->value,

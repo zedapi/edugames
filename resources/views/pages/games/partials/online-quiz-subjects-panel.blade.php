@@ -90,6 +90,7 @@
                                 $deleteUrl = $canManage ? route('games.online-quiz.subjects.destroy', ['locale' => app()->getLocale(), 'subject' => $subject]) : null;
                                 $cardUrl = $canManage ? $questionsUrl : ($canPlay ? $launchUrl : null);
                                 $createdLabel = optional($subject->created_at)->format('d.m.Y');
+                                $authorName = trim((string) ($subject->user?->name ?? ''));
                                 $visibility = $subject->visibility === GameContentService::VISIBILITY_PUBLIC
                                     ? GameContentService::VISIBILITY_PUBLIC
                                     : GameContentService::VISIBILITY_PRIVATE;
@@ -241,6 +242,14 @@
                                             {{ $canPlay ? __('online-quiz.manage.ready') : __('online-quiz.manage.not_ready') }}
                                         </span>
                                     </div>
+
+                                    @if ($authorName !== '')
+                                        <div class="mt-3 flex items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
+                                            <x-menu.icon name="user-profile" class="h-4 w-4 shrink-0" />
+                                            <span class="min-w-0 truncate">{{ __('games.by_author', ['name' => $authorName]) }}</span>
+                                            <x-verified-badge :user="$subject->user" />
+                                        </div>
+                                    @endif
 
                                     <div class="mt-3 flex flex-wrap gap-2 text-[11px] font-medium text-gray-500 dark:text-gray-400">
                                         @if ($gradeBadge)

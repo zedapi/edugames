@@ -66,7 +66,15 @@ it('sends allowed billing notifications through the canonical localized renderer
     expect(NotificationDeliveryAttempt::query()->where('channel', NotificationDeliveryAttempt::CHANNEL_TELEGRAM)->where('state', NotificationDeliveryAttempt::STATE_SENT)->count())->toBe(1);
 
     Http::assertSentCount(1);
-    Http::assertSent(fn ($request): bool => str_contains((string) data_get($request->data(), 'text'), 'Premium'));
+    Http::assertSent(function ($request): bool {
+        $data = $request->data();
+
+        return data_get($data, 'parse_mode') === 'HTML'
+            && str_contains((string) data_get($data, 'text'), '<b>')
+            && str_contains((string) data_get($data, 'text'), 'Premium')
+            && data_get($data, 'reply_markup.inline_keyboard.0.0.text') === 'Renew plan'
+            && str_contains((string) data_get($data, 'reply_markup.inline_keyboard.0.0.url'), '/notifications/');
+    });
 });
 
 it('suppresses unkeyed notification content by default', function (): void {

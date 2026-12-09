@@ -267,3 +267,26 @@ it('requires recent authentication to log out other sessions', function (): void
     expect($otherDevice->fresh()->revoked_at)->toBeNull();
     $this->assertDatabaseHas('sessions', ['id' => 'stale-other-session']);
 });
+
+it('allows a newly signed-in browser to revoke sessions after reauthentication', function (): void {
+    config()->set('session.driver', 'database');
+    config()->set('session.table', 'sessions');
+
+    $user = User::factory()->create();
+    $request = Request::create('/profile', 'GET');
+    $session = app('session.store');
+    $session->start();
+    $session->put(\App\Support\RecentAuthentication::SESSION_KEY, now()->timestamp);
+    $request->setLaravelSession($session);
+
+    UserDevice::query()->create([
+        'user_id' => $user->getKey(),
+        'session_id' => $session->getId(),
+        'device_name' => 'Current browser',
+        'signed_in_at' => now(),
+        'last_used_at' => now(),
+    ]);
+
+    expect(app(\App\Services\Auth\SessionRevocationPolicy::class)
+        ->availableAt($request, $user))->toBeNull();
+});

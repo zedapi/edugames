@@ -32,6 +32,7 @@ return [
     'replying_to' => 'Respondiendo a',
     'editing_message' => 'Editando mensaje',
     'edit_text_only' => 'La edición cambia solo el texto del mensaje.',
+    'markdown_hint' => 'Formato: **negrita**, *cursiva*, `código`, [enlace](https://...)',
     'jump_to_latest' => 'Ir a los mensajes más recientes',
     'message_too_long' => 'El mensaje es demasiado largo.',
     'message_actions' => 'Acciones del mensaje',

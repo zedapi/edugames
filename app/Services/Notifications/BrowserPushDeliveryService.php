@@ -236,11 +236,13 @@ class BrowserPushDeliveryService
             return $explicit;
         }
 
-        $templateKey = trim((string) data_get($notification->params, 'template.key', ''));
-        $messageKey = trim((string) ($notification->message_key ?? ''));
-
-        return $templateKey === 'billing'
-            || str_starts_with($messageKey, 'notifications.billing.');
+        // Every user-facing notification with a translation key is eligible for
+        // browser push. Some support/refund notifications intentionally store
+        // rendered text without a translation key, so title/body presence is the
+        // reliable fallback. Delivery preferences and session targeting still
+        // decide whether a specific recipient/device receives it.
+        return trim((string) ($notification->title ?? '')) !== ''
+            || trim((string) ($notification->message ?? '')) !== '';
     }
 
     private function payloadForRecipient(NotificationRecipient $recipient): array

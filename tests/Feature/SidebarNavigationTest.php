@@ -79,6 +79,17 @@ it('keeps mobile sidebar width separate from the desktop collapsed width', funct
         ->toContain('@click="$store.sidebar.setMobileOpen(false)"');
 });
 
+it('persists the desktop sidebar collapsed state across page reloads', function () {
+    $stores = file_get_contents(resource_path('js/layout/stores.js'));
+
+    expect($stores)
+        ->toContain("edugames:sidebar-expanded")
+        ->toContain('window.localStorage?.getItem(SIDEBAR_EXPANDED_STORAGE_KEY)')
+        ->toContain('window.localStorage?.setItem(SIDEBAR_EXPANDED_STORAGE_KEY')
+        ->toContain('this.syncViewport();')
+        ->not->toContain('this.syncViewport(true);');
+});
+
 it('renders terminal subscription enums in the sidebar without string cast errors', function () {
     $user = User::factory()->create();
     $plan = Plan::query()->create([

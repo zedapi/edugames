@@ -28,6 +28,7 @@
 
         return [
             'name' => $name,
+            'is_verified' => (bool) ($row->user?->is_verified ?? false),
             'email' => $email,
             'role_label' => __('organization.roles.'.$row->role->value),
             'status_value' => $status->value,
@@ -171,7 +172,12 @@
                                         'opacity-70' => $row['muted'],
                                     ])>
                                         <td class="px-4 py-3.5">
-                                            <div class="min-w-0 max-w-[14rem] truncate font-semibold text-gray-900 dark:text-white">{{ $row['name'] }}</div>
+                                            <div class="flex min-w-0 max-w-[14rem] items-center gap-1.5 truncate font-semibold text-gray-900 dark:text-white">
+                                                <span class="truncate">{{ $row['name'] }}</span>
+                                                @if ($row['is_verified'])
+                                                    <x-verified-badge :verified="$row['is_verified']" size="xs" />
+                                                @endif
+                                            </div>
                                         </td>
                                         <td class="px-4 py-3.5">
                                             <div class="min-w-0 max-w-[16rem] truncate text-gray-600 dark:text-gray-300">{{ $row['email'] ?: '—' }}</div>
@@ -267,7 +273,12 @@
                                 'opacity-70' => $row['muted'],
                             ])>
                                 <div class="min-w-0">
-                                    <h3 class="truncate text-sm font-semibold text-gray-900 dark:text-white">{{ $row['name'] }}</h3>
+                                    <h3 class="flex items-center gap-1.5 truncate text-sm font-semibold text-gray-900 dark:text-white">
+                                        <span class="truncate">{{ $row['name'] }}</span>
+                                        @if ($row['is_verified'])
+                                            <x-verified-badge :verified="$row['is_verified']" size="xs" />
+                                        @endif
+                                    </h3>
                                     <p class="mt-1 truncate text-sm text-gray-600 dark:text-gray-300">{{ $row['email'] ?: '—' }}</p>
                                 </div>
 
@@ -411,7 +422,10 @@
                             @foreach ($joinRequests as $request)
                                 <li class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 px-4 py-3 text-sm dark:border-gray-800">
                                     <div class="min-w-0 flex-1">
-                                        <p class="truncate text-gray-700 dark:text-gray-200">{{ trim((string) $request->user?->name) ?: __('organization.console.members.deleted_user') }}</p>
+                                        <p class="flex items-center gap-1.5 truncate text-gray-700 dark:text-gray-200">
+                                            <span class="truncate">{{ trim((string) $request->user?->name) ?: __('organization.console.members.deleted_user') }}</span>
+                                            <x-verified-badge :user="$request->user" size="xs" />
+                                        </p>
                                         @if ($request->user?->email)
                                             <p class="truncate text-xs text-gray-500 dark:text-gray-400">{{ $request->user->email }}</p>
                                         @endif

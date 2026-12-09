@@ -61,6 +61,7 @@ return [
         'premium_valid_until' => 'Hasta el :date',
         'premium_cta' => 'Descubre tus funciones',
         'payment_receipt_cta' => 'Historial de pagos',
+        'renew_cta' => 'Renovar plan',
         'payment_success_message' => 'Enhorabuena: el plan <b>:plan</b> ya está activo en tu cuenta. Tu pago de :amount :currency fue confirmado.',
         'payment_success_started_message' => 'Enhorabuena, <b>:name</b>: el plan <b>":tarifname"</b> ya está activo en tu cuenta.
 Todas las funciones de <b>:tarifname</b> están disponibles desde este momento.
@@ -85,7 +86,7 @@ Todas las funciones de <b>:tarifname</b> siguen disponibles.
         'payment_success_queued_title' => ':tarifname se renueva el :start_date',
         'payment_success_queued_message' => 'La renovación de <b>":tarifname"</b> está pagada. Empieza el :start_date y dura hasta el :expire_date; hasta entonces sigue vigente su plan actual. Importe pagado: :amount :currency. ID de pago: <code>:payment_id</code>.',
         'payment_failed_message' => 'No pudimos completar el pago de :amount :currency para el plan :plan. ID de pago: :payment_id. Inténtelo de nuevo o contacte con soporte.',
-        'subscription_granted_title' => 'El administrador asignó una suscripción',
+        'subscription_granted_title' => 'Se le asignó el plan «:plan»',
         'subscription_granted_message' => 'Enhorabuena, <b>:name</b>: el plan <b>":plan"</b> está activo en su cuenta.
 Todo lo que incluye el plan está disponible desde este momento.
 <b>Vigente hasta:</b> :date

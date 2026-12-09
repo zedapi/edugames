@@ -61,6 +61,19 @@ it('shows no create button to a guest', function (): void {
         ->assertDontSee(__('games.create_set_action'));
 });
 
+it('shows the verified badge beside a published set author', function (): void {
+    $owner = User::factory()->create(['is_verified' => true, 'name' => 'Qobilbek | CEO']);
+    $set = GameSetFactory::create($owner, GameContentService::GAME_TUG_OF_WAR, [
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'title' => 'Verified author set',
+    ]);
+
+    $this->get('/uz/games/tug-of-war')
+        ->assertOk()
+        ->assertSee($set->title)
+        ->assertSee(asset('images/icons/verified.svg'), false);
+});
+
 it('links every guest card straight to the board instead of the login page', function (string $slug, string $gameKey): void {
     $set = publicHubSet($gameKey);
 

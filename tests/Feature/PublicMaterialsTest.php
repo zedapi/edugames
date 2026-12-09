@@ -35,6 +35,16 @@ it('lists public materials to everyone including guests and hides private ones',
         ->assertDontSee('Private Puzzle');
 });
 
+it('shows a verified badge beside a public material author', function (): void {
+    $owner = User::factory()->create(['is_verified' => true, 'name' => 'Qobilbek | CEO']);
+    makePublicMaterial($owner, 'public', 'Verified material');
+
+    $this->get('/uz/materials/public')
+        ->assertOk()
+        ->assertSee('Verified material')
+        ->assertSee(asset('images/icons/verified.svg'), false);
+});
+
 it('paginates the public material feed instead of silently truncating it', function (): void {
     $owner = User::factory()->create();
     $pageSize = \App\Services\Materials\SavedMaterialService::PAGE_SIZE;

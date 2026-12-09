@@ -74,6 +74,7 @@
                 'deviceRevokeConfirmTitle' => __('profile.device_revoke_confirm_title'),
                 'deviceRevokeConfirmText' => __('profile.device_revoke_confirm_text'),
                 'deviceRevokeConfirmSubmit' => __('profile.device_revoke_confirm_submit'),
+                'sessionRevokeTooFresh' => __('profile.session_revoke_too_fresh'),
                 'otherSessionsTerminated' => __('profile.other_devices_revoked'),
                 'otherSessionsTerminateFailed' => __('profile.terminate_other_sessions_failed'),
                 'telegramDisconnected' => __('profile.telegram.unlinked'),
@@ -726,6 +727,12 @@
 
                 <div class="border-t border-gray-200 pt-4 dark:border-gray-800">
                     <p
+                        x-show="!sessionRevocation.allowed"
+                        style="display: none;"
+                        class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                        x-text="sessionRevocationMessage()"></p>
+
+                    <p
                         x-show="devices.others.length > 0"
                         style="display: none;"
                         class="text-sm font-semibold text-gray-800 dark:text-white/90">
@@ -783,7 +790,7 @@
                                     <button
                                         type="button"
                                         @click="openDeviceRevokeConfirm(device.id)"
-                                        :disabled="revokingDeviceId === device.id || !sessionRevocation.allowed"
+                                        :disabled="revokingDeviceId === device.id"
                                         class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-red-200 px-4 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-500/30 dark:text-red-300 dark:hover:bg-red-500/10">
                                         <x-menu.icon name="trash-can" class="h-4 w-4" aria-hidden="true" />
                                         <span x-text="revokingDeviceId === device.id ? (@js(__('profile.revoking_device')) + '...') : @js(__('profile.revoke_device'))"></span>
@@ -800,7 +807,7 @@
                         <button
                             type="button"
                             @click="openTerminateOthersConfirm()"
-                            :disabled="terminatingOthers || !sessionRevocation.allowed"
+                            :disabled="terminatingOthers"
                             class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-200 px-4 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-500/30 dark:text-red-300 dark:hover:bg-red-500/10 sm:w-auto">
                             <x-menu.icon name="shield-check" class="h-4 w-4" aria-hidden="true" />
                             <span x-text="terminatingOthers ? (@js(__('profile.terminate_other_sessions_pending')) + '...') : @js(__('profile.terminate_other_sessions'))"></span>

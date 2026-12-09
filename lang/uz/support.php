@@ -32,6 +32,7 @@ return [
     'replying_to' => 'Javob berilmoqda',
     'editing_message' => 'Xabar tahrirlanmoqda',
     'edit_text_only' => 'Tahrirlashda faqat xabar matni o\'zgaradi.',
+    'markdown_hint' => 'Formatlash: **qalin**, *kursiv*, `kod`, [havola](https://...)',
     'jump_to_latest' => 'Eng yangi xabarlarga o\'tish',
     'message_too_long' => 'Xabar juda uzun.',
     'message_actions' => 'Xabar amallari',

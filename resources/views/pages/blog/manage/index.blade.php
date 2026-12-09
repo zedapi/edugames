@@ -142,6 +142,7 @@
                                             <span class="inline-flex items-center gap-1.5">
                                                 <x-menu.icon name="user-profile" class="h-4 w-4 text-gray-400" />
                                                 {{ $post->author->name }}
+                                                <x-verified-badge :user="$post->author" />
                                             </span>
                                         @endif
                                     </div>

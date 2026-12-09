@@ -207,6 +207,7 @@
         <div class="mt-3 flex items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
             <x-menu.icon name="user-profile" class="h-4 w-4 shrink-0" />
             <span class="min-w-0 truncate">{{ __('games.by_author', ['name' => $set->authorLabel()]) }}</span>
+            <x-verified-badge :user="$set->owner" />
         </div>
 
         <div class="mt-auto flex flex-col gap-2 pt-4 pointer-events-auto">

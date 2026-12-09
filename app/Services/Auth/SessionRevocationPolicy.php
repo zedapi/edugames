@@ -3,6 +3,7 @@
 namespace App\Services\Auth;
 
 use App\Models\User;
+use App\Support\RecentAuthentication;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -30,6 +31,12 @@ class SessionRevocationPolicy
      */
     public function availableAt(Request $request, User $user): ?Carbon
     {
+        // A password or Google re-authentication is the stronger proof. Do not
+        // make the owner wait out the anti-takeover delay after that proof.
+        if (RecentAuthentication::isRecent($request)) {
+            return null;
+        }
+
         $hours = $this->freshnessHours();
 
         if ($hours <= 0) {
