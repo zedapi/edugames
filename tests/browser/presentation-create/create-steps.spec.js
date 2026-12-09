@@ -167,3 +167,90 @@ for (const locale of ['en', 'uz', 'ru', 'de', 'es']) {
         }
     }
 }
+
+for (const locale of ['uz', 'ru', 'de']) {
+    for (const width of [320, 360, 390, 430]) {
+        test(`no control paints outside its own box in ${locale} at ${width}px`, async ({ page }) => {
+            await serve(page);
+            await open(page, `create-${locale}`, { width });
+
+            // The shell clips with `overflow-x: clip`, so document overflow reads 0 while a
+            // label paints across its own border: this measures each element instead.
+            const spilling = await page.evaluate(() => [...document.querySelectorAll('.topic-panel button, .topic-panel select, .topic-panel input')]
+                .filter((el) => {
+                    const style = getComputedStyle(el);
+
+                    return style.overflowX === 'visible' && el.scrollWidth - el.clientWidth > 1;
+                })
+                .map((el) => `${el.className} ${el.scrollWidth}>${el.clientWidth} "${(el.textContent || '').trim().slice(0, 16)}"`));
+
+            expect(spilling).toEqual([]);
+        });
+    }
+}
+
+test('the create page meets the target floor and states the enforcing presentation limit', async ({ page }) => {
+    await serve(page);
+    await open(page, 'create-uz', { width: 360 });
+
+    const small = await page.evaluate(() => [...document.querySelectorAll('.topic-panel button, .topic-step, [data-presentation-submit]')]
+        .filter((el) => {
+            const box = el.getBoundingClientRect();
+
+            return box.width > 0 && box.height > 0 && (box.width < 40 || box.height < 40);
+        })
+        .map((el) => `${el.className} ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`));
+
+    expect(small).toEqual([]);
+
+    // PREMIUM is the fixture's plan and `plans.presentation_quotas.premium` is 8; the
+    // literal is the assertion, because reading the constant under test proves nothing.
+    await expect(page.locator('[data-presentation-meter]')).toContainText('8');
+});
+
+for (const [name, opener, dialogTitle] of [
+    ['language', '[data-language-modal-open]', 'presentation-language-modal-title'],
+    ['topic', '[data-topic-picker-open]', 'presentation-topic-modal-title'],
+]) {
+    test(`the ${name} modal traps focus, closes on Escape and gives focus back`, async ({ page }) => {
+        await serve(page);
+        await open(page, 'create-en');
+
+        await page.locator('.topic-grade-pill').first().click();
+        await page.locator('.topic-subject-tile').first().click();
+        await page.locator('#presentation-topic').fill('Fotosintez');
+
+        if (name === 'language') {
+            // Step 3 accepts the topic and reveals step 4, which owns the language trigger.
+            await page.locator('.topic-panel__step:visible .topic-btn--primary').click();
+            await expect(step(page, 3)).toHaveClass(/complete/);
+        }
+
+        await page.locator(`${opener}:visible`).click();
+
+        const dialog = page.locator(`[aria-labelledby="${dialogTitle}"]`);
+        await expect(dialog).toBeVisible();
+
+        const state = await page.evaluate((id) => {
+            const node = document.querySelector(`[aria-labelledby="${id}"]`);
+
+            return {
+                labels: document.querySelectorAll(`#${CSS.escape(id)}`).length,
+                modal: node.getAttribute('aria-modal'),
+                dimIsOwnLayer: node.parentElement.classList.contains('material-modal-backdrop'),
+                focusInside: node.contains(document.activeElement),
+            };
+        }, dialogTitle);
+
+        expect(state.labels).toBe(1);
+        expect(state.modal).toBe('true');
+        expect(state.dimIsOwnLayer).toBe(true);
+        expect(state.focusInside).toBe(true);
+
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+
+        const returned = await page.evaluate((selector) => document.activeElement?.matches(selector) ?? false, opener);
+        expect(returned).toBe(true);
+    });
+}
