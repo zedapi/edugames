@@ -48,3 +48,26 @@ it('escapes HTML and rejects unsafe Markdown links', () => {
     assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
     assert.doesNotMatch(html, /href="javascript:/i);
 });
+
+it('keeps an underscore inside a link and an identifier out of emphasis', () => {
+    const html = page.messageHtml({
+        message: 'Qarang https://edugames.uz/uz/my_games_list va kalit some_var_name.',
+    });
+
+    assert.match(html, /href="https:\/\/edugames\.uz\/uz\/my_games_list"/);
+    assert.match(html, /some_var_name/);
+    assert.doesNotMatch(html, /<em>/);
+});
+
+it('still reads underscores as emphasis between words', () => {
+    assert.match(page.messageHtml({ message: 'bu _muhim_ xabar' }), /<em>muhim<\/em>/);
+    assert.match(page.messageHtml({ message: 'bu __juda__ muhim' }), /<strong>juda<\/strong>/);
+});
+
+it('keeps asterisks and tildes inside a pasted link', () => {
+    const html = page.messageHtml({ message: 'https://edugames.uz/a*b*c va https://edugames.uz/x~~y~~z' });
+
+    assert.match(html, /href="https:\/\/edugames\.uz\/a\*b\*c"/);
+    assert.match(html, /href="https:\/\/edugames\.uz\/x~~y~~z"/);
+    assert.doesNotMatch(html, /<em>|<del>/);
+});

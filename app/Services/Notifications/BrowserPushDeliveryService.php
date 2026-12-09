@@ -236,11 +236,15 @@ class BrowserPushDeliveryService
             return $explicit;
         }
 
-        // Every user-facing notification with a translation key is eligible for
-        // browser push. Some support/refund notifications intentionally store
-        // rendered text without a translation key, so title/body presence is the
-        // reliable fallback. Delivery preferences and session targeting still
-        // decide whether a specific recipient/device receives it.
+        // Every notification addressed to one account is eligible: some support and
+        // refund ones intentionally store rendered text with no translation key, so
+        // presence of a title or a body is the reliable test. A broadcast is excluded
+        // because the prompt this channel is accepted on promises plan, payment and
+        // security messages, not bulk announcements.
+        if ((bool) $notification->is_broadcast) {
+            return false;
+        }
+
         return trim((string) ($notification->title ?? '')) !== ''
             || trim((string) ($notification->message ?? '')) !== '';
     }

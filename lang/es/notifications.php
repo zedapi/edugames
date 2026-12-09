@@ -102,8 +102,10 @@ Todo lo que incluye el plan está disponible desde este momento.
 <a href=":support_url">Si no realizó este pago, contáctenos de inmediato</a>
 <b>:thanks</b>',
         'subscription_revoked_title' => 'El administrador revocó una suscripción',
-        'subscription_granted_queued_message' => 'Enhorabuena, <b>:name</b>: el plan <b>":plan"</b> empieza el :start y dura hasta el :date. Hasta entonces sigue vigente su plan actual. Asignado por :actor. <a href=":support_url">Si no lo esperaba, contáctenos de inmediato</a>',
-        'subscription_granted_payment_queued_message' => 'Enhorabuena, <b>:name</b>: el plan <b>":plan"</b> empieza el :start y dura hasta el :date. Hasta entonces sigue vigente su plan actual. Importe: :amount :currency. ID de pago: <code>:payment_id</code>. Asignado por :actor. <a href=":support_url">Si usted no hizo este pago, contáctenos de inmediato</a>',
+        'subscription_granted_queued_message' => 'Enhorabuena, <b>:name</b>: el plan <b>":plan"</b> empieza el :start y dura hasta el :date. Hasta entonces sigue vigente su plan actual. Asignado por :actor. <a href=":support_url">Si no lo esperaba, contáctenos de inmediato</a>
+<b>:thanks</b>',
+        'subscription_granted_payment_queued_message' => 'Enhorabuena, <b>:name</b>: el plan <b>":plan"</b> empieza el :start y dura hasta el :date. Hasta entonces sigue vigente su plan actual. Importe: :amount :currency. ID de pago: <code>:payment_id</code>. Asignado por :actor. <a href=":support_url">Si usted no hizo este pago, contáctenos de inmediato</a>
+<b>:thanks</b>',
         'subscription_revoked_message' => ':actor revocó la suscripción :plan de su cuenta. El historial de pagos se conservó. Contacte con soporte si tiene preguntas.',
         'subscription_auto_renew_stopped_title' => 'Renovación automática desactivada',
         'subscription_auto_renew_stopped_message' => ':actor cambió tu cuenta al plan :plan. La renovación automática se desactivó porque el precio que aceptaste ya no se aplica: paga el siguiente periodo para volver a activarla.',

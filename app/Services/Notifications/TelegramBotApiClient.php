@@ -20,8 +20,7 @@ class TelegramBotApiClient
         string $text,
         ?string $parseMode = null,
         ?array $replyMarkup = null,
-    ): bool
-    {
+    ): bool {
         $this->lastStatus = null;
         $token = trim((string) config('edugames.notifications.telegram.bot_token'));
 

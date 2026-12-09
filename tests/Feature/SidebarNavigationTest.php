@@ -83,7 +83,7 @@ it('persists the desktop sidebar collapsed state across page reloads', function 
     $stores = file_get_contents(resource_path('js/layout/stores.js'));
 
     expect($stores)
-        ->toContain("edugames:sidebar-expanded")
+        ->toContain('edugames:sidebar-expanded')
         ->toContain('window.localStorage?.getItem(SIDEBAR_EXPANDED_STORAGE_KEY)')
         ->toContain('window.localStorage?.setItem(SIDEBAR_EXPANDED_STORAGE_KEY')
         ->toContain('this.syncViewport();')

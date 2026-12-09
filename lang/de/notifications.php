@@ -102,8 +102,10 @@ Alle im Tarif enthaltenen Funktionen stehen ab sofort zur Verfügung.
 <a href=":support_url">Wenn Sie diese Zahlung nicht veranlasst haben, melden Sie sich sofort bei uns</a>
 <b>:thanks</b>',
         'subscription_revoked_title' => 'Administrator hat ein Abo widerrufen',
-        'subscription_granted_queued_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":plan"</b> beginnt am :start und gilt bis :date. Bis dahin bleibt Ihr aktueller Tarif bestehen. Zugewiesen von :actor. <a href=":support_url">Wenn Sie das nicht erwartet haben, kontaktieren Sie uns sofort</a>',
-        'subscription_granted_payment_queued_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":plan"</b> beginnt am :start und gilt bis :date. Bis dahin bleibt Ihr aktueller Tarif bestehen. Betrag: :amount :currency. Zahlungs-ID: <code>:payment_id</code>. Zugewiesen von :actor. <a href=":support_url">Wenn Sie diese Zahlung nicht getätigt haben, kontaktieren Sie uns sofort</a>',
+        'subscription_granted_queued_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":plan"</b> beginnt am :start und gilt bis :date. Bis dahin bleibt Ihr aktueller Tarif bestehen. Zugewiesen von :actor. <a href=":support_url">Wenn Sie das nicht erwartet haben, kontaktieren Sie uns sofort</a>
+<b>:thanks</b>',
+        'subscription_granted_payment_queued_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":plan"</b> beginnt am :start und gilt bis :date. Bis dahin bleibt Ihr aktueller Tarif bestehen. Betrag: :amount :currency. Zahlungs-ID: <code>:payment_id</code>. Zugewiesen von :actor. <a href=":support_url">Wenn Sie diese Zahlung nicht getätigt haben, kontaktieren Sie uns sofort</a>
+<b>:thanks</b>',
         'subscription_revoked_message' => ':actor hat das Abo :plan in Ihrem Konto widerrufen. Der Zahlungsverlauf bleibt erhalten. Wenden Sie sich bei Fragen an den Support.',
         'subscription_auto_renew_stopped_title' => 'Automatische Verlängerung ausgeschaltet',
         'subscription_auto_renew_stopped_message' => ':actor hat Ihr Konto auf den Tarif :plan umgestellt. Die automatische Verlängerung wurde ausgeschaltet, weil der von Ihnen vereinbarte Preis nicht mehr gilt — bezahlen Sie den nächsten Zeitraum, um sie wieder einzuschalten.',

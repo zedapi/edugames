@@ -29,7 +29,7 @@ return [
     'open_link' => "Havolaga o'tish",
     'browser_push' => [
         'title' => 'Muhim xabarlarni o‘tkazib yubormang',
-        'description' => "Tarif muddati, to‘lov va akkaunt xavfsizligi haqidagi muhim xabarlarni sayt yopiq bo‘lsa ham oling. Ruxsat faqat siz tanlagan qurilmada ishlaydi.",
+        'description' => 'Tarif muddati, to‘lov va akkaunt xavfsizligi haqidagi muhim xabarlarni sayt yopiq bo‘lsa ham oling. Ruxsat faqat siz tanlagan qurilmada ishlaydi.',
         'enable' => 'Bildirishnomalarni yoqish',
         'disable' => 'Bu qurilmada o‘chirish',
         'enabled' => 'Tayyor — muhim xabarlar shu qurilmaga yuboriladi.',
@@ -61,7 +61,7 @@ return [
         'premium_valid_until' => ':date gacha',
         'premium_cta' => "Imkoniyatlarni ko'rish",
         'payment_receipt_cta' => "To'lovlar tarixi",
-        'renew_cta' => "Tarifni uzaytirish",
+        'renew_cta' => 'Tarifni uzaytirish',
         'payment_success_message' => "<b>To'lovingiz muvaffaqiyatli qabul qilindi.</b>
 <b>:plan</b> tarifi hisobingizda faol. To'langan summa: <b>:amount :currency</b>.",
         'payment_success_started_message' => "<b>Tabriklaymiz, :name!</b>
@@ -152,7 +152,7 @@ Shu kuni saqlangan kartangizdan <b>:next</b> tarifi uchun to'lov olinadi.",
         'subscription_plan_change_today_message' => "<b>:current</b> tarifingiz bugun tugaydi.
 Shundan so'ng <b>:next</b> tarifi avtomatik ravishda :end gacha davom etadi.",
         'subscription_plan_change_today_charge_message' => "<b>:current</b> tarifingiz bugun tugaydi.
-Saqlangan kartangizdan yangi tarif uchun to'lov olish jarayoni hali yakunlanmagan.",
+Saqlangan kartangizdan <b>:next</b> tarifi uchun to'lov olish jarayoni hali yakunlanmagan.",
         'subscription_plan_change_today_charge_title' => 'Tarif almashinuvi kutilmoqda',
         'subscription_plan_change_today_title' => 'Tarifingiz bugun almashadi',
         'subscription_expiring_title' => 'Tarif muddati tugashiga yaqin',
@@ -168,8 +168,8 @@ Tayyor materiallaringizdan foydalanishda tanaffus bo'lmasligi uchun tarifni hozi
         'free_expiring_message' => "<b>Bepul muddatingiz</b> <b>:date</b> kuni tugaydi. Hali <b>:days kun</b> qoldi.
 O'yin va materiallarni yaratish hamda tahrirlashni davom ettirish uchun mos tarifni tanlang.",
         'free_ends_today_title' => 'Bepul muddat bugun tugaydi',
-        'free_ends_today_message' => "<b>Bepul muddatingiz</b> bugun, <b>:date</b> kuni tugaydi.
-Avval yaratganlaringiz saqlanib qoladi. Yangi material yaratish va tahrirlashni davom ettirish uchun tarif tanlang.",
+        'free_ends_today_message' => '<b>Bepul muddatingiz</b> bugun, <b>:date</b> kuni tugaydi.
+Avval yaratganlaringiz saqlanib qoladi. Yangi material yaratish va tahrirlashni davom ettirish uchun tarif tanlang.',
         'subscription_ended_title' => 'Obuna yakunlandi',
         'subscription_ended_message' => "<b>:plan</b> tarifidagi obunangiz tugadi va pulli imkoniyatlar vaqtincha yopildi.
 Ishlaringiz saqlanib qolgan — tayyor to'plamlaringiz ochiq va o'ynash mumkin.

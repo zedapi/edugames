@@ -505,7 +505,7 @@ class SavedMaterialService
             'last_opened_at_label' => optional($item->last_opened_at)?->format('d.m.Y H:i'),
             'author' => [
                 'name' => (string) ($item->user?->name ?? ''),
-                'is_verified' => (bool) ($item->user?->is_verified ?? false),
+                'is_verified' => $item->user !== null && (bool) $item->user->is_verified,
             ],
             'is_trashed' => $item->trashed(),
         ];

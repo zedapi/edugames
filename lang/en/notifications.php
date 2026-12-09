@@ -102,8 +102,10 @@ Everything the plan includes is open from this moment.
 <a href=":support_url">If you did not make this payment, contact us right away</a>
 <b>:thanks</b>',
         'subscription_revoked_title' => 'Administrator revoked a subscription',
-        'subscription_granted_queued_message' => 'Congratulations, <b>:name</b> — the <b>":plan"</b> plan starts on :start and runs until :date. Your current plan stays in force until then. Assigned by :actor. <a href=":support_url">If you were not expecting this, contact us right away</a>',
-        'subscription_granted_payment_queued_message' => 'Congratulations, <b>:name</b> — the <b>":plan"</b> plan starts on :start and runs until :date. Your current plan stays in force until then. Amount: :amount :currency. Payment ID: <code>:payment_id</code>. Assigned by :actor. <a href=":support_url">If you did not make this payment, contact us right away</a>',
+        'subscription_granted_queued_message' => 'Congratulations, <b>:name</b> — the <b>":plan"</b> plan starts on :start and runs until :date. Your current plan stays in force until then. Assigned by :actor. <a href=":support_url">If you were not expecting this, contact us right away</a>
+<b>:thanks</b>',
+        'subscription_granted_payment_queued_message' => 'Congratulations, <b>:name</b> — the <b>":plan"</b> plan starts on :start and runs until :date. Your current plan stays in force until then. Amount: :amount :currency. Payment ID: <code>:payment_id</code>. Assigned by :actor. <a href=":support_url">If you did not make this payment, contact us right away</a>
+<b>:thanks</b>',
         'subscription_revoked_message' => ':actor revoked the :plan subscription on your account. Payment history was preserved. Contact support if you have questions.',
         'subscription_auto_renew_stopped_title' => 'Auto-renew was switched off',
         'subscription_auto_renew_stopped_message' => ':actor moved your account to the :plan plan. Auto-renew was switched off, because the price you agreed to no longer applies — pay for the next period to turn it back on.',

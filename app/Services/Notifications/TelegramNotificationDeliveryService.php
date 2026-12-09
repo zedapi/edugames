@@ -263,13 +263,13 @@ class TelegramNotificationDeliveryService
 
     private function statusEmoji(?Notification $notification): string
     {
-        $messageKey = trim((string) ($notification?->message_key ?? ''));
+        $messageKey = $notification === null ? '' : trim((string) $notification->message_key);
 
         if (str_contains($messageKey, 'subscription_granted')) {
             return '🎁';
         }
 
-        return match (strtolower(trim((string) ($notification?->type ?? '')))) {
+        return match ($notification === null ? '' : strtolower(trim((string) $notification->type))) {
             'success' => '✅',
             'warning' => '⚠️',
             'error', 'danger' => '❌',
@@ -292,7 +292,36 @@ class TelegramNotificationDeliveryService
             $value,
         );
 
-        return trim(strip_tags($value, '<a><b><strong><i><em><u><s><del><code><pre>'));
+        return $this->escapeLooseAngles(
+            trim(strip_tags($value, '<a><b><strong><i><em><u><s><del><code><pre>'))
+        );
+    }
+
+    /**
+     * `strip_tags()` keeps a "<" that does not open a tag, and the Bot API rejects the
+     * whole message when it reads one under `parse_mode=HTML`. Escape those while the
+     * tags Telegram does support are held aside.
+     */
+    private function escapeLooseAngles(string $html): string
+    {
+        $tags = [];
+        $held = (string) preg_replace_callback(
+            '#</?(?:a|b|strong|i|em|u|s|del|code|pre)\b[^>]*>#i',
+            static function (array $match) use (&$tags): string {
+                $tags[] = $match[0];
+
+                return "\x00".(count($tags) - 1)."\x00";
+            },
+            str_replace("\x00", '', $html),
+        );
+
+        $held = str_replace(['<', '>'], ['&lt;', '&gt;'], $held);
+
+        return (string) preg_replace_callback(
+            '/\x00(\d+)\x00/',
+            static fn (array $match): string => $tags[(int) $match[1]] ?? '',
+            $held,
+        );
     }
 
     private function escapeTelegram(string $value): string

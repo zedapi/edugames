@@ -4959,10 +4959,16 @@ const renderSupportInlineMarkdown = (value) => {
     html = html.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/gi, (_, label, url) => (
         protect(`<a href="${url}" target="_blank" rel="noopener noreferrer nofollow" class="underline decoration-1 underline-offset-2 transition hover:opacity-80">${label}</a>`)
     ));
-    html = html.replace(/\*\*([^*\n]+)\*\*|__([^_\n]+)__/g, (_, boldA, boldB) => `<strong>${boldA ?? boldB}</strong>`);
-    html = html.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
-    html = html.replace(/\*([^*\n]+)\*|_([^_\n]+)_/g, (_, italicA, italicB) => `<em>${italicA ?? italicB}</em>`);
+    // Links are resolved and held aside before emphasis runs: an underscore inside a
+    // URL or an identifier is not emphasis, and running emphasis first truncated the
+    // link at the first one.
     html = linkifyEscapedSupportText(html);
+    html = html.replace(/<a\b[^>]*>.*?<\/a>/gi, (anchor) => protect(anchor));
+    html = html.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/(^|[^\w])__([^_\n]+)__(?![\w])/g, '$1<strong>$2</strong>');
+    html = html.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+    html = html.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+    html = html.replace(/(^|[^\w])_([^_\n]+)_(?![\w])/g, '$1<em>$2</em>');
 
     return html.replace(/\u0000SUPPORT_(\d+)\u0000/g, (_, index) => protectedParts[Number(index)] ?? '');
 };

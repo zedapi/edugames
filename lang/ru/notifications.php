@@ -102,8 +102,10 @@ return [
 <a href=":support_url">Если вы не совершали этот платёж, свяжитесь с нами сразу</a>
 <b>:thanks</b>',
         'subscription_revoked_title' => 'Администратор отменил подписку',
-        'subscription_granted_queued_message' => 'Поздравляем, <b>:name</b> — тариф <b>":plan"</b> начнётся :start и будет действовать до :date. До этого действует ваш текущий тариф. Назначил: :actor. <a href=":support_url">Если вы этого не ожидали, сразу свяжитесь с нами</a>',
-        'subscription_granted_payment_queued_message' => 'Поздравляем, <b>:name</b> — тариф <b>":plan"</b> начнётся :start и будет действовать до :date. До этого действует ваш текущий тариф. Сумма: :amount :currency. ID платежа: <code>:payment_id</code>. Назначил: :actor. <a href=":support_url">Если вы не совершали этот платёж, сразу свяжитесь с нами</a>',
+        'subscription_granted_queued_message' => 'Поздравляем, <b>:name</b> — тариф <b>":plan"</b> начнётся :start и будет действовать до :date. До этого действует ваш текущий тариф. Назначил: :actor. <a href=":support_url">Если вы этого не ожидали, сразу свяжитесь с нами</a>
+<b>:thanks</b>',
+        'subscription_granted_payment_queued_message' => 'Поздравляем, <b>:name</b> — тариф <b>":plan"</b> начнётся :start и будет действовать до :date. До этого действует ваш текущий тариф. Сумма: :amount :currency. ID платежа: <code>:payment_id</code>. Назначил: :actor. <a href=":support_url">Если вы не совершали этот платёж, сразу свяжитесь с нами</a>
+<b>:thanks</b>',
         'subscription_revoked_message' => ':actor отменил подписку :plan в вашем аккаунте. История платежей сохранена. Если у вас есть вопросы, обратитесь в поддержку.',
         'subscription_auto_renew_stopped_title' => 'Автопродление отключено',
         'subscription_auto_renew_stopped_message' => ':actor перевёл ваш аккаунт на тариф :plan. Автопродление отключено, так как согласованная вами цена больше не действует — оплатите следующий период, чтобы включить его снова.',

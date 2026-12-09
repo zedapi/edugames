@@ -306,3 +306,35 @@ it('re-dispatches claimable browser push attempts from the scheduler command', f
 
     Queue::assertPushed(SendBrowserPushForRecipientJob::class, 1);
 });
+
+it('keeps a broadcast out of browser push while a one-account notification still goes', function (): void {
+    $user = User::factory()->create(['locale' => 'en']);
+    pushSubscriptionFor($user, 'broadcast-gate');
+
+    $broadcast = Notification::query()->create([
+        'type' => 'info',
+        'title' => 'Platform announcement',
+        'message' => 'We shipped something new.',
+        'is_broadcast' => true,
+        'created_at' => now(),
+    ]);
+    $recipient = NotificationRecipient::query()->create([
+        'notification_id' => $broadcast->getKey(),
+        'user_id' => $user->getKey(),
+        'created_at' => now(),
+    ]);
+
+    fakePushDelivery([201]);
+    app(BrowserPushDeliveryService::class)->sendForRecipient($recipient);
+
+    expect(NotificationDeliveryAttempt::query()
+        ->where('channel', NotificationDeliveryAttempt::CHANNEL_BROWSER_PUSH)
+        ->count())->toBe(0);
+
+    app(BrowserPushDeliveryService::class)->sendForRecipient(pushAccountRecipient($user));
+
+    expect(NotificationDeliveryAttempt::query()
+        ->where('channel', NotificationDeliveryAttempt::CHANNEL_BROWSER_PUSH)
+        ->sole()
+        ->state)->toBe(NotificationDeliveryAttempt::STATE_SENT);
+});

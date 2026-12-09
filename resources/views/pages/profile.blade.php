@@ -790,7 +790,7 @@
                                     <button
                                         type="button"
                                         @click="openDeviceRevokeConfirm(device.id)"
-                                        :disabled="revokingDeviceId === device.id"
+                                        :disabled="revokingDeviceId === device.id || !sessionRevocation.allowed"
                                         class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-red-200 px-4 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-500/30 dark:text-red-300 dark:hover:bg-red-500/10">
                                         <x-menu.icon name="trash-can" class="h-4 w-4" aria-hidden="true" />
                                         <span x-text="revokingDeviceId === device.id ? (@js(__('profile.revoking_device')) + '...') : @js(__('profile.revoke_device'))"></span>
@@ -807,7 +807,7 @@
                         <button
                             type="button"
                             @click="openTerminateOthersConfirm()"
-                            :disabled="terminatingOthers"
+                            :disabled="terminatingOthers || !sessionRevocation.allowed"
                             class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-200 px-4 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-500/30 dark:text-red-300 dark:hover:bg-red-500/10 sm:w-auto">
                             <x-menu.icon name="shield-check" class="h-4 w-4" aria-hidden="true" />
                             <span x-text="terminatingOthers ? (@js(__('profile.terminate_other_sessions_pending')) + '...') : @js(__('profile.terminate_other_sessions'))"></span>

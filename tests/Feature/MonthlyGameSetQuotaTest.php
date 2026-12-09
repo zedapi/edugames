@@ -165,14 +165,22 @@ it('opens a fresh allowance each month inside one multi-month subscription', fun
         ->and($snapshot['limit'])->toBe(100);
 });
 
+/**
+ * The clock and the period start are both fixed and the expectation is a literal: a
+ * relative start plus `addMonth()` restated the production arithmetic in the test, and
+ * overflowed to 01.12 on any run where "40 days ago" landed on a 31st before a 30-day
+ * month, which turned the suite red on the calendar rather than on a defect.
+ */
 it('keeps the window anchored to the subscription start rather than the calendar month', function (): void {
+    $this->travelTo(Carbon::parse('2026-03-05 12:00:00'));
+
     $user = User::factory()->create();
-    $subscription = monthlySubscription($user, 'plus', startedDaysAgo: 40, runsDays: 20);
+    $subscription = monthlySubscriptionFrom($user, 'plus', Carbon::parse('2026-01-31 12:00:00'), 6);
     $feature = $subscription->plan->features->firstWhere('feature_key', GameSetQuota::FEATURE);
 
     $anchor = app(App\Services\Materials\MaterialUsageService::class)->anchorFor($subscription, $feature);
 
-    expect($anchor->equalTo($subscription->current_period_starts_at->copy()->addMonth()))->toBeTrue();
+    expect($anchor->toDateTimeString())->toBe('2026-02-28 12:00:00');
 });
 
 it('opens each monthly bucket on the clamped anniversary of the period start', function (string $planCode, string $start, int $months, array $boundaries): void {

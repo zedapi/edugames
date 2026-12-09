@@ -368,7 +368,7 @@ class NotificationService
                     'typeLabel' => __('notifications.types.'.$type),
                     'senderName' => $sender?->name ?: $this->fallbackSenderName($senderKind),
                     'senderKind' => $senderKind,
-                    'senderIsVerified' => (bool) ($sender?->is_verified ?? false),
+                    'senderIsVerified' => $sender !== null && (bool) $sender->is_verified,
                     'senderIcon' => $this->senderIcon($senderKind),
                     'senderAvatarUrl' => $useAvatar ? ($sender ? UserProfileData::avatarUrl($sender) : UserProfileData::defaultAvatarUrl()) : null,
                     // The resolver is self-scoped: it ignores its {user} segment and answers with
