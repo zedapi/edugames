@@ -55,7 +55,11 @@ class WebhookEvent extends Model
     protected function casts(): array
     {
         return [
-            'payload' => 'array',
+            // Provider payloads are already scrubbed before they reach this model. They
+            // still contain operational evidence, so keep the evidence encrypted at rest
+            // as well; the Filament resource and reconciliation code read the decrypted
+            // value through this cast after authorization.
+            'payload' => 'encrypted:array',
             'processed_at' => 'datetime',
         ];
     }

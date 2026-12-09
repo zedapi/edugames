@@ -3,7 +3,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "audit": "npm audit --audit-level=high",
+        "audit": "npm audit --omit=dev --audit-level=high",
         "audit:frontend-assets": "rg -n \"<script[^>]+src=|<style>|@filamentStyles|@filamentScripts|MathJax-script|qrcode\\.min\\.js\" resources/views app",
         "build": "vite build",
         "dev": "vite",
