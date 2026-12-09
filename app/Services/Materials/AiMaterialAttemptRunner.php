@@ -250,6 +250,15 @@ class AiMaterialAttemptRunner
 
                 return $this->presentations->generate($input, $jobStartedAt);
             } catch (\DeckValidationException $exception) {
+                // The teacher reads the generic sentence; the refusal's own reason is the
+                // only record of which rule the model broke.
+                Log::warning('materials.presentation.deck_refused', [
+                    'attempt_id' => $attempt->public_id,
+                    'reason' => $exception->getMessage(),
+                    'lang' => $input['lang'] ?? null,
+                    'slide_count' => $input['slide_count'] ?? null,
+                ]);
+
                 throw new MaterialGenerationException((string) __('materials.errors.ai_failed'), previous: $exception);
             } catch (\DeckUpstreamException $exception) {
                 throw new PresentationUpstreamException($exception->getMessage(), previous: $exception);

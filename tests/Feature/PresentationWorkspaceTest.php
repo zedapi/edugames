@@ -482,9 +482,30 @@ it('A25 keeps the rewritten system prompt measurably smaller than the one it rep
 
     // The replaced prompt measured 3,423 characters at 15 slides (reports/presentation-workspace-20261208).
     expect(strlen($system))->toBeLessThan(3423)
-        ->and($system)->toContain('Plan for 15 slides')
+        ->and($system)->toContain('The deck is exactly 15 slides')
         ->and(deck_build_prompt(deck_normalize_request(['topic' => 'Fotosintez', 'slide_count' => 6]))[0]['content'])
-        ->toContain('Plan for 6 slides');
+        ->toContain('The deck is exactly 6 slides');
+});
+
+it('A27 spells the plan out slide by slide, so no count points at a plan the model cannot read', function (): void {
+    foreach (deck_slide_counts() as $count) {
+        $roles = deck_slide_roles($count);
+        $plan = deck_slide_plan($count);
+
+        expect($roles)->toHaveCount($count)
+            ->and($roles[0])->toBe('title')
+            ->and($roles[$count - 1])->toBe('closing');
+
+        foreach ($roles as $index => $role) {
+            expect($plan)->toContain(($index + 1).'. '.$role);
+        }
+
+        // The old plan named the 10- and 15-slide shapes by pointing at the 8-slide
+        // plan the model was never shown, and the model answered with eight slides.
+        expect($plan)->not->toContain('plus one further')
+            ->and($plan)->not->toContain('until the count is reached')
+            ->and(substr_count($plan, "\n"))->toBeGreaterThanOrEqual($count);
+    }
 });
 
 it('A26 falls back to json_object when the model refuses the schema, inside the two-call budget', function (): void {

@@ -11,6 +11,12 @@
     ];
     $labels = [
         'templateAuto' => __('materials.template_auto'),
+        'selectGrade' => __('materials.select_grade'),
+        'selectSubject' => __('materials.select_subject'),
+        'otherSubject' => __('materials.other_subject'),
+        'topicFound' => trans('materials.presentation_topic_found'),
+        'topicUseTyped' => trans('materials.presentation_topic_use'),
+        'topicUseEmpty' => trans('materials.presentation_topic_use_empty'),
         'topicRequired' => __('materials.errors.presentation_topic_required'),
         'gradeRequired' => __('materials.errors.presentation_grade_required'),
         'subjectRequired' => __('materials.errors.presentation_subject_required'),
@@ -51,10 +57,6 @@
         })"
         class="material-page space-y-4"
     >
-        <x-materials.outcome-notice />
-        <p x-show="outcome && attemptId" x-cloak class="material-print-hide text-xs text-gray-500 dark:text-gray-400" data-presentation-attempt>
-            {{ __('materials.presentation_attempt_id') }} <code x-text="attemptId"></code>
-        </p>
 
         <div class="material-print-hide pres-head">
             <a href="{{ Localization::path('/materials') }}" class="pres-head__back" aria-label="{{ __('materials.back') }}">
@@ -137,24 +139,22 @@
 
                     <div class="pres-field">
                         <label class="pres-label" for="presentation-subject">{{ __('materials.presentation_field_subject') }}</label>
-                        <div class="pres-select">
-                            <select
-                                id="presentation-subject"
-                                class="pres-input"
-                                x-model="subjectChoice"
-                                @change="applySubjectChoice()"
-                                :disabled="busy || redirecting || !hasGrade()"
-                                :aria-invalid="fieldErrors.subject ? 'true' : 'false'"
-                                :aria-describedby="fieldErrors.subject ? 'presentation-subject-error' : null"
-                            >
-                                <option value="">{{ __('materials.select_subject') }}</option>
-                                <template x-for="subject in filteredSubjects()" :key="subject.id">
-                                    <option :value="String(subject.id)" x-text="subject.label"></option>
-                                </template>
-                                <option value="other">{{ __('materials.other_subject') }}</option>
-                            </select>
-                            <x-menu.icon name="chevron-down" class="pres-select__arrow h-4 w-4" aria-hidden="true" />
-                        </div>
+                        <x-games.searchable-select
+                            options="subjectOptions()"
+                            option-key="option.id"
+                            option-value="option.id"
+                            option-label="option.label"
+                            selected="subjectChoice"
+                            on-select="pickSubject(option)"
+                            trigger-label="subjectTriggerLabel()"
+                            disabled="busy || redirecting || !hasGrade()"
+                            icon="book-open"
+                            trigger-id="presentation-subject"
+                            invalid="Boolean(fieldErrors.subject)"
+                            error-id="presentation-subject-error"
+                            :search-placeholder="__('materials.presentation_subject_search')"
+                            :empty-text="__('materials.presentation_subject_empty')"
+                        />
                         <div x-show="subjectChoice === 'other'" x-cloak class="pres-other">
                             <label class="sr-only" for="presentation-other-subject">{{ __('materials.other_subject') }}</label>
                             <input id="presentation-other-subject" x-ref="otherSubjectInput" x-model="otherSubject" @input="applyOtherSubject()" type="text" maxlength="100" class="pres-input" placeholder="{{ __('materials.other_subject') }}">
@@ -189,21 +189,21 @@
                     <div class="pres-row">
                         <div class="pres-field">
                             <label class="pres-label" for="presentation-language">{{ __('materials.presentation_field_language') }}</label>
-                            <div class="pres-select">
-                                <select id="presentation-language" class="pres-input" x-model="form.lang" :disabled="busy || redirecting" data-presentation-language>
-                                    <optgroup label="{{ __('materials.presentation_language_quick') }}">
-                                        <template x-for="language in quickLanguages" :key="language.code">
-                                            <option :value="language.code" x-text="language.native"></option>
-                                        </template>
-                                    </optgroup>
-                                    <optgroup label="{{ __('materials.presentation_language_all') }}">
-                                        <template x-for="language in restLanguages" :key="language.code">
-                                            <option :value="language.code" x-text="language.native"></option>
-                                        </template>
-                                    </optgroup>
-                                </select>
-                                <x-menu.icon name="chevron-down" class="pres-select__arrow h-4 w-4" aria-hidden="true" />
-                            </div>
+                            <x-games.searchable-select
+                                options="languageOptions()"
+                                option-key="option.code"
+                                option-value="option.code"
+                                option-label="option.native"
+                                option-search="option.native + ' ' + option.english + ' ' + option.code"
+                                selected="form.lang"
+                                on-select="form.lang = option.code"
+                                trigger-label="languageTriggerLabel()"
+                                disabled="busy || redirecting"
+                                icon="globe"
+                                trigger-id="presentation-language"
+                                :search-placeholder="__('materials.language_search')"
+                                :empty-text="__('materials.language_empty')"
+                            />
                         </div>
 
                         <div class="pres-field">
@@ -340,6 +340,42 @@
             </div>
 
             <div
+                x-data="uiModal({ close() { outcome = null } })"
+                x-effect="sync(Boolean(outcome))"
+                x-show="Boolean(outcome)"
+                x-cloak
+                class="material-modal-backdrop print:hidden"
+                @keydown.escape.window="requestClose()"
+                @keydown.tab="trapFocus($event)"
+            >
+                <div x-ref="dialog" class="material-modal pres-failure outline-none" role="alertdialog" aria-modal="true" aria-labelledby="presentation-failure-title" tabindex="-1" data-presentation-failure>
+                    <div class="pres-failure__body">
+                        <span class="pres-failure__mark" aria-hidden="true">
+                            <x-menu.icon name="warning" class="h-6 w-6" />
+                        </span>
+                        <h2 id="presentation-failure-title" class="pres-failure__title">{{ __('materials.presentation_failed_title') }}</h2>
+                        <p class="pres-failure__text">
+                            <span x-text="outcome ? outcome.before : ''"></span><a
+                                x-show="outcome && outcome.label"
+                                class="pres-failure__link"
+                                :href="outcome && outcome.url ? outcome.url : '#'"
+                                x-text="outcome ? outcome.label : ''"></a><span x-text="outcome ? outcome.after : ''"></span>
+                        </p>
+                        <p x-show="attemptId" x-cloak class="pres-failure__id" data-presentation-attempt>
+                            {{ __('materials.presentation_attempt_id') }} <code x-text="attemptId"></code>
+                        </p>
+                    </div>
+                    <div class="pres-failure__actions">
+                        <button type="button" @click="outcome = null" class="pres-failure__close">{{ __('materials.presentation_failed_close') }}</button>
+                        <button type="button" @click="outcome = null; generate()" :disabled="busy || redirecting" class="pres-failure__retry" data-presentation-retry>
+                            <x-menu.icon name="sparkles" class="h-4 w-4" aria-hidden="true" />
+                            <span>{{ __('materials.presentation_failed_retry') }}</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div
                 x-data="uiModal({ close() { closeTopicPicker() } })"
                 x-effect="sync(topicModalOpen)"
                 x-show="topicModalOpen"
@@ -348,33 +384,67 @@
                 @keydown.escape.window="requestClose()"
                 @keydown.tab="trapFocus($event)"
             >
-                <div x-ref="dialog" class="material-modal topic-modal-shell outline-none" role="dialog" aria-modal="true" aria-labelledby="presentation-topic-modal-title" tabindex="-1">
-                    <div class="material-modal-head">
-                        <div>
-                            <h2 id="presentation-topic-modal-title">{{ __('materials.choose_topic') }}</h2>
-                            <p>{{ __('materials.choose_topic_hint') }}</p>
+                <div x-ref="dialog" class="material-modal pres-picker outline-none" role="dialog" aria-modal="true" aria-labelledby="presentation-topic-modal-title" tabindex="-1">
+                    <div class="pres-picker__head">
+                        <div class="min-w-0">
+                            <h2 id="presentation-topic-modal-title" class="pres-picker__title">{{ __('materials.choose_topic') }}</h2>
+                            <p class="pres-picker__sub" x-text="topicPickerSubtitle()"></p>
                         </div>
                         <button type="button" @click="closeTopicPicker()" class="material-modal-close" aria-label="{{ __('navigation.close') }}">
                             <x-menu.icon name="x" class="h-4 w-4" />
                         </button>
                     </div>
-                    <div class="material-modal-body topic-modal-body">
-                        <div class="topic-modal-search-wrap">
-                            <x-menu.icon name="search" class="topic-modal-search-icon h-4 w-4" />
-                            <input x-ref="topicSearchInput" x-model="topicSearch" type="search" class="topic-modal-search topic-modal-search--with-icon" placeholder="{{ __('materials.search_topic') }}">
-                        </div>
-                        <div x-show="filteredTopics().length > 0" class="topic-modal-list">
-                            <template x-for="topic in filteredTopics()" :key="`${topic.subject_id}-${topic.grade_id}-${topic.slug}`">
-                                <button type="button" @click="chooseCatalogTopic(topic)" class="topic-modal-item topic-topic-item">
-                                    <span class="topic-modal-item-index" x-text="topic.week || topic.quarter || '-'"></span>
-                                    <span class="min-w-0">
-                                        <strong class="block text-sm" x-text="topic.label"></strong>
-                                        <small class="topic-modal-item-meta" x-text="topicTimeline(topic) || form.subject_name"></small>
-                                    </span>
-                                </button>
-                            </template>
-                        </div>
-                        <div x-show="filteredTopics().length === 0" class="topic-modal-empty">{{ __('materials.topic_picker_empty') }}</div>
+
+                    <div class="pres-picker__search">
+                        <x-menu.icon name="search" class="pres-picker__search-icon h-4 w-4" aria-hidden="true" />
+                        <input
+                            x-ref="topicSearchInput"
+                            x-model="topicSearch"
+                            @input="topicHighlight = 0"
+                            @keydown.arrow-down.prevent="moveTopic(1)"
+                            @keydown.arrow-up.prevent="moveTopic(-1)"
+                            @keydown.enter.prevent="commitTopicPick()"
+                            type="search"
+                            class="pres-picker__input"
+                            role="combobox"
+                            aria-controls="presentation-topic-list"
+                            :aria-expanded="filteredTopics().length > 0 ? 'true' : 'false'"
+                            placeholder="{{ __('materials.search_topic') }}">
+                        <button type="button" x-show="topicSearch" x-cloak @click="topicSearch = ''; $refs.topicSearchInput.focus()" class="pres-picker__clear" aria-label="{{ __('navigation.close') }}">
+                            <x-menu.icon name="x" class="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                    </div>
+
+                    <div id="presentation-topic-list" class="pres-picker__list" role="listbox" x-show="filteredTopics().length > 0">
+                        <template x-for="(topic, index) in filteredTopics()" :key="`${topic.subject_id}-${topic.grade_id}-${topic.slug}`">
+                            <button
+                                type="button"
+                                role="option"
+                                @click="chooseCatalogTopic(topic)"
+                                @mousemove="topicHighlight = index"
+                                :aria-selected="index === topicHighlight ? 'true' : 'false'"
+                                class="pres-picker__item"
+                                :class="index === topicHighlight ? 'is-active' : ''"
+                            >
+                                <span class="pres-picker__index" x-text="topic.week || topic.quarter || '·'"></span>
+                                <span class="pres-picker__text">
+                                    <strong x-text="topic.label"></strong>
+                                    <small x-text="topicTimeline(topic) || form.subject_name"></small>
+                                </span>
+                                <x-menu.icon name="arrow-right" class="pres-picker__go h-4 w-4" aria-hidden="true" />
+                            </button>
+                        </template>
+                    </div>
+
+                    <div x-show="filteredTopics().length === 0" class="pres-picker__empty">
+                        <p x-text="catalog.topics.length === 0 || !form.subject_id ? @js(__('materials.topic_picker_empty')) : @js(__('materials.presentation_topic_search_empty'))"></p>
+                    </div>
+
+                    <div class="pres-picker__foot">
+                        <button type="button" @click="useTypedTopic()" :disabled="!typedTopicIsUsable()" class="pres-picker__use" data-topic-use-typed>
+                            <x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />
+                            <span x-text="typedTopicLabel()"></span>
+                        </button>
                     </div>
                 </div>
             </div>

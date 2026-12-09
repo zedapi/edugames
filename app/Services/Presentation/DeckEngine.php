@@ -220,7 +220,7 @@ quiz: questions[3-5], shaped as
 closing: title, subtitle, homework[2-3]
 
 Rules:
-- Return the requested slide count. Slide 1 is title, the last slide is closing.
+- Return exactly the planned number of slides, in the planned order. Slide 1 is title, the last slide is closing. Never stop early and never merge two planned slides into one.
 - `answer` repeats one option word for word. Never answer with a letter.
 - The closing slide needs all three: `title` a short thank-you line in the deck language, `subtitle` one sentence carrying the lesson's idea and not a repeat of the title, `homework` 2 to 3 items.
 - Short classroom text: one sentence per bullet, normally 3-6 list items.
@@ -233,20 +233,50 @@ Rules:
 GUIDE;
 }
 
-function deck_slide_plan(int $slideCount): string
+function deck_slide_roles(int $slideCount): array
 {
+    // One numbered line per slide. The earlier plan named the 10- and 15-slide
+    // shapes by pointing at the 8-slide plan the model was never shown, so the
+    // model built the plan it could read and came back eight slides short.
     $plans = [
-        6 => 'title, goals, concept, practice, summary, closing',
-        8 => 'title, goals, concept, structure or process, comparison or significance, practice, summary, closing',
-        10 => 'the 8-slide plan plus one further concept slide and one further practice slide',
-        15 => 'title, goals, concept, structure or process, comparison, significance, practice, summary, closing, with further concept and practice slides until the count is reached',
+        6 => ['title', 'goals', 'concept', 'practice', 'summary', 'closing'],
+        8 => ['title', 'goals', 'concept', 'structure or process', 'comparison', 'practice', 'summary', 'closing'],
+        10 => ['title', 'goals', 'concept', 'concept', 'structure or process', 'comparison', 'significance', 'practice', 'summary', 'closing'],
+        15 => ['title', 'goals', 'concept', 'concept', 'structure or process', 'comparison', 'significance', 'practice', 'concept', 'structure or process', 'comparison', 'significance', 'practice', 'summary', 'closing'],
     ];
 
-    $plan = $plans[$slideCount] ?? $plans[15];
+    if (isset($plans[$slideCount])) {
+        return $plans[$slideCount];
+    }
 
-    return "Plan for $slideCount slides: $plan.\n"
-        ."Concept is definition, fact or formula; structure or process is steps or timeline; comparison is two-col or table; practice is quiz or bullets.\n"
-        .'Keep the middle order: concept, structure or process, comparison, significance, practice, summary.';
+    $middle = ['concept', 'structure or process', 'comparison', 'significance', 'practice'];
+    $roles = ['title', 'goals'];
+
+    for ($index = 0; $index < max(0, $slideCount - 4); $index++) {
+        $roles[] = $middle[$index % count($middle)];
+    }
+
+    $roles[] = 'summary';
+    $roles[] = 'closing';
+
+    return $roles;
+}
+
+function deck_slide_plan(int $slideCount): string
+{
+    $roles = deck_slide_roles($slideCount);
+    $count = count($roles);
+    $lines = [];
+
+    foreach ($roles as $index => $role) {
+        $lines[] = ($index + 1).'. '.$role;
+    }
+
+    return "The deck is exactly $count slides. Build them one by one against this plan:\n"
+        .implode("\n", $lines)."\n"
+        ."concept is definition, fact or formula; structure or process is steps or timeline; comparison is two-col or table; significance is cards, bullets or fact; practice is quiz or bullets.\n"
+        ."Before answering, count the objects in `slides`: there must be exactly $count, no more and no fewer. "
+        ."A deck of any other length is rejected by the server and the teacher sees an error.";
 }
 
 function deck_language_name(string $code): string

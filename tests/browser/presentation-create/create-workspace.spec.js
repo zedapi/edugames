@@ -19,15 +19,25 @@ const TEMPLATE_COUNT = 12;
 const VIEW_URL = `${ORIGIN}/en/materials/presentation/4e0f1a9c-0000-4000-8000-000000000000`;
 
 let posted = null;
+let refuse = false;
 
 const serve = async (page) => {
     posted = null;
+    refuse = false;
 
     await page.context().route('**/*', (route) => {
         const url = new URL(route.request().url());
 
         if (url.pathname === '/api/v1/presentation/deck') {
             posted = JSON.parse(route.request().postData() || '{}');
+
+            if (refuse) {
+                return route.fulfill({
+                    status: 422,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ message: 'AI generatsiyada xatolik yuz berdi.' }),
+                });
+            }
 
             return route.fulfill({
                 contentType: 'application/json',
@@ -76,9 +86,14 @@ const open = async (page, fixture, { width = 1280, scheme = 'light' } = {}) => {
     await page.waitForFunction(() => window.Alpine !== undefined);
 };
 
+const chooseSubject = async (page, index = 0) => {
+    await page.locator('#presentation-subject').click();
+    await page.locator('[role="option"]:visible').nth(index).click();
+};
+
 const fill = async (page, { topic = 'Fotosintez' } = {}) => {
     await page.locator('.pres-grade').first().click();
-    await page.locator('#presentation-subject').selectOption({ index: 1 });
+    await chooseSubject(page);
     await page.locator('#presentation-topic').fill(topic);
 };
 
@@ -146,7 +161,7 @@ test('refuses an empty topic, keeps every entered value and posts nothing', asyn
     await open(page, 'create-en');
 
     await page.locator('.pres-grade').first().click();
-    await page.locator('#presentation-subject').selectOption({ index: 1 });
+    await chooseSubject(page);
     await page.locator('#presentation-topic').fill('Fo');
 
     await page.locator('[data-presentation-submit]').click();
@@ -154,7 +169,7 @@ test('refuses an empty topic, keeps every entered value and posts nothing', asyn
     await expect(page.locator('.pres-error[role="alert"]:visible')).toHaveCount(1);
     expect(posted).toBeNull();
     await expect(page.locator('#presentation-topic')).toHaveValue('Fo');
-    await expect(page.locator('#presentation-subject')).not.toHaveValue('');
+    await expect(page.locator('#presentation-subject')).not.toHaveText('');
 });
 
 test('gives each button radio group one tab stop and moves it with the arrow keys', async ({ page }) => {
@@ -182,7 +197,7 @@ test('names the error on the control it belongs to', async ({ page }) => {
     await open(page, 'create-en');
 
     await page.locator('.pres-grade').first().click();
-    await page.locator('#presentation-subject').selectOption({ index: 1 });
+    await chooseSubject(page);
     await page.locator('#presentation-topic').fill('Fo');
     await page.locator('[data-presentation-submit]').click();
 
@@ -199,7 +214,7 @@ test('drops a catalogue topic when the grade it was picked for changes', async (
     const grades = page.locator('.pres-grade:not(.pres-grade--other)');
 
     await grades.first().click();
-    await page.locator('#presentation-subject').selectOption({ index: 1 });
+    await chooseSubject(page);
 
     // The seeded catalogue carries no topic rows, so the picker cannot be driven
     // from the modal here; this calls the handler its buttons call.
@@ -214,6 +229,50 @@ test('drops a catalogue topic when the grade it was picked for changes', async (
     await page.locator('#presentation-topic').fill('O\'z mavzusi');
     await grades.nth(2).click();
     await expect(page.locator('#presentation-topic')).toHaveValue('O\'z mavzusi');
+});
+
+test('reports a failed generation in a dialog that offers another run', async ({ page }) => {
+    await serve(page);
+    await open(page, 'create-en');
+
+    refuse = true;
+    await fill(page);
+    await page.locator('[data-presentation-submit]').click();
+
+    const dialog = page.locator('[data-presentation-failure]');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute('role', 'alertdialog');
+    await expect(page.locator('.material-outcome')).toHaveCount(0);
+    await expect(page.locator('#presentation-topic')).toHaveValue('Fotosintez');
+
+    await expect
+        .poll(() => page.evaluate(() => document.querySelector('[data-presentation-failure]').contains(document.activeElement)))
+        .toBe(true);
+
+    posted = null;
+    await page.locator('[data-presentation-retry]').click();
+    await expect.poll(() => posted !== null).toBe(true);
+    await expect(dialog).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+});
+
+test('writes a topic typed into the picker back into the field', async ({ page }) => {
+    await serve(page);
+    await open(page, 'create-en');
+
+    await page.locator('.pres-grade').first().click();
+    await chooseSubject(page);
+    await page.locator('[data-topic-picker-open]').click();
+
+    await expect(page.locator('[data-topic-use-typed]')).toBeDisabled();
+
+    await page.locator('.pres-picker__input').fill('Fotosintez bosqichlari');
+    await page.locator('[data-topic-use-typed]').click();
+
+    await expect(page.locator('#presentation-topic')).toHaveValue('Fotosintez bosqichlari');
+    await expect(page.locator('.pres-picker')).toBeHidden();
 });
 
 test('shows the refusal panel instead of the workspace once the allowance is spent', async ({ page }) => {
@@ -293,7 +352,7 @@ test('the topic modal traps focus, closes on Escape and gives focus back', async
     await open(page, 'create-en');
 
     await page.locator('.pres-grade').first().click();
-    await page.locator('#presentation-subject').selectOption({ index: 1 });
+    await chooseSubject(page);
 
     await page.locator('[data-topic-picker-open]:visible').click();
 

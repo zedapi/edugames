@@ -11,6 +11,7 @@ window.presentationMaterial = (config = {}) => ({
     catalog: config.catalog || { grades: [], subjects: [], topics: [] },
     quickLanguages: Array.isArray(config.quickLanguages) ? config.quickLanguages : [],
     restLanguages: Array.isArray(config.restLanguages) ? config.restLanguages : [],
+    allLanguages: [],
     templates: Array.isArray(config.templates) ? config.templates : [],
     templateFallback: String(config.templateFallback || ''),
     usage: config.usage || null,
@@ -27,6 +28,7 @@ window.presentationMaterial = (config = {}) => ({
     otherSubject: '',
     subjectChoice: '',
     topicFromCatalog: false,
+    topicHighlight: 0,
     previewReady: false,
     previewTimer: null,
     previouslyFocusedElement: null,
@@ -45,6 +47,8 @@ window.presentationMaterial = (config = {}) => ({
         slide_count: 10,
     },
     init() {
+        this.allLanguages = [...this.quickLanguages, ...this.restLanguages];
+
         window.addEventListener('message', (event) => {
             if (event.origin !== window.location.origin
                 || event.source !== this.$refs.preview?.contentWindow
@@ -229,6 +233,35 @@ window.presentationMaterial = (config = {}) => ({
 
         return this.catalog.subjects.filter((subject) => this.catalogSubjectMatchesGrade(subject, gradeId));
     },
+    subjectOptions() {
+        return [
+            ...this.filteredSubjects(),
+            { id: 'other', label: this.labels.otherSubject || '' },
+        ];
+    },
+    subjectTriggerLabel() {
+        if (!this.hasGrade()) {
+            return this.labels.selectGrade || '';
+        }
+
+        if (this.subjectChoice === 'other') {
+            return this.labels.otherSubject || '';
+        }
+
+        return normalizeText(this.form.subject_name).trim() || this.labels.selectSubject || '';
+    },
+    pickSubject(option) {
+        this.subjectChoice = String(option?.id ?? '');
+        this.applySubjectChoice();
+    },
+    languageOptions() {
+        return this.allLanguages;
+    },
+    languageTriggerLabel() {
+        const match = this.allLanguages.find((language) => language.code === this.form.lang);
+
+        return match?.native || String(this.form.lang || '').toUpperCase();
+    },
     applySubjectChoice() {
         this.fieldErrors.subject = '';
         this.dropCatalogTopic();
@@ -275,10 +308,58 @@ window.presentationMaterial = (config = {}) => ({
             return normalizeText(topic.label).toLowerCase().includes(query);
         });
     },
+    topicPickerSubtitle() {
+        return String(this.labels.topicFound || '').replace(':count', String(this.filteredTopics().length));
+    },
+    typedTopicQuery() {
+        return normalizeText(this.topicSearch).trim();
+    },
+    typedTopicIsUsable() {
+        return this.typedTopicQuery().length >= 3;
+    },
+    typedTopicLabel() {
+        const query = this.typedTopicQuery();
+
+        return query === ''
+            ? String(this.labels.topicUseEmpty || '')
+            : String(this.labels.topicUseTyped || '').replace(':topic', query);
+    },
+    useTypedTopic() {
+        if (!this.typedTopicIsUsable()) {
+            return;
+        }
+
+        this.form.topic = this.typedTopicQuery();
+        this.topicFromCatalog = false;
+        this.fieldErrors.topic = '';
+        this.closeTopicPicker();
+    },
+    moveTopic(step) {
+        const total = this.filteredTopics().length;
+
+        if (total === 0) {
+            return;
+        }
+
+        this.topicHighlight = (this.topicHighlight + step + total) % total;
+        this.$nextTick(() => this.$el.querySelector('.pres-picker__item.is-active')?.scrollIntoView({ block: 'nearest' }));
+    },
+    commitTopicPick() {
+        const topic = this.filteredTopics()[this.topicHighlight];
+
+        if (topic) {
+            this.chooseCatalogTopic(topic);
+
+            return;
+        }
+
+        this.useTypedTopic();
+    },
     openTopicPicker() {
         if (this.busy || this.redirecting) return;
         this.previouslyFocusedElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         this.topicSearch = normalizeText(this.form.topic || '').trim();
+        this.topicHighlight = 0;
         this.topicModalOpen = true;
         this.$nextTick(() => this.$refs.topicSearchInput?.focus());
     },
@@ -445,19 +526,5 @@ window.presentationMaterial = (config = {}) => ({
     },
     showOutcome(message) {
         this.outcome = outcomeNotice(message, this.labels.savedTitle, this.routes.savedIndex);
-
-        if (!this.outcome) {
-            return;
-        }
-
-        this.$nextTick(() => window.requestAnimationFrame(() => {
-            const node = this.$refs.outcomeNotice;
-
-            if (!node || node.offsetParent === null) {
-                return;
-            }
-
-            node.scrollIntoView({ block: 'nearest' });
-        }));
     },
 });
