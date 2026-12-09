@@ -282,7 +282,7 @@ class MaterialController extends Controller
                 'envelope' => data_get($record->payload, 'data'),
                 'updatedAt' => $record->updated_at?->toIso8601String(),
                 'savedUuid' => (string) $record->uuid,
-                'templates' => \App\Support\PresentationTemplates::labels(),
+                'templates' => \App\Support\PresentationTemplates::all(),
             ]),
             default => abort(404),
         };

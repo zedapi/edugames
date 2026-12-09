@@ -57,20 +57,6 @@ class PresentationTemplates
     }
 
     /**
-     * @return array<string, string>
-     */
-    public static function labels(): array
-    {
-        $labels = [];
-
-        foreach (self::ids() as $id) {
-            $labels[$id] = self::label($id);
-        }
-
-        return $labels;
-    }
-
-    /**
      * Resolves what the teacher asked for into a concrete template id. `auto` is
      * answered from the grade and the subject so a stored deck never carries it.
      */
