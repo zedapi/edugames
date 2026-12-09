@@ -7,6 +7,7 @@ use Illuminate\Contracts\Auth\Authenticatable as UserContract;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\ParallelTesting;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
@@ -21,6 +22,18 @@ abstract class TestCase extends BaseTestCase
         if ($connection !== 'sqlite' || $database !== ':memory:') {
             throw new RuntimeException(
                 'Tests must use the in-memory SQLite database. Clear Laravel config cache before running tests.'
+            );
+        }
+
+        // `--parallel` gives every worker its own database but one shared Redis, so two
+        // workers writing the same game's leaderboard keys read each other's rows. The
+        // token partitions the key space the same way it partitions the database.
+        $token = ParallelTesting::token();
+
+        if ($token !== false && $token !== null && (string) $token !== '') {
+            $app['config']->set(
+                'database.redis.options.prefix',
+                (string) $app['config']->get('database.redis.options.prefix').'t'.$token.'-'
             );
         }
 
