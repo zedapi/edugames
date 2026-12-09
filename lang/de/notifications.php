@@ -61,6 +61,7 @@ return [
         'premium_valid_until' => 'Bis :date',
         'premium_cta' => 'Funktionen entdecken',
         'payment_receipt_cta' => 'Zahlungsverlauf',
+        'renew_cta' => 'Tarif verlängern',
         'payment_success_message' => 'Herzlichen Glückwunsch — der Tarif <b>:plan</b> ist jetzt in Ihrem Konto aktiv. Ihre Zahlung über :amount :currency wurde bestätigt.',
         'payment_success_started_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":tarifname"</b> ist jetzt in Ihrem Konto aktiv.
 Alle <b>:tarifname</b>-Funktionen stehen Ihnen ab sofort offen.
@@ -85,7 +86,7 @@ Alle <b>:tarifname</b>-Funktionen bleiben Ihnen offen.
         'payment_success_queued_title' => ':tarifname verlängert sich am :start_date',
         'payment_success_queued_message' => 'Ihre Verlängerung von <b>":tarifname"</b> ist bezahlt. Sie beginnt am :start_date und gilt bis :expire_date; bis dahin bleibt Ihr aktueller Tarif bestehen. Bezahlt: :amount :currency. Zahlungs-ID: <code>:payment_id</code>.',
         'payment_failed_message' => 'Ihre Zahlung über :amount :currency für den Tarif :plan konnte nicht abgeschlossen werden. Zahlungs-ID: :payment_id. Versuchen Sie es erneut oder kontaktieren Sie den Support.',
-        'subscription_granted_title' => 'Administrator hat ein Abo zugewiesen',
+        'subscription_granted_title' => 'Ihnen wurde der Tarif „:plan“ zugewiesen',
         'subscription_granted_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":plan"</b> ist auf Ihrem Konto aktiv.
 Alle im Tarif enthaltenen Funktionen stehen ab sofort zur Verfügung.
 <b>Gültig bis:</b> :date
@@ -101,8 +102,10 @@ Alle im Tarif enthaltenen Funktionen stehen ab sofort zur Verfügung.
 <a href=":support_url">Wenn Sie diese Zahlung nicht veranlasst haben, melden Sie sich sofort bei uns</a>
 <b>:thanks</b>',
         'subscription_revoked_title' => 'Administrator hat ein Abo widerrufen',
-        'subscription_granted_queued_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":plan"</b> beginnt am :start und gilt bis :date. Bis dahin bleibt Ihr aktueller Tarif bestehen. Zugewiesen von :actor. <a href=":support_url">Wenn Sie das nicht erwartet haben, kontaktieren Sie uns sofort</a>',
-        'subscription_granted_payment_queued_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":plan"</b> beginnt am :start und gilt bis :date. Bis dahin bleibt Ihr aktueller Tarif bestehen. Betrag: :amount :currency. Zahlungs-ID: <code>:payment_id</code>. Zugewiesen von :actor. <a href=":support_url">Wenn Sie diese Zahlung nicht getätigt haben, kontaktieren Sie uns sofort</a>',
+        'subscription_granted_queued_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":plan"</b> beginnt am :start und gilt bis :date. Bis dahin bleibt Ihr aktueller Tarif bestehen. Zugewiesen von :actor. <a href=":support_url">Wenn Sie das nicht erwartet haben, kontaktieren Sie uns sofort</a>
+<b>:thanks</b>',
+        'subscription_granted_payment_queued_message' => 'Herzlichen Glückwunsch, <b>:name</b> — der Tarif <b>":plan"</b> beginnt am :start und gilt bis :date. Bis dahin bleibt Ihr aktueller Tarif bestehen. Betrag: :amount :currency. Zahlungs-ID: <code>:payment_id</code>. Zugewiesen von :actor. <a href=":support_url">Wenn Sie diese Zahlung nicht getätigt haben, kontaktieren Sie uns sofort</a>
+<b>:thanks</b>',
         'subscription_revoked_message' => ':actor hat das Abo :plan in Ihrem Konto widerrufen. Der Zahlungsverlauf bleibt erhalten. Wenden Sie sich bei Fragen an den Support.',
         'subscription_auto_renew_stopped_title' => 'Automatische Verlängerung ausgeschaltet',
         'subscription_auto_renew_stopped_message' => ':actor hat Ihr Konto auf den Tarif :plan umgestellt. Die automatische Verlängerung wurde ausgeschaltet, weil der von Ihnen vereinbarte Preis nicht mehr gilt — bezahlen Sie den nächsten Zeitraum, um sie wieder einzuschalten.',

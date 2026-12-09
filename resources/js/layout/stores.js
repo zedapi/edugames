@@ -1,6 +1,7 @@
 import { normalizeThemeMode, resolveTheme } from './theme-preference';
 
 const SIDEBAR_DESKTOP_BREAKPOINT = 1280;
+const SIDEBAR_EXPANDED_STORAGE_KEY = 'edugames:sidebar-expanded';
 let sidebarMobileTrigger = null;
 
 function readStoredThemeMode() {
@@ -31,6 +32,24 @@ function applyTheme(theme, mode) {
     }
     body?.classList.toggle('dark', isDark);
     body?.classList.toggle('bg-gray-900', isDark);
+}
+
+function readStoredSidebarExpanded() {
+    try {
+        const stored = window.localStorage?.getItem(SIDEBAR_EXPANDED_STORAGE_KEY);
+
+        return stored === null ? true : stored !== 'false';
+    } catch (_) {
+        return true;
+    }
+}
+
+function writeStoredSidebarExpanded(expanded) {
+    try {
+        window.localStorage?.setItem(SIDEBAR_EXPANDED_STORAGE_KEY, expanded ? 'true' : 'false');
+    } catch (_) {
+        // Ignore storage write failures; the sidebar still works for this page.
+    }
 }
 
 function appScrollContainer() {
@@ -175,14 +194,17 @@ function registerThemeStore() {
 }
 
 function createSidebarStore() {
+    const initialDesktopExpanded = readStoredSidebarExpanded();
+    const initiallyDesktop = window.matchMedia(`(min-width: ${SIDEBAR_DESKTOP_BREAKPOINT}px)`).matches;
+
     return {
         desktopBreakpoint: SIDEBAR_DESKTOP_BREAKPOINT,
         initialized: false,
         viewportQuery: null,
         handleViewportChange: null,
-        isDesktop: window.matchMedia(`(min-width: ${SIDEBAR_DESKTOP_BREAKPOINT}px)`).matches,
-        desktopExpanded: true,
-        isExpanded: window.matchMedia(`(min-width: ${SIDEBAR_DESKTOP_BREAKPOINT}px)`).matches,
+        isDesktop: initiallyDesktop,
+        desktopExpanded: initialDesktopExpanded,
+        isExpanded: initiallyDesktop && initialDesktopExpanded,
         isMobileOpen: false,
         init() {
             if (this.initialized) {
@@ -201,7 +223,7 @@ function createSidebarStore() {
             }
 
             window.addEventListener('orientationchange', this.handleViewportChange, { passive: true });
-            this.syncViewport(true);
+            this.syncViewport();
         },
         matchesDesktop() {
             if (this.viewportQuery && typeof this.viewportQuery.matches === 'boolean') {
@@ -210,13 +232,13 @@ function createSidebarStore() {
 
             return window.matchMedia(`(min-width: ${this.desktopBreakpoint}px)`).matches;
         },
-        syncViewport(forceExpanded = false) {
+        syncViewport() {
             const desktop = this.matchesDesktop();
             this.isDesktop = desktop;
 
             if (desktop) {
                 this.isMobileOpen = false;
-                this.isExpanded = forceExpanded ? true : this.desktopExpanded;
+                this.isExpanded = this.desktopExpanded;
             } else {
                 this.desktopExpanded = this.isExpanded || this.desktopExpanded;
                 this.isExpanded = false;
@@ -249,6 +271,7 @@ function createSidebarStore() {
             const anchor = captureScrollAnchor();
             this.isExpanded = !this.isExpanded;
             this.desktopExpanded = this.isExpanded;
+            writeStoredSidebarExpanded(this.desktopExpanded);
             this.isMobileOpen = false;
             this.syncBodyScroll();
             preserveScrollAnchor(anchor);

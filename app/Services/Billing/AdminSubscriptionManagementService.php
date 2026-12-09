@@ -793,7 +793,7 @@ class AdminSubscriptionManagementService
             'sender_type' => $actor instanceof User ? User::class : Notification::SENDER_TYPE_SYSTEM,
             'sender_id' => $actor?->getKey(),
             'type' => 'success',
-            'title' => __('notifications.billing.subscription_granted_title', [], $locale),
+            'title' => __('notifications.billing.subscription_granted_title', ['plan' => $planName], $locale),
             'message' => $message,
             'message_key' => $messageKey,
             'params' => $params,

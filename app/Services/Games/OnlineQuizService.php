@@ -1200,6 +1200,7 @@ class OnlineQuizService
     {
         $query = OnlineQuizSubject::query()
             ->with([
+                'user:id,name,is_verified',
                 'grade:id,name,name_ru,number',
                 'subject:id,name,name_ru,name_en,name_de,name_es',
                 'coverMedia:id,uuid,disk,path,original_name,mime_type,metadata',

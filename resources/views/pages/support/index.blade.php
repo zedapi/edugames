@@ -243,12 +243,18 @@
                                                         @endif
                                                     </span>
                                                     <div class="min-w-0">
-                                                        <p class="truncate text-sm font-semibold text-gray-900 dark:text-white">{{ $requesterName }}</p>
+                                                        <p class="flex min-w-0 items-center gap-1 truncate text-sm font-semibold text-gray-900 dark:text-white">
+                                                            <span class="truncate">{{ $requesterName }}</span>
+                                                            @if ($ticket->user?->is_verified)
+                                                                <img src="{{ asset('images/icons/verified.svg') }}" alt="{{ __('profile.verified_user') }}" class="h-4 w-4 shrink-0" draggable="false" />
+                                                            @endif
+                                                        </p>
                                                         <p class="truncate text-xs text-gray-500 dark:text-gray-400">{{ $requesterEmail ?: __('support.unknown_sender') }}</p>
                                                         @if ($ticket->assignedAdmin)
                                                             <div class="mt-1 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
                                                                 <x-menu.icon name="support" class="h-3.5 w-3.5 shrink-0" />
                                                                 <span class="truncate">{{ $ticket->assignedAdmin->name }}</span>
+                                                                <x-verified-badge :user="$ticket->assignedAdmin" size="xs" />
                                                             </div>
                                                         @endif
                                                     </div>
@@ -358,7 +364,12 @@
                                                             {{ $ticket->number ?: $ticket->public_id }}
                                                         </a>
                                                     </div>
-                                                    <p class="mt-1 truncate text-sm font-medium text-gray-700 dark:text-gray-200">{{ $requesterName }}</p>
+                                                    <p class="mt-1 flex min-w-0 items-center gap-1 truncate text-sm font-medium text-gray-700 dark:text-gray-200">
+                                                        <span class="truncate">{{ $requesterName }}</span>
+                                                        @if ($ticket->user?->is_verified)
+                                                            <img src="{{ asset('images/icons/verified.svg') }}" alt="{{ __('profile.verified_user') }}" class="h-4 w-4 shrink-0" draggable="false" />
+                                                        @endif
+                                                    </p>
                                                     <p class="truncate text-xs text-gray-500 dark:text-gray-400">{{ $requesterEmail ?: __('support.unknown_sender') }}</p>
                                                 </div>
 

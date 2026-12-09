@@ -189,7 +189,12 @@
                                             <a :href="notification.detailUrl" class="block">
                                                 <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                                                     <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
-                                                        <span class="min-w-0 truncate font-medium text-gray-700 dark:text-gray-300" x-text="notification.senderName"></span>
+                                                        <span class="inline-flex min-w-0 max-w-full items-center gap-1 truncate font-medium text-gray-700 dark:text-gray-300">
+                                                            <span class="truncate" x-text="notification.senderName"></span>
+                                                            <template x-if="notification.senderIsVerified">
+                                                                <img src="{{ asset('images/icons/verified.svg') }}" alt="{{ __('profile.verified_user') }}" class="h-4 w-4 shrink-0" draggable="false" />
+                                                            </template>
+                                                        </span>
                                                         <span class="h-1 w-1 shrink-0 rounded-full bg-gray-400"></span>
                                                         <span class="inline-flex min-w-0 max-w-full items-center truncate rounded-full border border-gray-200 bg-white/70 px-2.5 py-0.5 font-medium text-gray-600 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-300" x-text="notification.typeLabel"></span>
                                                     </div>

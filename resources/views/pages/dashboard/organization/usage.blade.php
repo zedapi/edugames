@@ -47,7 +47,10 @@
                             @foreach ($summary['rows'] as $row)
                                 <tr>
                                     <td class="px-3 py-3">
-                                        <span class="block font-medium text-gray-900 dark:text-white">{{ $row['name'] }}</span>
+                                        <span class="flex items-center gap-1.5 font-medium text-gray-900 dark:text-white">
+                                            <span class="truncate">{{ $row['name'] }}</span>
+                                            <x-verified-badge :verified="$row['is_verified']" size="xs" />
+                                        </span>
                                         <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('organization.seat_statuses.'.$row['seat_status']) }}</span>
                                     </td>
                                     @foreach ($summary['features'] as $feature)

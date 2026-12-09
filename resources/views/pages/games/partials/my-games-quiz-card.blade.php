@@ -12,6 +12,7 @@
     $launchUrl = route('games.online-quiz.live', ['locale' => app()->getLocale(), 'subject' => $subject->getKey()]);
     $fallbackCover = trim((string) config('games.catalog.online_quiz.image'));
     $gradeBadge = $subject->gradeBadge();
+    $authorName = trim((string) ($subject->user?->name ?? ''));
     $chip = 'inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800';
     $secondaryButton = 'inline-flex h-11 w-full whitespace-nowrap items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white/90 px-4 text-sm font-semibold text-gray-700 shadow-theme-xs transition hover:-translate-y-0.5 hover:border-brand-200 hover:text-brand-600 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-200 dark:hover:border-brand-500/30';
 @endphp
@@ -61,6 +62,14 @@
                 <x-menu.icon name="warning" class="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{{ trans_choice('online-quiz.manage.need_more_questions', $missingQuestions, ['count' => $missingQuestions]) }}</span>
             </p>
+        @endif
+
+        @if ($authorName !== '')
+            <div class="mt-3 flex items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
+                <x-menu.icon name="user-profile" class="h-4 w-4 shrink-0" />
+                <span class="min-w-0 truncate">{{ __('games.by_author', ['name' => $authorName]) }}</span>
+                <x-verified-badge :user="$subject->user" />
+            </div>
         @endif
 
         <div class="mt-auto flex flex-col gap-2 pt-4 pointer-events-auto">

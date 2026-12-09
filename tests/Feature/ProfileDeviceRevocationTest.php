@@ -267,3 +267,34 @@ it('requires recent authentication to log out other sessions', function (): void
     expect($otherDevice->fresh()->revoked_at)->toBeNull();
     $this->assertDatabaseHas('sessions', ['id' => 'stale-other-session']);
 });
+
+/**
+ * The freshness delay has no re-authentication escape hatch. `RecentAuthentication` is
+ * stamped by an ordinary sign-in as well as by a password challenge, so honouring it here
+ * would hand the attacker the very window this gate exists to deny.
+ */
+it('still withholds revocation from a session that just signed in and holds a fresh auth stamp', function (): void {
+    config()->set('session.driver', 'database');
+    config()->set('session.table', 'sessions');
+    config()->set('edugames.security.session_revocation_freshness_hours', 24);
+
+    $user = User::factory()->create();
+    $request = Request::create('/profile', 'GET');
+    $session = app('session.store');
+    $session->start();
+    $session->put(\App\Support\RecentAuthentication::SESSION_KEY, now()->timestamp);
+    $request->setLaravelSession($session);
+
+    UserDevice::query()->create([
+        'user_id' => $user->getKey(),
+        'session_id' => $session->getId(),
+        'device_name' => 'Current browser',
+        'signed_in_at' => now(),
+        'last_used_at' => now(),
+    ]);
+
+    $policy = app(\App\Services\Auth\SessionRevocationPolicy::class);
+
+    expect($policy->availableAt($request, $user))->not->toBeNull()
+        ->and($policy->allowsRevokingOtherSessions($request, $user))->toBeFalse();
+});

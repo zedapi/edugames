@@ -16,6 +16,7 @@
             'type_label' => (string) ($material['type_label'] ?? ''),
             'summary' => (string) ($material['summary'] ?? ''),
             'author' => (string) ($material['author']['name'] ?? ''),
+            'author_is_verified' => (bool) ($material['author']['is_verified'] ?? false),
             'views_count' => (int) ($material['views_count'] ?? 0),
             'view_url' => (string) ($material['public_view_url'] ?? ''),
         ])
@@ -61,6 +62,9 @@
                                     <span class="mt-2 inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-gray-500 dark:text-gray-400">
                                         <x-menu.icon name="user-profile" class="h-3.5 w-3.5 shrink-0 text-brand-500" />
                                         <span class="truncate">{{ $material['author'] }}</span>
+                                        @if ($material['author_is_verified'])
+                                            <x-verified-badge :verified="$material['author_is_verified']" />
+                                        @endif
                                     </span>
                                 @endif
                                 <p class="mt-3 line-clamp-2 text-sm leading-7 text-gray-500 dark:text-gray-400">{{ $material['summary'] ?: __('materials.saved_card_text') }}</p>

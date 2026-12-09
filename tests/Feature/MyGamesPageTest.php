@@ -94,6 +94,24 @@ it('lists every set the user owns across games, newest edit first, and nobody el
         ->assertDontSee('Deleted set');
 });
 
+it('shows verified authors on owned game and online quiz cards', function (): void {
+    $this->owner->forceFill(['is_verified' => true])->saveQuietly();
+    myGameSet($this->owner, 'Verified game');
+    myQuizSubject($this->owner, 'Verified quiz');
+
+    $this->actingAs($this->owner)
+        ->get('/uz/my-games?tab=sets')
+        ->assertOk()
+        ->assertSee(asset('images/icons/verified.svg'), false)
+        ->assertSee('Verified game');
+
+    $this->actingAs($this->owner)
+        ->get('/uz/my-games?tab=quiz')
+        ->assertOk()
+        ->assertSee(asset('images/icons/verified.svg'), false)
+        ->assertSee('Verified quiz');
+});
+
 it('links each card to the play route of its own game', function (): void {
     $set = myGameSet($this->owner, 'Pairs', 'match_pairs');
 

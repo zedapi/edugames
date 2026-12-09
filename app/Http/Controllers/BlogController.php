@@ -25,7 +25,7 @@ class BlogController extends Controller
         $locale = app()->getLocale();
 
         $posts = BlogPost::query()
-            ->with(['author', 'category', 'coverImage'])
+            ->with(['author:id,name,is_verified', 'category', 'coverImage'])
             ->forLocale($locale)
             ->published()
             ->when($sort === 'popular', fn ($query) => $query->orderByDesc('views_count')->orderByDesc('published_at'))
@@ -64,7 +64,7 @@ class BlogController extends Controller
             ->firstOrFail();
 
         $posts = BlogPost::query()
-            ->with(['author', 'category', 'coverImage'])
+            ->with(['author:id,name,is_verified', 'category', 'coverImage'])
             ->forLocale(app()->getLocale())
             ->published()
             ->where('category_id', $category->getKey())
@@ -95,7 +95,7 @@ class BlogController extends Controller
     public function show(Request $request, string $locale, string $slug): View
     {
         $post = BlogPost::query()
-            ->with(['author', 'category', 'coverImage'])
+            ->with(['author:id,name,is_verified', 'category', 'coverImage'])
             ->forLocale(app()->getLocale())
             ->published()
             ->where('slug', $slug)
@@ -103,7 +103,7 @@ class BlogController extends Controller
 
         $this->views->record($post, $request);
         $post->refresh();
-        $post->loadMissing(['author', 'category', 'coverImage']);
+        $post->loadMissing(['author:id,name,is_verified', 'category', 'coverImage']);
 
         $relatedPosts = BlogPost::query()
             ->with(['category', 'coverImage'])

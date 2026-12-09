@@ -43,6 +43,7 @@
                         <span class="inline-flex items-center gap-1.5">
                             <x-menu.icon name="user-profile" class="h-4 w-4 text-gray-400" aria-hidden="true" />
                             {{ __('blog.written_by') }} {{ $post->author->name }}
+                            <x-verified-badge :user="$post->author" />
                         </span>
                     @endif
                     <time datetime="{{ $post->published_at?->toIso8601String() }}" class="inline-flex items-center gap-1.5">

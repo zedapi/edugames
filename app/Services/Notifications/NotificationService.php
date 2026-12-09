@@ -368,6 +368,7 @@ class NotificationService
                     'typeLabel' => __('notifications.types.'.$type),
                     'senderName' => $sender?->name ?: $this->fallbackSenderName($senderKind),
                     'senderKind' => $senderKind,
+                    'senderIsVerified' => $sender !== null && (bool) $sender->is_verified,
                     'senderIcon' => $this->senderIcon($senderKind),
                     'senderAvatarUrl' => $useAvatar ? ($sender ? UserProfileData::avatarUrl($sender) : UserProfileData::defaultAvatarUrl()) : null,
                     // The resolver is self-scoped: it ignores its {user} segment and answers with
@@ -1012,10 +1013,26 @@ class NotificationService
     private function linkLabel(Notification $notification, ?User $viewer = null): string
     {
         $locale = $this->notificationLocale($viewer);
+        $messageKey = trim((string) ($notification->message_key ?? ''));
+
+        if ($this->needsRenewalCta($messageKey)) {
+            return __('notifications.billing.renew_cta', [], $locale);
+        }
 
         return $this->announcesPlanActivation($notification)
             ? __('notifications.billing.payment_receipt_cta', [], $locale)
             : __('notifications.open_link', [], $locale);
+    }
+
+    private function needsRenewalCta(string $messageKey): bool
+    {
+        return str_starts_with($messageKey, 'notifications.billing.subscription_expiring')
+            || str_starts_with($messageKey, 'notifications.billing.subscription_ends_today')
+            || str_starts_with($messageKey, 'notifications.billing.subscription_lapsed')
+            || str_starts_with($messageKey, 'notifications.billing.subscription_ended')
+            || str_starts_with($messageKey, 'notifications.billing.payment_failed')
+            || str_starts_with($messageKey, 'notifications.billing.renewal_failed')
+            || str_starts_with($messageKey, 'notifications.billing.subscription_renewal_held');
     }
 
     /**

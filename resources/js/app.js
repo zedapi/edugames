@@ -3845,11 +3845,25 @@ window.notificationDropdown = (config = {}) => ({
                 : (encodings[0] || 'aes128gcm'),
         };
     },
+    async ensureBrowserPushSubscription(registration) {
+        let subscription = await registration.pushManager.getSubscription();
+
+        // Permission has already been granted, so repairing a missing
+        // subscription is silent and does not trigger a browser prompt.
+        if (!subscription && this.browserPushPermission === 'granted') {
+            subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: browserPushBase64ToUint8Array(this.browserPush.publicKey),
+            });
+        }
+
+        return subscription;
+    },
     async syncBrowserPushState() {
         const registration = await this.ensureBrowserPushRegistration();
-        const subscription = await registration.pushManager.getSubscription();
 
         this.browserPushPermission = this.browserPushPermissionValue();
+        const subscription = await this.ensureBrowserPushSubscription(registration);
         this.browserPushSubscribed = Boolean(subscription?.endpoint);
         this.browserPushEndpoint = this.browserPushSubscribed ? String(subscription.endpoint || '') : '';
 
@@ -3913,14 +3927,7 @@ window.notificationDropdown = (config = {}) => ({
             }
 
             const registration = await this.ensureBrowserPushRegistration();
-            let subscription = await registration.pushManager.getSubscription();
-
-            if (!subscription) {
-                subscription = await registration.pushManager.subscribe({
-                    userVisibleOnly: true,
-                    applicationServerKey: browserPushBase64ToUint8Array(this.browserPush.publicKey),
-                });
-            }
+            const subscription = await this.ensureBrowserPushSubscription(registration);
 
             await this.persistBrowserPushSubscription(subscription, true);
         } catch (error) {
@@ -4698,11 +4705,25 @@ window.notificationPage = (config = {}) => ({
                 : (encodings[0] || 'aes128gcm'),
         };
     },
+    async ensureBrowserPushSubscription(registration) {
+        let subscription = await registration.pushManager.getSubscription();
+
+        // Permission has already been granted, so repairing a missing
+        // subscription is silent and does not trigger a browser prompt.
+        if (!subscription && this.browserPushPermission === 'granted') {
+            subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: browserPushBase64ToUint8Array(this.browserPush.publicKey),
+            });
+        }
+
+        return subscription;
+    },
     async syncBrowserPushState() {
         const registration = await this.ensureBrowserPushRegistration();
-        const subscription = await registration.pushManager.getSubscription();
 
         this.browserPushPermission = this.browserPushPermissionValue();
+        const subscription = await this.ensureBrowserPushSubscription(registration);
         this.browserPushSubscribed = Boolean(subscription?.endpoint);
         this.browserPushEndpoint = this.browserPushSubscribed ? String(subscription.endpoint || '') : '';
 
@@ -4766,14 +4787,7 @@ window.notificationPage = (config = {}) => ({
             }
 
             const registration = await this.ensureBrowserPushRegistration();
-            let subscription = await registration.pushManager.getSubscription();
-
-            if (!subscription) {
-                subscription = await registration.pushManager.subscribe({
-                    userVisibleOnly: true,
-                    applicationServerKey: browserPushBase64ToUint8Array(this.browserPush.publicKey),
-                });
-            }
+            const subscription = await this.ensureBrowserPushSubscription(registration);
 
             await this.persistBrowserPushSubscription(subscription, true);
         } catch (error) {
@@ -4908,15 +4922,16 @@ const resolveSupportPresenceClientId = () => {
     }
 };
 
-// Escaped first, then only our own anchors are inserted, and only for http(s):
-// the matched text can no longer carry a quote or a bracket that breaks out.
+// Escaped first, then only our own anchors/tags are inserted. Support messages are
+// user-authored, so the renderer deliberately supports a small, safe Markdown subset
+// instead of trusting arbitrary HTML from a chat message.
 const SUPPORT_LINK_PATTERN = /(?:https?:\/\/|www\.)[^\s<]+|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:uz|com|net|org|ru|info|io|dev|app|edu|gov|me|biz)(?![a-z0-9-])(?:\/[^\s<]*)?/gi;
 
 const SUPPORT_HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
 const escapeSupportHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => SUPPORT_HTML_ESCAPES[ch]);
 
-const linkifySupportText = (value) => escapeSupportHtml(value).replace(SUPPORT_LINK_PATTERN, (match) => {
+const linkifyEscapedSupportText = (value) => String(value ?? '').replace(SUPPORT_LINK_PATTERN, (match) => {
     const trimmed = match.replace(/(?:[.,;:!?)\]]|&quot;|&#39;)+$/, '');
 
     if (trimmed === '') {
@@ -4927,6 +4942,159 @@ const linkifySupportText = (value) => escapeSupportHtml(value).replace(SUPPORT_L
 
     return `<a href="${href}" target="_blank" rel="noopener noreferrer nofollow" class="underline decoration-1 underline-offset-2 transition hover:opacity-80">${trimmed}</a>${match.slice(trimmed.length)}`;
 });
+
+const linkifySupportText = (value) => linkifyEscapedSupportText(escapeSupportHtml(value));
+
+const renderSupportInlineMarkdown = (value) => {
+    let html = escapeSupportHtml(value);
+    const protectedParts = [];
+    const protect = (part) => {
+        const token = `\u0000SUPPORT_${protectedParts.length}\u0000`;
+        protectedParts.push(part);
+
+        return token;
+    };
+
+    html = html.replace(/`([^`\n]+)`/g, (_, code) => protect(`<code>${code}</code>`));
+    html = html.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/gi, (_, label, url) => (
+        protect(`<a href="${url}" target="_blank" rel="noopener noreferrer nofollow" class="underline decoration-1 underline-offset-2 transition hover:opacity-80">${label}</a>`)
+    ));
+    // Links are resolved and held aside before emphasis runs: an underscore inside a
+    // URL or an identifier is not emphasis, and running emphasis first truncated the
+    // link at the first one.
+    html = linkifyEscapedSupportText(html);
+    html = html.replace(/<a\b[^>]*>.*?<\/a>/gi, (anchor) => protect(anchor));
+    html = html.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/(^|[^\w])__([^_\n]+)__(?![\w])/g, '$1<strong>$2</strong>');
+    html = html.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+    html = html.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+    html = html.replace(/(^|[^\w])_([^_\n]+)_(?![\w])/g, '$1<em>$2</em>');
+
+    return html.replace(/\u0000SUPPORT_(\d+)\u0000/g, (_, index) => protectedParts[Number(index)] ?? '');
+};
+
+const renderSupportMarkdown = (value) => {
+    const lines = String(value ?? '').replace(/\r\n?/g, '\n').split('\n');
+    const blocks = [];
+    let paragraph = [];
+    let listType = null;
+    let listItems = [];
+    let quoteLines = [];
+    let codeLines = [];
+    let inCode = false;
+
+    const flushParagraph = () => {
+        if (paragraph.length === 0) {
+            return;
+        }
+
+        blocks.push(`<p>${paragraph.map((line) => renderSupportInlineMarkdown(line)).join('<br>')}</p>`);
+        paragraph = [];
+    };
+    const flushList = () => {
+        if (!listType || listItems.length === 0) {
+            return;
+        }
+
+        blocks.push(`<${listType}>${listItems.map((item) => `<li>${renderSupportInlineMarkdown(item)}</li>`).join('')}</${listType}>`);
+        listType = null;
+        listItems = [];
+    };
+    const flushQuote = () => {
+        if (quoteLines.length === 0) {
+            return;
+        }
+
+        blocks.push(`<blockquote>${quoteLines.map((line) => renderSupportInlineMarkdown(line)).join('<br>')}</blockquote>`);
+        quoteLines = [];
+    };
+    const flushCode = () => {
+        blocks.push(`<pre><code>${escapeSupportHtml(codeLines.join('\n'))}</code></pre>`);
+        codeLines = [];
+    };
+
+    lines.forEach((line) => {
+        const trimmed = line.trim();
+
+        if (inCode) {
+            if (/^```/.test(trimmed)) {
+                flushCode();
+                inCode = false;
+            } else {
+                codeLines.push(line);
+            }
+
+            return;
+        }
+
+        if (/^```/.test(trimmed)) {
+            flushParagraph();
+            flushList();
+            flushQuote();
+            inCode = true;
+
+            return;
+        }
+
+        if (trimmed === '') {
+            flushParagraph();
+            flushList();
+            flushQuote();
+
+            return;
+        }
+
+        const heading = line.match(/^\s*(#{1,3})\s+(.+?)\s*#*\s*$/);
+        if (heading) {
+            flushParagraph();
+            flushList();
+            flushQuote();
+            const level = heading[1].length;
+            blocks.push(`<h${level}>${renderSupportInlineMarkdown(heading[2])}</h${level}>`);
+
+            return;
+        }
+
+        const unordered = line.match(/^\s*[-*+]\s+(.+)$/);
+        const ordered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+        if (unordered || ordered) {
+            flushParagraph();
+            flushQuote();
+            const nextType = unordered ? 'ul' : 'ol';
+
+            if (listType && listType !== nextType) {
+                flushList();
+            }
+
+            listType = nextType;
+            listItems.push((unordered || ordered)[1]);
+
+            return;
+        }
+
+        const quote = line.match(/^\s*>\s?(.*)$/);
+        if (quote) {
+            flushParagraph();
+            flushList();
+            quoteLines.push(quote[1]);
+
+            return;
+        }
+
+        flushList();
+        flushQuote();
+        paragraph.push(line);
+    });
+
+    if (inCode) {
+        flushCode();
+    }
+    flushParagraph();
+    flushList();
+    flushQuote();
+
+    return blocks.join('');
+};
 window.supportTicketPage = (config = {}) => ({
     ticket: config.ticket && typeof config.ticket === 'object' ? config.ticket : {},
     counterpart: config.counterpart && typeof config.counterpart === 'object' ? config.counterpart : null,
@@ -4976,6 +5144,7 @@ window.supportTicketPage = (config = {}) => ({
         replyingTo: config.labels?.replyingTo ?? 'Replying to',
         editingMessage: config.labels?.editingMessage ?? 'Editing message',
         editTextOnly: config.labels?.editTextOnly ?? 'Editing changes the message text only.',
+        markdownHint: config.labels?.markdownHint ?? 'Markdown: **bold**, *italic*, `code`, [link](https://...)',
         edited: config.labels?.edited ?? 'edited',
         messageDeleted: config.labels?.messageDeleted ?? 'Message deleted.',
         selectedFiles: config.labels?.selectedFiles ?? ':count selected',
@@ -7973,7 +8142,7 @@ window.supportTicketPage = (config = {}) => ({
         return this.draftLength() > Math.floor(this.messageMaxLength * 0.8);
     },
     messageHtml(message) {
-        return linkifySupportText(message?.message ?? '');
+        return message?.isDeleted ? linkifySupportText(message?.message ?? '') : renderSupportMarkdown(message?.message ?? '');
     },
     isNearBottom() {
         const list = this.$refs.messageList;

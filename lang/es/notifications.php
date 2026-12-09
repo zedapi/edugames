@@ -61,6 +61,7 @@ return [
         'premium_valid_until' => 'Hasta el :date',
         'premium_cta' => 'Descubre tus funciones',
         'payment_receipt_cta' => 'Historial de pagos',
+        'renew_cta' => 'Renovar plan',
         'payment_success_message' => 'Enhorabuena: el plan <b>:plan</b> ya está activo en tu cuenta. Tu pago de :amount :currency fue confirmado.',
         'payment_success_started_message' => 'Enhorabuena, <b>:name</b>: el plan <b>":tarifname"</b> ya está activo en tu cuenta.
 Todas las funciones de <b>:tarifname</b> están disponibles desde este momento.
@@ -85,7 +86,7 @@ Todas las funciones de <b>:tarifname</b> siguen disponibles.
         'payment_success_queued_title' => ':tarifname se renueva el :start_date',
         'payment_success_queued_message' => 'La renovación de <b>":tarifname"</b> está pagada. Empieza el :start_date y dura hasta el :expire_date; hasta entonces sigue vigente su plan actual. Importe pagado: :amount :currency. ID de pago: <code>:payment_id</code>.',
         'payment_failed_message' => 'No pudimos completar el pago de :amount :currency para el plan :plan. ID de pago: :payment_id. Inténtelo de nuevo o contacte con soporte.',
-        'subscription_granted_title' => 'El administrador asignó una suscripción',
+        'subscription_granted_title' => 'Se le asignó el plan «:plan»',
         'subscription_granted_message' => 'Enhorabuena, <b>:name</b>: el plan <b>":plan"</b> está activo en su cuenta.
 Todo lo que incluye el plan está disponible desde este momento.
 <b>Vigente hasta:</b> :date
@@ -101,8 +102,10 @@ Todo lo que incluye el plan está disponible desde este momento.
 <a href=":support_url">Si no realizó este pago, contáctenos de inmediato</a>
 <b>:thanks</b>',
         'subscription_revoked_title' => 'El administrador revocó una suscripción',
-        'subscription_granted_queued_message' => 'Enhorabuena, <b>:name</b>: el plan <b>":plan"</b> empieza el :start y dura hasta el :date. Hasta entonces sigue vigente su plan actual. Asignado por :actor. <a href=":support_url">Si no lo esperaba, contáctenos de inmediato</a>',
-        'subscription_granted_payment_queued_message' => 'Enhorabuena, <b>:name</b>: el plan <b>":plan"</b> empieza el :start y dura hasta el :date. Hasta entonces sigue vigente su plan actual. Importe: :amount :currency. ID de pago: <code>:payment_id</code>. Asignado por :actor. <a href=":support_url">Si usted no hizo este pago, contáctenos de inmediato</a>',
+        'subscription_granted_queued_message' => 'Enhorabuena, <b>:name</b>: el plan <b>":plan"</b> empieza el :start y dura hasta el :date. Hasta entonces sigue vigente su plan actual. Asignado por :actor. <a href=":support_url">Si no lo esperaba, contáctenos de inmediato</a>
+<b>:thanks</b>',
+        'subscription_granted_payment_queued_message' => 'Enhorabuena, <b>:name</b>: el plan <b>":plan"</b> empieza el :start y dura hasta el :date. Hasta entonces sigue vigente su plan actual. Importe: :amount :currency. ID de pago: <code>:payment_id</code>. Asignado por :actor. <a href=":support_url">Si usted no hizo este pago, contáctenos de inmediato</a>
+<b>:thanks</b>',
         'subscription_revoked_message' => ':actor revocó la suscripción :plan de su cuenta. El historial de pagos se conservó. Contacte con soporte si tiene preguntas.',
         'subscription_auto_renew_stopped_title' => 'Renovación automática desactivada',
         'subscription_auto_renew_stopped_message' => ':actor cambió tu cuenta al plan :plan. La renovación automática se desactivó porque el precio que aceptaste ya no se aplica: paga el siguiente periodo para volver a activarla.',

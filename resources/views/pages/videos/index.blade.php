@@ -23,6 +23,7 @@
                         @foreach ($lessons as $lesson)
                             @php
                                 $authorName = $lesson->oembed_author_name ?: $lesson->creator?->name;
+                                $platformAuthor = blank($lesson->oembed_author_name) ? $lesson->creator : null;
                             @endphp
 
                             <article
@@ -78,6 +79,7 @@
                                             <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
                                                 <x-menu.icon name="user-profile" class="h-3.5 w-3.5 text-brand-500" />
                                                 {{ __('videos.youtube_author', ['author' => $authorName]) }}
+                                                <x-verified-badge :user="$platformAuthor" size="xs" />
                                             </span>
                                         @endif
                                         @if ($lesson->published_at)

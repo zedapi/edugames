@@ -61,7 +61,7 @@ class OrganizationDashboardController extends Controller
             'canManage' => true,
             'seatSummary' => $this->seatSummary($organization, $licence),
             'members' => OrganizationMember::query()
-                ->with(['user:id,name,email,last_login_at'])
+                ->with(['user:id,name,email,is_verified,last_login_at'])
                 ->where('organization_id', $organization->getKey())
                 ->orderByRaw("CASE WHEN seat_status = '".SeatStatus::Removed->value."' THEN 1 ELSE 0 END")
                 ->orderBy('id')
@@ -73,7 +73,7 @@ class OrganizationDashboardController extends Controller
                 ->orderByDesc('id')
                 ->get(),
             'joinRequests' => OrganizationJoinRequest::query()
-                ->with('user:id,name,email')
+                ->with('user:id,name,email,is_verified')
                 ->where('organization_id', $organization->getKey())
                 ->where('status', OrganizationJoinRequest::STATUS_PENDING)
                 ->orderBy('id')

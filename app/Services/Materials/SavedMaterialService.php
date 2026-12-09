@@ -77,7 +77,7 @@ class SavedMaterialService
             ->when($type, fn ($query) => $query->where('item_type', $type))
             ->whereNull('deleted_at')
             ->latest()
-            ->with('user:id,name')
+            ->with('user:id,name,is_verified')
             ->paginate($this->resolvePageSize($perPage))
             ->withQueryString()
             ->through(fn (SavedItem $item): array => $this->mapSummary($item));
@@ -143,7 +143,7 @@ class SavedMaterialService
             )
             ->whereNull('deleted_at')
             ->latest()
-            ->with('user:id,name')
+            ->with('user:id,name,is_verified')
             ->paginate($this->resolvePageSize($perPage))
             ->withQueryString()
             ->through(fn (SavedItem $item): array => $this->mapSummary($item) + [
@@ -505,6 +505,7 @@ class SavedMaterialService
             'last_opened_at_label' => optional($item->last_opened_at)?->format('d.m.Y H:i'),
             'author' => [
                 'name' => (string) ($item->user?->name ?? ''),
+                'is_verified' => $item->user !== null && (bool) $item->user->is_verified,
             ],
             'is_trashed' => $item->trashed(),
         ];

@@ -103,7 +103,12 @@
                     </h1>
 
                     <div class="col-span-2 row-start-2 mt-3 flex min-w-0 flex-wrap items-center gap-2 text-sm text-gray-500 sm:col-start-2 sm:col-end-3 sm:row-start-1 sm:mt-0 dark:text-gray-400">
-                        <span class="font-medium text-gray-700 dark:text-gray-300">{{ $notification['senderName'] }}</span>
+                        <span class="inline-flex items-center gap-1 font-medium text-gray-700 dark:text-gray-300">
+                            {{ $notification['senderName'] }}
+                            @if ($notification['senderIsVerified'])
+                                <img src="{{ asset('images/icons/verified.svg') }}" alt="{{ __('profile.verified_user') }}" class="h-4 w-4" draggable="false" />
+                            @endif
+                        </span>
                         <span class="h-1 w-1 rounded-full bg-gray-400"></span>
                         <span>{{ $notification['typeLabel'] }}</span>
                         <span class="h-1 w-1 rounded-full bg-gray-400"></span>

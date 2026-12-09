@@ -576,6 +576,11 @@ it('hides staff presence from users and exposes user last seen to staff', functi
 
     expect($messagePayload['senderIsVerified'])->toBeTrue()
         ->and($messagePayload['senderUsername'])->toBeNull();
+
+    $chatHtml = $this->actingAs($owner)->get('/uz/support/'.$ticket->public_id)->assertOk()->getContent();
+
+    expect($chatHtml)->toContain('message.senderIsVerified')
+        ->and($chatHtml)->toContain('images/icons/verified.svg');
 });
 
 it('allows repeated support presence heartbeats without throttling normal chat usage', function () {

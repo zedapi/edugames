@@ -12,8 +12,15 @@ class TelegramBotApiClient
 {
     private ?int $lastStatus = null;
 
-    public function sendMessage(string $chatId, string $text): bool
-    {
+    /**
+     * @param  array<string, mixed>|null  $replyMarkup
+     */
+    public function sendMessage(
+        string $chatId,
+        string $text,
+        ?string $parseMode = null,
+        ?array $replyMarkup = null,
+    ): bool {
         $this->lastStatus = null;
         $token = trim((string) config('edugames.notifications.telegram.bot_token'));
 
@@ -22,12 +29,21 @@ class TelegramBotApiClient
         }
 
         try {
-            $response = $this->request($token)
-                ->post('/sendMessage', [
-                    'chat_id' => $chatId,
-                    'text' => $this->limitText($text),
-                    'disable_web_page_preview' => true,
-                ]);
+            $payload = [
+                'chat_id' => $chatId,
+                'text' => $this->limitText($text),
+                'disable_web_page_preview' => true,
+            ];
+
+            if ($parseMode !== null && trim($parseMode) !== '') {
+                $payload['parse_mode'] = $parseMode;
+            }
+
+            if ($replyMarkup !== null && $replyMarkup !== []) {
+                $payload['reply_markup'] = $replyMarkup;
+            }
+
+            $response = $this->request($token)->post('/sendMessage', $payload);
         } catch (Throwable $e) {
             // The bot token is part of the request URL, so the original exception
             // (and any chained `previous`) must never reach logs or failed_jobs.

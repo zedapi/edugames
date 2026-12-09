@@ -54,6 +54,7 @@
 
                                 <h1 class="text-2xl font-semibold text-gray-800 dark:text-white/90">{{ $set->title }}</h1>
                                 <p class="mt-3 max-w-3xl text-sm leading-7 text-gray-500 dark:text-gray-400">{{ $set->description ?: $set->pageSummary() }}</p>
+                                @include('pages.games.partials.author-line')
                             </div>
                         </div>
                     </div>

@@ -61,6 +61,7 @@ return [
         'premium_valid_until' => 'До :date',
         'premium_cta' => 'Посмотреть возможности',
         'payment_receipt_cta' => 'История платежей',
+        'renew_cta' => 'Продлить тариф',
         'payment_success_message' => 'Поздравляем — тариф <b>:plan</b> активирован в вашем аккаунте. Платеж :amount :currency подтвержден.',
         'payment_success_started_message' => 'Поздравляем, <b>:name</b> — тариф <b>":tarifname"</b> активирован в вашем аккаунте.
 Все возможности тарифа <b>:tarifname</b> открыты для вас с этой минуты.
@@ -85,7 +86,7 @@ return [
         'payment_success_queued_title' => ':tarifname продлевается с :start_date',
         'payment_success_queued_message' => 'Продление <b>":tarifname"</b> оплачено. Оно начнётся :start_date и будет действовать до :expire_date; до этого действует ваш текущий тариф. Оплачено: :amount :currency. ID платежа: <code>:payment_id</code>.',
         'payment_failed_message' => 'Не удалось завершить платеж :amount :currency за тариф :plan. ID платежа: :payment_id. Попробуйте еще раз или обратитесь в поддержку.',
-        'subscription_granted_title' => 'Администратор назначил подписку',
+        'subscription_granted_title' => 'Вам назначен тариф «:plan»',
         'subscription_granted_message' => 'Поздравляем, <b>:name</b> — тариф <b>":plan"</b> активирован на вашем аккаунте.
 Все возможности тарифа открыты с этого момента.
 <b>Действует до:</b> :date
@@ -101,8 +102,10 @@ return [
 <a href=":support_url">Если вы не совершали этот платёж, свяжитесь с нами сразу</a>
 <b>:thanks</b>',
         'subscription_revoked_title' => 'Администратор отменил подписку',
-        'subscription_granted_queued_message' => 'Поздравляем, <b>:name</b> — тариф <b>":plan"</b> начнётся :start и будет действовать до :date. До этого действует ваш текущий тариф. Назначил: :actor. <a href=":support_url">Если вы этого не ожидали, сразу свяжитесь с нами</a>',
-        'subscription_granted_payment_queued_message' => 'Поздравляем, <b>:name</b> — тариф <b>":plan"</b> начнётся :start и будет действовать до :date. До этого действует ваш текущий тариф. Сумма: :amount :currency. ID платежа: <code>:payment_id</code>. Назначил: :actor. <a href=":support_url">Если вы не совершали этот платёж, сразу свяжитесь с нами</a>',
+        'subscription_granted_queued_message' => 'Поздравляем, <b>:name</b> — тариф <b>":plan"</b> начнётся :start и будет действовать до :date. До этого действует ваш текущий тариф. Назначил: :actor. <a href=":support_url">Если вы этого не ожидали, сразу свяжитесь с нами</a>
+<b>:thanks</b>',
+        'subscription_granted_payment_queued_message' => 'Поздравляем, <b>:name</b> — тариф <b>":plan"</b> начнётся :start и будет действовать до :date. До этого действует ваш текущий тариф. Сумма: :amount :currency. ID платежа: <code>:payment_id</code>. Назначил: :actor. <a href=":support_url">Если вы не совершали этот платёж, сразу свяжитесь с нами</a>
+<b>:thanks</b>',
         'subscription_revoked_message' => ':actor отменил подписку :plan в вашем аккаунте. История платежей сохранена. Если у вас есть вопросы, обратитесь в поддержку.',
         'subscription_auto_renew_stopped_title' => 'Автопродление отключено',
         'subscription_auto_renew_stopped_message' => ':actor перевёл ваш аккаунт на тариф :plan. Автопродление отключено, так как согласованная вами цена больше не действует — оплатите следующий период, чтобы включить его снова.',

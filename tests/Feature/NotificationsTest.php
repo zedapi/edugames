@@ -334,6 +334,37 @@ it('uses sender icons instead of placeholder avatars for system and admin notifi
         ->and($adminPayload['senderKind'])->toBe('admin');
 });
 
+it('publishes the verified sender state for notifications and exposes the badge on every notification surface', function () {
+    $sender = User::factory()->create(['is_verified' => true]);
+    $recipientUser = User::factory()->create();
+    $notification = Notification::query()->create([
+        'sender_type' => User::class,
+        'sender_id' => $sender->getKey(),
+        'type' => 'info',
+        'title' => 'Verified sender',
+        'message' => 'This message has a verified sender.',
+        'created_at' => now(),
+    ]);
+    $recipient = NotificationRecipient::query()->create([
+        'notification_id' => $notification->getKey(),
+        'user_id' => $recipientUser->getKey(),
+        'created_at' => now(),
+    ]);
+
+    $payload = app(NotificationService::class)->presentRecipient($recipient);
+
+    expect($payload['senderIsVerified'])->toBeTrue();
+
+    $dropdown = file_get_contents(resource_path('views/components/header/notification-dropdown.blade.php'));
+    $index = file_get_contents(resource_path('views/pages/notifications/index.blade.php'));
+    $show = file_get_contents(resource_path('views/pages/notifications/show.blade.php'));
+
+    expect($dropdown)->toContain('notification.senderIsVerified')
+        ->and($index)->toContain('notification.senderIsVerified')
+        ->and($show)->toContain("\$notification['senderIsVerified']")
+        ->and($show)->toContain('images/icons/verified.svg');
+});
+
 it('ships the notification sound as a static file that no php route claims', function () {
     expect(is_file(public_path('assets/notification/new-notification.mp3')))->toBeTrue();
 

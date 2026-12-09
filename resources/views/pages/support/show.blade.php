@@ -71,6 +71,7 @@
                     'editTextOnly' => __('support.edit_text_only'),
                     'jumpToLatest' => __('support.jump_to_latest'),
                     'messageTooLong' => __('support.message_too_long'),
+                    'markdownHint' => __('support.markdown_hint'),
                     'edited' => __('support.edited'),
                     'messageDeleted' => __('support.message_deleted'),
                     'selectedFiles' => __('support.selected_files'),
@@ -248,7 +249,18 @@
                                                         <span class="min-w-0" x-text="labels.aiLabel"></span>
                                                     </span>
                                                 </template>
-                                                <p class="whitespace-pre-line break-words" :class="message.isDeleted ? 'italic opacity-75' : ''" x-html="messageHtml(message)"></p>
+                                                <template x-if="!message.isOwn || message.senderIsVerified">
+                                                    <div class="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold" :class="message.isOwn ? 'text-white/80' : 'text-gray-500 dark:text-gray-400'">
+                                                        <span x-show="!message.isOwn" x-text="message.senderName"></span>
+                                                        <template x-if="message.senderIsVerified">
+                                                            <span class="inline-flex items-center gap-1" role="img" aria-label="{{ __('profile.verified_user') }}" title="{{ __('profile.verified_user') }}">
+                                                                <img src="{{ asset('images/icons/verified.svg') }}" alt="" class="h-4 w-4" draggable="false" />
+                                                                <span class="sr-only">{{ __('profile.verified_user') }}</span>
+                                                            </span>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                                <div class="support-message-markdown break-words" :class="message.isDeleted ? 'italic opacity-75' : ''" x-html="messageHtml(message)"></div>
 
                                                 <template x-if="message.attachments && message.attachments.length">
                                                     <div class="mt-3 grid gap-2">
@@ -559,6 +571,7 @@
                                             <x-menu.icon name="paper-airplane" class="h-5 w-5" />
                                         </button>
                                     </div>
+                                    <p class="mt-1 px-1 text-[11px] text-gray-400 dark:text-gray-500" x-text="labels.markdownHint"></p>
                                 </div>
                             </div>
                         </form>

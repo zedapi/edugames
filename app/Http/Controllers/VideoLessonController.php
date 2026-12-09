@@ -17,7 +17,7 @@ class VideoLessonController extends Controller
         $locale = app()->getLocale();
 
         $lessons = VideoLesson::query()
-            ->with('creator')
+            ->with('creator:id,name,is_verified')
             ->forLocale($locale)
             ->published()
             ->orderBy('sort_order')
@@ -41,7 +41,7 @@ class VideoLessonController extends Controller
     public function show(string $locale, string $slug): View
     {
         $lesson = VideoLesson::query()
-            ->with('creator')
+            ->with('creator:id,name,is_verified')
             ->forLocale(app()->getLocale())
             ->published()
             ->where('slug', $slug)

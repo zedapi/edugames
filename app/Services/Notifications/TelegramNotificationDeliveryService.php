@@ -7,6 +7,7 @@ use App\Models\NotificationDeliveryAttempt;
 use App\Models\NotificationRecipient;
 use App\Models\TelegramConnection;
 use App\Services\Billing\SubscriptionReminderService;
+use App\Support\NotificationLink;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
@@ -83,14 +84,19 @@ class TelegramNotificationDeliveryService
         $attempt->refresh();
         $message = $this->messageForRecipient($recipient);
 
-        if ($message === '') {
+        if ($message['text'] === '') {
             $attempt->markSuppressed('empty_message');
 
             return;
         }
 
         try {
-            if (! $this->client->sendMessage($connection->telegram_chat_id, $message)) {
+            if (! $this->client->sendMessage(
+                $connection->telegram_chat_id,
+                $message['text'],
+                $message['parse_mode'],
+                $message['reply_markup'],
+            )) {
                 if (in_array($this->client->lastStatus(), [401, 403], true)) {
                     $this->disableConnection($connection);
                     $attempt->markSuppressed('telegram_connection_disabled');
@@ -225,17 +231,118 @@ class TelegramNotificationDeliveryService
         return in_array($category, $categories, true);
     }
 
-    private function messageForRecipient(NotificationRecipient $recipient): string
+    private function messageForRecipient(NotificationRecipient $recipient): array
     {
         $presented = $this->notifications->presentRecipient($recipient) ?? [];
+        $notification = $recipient->notification;
         $title = trim((string) ($presented['title'] ?? ''));
-        // Markup-free: the Bot API call sends no `parse_mode`.
-        $body = trim((string) ($presented['messagePlain'] ?? $presented['preview'] ?? ''));
-        $target = trim((string) ($presented['targetUrl'] ?? $presented['detailUrl'] ?? ''));
+        $message = trim((string) ($presented['message'] ?? ''));
+        $bodySource = trim((string) ($presented['messageHtml'] ?? $message));
+        $body = $this->telegramHtml($bodySource !== ''
+            ? $bodySource
+            : (string) ($presented['messagePlain'] ?? $presented['preview'] ?? ''));
+        $heading = $title !== '' ? trim($this->statusEmoji($notification).' '.$title) : '';
 
-        return collect([$title, $body, $target])
-            ->filter(fn (string $line): bool => $line !== '')
-            ->implode("\n");
+        if ($heading === '' && $body === '') {
+            return [
+                'text' => '',
+                'parse_mode' => 'HTML',
+                'reply_markup' => null,
+            ];
+        }
+
+        return [
+            'text' => implode("\n\n", array_filter([
+                $heading !== '' ? '<b>'.$this->escapeTelegram($heading).'</b>' : null,
+                $body,
+            ])),
+            'parse_mode' => 'HTML',
+            'reply_markup' => $this->inlineKeyboard($presented),
+        ];
+    }
+
+    private function statusEmoji(?Notification $notification): string
+    {
+        $messageKey = $notification === null ? '' : trim((string) $notification->message_key);
+
+        if (str_contains($messageKey, 'subscription_granted')) {
+            return '🎁';
+        }
+
+        return match ($notification === null ? '' : strtolower(trim((string) $notification->type))) {
+            'success' => '✅',
+            'warning' => '⚠️',
+            'error', 'danger' => '❌',
+            default => 'ℹ️',
+        };
+    }
+
+    private function telegramHtml(string $value): string
+    {
+        $value = str_replace(
+            ['<br>', '<br/>', '<br />', '<p>', '</p>'],
+            ['', '', '', '', "\n\n"],
+            $value,
+        );
+        $value = str_replace(['\\r\\n', '\\n', '\\r', "\r\n", "\r"], "\n", $value);
+        $value = (string) preg_replace('/\n{3,}/u', "\n\n", $value);
+        $value = (string) preg_replace_callback(
+            '/<a\b[^>]*\bhref=(["\'])(.*?)\1[^>]*>/iu',
+            static fn (array $match): string => '<a href="'.$match[2].'">',
+            $value,
+        );
+
+        return $this->escapeLooseAngles(
+            trim(strip_tags($value, '<a><b><strong><i><em><u><s><del><code><pre>'))
+        );
+    }
+
+    /**
+     * `strip_tags()` keeps a "<" that does not open a tag, and the Bot API rejects the
+     * whole message when it reads one under `parse_mode=HTML`. Escape those while the
+     * tags Telegram does support are held aside.
+     */
+    private function escapeLooseAngles(string $html): string
+    {
+        $tags = [];
+        $held = (string) preg_replace_callback(
+            '#</?(?:a|b|strong|i|em|u|s|del|code|pre)\b[^>]*>#i',
+            static function (array $match) use (&$tags): string {
+                $tags[] = $match[0];
+
+                return "\x00".(count($tags) - 1)."\x00";
+            },
+            str_replace("\x00", '', $html),
+        );
+
+        $held = str_replace(['<', '>'], ['&lt;', '&gt;'], $held);
+
+        return (string) preg_replace_callback(
+            '/\x00(\d+)\x00/',
+            static fn (array $match): string => $tags[(int) $match[1]] ?? '',
+            $held,
+        );
+    }
+
+    private function escapeTelegram(string $value): string
+    {
+        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    private function inlineKeyboard(array $presented): ?array
+    {
+        $url = NotificationLink::toFrontendUrl($presented['targetUrl'] ?? $presented['detailUrl'] ?? null);
+        $label = trim((string) ($presented['linkLabel'] ?? ''));
+
+        if ($url === null || $label === '') {
+            return null;
+        }
+
+        return [
+            'inline_keyboard' => [[
+                ['text' => $label, 'url' => $url],
+            ]],
+        ];
     }
 
     /**

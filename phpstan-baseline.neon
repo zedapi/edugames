@@ -564,11 +564,6 @@ parameters:
 			count: 1
 			path: app/Services/Materials/SavedMaterialService.php
 
-		-
-			message: '#^Relation ''user'' is not found in App\\Models\\SavedItem model\.$#'
-			identifier: larastan.relationExistence
-			count: 4
-			path: app/Services/Materials/SavedMaterialService.php
 
 		-
 			message: '#^Using nullsafe property access "\?\-\>email" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'

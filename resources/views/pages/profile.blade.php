@@ -74,6 +74,7 @@
                 'deviceRevokeConfirmTitle' => __('profile.device_revoke_confirm_title'),
                 'deviceRevokeConfirmText' => __('profile.device_revoke_confirm_text'),
                 'deviceRevokeConfirmSubmit' => __('profile.device_revoke_confirm_submit'),
+                'sessionRevokeTooFresh' => __('profile.session_revoke_too_fresh'),
                 'otherSessionsTerminated' => __('profile.other_devices_revoked'),
                 'otherSessionsTerminateFailed' => __('profile.terminate_other_sessions_failed'),
                 'telegramDisconnected' => __('profile.telegram.unlinked'),
@@ -725,6 +726,12 @@
                 </template>
 
                 <div class="border-t border-gray-200 pt-4 dark:border-gray-800">
+                    <p
+                        x-show="!sessionRevocation.allowed"
+                        style="display: none;"
+                        class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                        x-text="sessionRevocationMessage()"></p>
+
                     <p
                         x-show="devices.others.length > 0"
                         style="display: none;"

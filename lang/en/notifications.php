@@ -61,6 +61,7 @@ return [
         'premium_valid_until' => 'Until :date',
         'premium_cta' => 'Explore your features',
         'payment_receipt_cta' => 'Payment history',
+        'renew_cta' => 'Renew plan',
         'payment_success_message' => 'Congratulations — the <b>:plan</b> plan is now active on your account. Your :amount :currency payment was confirmed.',
         'payment_success_started_message' => 'Congratulations, <b>:name</b> — the <b>":tarifname"</b> plan is now active on your account.
 Every <b>:tarifname</b> feature is open to you from this moment.
@@ -85,7 +86,7 @@ Every <b>:tarifname</b> feature stays open to you.
         'payment_success_queued_title' => ':tarifname renews on :start_date',
         'payment_success_queued_message' => 'Your <b>":tarifname"</b> renewal is paid. It starts on :start_date and runs until :expire_date; your current plan stays in force until then. Amount paid: :amount :currency. Payment ID: <code>:payment_id</code>.',
         'payment_failed_message' => 'We could not complete your :amount :currency payment for the :plan plan. Payment ID: :payment_id. Please try again or contact support.',
-        'subscription_granted_title' => 'Administrator assigned a subscription',
+        'subscription_granted_title' => 'The :plan plan was assigned to you',
         'subscription_granted_message' => 'Congratulations, <b>:name</b> — the <b>":plan"</b> plan is now active on your account.
 Everything the plan includes is open from this moment.
 <b>Valid until:</b> :date
@@ -101,8 +102,10 @@ Everything the plan includes is open from this moment.
 <a href=":support_url">If you did not make this payment, contact us right away</a>
 <b>:thanks</b>',
         'subscription_revoked_title' => 'Administrator revoked a subscription',
-        'subscription_granted_queued_message' => 'Congratulations, <b>:name</b> — the <b>":plan"</b> plan starts on :start and runs until :date. Your current plan stays in force until then. Assigned by :actor. <a href=":support_url">If you were not expecting this, contact us right away</a>',
-        'subscription_granted_payment_queued_message' => 'Congratulations, <b>:name</b> — the <b>":plan"</b> plan starts on :start and runs until :date. Your current plan stays in force until then. Amount: :amount :currency. Payment ID: <code>:payment_id</code>. Assigned by :actor. <a href=":support_url">If you did not make this payment, contact us right away</a>',
+        'subscription_granted_queued_message' => 'Congratulations, <b>:name</b> — the <b>":plan"</b> plan starts on :start and runs until :date. Your current plan stays in force until then. Assigned by :actor. <a href=":support_url">If you were not expecting this, contact us right away</a>
+<b>:thanks</b>',
+        'subscription_granted_payment_queued_message' => 'Congratulations, <b>:name</b> — the <b>":plan"</b> plan starts on :start and runs until :date. Your current plan stays in force until then. Amount: :amount :currency. Payment ID: <code>:payment_id</code>. Assigned by :actor. <a href=":support_url">If you did not make this payment, contact us right away</a>
+<b>:thanks</b>',
         'subscription_revoked_message' => ':actor revoked the :plan subscription on your account. Payment history was preserved. Contact support if you have questions.',
         'subscription_auto_renew_stopped_title' => 'Auto-renew was switched off',
         'subscription_auto_renew_stopped_message' => ':actor moved your account to the :plan plan. Auto-renew was switched off, because the price you agreed to no longer applies — pay for the next period to turn it back on.',

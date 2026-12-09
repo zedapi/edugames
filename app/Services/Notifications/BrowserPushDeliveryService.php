@@ -236,11 +236,17 @@ class BrowserPushDeliveryService
             return $explicit;
         }
 
-        $templateKey = trim((string) data_get($notification->params, 'template.key', ''));
-        $messageKey = trim((string) ($notification->message_key ?? ''));
+        // Every notification addressed to one account is eligible: some support and
+        // refund ones intentionally store rendered text with no translation key, so
+        // presence of a title or a body is the reliable test. A broadcast is excluded
+        // because the prompt this channel is accepted on promises plan, payment and
+        // security messages, not bulk announcements.
+        if ((bool) $notification->is_broadcast) {
+            return false;
+        }
 
-        return $templateKey === 'billing'
-            || str_starts_with($messageKey, 'notifications.billing.');
+        return trim((string) ($notification->title ?? '')) !== ''
+            || trim((string) ($notification->message ?? '')) !== '';
     }
 
     private function payloadForRecipient(NotificationRecipient $recipient): array

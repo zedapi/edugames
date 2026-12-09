@@ -66,7 +66,15 @@ it('sends allowed billing notifications through the canonical localized renderer
     expect(NotificationDeliveryAttempt::query()->where('channel', NotificationDeliveryAttempt::CHANNEL_TELEGRAM)->where('state', NotificationDeliveryAttempt::STATE_SENT)->count())->toBe(1);
 
     Http::assertSentCount(1);
-    Http::assertSent(fn ($request): bool => str_contains((string) data_get($request->data(), 'text'), 'Premium'));
+    Http::assertSent(function ($request): bool {
+        $data = $request->data();
+
+        return data_get($data, 'parse_mode') === 'HTML'
+            && str_contains((string) data_get($data, 'text'), '<b>')
+            && str_contains((string) data_get($data, 'text'), 'Premium')
+            && data_get($data, 'reply_markup.inline_keyboard.0.0.text') === 'Renew plan'
+            && str_contains((string) data_get($data, 'reply_markup.inline_keyboard.0.0.url'), '/notifications/');
+    });
 });
 
 it('suppresses unkeyed notification content by default', function (): void {
@@ -267,4 +275,54 @@ it('counts a claim that never reports back, so a crash loop still terminates', f
 
     expect($claims)->toBe(NotificationDeliveryAttempt::MAX_ATTEMPTS)
         ->and(NotificationDeliveryAttempt::claim((int) $attempt->getKey()))->toBeFalse();
+});
+
+/**
+ * Measured against the live Bot API on 2026-12-10: a "<" that opens no tag is answered
+ * with `can't parse entities: Unsupported start tag`, and the whole message is lost.
+ * `strip_tags()` keeps such a "<", so the renderer must escape it.
+ */
+it('escapes an angle bracket the body carries so the Bot API can parse the message', function (): void {
+    Http::fake([
+        'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
+    ]);
+
+    $user = User::factory()->create(['locale' => 'en']);
+    TelegramConnection::query()->create([
+        'user_id' => $user->getKey(),
+        'telegram_user_id' => '7009',
+        'telegram_chat_id' => '7009',
+        'active_identity' => '7009:7009',
+        'locale' => 'en',
+        'categories' => ['billing', 'system'],
+        'linked_at' => now(),
+    ]);
+
+    $notification = Notification::query()->create([
+        'type' => 'warning',
+        'title' => 'Subscription expiring',
+        'message_key' => 'notifications.billing.subscription_expiring_message',
+        'params' => [
+            'plan' => '5 < 10 > 4',
+            'days' => 3,
+            'date' => '23.07.2026',
+            'delivery' => ['telegram' => true],
+        ],
+        'created_at' => now(),
+    ]);
+    $recipient = NotificationRecipient::query()->create([
+        'notification_id' => $notification->getKey(),
+        'user_id' => $user->getKey(),
+        'created_at' => now(),
+    ]);
+
+    app(TelegramNotificationDeliveryService::class)->sendForRecipient($recipient);
+
+    Http::assertSent(function ($request): bool {
+        $text = (string) data_get($request->data(), 'text');
+
+        return str_contains($text, '5 &lt; 10')
+            && str_contains($text, '10 &gt; 4')
+            && preg_match('/<(?!\/?(?:a|b|strong|i|em|u|s|del|code|pre)\b)/', $text) !== 1;
+    });
 });

@@ -169,7 +169,12 @@
                                                     </template>
                                                 </span>
                                             </template>
-                                            <span class="font-medium text-gray-700 dark:text-gray-300" x-text="notification.senderName"></span>
+                                            <span class="inline-flex min-w-0 max-w-full items-center gap-1 font-medium text-gray-700 dark:text-gray-300">
+                                                <span class="truncate" x-text="notification.senderName"></span>
+                                                <template x-if="notification.senderIsVerified">
+                                                    <img src="{{ asset('images/icons/verified.svg') }}" alt="{{ __('profile.verified_user') }}" class="h-4 w-4 shrink-0" draggable="false" />
+                                                </template>
+                                            </span>
                                         </span>
 
                                         <span class="inline-flex h-1 w-1 rounded-full bg-gray-300 dark:bg-gray-600"></span>

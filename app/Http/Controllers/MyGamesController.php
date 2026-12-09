@@ -90,6 +90,7 @@ class MyGamesController extends Controller
 
         $quizQuery = OnlineQuizSubject::query()
             ->where('user_id', $user->getKey())
+            ->with('user:id,name,is_verified')
             ->with(['grade:id,name,name_ru,number', 'subject:id,name,name_ru,name_en,name_de,name_es', 'coverMedia:id,uuid,disk,path,original_name,mime_type,metadata'])
             ->withCount(OnlineQuizService::playableQuestionCount());
 
@@ -231,7 +232,7 @@ class MyGamesController extends Controller
             ->where('type', GameContentService::SET_TYPE)
             ->where('status', 'published')
             ->with([
-                'owner:id,name',
+                'owner:id,name,is_verified',
                 'owner.profile:id,user_id,display_name',
                 'grade:id,name,name_ru,number',
                 'subject:id,name,name_ru,name_en,name_de,name_es',
