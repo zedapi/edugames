@@ -7,22 +7,27 @@ usage: scripts/verify-staging-access.sh [<origin-addr>] [--source=<ip>] [--insid
                                         [--host=lara.edugames.uz] [--scheme=https] [--port=443]
                                         [--probe-path=/up] [--acme-token=NAME]
 
-Checks deploy/nginx/staging-access.conf (brief tasks/gsc-indexing-20261012, T5).
+Checks deploy/nginx/staging-access.conf.
 
-  snippet   satisfy any + deny all + auth_basic, the password file outside the
-            repository and no htpasswd tracked, robots answered by the snippet
-  outside   from an address the allow list does not hold: <probe-path> and /uz
-            answer 401, also with forged X-Forwarded-For and CF-Connecting-IP;
-            /robots.txt answers 200 text/plain with `Disallow: /`; with
-            --acme-token the challenge file answers 200
-  inside    the same <probe-path> through --inside-addr answers 200 without
-            credentials (release.sh smoke URLs and QA scripts)
+Staging carries no HTTP Basic Auth and no IP allow-list since 2026-12-09 (owner
+request): the host is openly reachable and the crawler gate is what the snippet
+holds. This script checks that gate, and that the password gate has not come
+back through a re-install of an older snippet.
 
-<origin-addr> is where the outside requests go, and the address curl leaves from
-must not be in the allow list. On the staging host every own address is allowed,
-so leave from a loopback alias the list does not hold:
+  snippet   no auth_basic, no auth_basic_user_file, no satisfy/allow/deny, no
+            htpasswd tracked; the robots rewrite, the internal robots location
+            and the server-level X-Robots-Tag are all present
+  outside   from any address: <probe-path> and /uz answer 200, /uz carries
+            `X-Robots-Tag: noindex`, /__staging-robots.txt is internal (404),
+            /robots.txt answers 200 text/plain with `Disallow: /` and no
+            `Allow: /`; with --acme-token the challenge file answers 200
+  inside    the same <probe-path> through --inside-addr answers 200
+            (release.sh smoke URLs and QA scripts)
 
-  scripts/verify-staging-access.sh 127.0.0.1 --source=127.0.0.2
+<origin-addr> is where the outside requests go. --source is still accepted and
+only picks the interface curl leaves from; no answer depends on it any more:
+
+  scripts/verify-staging-access.sh 127.0.0.1
 
 Without <origin-addr> only the snippet checks run.
 
@@ -67,26 +72,26 @@ skip() { echo "  skip  $1"; }
 
 echo "1. committed snippet"
 
-for directive in 'satisfy any;' 'deny all;' 'allow 127.0.0.1;' 'allow ::1;' \
-    'rewrite ^/robots\.txt$ /__staging-robots.txt last;'; do
-    if grep -qxF "$directive" "$SNIPPET"; then
+for directive in 'rewrite ^/robots\.txt$ /__staging-robots.txt last;' \
+    'location = /__staging-robots.txt {' \
+    'add_header X-Robots-Tag "noindex, nofollow, noarchive" always;' \
+    '    return 200 "User-agent: *\nDisallow: /\n";'; do
+    if grep -qF "$directive" "$SNIPPET"; then
         pass "carries \`$directive\`"
     else
         fail "lacks \`$directive\`"
     fi
 done
 
-if grep -qE '^auth_basic "[^"]+";$' "$SNIPPET"; then
-    pass "server-level auth_basic is on"
-else
-    fail "no server-level auth_basic realm"
-fi
-
-USER_FILE="$(sed -n 's/^[[:space:]]*auth_basic_user_file[[:space:]]*\([^;]*\);.*/\1/p' "$SNIPPET")"
-case "$USER_FILE" in
-    /*) pass "password file is a host path ($USER_FILE)" ;;
-    *) fail "auth_basic_user_file is missing or relative ('$USER_FILE')" ;;
-esac
+# The password gate is gone on purpose. A re-install of an older snippet is the
+# one way it comes back, so each of its directives is a failure here.
+for directive in auth_basic auth_basic_user_file satisfy allow deny; do
+    if grep -qE "^[[:space:]]*$directive([[:space:]]|;)" "$SNIPPET"; then
+        fail "carries \`$directive\`; the staging password gate was removed"
+    else
+        pass "no \`$directive\`"
+    fi
+done
 
 TRACKED="$(git -C "$ROOT" ls-files -- '*.htpasswd' 2>/dev/null)"
 if [ -z "$TRACKED" ]; then
@@ -101,12 +106,6 @@ if [ -z "$ADDR_IN" ]; then
     skip "no <origin-addr> given; nothing was sent"
 else
     command -v curl >/dev/null 2>&1 || { echo "curl not on PATH" >&2; exit 2; }
-
-    case "$ADDR_IN" in
-        127.*|::1|localhost)
-            [ -n "$SOURCE" ] || { echo "loopback <origin-addr> needs --source=<ip outside the allow list>" >&2; exit 2; }
-            ;;
-    esac
 
     bracket() { case "$1" in *:*) printf '[%s]' "$1" ;; *) printf '%s' "$1" ;; esac; }
 
@@ -142,25 +141,25 @@ else
         echo "the origin never answered on $ADDR_IN:$PORT; nothing checked" >&2
         exit 2
     fi
-    if [ "$code" = "401" ]; then
-        pass "$PROBE answered 401"
+    if [ "$code" = "200" ]; then
+        pass "$PROBE answered 200 without credentials"
     else
-        fail "$PROBE answered $code; expected 401"
+        fail "$PROBE answered $code; expected 200"
     fi
 
     code="$(code_of outside '%{http_code}' /uz)"
-    if [ "$code" = "401" ]; then
-        pass "/uz answered 401"
+    if [ "$code" = "200" ]; then
+        pass "/uz answered 200 without credentials"
     else
-        fail "/uz answered $code; expected 401"
+        fail "/uz answered $code; expected 200"
     fi
 
-    code="$(code_of outside '%{http_code}' "$PROBE" -H 'X-Forwarded-For: 127.0.0.1' -H 'X-Real-IP: 127.0.0.1' -H 'CF-Connecting-IP: 127.0.0.1')"
-    if [ "$code" = "401" ]; then
-        pass "forged X-Forwarded-For/CF-Connecting-IP: $PROBE answered 401"
-    else
-        fail "forged X-Forwarded-For/CF-Connecting-IP: $PROBE answered $code; expected 401"
-    fi
+    robots_header="$(fetch outside /uz -o /dev/null -D - | tr -d '\r' | grep -i '^x-robots-tag:' | head -1)"
+    case "$robots_header" in
+        *[Nn]oindex*) pass "/uz carries \`$robots_header\`" ;;
+        "") fail "/uz carries no X-Robots-Tag header" ;;
+        *) fail "/uz X-Robots-Tag is '$robots_header'; expected noindex" ;;
+    esac
 
     code="$(code_of outside '%{http_code}' /__staging-robots.txt)"
     if [ "$code" = "404" ]; then
@@ -173,10 +172,12 @@ else
     body="$(fetch outside /robots.txt)"
     case "$meta" in
         "200 text/plain"*)
-            if printf '%s\n' "$body" | grep -qx 'Disallow: /'; then
-                pass "/robots.txt answered 200 text/plain with 'Disallow: /'"
-            else
+            if ! printf '%s\n' "$body" | grep -qx 'Disallow: /'; then
                 fail "/robots.txt has no 'Disallow: /' line"
+            elif printf '%s\n' "$body" | grep -qx 'Allow: /'; then
+                fail "/robots.txt carries 'Allow: /'; the production file is being served"
+            else
+                pass "/robots.txt answered 200 text/plain with 'Disallow: /' and no 'Allow: /'"
             fi
             ;;
         *) fail "/robots.txt answered '$meta'; expected 200 text/plain" ;;
@@ -200,7 +201,7 @@ else
     if [ "$code" = "000" ]; then
         skip "no answer on $INSIDE:$PORT (not the origin host?)"
     elif [ "$code" = "200" ]; then
-        pass "$PROBE answered 200 without credentials"
+        pass "$PROBE answered 200"
     else
         fail "$PROBE answered $code; expected 200"
     fi
