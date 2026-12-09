@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Billing\ProviderPayload;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -55,11 +56,7 @@ class WebhookEvent extends Model
     protected function casts(): array
     {
         return [
-            // Provider payloads are already scrubbed before they reach this model. They
-            // still contain operational evidence, so keep the evidence encrypted at rest
-            // as well; the Filament resource and reconciliation code read the decrypted
-            // value through this cast after authorization.
-            'payload' => 'encrypted:array',
+            'payload' => ProviderPayload::class,
             'processed_at' => 'datetime',
         ];
     }

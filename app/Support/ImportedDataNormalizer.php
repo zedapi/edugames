@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\PaymentTransaction;
 use App\Models\SupportMessage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -20,7 +21,7 @@ final class ImportedDataNormalizer
             'media_assets' => $this->count("select count(*) as c from media_assets where cast(metadata as char) like '%legacy%'"),
             'subscriptions' => $this->count("select count(*) as c from subscriptions where source = 'legacy'"),
             'payment_providers' => $this->count("select count(*) as c from payment_providers where code like 'legacy_%' or cast(config as char) like '%legacy%'"),
-            'payment_transactions' => $this->count("select count(*) as c from payment_transactions where idempotency_key like 'legacy-%' or cast(payload as char) like '%legacy_%'"),
+            'payment_transactions' => $this->normalizePaymentTransactions(false),
             'payment_intents' => $this->count("select count(*) as c from payment_intents where cast(metadata as char) like '%legacy_%'"),
             'users' => $this->count("select count(*) as c from users where username like 'legacy-user-%' or email like 'legacy-user-%@users.edugames.invalid'"),
             'support_import' => $this->normalizeSupportImport(),
@@ -224,36 +225,43 @@ final class ImportedDataNormalizer
         return $updated;
     }
 
-    private function normalizePaymentTransactions(): int
+    private function normalizePaymentTransactions(bool $apply = true): int
     {
         $updated = 0;
 
-        DB::table('payment_transactions')
+        // The payload is encrypted at rest, so every row is read and written through the
+        // model: a raw update would store ciphertext decoded as `[]`. The payload half of
+        // the old `LIKE` cannot survive ciphertext either, so the scan is the whole table.
+        PaymentTransaction::query()
             ->select(['id', 'idempotency_key', 'payload'])
-            ->where(function ($query): void {
-                $query->where('idempotency_key', 'like', 'legacy-%')
-                    ->orWhereRaw("cast(payload as char) like '%legacy_%'");
-            })
             ->orderBy('id')
-            ->chunkById(200, function ($rows) use (&$updated): void {
-                foreach ($rows as $row) {
-                    $payload = $this->decodeJsonObject($row->payload);
-                    $normalizedPayload = $this->renameKeysRecursive($payload, [
+            ->chunkById(200, function ($rows) use (&$updated, $apply): void {
+                foreach ($rows as $transaction) {
+                    $payload = is_array($transaction->payload) ? $transaction->payload : null;
+                    $normalizedPayload = $payload === null ? null : $this->renameKeysRecursive($payload, [
                         'legacy_id' => 'source_id',
                         'legacy_payment_id' => 'source_payment_id',
                         'legacy_token' => 'source_token',
                     ]);
 
-                    $normalizedKey = str_replace('legacy-', 'import-', (string) $row->idempotency_key);
+                    $key = (string) $transaction->idempotency_key;
+                    $changes = [];
 
-                    if ($normalizedPayload === $payload && $normalizedKey === $row->idempotency_key) {
+                    if (str_starts_with($key, 'legacy-')) {
+                        $changes['idempotency_key'] = 'import-'.substr($key, strlen('legacy-'));
+                    }
+
+                    if ($normalizedPayload !== $payload) {
+                        $changes['payload'] = $normalizedPayload;
+                    }
+
+                    if ($changes === []) {
                         continue;
                     }
 
-                    DB::table('payment_transactions')->where('id', $row->id)->update([
-                        'idempotency_key' => $normalizedKey,
-                        'payload' => $this->encodeJson($normalizedPayload),
-                    ]);
+                    if ($apply) {
+                        $transaction->forceFill($changes)->save();
+                    }
 
                     $updated++;
                 }

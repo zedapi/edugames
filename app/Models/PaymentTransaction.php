@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Billing\Refunds\RefundGatewayResult;
+use App\Support\Billing\ProviderPayload;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -41,7 +42,7 @@ class PaymentTransaction extends Model
         return [
             'amount_minor' => 'integer',
             'fee_returned' => 'boolean',
-            'payload' => 'array',
+            'payload' => ProviderPayload::class,
         ];
     }
 

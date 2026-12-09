@@ -32,6 +32,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Tests\Feature\Billing\LemonSqueezyTestSupport;
 use Tests\Feature\Billing\RefundRequestTestSupport;
+use Tests\Support\StoredProviderPayloads;
 
 uses(RefreshDatabase::class);
 
@@ -1044,9 +1045,7 @@ it('stores none of the provider capability links the payload carries', function 
 
     LemonSqueezyTestSupport::post($this, $payload)->assertOk()->assertJsonPath('result', 'activated');
 
-    $stored = collect(['webhook_events', 'payment_transactions', 'payment_intents'])
-        ->map(fn (string $table): string => (string) json_encode(DB::table($table)->get()))
-        ->implode("\n");
+    $stored = StoredProviderPayloads::haystack(['webhook_events', 'payment_transactions', 'payment_intents']);
 
     expect($stored)->not->toContain('SIGNED-RECEIPT-TOKEN')
         ->not->toContain('SIGNED-PORTAL-TOKEN')
@@ -1533,8 +1532,8 @@ it('records a provider refund even when a refund was recorded outside the provid
 
     $providerRefund = PaymentTransaction::query()
         ->where('type', 'refund')
-        ->where('payload->origin', RefundService::REFUND_ORIGIN_PROVIDER_WEBHOOK)
-        ->get();
+        ->get()
+        ->filter(fn (PaymentTransaction $row): bool => data_get($row->payload, 'origin') === RefundService::REFUND_ORIGIN_PROVIDER_WEBHOOK);
 
     expect($providerRefund)->toHaveCount(1)
         ->and((int) $providerRefund->first()->amount_minor)->toBe($charged - intdiv($charged * 3, 5))
@@ -1953,8 +1952,8 @@ it('answers refund_already_settled when a resent refund under a new delivery key
 
     $providerRefunds = PaymentTransaction::query()
         ->where('type', 'refund')
-        ->where('payload->origin', RefundService::REFUND_ORIGIN_PROVIDER_WEBHOOK)
-        ->get();
+        ->get()
+        ->filter(fn (PaymentTransaction $row): bool => data_get($row->payload, 'origin') === RefundService::REFUND_ORIGIN_PROVIDER_WEBHOOK);
 
     expect($providerRefunds)->toHaveCount(1)
         ->and((int) $providerRefunds->first()->amount_minor)->toBe($charged - $byHand)
@@ -2842,10 +2841,10 @@ it('records no refund against another provider charge carrying the same external
     $candidate = PaymentTransaction::query()
         ->where('type', 'charge')
         ->where('external_id', 'order-shared-namespace-1')
-        ->where('payload->data->type', 'orders')
         ->sole();
 
-    expect((int) $candidate->provider_id)->toBe((int) $foreign['provider']->getKey());
+    expect((int) $candidate->provider_id)->toBe((int) $foreign['provider']->getKey())
+        ->and(data_get($candidate->payload, 'data.type'))->toBe('orders');
 
     LemonSqueezyTestSupport::post($this, LemonSqueezyTestSupport::refundEvent(
         'order_refunded',
