@@ -227,7 +227,7 @@ Rules:
 - Every slide carries teachable substance: a rule, a formula, concrete numbers or a worked case. Never restate the title; an example that names letters without values is worthless.
 - `definition.examples` are concrete instances with values or names.
 - A relation between quantities goes on a `formula` slide with every symbol in its `legend`, and one `steps` slide solves a numbered task: `task` gives the values, the steps carry the arithmetic, `result` the answer.
-- Indices and powers use the markup: S_{1}, k^{2}, CO_{2}.
+- Indices and powers use the markup: S_{1}, k^{2}, CO_{2}. Never write TeX commands or math delimiters (\angle, \frac, $…$): spell the word or the sign out.
 - Every slide but title and closing carries a short `kicker` naming its section, in the deck language.
 - Only verified facts; omit uncertain dates, names, numbers and formulas.
 - Write in the requested language and in that language's own alphabet. Uzbek is Latin with ASCII apostrophes: o'simliklar, g'oya, ta'rif. Never leave a word cut off.
@@ -240,21 +240,21 @@ GUIDE;
 
 function deck_slide_roles(int $slideCount): array
 {
-    // One numbered line per slide. The earlier plan named the 10- and 15-slide
-    // shapes by pointing at the 8-slide plan the model was never shown, so the
-    // model built the plan it could read and came back eight slides short.
+    // Layout names, not teaching roles. The earlier plan named roles the catalogue
+    // never mentions ("concept", "significance"), and a geometry deck came back
+    // without one formula on it.
     $plans = [
-        6 => ['title', 'goals', 'concept', 'practice', 'summary', 'closing'],
-        8 => ['title', 'goals', 'concept', 'structure or process', 'comparison', 'practice', 'summary', 'closing'],
-        10 => ['title', 'goals', 'concept', 'concept', 'structure or process', 'comparison', 'significance', 'practice', 'summary', 'closing'],
-        15 => ['title', 'goals', 'concept', 'concept', 'structure or process', 'comparison', 'significance', 'practice', 'concept', 'structure or process', 'comparison', 'significance', 'practice', 'summary', 'closing'],
+        6 => ['title', 'goals', 'definition', 'steps', 'summary', 'closing'],
+        8 => ['title', 'goals', 'definition', 'formula or fact', 'steps', 'quiz', 'summary', 'closing'],
+        10 => ['title', 'goals', 'definition', 'formula or fact', 'steps', 'table or two-col', 'cards or bullets', 'quiz', 'summary', 'closing'],
+        15 => ['title', 'goals', 'definition', 'formula or fact', 'steps', 'table or two-col', 'cards or bullets', 'definition or timeline', 'formula or steps', 'table or fact', 'steps', 'bullets', 'quiz', 'summary', 'closing'],
     ];
 
     if (isset($plans[$slideCount])) {
         return $plans[$slideCount];
     }
 
-    $middle = ['concept', 'structure or process', 'comparison', 'significance', 'practice'];
+    $middle = ['definition', 'formula or fact', 'steps', 'table or two-col', 'cards or bullets', 'quiz'];
     $roles = ['title', 'goals'];
 
     for ($index = 0; $index < max(0, $slideCount - 4); $index++) {
@@ -279,7 +279,7 @@ function deck_slide_plan(int $slideCount): string
 
     return "The deck is exactly $count slides. Build them one by one against this plan:\n"
         .implode("\n", $lines)."\n"
-        ."concept is definition, fact or formula; structure or process is steps or timeline; comparison is two-col or table; significance is cards, bullets or fact; practice is quiz or bullets.\n"
+        ."A slot naming two layouts takes the first one unless the topic cannot carry it.\n"
         ."Before answering, count the objects in `slides`: there must be exactly $count, no more and no fewer. "
         .'A deck of any other length is rejected by the server and the teacher sees an error.';
 }
