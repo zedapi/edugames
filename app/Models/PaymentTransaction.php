@@ -42,7 +42,7 @@ class PaymentTransaction extends Model
         return [
             'amount_minor' => 'integer',
             'fee_returned' => 'boolean',
-            'payload' => ProviderPayload::class,
+            'payload' => ProviderPayload::class.':'.ProviderPayload::ENCRYPTED,
         ];
     }
 

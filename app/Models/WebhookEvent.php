@@ -56,7 +56,7 @@ class WebhookEvent extends Model
     protected function casts(): array
     {
         return [
-            'payload' => ProviderPayload::class,
+            'payload' => ProviderPayload::class.':'.ProviderPayload::ENCRYPTED,
             'processed_at' => 'datetime',
         ];
     }
