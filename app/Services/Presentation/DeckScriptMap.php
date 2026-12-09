@@ -35,6 +35,7 @@ const DECK_SCRIPT_FAMILIES = [
     'ar' => ['Arabic'],
     'fa' => ['Arabic'],
     'ks' => ['Arabic'],
+    'ku' => ['Arabic', 'Latin'],
     'ps' => ['Arabic'],
     'sd' => ['Arabic'],
     'ug' => ['Arabic', 'Latin'],

@@ -937,3 +937,92 @@ it('keeps the deck viewer off the retired api paste and sample paths', function 
         ->and($source)->not->toContain("$('new')")
         ->and($source)->toContain('deck-templates');
 });
+
+it('T2-20 refuses a non-string lang or theme with a field error instead of a 500', function (): void {
+    Queue::fake();
+    fakePresentationDeck();
+
+    postPresentation(presentationQueueUser(), ['lang' => ['uz']])
+        ->assertStatus(422)
+        ->assertJsonStructure(['errors' => ['lang']]);
+
+    postPresentation(presentationQueueUser(), ['theme' => ['chalkboard']])
+        ->assertStatus(422)
+        ->assertJsonStructure(['errors' => ['theme']]);
+
+    expect(AiMaterialAttempt::query()->count())->toBe(0);
+});
+
+it('T2-21 refunds the presentation allowance when the attempt is superseded', function (): void {
+    Queue::fake();
+    fakePresentationDeck();
+    $user = presentationQueueUser();
+
+    postPresentation($user)->assertStatus(202);
+    expect(presentationUsed($user))->toBe(1);
+
+    // The account day fills between admission and the worker, which is the runner's
+    // own supersede branch (`account_day_spent`), not a failure.
+    config(['edugames.openai.daily_generation_limit' => 1]);
+    app(AiGenerationMeter::class)->spend($user->getKey());
+    runPushedPresentationJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail();
+
+    expect($attempt->status)->toBe(AiMaterialAttempt::STATUS_SUPERSEDED)
+        ->and(presentationUsed($user))->toBe(0)
+        ->and(presentationTopicUsed($user))->toBe(0)
+        ->and(presentationCrosswordUsed($user))->toBe(0);
+});
+
+it('T2-22 refunds the presentation allowance when the timeout sweeper takes the attempt', function (): void {
+    Queue::fake();
+    fakePresentationDeck();
+    $user = presentationQueueUser();
+
+    postPresentation($user)->assertStatus(202);
+    expect(presentationUsed($user))->toBe(1);
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->getKey())->firstOrFail();
+    app(AiMaterialAttemptRunner::class)->timedOut($attempt->getKey());
+
+    expect($attempt->fresh()->status)->toBe(AiMaterialAttempt::STATUS_FAILED)
+        ->and(presentationUsed($user))->toBe(0)
+        ->and(presentationTopicUsed($user))->toBe(0)
+        ->and(presentationCrosswordUsed($user))->toBe(0);
+});
+
+it('T2-23 refuses a spent account day at the limiter, not at admission', function (): void {
+    config(['edugames.openai.daily_generation_limit' => 3, 'edugames.openai.daily_platform_limit' => 400]);
+    Queue::fake();
+    $user = presentationQueueUser();
+    $meter = app(AiGenerationMeter::class);
+
+    for ($i = 0; $i < 3; $i++) {
+        $meter->spend($user->getKey());
+    }
+
+    $response = postPresentation($user)->assertStatus(429);
+
+    // Admission refuses the same day with the same status but sets neither header, so
+    // these two are what prove the refusal happened before admission ran.
+    expect((int) $response->headers->get('X-RateLimit-Limit'))->toBe(3)
+        ->and((int) $response->headers->get('X-RateLimit-Remaining'))->toBe(0)
+        ->and((int) $response->headers->get('Retry-After'))->toBeGreaterThan(0)
+        ->and(AiMaterialAttempt::query()->count())->toBe(0)
+        ->and(presentationUsed($user))->toBe(0);
+});
+
+it('T2-24 refuses an edit body over the cap before the field rules walk it', function (): void {
+    $user = presentationQueueUser();
+    $saved = savePresentationDeck($user, presentationEnvelope());
+
+    $payload = $saved->payload;
+    $payload['data']['deck']['filler'] = str_repeat('a', 300000);
+
+    patchPresentation($user, $saved, $payload, $saved->fresh()->updated_at?->toIso8601String())
+        ->assertStatus(413);
+
+    expect(count((array) data_get($saved->fresh()->payload, 'data.deck.slides')))
+        ->toBe(count((array) data_get($saved->payload, 'data.deck.slides')));
+});

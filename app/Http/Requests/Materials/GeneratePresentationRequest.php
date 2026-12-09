@@ -13,14 +13,28 @@ class GeneratePresentationRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {
-        $this->merge([
+        $merge = [
             'topic' => $this->trimmed('topic'),
             'grade' => $this->trimmed('grade'),
             'subject' => $this->trimmed('subject'),
             'brief' => $this->trimmed('brief'),
-            'lang' => ContentLanguages::normalize($this->input('lang')),
-            'theme' => $this->filled('theme') ? trim((string) $this->input('theme')) : PresentationTemplates::AUTO,
-        ]);
+        ];
+
+        // A non-string value is left untouched so the `string` rule refuses it with a
+        // field error; normalizing or casting it here answers 500 instead of 422.
+        $lang = $this->input('lang');
+
+        if ($lang === null || is_string($lang)) {
+            $merge['lang'] = ContentLanguages::normalize($lang);
+        }
+
+        if (! $this->filled('theme')) {
+            $merge['theme'] = PresentationTemplates::AUTO;
+        } elseif (is_string($this->input('theme'))) {
+            $merge['theme'] = trim((string) $this->input('theme'));
+        }
+
+        $this->merge($merge);
     }
 
     public function rules(): array
