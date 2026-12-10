@@ -1,3 +1,5 @@
+@import '@openpageflip/core/styles.css';
+
 /* The reader is dark in both app themes, so its palette is declared on the reader root
    rather than through `dark:` utilities, which are inert when the root class is absent,
    and rather than on `:root`, which would leak into the rest of the shell. */
@@ -14,9 +16,10 @@
     --lr-toolbar-height: 56px;
     --lr-consent-clearance: 0px;
     --lr-gap: clamp(0.5rem, 1.4vw, 1rem);
+    --lr-edge-width: clamp(40px, 6vw, 64px);
     position: relative;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     height: var(--reader-vh, 100dvh);
     background: var(--lr-bg);
     color: var(--lr-text);
@@ -30,7 +33,7 @@
 
 .lr-topbar {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(110px, 1fr) minmax(0, 2fr) minmax(110px, 1fr);
     align-items: center;
     gap: var(--lr-gap);
     height: var(--lr-topbar-height);
@@ -53,7 +56,7 @@
 .lr-title {
     margin: 0;
     overflow: hidden;
-    font-size: 0.95rem;
+    font-size: clamp(1.05rem, 1.5vw, 1.4rem);
     font-weight: 600;
     text-align: center;
     text-overflow: ellipsis;
@@ -66,7 +69,7 @@
     display: inline-flex;
     gap: 0.4rem;
     align-items: center;
-    justify-content: center;
+    justify-content: safe center;
     min-width: 44px;
     min-height: 40px;
     padding-inline: 0.7rem;
@@ -79,9 +82,10 @@
 
 .lr-stage {
     position: relative;
+    container-type: size;
     display: flex;
-    align-items: center;
-    justify-content: center;
+    align-items: safe center;
+    justify-content: safe center;
     min-height: 0;
     padding: var(--lr-gap);
     overflow: hidden;
@@ -95,8 +99,9 @@
 /* The shell never scales: the spread is the only transformed element, so the toolbar,
    the edge zones and every overlay keep their real hit areas at any zoom. */
 .lr-spread {
+    position: relative;
     display: flex;
-    gap: var(--lr-gap);
+    gap: 0;
     align-items: center;
     justify-content: center;
     max-width: 100%;
@@ -108,20 +113,39 @@
 .lr-page {
     position: relative;
     display: flex;
-    flex: 0 1 auto;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: center;
     min-width: 0;
     margin: 0;
     background: var(--lr-panel-strong);
-    border-radius: 0.4rem;
+    width: min(calc(100cqw - 8rem), calc((100cqh - 2rem) * var(--lr-page-ratio, 0.707)));
+    box-shadow: 0 8px 26px rgb(0 0 0 / 35%);
+}
+
+.is-spread .lr-page {
+    width: min(calc((100cqw - 10rem) / 2), calc((100cqh - 2rem) * var(--lr-page-ratio, 0.707)));
+}
+
+.lr-page[hidden], .lr-filmstrip[hidden], .lr-goto[hidden] { display: none; }
+
+.is-spread .lr-page:first-child { border-radius: 7px 0 0 7px; }
+.is-spread .lr-page:nth-child(2) { border-radius: 0 7px 7px 0; }
+.is-spread .lr-page:first-child::after {
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 0 auto;
+    width: 22px;
+    pointer-events: none;
+    content: '';
+    background: linear-gradient(90deg, transparent, rgb(0 0 0 / 17%));
 }
 
 .lr-page__image {
     display: block;
-    width: auto;
+    width: 100%;
     max-width: 100%;
-    max-height: calc(var(--reader-vh, 100dvh) - var(--lr-topbar-height) - var(--lr-toolbar-height) - (var(--lr-gap) * 4));
+    max-height: none;
     height: auto;
     object-fit: contain;
 }
@@ -180,7 +204,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: clamp(40px, 6vw, 64px);
+    width: var(--lr-edge-width);
     color: var(--lr-muted);
     background: transparent;
     border: 0;
@@ -204,6 +228,10 @@
 }
 
 .lr-filmstrip {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 3;
     padding: 0.5rem var(--lr-gap);
     background: var(--lr-panel);
     border-top: 1px solid var(--lr-border);
@@ -218,6 +246,54 @@
     overscroll-behavior-x: contain;
     list-style: none;
 }
+
+.lr-ink {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.lr-turn-book.opf-book { position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lr-turn-face, .lr-turn-content { width: 100%; height: 100%; background: white; overflow: hidden; }
+.lr-turn-content { position: relative; }
+.lr-turn-content img, .lr-turn-content svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lr-turn-content * { pointer-events: none !important; }
+
+.is-drawing .lr-ink { pointer-events: auto; touch-action: none; cursor: crosshair; }
+/*
+ * The page-turn edge runs the full height on the same side, and its arrow sits at
+ * the vertical middle — exactly where this column lands. The offset clears the edge
+ * so a click aimed at the arrow turns the page instead of picking up a pen.
+ */
+.lr-draw-tools {
+    position: absolute;
+    z-index: 3;
+    inset-inline-end: calc(var(--lr-gap) + var(--lr-edge-width));
+    top: 50%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.4rem;
+    background: var(--lr-panel);
+    border: 1px solid var(--lr-border);
+    border-radius: 0.8rem;
+    transform: translateY(-50%);
+}
+.lr-ink-status {
+    position: absolute;
+    z-index: 3;
+    inset-inline-start: var(--lr-gap);
+    bottom: var(--lr-gap);
+    max-width: min(28rem, 75%);
+    margin: 0;
+    color: var(--lr-muted);
+    font-size: 0.75rem;
+    pointer-events: none;
+}
+.lr-ink-status:empty { display: none; }
 
 .lr-thumb {
     min-width: 40px;
@@ -273,6 +349,7 @@
 
 .lr-control--wide {
     min-width: 84px;
+    gap: 0.35rem;
 }
 
 .lr-control[aria-pressed='true'] {
@@ -409,6 +486,12 @@
 }
 
 @media (max-width: 640px) {
+    .lr-topbar { grid-template-columns: auto minmax(0, 1fr); }
+    .lr-brand__logo { height: 18px; }
+    .lr-page { width: min(calc(100cqw - 5rem), calc((100cqh - 5rem) * var(--lr-page-ratio, 0.707))); }
+    .is-spread .lr-page { width: min(calc((100cqw - 5rem) / 2), calc((100cqh - 5rem) * var(--lr-page-ratio, 0.707))); }
+    .lr-draw-tools { inset-inline-end: calc(0.25rem + var(--lr-edge-width)); top: 0.25rem; flex-direction: row; transform: none; }
+    .lr-draw-tools .lr-control { min-width: 36px; min-height: 36px; }
     .lr-close__text {
         display: none;
     }
@@ -422,7 +505,7 @@
     .lr-filmstrip {
         position: absolute;
         inset-inline: 0;
-        bottom: calc(var(--lr-toolbar-height) + var(--lr-consent-clearance));
+        bottom: 0;
         z-index: 3;
     }
 }

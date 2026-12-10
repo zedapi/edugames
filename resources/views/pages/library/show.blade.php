@@ -9,7 +9,6 @@
 @section('content')
     @php
         $locale = app()->getLocale();
-        $isFree = $card['accessLevel'] === 'free';
     @endphp
 
     <div class="dashboard-page">
@@ -94,9 +93,6 @@
                             @if ($card['subject'])
                                 <span class="library-chip">{{ $card['subject']['name'] }}</span>
                             @endif
-                            <span class="library-chip {{ $isFree ? 'library-chip--free' : 'library-chip--paid' }}">
-                                {{ __('library.access.'.$card['accessLevel']) }}
-                            </span>
                         </div>
 
                         @if (filled($book->description))

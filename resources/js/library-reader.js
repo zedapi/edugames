@@ -19,6 +19,15 @@ function start(el) {
     const progressUrl = el.dataset.progressUrl || '';
     const storeProgress = el.dataset.storeProgress === '1';
     const progressKey = `library.reader.${el.dataset.bookId || ''}`;
+    const annotationsUrl = el.dataset.annotationsUrl || '';
+    const inkPrefix = `library.ink.${el.dataset.readerUser || ''}.${el.dataset.bookId || ''}.`;
+    const newInkId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    let inkTab = '';
+    try {
+        inkTab = window.sessionStorage.getItem(inkPrefix + 'tab') || newInkId();
+        window.sessionStorage.setItem(inkPrefix + 'tab', inkTab);
+    } catch { inkTab = `${Date.now()}-${Math.random()}`; }
+    const inkKey = `${inkPrefix}${inkTab}.`;
 
     const stage = el.querySelector('[data-reader-stage]');
     const spreadEl = el.querySelector('[data-reader-spread]');
@@ -34,6 +43,18 @@ function start(el) {
     const gotoForm = el.querySelector('[data-reader-goto-form]');
     const gotoInput = el.querySelector('[data-reader-goto-input]');
     const closeLink = el.querySelector('[data-reader-close]');
+    const inkStatus = el.querySelector('[data-reader-ink-status]');
+    const drawings = new Map();
+    const inkPages = new Map();
+    const strokeHistory = [];
+    let drawingTool = null;
+    let activeStroke = null;
+    let activeErase = false;
+    let erased = false;
+    let touchTool = null;
+    let turnSequence = 0;
+    let cancelTurn = null;
+    const turnModule = import('./library-page-turn.js').catch(() => null);
 
     const state = {
         page: 1,
@@ -151,6 +172,9 @@ function start(el) {
         const retry = slot.querySelector('[data-reader-retry]');
 
         slot.hidden = false;
+        slot.dataset.pageNumber = String(page);
+        paintInk(slot);
+        loadInk(page);
         retry.hidden = true;
         stateEl.textContent = labels.loading || '';
         slot.classList.add('is-loading');
@@ -166,6 +190,9 @@ function start(el) {
             }
 
             image.src = url;
+            if (loader.naturalWidth && loader.naturalHeight) {
+                slot.style.setProperty('--lr-page-ratio', String(loader.naturalWidth / loader.naturalHeight));
+            }
             slot.classList.remove('is-loading');
             stateEl.textContent = '';
         };
@@ -254,12 +281,59 @@ function start(el) {
             return;
         }
 
+        animateTurn(Math.sign(target - state.page), target);
         state.page = target;
         render();
 
         if (save) {
             rememberPage();
         }
+    }
+
+    function animateTurn(direction, target) {
+        const sequence = ++turnSequence;
+        cancelTurn?.();
+        cancelTurn = null;
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !state.session) return;
+        const spread = state.spread && state.page < pagesCount && target < pagesCount;
+        const count = spread ? 2 : 1;
+        const current = slots.slice(0, count);
+        if (current.some((slot) => slot.hidden || slot.classList.contains('is-loading') || !slot.querySelector('[data-reader-image]')?.getAttribute('src'))) return;
+        const before = current.map((slot) => {
+            const face = document.createElement('div');
+            face.className = 'lr-turn-content';
+            face.appendChild(slot.querySelector('[data-reader-image]').cloneNode());
+            const ink = slot.querySelector('[data-reader-ink]');
+            if (ink) face.appendChild(ink.cloneNode(true));
+            return face;
+        });
+        const after = Array.from({ length: count }, (_, index) => {
+            const face = document.createElement('div');
+            face.className = 'lr-turn-content';
+            const img = document.createElement('img');
+            img.src = pageUrl(state.session, target + index, tierFor(state.zoom));
+            img.alt = '';
+            face.appendChild(img);
+            const existingInk = current[0].querySelector('[data-reader-ink]');
+            if (existingInk && drawings.has(String(target + index))) {
+                face.dataset.pageNumber = String(target + index);
+                face.appendChild(existingInk.cloneNode(false));
+                paintInk(face);
+            }
+            return face;
+        });
+        turnModule.then((module) => {
+            if (!module || sequence !== turnSequence) return;
+            try {
+                const turn = module.turnPages(spreadEl, before, after, direction, spread);
+                cancelTurn = turn.cancel;
+                turn.done.catch(() => {}).finally(() => {
+                    if (sequence === turnSequence) cancelTurn = null;
+                });
+            } catch {
+                // Navigation remains usable if an animation cannot be created.
+            }
+        });
     }
 
     function rememberPage() {
@@ -305,7 +379,7 @@ function start(el) {
     }
 
     function applyZoom() {
-        spreadEl.style.transform = state.zoom === 1 ? '' : `scale(${state.zoom})`;
+        spreadEl.style.zoom = String(state.zoom);
         stage.classList.toggle('is-zoomed', state.zoom > 1);
 
         if (zoomReadout) {
@@ -372,7 +446,8 @@ function start(el) {
             thumb.setAttribute('aria-current', current ? 'true' : 'false');
 
             if (current && page === pages[0] && !filmstrip.hidden) {
-                thumb.scrollIntoView({ block: 'nearest', inline: 'center' });
+                filmstripTrack.scrollLeft = thumb.offsetLeft - filmstripTrack.offsetLeft
+                    - (filmstripTrack.clientWidth - thumb.offsetWidth) / 2;
             }
         });
     }
@@ -429,6 +504,303 @@ function start(el) {
         return !!node && (node.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName));
     }
 
+    function inkMessage(message) {
+        if (inkStatus) inkStatus.textContent = message || '';
+    }
+
+    function inkUrl(page) {
+        return annotationsUrl.replace('{page}', String(page));
+    }
+
+    function backupInk(page, strokes) {
+        try {
+            window.localStorage.setItem(inkKey + page, JSON.stringify({ strokes, base: inkPages.get(page)?.base || [] }));
+        } catch {
+            // The server remains the primary store if local storage is unavailable.
+        }
+    }
+
+    // A backup is written under this tab's own id, so a tab that is closed before its
+    // retry succeeds would leave work no later tab ever reads and a key nothing ever
+    // removes. Every tab's backup for the page is collected instead, merged into what
+    // the server holds, and dropped once the merge is saved.
+    function pendingInkKeys(page) {
+        const keys = [];
+        try {
+            for (let index = 0; index < window.localStorage.length; index += 1) {
+                const key = window.localStorage.key(index);
+                if (key && key.startsWith(inkPrefix) && key.endsWith(`.${page}`)) keys.push(key);
+            }
+        } catch {
+            // The server remains the primary store if local storage is unavailable.
+        }
+        return keys;
+    }
+
+    function dropPendingInk(entry, page) {
+        try {
+            window.localStorage.removeItem(inkKey + page);
+            for (const key of entry.pendingKeys || []) window.localStorage.removeItem(key);
+        } catch {
+            // The server remains the primary store if local storage is unavailable.
+        }
+        entry.pendingKeys = [];
+    }
+
+    function mergeInk(base, local, remote) {
+        const baseIds = new Set(base.map((stroke) => stroke.id));
+        const localIds = new Set(local.map((stroke) => stroke.id));
+        const remoteIds = new Set(remote.map((stroke) => stroke.id));
+        return [
+            ...remote.filter((stroke) => !baseIds.has(stroke.id) || localIds.has(stroke.id)),
+            ...local.filter((stroke) => !baseIds.has(stroke.id) && !remoteIds.has(stroke.id)),
+        ];
+    }
+
+    async function fetchInk(page) {
+        const response = await fetch(inkUrl(page), { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!response.ok) throw new Error(String(response.status));
+        return response.json();
+    }
+
+    function redrawInkPage(page) {
+        for (let i = strokeHistory.length - 1; i >= 0; i -= 1) {
+            if (strokeHistory[i].page === page) strokeHistory.splice(i, 1);
+        }
+        (drawings.get(page) || []).forEach((stroke) => strokeHistory.push({ page, stroke }));
+        slots.filter((slot) => slot.dataset.pageNumber === page && !slot.hidden).forEach(paintInk);
+    }
+
+    function loadInk(page) {
+        const key = String(page);
+        if (inkPages.has(key)) return;
+        const entry = { loaded: !annotationsUrl, saving: false, revision: 0, serverRevision: 0, base: [], timer: null, pendingKeys: [] };
+        inkPages.set(key, entry);
+        if (!annotationsUrl) return;
+        inkMessage(labels.inkLoading);
+        fetchInk(key)
+            .then((data) => {
+                const remote = Array.isArray(data.strokes) ? data.strokes : [];
+                entry.base = remote.slice();
+                entry.serverRevision = Number(data.revision) || 0;
+                entry.pendingKeys = pendingInkKeys(key);
+                let merged = remote;
+                let hasPending = false;
+                for (const storageKey of entry.pendingKeys) {
+                    let pending = null;
+                    try { pending = JSON.parse(window.localStorage.getItem(storageKey)); } catch { /* unavailable */ }
+                    if (!Array.isArray(pending?.strokes) || !Array.isArray(pending?.base)) continue;
+                    merged = mergeInk(pending.base, pending.strokes, merged);
+                    hasPending = true;
+                }
+                drawings.set(key, merged);
+                entry.loaded = true;
+                redrawInkPage(key);
+                if (hasPending) scheduleInkSave(key);
+                else inkMessage('');
+            })
+            .catch(() => {
+                inkPages.delete(key);
+                inkMessage(labels.inkFailed);
+                window.setTimeout(() => {
+                    if (slots.some((slot) => !slot.hidden && slot.dataset.pageNumber === key)) loadInk(key);
+                }, 5000);
+            });
+    }
+
+    function scheduleInkSave(page) {
+        if (!annotationsUrl) return;
+        const key = String(page);
+        const entry = inkPages.get(key);
+        if (!entry?.loaded) return;
+        entry.revision += 1;
+        backupInk(key, drawings.get(key) || []);
+        inkMessage(labels.inkSaving);
+        window.clearTimeout(entry.timer);
+        entry.timer = window.setTimeout(() => saveInk(key), 600);
+    }
+
+    async function saveInk(page) {
+        const entry = inkPages.get(page);
+        if (!entry || entry.saving) return;
+        entry.saving = true;
+        const revision = entry.revision;
+        const strokes = JSON.parse(JSON.stringify(drawings.get(page) || []));
+        try {
+            const response = await fetch(inkUrl(page), {
+                method: 'PUT', credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json', Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                },
+                body: JSON.stringify({ strokes, revision: entry.serverRevision }),
+            });
+            if (response.status === 409) {
+                const latest = await fetchInk(page);
+                const remote = Array.isArray(latest.strokes) ? latest.strokes : [];
+                drawings.set(page, mergeInk(entry.base, drawings.get(page) || [], remote));
+                entry.base = remote.slice();
+                entry.serverRevision = Number(latest.revision) || 0;
+                backupInk(page, drawings.get(page));
+                redrawInkPage(page);
+                entry.saving = false;
+                entry.timer = window.setTimeout(() => saveInk(page), 300);
+                return;
+            }
+            if (!response.ok) throw new Error(String(response.status));
+            const result = await response.json();
+            entry.serverRevision = Number(result.revision);
+            entry.base = strokes;
+            if (entry.revision === revision) {
+                dropPendingInk(entry, page);
+                inkMessage(labels.inkSaved);
+            }
+        } catch {
+            inkMessage(labels.inkFailed);
+            window.clearTimeout(entry.timer);
+            entry.timer = window.setTimeout(() => saveInk(page), 5000);
+            entry.saving = false;
+            return;
+        }
+        entry.saving = false;
+        if (entry.revision !== revision) saveInk(page);
+    }
+
+    function paintInk(slot) {
+        const svg = slot.querySelector('[data-reader-ink]');
+        if (!svg) return;
+        svg.replaceChildren();
+        for (const stroke of drawings.get(slot.dataset.pageNumber) || []) {
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+            line.setAttribute('points', stroke.points.map((point) => point.join(',')).join(' '));
+            line.setAttribute('fill', 'none');
+            line.setAttribute('stroke', stroke.tool === 'marker' ? '#facc15' : '#2563eb');
+            line.setAttribute('stroke-width', stroke.tool === 'marker' ? '22' : '5');
+            line.setAttribute('stroke-opacity', stroke.tool === 'marker' ? '0.4' : '1');
+            line.setAttribute('stroke-linecap', 'round');
+            line.setAttribute('stroke-linejoin', 'round');
+            svg.appendChild(line);
+        }
+    }
+
+    function setDrawingTool(tool) {
+        drawingTool = drawingTool === tool ? null : tool;
+        el.classList.toggle('is-drawing', !!drawingTool);
+        el.querySelectorAll('[data-reader-draw]').forEach((button) => {
+            button.setAttribute('aria-pressed', String(button.dataset.readerDraw === drawingTool));
+        });
+    }
+
+    slots.forEach((slot) => {
+        const svg = slot.querySelector('[data-reader-ink]');
+        if (!svg) return;
+        const eraseAt = (event) => {
+            const rect = svg.getBoundingClientRect();
+            const strokes = drawings.get(slot.dataset.pageNumber) || [];
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+            const radius = event.pointerType === 'touch' ? 22 : 12;
+            const near = (a, b) => {
+                const ax = a[0] * rect.width / 1000;
+                const ay = a[1] * rect.height / 1000;
+                const bx = b[0] * rect.width / 1000;
+                const by = b[1] * rect.height / 1000;
+                const dx = bx - ax;
+                const dy = by - ay;
+                const length = dx * dx + dy * dy;
+                const t = length ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length)) : 0;
+                return Math.hypot(x - ax - t * dx, y - ay - t * dy) <= radius;
+            };
+            const index = strokes.findLastIndex((stroke) => stroke.points.some((point, i) => near(point, stroke.points[i + 1] || point)));
+            if (index < 0) return;
+            const removed = strokes.splice(index, 1)[0];
+            const historyIndex = strokeHistory.findLastIndex((entry) => entry.stroke === removed);
+            if (historyIndex >= 0) strokeHistory.splice(historyIndex, 1);
+            erased = true;
+            paintInk(slot);
+        };
+        const addPoint = (event) => {
+            const rect = svg.getBoundingClientRect();
+            const strokes = drawings.get(slot.dataset.pageNumber) || [];
+            const totalPoints = strokes.reduce((total, stroke) => total + stroke.points.length, 0);
+            if (!rect.width || !rect.height || activeStroke.points.length >= 500) return;
+            if (totalPoints >= 19999) {
+                inkMessage(labels.inkLimit);
+                return;
+            }
+            const point = [
+                Math.round(Math.max(0, Math.min(1000, (event.clientX - rect.left) / rect.width * 1000)) * 10) / 10,
+                Math.round(Math.max(0, Math.min(1000, (event.clientY - rect.top) / rect.height * 1000)) * 10) / 10,
+            ];
+            const previous = activeStroke.points.at(-1);
+            if (previous && Math.hypot(point[0] - previous[0], point[1] - previous[1]) < 1) return;
+            activeStroke.points.push(point);
+            let line = svg.lastElementChild;
+            if (activeStroke.points.length === 1) {
+                paintInk(slot);
+                line = svg.lastElementChild;
+            }
+            line?.setAttribute('points', activeStroke.points.map((item) => item.join(',')).join(' '));
+        };
+        svg.addEventListener('pointerdown', (event) => {
+            if (!drawingTool || event.button !== 0 || slot.classList.contains('is-loading')) return;
+            if (annotationsUrl && !inkPages.get(slot.dataset.pageNumber)?.loaded) {
+                inkMessage(labels.inkLoading);
+                loadInk(slot.dataset.pageNumber);
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            const strokes = drawings.get(slot.dataset.pageNumber) || [];
+            if (drawingTool === 'eraser') {
+                activeErase = true;
+                erased = false;
+                svg.setPointerCapture(event.pointerId);
+                eraseAt(event);
+                return;
+            }
+            if (strokes.length >= 200 || strokes.reduce((total, stroke) => total + stroke.points.length, 0) >= 19999) {
+                inkMessage(labels.inkLimit);
+                return;
+            }
+            activeStroke = { id: newInkId(), tool: drawingTool, points: [] };
+            strokes.push(activeStroke);
+            drawings.set(slot.dataset.pageNumber, strokes);
+            strokeHistory.push({ page: slot.dataset.pageNumber, stroke: activeStroke });
+            svg.setPointerCapture(event.pointerId);
+            addPoint(event);
+        });
+        svg.addEventListener('pointermove', (event) => {
+            if (!svg.hasPointerCapture(event.pointerId)) return;
+            if (activeStroke) addPoint(event);
+            else if (activeErase) eraseAt(event);
+        });
+        const finish = (event) => {
+            if (svg.hasPointerCapture(event.pointerId)) {
+                if (activeStroke?.points.length === 1) activeStroke.points.push([...activeStroke.points[0]]);
+                activeStroke = null;
+                const shouldSave = !activeErase || erased;
+                activeErase = false;
+                svg.releasePointerCapture(event.pointerId);
+                paintInk(slot);
+                if (shouldSave) scheduleInkSave(slot.dataset.pageNumber);
+            }
+        };
+        svg.addEventListener('pointerup', finish);
+        svg.addEventListener('pointercancel', finish);
+    });
+
+    // A touch drawing gesture can suppress the following compatibility click in
+    // mobile browsers. Select a drawing tool on touch release and consume its click.
+    el.addEventListener('pointerup', (event) => {
+        const button = event.target instanceof Element ? event.target.closest('[data-reader-draw]') : null;
+        if (event.pointerType !== 'touch' || !button) return;
+        setDrawingTool(button.dataset.readerDraw);
+        touchTool = button;
+        window.setTimeout(() => { if (touchTool === button) touchTool = null; }, 800);
+    });
+
     el.addEventListener('click', (event) => {
         // Every control carries its icon as an inline <svg>, and that icon is what the
         // pointer lands on. An SVGElement is not an HTMLElement, so narrowing to
@@ -440,7 +812,37 @@ function start(el) {
             return;
         }
 
-        if (target.closest('[data-reader-prev]')) {
+        if (target.closest('[data-reader-draw]')) {
+            const button = target.closest('[data-reader-draw]');
+            if (button === touchTool) {
+                touchTool = null;
+                return;
+            }
+            setDrawingTool(button.dataset.readerDraw);
+        } else if (target.closest('[data-reader-undo]') || target.closest('[data-reader-clear]')) {
+            const visible = slots.filter((item) => !item.hidden);
+            if (annotationsUrl && visible.some((slot) => !inkPages.get(slot.dataset.pageNumber)?.loaded)) {
+                inkMessage(labels.inkLoading);
+                return;
+            }
+            const pageNumbers = visible.map((slot) => slot.dataset.pageNumber);
+            if (target.closest('[data-reader-clear]')) {
+                pageNumbers.forEach((page) => drawings.delete(page));
+                for (let i = strokeHistory.length - 1; i >= 0; i -= 1) {
+                    if (pageNumbers.includes(strokeHistory[i].page)) strokeHistory.splice(i, 1);
+                }
+            } else {
+                const index = strokeHistory.findLastIndex((entry) => pageNumbers.includes(entry.page));
+                if (index >= 0) {
+                    const entry = strokeHistory.splice(index, 1)[0];
+                    const strokes = drawings.get(entry.page);
+                    const strokeIndex = strokes?.indexOf(entry.stroke) ?? -1;
+                    if (strokeIndex >= 0) strokes.splice(strokeIndex, 1);
+                }
+            }
+            visible.forEach(paintInk);
+            visible.forEach((slot) => scheduleInkSave(slot.dataset.pageNumber));
+        } else if (target.closest('[data-reader-prev]')) {
             goTo(state.page - (state.spread ? 2 : 1));
         } else if (target.closest('[data-reader-next]')) {
             goTo(state.page + (state.spread ? 2 : 1));
@@ -450,6 +852,8 @@ function start(el) {
             stepZoom(-1);
         } else if (target.closest('[data-reader-zoom-reset]')) {
             setZoom(1);
+        } else if (target.closest('[data-reader-fit]')) {
+            setZoom((stage.clientWidth - 80) / spreadEl.offsetWidth);
         } else if (target.closest('[data-reader-fullscreen]')) {
             toggleFullscreen();
         } else if (target.closest('[data-reader-filmstrip-toggle]')) {
@@ -547,6 +951,7 @@ function start(el) {
     stage.addEventListener(
         'touchstart',
         (event) => {
+            if (drawingTool) return;
             if (event.touches.length === 2) {
                 pinchStart = { distance: touchDistance(event.touches), zoom: state.zoom };
                 touchStart = null;
@@ -587,7 +992,7 @@ function start(el) {
 
         touchStart = null;
 
-        if (elapsed > SWIPE_MAX_MS || Math.abs(dx) < SWIPE_MIN_DX || Math.abs(dy) > SWIPE_DY_RATIO * Math.abs(dx)) {
+        if (drawingTool || state.zoom > 1 || elapsed > SWIPE_MAX_MS || Math.abs(dx) < SWIPE_MIN_DX || Math.abs(dy) > SWIPE_DY_RATIO * Math.abs(dx)) {
             return;
         }
 
