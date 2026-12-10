@@ -11,6 +11,12 @@ on:
 
 jobs:
   gate:
+    # A called workflow can never hold more than the caller grants it, and every CI job
+    # asks for `actions: write`. Without this the whole run is refused before a single
+    # job is scheduled, which reads as "a workflow file issue" with no logs to show.
+    permissions:
+      contents: read
+      actions: write
     uses: ./.github/workflows/ci.yml
 
   artifact:
