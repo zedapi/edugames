@@ -1,5 +1,3 @@
-import pageFlipSoundUrl from '../library/audio/page-flip.mp3';
-
 const SWIPE_MAX_MS = 400;
 const SWIPE_MIN_DX = 50;
 const SWIPE_DY_RATIO = 0.7;
@@ -39,6 +37,7 @@ function start(el) {
     const filmstripTrack = el.querySelector('[data-reader-filmstrip-track]');
     const filmstripToggle = el.querySelector('[data-reader-filmstrip-toggle]');
     const spreadToggle = el.querySelector('[data-reader-spread-toggle]');
+    const flipSoundUrl = el.dataset.flipSound || '';
     const soundToggle = el.querySelector('[data-reader-sound-toggle]');
     const soundIcons = {
         on: soundToggle?.querySelector('[data-reader-sound-icon="on"]') || null,
@@ -512,13 +511,13 @@ function start(el) {
     }
 
     function playFlip() {
-        if (!soundOn) {
+        if (!soundOn || !flipSoundUrl) {
             return;
         }
 
         try {
             if (!flipSound) {
-                flipSound = new Audio(pageFlipSoundUrl);
+                flipSound = new Audio(flipSoundUrl);
                 flipSound.preload = 'auto';
                 flipSound.volume = SOUND_VOLUME;
             }

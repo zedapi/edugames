@@ -14,6 +14,7 @@
         data-book-id="{{ $book->public_id }}"
         data-pages="{{ (int) $book->pages_count }}"
         data-store-progress="{{ $canStoreProgress ? '1' : '0' }}"
+        data-flip-sound="{{ asset('assets/library/page-flip.mp3') }}"
     >
         @php
             $readerLabels = [
