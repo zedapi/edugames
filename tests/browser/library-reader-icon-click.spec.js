@@ -77,8 +77,14 @@ const PAGE = `<!doctype html>
 
 const PAGE_IMAGE = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="825" height="1200"><rect width="825" height="1200" fill="white"/><text x="80" y="150" font-size="55">Textbook page</text><path d="M80 240h650M80 300h650M80 360h650" stroke="#333" stroke-width="8"/></svg>');
 
+let foldModuleServed = false;
+
 test.beforeEach(async ({ page }) => {
-    await page.route(`${ORIGIN}/library-page-turn.js`, (route) => route.fulfill({ contentType: 'text/javascript', body: TURN_MODULE }));
+    foldModuleServed = false;
+    await page.route(`${ORIGIN}/library-page-turn.js`, async (route) => {
+        await route.fulfill({ contentType: 'text/javascript', body: TURN_MODULE });
+        foldModuleServed = true;
+    });
     await page.route(`${ORIGIN}/openpageflip.js`, (route) => route.fulfill({ contentType: 'text/javascript', body: FLIP_ENGINE }));
     await page.route(`${ORIGIN}/api/open`, (route) => route.fulfill({
         status: 200,
@@ -301,6 +307,13 @@ for (const width of [1440, 1024, 768, 390]) {
 
 test('turning a page uses the fold engine and releases it after the animation', async ({ page }) => {
     await page.addStyleTag({ content: FLIP_CSS + READER_CSS });
+
+    // The fold engine is imported lazily, and the reader turns the page without it until
+    // that import resolves. Under a full suite the import lands after the click, so the
+    // case waits for the module rather than racing it.
+    await expect.poll(() => foldModuleServed).toBe(true);
+    await page.waitForTimeout(250);
+
     await page.locator('.lr-control[data-reader-next]').click();
     await expect(page.locator('.lr-turn-book')).toBeVisible();
     await expect(page.locator('.opf-page--turning')).toHaveCount(1);
