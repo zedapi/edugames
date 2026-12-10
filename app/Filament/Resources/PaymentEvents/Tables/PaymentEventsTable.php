@@ -5,6 +5,7 @@ namespace App\Filament\Resources\PaymentEvents\Tables;
 use App\Filament\Support\BillingPresentation;
 use App\Models\PaymentEvent;
 use App\Support\AdminIcon;
+use App\Support\Money;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Support\Enums\Width;
@@ -47,7 +48,7 @@ class PaymentEventsTable
                     ->sortable(),
                 TextColumn::make('amount_minor')
                     ->label(AdminIcon::label('heroicon-o-banknotes', __('admin.payment_events.amount')))
-                    ->formatStateUsing(fn (?int $state): string => $state === null ? '-' : number_format($state / 100, 2, '.', ' '))
+                    ->formatStateUsing(fn (?int $state): string => $state === null ? '-' : Money::fromMinor($state))
                     ->alignEnd()
                     ->sortable(),
                 TextColumn::make('payment_id')

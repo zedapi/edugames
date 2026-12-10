@@ -13,6 +13,7 @@ use App\Filament\Widgets\Dashboard\GuestExperimentWidget;
 use App\Filament\Widgets\Dashboard\PaymentDynamicsWidget;
 use App\Filament\Widgets\Dashboard\PlanBreakdownWidget;
 use App\Filament\Widgets\Dashboard\QueuesWidget;
+use App\Filament\Widgets\Dashboard\RegisteredCountriesWidget;
 use App\Filament\Widgets\Dashboard\RegistrationsWidget;
 use App\Filament\Widgets\Dashboard\SubscriptionStatusWidget;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -63,6 +64,7 @@ class Dashboard extends BaseDashboard
             DashboardKpiWidget::class,
             QueuesWidget::class,
             RegistrationsWidget::class,
+            RegisteredCountriesWidget::class,
             PaymentDynamicsWidget::class,
             FreeGameStatsWidget::class,
             GuestExperimentWidget::class,
