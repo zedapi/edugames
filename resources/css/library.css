@@ -481,3 +481,12 @@
         display: none;
     }
 }
+.library-card__chips .library-chip,
+.library-card__authors {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.library-card__chips svg,
+.library-card__authors svg { flex: 0 0 auto; }
