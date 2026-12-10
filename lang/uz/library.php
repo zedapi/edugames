@@ -102,6 +102,8 @@ return [
         'fullscreen' => 'To\'liq ekran',
         'spread' => 'Bir vaqtda ikki sahifa',
         'single' => 'Bir vaqtda bitta sahifa',
+        'sound_on' => 'Varaqlash ovozi yoniq',
+        'sound_off' => 'Varaqlash ovozi o‘chiq',
         'loading' => 'Sahifa yuklanmoqda',
         'retry' => 'Qayta urinish',
         'page_failed' => 'Bu sahifa yuklanmadi.',

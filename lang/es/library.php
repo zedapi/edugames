@@ -102,6 +102,8 @@ return [
         'fullscreen' => 'Pantalla completa',
         'spread' => 'Dos páginas a la vez',
         'single' => 'Una página a la vez',
+        'sound_on' => 'Sonido de pasar página activado',
+        'sound_off' => 'Sonido de pasar página desactivado',
         'loading' => 'Cargando la página',
         'retry' => 'Reintentar',
         'page_failed' => 'Esta página no se cargó.',

@@ -67,7 +67,13 @@
                             <tr class="admin-dash-table__row">
                                 <td class="admin-dash-table__rank">{{ $index + 1 }}</td>
                                 <th scope="row" class="admin-dash-table__label">
-                                    {{ $this->countryLabel($row['code']) }}
+                                    @php($flag = $this->countryFlagUrl($row['code']))
+                                    <span class="admin-country-cell">
+                                        @if ($flag)
+                                            <img src="{{ $flag }}" alt="" loading="lazy" decoding="async" class="admin-country-cell__flag">
+                                        @endif
+                                        <span>{{ $this->countryLabel($row['code']) }}</span>
+                                    </span>
                                     <span class="admin-dash-table__sublabel admin-dash-table__sublabel--inline">{{ $row['code'] }}</span>
                                 </th>
                                 <td class="admin-dash-table__meter-cell">

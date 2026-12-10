@@ -1,3 +1,5 @@
+import pageFlipSoundUrl from '../library/audio/page-flip.mp3';
+
 const SWIPE_MAX_MS = 400;
 const SWIPE_MIN_DX = 50;
 const SWIPE_DY_RATIO = 0.7;
@@ -5,6 +7,8 @@ const PROGRESS_DEBOUNCE_MS = 600;
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 const HIGH_TIER_FROM = 1.5;
 const SPREAD_QUERY = '(min-width: 1024px) and (min-aspect-ratio: 7/5)';
+const SOUND_KEY = 'library.reader.sound';
+const SOUND_VOLUME = 0.45;
 
 const root = document.querySelector('[data-library-reader]');
 
@@ -35,6 +39,11 @@ function start(el) {
     const filmstripTrack = el.querySelector('[data-reader-filmstrip-track]');
     const filmstripToggle = el.querySelector('[data-reader-filmstrip-toggle]');
     const spreadToggle = el.querySelector('[data-reader-spread-toggle]');
+    const soundToggle = el.querySelector('[data-reader-sound-toggle]');
+    const soundIcons = {
+        on: soundToggle?.querySelector('[data-reader-sound-icon="on"]') || null,
+        off: soundToggle?.querySelector('[data-reader-sound-icon="off"]') || null,
+    };
     const goto = el.querySelector('[data-reader-goto]');
     const gotoForm = el.querySelector('[data-reader-goto-form]');
     const gotoInput = el.querySelector('[data-reader-goto-input]');
@@ -49,6 +58,8 @@ function start(el) {
     let touchTool = null;
     let turnSequence = 0;
     let cancelTurn = null;
+    let soundOn = readSoundPreference();
+    let flipSound = null;
     const turnModule = import('./library-page-turn.js').catch(() => null);
 
     const state = {
@@ -276,6 +287,7 @@ function start(el) {
             return;
         }
 
+        playFlip();
         animateTurn(Math.sign(target - state.page), target);
         state.page = target;
         render();
@@ -466,6 +478,55 @@ function start(el) {
             gotoInput.value = String(state.page);
             gotoInput.focus();
             gotoInput.select();
+        }
+    }
+
+    function readSoundPreference() {
+        try {
+            return window.localStorage.getItem(SOUND_KEY) !== '0';
+        } catch {
+            return true;
+        }
+    }
+
+    function setSound(next) {
+        soundOn = next;
+        soundToggle?.setAttribute('aria-pressed', next ? 'true' : 'false');
+
+        if (soundIcons.on && soundIcons.off) {
+            soundIcons.on.hidden = !next;
+            soundIcons.off.hidden = next;
+        }
+
+        if (soundToggle && labels.soundOn && labels.soundOff) {
+            const label = next ? labels.soundOn : labels.soundOff;
+            soundToggle.setAttribute('aria-label', label);
+            soundToggle.setAttribute('title', label);
+        }
+
+        try {
+            window.localStorage.setItem(SOUND_KEY, next ? '1' : '0');
+        } catch {
+            // A blocked storage costs the preference, not the reader.
+        }
+    }
+
+    function playFlip() {
+        if (!soundOn) {
+            return;
+        }
+
+        try {
+            if (!flipSound) {
+                flipSound = new Audio(pageFlipSoundUrl);
+                flipSound.preload = 'auto';
+                flipSound.volume = SOUND_VOLUME;
+            }
+
+            flipSound.currentTime = 0;
+            flipSound.play()?.catch(() => {});
+        } catch {
+            // Playback the browser refuses is not a reason to stop reading.
         }
     }
 
@@ -733,6 +794,8 @@ function start(el) {
             toggleFilmstrip();
         } else if (target.closest('[data-reader-spread-toggle]')) {
             setSpread(!state.spread);
+        } else if (target.closest('[data-reader-sound-toggle]')) {
+            setSound(!soundOn);
         } else if (target.closest('[data-reader-goto-open]')) {
             toggleGoto(true);
         } else if (target.closest('[data-reader-goto-cancel]')) {
@@ -914,6 +977,7 @@ function start(el) {
     applyZoom();
     el.classList.toggle('is-spread', state.spread);
     spreadToggle?.setAttribute('aria-pressed', state.spread ? 'true' : 'false');
+    setSound(soundOn);
 
     session()
         .then((data) => {

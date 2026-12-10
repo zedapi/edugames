@@ -22,6 +22,8 @@
                 'loading' => __('library.reader.loading'),
                 'pageFailed' => __('library.reader.page_failed'),
                 'sessionFailed' => __('library.reader.session_failed'),
+                'soundOn' => __('library.reader.sound_on'),
+                'soundOff' => __('library.reader.sound_off'),
             ];
         @endphp
 
@@ -115,6 +117,12 @@
                 <button type="button" class="lr-control" data-reader-spread-toggle aria-pressed="false"
                     aria-label="{{ __('library.reader.spread') }}" title="{{ __('library.reader.spread') }}">
                     <x-menu.icon name="book-open" class="h-4 w-4" aria-hidden="true" />
+                </button>
+
+                <button type="button" class="lr-control" data-reader-sound-toggle aria-pressed="true"
+                    aria-label="{{ __('library.reader.sound_on') }}" title="{{ __('library.reader.sound_on') }}">
+                    <span data-reader-sound-icon="on"><x-menu.icon name="volume-high" class="h-4 w-4" aria-hidden="true" /></span>
+                    <span data-reader-sound-icon="off" hidden><x-menu.icon name="volume-off" class="h-4 w-4" aria-hidden="true" /></span>
                 </button>
             </div>
 
