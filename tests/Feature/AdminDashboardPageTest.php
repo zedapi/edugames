@@ -192,7 +192,6 @@ it('renders the dashboard widgets in the owner-approved order', function (): voi
         DashboardKpiWidget::class,
         QueuesWidget::class,
         RegistrationsWidget::class,
-        RegisteredCountriesWidget::class,
         PaymentDynamicsWidget::class,
         FreeGameStatsWidget::class,
         GuestExperimentWidget::class,
@@ -201,6 +200,7 @@ it('renders the dashboard widgets in the owner-approved order', function (): voi
         SubscriptionStatusWidget::class,
         PlanBreakdownWidget::class,
         BusinessMetricsWidget::class,
+        RegisteredCountriesWidget::class,
         CountryActivityWidget::class,
         DailyTrafficWidget::class,
     ]);
