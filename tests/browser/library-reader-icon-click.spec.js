@@ -247,6 +247,32 @@ test('a failed save keeps the drawing locally and retries after reload', async (
     expect(serverStrokes).toHaveLength(1);
 });
 
+for (const width of [1440, 1024, 768, 390]) {
+    test(`the page-turn edges stay clickable beside the drawing tools at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.addStyleTag({ content: READER_CSS });
+        await page.waitForTimeout(200);
+
+        const reached = await page.evaluate(() => [...document.querySelectorAll('.lr-edge')].map((edge) => {
+            const box = edge.getBoundingClientRect();
+            const point = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+
+            return {
+                edge: edge.className,
+                owner: point?.closest('button')?.className ?? point?.tagName ?? 'none',
+                reachesEdge: point?.closest('.lr-edge') === edge,
+            };
+        }));
+
+        // The drawing tools sit on the same side as an edge control and above it, so an
+        // offset that forgets the edge covers the arrow a reader aims at: the click
+        // selects a pen instead of turning the page.
+        for (const edge of reached) {
+            expect(edge.reachesEdge, `${edge.edge}: its own arrow must take the click, not ${edge.owner}`).toBe(true);
+        }
+    });
+}
+
 test('a drawing left behind by a closed tab is recovered by the next one', async ({ page }) => {
     let serverStrokes = [];
     let serverRevision = 0;

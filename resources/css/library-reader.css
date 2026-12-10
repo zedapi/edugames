@@ -16,6 +16,7 @@
     --lr-toolbar-height: 56px;
     --lr-consent-clearance: 0px;
     --lr-gap: clamp(0.5rem, 1.4vw, 1rem);
+    --lr-edge-width: clamp(40px, 6vw, 64px);
     position: relative;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -203,7 +204,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: clamp(40px, 6vw, 64px);
+    width: var(--lr-edge-width);
     color: var(--lr-muted);
     background: transparent;
     border: 0;
@@ -262,10 +263,15 @@
 .lr-turn-content * { pointer-events: none !important; }
 
 .is-drawing .lr-ink { pointer-events: auto; touch-action: none; cursor: crosshair; }
+/*
+ * The page-turn edge runs the full height on the same side, and its arrow sits at
+ * the vertical middle — exactly where this column lands. The offset clears the edge
+ * so a click aimed at the arrow turns the page instead of picking up a pen.
+ */
 .lr-draw-tools {
     position: absolute;
     z-index: 3;
-    inset-inline-end: var(--lr-gap);
+    inset-inline-end: calc(var(--lr-gap) + var(--lr-edge-width));
     top: 50%;
     display: flex;
     flex-direction: column;
@@ -484,7 +490,7 @@
     .lr-brand__logo { height: 18px; }
     .lr-page { width: min(calc(100cqw - 5rem), calc((100cqh - 5rem) * var(--lr-page-ratio, 0.707))); }
     .is-spread .lr-page { width: min(calc((100cqw - 5rem) / 2), calc((100cqh - 5rem) * var(--lr-page-ratio, 0.707))); }
-    .lr-draw-tools { inset-inline-end: 0.25rem; top: 0.25rem; flex-direction: row; transform: none; }
+    .lr-draw-tools { inset-inline-end: calc(0.25rem + var(--lr-edge-width)); top: 0.25rem; flex-direction: row; transform: none; }
     .lr-draw-tools .lr-control { min-width: 36px; min-height: 36px; }
     .lr-close__text {
         display: none;
