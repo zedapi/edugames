@@ -36,6 +36,8 @@ class AiMaterialAttempt extends Model
 
     public const KIND_PRESENTATION = 'presentation';
 
+    public const KIND_READING = 'reading';
+
     public const STATUS_QUEUED = 'queued';
 
     public const STATUS_RUNNING = 'running';

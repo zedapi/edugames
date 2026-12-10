@@ -1,0 +1,120 @@
+const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+const requestJson = async (url, options = {}) => {
+    const response = await fetch(url, {
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRF-TOKEN': csrfToken(),
+        },
+        credentials: 'same-origin',
+        ...options,
+    });
+
+    let payload = null;
+
+    try {
+        payload = await response.json();
+    } catch (error) {
+        payload = null;
+    }
+
+    return { ok: response.ok, status: response.status, payload };
+};
+
+window.speedReadingForm = (config = {}) => ({
+    topic: '',
+    wordCount: 120,
+    busy: false,
+    message: '',
+    deleteOpen: false,
+
+    async generate() {
+        if (this.busy || this.topic.trim() === '') {
+            return;
+        }
+
+        this.busy = true;
+        this.message = config.messages.waiting;
+
+        const started = await requestJson(config.generateUrl, {
+            method: 'POST',
+            body: JSON.stringify({
+                topic: this.topic.trim(),
+                language: this.$refs.language?.value || '',
+                grade_label: this.$refs.grade?.value || '',
+                word_count: this.wordCount,
+            }),
+        });
+
+        if (!started.ok || !started.payload?.data?.attempt_id) {
+            this.busy = false;
+            this.message = started.payload?.data?.message || started.payload?.message || config.messages.failed;
+
+            return;
+        }
+
+        await this.poll(started.payload.data);
+    },
+
+    async poll(accepted) {
+        const statusUrl = config.attemptStatusUrlTemplate.replace('__ATTEMPT__', accepted.attempt_id);
+        const interval = Math.max(1000, Number(accepted.poll_interval_ms) || 3000);
+        const deadline = Date.now() + (Number(accepted.max_wait_ms) || 400000);
+
+        while (Date.now() < deadline) {
+            await new Promise((resolve) => window.setTimeout(resolve, interval));
+
+            const { ok, payload } = await requestJson(statusUrl);
+
+            if (!ok) {
+                continue;
+            }
+
+            const status = payload?.data?.status || payload?.status;
+
+            const passage = payload?.passage || payload?.data?.passage;
+            const editUrl = payload?.edit_url || payload?.data?.edit_url;
+
+            if (status === 'completed' && passage) {
+                this.busy = false;
+                this.message = config.messages.done;
+
+                if (editUrl) {
+                    window.location.assign(editUrl);
+
+                    return;
+                }
+
+                this.applyPassage(passage);
+
+                return;
+            }
+
+            if (status && status !== 'queued' && status !== 'running') {
+                this.busy = false;
+                this.message = payload?.message || payload?.data?.message || config.messages.failed;
+
+                return;
+            }
+        }
+
+        this.busy = false;
+        this.message = accepted.timeout_message || config.messages.failed;
+    },
+
+    applyPassage(passage) {
+        if (this.$refs.title && !this.$refs.title.value) {
+            this.$refs.title.value = passage.title || '';
+        }
+
+        if (this.$refs.body) {
+            this.$refs.body.value = passage.body || '';
+        }
+
+        if (this.$refs.grade && !this.$refs.grade.value && passage.grade_label) {
+            this.$refs.grade.value = passage.grade_label;
+        }
+    },
+});

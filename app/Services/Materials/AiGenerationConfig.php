@@ -21,6 +21,7 @@ final class AiGenerationConfig
         [$key, $default] = match ($kind) {
             AiMaterialAttempt::KIND_TOPIC => ['ai_generation.topic_deadline_seconds', 120],
             AiMaterialAttempt::KIND_PRESENTATION => ['ai_generation.presentation_deadline_seconds', 90],
+            AiMaterialAttempt::KIND_READING => ['ai_generation.reading_deadline_seconds', 45],
             default => ['ai_generation.crossword_deadline_seconds', 45],
         };
 
@@ -38,6 +39,7 @@ final class AiGenerationConfig
             self::deadlineSeconds(AiMaterialAttempt::KIND_TOPIC),
             self::deadlineSeconds(AiMaterialAttempt::KIND_CROSSWORD),
             self::deadlineSeconds(AiMaterialAttempt::KIND_PRESENTATION),
+            self::deadlineSeconds(AiMaterialAttempt::KIND_READING),
         );
     }
 

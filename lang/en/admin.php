@@ -49,6 +49,34 @@ return [
         'payment_event' => 'Payment event',
         'settings' => 'Settings',
     ],
+    'reading' => [
+        'navigation_label' => 'Speed reading',
+        'model_label' => 'Reading passage',
+        'plural_model_label' => 'Reading passages',
+        'sections' => [
+            'passage' => 'Passage',
+        ],
+        'fields' => [
+            'title' => 'Title',
+            'language' => 'Language',
+            'grade' => 'Grade',
+            'body' => 'Passage text',
+            'visibility' => 'Visibility',
+            'word_count' => 'Words',
+            'source' => 'Source',
+            'owner' => 'Author',
+            'created_at' => 'Created',
+        ],
+        'visibility' => [
+            'private' => 'Private',
+            'public' => 'Public',
+        ],
+        'sources' => [
+            'manual' => 'Written by hand',
+            'ai' => 'Written with AI',
+        ],
+    ],
+
     'library' => [
         'navigation_label' => 'Library',
         'model_label' => 'Book',

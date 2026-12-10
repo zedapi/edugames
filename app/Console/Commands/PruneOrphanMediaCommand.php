@@ -43,6 +43,7 @@ class PruneOrphanMediaCommand extends Command
         'content/covers',
         'content/questions',
         'games/online-quiz',
+        'reading/covers',
         'support',
     ];
 

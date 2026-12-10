@@ -49,6 +49,34 @@ return [
         'payment_event' => 'To\'lov hodisasi',
         'settings' => 'Sozlamalar',
     ],
+    'reading' => [
+        'navigation_label' => 'Tezlik o\'qish',
+        'model_label' => 'O\'qish matni',
+        'plural_model_label' => 'O\'qish matnlari',
+        'sections' => [
+            'passage' => 'Matn',
+        ],
+        'fields' => [
+            'title' => 'Sarlavha',
+            'language' => 'Til',
+            'grade' => 'Sinf',
+            'body' => 'Matn',
+            'visibility' => 'Ko\'rinishi',
+            'word_count' => 'So\'zlar',
+            'source' => 'Manba',
+            'owner' => 'Muallif',
+            'created_at' => 'Yaratilgan',
+        ],
+        'visibility' => [
+            'private' => 'Shaxsiy',
+            'public' => 'Ommaviy',
+        ],
+        'sources' => [
+            'manual' => 'Qo\'lda yozilgan',
+            'ai' => 'AI yozgan',
+        ],
+    ],
+
     'library' => [
         'navigation_label' => 'Kutubxona',
         'model_label' => 'Kitob',

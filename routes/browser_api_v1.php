@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\Organizations\TeamQuoteController;
 use App\Http\Controllers\Api\V1\PresentationDeckController;
 use App\Http\Controllers\Api\V1\ProfileAvatarController;
 use App\Http\Controllers\Api\V1\ProfileSettingsController;
+use App\Http\Controllers\Api\V1\ReadingPassageController;
 use App\Http\Controllers\Api\V1\TelegramConnectionController;
 use App\Http\Controllers\Api\V1\UserDeviceController;
 use App\Http\Controllers\Api\V1\UserLoginHistoryController;
@@ -183,6 +184,10 @@ Route::post('/materials/topic/generate', [ApiMaterialController::class, 'generat
 Route::post('/presentation/deck', PresentationDeckController::class)
     ->middleware(['browser.api', 'throttle:materials.presentation.generate'])
     ->name('api.presentation.deck.generate');
+
+Route::post('/reading/passages/generate', ReadingPassageController::class)
+    ->middleware(['browser.api', 'subscription.active', 'throttle:materials.reading.generate'])
+    ->name('api.reading.passages.generate');
 
 Route::patch('/materials/presentation/{savedItem}', [\App\Http\Controllers\Api\V1\PresentationMaterialController::class, 'update'])
     ->middleware(['browser.api', 'throttle:materials.saved'])

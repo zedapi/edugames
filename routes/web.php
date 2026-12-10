@@ -50,6 +50,7 @@ use App\Http\Controllers\PricingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\SpeedReadingController;
 use App\Http\Controllers\SupportController;
 use App\Http\Controllers\SupportRefundRequestController;
 use App\Http\Controllers\TelegramWebhookController;
@@ -861,6 +862,54 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->middleware(['games.refusals:tug-of-war,demo_result', 'throttle:games.play'])
         ->where('slug', '[a-z0-9-]+')
         ->name('games.tug-of-war.demo.rounds.complete');
+
+    Route::get('/games/speed-reading', [SpeedReadingController::class, 'hub'])
+        ->name('games.speed-reading.hub');
+
+    Route::get('/games/speed-reading/history', [SpeedReadingController::class, 'history'])
+        ->middleware('auth')
+        ->name('games.speed-reading.history');
+
+    Route::get('/games/speed-reading/create', [SpeedReadingController::class, 'create'])
+        ->middleware('auth', 'subscription.active')
+        ->name('games.speed-reading.create');
+
+    Route::post('/games/speed-reading', [SpeedReadingController::class, 'store'])
+        ->middleware(['auth', 'subscription.active', 'throttle:games.create'])
+        ->name('games.speed-reading.store');
+
+    Route::get('/games/speed-reading/{passage}/edit', [SpeedReadingController::class, 'edit'])
+        ->middleware('auth', 'subscription.active')
+        ->whereUuid('passage')
+        ->name('games.speed-reading.edit');
+
+    Route::put('/games/speed-reading/{passage}', [SpeedReadingController::class, 'update'])
+        ->middleware(['auth', 'subscription.active', 'throttle:games.create'])
+        ->whereUuid('passage')
+        ->name('games.speed-reading.update');
+
+    Route::delete('/games/speed-reading/{passage}', [SpeedReadingController::class, 'destroy'])
+        ->middleware(['auth', 'throttle:games.create'])
+        ->whereUuid('passage')
+        ->name('games.speed-reading.destroy');
+
+    Route::get('/games/speed-reading/{passage}', [SpeedReadingController::class, 'board'])
+        ->whereUuid('passage')
+        ->name('games.speed-reading.play');
+
+    Route::get('/games/speed-reading/{passage}/cover-image', [SpeedReadingController::class, 'coverImage'])
+        ->whereUuid('passage')
+        ->name('games.speed-reading.cover-image');
+
+    Route::post('/games/speed-reading/{passage}/start', [SpeedReadingController::class, 'start'])
+        ->middleware(['games.refusals:speed-reading,start', 'throttle:games.play'])
+        ->whereUuid('passage')
+        ->name('games.speed-reading.start');
+
+    Route::post('/games/speed-reading/{passage}/probes', [SpeedReadingController::class, 'storeProbe'])
+        ->middleware(['games.refusals:speed-reading,result', 'throttle:games.play'])
+        ->whereUuid('passage')
+        ->name('games.speed-reading.probes.store');
 
     Route::get('/games/jeopardy/{contentSet}', [GamePlayController::class, 'playJeopardy'])
         ->whereUuid('contentSet')

@@ -1,13 +1,16 @@
 <?php
 
+use App\Models\ReadingPassage;
 use App\Models\User;
 use App\Services\Games\GameContentService;
+use App\Services\Reading\ReadingPassageText;
 use Database\Seeders\EducationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Vite;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use Tests\Support\GameSetFactory;
 
 uses(RefreshDatabase::class);
@@ -85,6 +88,22 @@ function playTopbarPageFixture(string $html): array
     ];
 }
 
+function playTopbarReadingPassage(User $owner): ReadingPassage
+{
+    $body = "Bir kuni kichkina quyon ormonga chiqdi va do'stlarini qidirdi.";
+
+    return ReadingPassage::query()->create([
+        'public_id' => (string) Str::uuid(),
+        'user_id' => $owner->getKey(),
+        'title' => 'Harness passage',
+        'language' => 'uz',
+        'body' => $body,
+        'word_count' => ReadingPassageText::wordCount($body),
+        'visibility' => ReadingPassage::VISIBILITY_PUBLIC,
+        'source' => ReadingPassage::SOURCE_MANUAL,
+    ]);
+}
+
 it('keeps the fullscreen play page fixtures equal to the rendered pages', function (): void {
     expect(config('database.default'))->toBe('sqlite')
         ->and(config('database.connections.sqlite.database'))->toBe(':memory:');
@@ -95,12 +114,17 @@ it('keeps the fullscreen play page fixtures equal to the rendered pages', functi
         'tickets' => ['/uz/games/tickets/%s', GameContentService::GAME_TICKETS],
         'mental-arithmetic' => ['/uz/games/mental-arithmetic', null],
         'online-quiz' => ['/uz/games/online-quiz/live', null],
+        'speed-reading' => ['/uz/games/speed-reading/%s', 'speed-reading'],
     ];
     $rendered = [];
 
     foreach ($pages as $name => [$path, $game]) {
         $this->swap(Vite::class, playTopbarMarkingVite());
-        $url = $game === null ? $path : sprintf($path, GameSetFactory::create($owner, $game)->uuid);
+        $url = match (true) {
+            $game === null => $path,
+            $game === 'speed-reading' => sprintf($path, playTopbarReadingPassage($owner)->public_id),
+            default => sprintf($path, GameSetFactory::create($owner, $game)->uuid),
+        };
         $request = $name === 'mental-arithmetic' ? $this : $this->actingAs($owner);
         $rendered[$name] = playTopbarPageFixture($request->get($url)->assertOk()->getContent());
     }

@@ -25,6 +25,7 @@ const LONG_COUNTERS = {
     tickets: { '.game-play-topbar strong': '120' },
     'mental-arithmetic': { '#level-val': '10', '#score-val': '12500', '#high-score-val': '98000' },
     'online-quiz': {},
+    'speed-reading': { '[x-text="elapsedLabel"]': '12:45', '[x-text="markedCount"]': '128', '[x-text="errorCount"]': '112' },
 };
 
 const serve = (route) => {

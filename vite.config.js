@@ -188,6 +188,8 @@ export default defineConfig({
                 'resources/js/match-pairs.js',
                 'resources/js/grouping-builder.js',
                 'resources/js/grouping-game.js',
+                'resources/js/speed-reading.js',
+                'resources/js/speed-reading-form.js',
                 'resources/js/tug-of-war.js',
                 'resources/js/true-false.js',
                 'resources/js/game-projection-note.js',
