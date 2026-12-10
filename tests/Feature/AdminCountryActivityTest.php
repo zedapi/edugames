@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Admin\AdminDashboardAnalyticsService;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Auth\IpLocationService;
+use App\Support\FlagIcon;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -389,4 +390,16 @@ it('does not cache an unavailable read, so a retry shows the recovered data at o
         ->assertDontSee(__('admin.country_activity.unavailable'))
         ->assertSeeHtml('admin-dash-table__row')
         ->assertSee("O'zbekiston");
+});
+
+it('flies the country flag beside each activity row and none for the unknown row', function (): void {
+    caSince($this->today->subDays(3));
+    caLive(User::factory()->create(), $this->today, ['KZ' => 1]);
+    Cache::flush();
+
+    $this->actingAs($this->actor, 'admin');
+    $html = Livewire::test(CountryActivityWidget::class)->html();
+
+    expect($html)->toContain(FlagIcon::url(code: 'KZ'))
+        ->and(substr_count($html, 'admin-country-cell__flag'))->toBe(1);
 });

@@ -102,6 +102,8 @@ return [
         'fullscreen' => 'Vollbild',
         'spread' => 'Zwei Seiten gleichzeitig',
         'single' => 'Eine Seite gleichzeitig',
+        'sound_on' => 'Umblätter-Ton an',
+        'sound_off' => 'Umblätter-Ton aus',
         'loading' => 'Seite wird geladen',
         'retry' => 'Erneut versuchen',
         'page_failed' => 'Diese Seite wurde nicht geladen.',

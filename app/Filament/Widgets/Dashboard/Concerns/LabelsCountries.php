@@ -2,10 +2,19 @@
 
 namespace App\Filament\Widgets\Dashboard\Concerns;
 
+use App\Support\FlagIcon;
 use Locale;
 
 trait LabelsCountries
 {
+    /** Null for a non-region code: `FlagIcon` falls back to `uz`, so "unknown" would fly the wrong flag. */
+    public function countryFlagUrl(string $code): ?string
+    {
+        return preg_match('/^[A-Za-z]{2}$/', $code) === 1
+            ? FlagIcon::url(code: $code)
+            : null;
+    }
+
     /**
      * The country's name in the panel locale, falling back to English and then to the code
      * itself: an unknown region must read as its code rather than as the "unknown region"

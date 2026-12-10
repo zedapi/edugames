@@ -102,6 +102,8 @@ return [
         'fullscreen' => 'Full screen',
         'spread' => 'Two pages at a time',
         'single' => 'One page at a time',
+        'sound_on' => 'Page-turn sound on',
+        'sound_off' => 'Page-turn sound off',
         'loading' => 'Loading page',
         'retry' => 'Try again',
         'page_failed' => 'This page did not load.',

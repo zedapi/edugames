@@ -32,7 +32,8 @@ const PAGE = `<!doctype html>
 <body>
 <div class="library-reader" data-library-reader
      data-open-url="${ORIGIN}/api/open" data-progress-url="${ORIGIN}/api/progress"
-     data-detail-url="${ORIGIN}/book" data-book-id="book-1" data-pages="20" data-store-progress="1">
+     data-detail-url="${ORIGIN}/book" data-book-id="book-1" data-pages="20" data-store-progress="1"
+     data-flip-sound="${ORIGIN}/page-flip.mp3">
     <script type="application/json" data-reader-labels>${JSON.stringify(LABELS)}</script>
     <header class="lr-topbar"><span class="lr-brand">EduGames.uz</span><h1 class="lr-title">Ingliz tili 11-sinf, daftar</h1></header>
     <main class="lr-stage" data-reader-stage>
@@ -66,6 +67,9 @@ const PAGE = `<!doctype html>
         </button>
         <button type="button" class="lr-control" data-reader-next aria-label="Next">${ICON}</button>
         <button type="button" class="lr-control" data-reader-filmstrip-toggle aria-pressed="false">${ICON}</button>
+        <button type="button" class="lr-control" data-reader-sound-toggle aria-pressed="true">
+            <span data-reader-sound-icon="on">${ICON}</span><span data-reader-sound-icon="off" hidden>${ICON}</span>
+        </button>
         <button type="button" class="lr-control" data-reader-zoom-in>Zoom</button>
         <button type="button" class="lr-control" data-reader-zoom-reset>Reset</button>
         <form data-reader-goto-form hidden><input data-reader-goto-input type="number" value="1">
@@ -74,6 +78,8 @@ const PAGE = `<!doctype html>
 </div>
 <script type="module">${READER}</script>
 </body></html>`;
+
+const FLIP_SOUND = readFileSync(path.resolve(HERE, '../../public/assets/library/page-flip.mp3'));
 
 const PAGE_IMAGE = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="825" height="1200"><rect width="825" height="1200" fill="white"/><text x="80" y="150" font-size="55">Textbook page</text><path d="M80 240h650M80 300h650M80 360h650" stroke="#333" stroke-width="8"/></svg>');
 
@@ -104,6 +110,7 @@ test.beforeEach(async ({ page }) => {
         status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: { page: 1 } }),
     }));
     await page.route(`${ORIGIN}/p/*`, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: PAGE_IMAGE }));
+    await page.route(`${ORIGIN}/page-flip.mp3`, (route) => route.fulfill({ status: 200, contentType: 'audio/mpeg', body: FLIP_SOUND }));
     await page.route(`${ORIGIN}/read`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: PAGE }));
 
     await page.setViewportSize({ width: 820, height: 700 });
@@ -372,4 +379,43 @@ test.describe('phone interaction', () => {
         await expect.poll(() => counter(page)).toBe('1 / 20');
         await expect(ink.locator('polyline')).toHaveCount(0);
         });
+});
+
+test('a page turn plays the flip sound, and the toggle silences it and is remembered', async ({ page }) => {
+    await page.addStyleTag({ content: READER_CSS });
+    await page.evaluate(() => {
+        window.__plays = 0;
+        const play = window.HTMLMediaElement.prototype.play;
+        window.HTMLMediaElement.prototype.play = function patched() {
+            window.__plays += 1;
+
+            return play.call(this).catch(() => {});
+        };
+    });
+
+    await page.locator('.lr-control[data-reader-next]').click();
+    await expect.poll(() => counter(page)).toBe('2 / 20');
+    await expect.poll(() => page.evaluate(() => window.__plays)).toBe(1);
+
+    await page.locator('[data-reader-sound-toggle]').click();
+    await expect(page.locator('[data-reader-sound-toggle]')).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('.lr-control[data-reader-next]').click();
+    await expect.poll(() => counter(page)).toBe('3 / 20');
+    expect(await page.evaluate(() => window.__plays)).toBe(1);
+
+    expect(await page.evaluate(() => window.localStorage.getItem('library.reader.sound'))).toBe('0');
+    await page.reload();
+    await page.waitForFunction(() => (document.querySelector('[data-reader-counter]')?.textContent || '').includes('/'));
+    await expect(page.locator('[data-reader-sound-toggle]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-reader-sound-icon="off"]')).toBeVisible();
+});
+
+test('a refused playback does not stop the page turning', async ({ page }) => {
+    await page.addStyleTag({ content: READER_CSS });
+    await page.evaluate(() => {
+        window.HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+    });
+
+    await page.locator('.lr-control[data-reader-next]').click();
+    await expect.poll(() => counter(page)).toBe('2 / 20');
 });

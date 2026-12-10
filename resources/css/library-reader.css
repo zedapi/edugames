@@ -361,6 +361,10 @@
     gap: 0.35rem;
 }
 
+.lr-control [data-reader-sound-icon] {
+    display: inline-flex;
+}
+
 .lr-control[aria-pressed='true'] {
     color: #fff;
     background: var(--lr-accent);

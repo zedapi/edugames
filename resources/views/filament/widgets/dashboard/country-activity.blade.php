@@ -130,7 +130,13 @@
                                     <tr class="admin-dash-table__row">
                                         <th scope="row" class="admin-dash-table__label">
                                             @php($label = $this->countryLabel($row['code']))
-                                            {{ $label }}
+                                            @php($flag = $this->countryFlagUrl($row['code']))
+                                            <span class="admin-country-cell">
+                                                @if ($flag)
+                                                    <img src="{{ $flag }}" alt="" loading="lazy" decoding="async" class="admin-country-cell__flag">
+                                                @endif
+                                                <span>{{ $label }}</span>
+                                            </span>
                                             @if ($label !== $row['code'])
                                                 <span class="admin-dash-table__sublabel">{{ $row['code'] }}</span>
                                             @endif
