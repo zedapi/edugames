@@ -291,7 +291,11 @@ class SearchDocumentIndexer
             // The operator who entered it is not its owner in any sense a reader can act
             // on, and the document is public either way.
             'owner_id' => null,
-            'locale' => $locale,
+            // The catalogue lists every language behind one filter, so a Russian textbook
+            // is reachable from the Uzbek interface; filing its document under its own
+            // language hid 272 of 588 books from search there. The URL still points at the
+            // book's own language, which is its canonical page.
+            'locale' => null,
             'category' => self::CATEGORY_LIBRARY,
             'visibility' => SearchDocument::VISIBILITY_PUBLIC,
             'title' => (string) $book->title,

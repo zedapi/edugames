@@ -186,14 +186,6 @@ if (! LibrarySupport::isFrozen()) {
             ->middleware(['auth', 'browser.api', 'throttle:library.progress'])
             ->name('api.library.progress');
 
-        Route::get('/library/{book}/annotations/{page}', [LibraryReaderController::class, 'annotations'])
-            ->whereNumber('page')->middleware(['auth', 'browser.api', 'throttle:library.annotations'])
-            ->name('api.library.annotations');
-
-        Route::put('/library/{book}/annotations/{page}', [LibraryReaderController::class, 'saveAnnotations'])
-            ->whereNumber('page')->middleware(['auth', 'browser.api', 'throttle:library.annotations'])
-            ->name('api.library.annotations.save');
-
         Route::post('/library/{book}/save', [LibraryReaderController::class, 'save'])
             ->middleware(['auth', 'browser.api', 'throttle:library.save'])
             ->name('api.library.save');
