@@ -1987,6 +1987,29 @@
     text-transform: uppercase;
 }
 
+/*
+ * A two-line country cell pushes the rank beside it to the middle of two lines,
+ * where it reads as belonging to neither. The code sits on the name's own line
+ * instead, so every row is one line and the rank lines up with the name.
+ */
+.admin-dash-table__sublabel--inline {
+    display: inline;
+    margin-inline-start: 0.375rem;
+}
+
+.admin-dash-table__rank {
+    color: var(--admin-dash-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    padding-block: 0.3125rem;
+    padding-inline-end: 0.5rem;
+    text-align: start;
+    vertical-align: middle;
+    white-space: nowrap;
+    width: 1.25rem;
+}
+
 .admin-dash-table__status {
     align-items: center;
     color: var(--admin-dash-muted);

@@ -65,10 +65,10 @@
                     <tbody>
                         @foreach ($stats['rows'] as $index => $row)
                             <tr class="admin-dash-table__row">
-                                <td class="admin-dash-table__num admin-dash-table__num--muted">{{ $index + 1 }}</td>
+                                <td class="admin-dash-table__rank">{{ $index + 1 }}</td>
                                 <th scope="row" class="admin-dash-table__label">
                                     {{ $this->countryLabel($row['code']) }}
-                                    <span class="admin-dash-table__sublabel">{{ $row['code'] }}</span>
+                                    <span class="admin-dash-table__sublabel admin-dash-table__sublabel--inline">{{ $row['code'] }}</span>
                                 </th>
                                 <td class="admin-dash-table__meter-cell">
                                     <span class="admin-dash-plans__meter" aria-hidden="true">
