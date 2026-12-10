@@ -740,6 +740,7 @@
 
     --admin-dash-blue: #2563eb;
     --admin-dash-blue-soft: #dbeafe;
+    --admin-dash-blue-text: #2563eb;
     --admin-dash-green: #10b981;
     --admin-dash-green-soft: #d1fae5;
     --admin-dash-amber: #f59e0b;
@@ -761,6 +762,9 @@
     --admin-dash-muted: #94a3b8;
 
     --admin-dash-blue-soft: rgba(37, 99, 235, 0.2);
+    /* The blue the fills use is only 3.5:1 as ink on the dark card; text takes a
+       lighter one so a link-coloured label stays readable. */
+    --admin-dash-blue-text: #60a5fa;
     --admin-dash-green-soft: rgba(16, 185, 129, 0.18);
     --admin-dash-amber-soft: rgba(245, 158, 11, 0.18);
     --admin-dash-indigo-soft: rgba(79, 70, 229, 0.2);
@@ -1108,7 +1112,7 @@
 }
 
 .admin-dash-details summary {
-    color: var(--admin-dash-blue);
+    color: var(--admin-dash-blue-text);
     cursor: pointer;
     font-size: 0.8125rem;
     font-weight: 700;
