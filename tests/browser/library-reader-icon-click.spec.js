@@ -25,8 +25,6 @@ const LABELS = {
     loading: 'Loading',
     pageFailed: 'Page failed',
     sessionFailed: 'Session failed',
-    inkLoading: 'Loading drawings', inkSaving: 'Saving drawings',
-    inkSaved: 'Drawings saved', inkFailed: 'Drawing save failed',
 };
 
 const PAGE = `<!doctype html>
@@ -34,8 +32,7 @@ const PAGE = `<!doctype html>
 <body>
 <div class="library-reader" data-library-reader
      data-open-url="${ORIGIN}/api/open" data-progress-url="${ORIGIN}/api/progress"
-     data-detail-url="${ORIGIN}/book" data-book-id="book-1" data-reader-user="1" data-pages="20" data-store-progress="1"
-     data-annotations-url="${ORIGIN}/api/annotations/{page}">
+     data-detail-url="${ORIGIN}/book" data-book-id="book-1" data-pages="20" data-store-progress="1">
     <script type="application/json" data-reader-labels>${JSON.stringify(LABELS)}</script>
     <header class="lr-topbar"><span class="lr-brand">EduGames.uz</span><h1 class="lr-title">Ingliz tili 11-sinf, daftar</h1></header>
     <main class="lr-stage" data-reader-stage>
@@ -56,9 +53,10 @@ const PAGE = `<!doctype html>
         </div>
         <button type="button" class="lr-edge lr-edge--next" data-reader-next aria-label="Next">${ICON}</button>
         <div class="lr-draw-tools"><button class="lr-control" data-reader-draw="pen" aria-pressed="false">Pen</button>
+            <button class="lr-colour" data-reader-colour="#2563eb" aria-pressed="true"></button>
+            <button class="lr-colour" data-reader-colour="#dc2626" aria-pressed="false"></button>
             <button class="lr-control" data-reader-draw="eraser" aria-pressed="false">Eraser</button>
             <button class="lr-control" data-reader-undo>Undo</button><button class="lr-control" data-reader-clear>Clear</button></div>
-        <p data-reader-ink-status role="status"></p>
         <section class="lr-filmstrip" data-reader-filmstrip hidden><ol class="lr-filmstrip__track" data-reader-filmstrip-track></ol></section>
     </main>
     <div class="lr-toolbar" role="toolbar">
@@ -69,7 +67,7 @@ const PAGE = `<!doctype html>
         <button type="button" class="lr-control" data-reader-next aria-label="Next">${ICON}</button>
         <button type="button" class="lr-control" data-reader-filmstrip-toggle aria-pressed="false">${ICON}</button>
         <button type="button" class="lr-control" data-reader-zoom-in>Zoom</button>
-        <button type="button" class="lr-control" data-reader-fit>Fit</button>
+        <button type="button" class="lr-control" data-reader-zoom-reset>Reset</button>
         <form data-reader-goto-form hidden><input data-reader-goto-input type="number" value="1">
             <button type="submit">Go</button><button type="button" data-reader-goto-cancel>${ICON}</button></form>
     </div>
@@ -79,20 +77,15 @@ const PAGE = `<!doctype html>
 
 const PAGE_IMAGE = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="825" height="1200"><rect width="825" height="1200" fill="white"/><text x="80" y="150" font-size="55">Textbook page</text><path d="M80 240h650M80 300h650M80 360h650" stroke="#333" stroke-width="8"/></svg>');
 
+let foldModuleServed = false;
+
 test.beforeEach(async ({ page }) => {
-    const savedInk = new Map();
-    await page.route(`${ORIGIN}/library-page-turn.js`, (route) => route.fulfill({ contentType: 'text/javascript', body: TURN_MODULE }));
-    await page.route(`${ORIGIN}/openpageflip.js`, (route) => route.fulfill({ contentType: 'text/javascript', body: FLIP_ENGINE }));
-    await page.route(`${ORIGIN}/api/annotations/*`, async (route) => {
-        const key = new URL(route.request().url()).pathname;
-        const current = savedInk.get(key) || { strokes: [], revision: 0 };
-        if (route.request().method() === 'PUT') {
-            const body = route.request().postDataJSON();
-            if (body.revision !== current.revision) return route.fulfill({ status: 409, contentType: 'application/json', body: '{}' });
-            savedInk.set(key, { strokes: body.strokes, revision: current.revision + 1 });
-        }
-        await route.fulfill({ contentType: 'application/json', body: JSON.stringify(savedInk.get(key) || current) });
+    foldModuleServed = false;
+    await page.route(`${ORIGIN}/library-page-turn.js`, async (route) => {
+        await route.fulfill({ contentType: 'text/javascript', body: TURN_MODULE });
+        foldModuleServed = true;
     });
+    await page.route(`${ORIGIN}/openpageflip.js`, (route) => route.fulfill({ contentType: 'text/javascript', body: FLIP_ENGINE }));
     await page.route(`${ORIGIN}/api/open`, (route) => route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -176,7 +169,6 @@ test('a portrait page fits within the available stage', async ({ page }) => {
 
 test('drawing follows its page and can be undone', async ({ page }) => {
     await page.addStyleTag({ content: READER_CSS });
-    await expect(page.locator('[data-reader-ink-status]')).toBeEmpty();
     await page.locator('[data-reader-draw="pen"]').click();
     const ink = page.locator('[data-reader-ink]').first();
     const box = await ink.boundingBox();
@@ -197,7 +189,6 @@ test('drawing follows its page and can be undone', async ({ page }) => {
 
 test('drawing persists after reload and the eraser removes a stroke', async ({ page }) => {
     await page.addStyleTag({ content: READER_CSS });
-    await expect(page.locator('[data-reader-ink-status]')).toBeEmpty();
     await page.locator('[data-reader-draw="pen"]').click();
     const ink = page.locator('[data-reader-ink]').first();
     let box = await ink.boundingBox();
@@ -205,7 +196,6 @@ test('drawing persists after reload and the eraser removes a stroke', async ({ p
     await page.mouse.down();
     await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 6 });
     await page.mouse.up();
-    await expect(page.locator('[data-reader-ink-status]')).toHaveText('Drawings saved');
     await page.reload();
     await page.addStyleTag({ content: READER_CSS });
     await expect(ink.locator('polyline')).toHaveCount(1);
@@ -213,25 +203,19 @@ test('drawing persists after reload and the eraser removes a stroke', async ({ p
     box = await ink.boundingBox();
     await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.4);
     await expect(ink.locator('polyline')).toHaveCount(0);
-    await expect(page.locator('[data-reader-ink-status]')).toHaveText('Drawings saved');
     await page.reload();
     await expect(ink.locator('polyline')).toHaveCount(0);
 });
 
-test('a failed save keeps the drawing locally and retries after reload', async ({ page }) => {
-    let serverStrokes = [];
-    let serverRevision = 0;
-    let offline = true;
-    await page.route(`${ORIGIN}/api/annotations/*`, (route) => {
-        if (route.request().method() === 'PUT') {
-            if (offline) return route.fulfill({ status: 503, body: '' });
-            serverStrokes = route.request().postDataJSON().strokes;
-            serverRevision += 1;
-        }
-        return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ strokes: serverStrokes, revision: serverRevision }) });
+test('a drawing survives a page turn and a reload without a single request', async ({ page }) => {
+    const calls = [];
+    page.on('request', (request) => {
+        const path = new URL(request.url()).pathname;
+
+        if (path.startsWith('/api/')) calls.push(`${request.method()} ${path}`);
     });
+
     await page.addStyleTag({ content: READER_CSS });
-    await expect(page.locator('[data-reader-ink-status]')).toBeEmpty();
     await page.locator('[data-reader-draw="pen"]').click();
     const ink = page.locator('[data-reader-ink]').first();
     const box = await ink.boundingBox();
@@ -239,12 +223,60 @@ test('a failed save keeps the drawing locally and retries after reload', async (
     await page.mouse.down();
     await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 4 });
     await page.mouse.up();
-    await expect(page.locator('[data-reader-ink-status]')).toHaveText('Drawing save failed');
-    offline = false;
-    await page.reload();
     await expect(ink.locator('polyline')).toHaveCount(1);
-    await expect(page.locator('[data-reader-ink-status]')).toHaveText('Drawings saved');
-    expect(serverStrokes).toHaveLength(1);
+
+    await page.locator('.lr-control[data-reader-next]').click();
+    await expect.poll(() => counter(page)).toBe('2 / 20');
+    await expect(ink.locator('polyline')).toHaveCount(0);
+    await page.locator('.lr-control[data-reader-prev]').click();
+    await expect.poll(() => counter(page)).toBe('1 / 20');
+    await expect(ink.locator('polyline')).toHaveCount(1);
+
+    await page.reload();
+    await page.addStyleTag({ content: READER_CSS });
+    await expect(ink.locator('polyline')).toHaveCount(1);
+
+    // A drawing is a reading aid held in this tab: no page may cost a round trip for it.
+    expect(calls.filter((call) => call.includes('annotation'))).toEqual([]);
+    expect(calls.some((call) => call.startsWith('PUT'))).toBe(false);
+});
+
+test('a drawing is held for this tab only', async ({ page }) => {
+    await page.addStyleTag({ content: READER_CSS });
+    await page.locator('[data-reader-draw="pen"]').click();
+    const ink = page.locator('[data-reader-ink]').first();
+    const box = await ink.boundingBox();
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 4 });
+    await page.mouse.up();
+    await expect(ink.locator('polyline')).toHaveCount(1);
+
+    // Session storage dies with the tab, which is the lifetime the drawing is meant to
+    // have; a key in local storage would outlive it on the reader's machine.
+    const stores = await page.evaluate(() => ({
+        session: Object.keys(window.sessionStorage).filter((key) => key.startsWith('library.ink.')),
+        local: Object.keys(window.localStorage).filter((key) => key.startsWith('library.ink.')),
+    }));
+
+    expect(stores.session).toHaveLength(1);
+    expect(stores.local).toEqual([]);
+});
+
+test('the chosen colour is the one the stroke carries', async ({ page }) => {
+    await page.addStyleTag({ content: READER_CSS });
+    await page.locator('[data-reader-colour="#dc2626"]').click();
+    await expect(page.locator('[data-reader-draw="pen"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-reader-colour="#2563eb"]')).toHaveAttribute('aria-pressed', 'false');
+
+    const ink = page.locator('[data-reader-ink]').first();
+    const box = await ink.boundingBox();
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 4 });
+    await page.mouse.up();
+
+    await expect(ink.locator('polyline')).toHaveAttribute('stroke', '#dc2626');
 });
 
 for (const width of [1440, 1024, 768, 390]) {
@@ -273,92 +305,15 @@ for (const width of [1440, 1024, 768, 390]) {
     });
 }
 
-test('a drawing left behind by a closed tab is recovered by the next one', async ({ page }) => {
-    let serverStrokes = [];
-    let serverRevision = 0;
-    let offline = true;
-    await page.route(`${ORIGIN}/api/annotations/*`, (route) => {
-        if (route.request().method() === 'PUT') {
-            if (offline) return route.fulfill({ status: 503, body: '' });
-            serverStrokes = route.request().postDataJSON().strokes;
-            serverRevision += 1;
-        }
-        return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ strokes: serverStrokes, revision: serverRevision }) });
-    });
-    await page.addStyleTag({ content: READER_CSS });
-    await page.locator('[data-reader-draw="pen"]').click();
-    const ink = page.locator('[data-reader-ink]').first();
-    const box = await ink.boundingBox();
-    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 4 });
-    await page.mouse.up();
-    await expect(page.locator('[data-reader-ink-status]')).toHaveText('Drawing save failed');
-
-    // The tab is gone, not reloaded: its session id goes with it, so the backup is
-    // keyed to a tab that will never run again.
-    await page.evaluate(() => window.sessionStorage.clear());
-    offline = false;
-    await page.reload();
-    await expect(ink.locator('polyline')).toHaveCount(1);
-    await expect(page.locator('[data-reader-ink-status]')).toHaveText('Drawings saved');
-    expect(serverStrokes).toHaveLength(1);
-
-    // The recovered backup is dropped once it is on the server, so a closed tab cannot
-    // leave a key behind for good.
-    const leftovers = await page.evaluate(() => Object.keys(window.localStorage).filter((key) => key.startsWith('library.ink.')));
-    expect(leftovers).toEqual([]);
-});
-
-test('concurrent changes on another device are merged before saving', async ({ page }) => {
-    let remote = { strokes: [{ id: 'other-device', tool: 'pen', points: [[10, 10], [20, 20]] }], revision: 1 };
-    await page.route(`${ORIGIN}/api/annotations/*`, (route) => {
-        if (route.request().method() === 'PUT') {
-            const body = route.request().postDataJSON();
-            if (body.revision !== remote.revision) return route.fulfill({ status: 409, contentType: 'application/json', body: '{}' });
-            remote = { strokes: body.strokes, revision: remote.revision + 1 };
-        }
-        return route.fulfill({ contentType: 'application/json', body: JSON.stringify(remote) });
-    });
-    await page.addStyleTag({ content: READER_CSS });
-    await expect(page.locator('[data-reader-ink-status]')).toBeEmpty();
-    await page.locator('[data-reader-draw="pen"]').click();
-    const ink = page.locator('[data-reader-ink]').first();
-    const box = await ink.boundingBox();
-    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 4 });
-    await page.mouse.up();
-    await expect(page.locator('[data-reader-ink-status]')).toHaveText('Drawings saved');
-    expect(remote.strokes).toHaveLength(2);
-    expect(remote.strokes.map((stroke) => stroke.id)).toContain('other-device');
-    await expect(ink.locator('polyline')).toHaveCount(2);
-});
-
-test('erasing a known stroke preserves another device’s new stroke', async ({ page }) => {
-    let remote = { strokes: [{ id: 'existing', tool: 'pen', points: [[300, 300], [500, 500]] }], revision: 1 };
-    await page.route(`${ORIGIN}/api/annotations/*`, (route) => {
-        if (route.request().method() === 'PUT') {
-            const body = route.request().postDataJSON();
-            if (body.revision !== remote.revision) return route.fulfill({ status: 409, contentType: 'application/json', body: '{}' });
-            remote = { strokes: body.strokes, revision: remote.revision + 1 };
-        }
-        return route.fulfill({ contentType: 'application/json', body: JSON.stringify(remote) });
-    });
-    await page.reload();
-    await page.addStyleTag({ content: READER_CSS });
-    const ink = page.locator('[data-reader-ink]').first();
-    await expect(ink.locator('polyline')).toHaveCount(1);
-    remote = { strokes: [...remote.strokes, { id: 'new-remote', tool: 'pen', points: [[30, 30], [40, 40]] }], revision: 2 };
-    await page.locator('[data-reader-draw="eraser"]').click();
-    const box = await ink.boundingBox();
-    await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.4);
-    await expect(page.locator('[data-reader-ink-status]')).toHaveText('Drawings saved');
-    expect(remote.strokes.map((stroke) => stroke.id)).toEqual(['new-remote']);
-});
-
 test('turning a page uses the fold engine and releases it after the animation', async ({ page }) => {
     await page.addStyleTag({ content: FLIP_CSS + READER_CSS });
+
+    // The fold engine is imported lazily, and the reader turns the page without it until
+    // that import resolves. Under a full suite the import lands after the click, so the
+    // case waits for the module rather than racing it.
+    await expect.poll(() => foldModuleServed).toBe(true);
+    await page.waitForTimeout(250);
+
     await page.locator('.lr-control[data-reader-next]').click();
     await expect(page.locator('.lr-turn-book')).toBeVisible();
     await expect(page.locator('.opf-page--turning')).toHaveCount(1);
@@ -366,7 +321,7 @@ test('turning a page uses the fold engine and releases it after the animation', 
     await expect.poll(() => counter(page)).toBe('2 / 20');
 });
 
-test('zoom keeps the enlarged page scrollable and fit width works', async ({ page }) => {
+test('zoom keeps the enlarged page scrollable', async ({ page }) => {
     await page.addStyleTag({ content: READER_CSS });
     for (let i = 0; i < 5; i += 1) await page.locator('[data-reader-zoom-in]').click();
     const dimensions = await page.locator('[data-reader-stage]').evaluate((stage) => ({
@@ -375,8 +330,10 @@ test('zoom keeps the enlarged page scrollable and fit width works', async ({ pag
     }));
     expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.width);
     expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.height);
-    await page.locator('[data-reader-fit]').click();
-    await expect(page.locator('[data-reader-spread]')).toHaveCSS('zoom', /[\d.]+/);
+    await page.locator('[data-reader-zoom-reset]').click();
+    const reset = await page.locator('[data-reader-stage]').evaluate((stage) => stage.scrollWidth - stage.clientWidth);
+
+    expect(reset).toBeLessThanOrEqual(1);
 });
 
 test.describe('phone interaction', () => {
@@ -386,8 +343,7 @@ test.describe('phone interaction', () => {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.addStyleTag({ content: FLIP_CSS + READER_CSS });
         await expect.poll(() => page.locator('[data-library-reader]').evaluate((node) => node.style.getPropertyValue('--reader-vh'))).toBe('844px');
-        await expect(page.locator('[data-reader-ink-status]')).toBeEmpty();
-        const spread = page.locator('[data-reader-spread]');
+            const spread = page.locator('[data-reader-spread]');
         const before = await spread.boundingBox();
         await page.locator('[data-reader-filmstrip-toggle]').tap();
         const after = await spread.boundingBox();
@@ -403,8 +359,7 @@ test.describe('phone interaction', () => {
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point(0.5)] });
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await expect(ink.locator('polyline')).toHaveCount(1);
-        await expect(page.locator('[data-reader-ink-status]')).toHaveText('Drawings saved');
-        const eraser = await page.locator('[data-reader-draw="eraser"]').boundingBox();
+            const eraser = await page.locator('[data-reader-draw="eraser"]').boundingBox();
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: eraser.x + eraser.width / 2, y: eraser.y + eraser.height / 2 }] });
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await expect(page.locator('[data-reader-draw="eraser"]')).toHaveAttribute('aria-pressed', 'true');
@@ -416,6 +371,5 @@ test.describe('phone interaction', () => {
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await expect.poll(() => counter(page)).toBe('1 / 20');
         await expect(ink.locator('polyline')).toHaveCount(0);
-        await expect(page.locator('[data-reader-ink-status]')).toHaveText('Drawings saved');
-    });
+        });
 });

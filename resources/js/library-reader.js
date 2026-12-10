@@ -19,15 +19,11 @@ function start(el) {
     const progressUrl = el.dataset.progressUrl || '';
     const storeProgress = el.dataset.storeProgress === '1';
     const progressKey = `library.reader.${el.dataset.bookId || ''}`;
-    const annotationsUrl = el.dataset.annotationsUrl || '';
-    const inkPrefix = `library.ink.${el.dataset.readerUser || ''}.${el.dataset.bookId || ''}.`;
+    // Drawing is a reading aid, not stored content: it lives in this tab and dies with
+    // it. Session storage keeps a page's ink across a reload and across page turns
+    // without a request per page.
+    const inkKey = `library.ink.${el.dataset.bookId || ''}.`;
     const newInkId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    let inkTab = '';
-    try {
-        inkTab = window.sessionStorage.getItem(inkPrefix + 'tab') || newInkId();
-        window.sessionStorage.setItem(inkPrefix + 'tab', inkTab);
-    } catch { inkTab = `${Date.now()}-${Math.random()}`; }
-    const inkKey = `${inkPrefix}${inkTab}.`;
 
     const stage = el.querySelector('[data-reader-stage]');
     const spreadEl = el.querySelector('[data-reader-spread]');
@@ -43,11 +39,10 @@ function start(el) {
     const gotoForm = el.querySelector('[data-reader-goto-form]');
     const gotoInput = el.querySelector('[data-reader-goto-input]');
     const closeLink = el.querySelector('[data-reader-close]');
-    const inkStatus = el.querySelector('[data-reader-ink-status]');
     const drawings = new Map();
-    const inkPages = new Map();
     const strokeHistory = [];
     let drawingTool = null;
+    let inkColour = el.querySelector('[data-reader-colour]')?.dataset.readerColour || '#2563eb';
     let activeStroke = null;
     let activeErase = false;
     let erased = false;
@@ -504,63 +499,39 @@ function start(el) {
         return !!node && (node.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName));
     }
 
-    function inkMessage(message) {
-        if (inkStatus) inkStatus.textContent = message || '';
-    }
-
-    function inkUrl(page) {
-        return annotationsUrl.replace('{page}', String(page));
-    }
-
-    function backupInk(page, strokes) {
+    function storeInk(page) {
         try {
-            window.localStorage.setItem(inkKey + page, JSON.stringify({ strokes, base: inkPages.get(page)?.base || [] }));
-        } catch {
-            // The server remains the primary store if local storage is unavailable.
-        }
-    }
+            const strokes = drawings.get(String(page)) || [];
 
-    // A backup is written under this tab's own id, so a tab that is closed before its
-    // retry succeeds would leave work no later tab ever reads and a key nothing ever
-    // removes. Every tab's backup for the page is collected instead, merged into what
-    // the server holds, and dropped once the merge is saved.
-    function pendingInkKeys(page) {
-        const keys = [];
-        try {
-            for (let index = 0; index < window.localStorage.length; index += 1) {
-                const key = window.localStorage.key(index);
-                if (key && key.startsWith(inkPrefix) && key.endsWith(`.${page}`)) keys.push(key);
+            if (strokes.length === 0) {
+                window.sessionStorage.removeItem(inkKey + page);
+
+                return;
             }
+
+            window.sessionStorage.setItem(inkKey + page, JSON.stringify(strokes));
         } catch {
-            // The server remains the primary store if local storage is unavailable.
+            // The drawing still lives in memory for as long as the reader is open.
         }
-        return keys;
     }
 
-    function dropPendingInk(entry, page) {
+    function loadInk(page) {
+        const key = String(page);
+
+        if (drawings.has(key)) {
+            return;
+        }
+
+        let stored = null;
+
         try {
-            window.localStorage.removeItem(inkKey + page);
-            for (const key of entry.pendingKeys || []) window.localStorage.removeItem(key);
+            stored = JSON.parse(window.sessionStorage.getItem(inkKey + key));
         } catch {
-            // The server remains the primary store if local storage is unavailable.
+            stored = null;
         }
-        entry.pendingKeys = [];
-    }
 
-    function mergeInk(base, local, remote) {
-        const baseIds = new Set(base.map((stroke) => stroke.id));
-        const localIds = new Set(local.map((stroke) => stroke.id));
-        const remoteIds = new Set(remote.map((stroke) => stroke.id));
-        return [
-            ...remote.filter((stroke) => !baseIds.has(stroke.id) || localIds.has(stroke.id)),
-            ...local.filter((stroke) => !baseIds.has(stroke.id) && !remoteIds.has(stroke.id)),
-        ];
-    }
-
-    async function fetchInk(page) {
-        const response = await fetch(inkUrl(page), { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
-        if (!response.ok) throw new Error(String(response.status));
-        return response.json();
+        drawings.set(key, Array.isArray(stored) ? stored.filter((stroke) => Array.isArray(stroke?.points)) : []);
+        redrawInkPage(key);
     }
 
     function redrawInkPage(page) {
@@ -571,102 +542,6 @@ function start(el) {
         slots.filter((slot) => slot.dataset.pageNumber === page && !slot.hidden).forEach(paintInk);
     }
 
-    function loadInk(page) {
-        const key = String(page);
-        if (inkPages.has(key)) return;
-        const entry = { loaded: !annotationsUrl, saving: false, revision: 0, serverRevision: 0, base: [], timer: null, pendingKeys: [] };
-        inkPages.set(key, entry);
-        if (!annotationsUrl) return;
-        inkMessage(labels.inkLoading);
-        fetchInk(key)
-            .then((data) => {
-                const remote = Array.isArray(data.strokes) ? data.strokes : [];
-                entry.base = remote.slice();
-                entry.serverRevision = Number(data.revision) || 0;
-                entry.pendingKeys = pendingInkKeys(key);
-                let merged = remote;
-                let hasPending = false;
-                for (const storageKey of entry.pendingKeys) {
-                    let pending = null;
-                    try { pending = JSON.parse(window.localStorage.getItem(storageKey)); } catch { /* unavailable */ }
-                    if (!Array.isArray(pending?.strokes) || !Array.isArray(pending?.base)) continue;
-                    merged = mergeInk(pending.base, pending.strokes, merged);
-                    hasPending = true;
-                }
-                drawings.set(key, merged);
-                entry.loaded = true;
-                redrawInkPage(key);
-                if (hasPending) scheduleInkSave(key);
-                else inkMessage('');
-            })
-            .catch(() => {
-                inkPages.delete(key);
-                inkMessage(labels.inkFailed);
-                window.setTimeout(() => {
-                    if (slots.some((slot) => !slot.hidden && slot.dataset.pageNumber === key)) loadInk(key);
-                }, 5000);
-            });
-    }
-
-    function scheduleInkSave(page) {
-        if (!annotationsUrl) return;
-        const key = String(page);
-        const entry = inkPages.get(key);
-        if (!entry?.loaded) return;
-        entry.revision += 1;
-        backupInk(key, drawings.get(key) || []);
-        inkMessage(labels.inkSaving);
-        window.clearTimeout(entry.timer);
-        entry.timer = window.setTimeout(() => saveInk(key), 600);
-    }
-
-    async function saveInk(page) {
-        const entry = inkPages.get(page);
-        if (!entry || entry.saving) return;
-        entry.saving = true;
-        const revision = entry.revision;
-        const strokes = JSON.parse(JSON.stringify(drawings.get(page) || []));
-        try {
-            const response = await fetch(inkUrl(page), {
-                method: 'PUT', credentials: 'same-origin',
-                headers: {
-                    'Content-Type': 'application/json', Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
-                },
-                body: JSON.stringify({ strokes, revision: entry.serverRevision }),
-            });
-            if (response.status === 409) {
-                const latest = await fetchInk(page);
-                const remote = Array.isArray(latest.strokes) ? latest.strokes : [];
-                drawings.set(page, mergeInk(entry.base, drawings.get(page) || [], remote));
-                entry.base = remote.slice();
-                entry.serverRevision = Number(latest.revision) || 0;
-                backupInk(page, drawings.get(page));
-                redrawInkPage(page);
-                entry.saving = false;
-                entry.timer = window.setTimeout(() => saveInk(page), 300);
-                return;
-            }
-            if (!response.ok) throw new Error(String(response.status));
-            const result = await response.json();
-            entry.serverRevision = Number(result.revision);
-            entry.base = strokes;
-            if (entry.revision === revision) {
-                dropPendingInk(entry, page);
-                inkMessage(labels.inkSaved);
-            }
-        } catch {
-            inkMessage(labels.inkFailed);
-            window.clearTimeout(entry.timer);
-            entry.timer = window.setTimeout(() => saveInk(page), 5000);
-            entry.saving = false;
-            return;
-        }
-        entry.saving = false;
-        if (entry.revision !== revision) saveInk(page);
-    }
-
     function paintInk(slot) {
         const svg = slot.querySelector('[data-reader-ink]');
         if (!svg) return;
@@ -675,7 +550,7 @@ function start(el) {
             const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
             line.setAttribute('points', stroke.points.map((point) => point.join(',')).join(' '));
             line.setAttribute('fill', 'none');
-            line.setAttribute('stroke', stroke.tool === 'marker' ? '#facc15' : '#2563eb');
+            line.setAttribute('stroke', stroke.colour || (stroke.tool === 'marker' ? '#facc15' : '#2563eb'));
             line.setAttribute('stroke-width', stroke.tool === 'marker' ? '22' : '5');
             line.setAttribute('stroke-opacity', stroke.tool === 'marker' ? '0.4' : '1');
             line.setAttribute('stroke-linecap', 'round');
@@ -726,7 +601,6 @@ function start(el) {
             const totalPoints = strokes.reduce((total, stroke) => total + stroke.points.length, 0);
             if (!rect.width || !rect.height || activeStroke.points.length >= 500) return;
             if (totalPoints >= 19999) {
-                inkMessage(labels.inkLimit);
                 return;
             }
             const point = [
@@ -745,11 +619,7 @@ function start(el) {
         };
         svg.addEventListener('pointerdown', (event) => {
             if (!drawingTool || event.button !== 0 || slot.classList.contains('is-loading')) return;
-            if (annotationsUrl && !inkPages.get(slot.dataset.pageNumber)?.loaded) {
-                inkMessage(labels.inkLoading);
-                loadInk(slot.dataset.pageNumber);
-                return;
-            }
+            loadInk(slot.dataset.pageNumber);
             event.preventDefault();
             event.stopPropagation();
             const strokes = drawings.get(slot.dataset.pageNumber) || [];
@@ -761,10 +631,9 @@ function start(el) {
                 return;
             }
             if (strokes.length >= 200 || strokes.reduce((total, stroke) => total + stroke.points.length, 0) >= 19999) {
-                inkMessage(labels.inkLimit);
                 return;
             }
-            activeStroke = { id: newInkId(), tool: drawingTool, points: [] };
+            activeStroke = { id: newInkId(), tool: drawingTool, colour: inkColour, points: [] };
             strokes.push(activeStroke);
             drawings.set(slot.dataset.pageNumber, strokes);
             strokeHistory.push({ page: slot.dataset.pageNumber, stroke: activeStroke });
@@ -784,7 +653,7 @@ function start(el) {
                 activeErase = false;
                 svg.releasePointerCapture(event.pointerId);
                 paintInk(slot);
-                if (shouldSave) scheduleInkSave(slot.dataset.pageNumber);
+                if (shouldSave) storeInk(slot.dataset.pageNumber);
             }
         };
         svg.addEventListener('pointerup', finish);
@@ -812,7 +681,17 @@ function start(el) {
             return;
         }
 
-        if (target.closest('[data-reader-draw]')) {
+        if (target.closest('[data-reader-colour]')) {
+            const swatch = target.closest('[data-reader-colour]');
+            inkColour = swatch.dataset.readerColour;
+            el.querySelectorAll('[data-reader-colour]').forEach((item) => {
+                item.setAttribute('aria-pressed', String(item === swatch));
+            });
+
+            if (!drawingTool || drawingTool === 'eraser') {
+                setDrawingTool('pen');
+            }
+        } else if (target.closest('[data-reader-draw]')) {
             const button = target.closest('[data-reader-draw]');
             if (button === touchTool) {
                 touchTool = null;
@@ -821,10 +700,6 @@ function start(el) {
             setDrawingTool(button.dataset.readerDraw);
         } else if (target.closest('[data-reader-undo]') || target.closest('[data-reader-clear]')) {
             const visible = slots.filter((item) => !item.hidden);
-            if (annotationsUrl && visible.some((slot) => !inkPages.get(slot.dataset.pageNumber)?.loaded)) {
-                inkMessage(labels.inkLoading);
-                return;
-            }
             const pageNumbers = visible.map((slot) => slot.dataset.pageNumber);
             if (target.closest('[data-reader-clear]')) {
                 pageNumbers.forEach((page) => drawings.delete(page));
@@ -841,7 +716,7 @@ function start(el) {
                 }
             }
             visible.forEach(paintInk);
-            visible.forEach((slot) => scheduleInkSave(slot.dataset.pageNumber));
+            visible.forEach((slot) => storeInk(slot.dataset.pageNumber));
         } else if (target.closest('[data-reader-prev]')) {
             goTo(state.page - (state.spread ? 2 : 1));
         } else if (target.closest('[data-reader-next]')) {
@@ -852,8 +727,6 @@ function start(el) {
             stepZoom(-1);
         } else if (target.closest('[data-reader-zoom-reset]')) {
             setZoom(1);
-        } else if (target.closest('[data-reader-fit]')) {
-            setZoom((stage.clientWidth - 80) / spreadEl.offsetWidth);
         } else if (target.closest('[data-reader-fullscreen]')) {
             toggleFullscreen();
         } else if (target.closest('[data-reader-filmstrip-toggle]')) {
