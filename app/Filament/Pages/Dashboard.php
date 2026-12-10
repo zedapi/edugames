@@ -64,7 +64,6 @@ class Dashboard extends BaseDashboard
             DashboardKpiWidget::class,
             QueuesWidget::class,
             RegistrationsWidget::class,
-            RegisteredCountriesWidget::class,
             PaymentDynamicsWidget::class,
             FreeGameStatsWidget::class,
             GuestExperimentWidget::class,
@@ -73,6 +72,7 @@ class Dashboard extends BaseDashboard
             SubscriptionStatusWidget::class,
             PlanBreakdownWidget::class,
             BusinessMetricsWidget::class,
+            RegisteredCountriesWidget::class,
             CountryActivityWidget::class,
             DailyTrafficWidget::class,
         ];
