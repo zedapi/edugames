@@ -141,6 +141,20 @@
         </svg>
         @break
 
+    @case('math-divide')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M5.75 12H18.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+            <circle cx="12" cy="7" r="1.2" fill="currentColor"></circle>
+            <circle cx="12" cy="17" r="1.2" fill="currentColor"></circle>
+        </svg>
+        @break
+
+    @case('math-compare')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M10 6.5L4.75 12L10 17.5M14 6.5L19.25 12L14 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        @break
+
     @case('upload')
         <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M12 14.75V4.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>

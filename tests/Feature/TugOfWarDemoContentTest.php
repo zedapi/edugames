@@ -54,7 +54,28 @@ it('keeps the math demo working when it has no question list', function (): void
 
     expect(app(GameContentService::class)->tugOfWarDemoQuestions('math'))->toBe([])
         ->and($html)->toContain('demo-about')
-        ->and($html)->not->toContain('demo-about__list');
+        ->and($html)->not->toContain('demo-about__list')
+        ->and($html)->not->toContain('id="demoAboutMeta"');
+});
+
+it('keeps demo details available but collapsed until requested', function (): void {
+    foreach (['math', 'chemistry'] as $slug) {
+        $html = $this->get('/uz/games/tug-of-war/'.$slug)->assertOk()->getContent();
+        $document = new DOMDocument;
+        @$document->loadHTML($html);
+        $xpath = new DOMXPath($document);
+        $details = $xpath->query('//details[contains(concat(" ", normalize-space(@class), " "), " demo-about ")]')->item(0);
+
+        expect($details)->not->toBeNull()
+            ->and($details->hasAttribute('open'))->toBeFalse()
+            ->and($xpath->query('./summary//*[@id="demoAboutTitle"]', $details)->length)->toBe(1)
+            ->and($xpath->query('.//*[@id="demoAboutLead"]', $details)->length)->toBe(1);
+
+        if ($slug === 'chemistry') {
+            expect($xpath->query('.//*[@id="demoAboutMeta"]', $details)->length)->toBe(1)
+                ->and($xpath->query('.//details[contains(@class, "demo-about__samples")]', $details)->length)->toBe(1);
+        }
+    }
 });
 
 it('carries the demo explainer in every supported locale', function (string $locale): void {
