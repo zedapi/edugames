@@ -30,7 +30,7 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
-          extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, sqlite3
+          extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, redis, sqlite3
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4

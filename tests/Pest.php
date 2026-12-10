@@ -108,7 +108,7 @@ function fakeAnalyticsRedis(): object
         if ($redis->failures > 0) {
             $redis->failures--;
 
-            throw new Predis\Response\ServerException('LOADING Redis is loading the dataset in memory');
+            throw new RedisException('LOADING Redis is loading the dataset in memory');
         }
 
         $commands(new class($redis)

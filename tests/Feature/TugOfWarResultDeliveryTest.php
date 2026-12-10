@@ -266,9 +266,13 @@ it('treats a pipeline reply of false as a play that was not counted', function (
     twrdResult($this, $page, $playToken, $round, '?retry=1')->assertOk()->assertJsonPath('counted', true);
 });
 
-it('runs the analytics counters on predis, which raises on an error reply', function (): void {
-    expect(config('database.redis.client'))->toBe('predis')
-        ->and((string) file_get_contents(base_path('.env.example')))->toContain("REDIS_CLIENT=predis\n");
+it('runs the analytics counters on phpredis, which answers an error reply with false', function (): void {
+    expect(config('database.redis.client'))->toBe('phpredis')
+        ->and((string) file_get_contents(base_path('.env.example')))->toContain("REDIS_CLIENT=phpredis\n")
+        ->and(json_decode((string) file_get_contents(base_path('composer.json')), true)['require'])
+        ->toHaveKey('ext-redis')
+        ->and(json_decode((string) file_get_contents(base_path('composer.json')), true)['require'])
+        ->not->toHaveKey('predis/predis');
 });
 
 it('keeps answering other play counters while the analytics store is down', function (): void {

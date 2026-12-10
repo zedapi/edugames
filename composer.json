@@ -7,6 +7,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "ext-redis": "*",
         "barryvdh/laravel-dompdf": "3.1.2",
         "filament/filament": "^5.6",
         "geoip2/geoip2": "^3.3",
@@ -14,7 +15,6 @@
         "laravel/reverb": "^1.10",
         "laravel/tinker": "^2.10.1",
         "minishlink/web-push": "9.0",
-        "predis/predis": "^2.3",
         "react/dns": "^1.14",
         "spatie/laravel-permission": "^7.3",
         "symfony/console": "7.3.10",
