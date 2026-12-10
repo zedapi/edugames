@@ -549,8 +549,9 @@ class DailyAnalyticsService
                 $cumulativeGuestsKey = $this->guestExperimentCumulativeKey($id, $variant, GuestPlayExperiment::SKETCH_BUCKETED);
                 $cumulativeExposedKey = $this->guestExperimentCumulativeKey($id, $variant, GuestPlayExperiment::SKETCH_EXPOSED);
 
-                Redis::command('pfmerge', [$cumulativeGuestsKey, $cumulativeGuestsKey, $dailyGuestsKey]);
-                Redis::command('pfmerge', [$cumulativeExposedKey, $cumulativeExposedKey, $dailyExposedKey]);
+                // phpredis takes the source keys as one array, never as further arguments.
+                Redis::command('pfmerge', [$cumulativeGuestsKey, [$cumulativeGuestsKey, $dailyGuestsKey]]);
+                Redis::command('pfmerge', [$cumulativeExposedKey, [$cumulativeExposedKey, $dailyExposedKey]]);
                 Redis::expire($cumulativeGuestsKey, 60 * 60 * 24 * 40);
                 Redis::expire($cumulativeExposedKey, 60 * 60 * 24 * 40);
 
@@ -662,7 +663,7 @@ class DailyAnalyticsService
             }
 
             $currentCount = (int) Redis::pfCount($currentKey);
-            $union = max(0, (int) Redis::command('pfcount', [$previousKey, $currentKey]));
+            $union = max(0, (int) Redis::command('pfcount', [[$previousKey, $currentKey]]));
             $returned = max(0, $previousCount + $currentCount - $union);
 
             DailyGuestExperimentStat::query()
