@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Services\Reading;
+
+use App\Models\ReadingPassage;
+use App\Models\User;
+use App\Services\Games\GameSessionState;
+use Illuminate\Contracts\Session\Session;
+
+/**
+ * The probe's start is a server fact: the token and the accepted start time are written
+ * together, read together, and spent once, so a submitted duration is never the client's.
+ * A signed-in reader is keyed by account, because the session identifier is regenerated
+ * while a reading is open.
+ */
+final class ReadingProbeSession
+{
+    public const MAX_ELAPSED_SECONDS = 3600;
+
+    private const OUTSTANDING_RUNS = 4;
+
+    public function __construct(
+        private readonly GameSessionState $state,
+    ) {}
+
+    /**
+     * @return array{token: string, started_at: int}
+     */
+    public function start(ReadingPassage $passage, Session $session, ?User $user = null): array
+    {
+        $run = [
+            'token' => bin2hex(random_bytes(20)),
+            'started_at' => now()->getTimestamp(),
+        ];
+
+        $scope = $this->scope($session, $user);
+        $key = $this->key($passage);
+
+        $this->state->exclusivelyIn($scope, $key, function () use ($scope, $key, $run): void {
+            // A second tab opens its own run; neither start takes the other's token away.
+            $runs = array_slice([$run, ...$this->runs($scope, $key)], 0, self::OUTSTANDING_RUNS);
+
+            $this->state->putIn($scope, $key, $runs, $this->state->sessionLifetimeSeconds());
+        });
+
+        return $run;
+    }
+
+    /**
+     * The token is spent on the first read that matches it: a second submit of the same
+     * run finds nothing and writes nothing.
+     *
+     * @return array{started_at: int, elapsed: int}|null
+     */
+    public function spend(ReadingPassage $passage, string $token, Session $session, ?User $user = null): ?array
+    {
+        if ($token === '') {
+            return null;
+        }
+
+        $scope = $this->scope($session, $user);
+        $key = $this->key($passage);
+
+        return $this->state->exclusivelyIn($scope, $key, function () use ($scope, $key, $token): ?array {
+            $spent = null;
+            $remaining = [];
+
+            foreach ($this->runs($scope, $key) as $run) {
+                if ($spent === null && hash_equals((string) ($run['token'] ?? ''), $token)) {
+                    $spent = $run;
+
+                    continue;
+                }
+
+                $remaining[] = $run;
+            }
+
+            if ($spent === null) {
+                return null;
+            }
+
+            $this->state->putIn($scope, $key, $remaining, $this->state->sessionLifetimeSeconds());
+
+            $startedAt = (int) ($spent['started_at'] ?? 0);
+
+            return [
+                'started_at' => $startedAt,
+                'elapsed' => max(1, now()->getTimestamp() - $startedAt),
+            ];
+        });
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function runs(string $scope, string $key): array
+    {
+        $runs = $this->state->getIn($scope, $key);
+
+        if (! is_array($runs)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $runs,
+            static fn ($run): bool => is_array($run) && is_string($run['token'] ?? null),
+        ));
+    }
+
+    private function scope(Session $session, ?User $user): string
+    {
+        return $user instanceof User
+            ? $this->state->userScope((int) $user->getKey())
+            : $this->state->scope($session);
+    }
+
+    private function key(ReadingPassage $passage): string
+    {
+        return 'reading:probe:'.$passage->public_id;
+    }
+}

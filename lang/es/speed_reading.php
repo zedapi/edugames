@@ -1,0 +1,121 @@
+<?php
+
+return [
+    'hub_title' => 'Velocidad lectora',
+    'hub_description' => 'Un alumno lee un texto en voz alta, el docente marca las palabras y el resultado son las palabras correctas por minuto.',
+    'create_title' => 'Texto nuevo',
+    'edit_title' => 'Editar el texto',
+    'history_title' => 'Mis lecturas',
+
+    'delete_confirm_title' => '¿Eliminar el texto?',
+    'delete_confirm_body' => 'El texto sale de la lista. Las lecturas ya guardadas se conservan.',
+
+    'actions' => [
+        'new_passage' => 'Texto nuevo',
+        'open' => 'Abrir',
+        'edit' => 'Editar',
+        'delete' => 'Eliminar',
+        'history' => 'Mis lecturas',
+        'back_to_list' => 'Volver a los textos',
+        'save' => 'Guardar',
+        'cancel' => 'Cancelar',
+        'generate' => 'Escribir con IA',
+        'search' => 'Buscar',
+    ],
+
+    'fields' => [
+        'title' => 'Título',
+        'language' => 'Idioma del texto',
+        'grade' => 'Curso',
+        'body' => 'Texto',
+        'visibility' => 'Visibilidad',
+        'cover_image' => 'Imagen de portada',
+        'remove_cover_image' => 'Quitar la portada',
+        'topic' => 'Tema',
+        'word_count' => 'Número aproximado de palabras',
+    ],
+
+    'hints' => [
+        'body' => 'Escriba el texto que el niño lee en voz alta. Separe los párrafos con una línea en blanco.',
+        'grade' => 'Una etiqueta para filtrar, por ejemplo «3.º curso».',
+        'cover_image' => 'Una imagen, mostrada encima del texto.',
+        'visibility' => 'Un texto privado solo lo ve usted; uno público está abierto a todos.',
+    ],
+
+    'visibility' => [
+        'private' => 'Privado',
+        'public' => 'Público',
+    ],
+
+    'filters' => [
+        'all_languages' => 'Todos los idiomas',
+        'all_grades' => 'Todos los cursos',
+        'search_placeholder' => 'Buscar por título',
+    ],
+
+    'board' => [
+        'start' => 'Empezar',
+        'finish' => 'Terminar',
+        'restart' => 'Empezar de nuevo',
+        'mark_error' => 'Error',
+        'state_correct' => 'correcta',
+        'state_error' => 'error',
+        'mode_hint' => 'Toque una palabra para marcarla. El botón de error se aplica solo a la siguiente palabra.',
+        'elapsed' => 'Tiempo',
+        'marked' => 'Marcadas',
+        'errors' => 'Errores',
+        'exit_confirm_title' => '¿Salir de la lectura?',
+        'exit_confirm_body' => 'Las marcas de esta lectura no se guardan.',
+        'exit_confirm_action' => 'Salir',
+        'guest_notice' => 'Inicie sesión para guardar el resultado de la lectura.',
+    ],
+
+    'result' => [
+        'title' => 'Resultado',
+        'wcpm' => 'Palabras correctas por minuto',
+        'accuracy' => 'Precisión',
+        'words_read' => 'Palabras leídas',
+        'correct' => 'Correctas',
+        'errors' => 'Errores',
+        'elapsed' => 'Tiempo empleado',
+        'seconds' => 'segundos',
+    ],
+
+    'generate' => [
+        'title' => 'Escribir un texto con IA',
+        'waiting' => 'Se está escribiendo el texto…',
+        'done' => 'El texto está listo. Revíselo antes de guardarlo.',
+    ],
+
+    'history' => [
+        'empty' => 'Todavía no se ha guardado ninguna lectura.',
+        'date' => 'Fecha',
+        'passage' => 'Texto',
+        'wcpm' => 'Palabras por minuto',
+        'accuracy' => 'Precisión',
+        'deleted_passage' => 'Texto eliminado',
+    ],
+
+    'list' => [
+        'empty' => 'Todavía no hay ningún texto.',
+        'own_badge' => 'Suyo',
+        'word_count' => ':count palabras',
+    ],
+
+    'messages' => [
+        'started' => 'La lectura ha comenzado.',
+        'saved' => 'El resultado se ha guardado.',
+        'passage_saved' => 'El texto se ha guardado.',
+        'passage_deleted' => 'El texto se ha eliminado.',
+    ],
+
+    'errors' => [
+        'sign_in_to_save' => 'Inicie sesión para guardar el resultado de una lectura.',
+        'no_words_marked' => 'No se marcó ninguna palabra, así que no hay nada que calcular.',
+        'body_too_short' => 'El texto es demasiado corto: escriba al menos diez palabras.',
+        'body_too_long' => 'El texto es demasiado largo: como máximo :max palabras.',
+        'run_too_long' => 'La lectura duró demasiado, así que no se guardó nada. Empiécela de nuevo.',
+        'topic_required' => 'Indique el tema del texto.',
+        'save_failed' => 'No se ha podido guardar el resultado. Inténtelo de nuevo.',
+    ],
+];

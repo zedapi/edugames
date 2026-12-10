@@ -26,6 +26,7 @@ use App\Models\Plan;
 use App\Models\PlanPriceCampaign;
 use App\Models\PremiumOfferCampaign;
 use App\Models\PromoCode;
+use App\Models\ReadingPassage;
 use App\Models\SavedItem;
 use App\Models\Subscription;
 use App\Models\SupportCannedReply;
@@ -51,6 +52,7 @@ use App\Policies\PlanPolicy;
 use App\Policies\PlanPriceCampaignPolicy;
 use App\Policies\PremiumOfferCampaignPolicy;
 use App\Policies\PromoCodePolicy;
+use App\Policies\ReadingPassagePolicy;
 use App\Policies\RolePolicy;
 use App\Policies\SubscriptionPolicy;
 use App\Policies\SupportCannedReplyPolicy;
@@ -153,6 +155,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Announcement::class, AnnouncementPolicy::class);
         Gate::policy(BlogPost::class, BlogPostPolicy::class);
         Gate::policy(LibraryBook::class, LibraryBookPolicy::class);
+        Gate::policy(ReadingPassage::class, ReadingPassagePolicy::class);
         Gate::policy(BlogCategory::class, BlogCategoryPolicy::class);
         Gate::policy(Notification::class, NotificationPolicy::class);
         Gate::policy(Organization::class, OrganizationPolicy::class);
@@ -723,6 +726,18 @@ class AppServiceProvider extends ServiceProvider
 
             return $this->dailyAiCeilingRefusal($accountKey)
                 ?? [$this->materialsBurstLimit('materials.presentation.generate|'.$ip.'|'.$userKey, 10, 4)];
+        });
+
+        // The passage writer reaches the provider on every call, so it carries the daily
+        // ceilings and a bucket of its own: a burst here never spends the crossword
+        // route's, nor the reverse, although both consume the same monthly allowance.
+        RateLimiter::for('materials.reading.generate', function (Request $request) {
+            $ip = $request->ip() ?: 'unknown';
+            $userKey = (string) optional($request->user())->getAuthIdentifier() ?: 'guest';
+            $accountKey = $userKey !== 'guest' ? $userKey : 'ip:'.$ip;
+
+            return $this->dailyAiCeilingRefusal($accountKey)
+                ?? [$this->materialsBurstLimit('materials.reading.generate|'.$ip.'|'.$userKey, 10, 6)];
         });
 
         // Polling only: it never spends an AI allowance. Sized from the poll interval and

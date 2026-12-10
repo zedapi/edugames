@@ -16,6 +16,7 @@ use App\Http\Requests\Materials\StoreEducationTopicRequest;
 use App\Http\Requests\Materials\StoreMaterialRequest;
 use App\Http\Requests\Materials\UpdateSavedMaterialRequest;
 use App\Models\AiMaterialAttempt;
+use App\Models\ReadingPassage;
 use App\Models\SavedItem;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Audit\UserAuditLogService;
@@ -393,6 +394,10 @@ class MaterialController extends Controller
         // 404, never 403: a 403 would confirm that someone else's attempt id exists.
         abort_unless((int) $attempt->user_id === (int) $request->user()->getAuthIdentifier(), 404);
 
+        if ($attempt->kind === AiMaterialAttempt::KIND_READING) {
+            return $this->readingAttemptStatus($request, $attempt);
+        }
+
         $saved = $attempt->status === AiMaterialAttempt::STATUS_COMPLETED ? $attempt->savedItem : null;
 
         // A completed attempt whose saved material was deleted has no payload to return any
@@ -432,6 +437,59 @@ class MaterialController extends Controller
             return $this->success(array_merge($payload, [
                 'message' => $attempt->error_message ?: (string) __('materials.errors.ai_timeout'),
                 'usage' => $this->usageSnapshot($request, $attempt->kind),
+            ]));
+        }
+
+        return $this->success(array_merge($payload, ['message' => __('materials.messages.generation_waiting')]));
+    }
+
+    private function readingAttemptStatus(Request $request, AiMaterialAttempt $attempt): JsonResponse
+    {
+        $payload = [
+            'status' => $attempt->status,
+            'attempt_id' => $attempt->public_id,
+            'poll_interval_ms' => AiGenerationConfig::pollIntervalMs(),
+            'max_wait_ms' => AiGenerationConfig::maxWaitSeconds() * 1000,
+            'timeout_message' => __('materials.errors.ai_wait_ended'),
+        ];
+
+        if ($attempt->status === AiMaterialAttempt::STATUS_COMPLETED) {
+            $passage = ReadingPassage::query()
+                ->where('ai_material_attempt_id', $attempt->getKey())
+                ->where('user_id', $attempt->user_id)
+                ->first();
+
+            if (! $passage instanceof ReadingPassage) {
+                return $this->success(array_merge($payload, [
+                    'status' => AiMaterialAttempt::STATUS_SUPERSEDED,
+                    'message' => __('materials.errors.ai_material_removed'),
+                ]));
+            }
+
+            return $this->success(array_merge($payload, [
+                'message' => __('materials.messages.generated'),
+                'passage' => [
+                    'public_id' => $passage->public_id,
+                    'title' => $passage->title,
+                    'body' => $passage->body,
+                    'language' => $passage->language,
+                    'grade_label' => $passage->grade_label,
+                    'word_count' => $passage->word_count,
+                ],
+                'view_url' => route('games.speed-reading.play', [
+                    'locale' => app()->getLocale(),
+                    'passage' => $passage->public_id,
+                ], false),
+                'edit_url' => route('games.speed-reading.edit', [
+                    'locale' => app()->getLocale(),
+                    'passage' => $passage->public_id,
+                ], false),
+            ]));
+        }
+
+        if ($attempt->isTerminal()) {
+            return $this->success(array_merge($payload, [
+                'message' => $attempt->error_message ?: (string) __('materials.errors.ai_timeout'),
             ]));
         }
 

@@ -1,0 +1,121 @@
+<?php
+
+return [
+    'hub_title' => 'Tezlik o\'qish',
+    'hub_description' => 'O\'quvchi matnni ovoz chiqarib o\'qiydi, o\'qituvchi so\'zlarni belgilaydi, natija esa daqiqasiga to\'g\'ri o\'qilgan so\'zlar soni bo\'ladi.',
+    'create_title' => 'Yangi matn',
+    'edit_title' => 'Matnni tahrirlash',
+    'history_title' => 'Mening o\'qishlarim',
+
+    'delete_confirm_title' => 'Matn o\'chirilsinmi?',
+    'delete_confirm_body' => 'Matn ro\'yxatdan olib tashlanadi. Saqlangan o\'qish natijalari qoladi.',
+
+    'actions' => [
+        'new_passage' => 'Yangi matn',
+        'open' => 'Ochish',
+        'edit' => 'Tahrirlash',
+        'delete' => 'O\'chirish',
+        'history' => 'Mening o\'qishlarim',
+        'back_to_list' => 'Matnlar ro\'yxatiga',
+        'save' => 'Saqlash',
+        'cancel' => 'Bekor qilish',
+        'generate' => 'AI bilan yozdirish',
+        'search' => 'Qidirish',
+    ],
+
+    'fields' => [
+        'title' => 'Sarlavha',
+        'language' => 'Matn tili',
+        'grade' => 'Sinf',
+        'body' => 'Matn',
+        'visibility' => 'Ko\'rinishi',
+        'cover_image' => 'Muqova rasmi',
+        'remove_cover_image' => 'Muqova rasmini olib tashlash',
+        'topic' => 'Mavzu',
+        'word_count' => 'Taxminiy so\'zlar soni',
+    ],
+
+    'hints' => [
+        'body' => 'Bola ovoz chiqarib o\'qiydigan matnni yozing. Abzatslarni bo\'sh qator bilan ajrating.',
+        'grade' => 'Saralash uchun yorliq, masalan: «3-sinf».',
+        'cover_image' => 'Bitta rasm, matn tepasida ko\'rsatiladi.',
+        'visibility' => 'Shaxsiy matnni faqat siz ko\'rasiz, ommaviy matn hammaga ochiq bo\'ladi.',
+    ],
+
+    'visibility' => [
+        'private' => 'Shaxsiy',
+        'public' => 'Ommaviy',
+    ],
+
+    'filters' => [
+        'all_languages' => 'Barcha tillar',
+        'all_grades' => 'Barcha sinflar',
+        'search_placeholder' => 'Sarlavha bo\'yicha qidirish',
+    ],
+
+    'board' => [
+        'start' => 'Boshlash',
+        'finish' => 'Tugatish',
+        'restart' => 'Qaytadan boshlash',
+        'mark_error' => 'Xato',
+        'state_correct' => "to'g'ri",
+        'state_error' => 'xato',
+        'mode_hint' => 'So\'zni belgilash uchun ustiga bosing. «Xato» tugmasi faqat keyingi so\'zga ishlaydi.',
+        'elapsed' => 'Vaqt',
+        'marked' => 'Belgilangan',
+        'errors' => 'Xatolar',
+        'exit_confirm_title' => 'O\'qishdan chiqilsinmi?',
+        'exit_confirm_body' => 'Bu o\'qishdagi belgilar saqlanmaydi.',
+        'exit_confirm_action' => 'Chiqish',
+        'guest_notice' => 'Natijani saqlash uchun hisobingizga kiring.',
+    ],
+
+    'result' => [
+        'title' => 'Natija',
+        'wcpm' => 'Daqiqasiga to\'g\'ri so\'z',
+        'accuracy' => 'Aniqlik',
+        'words_read' => 'O\'qilgan so\'zlar',
+        'correct' => 'To\'g\'ri',
+        'errors' => 'Xatolar',
+        'elapsed' => 'Sarflangan vaqt',
+        'seconds' => 'soniya',
+    ],
+
+    'generate' => [
+        'title' => 'AI bilan matn yozdirish',
+        'waiting' => 'Matn yozilmoqda…',
+        'done' => 'Matn tayyor. Saqlashdan oldin tekshirib chiqing.',
+    ],
+
+    'history' => [
+        'empty' => 'Hali birorta o\'qish saqlanmagan.',
+        'date' => 'Sana',
+        'passage' => 'Matn',
+        'wcpm' => 'Daqiqasiga so\'z',
+        'accuracy' => 'Aniqlik',
+        'deleted_passage' => 'O\'chirilgan matn',
+    ],
+
+    'list' => [
+        'empty' => 'Hozircha matn yo\'q.',
+        'own_badge' => 'Sizniki',
+        'word_count' => ':count ta so\'z',
+    ],
+
+    'messages' => [
+        'started' => 'O\'qish boshlandi.',
+        'saved' => 'Natija saqlandi.',
+        'passage_saved' => 'Matn saqlandi.',
+        'passage_deleted' => 'Matn o\'chirildi.',
+    ],
+
+    'errors' => [
+        'sign_in_to_save' => 'Natijani saqlash uchun hisobingizga kiring.',
+        'no_words_marked' => 'Birorta so\'z belgilanmadi, shuning uchun hisoblanadigan natija yo\'q.',
+        'body_too_short' => 'Matn juda qisqa: kamida o\'nta so\'z yozing.',
+        'body_too_long' => 'Matn juda uzun: ko\'pi bilan :max ta so\'z.',
+        'run_too_long' => "O'qish juda uzoq davom etdi, natija saqlanmadi. Qaytadan boshlang.",
+        'topic_required' => 'Matn mavzusini yozing.',
+        'save_failed' => 'Natijani saqlab bo\'lmadi. Qaytadan urinib ko\'ring.',
+    ],
+];

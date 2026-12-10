@@ -7,11 +7,14 @@ use App\Exceptions\MaterialGenerationException;
 use App\Exceptions\MaterialLimitException;
 use App\Exceptions\PresentationUpstreamException;
 use App\Models\AiMaterialAttempt;
+use App\Models\ReadingPassage;
 use App\Models\SavedItem;
 use App\Models\User;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Audit\UserAuditLogService;
 use App\Services\Presentation\PresentationDeckGenerator;
+use App\Services\Reading\ReadingPassageGenerator;
+use App\Services\Reading\ReadingPassageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +37,8 @@ class AiMaterialAttemptRunner
         private readonly AiGenerationMeter $meter,
         private readonly AiMaterialAttemptState $attemptState,
         private readonly PresentationDeckGenerator $presentations,
+        private readonly ReadingPassageGenerator $readingPassages,
+        private readonly ReadingPassageService $readingPassageService,
     ) {}
 
     /**
@@ -240,6 +245,10 @@ class AiMaterialAttemptRunner
             return $this->topics->generate($input);
         }
 
+        if ($attempt->kind === AiMaterialAttempt::KIND_READING) {
+            return $this->readingPassages->generate($input);
+        }
+
         if ($attempt->kind === AiMaterialAttempt::KIND_PRESENTATION) {
             require_once app_path('Services/Presentation/DeckEngine.php');
 
@@ -277,8 +286,12 @@ class AiMaterialAttemptRunner
      * @param  array<string, mixed>  $input
      * @param  array<string, mixed>  $context
      */
-    private function persist(AiMaterialAttempt $attempt, User $user, array $data, array $input, array $context): SavedItem
+    private function persist(AiMaterialAttempt $attempt, User $user, array $data, array $input, array $context): SavedItem|ReadingPassage
     {
+        if ($attempt->kind === AiMaterialAttempt::KIND_READING) {
+            return $this->persistReadingPassage($attempt, $user, $data, $context);
+        }
+
         if ($attempt->kind === AiMaterialAttempt::KIND_TOPIC) {
             $saved = $this->savedMaterials->save(
                 $user,
@@ -335,8 +348,48 @@ class AiMaterialAttemptRunner
         return $saved;
     }
 
-    private function completeWith(AiMaterialAttempt $attempt, string $token, SavedItem $saved): void
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $context
+     */
+    private function persistReadingPassage(AiMaterialAttempt $attempt, User $user, array $data, array $context): ReadingPassage
     {
+        $passage = $this->readingPassageService->create($user, [
+            'title' => (string) ($data['title'] ?? ''),
+            'body' => (string) ($data['body'] ?? ''),
+            'language' => $data['language'] ?? null,
+            'grade_label' => $data['grade_label'] ?? null,
+            'visibility' => ReadingPassage::VISIBILITY_PRIVATE,
+            'source' => ReadingPassage::SOURCE_AI,
+            'ai_material_attempt_id' => $attempt->getKey(),
+        ]);
+
+        $this->audit->recordAction(
+            $user,
+            'reading.passage.created',
+            $this->capturedRequest($context),
+            [
+                'entity_type' => 'reading_passage',
+                'entity_id' => $passage->getKey(),
+                'uuid' => $passage->public_id,
+                'visibility' => $passage->visibility,
+                'source' => $passage->source,
+            ],
+        );
+
+        $this->analytics->recordUserEvent(
+            DailyAnalyticsService::EVENT_MATERIAL_GENERATE,
+            $user,
+            $attempt->kind,
+        );
+
+        return $passage;
+    }
+
+    private function completeWith(AiMaterialAttempt $attempt, string $token, SavedItem|ReadingPassage $generated): void
+    {
+        $saved = $generated instanceof SavedItem ? $generated : null;
+
         $won = DB::table('ai_material_attempts')
             ->where('id', $attempt->getKey())
             ->where('status', AiMaterialAttempt::STATUS_RUNNING)
@@ -344,7 +397,7 @@ class AiMaterialAttemptRunner
             ->update([
                 // Changed-rows fence: the status transition is what MySQL counts here.
                 'status' => AiMaterialAttempt::STATUS_COMPLETED,
-                'saved_item_id' => $saved->getKey(),
+                'saved_item_id' => $saved?->getKey(),
                 // Releasing the teacher's one-in-flight slot is part of going terminal.
                 'in_flight_owner' => null,
                 'finished_at' => now(),
@@ -359,7 +412,8 @@ class AiMaterialAttemptRunner
             'attempt_id' => $attempt->public_id,
             'user_id' => $attempt->user_id,
             'kind' => $attempt->kind,
-            'saved_item_id' => $saved->getKey(),
+            'saved_item_id' => $saved?->getKey(),
+            'reading_passage_id' => $generated instanceof ReadingPassage ? $generated->getKey() : null,
         ]);
 
         event(new AiMaterialAttemptUpdated($attempt->public_id, AiMaterialAttempt::STATUS_COMPLETED));

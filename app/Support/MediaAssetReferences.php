@@ -13,7 +13,8 @@ use Illuminate\Validation\ValidationException;
 final class MediaAssetReferences
 {
     /**
-     * Rows of soft-deleted content sets still count; the online-quiz columns have no foreign key.
+     * Rows of soft-deleted content sets and passages still count; the online-quiz columns have no
+     * foreign key.
      *
      * @var array<string, string>
      */
@@ -23,6 +24,7 @@ final class MediaAssetReferences
         'content_sets' => 'cover_media_id',
         'online_quiz_questions' => 'image_media_id',
         'online_quiz_subjects' => 'cover_media_id',
+        'reading_passages' => 'cover_media_id',
     ];
 
     public static function ensureNotPurged(int|string $identifier): void

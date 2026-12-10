@@ -1,0 +1,239 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\Reading\StoreReadingPassageRequest;
+use App\Http\Requests\Reading\SubmitReadingProbeRequest;
+use App\Models\ReadingPassage;
+use App\Services\Media\CdnMediaRefused;
+use App\Services\Reading\ReadingPassageService;
+use App\Services\Reading\ReadingPassageText;
+use App\Services\Reading\ReadingProbeScorer;
+use App\Services\Reading\ReadingProbeSession;
+use App\Support\ApiResponse;
+use App\Support\MediaAssetUrl;
+use App\Support\QueryParam;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class SpeedReadingController extends Controller
+{
+    public function __construct(
+        private readonly ReadingPassageService $passages,
+        private readonly ReadingProbeSession $probeSession,
+        private readonly ReadingProbeScorer $scorer,
+    ) {}
+
+    public function hub(Request $request, string $locale): View
+    {
+        $passages = $this->passages->catalogue(
+            $request->user(),
+            QueryParam::string($request, 'language'),
+            QueryParam::string($request, 'q'),
+            QueryParam::string($request, 'grade'),
+        );
+
+        return view('pages.games.speed-reading-hub', [
+            'title' => __('speed_reading.hub_title'),
+            'passages' => $passages,
+            'locale' => $locale,
+            'language' => QueryParam::string($request, 'language'),
+            'search' => QueryParam::string($request, 'q'),
+            'grade' => QueryParam::string($request, 'grade'),
+            'grades' => $this->passages->gradeLabels($request->user()),
+        ]);
+    }
+
+    public function board(Request $request, string $locale, ReadingPassage $passage): View
+    {
+        abort_unless($passage->isReadableBy($request->user()), 404);
+
+        return view('pages.games.speed-reading-board', [
+            'title' => $passage->title,
+            'passage' => $passage,
+            'paragraphs' => ReadingPassageText::paragraphs($passage->body),
+            'coverUrl' => $this->passages->coverUrl($passage, $locale),
+            'startUrl' => route('games.speed-reading.start', ['locale' => $locale, 'passage' => $passage->public_id]),
+            'submitUrl' => route('games.speed-reading.probes.store', ['locale' => $locale, 'passage' => $passage->public_id]),
+            'hubUrl' => route('games.speed-reading.hub', ['locale' => $locale]),
+            'historyUrl' => route('games.speed-reading.history', ['locale' => $locale]),
+            'isGuest' => $request->user() === null,
+        ]);
+    }
+
+    public function start(Request $request, string $locale, ReadingPassage $passage): JsonResponse
+    {
+        abort_unless($passage->isReadableBy($request->user()), 404);
+
+        $run = $this->probeSession->start($passage, $request->session(), $request->user());
+
+        return ApiResponse::success('reading_probe_started', 'speed_reading.messages.started', [
+            'play_token' => $run['token'],
+            'word_count' => $passage->word_count,
+        ]);
+    }
+
+    public function storeProbe(SubmitReadingProbeRequest $request, string $locale, ReadingPassage $passage): JsonResponse
+    {
+        abort_unless($passage->isReadableBy($request->user()), 404);
+
+        $user = $request->user();
+
+        if ($user === null) {
+            return ApiResponse::error('authentication_required', 'speed_reading.errors.sign_in_to_save', 401);
+        }
+
+        $validated = $request->validated();
+
+        if ($this->scorer->score((array) $validated['marks'], $passage->word_count, 1)['words_read'] < 1) {
+            return ApiResponse::error('no_words_marked', 'speed_reading.errors.no_words_marked', 422);
+        }
+
+        $run = $this->probeSession->spend($passage, (string) $validated['play_token'], $request->session(), $user);
+
+        if ($run === null) {
+            return ApiResponse::error('invalid_play_token', 'auth.messages.request_rejected', 403);
+        }
+
+        if ($run['elapsed'] > ReadingProbeSession::MAX_ELAPSED_SECONDS) {
+            return ApiResponse::error('reading_run_too_long', 'speed_reading.errors.run_too_long', 422);
+        }
+
+        $score = $this->scorer->score((array) $validated['marks'], $passage->word_count, $run['elapsed']);
+
+        $probe = $this->passages->storeProbe($passage, $user, $score, $run['started_at']);
+
+        return ApiResponse::success('reading_probe_stored', 'speed_reading.messages.saved', [
+            'probe_id' => $probe->public_id,
+            'wcpm' => $probe->wcpm,
+            'accuracy' => $probe->accuracy,
+            'words_read' => $probe->words_read,
+            'errors_count' => $probe->errors_count,
+            'correct_count' => $probe->correct_count,
+            'elapsed_seconds' => $probe->elapsed_seconds,
+        ]);
+    }
+
+    public function history(Request $request, string $locale): View
+    {
+        return view('pages.games.speed-reading-history', [
+            'title' => __('speed_reading.history_title'),
+            'probes' => $this->passages->history($request->user()),
+            'locale' => $locale,
+        ]);
+    }
+
+    public function create(Request $request, string $locale): View
+    {
+        return view('pages.games.speed-reading-form', [
+            'title' => __('speed_reading.create_title'),
+            'passage' => null,
+            'locale' => $locale,
+            'action' => route('games.speed-reading.store', ['locale' => $locale]),
+            'generateUrl' => route('api.reading.passages.generate', [], false),
+            'attemptStatusUrlTemplate' => route('api.materials.attempts.show', ['attempt' => '__ATTEMPT__'], false),
+        ]);
+    }
+
+    public function store(StoreReadingPassageRequest $request, string $locale): RedirectResponse
+    {
+        try {
+            $passage = $this->passages->create($request->user(), $request->validated() + [
+                'cover_image' => $request->file('cover_image'),
+            ]);
+        } catch (CdnMediaRefused $exception) {
+            return back()->withInput()->withErrors(['cover_image' => $exception->userMessage()]);
+        } catch (RuntimeException $exception) {
+            report($exception);
+
+            return back()->withInput()->withErrors(['cover_image' => __('uploads.image_unavailable')]);
+        }
+
+        return redirect()
+            ->route('games.speed-reading.play', ['locale' => $locale, 'passage' => $passage->public_id])
+            ->with('status', __('speed_reading.messages.passage_saved'));
+    }
+
+    public function edit(Request $request, string $locale, ReadingPassage $passage): View
+    {
+        abort_unless($passage->isEditableBy($request->user()), 404);
+
+        return view('pages.games.speed-reading-form', [
+            'title' => __('speed_reading.edit_title'),
+            'passage' => $passage,
+            'locale' => $locale,
+            'action' => route('games.speed-reading.update', ['locale' => $locale, 'passage' => $passage->public_id]),
+            'generateUrl' => route('api.reading.passages.generate', [], false),
+            'attemptStatusUrlTemplate' => route('api.materials.attempts.show', ['attempt' => '__ATTEMPT__'], false),
+            'coverUrl' => $this->passages->coverUrl($passage, $locale),
+        ]);
+    }
+
+    public function update(StoreReadingPassageRequest $request, string $locale, ReadingPassage $passage): RedirectResponse
+    {
+        abort_unless($passage->isEditableBy($request->user()), 404);
+
+        try {
+            $this->passages->update($passage, $request->user(), $request->validated() + [
+                'cover_image' => $request->file('cover_image'),
+            ]);
+        } catch (CdnMediaRefused $exception) {
+            return back()->withInput()->withErrors(['cover_image' => $exception->userMessage()]);
+        } catch (RuntimeException $exception) {
+            report($exception);
+
+            return back()->withInput()->withErrors(['cover_image' => __('uploads.image_unavailable')]);
+        }
+
+        return redirect()
+            ->route('games.speed-reading.play', ['locale' => $locale, 'passage' => $passage->public_id])
+            ->with('status', __('speed_reading.messages.passage_saved'));
+    }
+
+    public function destroy(Request $request, string $locale, ReadingPassage $passage): RedirectResponse
+    {
+        abort_unless($passage->isEditableBy($request->user()), 404);
+
+        $this->passages->delete($passage);
+
+        return redirect()
+            ->route('games.speed-reading.hub', ['locale' => $locale])
+            ->with('status', __('speed_reading.messages.passage_deleted'));
+    }
+
+    public function coverImage(Request $request, string $locale, ReadingPassage $passage): StreamedResponse|RedirectResponse
+    {
+        abort_unless($passage->isReadableBy($request->user()), 404);
+
+        $passage->loadMissing('coverMedia');
+        $media = $passage->coverMedia;
+
+        abort_unless($media !== null, 404);
+
+        $cacheControl = $passage->isPublic()
+            ? 'public, max-age=86400, immutable'
+            : 'private, max-age=3600';
+
+        if (MediaAssetUrl::isCdnBacked($media)) {
+            $url = MediaAssetUrl::cdnPreviewUrl($media);
+
+            abort_unless($url !== null, 404);
+
+            return redirect()->away($url, 302, [
+                'Cache-Control' => $cacheControl,
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+
+        $disk = Storage::disk($media->disk ?? 'local');
+
+        abort_unless($disk->exists($media->path), 404);
+
+        return $disk->response($media->path, null, ['Cache-Control' => $cacheControl]);
+    }
+}

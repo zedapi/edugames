@@ -1,0 +1,121 @@
+<?php
+
+return [
+    'hub_title' => 'Lesegeschwindigkeit',
+    'hub_description' => 'Ein Kind liest einen Text laut vor, die Lehrkraft markiert die Wörter, und das Ergebnis sind richtig gelesene Wörter pro Minute.',
+    'create_title' => 'Neuer Text',
+    'edit_title' => 'Text bearbeiten',
+    'history_title' => 'Meine Messungen',
+
+    'delete_confirm_title' => 'Text löschen?',
+    'delete_confirm_body' => 'Der Text verschwindet aus der Liste. Bereits gespeicherte Messungen bleiben.',
+
+    'actions' => [
+        'new_passage' => 'Neuer Text',
+        'open' => 'Öffnen',
+        'edit' => 'Bearbeiten',
+        'delete' => 'Löschen',
+        'history' => 'Meine Messungen',
+        'back_to_list' => 'Zurück zur Textliste',
+        'save' => 'Speichern',
+        'cancel' => 'Abbrechen',
+        'generate' => 'Mit KI schreiben',
+        'search' => 'Suchen',
+    ],
+
+    'fields' => [
+        'title' => 'Titel',
+        'language' => 'Sprache des Textes',
+        'grade' => 'Klasse',
+        'body' => 'Text',
+        'visibility' => 'Sichtbarkeit',
+        'cover_image' => 'Titelbild',
+        'remove_cover_image' => 'Titelbild entfernen',
+        'topic' => 'Thema',
+        'word_count' => 'Ungefähre Wortzahl',
+    ],
+
+    'hints' => [
+        'body' => 'Schreiben Sie den Text, den das Kind laut liest. Trennen Sie Absätze durch eine Leerzeile.',
+        'grade' => 'Ein Etikett zum Filtern, zum Beispiel „3. Klasse“.',
+        'cover_image' => 'Ein Bild, über dem Text angezeigt.',
+        'visibility' => 'Einen privaten Text sehen nur Sie, ein öffentlicher steht allen offen.',
+    ],
+
+    'visibility' => [
+        'private' => 'Privat',
+        'public' => 'Öffentlich',
+    ],
+
+    'filters' => [
+        'all_languages' => 'Alle Sprachen',
+        'all_grades' => 'Alle Klassen',
+        'search_placeholder' => 'Nach Titel suchen',
+    ],
+
+    'board' => [
+        'start' => 'Starten',
+        'finish' => 'Beenden',
+        'restart' => 'Neu beginnen',
+        'mark_error' => 'Fehler',
+        'state_correct' => 'richtig',
+        'state_error' => 'Fehler',
+        'mode_hint' => 'Tippen Sie ein Wort an, um es zu markieren. Die Fehlertaste gilt nur für das nächste Wort.',
+        'elapsed' => 'Zeit',
+        'marked' => 'Markiert',
+        'errors' => 'Fehler',
+        'exit_confirm_title' => 'Messung verlassen?',
+        'exit_confirm_body' => 'Die Markierungen dieser Messung werden nicht gespeichert.',
+        'exit_confirm_action' => 'Verlassen',
+        'guest_notice' => 'Melden Sie sich an, um das Ergebnis zu speichern.',
+    ],
+
+    'result' => [
+        'title' => 'Ergebnis',
+        'wcpm' => 'Richtige Wörter pro Minute',
+        'accuracy' => 'Genauigkeit',
+        'words_read' => 'Gelesene Wörter',
+        'correct' => 'Richtig',
+        'errors' => 'Fehler',
+        'elapsed' => 'Benötigte Zeit',
+        'seconds' => 'Sekunden',
+    ],
+
+    'generate' => [
+        'title' => 'Einen Text mit KI schreiben',
+        'waiting' => 'Der Text wird geschrieben…',
+        'done' => 'Der Text ist fertig. Prüfen Sie ihn vor dem Speichern.',
+    ],
+
+    'history' => [
+        'empty' => 'Es ist noch keine Messung gespeichert.',
+        'date' => 'Datum',
+        'passage' => 'Text',
+        'wcpm' => 'Wörter pro Minute',
+        'accuracy' => 'Genauigkeit',
+        'deleted_passage' => 'Gelöschter Text',
+    ],
+
+    'list' => [
+        'empty' => 'Es gibt noch keinen Text.',
+        'own_badge' => 'Ihrer',
+        'word_count' => ':count Wörter',
+    ],
+
+    'messages' => [
+        'started' => 'Die Messung hat begonnen.',
+        'saved' => 'Das Ergebnis ist gespeichert.',
+        'passage_saved' => 'Der Text ist gespeichert.',
+        'passage_deleted' => 'Der Text ist gelöscht.',
+    ],
+
+    'errors' => [
+        'sign_in_to_save' => 'Melden Sie sich an, um ein Ergebnis zu speichern.',
+        'no_words_marked' => 'Es wurde kein Wort markiert, daher gibt es nichts zu berechnen.',
+        'body_too_short' => 'Der Text ist zu kurz: schreiben Sie mindestens zehn Wörter.',
+        'body_too_long' => 'Der Text ist zu lang: höchstens :max Wörter.',
+        'run_too_long' => 'Die Messung lief zu lange, es wurde nichts gespeichert. Beginnen Sie neu.',
+        'topic_required' => 'Nennen Sie das Thema des Textes.',
+        'save_failed' => 'Das Ergebnis konnte nicht gespeichert werden. Versuchen Sie es erneut.',
+    ],
+];

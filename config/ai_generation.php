@@ -14,6 +14,7 @@ return [
     'topic_deadline_seconds' => (int) env('AI_GENERATION_TOPIC_DEADLINE_SECONDS', 120),
     'crossword_deadline_seconds' => (int) env('AI_GENERATION_CROSSWORD_DEADLINE_SECONDS', 45),
     'presentation_deadline_seconds' => (int) env('AI_GENERATION_PRESENTATION_DEADLINE_SECONDS', 90),
+    'reading_deadline_seconds' => (int) env('AI_GENERATION_READING_DEADLINE_SECONDS', 45),
     'presentation_repair_seconds' => (int) env('AI_GENERATION_PRESENTATION_REPAIR_SECONDS', 20),
 
     // Structured Outputs for the deck call. Off until a staging run proves it: when it

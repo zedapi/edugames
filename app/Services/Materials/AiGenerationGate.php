@@ -78,6 +78,14 @@ final class AiGenerationGate
             return self::DECISION_QUEUE;
         }
 
+        if ($kind === AiMaterialAttempt::KIND_READING) {
+            if (self::topicKey() === null && self::crosswordKeys() === []) {
+                return self::DECISION_REFUSE;
+            }
+
+            return self::queueIsUsable() ? self::DECISION_QUEUE : self::DECISION_REFUSE;
+        }
+
         if (! self::crosswordNeedsProvider($input)) {
             return self::DECISION_SYNCHRONOUS;
         }

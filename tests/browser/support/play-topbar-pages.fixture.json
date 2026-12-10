@@ -120,5 +120,29 @@
             "<h1 class=\"sr-only\"> Online viktorina </h1>"
         ],
         "header": "<header class=\"game-play-topbar\" id=\"oqPageHeader\"> <div class=\"game-play-topbar__start\"><a href=\"/uz/games/online-quiz\" class=\"game-play-topbar__action\" aria-label=\"Ortga\" title=\"Ortga\" > <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M14.75 6.5L9.25 12L14.75 17.5\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> </svg> </a></div> <a href=\"/uz/games/online-quiz\" class=\"game-play-topbar__brand\" aria-label=\"EduGames.uz\"> <picture class=\"game-play-topbar__logo game-play-topbar__logo--light\"> <source media=\"(max-width: 639.98px)\" srcset=\"/images/logo/icon-b.svg\" width=\"816\" height=\"793\"> <img src=\"/images/logo/logo-horizontal-b.svg\" alt=\"\" width=\"2204\" height=\"355\" fetchpriority=\"high\"> </picture> <picture class=\"game-play-topbar__logo game-play-topbar__logo--dark\"> <source media=\"(max-width: 639.98px)\" srcset=\"/images/logo/icon-w.svg\" width=\"816\" height=\"793\"> <img src=\"/images/logo/logo-horizontal-w.svg\" alt=\"\" width=\"2204\" height=\"355\"> </picture> </a> <div class=\"game-play-topbar__end\"><span class=\"oq-conn\" id=\"oqConnState\" role=\"status\">Ulanmoqda...</span></div> </header>"
+    },
+    "speed-reading": {
+        "viewport": "width=device-width, initial-scale=1, interactive-widget=resizes-content",
+        "entries": [
+            "resources/css/app.css",
+            "resources/js/app.js",
+            "resources/js/speed-reading.js"
+        ],
+        "html": {
+            "lang": "uz",
+            "dir": "ltr",
+            "class": "h-full"
+        },
+        "body": [],
+        "ancestors": [
+            {
+                "tag": "div",
+                "attributes": {
+                    "class": "sread-board"
+                }
+            }
+        ],
+        "headings": [],
+        "header": "<header class=\"game-play-topbar\"> <h1 class=\"sr-only\">Harness passage</h1> <div class=\"game-play-topbar__start\"><span class=\"game-play-topbar__pill\" title=\"Vaqt\"> <span class=\"sr-only\">Vaqt</span> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M12 3.25C7.16751 3.25 3.25 7.16751 3.25 12C3.25 16.8325 7.16751 20.75 12 20.75C16.8325 20.75 20.75 16.8325 20.75 12C20.75 7.16751 16.8325 3.25 12 3.25ZM4.75 12C4.75 7.99694 7.99694 4.75 12 4.75C16.0031 4.75 19.25 7.99694 19.25 12C19.25 16.0031 16.0031 19.25 12 19.25C7.99694 19.25 4.75 16.0031 4.75 12ZM12 6.75C12.4142 6.75 12.75 7.08579 12.75 7.5V11.567L15.1657 13.1775C15.5103 13.4072 15.6035 13.8728 15.3737 14.2174C15.144 14.562 14.6784 14.6552 14.3338 14.4254L11.584 12.5922C11.3754 12.4531 11.25 12.219 11.25 11.9683V7.5C11.25 7.08579 11.5858 6.75 12 6.75Z\" fill=\"currentColor\"></path> </svg> <strong x-text=\"elapsedLabel\">00:00</strong> </span> <span class=\"game-play-topbar__pill game-play-topbar__pill--success\" title=\"Belgilangan\"> <span class=\"sr-only\">Belgilangan</span> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M5.75 12.35L10.1 16.75L18.25 7.75\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> </svg> <strong x-text=\"markedCount\">0</strong> </span></div> <a href=\"/uz/games/speed-reading\" class=\"game-play-topbar__brand\" aria-label=\"EduGames.uz\"> <picture class=\"game-play-topbar__logo game-play-topbar__logo--light\"> <source media=\"(max-width: 639.98px)\" srcset=\"/images/logo/icon-b.svg\" width=\"816\" height=\"793\"> <img src=\"/images/logo/logo-horizontal-b.svg\" alt=\"\" width=\"2204\" height=\"355\" fetchpriority=\"high\"> </picture> <picture class=\"game-play-topbar__logo game-play-topbar__logo--dark\"> <source media=\"(max-width: 639.98px)\" srcset=\"/images/logo/icon-w.svg\" width=\"816\" height=\"793\"> <img src=\"/images/logo/logo-horizontal-w.svg\" alt=\"\" width=\"2204\" height=\"355\"> </picture> </a> <div class=\"game-play-topbar__end\"><span class=\"game-play-topbar__pill game-play-topbar__pill--danger\" title=\"Xatolar\"> <span class=\"sr-only\">Xatolar</span> <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M6.75 6.75L17.25 17.25\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"></path> <path d=\"M17.25 6.75L6.75 17.25\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"></path> </svg> <strong x-text=\"errorCount\">0</strong> </span> <button type=\"button\" class=\"game-play-topbar__action\" x-on:click=\"requestExit()\" aria-label=\"Matnlar ro&#039;yxatiga\" title=\"Matnlar ro&#039;yxatiga\" > <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M19 12H5.75\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> <path d=\"M11 6.75L5.75 12L11 17.25\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> </svg> <span class=\"game-play-topbar__action-label\">Matnlar ro&#039;yxatiga</span> </button></div> </header>"
     }
 }

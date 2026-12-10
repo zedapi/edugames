@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Speed reading">
+    <rect width="800" height="600" fill="#ecf3ff"/>
+
+    <circle cx="640" cy="150" r="96" fill="#dde9ff"/>
+    <circle cx="150" cy="470" r="70" fill="#dde9ff"/>
+
+    <g>
+        <rect x="604" y="96" width="72" height="72" rx="36" fill="#ffffff"/>
+        <path d="M640 110v30l20 14" stroke="#465fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <circle cx="640" cy="132" r="44" stroke="#465fff" stroke-width="9" fill="none"/>
+        <path d="M626 80h28" stroke="#465fff" stroke-width="9" stroke-linecap="round"/>
+    </g>
+
+    <g>
+        <path d="M300 148c-26 0-48 18-48 42s22 42 48 42h18l24 26 6-26h8c26 0 48-18 48-42s-22-42-48-42z" fill="#ffffff"/>
+        <path d="M296 182h92" stroke="#9cb9ff" stroke-width="12" stroke-linecap="round"/>
+        <path d="M296 208h58" stroke="#9cb9ff" stroke-width="12" stroke-linecap="round"/>
+    </g>
+
+    <g>
+        <path d="M352 318c0-46 34-82 78-82s78 36 78 82-34 82-78 82-78-36-78-82z" fill="#f79009"/>
+        <path d="M374 300c14-26 42-40 70-36 26 4 46 22 54 44-12-16-32-26-56-28-28-2-52 6-68 20z" fill="#dc6803"/>
+        <circle cx="404" cy="316" r="8" fill="#101828"/>
+        <circle cx="462" cy="316" r="8" fill="#101828"/>
+        <path d="M414 352c10 12 32 12 42 0" stroke="#101828" stroke-width="9" stroke-linecap="round" fill="none"/>
+    </g>
+
+    <path d="M430 400c-66 0-118 34-130 84h260c-12-50-64-84-130-84z" fill="#465fff"/>
+
+    <g>
+        <path d="M232 440c62-30 128-30 198 0v96c-70-28-136-28-198 0z" fill="#ffffff"/>
+        <path d="M430 440c70-30 136-30 198 0v96c-62-28-128-28-198 0z" fill="#ffffff"/>
+        <path d="M430 440v96" stroke="#c2d6ff" stroke-width="10" stroke-linecap="round"/>
+        <path d="M232 440c62-30 128-30 198 0v96c-70-28-136-28-198 0z" stroke="#465fff" stroke-width="12" stroke-linejoin="round" fill="none"/>
+        <path d="M430 440c70-30 136-30 198 0v96c-62-28-128-28-198 0z" stroke="#465fff" stroke-width="12" stroke-linejoin="round" fill="none"/>
+        <path d="M280 470h100" stroke="#9cb9ff" stroke-width="10" stroke-linecap="round"/>
+        <path d="M280 498h76" stroke="#12b76a" stroke-width="10" stroke-linecap="round"/>
+        <path d="M480 470h100" stroke="#9cb9ff" stroke-width="10" stroke-linecap="round"/>
+        <path d="M480 498h58" stroke="#f04438" stroke-width="10" stroke-linecap="round"/>
+    </g>
+</svg>
