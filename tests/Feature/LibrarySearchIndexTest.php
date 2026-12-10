@@ -83,13 +83,23 @@ it('writes a public document when a book is published', function (): void {
 });
 
 /**
- * The document carries the book's own language, not the locale it was entered from.
+ * A book is reachable from every interface language, the way the catalogue lists it.
  */
-it('files the document under the book language', function (): void {
+it('files the document for every interface language and keeps its own page', function (): void {
     $book = indexedBook(['language' => 'ru', 'title' => 'Russkaya kniga']);
     app(SearchDocumentIndexer::class)->indexModel($book);
 
-    expect(libraryDocument($book)->locale)->toBe('ru');
+    expect(libraryDocument($book)->locale)->toBeNull()
+        ->and(libraryDocument($book)->url)->toContain('/ru/library/');
+});
+
+it('finds a Russian book from the Uzbek interface', function (): void {
+    $book = indexedBook(['language' => 'ru', 'title' => 'Fizika 10-klass']);
+    app(SearchDocumentIndexer::class)->indexModel($book);
+
+    $results = app(SearchService::class)->search(null, 'Fizika', 'all', 'uz');
+
+    expect(collect($results['results'])->pluck('title')->all())->toContain('Fizika 10-klass');
 });
 
 it('removes the document when the book stops being publishable', function (string $column, mixed $value): void {

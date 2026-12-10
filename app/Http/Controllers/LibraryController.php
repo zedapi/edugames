@@ -141,7 +141,6 @@ class LibraryController extends Controller
             'detailUrl' => Localization::path('/library/'.$book->active_slug, $pageLocale),
             'openUrl' => route('api.library.open', ['book' => $book->public_id]),
             'progressUrl' => route('api.library.progress', ['book' => $book->public_id]),
-            'annotationsUrl' => str_replace('__PAGE__', '{page}', route('api.library.annotations', ['book' => $book->public_id, 'page' => '__PAGE__'])),
             'canStoreProgress' => $request->user() !== null,
         ]);
     }

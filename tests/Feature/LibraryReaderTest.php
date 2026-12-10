@@ -18,57 +18,6 @@ use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
-it('stores annotations per account, book and page and validates their boundaries', function (): void {
-    $book = readerBook();
-    $otherBook = readerBook();
-    $user = User::factory()->create();
-    $otherUser = User::factory()->create();
-    $url = '/api/v1/library/'.$book->public_id.'/annotations/2';
-    $strokes = [['id' => 'stroke-1', 'tool' => 'pen', 'points' => [[100, 200], [300.5, 400]]]];
-
-    $this->actingAs($user)->withHeaders(trustedBrowserApiHeaders())->putJson($url, ['strokes' => $strokes, 'revision' => 0])->assertOk();
-    $this->putJson($url, ['strokes' => [], 'revision' => 0])->assertStatus(409);
-    $this->getJson($url)->assertOk()->assertJsonPath('strokes.0.points.1.0', 300.5);
-    $this->getJson('/api/v1/library/'.$book->public_id.'/annotations/3')->assertOk()->assertJsonPath('strokes', []);
-    $this->getJson('/api/v1/library/'.$otherBook->public_id.'/annotations/2')->assertOk()->assertJsonPath('strokes', []);
-    $this->actingAs($otherUser)->getJson($url)->assertOk()->assertJsonPath('strokes', []);
-    $this->actingAs($user)->putJson($url, ['revision' => 1, 'strokes' => [['id' => 'bad', 'tool' => 'pen', 'points' => [[-1, 200]]]]])->assertUnprocessable();
-    $this->putJson($url, ['revision' => 1, 'strokes' => [['id' => 'bad', 'tool' => 'script', 'points' => [[1, 2]]]]])->assertUnprocessable();
-    $this->getJson('/api/v1/library/'.$book->public_id.'/annotations/41')->assertNotFound();
-    $this->putJson($url, ['strokes' => [], 'revision' => 1])->assertOk();
-    $this->getJson($url)->assertOk()->assertJsonPath('strokes', []);
-    $book->update(['is_active' => false]);
-    $this->getJson($url)->assertNotFound();
-});
-
-it('refuses a payload whose points pass every per-stroke rule but blow the page budget', function (): void {
-    $book = readerBook();
-    $user = User::factory()->create();
-    $strokes = [];
-
-    // 41 strokes of 500 points each clear `max:200` and `max:500` and only the budget
-    // over the whole page stands between the reader and 20 500 stored points.
-    for ($index = 0; $index < 41; $index++) {
-        $strokes[] = ['id' => 'stroke-'.$index, 'tool' => 'pen', 'points' => array_fill(0, 500, [1, 2])];
-    }
-
-    $this->actingAs($user)->withHeaders(trustedBrowserApiHeaders())
-        ->putJson('/api/v1/library/'.$book->public_id.'/annotations/2', ['strokes' => $strokes, 'revision' => 0])
-        ->assertUnprocessable();
-});
-
-it('denies annotation access without a readable account and limits request size', function (): void {
-    $book = readerBook(['access_level' => 'paid']);
-    $url = '/api/v1/library/'.$book->public_id.'/annotations/1';
-    $this->withHeaders(trustedBrowserApiHeaders())->getJson($url)->assertUnauthorized();
-    $account = User::factory()->create();
-    $this->actingAs($account)->getJson($url)->assertNotFound();
-    subscribeWithLibraryFeature($account, true);
-    $this->actingAs($account->fresh())->getJson($url)->assertOk();
-    $this->putJson($url, ['revision' => 0, 'strokes' => array_fill(0, 201, ['id' => 'same', 'tool' => 'pen', 'points' => [[1, 2]]])])->assertUnprocessable();
-    $this->putJson($url, ['revision' => 0, 'strokes' => [['id' => 'stroke', 'tool' => 'pen', 'points' => array_fill(0, 501, [1, 2])]]])->assertUnprocessable();
-});
-
 beforeEach(function (): void {
     config()->set('edugames.library.enabled', true);
     config()->set('edugames.media.cdn.enabled', true);
