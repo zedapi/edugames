@@ -247,6 +247,43 @@ test('a failed save keeps the drawing locally and retries after reload', async (
     expect(serverStrokes).toHaveLength(1);
 });
 
+test('a drawing left behind by a closed tab is recovered by the next one', async ({ page }) => {
+    let serverStrokes = [];
+    let serverRevision = 0;
+    let offline = true;
+    await page.route(`${ORIGIN}/api/annotations/*`, (route) => {
+        if (route.request().method() === 'PUT') {
+            if (offline) return route.fulfill({ status: 503, body: '' });
+            serverStrokes = route.request().postDataJSON().strokes;
+            serverRevision += 1;
+        }
+        return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ strokes: serverStrokes, revision: serverRevision }) });
+    });
+    await page.addStyleTag({ content: READER_CSS });
+    await page.locator('[data-reader-draw="pen"]').click();
+    const ink = page.locator('[data-reader-ink]').first();
+    const box = await ink.boundingBox();
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.locator('[data-reader-ink-status]')).toHaveText('Drawing save failed');
+
+    // The tab is gone, not reloaded: its session id goes with it, so the backup is
+    // keyed to a tab that will never run again.
+    await page.evaluate(() => window.sessionStorage.clear());
+    offline = false;
+    await page.reload();
+    await expect(ink.locator('polyline')).toHaveCount(1);
+    await expect(page.locator('[data-reader-ink-status]')).toHaveText('Drawings saved');
+    expect(serverStrokes).toHaveLength(1);
+
+    // The recovered backup is dropped once it is on the server, so a closed tab cannot
+    // leave a key behind for good.
+    const leftovers = await page.evaluate(() => Object.keys(window.localStorage).filter((key) => key.startsWith('library.ink.')));
+    expect(leftovers).toEqual([]);
+});
+
 test('concurrent changes on another device are merged before saving', async ({ page }) => {
     let remote = { strokes: [{ id: 'other-device', tool: 'pen', points: [[10, 10], [20, 20]] }], revision: 1 };
     await page.route(`${ORIGIN}/api/annotations/*`, (route) => {

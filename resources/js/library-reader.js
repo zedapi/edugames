@@ -520,6 +520,33 @@ function start(el) {
         }
     }
 
+    // A backup is written under this tab's own id, so a tab that is closed before its
+    // retry succeeds would leave work no later tab ever reads and a key nothing ever
+    // removes. Every tab's backup for the page is collected instead, merged into what
+    // the server holds, and dropped once the merge is saved.
+    function pendingInkKeys(page) {
+        const keys = [];
+        try {
+            for (let index = 0; index < window.localStorage.length; index += 1) {
+                const key = window.localStorage.key(index);
+                if (key && key.startsWith(inkPrefix) && key.endsWith(`.${page}`)) keys.push(key);
+            }
+        } catch {
+            // The server remains the primary store if local storage is unavailable.
+        }
+        return keys;
+    }
+
+    function dropPendingInk(entry, page) {
+        try {
+            window.localStorage.removeItem(inkKey + page);
+            for (const key of entry.pendingKeys || []) window.localStorage.removeItem(key);
+        } catch {
+            // The server remains the primary store if local storage is unavailable.
+        }
+        entry.pendingKeys = [];
+    }
+
     function mergeInk(base, local, remote) {
         const baseIds = new Set(base.map((stroke) => stroke.id));
         const localIds = new Set(local.map((stroke) => stroke.id));
@@ -547,19 +574,26 @@ function start(el) {
     function loadInk(page) {
         const key = String(page);
         if (inkPages.has(key)) return;
-        const entry = { loaded: !annotationsUrl, saving: false, revision: 0, serverRevision: 0, base: [], timer: null };
+        const entry = { loaded: !annotationsUrl, saving: false, revision: 0, serverRevision: 0, base: [], timer: null, pendingKeys: [] };
         inkPages.set(key, entry);
         if (!annotationsUrl) return;
         inkMessage(labels.inkLoading);
         fetchInk(key)
             .then((data) => {
-                let pending = null;
-                try { pending = JSON.parse(window.localStorage.getItem(inkKey + key)); } catch { /* unavailable */ }
                 const remote = Array.isArray(data.strokes) ? data.strokes : [];
                 entry.base = remote.slice();
                 entry.serverRevision = Number(data.revision) || 0;
-                const hasPending = Array.isArray(pending?.strokes) && Array.isArray(pending?.base);
-                drawings.set(key, hasPending ? mergeInk(pending.base, pending.strokes, remote) : remote);
+                entry.pendingKeys = pendingInkKeys(key);
+                let merged = remote;
+                let hasPending = false;
+                for (const storageKey of entry.pendingKeys) {
+                    let pending = null;
+                    try { pending = JSON.parse(window.localStorage.getItem(storageKey)); } catch { /* unavailable */ }
+                    if (!Array.isArray(pending?.strokes) || !Array.isArray(pending?.base)) continue;
+                    merged = mergeInk(pending.base, pending.strokes, merged);
+                    hasPending = true;
+                }
+                drawings.set(key, merged);
                 entry.loaded = true;
                 redrawInkPage(key);
                 if (hasPending) scheduleInkSave(key);
@@ -619,7 +653,7 @@ function start(el) {
             entry.serverRevision = Number(result.revision);
             entry.base = strokes;
             if (entry.revision === revision) {
-                try { window.localStorage.removeItem(inkKey + page); } catch { /* unavailable */ }
+                dropPendingInk(entry, page);
                 inkMessage(labels.inkSaved);
             }
         } catch {

@@ -41,6 +41,22 @@ it('stores annotations per account, book and page and validates their boundaries
     $this->getJson($url)->assertNotFound();
 });
 
+it('refuses a payload whose points pass every per-stroke rule but blow the page budget', function (): void {
+    $book = readerBook();
+    $user = User::factory()->create();
+    $strokes = [];
+
+    // 41 strokes of 500 points each clear `max:200` and `max:500` and only the budget
+    // over the whole page stands between the reader and 20 500 stored points.
+    for ($index = 0; $index < 41; $index++) {
+        $strokes[] = ['id' => 'stroke-'.$index, 'tool' => 'pen', 'points' => array_fill(0, 500, [1, 2])];
+    }
+
+    $this->actingAs($user)->withHeaders(trustedBrowserApiHeaders())
+        ->putJson('/api/v1/library/'.$book->public_id.'/annotations/2', ['strokes' => $strokes, 'revision' => 0])
+        ->assertUnprocessable();
+});
+
 it('denies annotation access without a readable account and limits request size', function (): void {
     $book = readerBook(['access_level' => 'paid']);
     $url = '/api/v1/library/'.$book->public_id.'/annotations/1';
