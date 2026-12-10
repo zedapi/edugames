@@ -1963,12 +1963,16 @@
 
 /*
  * A seven-column table cannot shed columns without losing the comparison it exists
- * for, so below the desktop breakpoint it scrolls inside its own box rather than
- * pushing the card, the dashboard grid and the panel shell sideways.
+ * for, so it scrolls inside its own box rather than pushing the card, the dashboard
+ * grid and the panel shell sideways. The widest table outgrows its card at the
+ * desktop breakpoint too, so the scroller is unconditional: without it the last
+ * columns are cut off at the card edge with no way to reach them.
  */
 .admin-dash-table-scroll {
     max-width: 100%;
     min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
 }
 
 .admin-dash-table__sublabel {
@@ -2028,11 +2032,6 @@
 }
 
 @media (max-width: 1279.98px) {
-    .admin-dash-table-scroll {
-        overflow-x: auto;
-        scrollbar-width: thin;
-    }
-
     .admin-dash-table-scroll .admin-dash-table {
         border-collapse: separate;
         border-spacing: 0;
