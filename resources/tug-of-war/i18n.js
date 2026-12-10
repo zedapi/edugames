@@ -273,6 +273,7 @@ class I18n {
 
     const elements = {
       modalTitle: t.modalTitle,
+      setupHeaderSubtitle: t.setupStepsAria,
 
       stepPrimary: t.stepTime,
       stepSecondary: isMathMode ? t.stepOperations : t.stepTeams,

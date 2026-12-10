@@ -93,12 +93,19 @@
 
     <div id="startScreen" class="modal-overlay" aria-hidden="false">
         <div class="modal-content start-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1">
-            <h2 id="modalTitle">{{ __('tug_of_war.modalTitle') }}</h2>
+            <header class="setup-header">
+                <span class="setup-header__icon" aria-hidden="true"><x-menu.icon name="settings" /></span>
+                <div class="setup-header__text">
+                    <h2 id="modalTitle">{{ __('tug_of_war.modalTitle') }}</h2>
+                    <p id="setupHeaderSubtitle">{{ __('tug_of_war.setupStepsAria') }}</p>
+                </div>
+            </header>
 
             <div class="setup-stepper" id="setupStepper" role="group" aria-label="{{ __('tug_of_war.setupStepsAria') }}">
                 <div class="stepper-item active" data-step="0">
                     <div class="stepper-dot">
                         <span class="stepper-number">1</span>
+                        <span class="stepper-icon" aria-hidden="true"><x-menu.icon name="clock" /></span>
                         <span class="stepper-check" aria-hidden="true"><x-menu.icon name="check" /></span>
                     </div>
                     <div class="stepper-label" id="stepPrimary">{{ __('tug_of_war.stepTime') }}</div>
@@ -107,6 +114,7 @@
                 <div class="stepper-item" data-step="1">
                     <div class="stepper-dot">
                         <span class="stepper-number">2</span>
+                        <span class="stepper-icon" aria-hidden="true"><x-menu.icon :name="($gameConfig['mode'] ?? 'quiz') === 'math' ? 'calculator' : 'users'" /></span>
                         <span class="stepper-check" aria-hidden="true"><x-menu.icon name="check" /></span>
                     </div>
                     <div class="stepper-label" id="stepSecondary">
@@ -117,6 +125,7 @@
                 <div class="stepper-item" data-step="2">
                     <div class="stepper-dot">
                         <span class="stepper-number">3</span>
+                        <span class="stepper-icon" aria-hidden="true"><x-menu.icon name="hashtag" /></span>
                         <span class="stepper-check" aria-hidden="true"><x-menu.icon name="check" /></span>
                     </div>
                     <div class="stepper-label" id="stepTertiary">{{ __('tug_of_war.stepDigits') }}</div>
@@ -125,6 +134,7 @@
                 <div class="stepper-item" data-step="3">
                     <div class="stepper-dot">
                         <span class="stepper-number">4</span>
+                        <span class="stepper-icon" aria-hidden="true"><x-menu.icon name="users" /></span>
                         <span class="stepper-check" aria-hidden="true"><x-menu.icon name="check" /></span>
                     </div>
                     <div class="stepper-label" id="stepTeams">{{ __('tug_of_war.stepTeams') }}</div>
@@ -134,7 +144,7 @@
             <div class="setup-steps" id="setupSteps">
                 <section class="setup-step active" data-step="0">
                     <div class="setup-mode-panel" data-mode="all">
-                        <h3 id="timeSelectLabel">{{ __('tug_of_war.timeSelectLabel') }}</h3>
+                        <div class="setup-section-title"><x-menu.icon name="clock" aria-hidden="true" /><h3 id="timeSelectLabel">{{ __('tug_of_war.timeSelectLabel') }}</h3></div>
 
                         <div class="difficulty-buttons" role="group" aria-labelledby="timeSelectLabel">
                             <button type="button" class="difficulty-btn time-btn active" data-time="60">
@@ -192,32 +202,32 @@
                     </div>
 
                     <div class="setup-mode-panel" data-mode="math" hidden>
-                        <h3 id="operationLabel">{{ __('tug_of_war.operationLabel') }}</h3>
+                        <div class="setup-section-title"><x-menu.icon name="calculator" aria-hidden="true" /><h3 id="operationLabel">{{ __('tug_of_war.operationLabel') }}</h3></div>
                         <p class="setup-hint" id="operationHint">{{ __('tug_of_war.operationHint') }}</p>
 
                         <div class="operation-buttons" role="group" aria-labelledby="operationLabel">
                             <button type="button" class="operation-btn active" data-op="+">
-                                <span class="op-symbol">+</span>
+                                <span class="op-symbol" aria-hidden="true"><x-menu.icon name="plus" /></span>
                                 <span class="op-text" id="opAddText">{{ __('tug_of_war.opAddText') }}</span>
                                 <span class="setup-card-check" aria-hidden="true"><x-menu.icon name="check" /></span>
                             </button>
                             <button type="button" class="operation-btn" data-op="-">
-                                <span class="op-symbol">&minus;</span>
+                                <span class="op-symbol" aria-hidden="true"><x-menu.icon name="minus" /></span>
                                 <span class="op-text" id="opSubText">{{ __('tug_of_war.opSubText') }}</span>
                                 <span class="setup-card-check" aria-hidden="true"><x-menu.icon name="check" /></span>
                             </button>
                             <button type="button" class="operation-btn" data-op="*">
-                                <span class="op-symbol">&times;</span>
+                                <span class="op-symbol" aria-hidden="true"><x-menu.icon name="x" /></span>
                                 <span class="op-text" id="opMulText">{{ __('tug_of_war.opMulText') }}</span>
                                 <span class="setup-card-check" aria-hidden="true"><x-menu.icon name="check" /></span>
                             </button>
                             <button type="button" class="operation-btn" data-op="/">
-                                <span class="op-symbol">&divide;</span>
+                                <span class="op-symbol" aria-hidden="true"><x-menu.icon name="math-divide" /></span>
                                 <span class="op-text" id="opDivText">{{ __('tug_of_war.opDivText') }}</span>
                                 <span class="setup-card-check" aria-hidden="true"><x-menu.icon name="check" /></span>
                             </button>
                             <button type="button" class="operation-btn operation-btn--compare" data-op="compare">
-                                <span class="op-symbol">&lt;&gt;</span>
+                                <span class="op-symbol" aria-hidden="true"><x-menu.icon name="math-compare" /></span>
                                 <span class="op-text" id="opCompareText">{{ __('tug_of_war.opCompareText') }}</span>
                                 <span class="setup-card-check" aria-hidden="true"><x-menu.icon name="check" /></span>
                             </button>
@@ -228,22 +238,25 @@
                 <section class="setup-step" data-step="2">
                     <div class="setup-mode-panel" data-mode="math" hidden>
                         <div class="difficulty-selector">
-                            <h3 id="digitSelectLabel">{{ __('tug_of_war.digitSelectLabel') }}</h3>
+                            <div class="setup-section-title"><x-menu.icon name="hashtag" aria-hidden="true" /><h3 id="digitSelectLabel">{{ __('tug_of_war.digitSelectLabel') }}</h3></div>
                             <p class="setup-hint" id="digitSelectHint">{{ __('tug_of_war.digitSelectHint') }}</p>
 
                             <div class="difficulty-buttons difficulty-buttons--digits">
                                 <button type="button" class="difficulty-btn digit-btn active" data-digit="1">
                                     <span class="setup-card-check" aria-hidden="true"><x-menu.icon name="check" /></span>
+                                    <x-menu.icon name="hashtag" aria-hidden="true" />
                                     <span class="digit-range" id="digit1Range">{{ __('tug_of_war.digit1Range') }}</span>
                                     <span class="digit-label" id="digit1Text">{{ __('tug_of_war.digit1Text') }}</span>
                                 </button>
                                 <button type="button" class="difficulty-btn digit-btn" data-digit="2">
                                     <span class="setup-card-check" aria-hidden="true"><x-menu.icon name="check" /></span>
+                                    <x-menu.icon name="hashtag" aria-hidden="true" />
                                     <span class="digit-range" id="digit2Range">{{ __('tug_of_war.digit2Range') }}</span>
                                     <span class="digit-label" id="digit2Text">{{ __('tug_of_war.digit2Text') }}</span>
                                 </button>
                                 <button type="button" class="difficulty-btn digit-btn" data-digit="3">
                                     <span class="setup-card-check" aria-hidden="true"><x-menu.icon name="check" /></span>
+                                    <x-menu.icon name="hashtag" aria-hidden="true" />
                                     <span class="digit-range" id="digit3Range">{{ __('tug_of_war.digit3Range') }}</span>
                                     <span class="digit-label" id="digit3Text">{{ __('tug_of_war.digit3Text') }}</span>
                                 </button>
@@ -299,25 +312,31 @@
             </div>
 
             @if (! empty($demoAbout))
-                <section class="demo-about" aria-labelledby="demoAboutTitle">
-                    <h3 id="demoAboutTitle" class="demo-about__title">{{ __('games.demo_about.title', ['subject' => $demoAbout['title']]) }}</h3>
-                    <p id="demoAboutLead" class="demo-about__lead">{{ $demoAbout['description'] }}</p>
-                    <p id="demoAboutMeta" class="demo-about__meta">{{ __('games.demo_about.meta', ['count' => count($demoAbout['questions']), 'language' => $demoAbout['language']]) }}</p>
+                <details class="demo-about">
+                    <summary class="demo-about__summary">
+                        <span class="demo-about__summary-icon" aria-hidden="true"><x-menu.icon name="info" /></span>
+                        <span id="demoAboutTitle" class="demo-about__title">{{ __('games.demo_about.title', ['subject' => $demoAbout['title']]) }}</span>
+                        <span class="demo-about__chevron" aria-hidden="true"><x-menu.icon name="chevron-down" /></span>
+                    </summary>
+                    <div class="demo-about__body">
+                        <p id="demoAboutLead" class="demo-about__lead">{{ $demoAbout['description'] }}</p>
 
-                    @if ($demoAbout['questions'] !== [])
-                        <details class="demo-about__samples">
-                            <summary id="demoAboutSamples" class="demo-about__subtitle">{{ __('games.demo_about.samples') }}</summary>
-                            <ol class="demo-about__list">
-                                @foreach ($demoAbout['questions'] as $demoQuestion)
-                                    <li class="demo-about__item">
-                                        <span class="demo-about__question">{{ $demoQuestion['question'] }}</span>
-                                        <span class="demo-about__options">{{ implode(' · ', $demoQuestion['options']) }}</span>
-                                    </li>
-                                @endforeach
-                            </ol>
-                        </details>
-                    @endif
-                </section>
+                        @if ($demoAbout['questions'] !== [])
+                            <p id="demoAboutMeta" class="demo-about__meta">{{ __('games.demo_about.meta', ['count' => count($demoAbout['questions']), 'language' => $demoAbout['language']]) }}</p>
+                            <details class="demo-about__samples">
+                                <summary id="demoAboutSamples" class="demo-about__subtitle">{{ __('games.demo_about.samples') }}</summary>
+                                <ol class="demo-about__list">
+                                    @foreach ($demoAbout['questions'] as $demoQuestion)
+                                        <li class="demo-about__item">
+                                            <span class="demo-about__question">{{ $demoQuestion['question'] }}</span>
+                                            <span class="demo-about__options">{{ implode(' · ', $demoQuestion['options']) }}</span>
+                                        </li>
+                                    @endforeach
+                                </ol>
+                            </details>
+                        @endif
+                    </div>
+                </details>
             @endif
         </div>
     </div>

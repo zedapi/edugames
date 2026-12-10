@@ -3102,6 +3102,195 @@ html.dark .lang-menu .lang-btn.active {
   margin-top: 2px;
 }
 
+/* Setup dialog: keep the current choice prominent and secondary information optional. */
+#startScreen .start-modal {
+  --setup-brand: var(--color-brand-500, #465fff);
+  --setup-brand-dark: var(--color-brand-600, #3641f5);
+  --setup-brand-soft: var(--color-brand-50, #ecf3ff);
+  --setup-brand-border: var(--color-brand-200, #c2d6ff);
+  width: min(680px, 92vw);
+  max-height: min(92dvh, 760px);
+  padding: 0 24px 24px;
+  border: 1px solid #e4e7ec;
+  border-radius: 16px;
+  box-shadow: 0 20px 48px rgba(16, 24, 40, 0.18);
+}
+
+#startScreen .setup-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -24px 24px;
+  padding: 18px 24px;
+  border-bottom: 1px solid #f2f4f7;
+  text-align: left;
+}
+#startScreen .setup-header__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--setup-brand-soft);
+  color: var(--setup-brand);
+  box-shadow: inset 0 0 0 1px #dde9ff;
+}
+#startScreen .setup-header__icon svg { width: 20px; height: 20px; }
+#startScreen .setup-header__text { min-width: 0; }
+#startScreen .start-modal h2 {
+  margin: 0;
+  color: #101828;
+  font-size: 17px;
+  line-height: 1.4;
+  text-align: left;
+  letter-spacing: -0.01em;
+}
+#startScreen .setup-header p { margin: 2px 0 0; color: #667085; font-size: 12px; line-height: 1.4; }
+
+#startScreen .setup-stepper {
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+#startScreen .stepper-item { min-width: 70px; }
+#startScreen .stepper-dot { width: 38px; height: 38px; border: 1px solid #e4e7ec; border-radius: 12px; background: #f9fafb; color: #667085; }
+#startScreen .stepper-number { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+#startScreen .stepper-icon { display: grid; place-items: center; grid-area: 1 / 1; }
+#startScreen .stepper-icon svg { width: 18px; height: 18px; }
+#startScreen .stepper-item.active .stepper-dot { background: var(--setup-brand); border-color: var(--setup-brand); color: #fff; }
+#startScreen .stepper-item.done .stepper-dot { background: var(--setup-brand-soft); border-color: var(--setup-brand-border); color: var(--setup-brand-dark); }
+#startScreen .stepper-item.done .stepper-icon { display: none; }
+#startScreen .stepper-line { width: clamp(28px, 6vw, 72px); margin-top: 18px; background: #e4e7ec; }
+#startScreen .stepper-line.done { background: var(--setup-brand-border); }
+#startScreen .stepper-label { color: #667085; font-size: 12px; font-weight: 600; }
+#startScreen .stepper-item.active .stepper-label { color: var(--setup-brand-dark); }
+
+#startScreen .setup-section-title { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--setup-brand); }
+#startScreen .setup-section-title > svg { width: 18px; height: 18px; flex: none; }
+
+#startScreen .setup-step h3 {
+  margin: 0;
+  color: #101828;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+}
+
+#startScreen .setup-hint { margin-bottom: 16px; color: #667085; font-size: 13px; text-align: left; }
+#startScreen .difficulty-buttons,
+#startScreen .operation-buttons { gap: 10px; }
+
+#startScreen .difficulty-btn,
+#startScreen .operation-btn {
+  border: 1px solid #e4e7ec;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: none;
+}
+
+#startScreen .difficulty-btn { min-height: 62px; color: #344054; font-size: 14px; font-weight: 600; }
+#startScreen .difficulty-btn > svg { color: #667085; }
+#startScreen .operation-btn { min-height: 60px; }
+#startScreen .difficulty-btn:hover,
+#startScreen .operation-btn:hover { border-color: var(--setup-brand-border); background: #f9fafb; }
+#startScreen .difficulty-btn.active,
+#startScreen .operation-btn.active { border-color: var(--setup-brand); background: var(--setup-brand-soft); }
+#startScreen .difficulty-btn.active > svg { color: var(--setup-brand); }
+#startScreen .setup-card-check { width: 20px; height: 20px; top: 10px; right: 10px; background: var(--setup-brand); }
+#startScreen .setup-card-check svg { width: 12px; height: 12px; }
+#startScreen .op-symbol { width: 38px; height: 38px; border-radius: 10px; background: #f2f4f7; color: #475467; box-shadow: none; }
+#startScreen .op-symbol svg { width: 21px; height: 21px; }
+#startScreen .operation-btn.active .op-symbol { background: #dde9ff; color: var(--setup-brand-dark); }
+#startScreen .op-text { color: #344054; font-size: 14px; font-weight: 600; }
+#startScreen .difficulty-buttons--digits .difficulty-btn { padding: 12px 25px; gap: 5px; }
+#startScreen .digit-range { font-size: 23px; color: #101828; }
+#startScreen .digit-btn.active .digit-range { color: var(--setup-brand-dark); }
+#startScreen .digit-label { font-size: 13px; color: #667085; }
+#startScreen .team-box { border-width: 1px; border-radius: 12px; box-shadow: none; background: #f9fafb; }
+#startScreen .team-box h3 { margin-bottom: 12px; text-align: center; }
+#startScreen .team-box input { border-color: #d0d5dd; border-radius: 12px; color: #344054; }
+#startScreen .team-box input:focus { border-color: #9cb9ff; box-shadow: 0 0 0 3px rgba(70, 95, 255, 0.1); }
+#startScreen .vs-divider { color: var(--setup-brand); background: var(--setup-brand-soft); border-color: #dde9ff; }
+
+#startScreen .setup-nav {
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid #f2f4f7;
+}
+
+#startScreen .setup-nav .primary-btn,
+#startScreen .setup-nav .secondary-btn { min-height: 44px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+#startScreen .setup-nav .primary-btn { background: var(--setup-brand); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08); }
+#startScreen .setup-nav .primary-btn:hover { background: var(--setup-brand-dark); }
+#startScreen .setup-nav .secondary-btn { border: 1px solid #d0d5dd; color: #344054; }
+#startScreen .setup-nav .secondary-btn { width: auto; min-width: 120px; box-shadow: none; }
+#startScreen .setup-nav .nav-btn { width: auto; min-width: 160px; }
+#startScreen .setup-nav .secondary-btn:disabled { opacity: 0.48; cursor: default; }
+
+#startScreen .demo-about {
+  margin-top: 20px;
+  padding: 0;
+  border: 1px solid #e4e7ec;
+  border-radius: 12px;
+  background: #f9fafb;
+}
+
+.demo-about__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.demo-about__summary::-webkit-details-marker { display: none; }
+.demo-about__summary:focus-visible { outline: 2px solid #465fff; outline-offset: 3px; border-radius: 12px; }
+.demo-about__summary-icon { display: grid; place-items: center; color: var(--setup-brand); flex: none; }
+.demo-about__summary-icon svg, .demo-about__chevron svg { width: 19px; height: 19px; }
+.demo-about__title { flex: 1; margin: 0; font-size: 14px; line-height: 1.4; }
+.demo-about__chevron { display: grid; place-items: center; color: #64748b; transition: transform 0.2s ease; }
+.demo-about[open] > .demo-about__summary .demo-about__chevron { transform: rotate(180deg); }
+.demo-about__body { padding: 0 14px 14px 43px; }
+.demo-about__lead, .demo-about__meta { font-size: 13px; line-height: 1.55; }
+.demo-about__body > :last-child { margin-bottom: 0; }
+.demo-about__samples { margin-top: 12px; }
+
+#startScreen button:focus-visible { outline: 3px solid #9cb9ff; outline-offset: 2px; }
+
+@media (max-width: 480px) {
+  #startScreen .start-modal { width: 94vw; padding: 0 16px 16px; border-radius: 16px; }
+  #startScreen .setup-header { margin: 0 -16px 20px; padding: 14px 16px; }
+  #startScreen .setup-stepper { gap: 4px; margin-bottom: 22px; }
+  #startScreen .stepper-item { min-width: 0; }
+  #startScreen .stepper-line { min-width: 10px; }
+  #startScreen .stepper-label { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: normal; font-size: 10px; }
+  #startScreen .difficulty-btn { min-height: 58px; font-size: 14px; }
+  #startScreen .operation-btn { min-height: 54px; }
+  #startScreen .setup-nav { margin-top: 20px; padding-top: 16px; }
+  #startScreen .setup-nav .secondary-btn,
+  #startScreen .setup-nav .nav-btn { width: auto; min-width: 0; }
+  #startScreen .demo-about { margin-top: 16px; }
+}
+
+@media (max-width: 639.98px) {
+  /* The controls and consent banner reserve space below the dialog. */
+  #startScreen .start-modal {
+    max-height: min(620px, calc(100dvh - max(12px, env(safe-area-inset-top)) - var(--gvc-reserve, calc(56px + max(12px, env(safe-area-inset-bottom))))));
+  }
+}
+
+@media (max-width: 360px) {
+  #startScreen .difficulty-btn { gap: 6px; padding: 10px 24px 10px 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-about__chevron { transition: none; }
+}
+
 @media (max-height: 540px) {
   .winner-overlay {
     padding-top: 64px;
