@@ -13,6 +13,7 @@ use App\Filament\Widgets\Dashboard\GuestExperimentWidget;
 use App\Filament\Widgets\Dashboard\PaymentDynamicsWidget;
 use App\Filament\Widgets\Dashboard\PlanBreakdownWidget;
 use App\Filament\Widgets\Dashboard\QueuesWidget;
+use App\Filament\Widgets\Dashboard\RegisteredCountriesWidget;
 use App\Filament\Widgets\Dashboard\RegistrationsWidget;
 use App\Filament\Widgets\Dashboard\SubscriptionStatusWidget;
 use App\Models\User;
@@ -97,6 +98,7 @@ it('shows no domain widget to an actor holding only admin.access', function (): 
         ->and(PlanBreakdownWidget::canView())->toBeFalse()
         ->and(FunnelWidget::canView())->toBeFalse()
         ->and(CountryActivityWidget::canView())->toBeFalse()
+        ->and(RegisteredCountriesWidget::canView())->toBeFalse()
         ->and(TopPayersWidget::canView())->toBeFalse();
 });
 
@@ -119,11 +121,14 @@ it('runs no domain query for an actor holding only admin.access', function (): v
         'daily_active_country_stats',
         'online_quiz_questions',
         'online_quiz_subjects',
+        'profiles',
+        'countries',
     ];
 
     foreach ($queries as $sql) {
         foreach ($domainTables as $table) {
-            expect($sql)->not->toContain('from "'.$table.'"');
+            expect($sql)->not->toContain('from "'.$table.'"')
+                ->and($sql)->not->toContain('join "'.$table.'"');
         }
     }
 });
@@ -132,6 +137,7 @@ it('reveals a widget only with its own permission', function (): void {
     $matrix = [
         [RegistrationsWidget::class, 'users_view'],
         [CountryActivityWidget::class, 'users_view'],
+        [RegisteredCountriesWidget::class, 'users_view'],
         [PaymentDynamicsWidget::class, 'payments_view'],
         [PaymentDynamicsWidget::class, 'payments_manage'],
         [FunnelWidget::class, 'payments_view'],
@@ -178,7 +184,7 @@ it('registers each dashboard widget exactly once', function (): void {
     $widgets = (new Dashboard)->getWidgets();
 
     expect($widgets)->toBe(array_unique($widgets))
-        ->and($widgets)->toHaveCount(13);
+        ->and($widgets)->toHaveCount(14);
 });
 
 it('renders the dashboard widgets in the owner-approved order', function (): void {
@@ -186,6 +192,7 @@ it('renders the dashboard widgets in the owner-approved order', function (): voi
         DashboardKpiWidget::class,
         QueuesWidget::class,
         RegistrationsWidget::class,
+        RegisteredCountriesWidget::class,
         PaymentDynamicsWidget::class,
         FreeGameStatsWidget::class,
         GuestExperimentWidget::class,

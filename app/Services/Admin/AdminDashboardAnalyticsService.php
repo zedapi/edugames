@@ -125,6 +125,12 @@ class AdminDashboardAnalyticsService
 
     public const COUNTRY_AUDIENCES = ['all', 'users', 'guests'];
 
+    /**
+     * Registration-country windows are deliberately separate from active-country
+     * windows: a registration is a durable account event, not an activity event.
+     */
+    public const REGISTRATION_COUNTRY_RANGES = ['30d', '90d', 'all'];
+
     public function __construct(
         private readonly AdminPaymentAnalyticsService $payments,
         private readonly DailyAnalyticsService $analytics,
@@ -211,6 +217,71 @@ class AdminDashboardAnalyticsService
                 'month' => $this->registrationsSince($now->startOfMonth()),
             ];
         });
+    }
+
+    public function canonicalRegistrationCountryRange(?string $range): string
+    {
+        $candidate = trim((string) $range);
+
+        return in_array($candidate, self::REGISTRATION_COUNTRY_RANGES, true) ? $candidate : 'all';
+    }
+
+    /**
+     * Registered non-admin users grouped by the country explicitly stored on
+     * their live profile, the same reading of "has a country" that
+     * ProfileCountryBackfill writes. This is intentionally not the
+     * active-country report: the latter resolves request IP activity, while
+     * this report answers where registered users say they are from.
+     *
+     * @return array{range:string,rows:list<array{code:string,count:int}>,others:int,unknown:int,total:int,countries:int}
+     */
+    public function registeredUsersByCountry(User $actor, string $range = 'all'): array
+    {
+        $range = $this->canonicalRegistrationCountryRange($range);
+
+        return $this->remember(
+            $actor,
+            'registered-users-by-country',
+            ['range' => $range],
+            function () use ($range): array {
+                $base = $this->userScope()->reorder();
+                $today = $this->now()->startOfDay();
+
+                if ($range !== 'all') {
+                    $days = (int) substr($range, 0, -1);
+                    $base->where('users.created_at', '>=', $today->subDays($days - 1));
+                }
+
+                $grouped = (clone $base)
+                    ->join('profiles', 'profiles.user_id', '=', 'users.id')
+                    ->join('countries', 'countries.id', '=', 'profiles.country_id')
+                    ->whereNull('profiles.deleted_at')
+                    ->selectRaw('countries.code as code, COUNT(users.id) as user_count')
+                    ->groupBy('countries.id', 'countries.code')
+                    ->orderByDesc('user_count')
+                    ->orderBy('countries.code')
+                    ->toBase()
+                    ->get()
+                    ->map(fn ($row): array => [
+                        'code' => (string) $row->code,
+                        'count' => (int) $row->user_count,
+                    ])
+                    ->values()
+                    ->all();
+
+                $total = (clone $base)->count('users.id');
+                $assigned = (int) array_sum(array_column($grouped, 'count'));
+
+                return [
+                    'range' => $range,
+                    'rows' => array_slice($grouped, 0, self::COUNTRY_TOP),
+                    'others' => (int) array_sum(array_column(array_slice($grouped, self::COUNTRY_TOP), 'count')),
+                    'unknown' => max(0, $total - $assigned),
+                    'total' => $total,
+                    'countries' => count($grouped),
+                ];
+            },
+        );
     }
 
     /**
