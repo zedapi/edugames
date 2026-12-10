@@ -20,34 +20,31 @@
 
     <div class="library-card__body">
         <div class="library-card__chips">
-            <span class="library-chip library-chip--type">{{ $card['typeLabel'] }}</span>
+            <span class="library-chip library-chip--type"><x-menu.icon name="book-open" class="h-4 w-4" aria-hidden="true" /> {{ $card['typeLabel'] }}</span>
 
             @foreach ($card['grades'] as $grade)
-                <span class="library-chip">{{ $grade['label'] }}</span>
+                <span class="library-chip"><x-menu.icon name="library" class="h-4 w-4" aria-hidden="true" /> {{ $grade['label'] }}</span>
             @endforeach
 
-            <span class="library-chip {{ $card['accessLevel'] === 'free' ? 'library-chip--free' : 'library-chip--paid' }}">
-                {{ __('library.access.'.$card['accessLevel']) }}
-            </span>
         </div>
 
         <h3 class="library-card__title">{{ $card['title'] }}</h3>
 
         @if ($card['authors'] !== [])
-            <p class="library-card__authors">{{ implode(', ', $card['authors']) }}</p>
+            <p class="library-card__authors"><x-menu.icon name="user" class="h-4 w-4" aria-hidden="true" /> {{ implode(', ', $card['authors']) }}</p>
         @endif
 
         <div class="library-card__stats">
             <span class="library-stat">
                 <x-menu.icon name="eye" class="h-4 w-4" aria-hidden="true" />
-                {{ trans_choice('library.stats.views', $card['viewsCount'], ['count' => number_format($card['viewsCount'], 0, '.', ' ')]) }}
+                <span class="sr-only">{{ __('library.sort.popular') }}: </span>{{ number_format($card['viewsCount'], 0, '.', ' ') }}
             </span>
 
             {{-- Omitted, never rendered as 0: an unknown page count is not a book of no length. --}}
             @if ($card['pagesCount'] !== null)
                 <span class="library-stat">
                     <x-menu.icon name="article" class="h-4 w-4" aria-hidden="true" />
-                    {{ trans_choice('library.stats.pages', $card['pagesCount'], ['count' => number_format($card['pagesCount'], 0, '.', ' ')]) }}
+                    <span class="sr-only">{{ __('library.detail.pages') }}: </span>{{ number_format($card['pagesCount'], 0, '.', ' ') }}
                 </span>
             @endif
 

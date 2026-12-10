@@ -776,6 +776,7 @@ class AppServiceProvider extends ServiceProvider
         // The debounce rate, not the ping rate: 240 a minute is a client ignoring the
         // 600 ms debounce, so it is a ceiling for a bug rather than for a reader.
         RateLimiter::for('library.progress', fn (Request $request) => $this->libraryReaderLimits($request, 'progress', 240, 2000));
+        RateLimiter::for('library.annotations', fn (Request $request) => $this->libraryReaderLimits($request, 'annotations', 240, 2000));
 
         RateLimiter::for('library.save', fn (Request $request) => $this->libraryReaderLimits($request, 'save', 30, 120));
 
