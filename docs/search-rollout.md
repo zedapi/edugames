@@ -25,7 +25,16 @@ and has no effect while blob reads are disabled. Both switches default to false.
    16,000-character cap cannot remove that spelling. Do not enable blob reads
    until the backfill is complete and the new full-text index is verified.
    The nightly schedule ships enabled, because it is the only reconciliation for a
-   lost incremental job. It cannot perform this prune unattended: while retired
+   lost incremental job. The shipped default only applies where the `.env` is
+   silent: an environment whose `.env` still carries
+   `SEARCH_SCHEDULED_REBUILD_ENABLED=false` from the earlier rollout keeps the
+   schedule off, and a schedule that never runs raises no alert. Remove that line
+   (or set it to true) in each environment and verify the value from the booted
+   configuration rather than from the file. Set `SEARCH_REBUILD_ALERT_EMAIL` and
+   verify delivery **before** the deploy: every nightly run between the deploy and
+   the approved prune refuses, reconciling nothing and measuring no drift for any
+   type, and without a recipient that window writes only
+   `search.rebuild_alert_unconfigured`. It cannot perform this prune unattended: while retired
    `education_subject` documents are still indexed and
    `--expect-deleted=education_subject` is absent, the command refuses before it
    mutates anything, exits non-zero and so raises the alert. The approved manual

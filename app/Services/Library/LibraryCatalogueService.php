@@ -30,7 +30,7 @@ class LibraryCatalogueService
 
     private const OPTIONS_CACHE_SECONDS = 300;
 
-    private bool $fullTextAvailable = true;
+    protected bool $fullTextAvailable = true;
 
     public function __construct(
         private readonly LibraryCoverUrlService $covers,
@@ -95,6 +95,11 @@ class LibraryCatalogueService
             $this->fullTextAvailable = false;
 
             return $this->paginateOnce($filters);
+        } finally {
+            // The degradation belongs to this read alone. `query()` is public and does not
+            // reset it, so leaving it false would silently hand the next caller on this
+            // instance the LIKE predicate.
+            $this->fullTextAvailable = true;
         }
     }
 

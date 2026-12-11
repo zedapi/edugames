@@ -12,6 +12,7 @@ use App\Services\Library\LibraryCoverUrlService;
 use App\Services\Search\SearchDocumentIndexer;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -567,7 +568,9 @@ function catalogueServiceRejectingFullText(array $errorInfo): LibraryCatalogueSe
 
         protected function supportsFullText(string $term, string $boolean): bool
         {
-            return parent::supportsFullText($term, $boolean) || $this->pretendsMysql($term, $boolean);
+            // The driver list is the only thing this double replaces: it answers as a
+            // MySQL connection would, and still honours the degradation switch.
+            return $this->fullTextAvailable && mb_strlen($term) >= 3 && $boolean !== '';
         }
 
         protected function paginateOnce(array $filters): LengthAwarePaginator
@@ -584,11 +587,6 @@ function catalogueServiceRejectingFullText(array $errorInfo): LibraryCatalogueSe
             }
 
             return parent::paginateOnce($filters);
-        }
-
-        private function pretendsMysql(string $term, string $boolean): bool
-        {
-            return $this->rejected === false && mb_strlen($term) >= 3 && $boolean !== '';
         }
     };
 }
@@ -628,4 +626,17 @@ it('does not swallow a full-text refusal on a query that never used the index', 
     $this->get('/uz/library?q=fi')->assertStatus(500);
 
     Log::shouldNotHaveReceived('warning', fn (string $message): bool => $message === 'library.fulltext_rejected');
+});
+
+it('leaves the degradation behind with the read that caused it', function (): void {
+    catalogueBook(['title' => 'Fizika darsligi'], [7]);
+    $service = catalogueServiceRejectingFullText(['HY000', 1191, 'no matching key']);
+    app()->instance(LibraryCatalogueService::class, $service);
+
+    $this->get('/uz/library?q=fizika')->assertOk()->assertSee('Fizika darsligi');
+
+    // `query()` is public and resets nothing, so a degradation that outlived its read
+    // would hand this caller the LIKE predicate for good.
+    $filters = $service->filters(Request::create('/uz/library?q=fizika'));
+    expect(strtolower($service->query($filters)->toSql()))->toContain('match');
 });
