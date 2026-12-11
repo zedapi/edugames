@@ -220,6 +220,52 @@ check_error_uncacheable() {
     esac
 }
 
+# The authorized cover route. `/library/covers/{uuid}/{width}.webp` is the one
+# authorized image route that carries a file extension, so cache.conf's static
+# catch-all claims it unless the `^~ /library/covers/` block above it is live.
+# When the catch-all wins, every cover answers 404 off disk under that block's
+# day-long `max-age` — measured on lara.edugames.uz on 2026-12-11, where the
+# whole library shelf rendered placeholders and the edge held the 404s.
+#
+# The probe is a UUID no asset carries, so the pass is the *front controller's*
+# 404: a branded body above the PHP floor, and no TTL of its own. Both halves
+# matter — a tiny body means nginx answered, and a `max-age=86400` means the
+# catch-all attached its policy to it.
+check_cover_route() {
+    path="/library/covers/00000000-0000-4000-8000-000000000000/192.webp"
+    url="${HOST}${path}"
+    CHECKS=$((CHECKS + 1))
+
+    echo "$url"
+
+    if ! response="$(curl -sS -o /dev/null -D - -w '\nEDUGAMES_METRICS %{http_code} %{size_download}\n' --max-time 20 "$url" 2>&1)"; then
+        fail "unreachable: $response"
+        return
+    fi
+
+    metrics="$(printf '%s\n' "$response" | grep '^EDUGAMES_METRICS ')"
+    status="$(printf '%s\n' "$metrics" | awk '{ print $2 }')"
+    size="$(printf '%s\n' "$metrics" | awk '{ print $3 }')"
+    header="$(printf '%s\n' "$response" | tr -d '\r' | grep -i '^cache-control:' || true)"
+
+    if [ "$status" = "404" ]; then
+        pass "HTTP 404 for an unknown cover"
+    else
+        fail "expected HTTP 404, got ${status:-<none>} — the probe UUID should match no asset"
+    fi
+
+    if [ "${size:-0}" -gt "$PHP_404_BODY_FLOOR" ]; then
+        pass "404 body ${size} B — the front controller answered, so the route is reachable"
+    else
+        fail "404 body ${size} B — nginx answered this off disk; the \`^~ /library/covers/\` block in cache.conf is not live, so every cover 404s"
+    fi
+
+    case "$(printf '%s' "$header" | tr 'A-Z' 'a-z')" in
+        *max-age=86400*|*s-maxage=604800*) fail "$header — the static catch-all attached its TTL to a cover response" ;;
+        *) pass "no static TTL on the cover route${header:+ ($header)}" ;;
+    esac
+}
+
 # $1 method, $2 path, $3 expected status, $4 expected Content-Type prefix or "-",
 # $5 "reload" | "empty" | "-" for the body the legacy-paths.conf answer carries.
 check_legacy() {
@@ -363,6 +409,8 @@ check_status "/.well-known/assetlinks.json" "404" "the /.well-known/ block in ca
 # host that answers anything but the file, so this asserts 200 from disk — the
 # `check_status` Set-Cookie line is what proves it did not come from PHP.
 check_status "/ads.txt" "200" "public/ads.txt is not deployed, or a block above the catch-all claims it"
+
+check_cover_route
 
 # An asset that is not there must not be cacheable. `/build/` is the block with
 # the year-long `immutable` TTL, so it is the one that hurt; the unhashed image
