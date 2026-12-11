@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    $this->travelTo(Carbon::parse('2026-12-06 12:00:00'));
+    $this->travelTo(Carbon::parse('2026-12-11 12:00:00'));
 
     publishLegalArchive(['offer', 'refund', 'terms', 'cookies']);
 
@@ -47,8 +47,8 @@ function privacyRolloutRegistration(): mixed
 }
 
 it('names Telegram Messenger and OpenAI as section 6 items in every enabled locale at the bumped version', function (string $locale, string $telegram): void {
-    expect(LegalDocuments::version('privacy'))->toBe('2026-12-06')
-        ->and(strcmp('2026-12-06', '2026-09-19'))->toBeGreaterThan(0)
+    expect(LegalDocuments::version('privacy'))->toBe('2026-12-11')
+        ->and(strcmp('2026-12-11', '2026-09-19'))->toBeGreaterThan(0)
         ->and(Localization::enabledLocales())->toContain($locale);
 
     $section = trans('legal.pages.privacy.sections', [], $locale)[5] ?? [];
@@ -81,7 +81,7 @@ it('reports the bumped privacy version as pending until it is published, then se
     $this->mock(AuthCodeMailService::class)->shouldReceive('sendTo')->andReturn(MailSendResult::Sent);
 
     expect(Artisan::call('legal:publish-version', ['--check' => true]))->toBe(1)
-        ->and(Artisan::output())->toContain('privacy 2026-12-06: would publish')
+        ->and(Artisan::output())->toContain('privacy 2026-12-11: would publish')
         ->toContain('1 document version(s) are not published');
 
     privacyRolloutRegistration()
@@ -93,19 +93,19 @@ it('reports the bumped privacy version as pending until it is published, then se
     expect(Artisan::call('legal:publish-version', ['document' => 'privacy', '--apply' => true]))->toBe(0)
         ->and(Artisan::call('legal:publish-version', ['--check' => true]))->toBe(0);
 
-    $published = LegalDocumentVersion::publishedVersion('privacy', '2026-12-06');
+    $published = LegalDocumentVersion::publishedVersion('privacy', '2026-12-11');
 
     expect($published)->not->toBeNull()
         ->and($published->material_change)->toBeFalse()
         ->and($published->requires_reacceptance)->toBeFalse()
-        ->and($published->effective_at->toDateString())->toBe('2026-12-06');
+        ->and($published->effective_at->toDateString())->toBe('2026-12-11');
 
     privacyRolloutRegistration()->assertRedirect('/uz/register/verify');
 
     $user = User::query()->where('email', 'telegram-notice@example.com')->firstOrFail();
     $privacy = UserConsent::query()->where('user_id', $user->getKey())->where('document', 'privacy')->firstOrFail();
 
-    expect($privacy->version)->toBe('2026-12-06')
+    expect($privacy->version)->toBe('2026-12-11')
         ->and($privacy->content_hash)->toBe($published->content_hash);
 });
 
