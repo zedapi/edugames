@@ -89,7 +89,47 @@ it('reports an expected subject prune and reports zero on the next rebuild', fun
     $this->artisan('search:rebuild')->expectsOutputToContain('education_subject: created=0 deleted=0')->assertSuccessful();
 });
 
-it('fails a rebuild when unexpected drift exceeds the small class threshold', function (): void {
+it('refuses a rebuild that would prune retired subject documents without the expectation flag', function (): void {
     seedWithdrawnSubjectDocuments();
-    $this->artisan('search:rebuild')->expectsOutputToContain('education_subject: drift 6 exceeds 5')->assertFailed();
+    $before = SearchDocument::query()->count();
+
+    $this->artisan('search:rebuild')
+        ->expectsOutputToContain('Run the approved prune once with --expect-deleted=education_subject.')
+        ->assertFailed();
+
+    expect(SearchDocument::query()->where('searchable_type', 'education_subject')->count())->toBe(6)
+        ->and(SearchDocument::query()->count())->toBe($before)
+        ->and(SearchDocument::query()->where('searchable_type', 'static_game')->exists())->toBeFalse();
 });
+
+it('fails a rebuild when unexpected drift exceeds the small class threshold', function (): void {
+    \Illuminate\Support\Facades\Queue::fake();
+    seedBlogPostsWithoutDocuments(6);
+
+    $this->artisan('search:rebuild')->expectsOutputToContain('blog_post: drift 6 exceeds 5')->assertFailed();
+});
+
+function seedBlogPostsWithoutDocuments(int $count): void
+{
+    $author = \App\Models\User::factory()->create();
+
+    foreach (range(1, $count) as $index) {
+        \App\Models\BlogPost::query()->create([
+            'public_id' => (string) \Illuminate\Support\Str::ulid(),
+            'translation_key' => (string) \Illuminate\Support\Str::ulid(),
+            'author_id' => $author->getKey(),
+            'category_id' => null,
+            'locale' => 'uz',
+            'title' => 'Drift post '.$index,
+            'slug' => 'drift-post-'.$index,
+            'excerpt' => 'Drift excerpt',
+            'content' => '<p>Drift content</p>',
+            'views_count' => 0,
+            'is_featured' => false,
+            'is_published' => true,
+            'published_at' => now()->subMinutes($index),
+        ]);
+    }
+
+    expect(SearchDocument::query()->where('searchable_type', 'blog_post')->exists())->toBeFalse();
+}

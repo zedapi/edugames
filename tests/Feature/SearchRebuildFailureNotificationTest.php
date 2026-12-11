@@ -9,7 +9,10 @@ use Illuminate\Support\Facades\Mail;
 
 uses(RefreshDatabase::class);
 
-it('does not schedule the mutating rebuild until explicitly enabled', function (): void {
+it('ships the nightly drift rebuild enabled and keeps its gate', function (): void {
+    // The command refuses the one-off retired-subject prune without its expectation
+    // flag, so the schedule can carry the drift safety net from the first deploy.
+    expect(config('search.scheduled_rebuild_enabled'))->toBeTrue();
     Artisan::call('inspire');
     $event = collect(app(Schedule::class)->events())->first(fn ($item): bool => str_contains((string) $item->command, 'search:rebuild'));
     expect($event)->not->toBeNull();

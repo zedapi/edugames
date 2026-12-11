@@ -74,7 +74,7 @@ Route::get('/library/covers/{mediaAsset:uuid}/{width}.webp', LibraryCoverThumbna
         \App\Http\Middleware\SetLocale::class,
         \App\Http\Middleware\SetRobotsHeader::class,
     ])
-    ->middleware([\App\Http\Middleware\ReadOnlyImageSession::class, 'throttle:media.images'])
+    ->middleware([\App\Http\Middleware\ReadOnlyImageSession::class, 'throttle:library.covers'])
     ->name('library.covers.thumb');
 
 // A locale-less inbound link carries its campaign or its intent in the query string, so

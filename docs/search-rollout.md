@@ -24,12 +24,16 @@ and has no effect while blob reads are disabled. Both switches default to false.
    alternate title also precedes the body in `search_blob` when needed, so the
    16,000-character cap cannot remove that spelling. Do not enable blob reads
    until the backfill is complete and the new full-text index is verified.
-   The scheduled rebuild is also disabled by default with
-   `SEARCH_SCHEDULED_REBUILD_ENABLED=false`: deploying the new command must not
-   silently start its mutating prune before that approval. After the approved
-   backfill, set the alert recipient, verify delivery, and enable the schedule
-   through the release procedure; disabling it temporarily pauses the existing
-   nightly drift-reconciliation safety net, but incremental indexing continues.
+   The nightly schedule ships enabled, because it is the only reconciliation for a
+   lost incremental job. It cannot perform this prune unattended: while retired
+   `education_subject` documents are still indexed and
+   `--expect-deleted=education_subject` is absent, the command refuses before it
+   mutates anything, exits non-zero and so raises the alert. The approved manual
+   run clears the class once; every later nightly run proceeds with deleted=0.
+   Set the alert recipient and verify delivery before relying on that alert.
+   `SEARCH_SCHEDULED_REBUILD_ENABLED=false` remains available to pause the
+   schedule during an incident; while paused, incremental indexing continues but
+   drift is not reconciled.
 3. Enable `SEARCH_BLOB_READS_ENABLED` on staging and rebuild the configuration
    cache through the release procedure. Measure the seven subject searches,
    their block order and top-three compositions, the catalogue counts, and the
@@ -45,6 +49,11 @@ and has no effect while blob reads are disabled. Both switches default to false.
    Its `down()` restores the old index; dropping the index closes rollback to
    code that still uses it until the index is rebuilt.
 
+The thumbnail route is metered in its own limiter bucket (`library.covers`,
+300/min per identity and 600/min per address), not in the shared `media.images`
+bucket: cover URLs are public and one per book, so a catalogue sweep would
+otherwise refuse every other image on the page from the same address. Staging
+must price the real cold-miss rate before these ceilings are treated as final.
 The thumbnail route reads an existing session without writing a session cookie;
 published thumbnails may be cached for 60 seconds. Unpublished thumbnails are
 private and not stored by shared caches. A withdrawn book is checked before any

@@ -289,3 +289,18 @@ it('fetches and encodes a concurrent cache miss only once', function (): void {
         unlink($second);
     }
 });
+
+it('meters covers in their own bucket, so a cover sweep cannot refuse the other image routes', function (): void {
+    [, $cover] = thumbnailFixture();
+    $path = '/library/covers/'.$cover->uuid.'/192.webp';
+
+    $first = $this->get($path)->assertOk();
+    expect($first->headers->get('X-RateLimit-Limit'))->toBe('600')
+        ->and($first->headers->get('X-RateLimit-Remaining'))->toBe('599');
+
+    // A request the shared image bucket meters. Its own response is a 404, which
+    // carries no headers, but the hit is taken before the controller runs.
+    $this->get('/uz/images/'.(string) Str::uuid())->assertNotFound();
+
+    expect($this->get($path)->assertOk()->headers->get('X-RateLimit-Remaining'))->toBe('598');
+});

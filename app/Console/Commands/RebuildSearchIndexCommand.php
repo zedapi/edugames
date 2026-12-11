@@ -30,6 +30,17 @@ class RebuildSearchIndexCommand extends Command
 
             return self::FAILURE;
         }
+        // The retired subject documents are pruned wholesale below. That one-off deletion
+        // is the owner-approved manual step in docs/search-rollout.md, so the nightly
+        // schedule must not be the run that performs it: refuse before anything mutates
+        // and let onFailure notify. Once the manual run has emptied the type, every
+        // later run finds nothing to delete and proceeds.
+        if ($expectedDeletion !== 'education_subject'
+            && SearchDocument::query()->where('searchable_type', 'education_subject')->exists()) {
+            $this->error('Retired education_subject documents are still indexed. Run the approved prune once with --expect-deleted=education_subject.');
+
+            return self::FAILURE;
+        }
         $before = $this->keysByType();
         $chunk = max(50, min(2000, (int) $this->option('chunk')));
         $count = $indexer->indexStaticDocuments();

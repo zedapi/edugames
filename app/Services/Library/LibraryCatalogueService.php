@@ -8,16 +8,19 @@ use App\Models\EducationSubject;
 use App\Models\LibraryBook;
 use App\Models\User;
 use App\Services\Search\BooleanModeQuery;
+use App\Services\Search\FullTextAvailability;
 use App\Support\ContentLanguages;
 use App\Support\Localization;
 use App\Support\QueryParam;
 use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class LibraryCatalogueService
 {
@@ -26,6 +29,8 @@ class LibraryCatalogueService
     public const ALL_LANGUAGES = 'all';
 
     private const OPTIONS_CACHE_SECONDS = 300;
+
+    private bool $fullTextAvailable = true;
 
     public function __construct(
         private readonly LibraryCoverUrlService $covers,
@@ -69,6 +74,35 @@ class LibraryCatalogueService
      * @return LengthAwarePaginator<int, LibraryBook>
      */
     public function paginate(array $filters): LengthAwarePaginator
+    {
+        $this->fullTextAvailable = true;
+        $attemptedFullText = $filters['q'] !== '' && $this->fullTextEligible($filters['q']);
+
+        try {
+            return $this->paginateOnce($filters);
+        } catch (QueryException $exception) {
+            // The reader can be switched on ahead of its index; the search page degrades
+            // to LIKE rather than answering 500, and the catalogue reads the same column.
+            if (! $attemptedFullText || ! FullTextAvailability::rejected($exception)) {
+                throw $exception;
+            }
+
+            Log::warning('library.fulltext_rejected', [
+                'query_hash' => hash('sha256', $filters['q']),
+                'sqlstate' => $exception->errorInfo[0] ?? null,
+                'driver_code' => $exception->errorInfo[1] ?? null,
+            ]);
+            $this->fullTextAvailable = false;
+
+            return $this->paginateOnce($filters);
+        }
+    }
+
+    /**
+     * @param  array{language: string, grade: int|null, subject: string|null, type: string|null, q: string, sort: string}  $filters
+     * @return LengthAwarePaginator<int, LibraryBook>
+     */
+    protected function paginateOnce(array $filters): LengthAwarePaginator
     {
         $perPage = max(1, (int) config('edugames.library.per_page', 12));
 
@@ -339,6 +373,30 @@ class LibraryCatalogueService
     }
 
     /**
+     * The term each reader hands `supportsFullText()`, so the recovery leg asks the same
+     * question the branch it is recovering from asked.
+     */
+    private function fullTextEligible(string $term): bool
+    {
+        $term = config('search.blob_reads_enabled') ? SearchText::query($term) : $term;
+
+        return $this->supportsFullText($term, BooleanModeQuery::build($term));
+    }
+
+    /**
+     * The one place the reader decides to use `MATCH`, so the recovery leg in paginate()
+     * has a single switch to turn off. Reached from both the blob and the legacy branch.
+     */
+    protected function supportsFullText(string $term, string $boolean): bool
+    {
+        if (! $this->fullTextAvailable || mb_strlen($term) < 3 || $boolean === '') {
+            return false;
+        }
+
+        return in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
+    }
+
+    /**
      * @param  Builder<LibraryBook>  $query
      */
     private function intersectSearchDocuments(Builder $query, string $term): void
@@ -358,9 +416,7 @@ class LibraryCatalogueService
         $escaped = $this->escapeLike($term);
         $boolean = BooleanModeQuery::build($term);
         $legacyBoolean = BooleanModeQuery::build($original);
-        $fullText = mb_strlen($term) >= 3
-            && $boolean !== ''
-            && in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
+        $fullText = $this->supportsFullText($term, $boolean);
 
         $query->whereIn('library_books.id', function ($sub) use ($term, $escaped, $fullText, $boolean, $legacyBoolean): void {
             $sub->select('searchable_id')
@@ -410,8 +466,7 @@ class LibraryCatalogueService
     {
         $escaped = $this->escapeLike($term);
         $boolean = BooleanModeQuery::build($term);
-        $fullText = mb_strlen($term) >= 3 && $boolean !== ''
-            && in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
+        $fullText = $this->supportsFullText($term, $boolean);
         $query->whereIn('library_books.id', function ($sub) use ($term, $escaped, $fullText, $boolean): void {
             $sub->select('searchable_id')->from('search_documents')
                 ->where('searchable_type', 'library_book')->where('status', 'active');

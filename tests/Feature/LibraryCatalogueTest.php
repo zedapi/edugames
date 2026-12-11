@@ -6,10 +6,16 @@ use App\Models\LibraryBook;
 use App\Models\LibraryBookGrade;
 use App\Models\MediaAsset;
 use App\Models\User;
+use App\Services\Library\LibraryAccessService;
+use App\Services\Library\LibraryCatalogueService;
+use App\Services\Library\LibraryCoverUrlService;
 use App\Services\Search\SearchDocumentIndexer;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -543,4 +549,83 @@ it('offers only languages that hold a published book', function (): void {
         ->assertSee('value="uz"', false)
         ->assertDontSee('value="ru"', false)
         ->assertDontSee('value="en"', false);
+});
+
+function catalogueServiceRejectingFullText(array $errorInfo): LibraryCatalogueService
+{
+    return new class($errorInfo, app(LibraryCoverUrlService::class), app(LibraryAccessService::class)) extends LibraryCatalogueService
+    {
+        private bool $rejected = false;
+
+        public function __construct(
+            private readonly array $errorInfo,
+            LibraryCoverUrlService $covers,
+            LibraryAccessService $access,
+        ) {
+            parent::__construct($covers, $access);
+        }
+
+        protected function supportsFullText(string $term, string $boolean): bool
+        {
+            return parent::supportsFullText($term, $boolean) || $this->pretendsMysql($term, $boolean);
+        }
+
+        protected function paginateOnce(array $filters): LengthAwarePaginator
+        {
+            if (! $this->rejected) {
+                // Builds the reader's own query, so the full-text decision is recorded,
+                // then answers the way a server with no FULLTEXT index answers.
+                $this->query($filters)->toSql();
+                $this->rejected = true;
+                $previous = new PDOException('rejected');
+                $previous->errorInfo = $this->errorInfo;
+
+                throw new QueryException('mysql', 'select 1', [], $previous);
+            }
+
+            return parent::paginateOnce($filters);
+        }
+
+        private function pretendsMysql(string $term, string $boolean): bool
+        {
+            return $this->rejected === false && mb_strlen($term) >= 3 && $boolean !== '';
+        }
+    };
+}
+
+it('degrades the catalogue to the portable predicate when the column has no full-text index', function (): void {
+    catalogueBook(['title' => 'Fizika darsligi'], [7]);
+    app()->instance(LibraryCatalogueService::class, catalogueServiceRejectingFullText(['HY000', 1191, 'no matching key']));
+    Log::spy();
+
+    $this->get('/uz/library?q=fizika')->assertOk()->assertSee('Fizika darsligi');
+
+    Log::shouldHaveReceived('warning')
+        ->withArgs(fn (string $message, array $context): bool => $message === 'library.fulltext_rejected'
+            && $context['query_hash'] === hash('sha256', 'fizika')
+            && $context['driver_code'] === 1191
+            && ! str_contains(json_encode($context), 'fizika'))
+        ->once();
+});
+
+it('does not hide any other catalogue database failure behind the portable predicate', function (): void {
+    catalogueBook(['title' => 'Fizika darsligi'], [7]);
+    app()->instance(LibraryCatalogueService::class, catalogueServiceRejectingFullText(['HY000', 2006, 'server has gone away']));
+    Log::spy();
+
+    $this->get('/uz/library?q=fizika')->assertStatus(500);
+
+    Log::shouldNotHaveReceived('warning', fn (string $message): bool => $message === 'library.fulltext_rejected');
+});
+
+it('does not swallow a full-text refusal on a query that never used the index', function (): void {
+    catalogueBook(['title' => 'Fizika darsligi'], [7]);
+    app()->instance(LibraryCatalogueService::class, catalogueServiceRejectingFullText(['HY000', 1191, 'no matching key']));
+    Log::spy();
+
+    // Two characters: the reader is on its LIKE leg, so a missing index cannot be the
+    // cause and retrying would only hide the real failure.
+    $this->get('/uz/library?q=fi')->assertStatus(500);
+
+    Log::shouldNotHaveReceived('warning', fn (string $message): bool => $message === 'library.fulltext_rejected');
 });

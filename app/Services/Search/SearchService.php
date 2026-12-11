@@ -203,7 +203,7 @@ class SearchService
             }
             $documents = $this->fetchDocuments($rows);
         } catch (QueryException $exception) {
-            if (! $fullText || ! $this->isFullTextUnavailable($exception)) {
+            if (! $fullText || ! FullTextAvailability::rejected($exception)) {
                 throw $exception;
             }
             Log::warning('search.fulltext_rejected', ['query_hash' => hash('sha256', $boolean), 'sqlstate' => $exception->errorInfo[0] ?? null, 'driver_code' => $exception->errorInfo[1] ?? null]);
@@ -243,18 +243,6 @@ class SearchService
     protected function fetchDocuments(Builder $builder): EloquentCollection
     {
         return $builder->get();
-    }
-
-    /**
-     * 1064 is a boolean-mode string the parser refused. 1191 is
-     * `ER_FT_MATCHING_KEY_NOT_FOUND`: the column has no FULLTEXT index — the state a
-     * reader switched on ahead of its migration would be in. Both degrade to LIKE
-     * rather than answering 500.
-     */
-    private function isFullTextUnavailable(QueryException $exception): bool
-    {
-        return (($exception->errorInfo[0] ?? null) === '42000' && (int) ($exception->errorInfo[1] ?? 0) === 1064)
-            || (int) ($exception->errorInfo[1] ?? 0) === 1191;
     }
 
     protected function supportsFullText(string $query, string $booleanQuery): bool
