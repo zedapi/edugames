@@ -64,10 +64,28 @@ final class FakeAnalyticsRedis
             public function __construct(private readonly FakeAnalyticsRedis $redis, private readonly ArrayObject $replies) {}
 
             /**
+             * A pipeline closure receives the raw phpredis object, not the
+             * Laravel connection that translates predis-style flags.
+             *
              * @param  array<int, mixed>  $arguments
              */
             public function __call(string $method, array $arguments): static
             {
+                if (strtolower($method) === 'set' && array_key_exists(2, $arguments)) {
+                    $option = $arguments[2];
+
+                    if (is_string($option) && (! is_numeric($option) || (float) $option < 1)) {
+                        throw new RuntimeException(sprintf(
+                            'Redis::set(): string passed as EXPIRY is invalid (must be an int, float, or numeric string >= 1), got "%s"',
+                            $option
+                        ));
+                    }
+
+                    if (count($arguments) > 3) {
+                        throw new RuntimeException('Redis::set(): expects at most 3 arguments, flags must be passed as an array');
+                    }
+                }
+
                 $this->replies->append($this->redis->{$method}(...$arguments));
 
                 return $this;
@@ -127,13 +145,22 @@ final class FakeAnalyticsRedis
     /**
      * @param  array<int, string>  $members
      */
-    public function sAdd(string $key, array $members): int
+    /**
+     * phpredis takes the members variadically, through the facade as well as
+     * in a pipeline, and an array argument silently becomes the string
+     * "Array" rather than its elements.
+     */
+    public function sAdd(string $key, mixed ...$members): int
     {
         $this->guard('sAdd', $key);
         $this->commands[] = 'sadd '.$key;
         $added = 0;
 
         foreach ($members as $member) {
+            if (is_array($member)) {
+                throw new RuntimeException('Redis::sAdd(): members are passed variadically, an array becomes the literal string "Array"');
+            }
+
             if (! isset($this->sets[$key][(string) $member])) {
                 $this->sets[$key][(string) $member] = true;
                 $added++;
@@ -167,18 +194,43 @@ final class FakeAnalyticsRedis
         return $this->strings[$key] ?? null;
     }
 
-    public function set(string $key, string $value, ?string $flag = null): bool
+    public function set(string $key, string $value, mixed ...$options): bool
     {
         $this->guard('set', $key);
         $this->commands[] = 'set '.$key;
 
-        if (strtoupper((string) $flag) === 'NX' && isset($this->strings[$key])) {
+        if (in_array('NX', $this->setFlags($options), true) && isset($this->strings[$key])) {
             return false;
         }
 
         $this->strings[$key] = $value;
 
         return true;
+    }
+
+    /**
+     * @param  array<int, mixed>  $options
+     * @return list<string>
+     */
+    private function setFlags(array $options): array
+    {
+        $flags = [];
+
+        foreach ($options as $option) {
+            if (is_array($option)) {
+                foreach ($option as $optionKey => $optionValue) {
+                    $flags[] = strtoupper((string) (is_int($optionKey) ? $optionValue : $optionKey));
+                }
+
+                continue;
+            }
+
+            if (is_string($option)) {
+                $flags[] = strtoupper($option);
+            }
+        }
+
+        return $flags;
     }
 
     /**
