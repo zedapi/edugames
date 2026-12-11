@@ -29,6 +29,21 @@ class SearchService
 
     private const RELEVANCE_CAP = 5;
 
+    private const RELEVANCE_WEIGHT = 120;
+
+    /**
+     * Derived, not chosen: an exact title has to stand above the whole relevance term, or a
+     * document that merely names the query in its body outranks the row the query names.
+     * Measured on staging on 2026-12-11, where `q=matematika` led with a set titled
+     * "informatika o'qitish metodikasi" whose question bank mentions matematika three times.
+     * The prefix tier deliberately stays inside the relevance range.
+     */
+    private const TITLE_EXACT_BONUS = self::RELEVANCE_CAP * self::RELEVANCE_WEIGHT + 100;
+
+    private const TITLE_PREFIX_BONUS = 400;
+
+    private const TITLE_CONTAINS_BONUS = 140;
+
     private const DROPDOWN_FLOOR = 0.6;
 
     public const TYPES = [
@@ -168,7 +183,7 @@ class SearchService
                 $readBlob ? $b->orWhere($legacy) : $b->where($legacy);
             })
             ->selectRaw('CASE WHEN owner_id IS NOT NULL AND owner_id = ? THEN 1 ELSE 0 END AS is_owned', [$ownerId])
-            ->selectRaw('((CASE WHEN '.$exactTitle.' THEN 300 WHEN '.$prefixTitle.' THEN 220 WHEN '.$rankText.' LIKE ? ESCAPE \'!\' THEN 140 ELSE 0 END) + (CASE WHEN '.$score.' > '.self::RELEVANCE_CAP.' THEN '.self::RELEVANCE_CAP.' ELSE '.$score.' END) * 120 + weight + CASE WHEN description IS NOT NULL AND description <> \'\' THEN 60 ELSE 0 END + CASE WHEN image_url IS NOT NULL THEN 40 ELSE 0 END + CASE WHEN owner_id IS NOT NULL AND owner_id = ? THEN 80 ELSE 0 END) * 100 + (CASE WHEN popularity > 1000 THEN 1000 ELSE popularity END) * 8 AS rank_score',
+            ->selectRaw('((CASE WHEN '.$exactTitle.' THEN '.self::TITLE_EXACT_BONUS.' WHEN '.$prefixTitle.' THEN '.self::TITLE_PREFIX_BONUS.' WHEN '.$rankText.' LIKE ? ESCAPE \'!\' THEN '.self::TITLE_CONTAINS_BONUS.' ELSE 0 END) + (CASE WHEN '.$score.' > '.self::RELEVANCE_CAP.' THEN '.self::RELEVANCE_CAP.' ELSE '.$score.' END) * '.self::RELEVANCE_WEIGHT.' + weight + CASE WHEN description IS NOT NULL AND description <> \'\' THEN 60 ELSE 0 END + CASE WHEN image_url IS NOT NULL THEN 40 ELSE 0 END + CASE WHEN owner_id IS NOT NULL AND owner_id = ? THEN 80 ELSE 0 END) * 100 + (CASE WHEN popularity > 1000 THEN 1000 ELSE popularity END) * 8 AS rank_score',
                 array_merge($titleBindings, [$contains], $scoreBindings, $scoreBindings, [$ownerId]));
 
         try {

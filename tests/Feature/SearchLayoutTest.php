@@ -258,3 +258,38 @@ it('keeps the header dropdown count substitution out of the translator placehold
     $home->assertDontSee(':count');
     expect($home->getContent())->toContain('{count}');
 });
+
+it('puts an exact title above a heavier document that only mentions the query', function (): void {
+    SearchDocument::query()->create([
+        'document_key' => 'games:exact', 'searchable_type' => 'tests', 'category' => 'games',
+        'visibility' => SearchDocument::VISIBILITY_PUBLIC, 'status' => 'active',
+        'title' => 'Matematika', 'search_title' => 'matematika', 'search_blob' => 'matematika',
+        'url' => '/uz/games/exact', 'weight' => 640,
+    ]);
+    SearchDocument::query()->create([
+        'document_key' => 'games:mention', 'searchable_type' => 'tests', 'category' => 'games',
+        'visibility' => SearchDocument::VISIBILITY_PUBLIC, 'status' => 'active',
+        'title' => 'Informatika metodikasi', 'search_title' => 'informatika metodikasi',
+        'search_blob' => "informatika metodikasi\nmatematika darsida nima qilinadi matematika",
+        'description' => 'Metodika', 'url' => '/uz/games/mention', 'weight' => 900,
+    ]);
+
+    $titles = array_column($this->getJson('/api/search?q=matematika&type=games&limit=5')->assertOk()->json('results'), 'title');
+
+    expect($titles)->toBe(['Matematika', 'Informatika metodikasi']);
+});
+
+it('keeps the exact title tier above the whole relevance term', function (): void {
+    // The relevance term is unreachable on sqlite, where no MATCH runs, so the tier's
+    // margin over it is asserted from the expression's own numbers.
+    $read = function (string $name): int|float {
+        $c = new ReflectionClass(App\Services\Search\SearchService::class);
+
+        return $c->getConstant($name);
+    };
+
+    expect($read('TITLE_EXACT_BONUS'))->toBe(700)
+        ->and($read('RELEVANCE_CAP') * $read('RELEVANCE_WEIGHT'))->toBe(600)
+        ->and($read('TITLE_PREFIX_BONUS'))->toBe(400)
+        ->and($read('TITLE_CONTAINS_BONUS'))->toBe(140);
+});
