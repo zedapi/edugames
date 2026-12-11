@@ -124,14 +124,27 @@ class SearchDocumentIndexer
         }
 
         $count = 0;
+        $written = [];
 
         foreach (Localization::enabledLocales() as $locale) {
             foreach ($this->staticGamePayloads($locale) as $payload) {
                 SearchDocument::query()->updateOrCreate([
                     'document_key' => $payload['document_key'],
                 ], $payload);
+                $written[] = $payload['document_key'];
                 $count++;
             }
+        }
+
+        // A game taken out of the catalog has no model to drive a delete, and this class is
+        // exempt from the drift gate, so without this its rows stay active and keep
+        // answering searches for a game the catalog no longer offers. Only ever runs with a
+        // non-empty catalogue, so a configuration that fails to load deletes nothing.
+        if ($written !== []) {
+            SearchDocument::query()
+                ->where('searchable_type', 'static_game')
+                ->whereNotIn('document_key', $written)
+                ->delete();
         }
 
         return $count;

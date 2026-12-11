@@ -133,3 +133,17 @@ function seedBlogPostsWithoutDocuments(int $count): void
 
     expect(SearchDocument::query()->where('searchable_type', 'blog_post')->exists())->toBeFalse();
 }
+
+it('removes the static game documents of a game the catalog no longer offers', function (): void {
+    SearchDocument::query()->create([
+        'document_key' => 'static_game:uz:retired_game',
+        'searchable_type' => 'static_game', 'searchable_id' => null,
+        'category' => 'games', 'visibility' => 'public', 'status' => 'active',
+        'title' => 'Retired game', 'url' => '/uz/games/retired-game',
+    ]);
+
+    $this->artisan('search:rebuild')->assertSuccessful();
+
+    expect(SearchDocument::query()->where('document_key', 'static_game:uz:retired_game')->exists())->toBeFalse()
+        ->and(SearchDocument::query()->where('document_key', 'static_game:uz:tug_of_war')->exists())->toBeTrue();
+});
