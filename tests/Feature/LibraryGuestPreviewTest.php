@@ -9,9 +9,11 @@ use App\Services\Library\LibraryPreviewQuota;
 use App\Support\GuestBinding;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -327,13 +329,16 @@ it('counts only guest rows against the per-address ceiling, and excludes the boo
     expect($quota->decide($target, $request()))->toBe(LibraryPreviewQuota::DECISION_ALLOW);
 });
 
-it('refuses a guest that carries no binding and allows one when told to', function (): void {
+it('refuses a guest that carries no binding with its own message, and allows one when told to', function (): void {
     $book = previewBook();
     fakePreviewMint();
 
+    // Not the spent-day sentence: this visitor has no day to come back after.
     test()->withHeaders(trustedBrowserApiHeaders())
         ->postJson('/api/v1/library/'.$book->public_id.'/open')
-        ->assertStatus(429);
+        ->assertStatus(429)
+        ->assertJsonPath('code', 'library_preview_unbound')
+        ->assertJsonPath('data.gate.reason', 'preview_unbound');
 
     config()->set('edugames.library.guest_preview.unbound_behaviour', 'allow');
 
@@ -346,7 +351,90 @@ it('refuses a guest that carries no binding and allows one when told to', functi
 
     test()->withHeaders(trustedBrowserApiHeaders())
         ->postJson('/api/v1/library/'.$book->public_id.'/open')
-        ->assertStatus(429);
+        ->assertStatus(429)
+        ->assertJsonPath('code', 'library_preview_unbound');
+});
+
+it('treats a request with no usable address as unbound rather than as allowed', function (): void {
+    config()->set('edugames.library.guest_preview.books_per_day_ip', 5);
+
+    $book = previewBook();
+    $quota = app(LibraryPreviewQuota::class);
+
+    $request = function (): Request {
+        // `recordOpen()` writes a null `ip_hash` for an empty address, and
+        // `where ip_hash = null` matches nothing — so a count would read 0 for ever and
+        // the ceiling would be silently inert.
+        $request = Request::create('/api/v1/library/x/open', 'POST', server: ['REMOTE_ADDR' => '']);
+        $session = app('session')->driver();
+        $session->put('free_games.session_binding', bin2hex(random_bytes(24)));
+        $request->setLaravelSession($session);
+
+        return $request;
+    };
+
+    expect($quota->decide($book, $request()))->toBe(LibraryPreviewQuota::DECISION_UNBOUND);
+
+    config()->set('edugames.library.guest_preview.unbound_behaviour', 'allow');
+
+    expect($quota->decide($book, $request()))->toBe(LibraryPreviewQuota::DECISION_ALLOW);
+});
+
+it('turns a count that cannot be taken into a refusal rather than a credential', function (): void {
+    $book = previewBook();
+
+    $request = Request::create('/api/v1/library/x/open', 'POST', server: ['REMOTE_ADDR' => '203.0.113.9']);
+    $session = app('session')->driver();
+    $session->put('free_games.session_binding', bin2hex(random_bytes(24)));
+    $request->setLaravelSession($session);
+
+    // The event table is the counter. With it gone the count throws, and the one outcome
+    // this must never take is reporting "allow".
+    Schema::drop('library_book_events');
+
+    expect(app(LibraryPreviewQuota::class)->decide($book, $request))
+        ->toBe(LibraryPreviewQuota::DECISION_UNAVAILABLE);
+});
+
+it('never mints after an unavailable count', function (): void {
+    $book = previewBook();
+    fakePreviewMint();
+    $binding = boundGuest($book);
+
+    app()->instance(LibraryPreviewQuota::class, new class extends LibraryPreviewQuota
+    {
+        public function decide(LibraryBook $book, Request $request): string
+        {
+            return self::DECISION_UNAVAILABLE;
+        }
+    });
+
+    Http::fake();
+    Cookie::flushQueuedCookies();
+
+    test()->withCookie(GuestBinding::COOKIE, $binding)
+        ->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'library_unavailable');
+
+    // A credential bounded by nothing is the one thing a failed count must not produce.
+    Http::assertNothingSent();
+});
+
+it('carries the library reader back from the gate it opens', function (): void {
+    $book = previewBook();
+
+    // The gate's links travel as `?path=`, filtered through an allowlist. Without the
+    // library routes in it the path is dropped and a guest who signs in from the boundary
+    // lands on the dashboard instead of their book.
+    $path = '/uz/library/'.$book->active_slug.'/read';
+
+    test()->withHeaders(['Sec-Fetch-Site' => 'same-origin'])
+        ->get('/uz/games/continue/register?path='.urlencode($path))
+        ->assertRedirect();
+
+    expect(session('url.intended'))->toContain($path);
 });
 
 it('issues the guest binding from the preview flag alone, once, and never to a bot', function (): void {
@@ -433,4 +521,17 @@ it('keeps progress and bookmarks account-only while the preview is on', function
             ->postJson('/api/v1/library/'.$book->public_id.'/'.$action, ['page' => 2])
             ->assertUnauthorized();
     }
+});
+
+it('leaves the shared gate component its own close control when nothing overrides it', function (): void {
+    // The library passes a reading invitation for this control; a game passes nothing and
+    // must keep "keep playing". Without this, an override that stops short of a default
+    // would ship an empty label on nine game pages.
+    $html = Blade::render('<x-game.guest-gate :state="$state" :force="true" />', [
+        'state' => ['variant' => 'control', 'blocked' => false, 'show_modal' => false],
+    ]);
+
+    expect($html)->toContain(e(__('games.guest_gate.action_dismiss')))
+        ->toContain('data-guest-gate-dismiss')
+        ->not->toContain(e(__('library.reader.gate_dismiss')));
 });

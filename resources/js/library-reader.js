@@ -1,5 +1,5 @@
 import '../css/guest-gate.css';
-import { createGuestGate } from './lib/guest-gate.js';
+import { guestGate } from './lib/guest-gate.js';
 
 const SWIPE_MAX_MS = 400;
 const SWIPE_MIN_DX = 50;
@@ -29,10 +29,13 @@ function start(el) {
     // bound is a 403 the reader should never make. `pagesCount` stays the book's real
     // length, because the counter says "page 5 of 212" on purpose.
     const previewPages = Number.parseInt(el.dataset.previewPages || '', 10);
-    const effectiveMax = Number.isInteger(previewPages) && previewPages > 0
-        ? Math.min(previewPages, pagesCount)
-        : pagesCount;
-    const bounded = effectiveMax < pagesCount;
+    const previewing = Number.isInteger(previewPages) && previewPages > 0;
+    const effectiveMax = previewing ? Math.min(previewPages, pagesCount) : pagesCount;
+    // `previewing` is the viewer's state; `bounded` is only whether there are pages left
+    // past the bound to blur. A book no longer than the bound is previewing and not
+    // bounded: nothing is withheld, so nothing is blurred, but the invitation is still
+    // owed — on the last page, once.
+    const bounded = previewing && effectiveMax < pagesCount;
     const progressKey = `library.reader.${el.dataset.bookId || ''}`;
     // Drawing is a reading aid, not stored content: it lives in this tab and dies with
     // it. Session storage keeps a page's ink across a reload and across page turns
@@ -89,7 +92,27 @@ function start(el) {
     // The registration gate the games already use: `role="dialog"`, `aria-modal`, an
     // `inert` seal over the content behind it, a capture-phase Escape, focus return and
     // the reshow cadence all come from there rather than from a second implementation.
-    const gate = createGuestGate({ root: document.querySelector('[data-guest-gate]') });
+    // The module builds the instance itself on import and publishes it; constructing a
+    // second one over the same node gives two gates with independent state, each with its
+    // own listeners, and a page that opens one through the other's event would leave this
+    // reader believing no dialog is up.
+    const gate = guestGate();
+    const gateRoot = document.querySelector('[data-guest-gate]');
+    const gateBody = gateRoot?.querySelector('[data-guest-gate-body]') || null;
+    let endOfPreviewShown = false;
+    let refusalAnnounced = false;
+
+    // The gate offers no close callback, so the dialog's own `hidden` attribute is the
+    // signal. A blur left over a page the guest is entitled to read — the page they were
+    // on when they asked for a locked one — has to go when the dialog does; a blur at the
+    // bound itself stays, because that is the boundary frame they came back to.
+    if (gateRoot) {
+        new MutationObserver(() => {
+            if (gateRoot.hidden && state.page < effectiveMax) {
+                clearBoundary();
+            }
+        }).observe(gateRoot, { attributes: true, attributeFilter: ['hidden'] });
+    }
 
     // Registered here, before the gate adds its own capture listener on open, so this one
     // sees the gate still open for the very event that closes it.
@@ -136,11 +159,23 @@ function start(el) {
             body: '{}',
         });
 
+        const payload = await response.json().catch(() => null);
+
         if (!response.ok) {
+            // The cap answers 429 with its own code. Without this the reader would report
+            // the refusal as a failed session: an empty frame and "could not load", with
+            // no modal and no way to register — which is the one thing the cap exists to
+            // offer.
+            if (response.status === 429) {
+                if (payload?.code === 'library_preview_exhausted') {
+                    showRefusal(labels.previewExhausted);
+                } else if (payload?.code === 'library_preview_unbound') {
+                    showRefusal(labels.previewUnbound);
+                }
+            }
+
             throw new Error(String(response.status));
         }
-
-        const payload = await response.json();
 
         return payload?.data || null;
     }
@@ -263,7 +298,15 @@ function start(el) {
         try {
             data = await session();
         } catch {
-            announce(labels.sessionFailed || '');
+            // A refusal is not a fault. The cap and the unbound arm have already said
+            // what happened, in the modal and in the live region; overwriting that with
+            // "could not load" would be the second message a screen reader hears and the
+            // only one it is left with.
+            if (!refusalAnnounced) {
+                announce(labels.sessionFailed || '');
+            }
+
+            refusalAnnounced = false;
 
             return;
         }
@@ -284,6 +327,7 @@ function start(el) {
         });
 
         updateChrome();
+        maybeInviteAtEnd();
         prefetch(data);
     }
 
@@ -309,28 +353,67 @@ function start(el) {
     // credential is signed `pages:N`, so page N+1 is refused there whatever this code
     // does. Blurring the last allowed page is how the reader says so without holding
     // bytes it is pretending not to show.
+    /**
+     * Raises the gate's dismissible arm, optionally with a one-off message of its own.
+     *
+     * `apply(state)` is the gate's public API and the arm is chosen by the state:
+     * `show_modal` raises the dismissible arm, `blocked` the one that cannot be left. The
+     * boundary is dismissible on purpose — closing it leaves the guest on the last allowed
+     * page rather than in a dead end. The copy the gate paints comes from the attribute it
+     * read on construction, so a message for one occasion is written over it afterwards.
+     */
+    function raiseGate(message) {
+        if (!gate) {
+            return;
+        }
+
+        gate.apply({ ...(gate.state || {}), blocked: false, show_modal: true });
+
+        if (message && gateBody) {
+            gateBody.textContent = message;
+        }
+    }
+
     function showBoundary() {
         el.classList.add('is-preview-boundary');
         announce(labels.lockedPage || '');
+        raiseGate(null);
 
-        // `apply(state)` is the gate's public API, and the arm is chosen by the state:
-        // `show_modal` raises the dismissible arm, `blocked` the one that cannot be left.
-        // The boundary is dismissible on purpose — closing it leaves the guest on the
-        // last allowed page rather than in a dead end — so this is the soft arm, with the
-        // state's own urls and variant kept.
-        if (gate) {
-            gate.apply({ ...(gate.state || {}), blocked: false, show_modal: true });
-            // The dismissible arm traps Tab but does not seal, because a game behind it
-            // is still playable. The blurred page behind this one is not: a keyboard must
-            // not reach it. The gate's own `unseal()` clears this on close, because it
-            // looks for exactly this attribute on `[data-guest-gate-seal]`.
-            stage?.setAttribute('inert', '');
-        }
+        // The dismissible arm traps Tab but does not seal, because a game behind it is
+        // still playable. The blurred page behind this one is not: a keyboard must not
+        // reach it. The gate's own `unseal()` clears this on close, because it looks for
+        // exactly this attribute on `[data-guest-gate-seal]`.
+        stage?.setAttribute('inert', '');
     }
 
     function clearBoundary() {
         el.classList.remove('is-preview-boundary');
         stage?.removeAttribute('inert');
+    }
+
+    /**
+     * A refusal from the open endpoint. There is nothing to show behind it — the session
+     * was never minted — so it carries its own sentence and no blur. The two refusals say
+     * different things: a day already spent, or a browser that keeps no cookie, which has
+     * no day to come back after.
+     */
+    function showRefusal(message) {
+        refusalAnnounced = true;
+        announce(message || '');
+        raiseGate(message || null);
+    }
+
+    /**
+     * A book no longer than the bound withholds nothing, so it gets no blurred frame and
+     * no locked controls — but the invitation is still owed, once, on the last page.
+     */
+    function maybeInviteAtEnd() {
+        if (!previewing || bounded || endOfPreviewShown || state.page < pagesCount) {
+            return;
+        }
+
+        endOfPreviewShown = true;
+        raiseGate(null);
     }
 
     function goTo(page, { save = true } = {}) {
@@ -887,6 +970,9 @@ function start(el) {
             const thumb = target.closest('[data-reader-thumb]');
 
             if (thumb.dataset.readerThumbLocked === '1') {
+                // Land on the last allowed page first: the boundary frame is that page
+                // blurred, never whichever page the guest happened to be reading.
+                goTo(effectiveMax);
                 showBoundary();
             } else {
                 goTo(Number.parseInt(thumb.dataset.readerThumb, 10));
@@ -1089,6 +1175,11 @@ function start(el) {
             render();
         })
         .catch(() => {
-            announce(labels.sessionFailed || '');
+            // Same rule as in `render()`: a refusal has already spoken for itself.
+            if (!refusalAnnounced) {
+                announce(labels.sessionFailed || '');
+            }
+
+            refusalAnnounced = false;
         });
 }

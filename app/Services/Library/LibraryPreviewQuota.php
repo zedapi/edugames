@@ -37,6 +37,13 @@ class LibraryPreviewQuota
 
     public const DECISION_GATE = 'gate';
 
+    /**
+     * Refused for want of a durable identity rather than for a day already spent. The
+     * live gate keeps a separate variant for this and its own comment says why: the
+     * spent-day copy would tell a visitor a day they never spent is spent.
+     */
+    public const DECISION_UNBOUND = 'unbound';
+
     public const DECISION_UNAVAILABLE = 'unavailable';
 
     /**
@@ -56,9 +63,7 @@ class LibraryPreviewQuota
             // The live vocabulary is `allow` / `refuse`, and an unrecognised value reads
             // as `refuse` here rather than as the permissive arm: the reader page issues
             // a binding before the open POST, so a real browser never lands here.
-            return $this->unboundBehaviour() === 'allow'
-                ? self::DECISION_ALLOW
-                : self::DECISION_GATE;
+            return $this->refuseUnbound($book, 'no_binding');
         }
 
         $perBinding = (int) config('edugames.library.guest_preview.books_per_day', 3);
@@ -68,8 +73,12 @@ class LibraryPreviewQuota
         $today = LibraryBookEvent::dedupDateFor(LibraryBookEvent::TYPE_OPEN);
 
         try {
-            if ($perBinding > 0 && $this->bindingCount('g:'.$identity, $today, $bookId) >= $perBinding) {
-                return self::DECISION_GATE;
+            if ($perBinding > 0) {
+                $bindingCount = $this->bindingCount('g:'.$identity, $today, $bookId);
+
+                if ($bindingCount >= $perBinding) {
+                    return $this->gate($book, 'binding', $bindingCount, $perBinding);
+                }
             }
 
             if ($perAddress > 0) {
@@ -79,13 +88,13 @@ class LibraryPreviewQuota
                 // with no cookie: `where ip_hash = null` matches nothing, so the count
                 // would read 0 for ever and the ceiling would be silently inert.
                 if ($ipHash === null) {
-                    return $this->unboundBehaviour() === 'allow'
-                        ? self::DECISION_ALLOW
-                        : self::DECISION_GATE;
+                    return $this->refuseUnbound($book, 'no_address');
                 }
 
-                if ($this->addressCount($ipHash, $today, $bookId) >= $perAddress) {
-                    return self::DECISION_GATE;
+                $addressCount = $this->addressCount($ipHash, $today, $bookId);
+
+                if ($addressCount >= $perAddress) {
+                    return $this->gate($book, 'address', $addressCount, $perAddress);
                 }
             }
         } catch (Throwable $exception) {
@@ -98,6 +107,37 @@ class LibraryPreviewQuota
         }
 
         return self::DECISION_ALLOW;
+    }
+
+    /**
+     * Every refusal is logged, with the bound that decided it. Without this, production
+     * cannot tell which of the two bounds fired, or that either did — and the per-address
+     * ceiling is the one whose real distribution nobody has measured yet.
+     */
+    private function gate(LibraryBook $book, string $bound, int $count, int $limit): string
+    {
+        Log::info('library.preview.quota_gated', [
+            'book_id' => (int) $book->getKey(),
+            'bound' => $bound,
+            'count' => $count,
+            'limit' => $limit,
+        ]);
+
+        return self::DECISION_GATE;
+    }
+
+    private function refuseUnbound(LibraryBook $book, string $reason): string
+    {
+        if ($this->unboundBehaviour() === 'allow') {
+            return self::DECISION_ALLOW;
+        }
+
+        Log::info('library.preview.quota_unbound', [
+            'book_id' => (int) $book->getKey(),
+            'reason' => $reason,
+        ]);
+
+        return self::DECISION_UNBOUND;
     }
 
     private function bindingCount(string $identityKey, ?string $today, int $bookId): int

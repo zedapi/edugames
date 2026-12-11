@@ -55,6 +55,19 @@ class LibraryReaderController extends Controller
                 return ApiResponse::error('library_unavailable', 'library.reader.unavailable', 503);
             }
 
+            // Two refusals, two messages. A visitor with no durable identity has no day
+            // to come back after, and the spent-day sentence would tell them a day they
+            // never spent is spent.
+            if ($decision === LibraryPreviewQuota::DECISION_UNBOUND) {
+                return ApiResponse::error(
+                    'library_preview_unbound',
+                    'library.reader.preview_unbound',
+                    429,
+                    null,
+                    ['gate' => ['reason' => 'preview_unbound']],
+                );
+            }
+
             if ($decision === LibraryPreviewQuota::DECISION_GATE) {
                 return ApiResponse::error(
                     'library_preview_exhausted',

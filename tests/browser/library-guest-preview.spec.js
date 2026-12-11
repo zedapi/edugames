@@ -24,6 +24,8 @@ const LABELS = {
     pageFailed: 'Page failed',
     sessionFailed: 'Session failed',
     lockedPage: 'This page is outside the preview',
+    previewExhausted: 'You have reached today\'s preview limit.',
+    previewUnbound: 'We cannot offer a preview while your browser keeps no cookie.',
 };
 
 const GATE_COPY = {
@@ -31,6 +33,7 @@ const GATE_COPY = {
     soft: { title: 'Create an account to keep reading', body: 'The preview ends at page 3.' },
     unbound: { title: 'Unbound', body: 'Unbound' },
     resets: 'Resets at :time',
+    actions: { dismiss: 'Keep reading the preview' },
 };
 
 const GATE_STATE = {
@@ -58,7 +61,7 @@ const GATE = `
                class="guest-gate__action guest-gate__action--google">Google</a>
             <a data-guest-gate-register href="${GATE_STATE.register_url}" class="guest-gate__action">Register</a>
             <a data-guest-gate-login href="${GATE_STATE.login_url}" class="guest-gate__action">Sign in</a>
-            <button type="button" data-guest-gate-dismiss hidden class="guest-gate__action">Dismiss</button>
+            <button type="button" data-guest-gate-dismiss hidden class="guest-gate__action">${GATE_COPY.actions.dismiss}</button>
         </div>
     </div>
 </div>`;
@@ -89,6 +92,9 @@ const PAGE = `<!doctype html>
             </figure>
         </div>
         <button type="button" class="lr-edge lr-edge--next" data-reader-next aria-label="Next">next</button>
+        <div class="lr-draw-tools" role="toolbar" aria-label="drawing">
+            <button type="button" class="lr-control" data-reader-draw="pen" aria-pressed="false">pen</button>
+        </div>
         <section class="lr-filmstrip" data-reader-filmstrip hidden><ol class="lr-filmstrip__track" data-reader-filmstrip-track></ol></section>
     </main>
     <div class="lr-toolbar" role="toolbar">
@@ -97,6 +103,7 @@ const PAGE = `<!doctype html>
         </button>
         <button type="button" class="lr-control" data-reader-next aria-label="Next">next</button>
         <button type="button" class="lr-control" data-reader-filmstrip-toggle aria-pressed="false">pages</button>
+        <button type="button" class="lr-control" data-reader-spread-toggle aria-pressed="false">spread</button>
         <div class="lr-goto" data-reader-goto hidden>
             <form data-reader-goto-form><input data-reader-goto-input type="number" min="1" max="${PAGES}" value="1">
                 <button type="submit">Go</button><button type="button" data-reader-goto-cancel>cancel</button></form>
@@ -107,6 +114,12 @@ const PAGE = `<!doctype html>
 </div>
 <script type="module">${READER}</script>
 </body></html>`;
+
+// A book no longer than the bound: nothing is withheld, so nothing may be blurred — but
+// the invitation is still owed, once, on the last page (WP-3.8).
+const SHORT_PAGE = PAGE
+    .replaceAll(`data-pages="${PAGES}"`, `data-pages="${BOUND}"`)
+    .replaceAll(`1 / ${PAGES}`, `1 / ${BOUND}`);
 
 const PAGE_IMAGE = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="825" height="1200"><rect width="825" height="1200" fill="white"/></svg>');
 
@@ -145,6 +158,7 @@ test.beforeEach(async ({ page }) => {
     });
 
     await page.route(`${ORIGIN}/reader`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: PAGE }));
+    await page.route(`${ORIGIN}/reader-short`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: SHORT_PAGE }));
 
     await page.setViewportSize({ width: 820, height: 700 });
     await page.goto(`${ORIGIN}/reader`);
@@ -257,10 +271,154 @@ test('the boundary blurs the last allowed page, seals the content and opens a st
     await expect(page.locator('.library-reader')).toHaveClass(/is-preview-boundary/);
 });
 
+test('spread mode never reaches past the bound either, and the blurred frame disables the spread toggle', async ({ page }) => {
+    // The spread query needs a wide, landscape viewport; below it the reader is always
+    // single-page, which is why the rest of this file exercises only the one-page arm.
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.reload();
+    await page.waitForFunction(() => (document.querySelector('[data-reader-counter]')?.textContent || '').includes('–')
+        || (document.querySelector('[data-reader-counter]')?.textContent || '').includes('/'));
+
+    await expect(page.locator('[data-reader-counter]')).toHaveText(`1–2 / ${PAGES}`);
+
+    for (let i = 0; i < BOUND; i += 1) {
+        await page.locator('.lr-toolbar [data-reader-next]').click();
+
+        if (await page.locator('[data-guest-gate]').isVisible()) {
+            await page.keyboard.press('Escape');
+            await expect(page.locator('[data-guest-gate]')).toBeHidden();
+        }
+    }
+
+    // A spread may not straddle the bound: the second page of a pair would be the first
+    // page the credential refuses.
+    await expect(page.locator('[data-reader-counter]')).toHaveText(`${BOUND} / ${PAGES}`);
+    await expect.poll(() => above(), { timeout: 2000 }).toEqual([]);
+    expect(requested.length).toBeGreaterThan(0);
+
+    // WP-3.7: on the blurred frame the spread toggle and the drawing tools are dead.
+    await expect(page.locator('.library-reader')).toHaveClass(/is-preview-boundary/);
+
+    const dead = await page.evaluate(() => [
+        getComputedStyle(document.querySelector('[data-reader-spread-toggle]')).pointerEvents,
+        getComputedStyle(document.querySelector('.lr-draw-tools')).pointerEvents,
+    ]);
+
+    expect(dead).toEqual(['none', 'none']);
+});
+
 test('a stored page above the bound is clamped on reload', async ({ page }) => {
     await page.evaluate(() => window.sessionStorage.setItem('library.reader.book-1', '17'));
     await page.reload();
 
     await expect(page.locator('[data-reader-image]').first()).toHaveAttribute('src', new RegExp(`/p/${BOUND}-`));
     await expect.poll(() => above().length, { timeout: 2000 }).toBe(0);
+});
+
+test('the daily cap refuses with its own sentence in the modal, not as a failed session', async ({ page }) => {
+    await page.route(`${ORIGIN}/api/open`, (route) => route.fulfill({
+        status: 429,
+        contentType: 'application/json',
+        body: JSON.stringify({
+            success: false,
+            code: 'library_preview_exhausted',
+            message_key: 'library.reader.preview_exhausted',
+            data: { gate: { reason: 'preview_quota', booksPerDay: 3 } },
+        }),
+    }));
+
+    await page.reload();
+
+    // Not "could not load the reading session": the refusal is an invitation.
+    await expect(page.locator('[data-guest-gate]')).toBeVisible();
+    await expect(page.locator('[data-guest-gate-body]')).toHaveText(LABELS.previewExhausted);
+    await expect(page.locator('[data-reader-live]')).toHaveText(LABELS.previewExhausted);
+    await expect(page.locator('.library-reader')).not.toHaveClass(/is-preview-boundary/);
+});
+
+test('a browser that keeps no cookie is told that, not that its day is spent', async ({ page }) => {
+    await page.route(`${ORIGIN}/api/open`, (route) => route.fulfill({
+        status: 429,
+        contentType: 'application/json',
+        body: JSON.stringify({
+            success: false,
+            code: 'library_preview_unbound',
+            message_key: 'library.reader.preview_unbound',
+            data: { gate: { reason: 'preview_unbound' } },
+        }),
+    }));
+
+    await page.reload();
+
+    await expect(page.locator('[data-guest-gate-body]')).toHaveText(LABELS.previewUnbound);
+});
+
+test('a locked page-list thumb lands on the last allowed page before it blurs', async ({ page }) => {
+    await page.locator('[data-reader-filmstrip-toggle]').click();
+    await page.locator('[data-reader-thumb="12"]').click();
+
+    // The blurred frame is the last allowed page, never whichever page was on screen.
+    await expect(page.locator('[data-reader-counter]')).toHaveText(`${BOUND} / ${PAGES}`);
+    await expect(page.locator('[data-guest-gate]')).toBeVisible();
+    await expect(page.locator('.library-reader')).toHaveClass(/is-preview-boundary/);
+    await expect.poll(() => above(), { timeout: 2000 }).toEqual([]);
+});
+
+test('the close control is a reading invitation, not an invitation to keep playing', async ({ page }) => {
+    for (let i = 0; i < BOUND; i += 1) {
+        await page.locator('.lr-toolbar [data-reader-next]').click();
+    }
+
+    const dismiss = page.locator('[data-guest-gate-dismiss]');
+
+    await expect(dismiss).toBeVisible();
+    await expect(dismiss).toHaveText(GATE_COPY.actions.dismiss);
+
+    await dismiss.click();
+
+    await expect(page.locator('[data-guest-gate]')).toBeHidden();
+    await expect(page.locator('[data-reader-counter]')).toHaveText(`${BOUND} / ${PAGES}`);
+});
+
+test('a book no longer than the bound shows the invitation once on the last page, with no blur', async ({ page }) => {
+    await page.route(`${ORIGIN}/api/open`, (route) => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+            success: true,
+            data: {
+                pagesCount: BOUND,
+                previewPages: BOUND,
+                lastPage: null,
+                scales: [1],
+                pageUrlTemplate: `${ORIGIN}/p/{n}-{s}.png`,
+                renewAfter: Math.floor(Date.now() / 1000) + 3600,
+            },
+        }),
+    }));
+
+    await page.goto(`${ORIGIN}/reader-short`);
+    await page.waitForFunction(() => (document.querySelector('[data-reader-counter]')?.textContent || '').includes('/'));
+
+    // Nothing is locked and nothing is blurred: every page of this book is allowed.
+    await page.locator('[data-reader-filmstrip-toggle]').click();
+    await expect(page.locator(`[data-reader-thumb="${BOUND}"]`)).not.toHaveClass(/lr-thumb--locked/);
+    await page.locator('[data-reader-filmstrip-toggle]').click();
+    await expect(page.locator('[data-guest-gate]')).toBeHidden();
+
+    // Reaching the last page is what asks.
+    await page.keyboard.press('End');
+
+    await expect(page.locator('[data-guest-gate]')).toBeVisible();
+    await expect(page.locator('.library-reader')).not.toHaveClass(/is-preview-boundary/);
+    await expect(page.locator('[data-reader-counter]')).toHaveText(`${BOUND} / ${BOUND}`);
+
+    // Once. Dismissing it and arriving again does not ask a second time.
+    await page.locator('[data-guest-gate-dismiss]').click();
+    await expect(page.locator('[data-guest-gate]')).toBeHidden();
+
+    await page.locator('.lr-edge--prev').click();
+    await page.keyboard.press('End');
+
+    await expect(page.locator('[data-guest-gate]')).toBeHidden();
 });

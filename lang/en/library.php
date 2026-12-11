@@ -72,6 +72,8 @@ return [
         'paid' => 'Subscription',
     ],
     'reader' => [
+        'preview_unbound' => 'We cannot offer a preview while your browser keeps no cookie. Allow cookies, or create an account and read the whole book.',
+        'gate_dismiss' => 'Keep reading the preview',
         'preview_exhausted' => 'You have reached today\'s preview limit. Come back tomorrow, or create an account.',
         'gate_title' => 'Create an account to keep reading',
         'gate_body' => 'The preview ends at page :pages. A free account opens the whole book.',

@@ -1,4 +1,4 @@
-@props(['state' => null, 'theme' => null, 'copy' => null, 'force' => false])
+@props(['state' => null, 'theme' => null, 'copy' => null, 'force' => false, 'dismissIcon' => 'play'])
 
 {{-- `force` renders the host with whatever state it was given, including an empty one:
      a gate driven by an API response has nothing to render from on first paint, and a
@@ -23,6 +23,11 @@
                 'body' => __('games.guest_gate.body_unbound'),
             ],
             'resets' => __('games.guest_gate.resets_line', ['time' => ':time']),
+            // Overridable with the rest: on a game the close control means "keep playing",
+            // and on a book it would be nonsense.
+            'actions' => [
+                'dismiss' => __('games.guest_gate.action_dismiss'),
+            ],
         ];
 
         if (is_array($copy)) {
@@ -66,8 +71,8 @@
                 </a>
                 <button type="button" data-guest-gate-dismiss hidden
                     class="guest-gate__action guest-gate__action--ghost">
-                    <x-menu.icon name="play" aria-hidden="true" />
-                    {{ __('games.guest_gate.action_dismiss') }}
+                    <x-menu.icon :name="$dismissIcon" aria-hidden="true" />
+                    {{ $gateCopy['actions']['dismiss'] }}
                 </button>
             </div>
         </div>
