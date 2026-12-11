@@ -18,6 +18,7 @@ return [
         'edit' => 'Tahrirlash',
         'delete' => 'O\'chirish',
         'history' => 'Mening o\'qishlarim',
+        'history_short' => "O'qishlarim",
         'back_to_list' => 'Matnlar ro\'yxatiga',
         'save' => 'Saqlash',
         'cancel' => 'Bekor qilish',

@@ -18,6 +18,7 @@ return [
         'edit' => 'Edit',
         'delete' => 'Delete',
         'history' => 'My readings',
+        'history_short' => 'My readings',
         'back_to_list' => 'Back to passages',
         'save' => 'Save',
         'cancel' => 'Cancel',

@@ -93,8 +93,8 @@
                                 <textarea
                                     id="passage-body"
                                     name="body"
-                                    class="{{ $areaClass }} min-h-[14rem] sm:min-h-[18rem]"
-                                    rows="12"
+                                    class="{{ $areaClass }} min-h-[12rem] sm:min-h-[16rem]"
+                                    rows="10"
                                     required
                                     placeholder="{{ __('speed_reading.placeholders.body') }}"
                                     x-ref="body"

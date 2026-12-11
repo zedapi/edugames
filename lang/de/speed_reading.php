@@ -18,6 +18,7 @@ return [
         'edit' => 'Bearbeiten',
         'delete' => 'Löschen',
         'history' => 'Meine Messungen',
+        'history_short' => 'Meine Messungen',
         'back_to_list' => 'Zurück zur Textliste',
         'save' => 'Speichern',
         'cancel' => 'Abbrechen',

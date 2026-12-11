@@ -9,14 +9,23 @@ const WIDTHS = [
 const EMAIL = process.env.SPEED_READING_EMAIL || '';
 const PASSWORD = process.env.SPEED_READING_PASSWORD || '';
 
+// The consent banner sits over the page until it is answered, and the sign-in
+// form takes a login identifier rather than an e-mail field.
+async function dismissConsent(page) {
+    const accept = page.locator('#cookieConsentBanner button').first();
+
+    if (await accept.count()) {
+        await accept.click({ timeout: 2000 }).catch(() => {});
+    }
+}
+
 async function signIn(page) {
     await page.goto('/uz/login');
-    await page.fill('input[name="email"]', EMAIL);
-    await page.fill('input[name="password"]', PASSWORD);
-    await Promise.all([
-        page.waitForLoadState('networkidle'),
-        page.click('button[type="submit"]'),
-    ]);
+    await dismissConsent(page);
+    await page.fill('#username', EMAIL);
+    await page.fill('#password', PASSWORD);
+    await page.click('form[action$="/login"] button[type="submit"]');
+    await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 20000 });
 }
 
 // A page that scrolls sideways on a phone is the defect this work was about, so
@@ -37,6 +46,7 @@ for (const viewport of WIDTHS) {
 
         test('the passage list fits its viewport', async ({ page }) => {
             await page.goto('/uz/games/speed-reading');
+            await dismissConsent(page);
             await expect(page.locator('h1')).toBeVisible();
             await expectNoHorizontalScroll(page);
         });
@@ -46,6 +56,7 @@ for (const viewport of WIDTHS) {
 
             await signIn(page);
             await page.goto('/uz/games/speed-reading/create');
+            await dismissConsent(page);
 
             await expect(page.locator('#passage-title')).toBeVisible();
             await expect(page.locator('#generate-topic')).toBeVisible();
@@ -64,6 +75,7 @@ for (const viewport of WIDTHS) {
 
             await signIn(page);
             await page.goto('/uz/games/speed-reading/history');
+            await dismissConsent(page);
             await expect(page.locator('h1')).toBeVisible();
             await expectNoHorizontalScroll(page);
         });

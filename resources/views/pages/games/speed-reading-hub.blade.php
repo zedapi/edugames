@@ -36,7 +36,7 @@
                         'secondaryActions' => [
                             [
                                 'url' => route('games.speed-reading.history', ['locale' => $locale]),
-                                'label' => __('speed_reading.actions.history'),
+                                'label' => __('speed_reading.actions.history_short'),
                                 'icon' => 'clock',
                             ],
                         ],

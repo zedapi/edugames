@@ -18,6 +18,7 @@ return [
         'edit' => 'Editar',
         'delete' => 'Eliminar',
         'history' => 'Mis lecturas',
+        'history_short' => 'Mis lecturas',
         'back_to_list' => 'Volver a los textos',
         'save' => 'Guardar',
         'cancel' => 'Cancelar',
