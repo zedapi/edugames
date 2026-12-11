@@ -6,6 +6,8 @@ return [
     'create_title' => 'Yangi matn',
     'edit_title' => 'Matnni tahrirlash',
     'history_title' => 'Mening o\'qishlarim',
+    'create_subtitle' => "Matnni o'zingiz yozing yoki AI ga yozdiring, so'ng saqlang.",
+    'edit_subtitle' => "Matn, sinf yorlig'i va ko'rinishini o'zgartirishingiz mumkin.",
 
     'delete_confirm_title' => 'Matn o\'chirilsinmi?',
     'delete_confirm_body' => 'Matn ro\'yxatdan olib tashlanadi. Saqlangan o\'qish natijalari qoladi.',
@@ -35,6 +37,13 @@ return [
         'word_count' => 'Taxminiy so\'zlar soni',
     ],
 
+    'placeholders' => [
+        'title' => "Masalan: «Kuz bog'ida»",
+        'body' => 'Matnni shu yerga yozing yoki joylashtiring…',
+        'grade' => '3-sinf',
+        'topic' => "Masalan: tabiat, do'stlik, kosmos",
+    ],
+
     'hints' => [
         'body' => 'Bola ovoz chiqarib o\'qiydigan matnni yozing. Abzatslarni bo\'sh qator bilan ajrating.',
         'grade' => 'Saralash uchun yorliq, masalan: «3-sinf».',
@@ -51,6 +60,7 @@ return [
         'all_languages' => 'Barcha tillar',
         'all_grades' => 'Barcha sinflar',
         'search_placeholder' => 'Sarlavha bo\'yicha qidirish',
+        'clear' => 'Filtrlarni tozalash',
     ],
 
     'board' => [
@@ -82,12 +92,14 @@ return [
     ],
 
     'generate' => [
+        'description' => 'Mavzu va taxminiy hajmni kiriting — AI matn yozib beradi.',
         'title' => 'AI bilan matn yozdirish',
         'waiting' => 'Matn yozilmoqda…',
         'done' => 'Matn tayyor. Saqlashdan oldin tekshirib chiqing.',
     ],
 
     'history' => [
+        'subtitle' => "Har bir o'qishning sanasi, tezligi va aniqligi.",
         'empty' => 'Hali birorta o\'qish saqlanmagan.',
         'date' => 'Sana',
         'passage' => 'Matn',

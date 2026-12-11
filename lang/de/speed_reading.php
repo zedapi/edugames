@@ -6,6 +6,8 @@ return [
     'create_title' => 'Neuer Text',
     'edit_title' => 'Text bearbeiten',
     'history_title' => 'Meine Messungen',
+    'create_subtitle' => 'Schreiben Sie den Text selbst oder lassen Sie ihn von der KI entwerfen, dann speichern Sie ihn.',
+    'edit_subtitle' => 'Text, Klassenangabe und Sichtbarkeit lassen sich ändern.',
 
     'delete_confirm_title' => 'Text löschen?',
     'delete_confirm_body' => 'Der Text verschwindet aus der Liste. Bereits gespeicherte Messungen bleiben.',
@@ -35,6 +37,13 @@ return [
         'word_count' => 'Ungefähre Wortzahl',
     ],
 
+    'placeholders' => [
+        'title' => 'Zum Beispiel: Ein Tag im Herbstpark',
+        'body' => 'Text hier schreiben oder einfügen …',
+        'grade' => '3. Klasse',
+        'topic' => 'Zum Beispiel: Natur, Freundschaft, Weltraum',
+    ],
+
     'hints' => [
         'body' => 'Schreiben Sie den Text, den das Kind laut liest. Trennen Sie Absätze durch eine Leerzeile.',
         'grade' => 'Ein Etikett zum Filtern, zum Beispiel „3. Klasse“.',
@@ -51,6 +60,7 @@ return [
         'all_languages' => 'Alle Sprachen',
         'all_grades' => 'Alle Klassen',
         'search_placeholder' => 'Nach Titel suchen',
+        'clear' => 'Filter zurücksetzen',
     ],
 
     'board' => [
@@ -82,12 +92,14 @@ return [
     ],
 
     'generate' => [
+        'description' => 'Thema und ungefähre Länge angeben — die KI schreibt den Text.',
         'title' => 'Einen Text mit KI schreiben',
         'waiting' => 'Der Text wird geschrieben…',
         'done' => 'Der Text ist fertig. Prüfen Sie ihn vor dem Speichern.',
     ],
 
     'history' => [
+        'subtitle' => 'Datum, Tempo und Genauigkeit jeder gespeicherten Messung.',
         'empty' => 'Es ist noch keine Messung gespeichert.',
         'date' => 'Datum',
         'passage' => 'Text',

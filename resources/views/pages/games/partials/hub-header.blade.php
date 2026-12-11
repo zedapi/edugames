@@ -3,13 +3,18 @@
 
     $createGameKey = $createGameKey ?? null;
     $secondaryActions = $secondaryActions ?? [];
+    // A hub whose create route carries no content-set quota passes `createUrl`
+    // alone, and a null gate reads as allowed.
+    $createGate = $createGate ?? null;
+    $headerIcon = $headerIcon ?? 'game';
+    $createLabel = $createLabel ?? __('games.create_set_action');
 @endphp
 
 <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
     <div class="dashboard-page-header">
         <div class="dashboard-page-heading">
             <span class="dashboard-page-icon">
-                <x-menu.icon name="game" class="h-6 w-6" aria-hidden="true" />
+                <x-menu.icon :name="$headerIcon" class="h-6 w-6" aria-hidden="true" />
             </span>
             <div class="dashboard-page-copy">
                 <nav aria-label="{{ __('games.breadcrumb_label') }}">
@@ -48,12 +53,12 @@
             }
         @endphp
 
-        @if (isset($createUrl, $createGate) || $secondaryActions !== [])
+        @if (isset($createUrl) || $secondaryActions !== [])
             <div class="flex shrink-0 flex-col gap-2 sm:items-end">
-                @if (isset($createUrl, $createGate))
+                @if (isset($createUrl))
                     @include('pages.games.partials.hub-create-action', [
                         'createUrl' => $createUrl,
-                        'createLabel' => __('games.create_set_action'),
+                        'createLabel' => $createLabel,
                         'createGate' => $createGate,
                         'createClass' => 'sm:mt-1',
                     ])

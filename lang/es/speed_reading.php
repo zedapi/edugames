@@ -6,6 +6,8 @@ return [
     'create_title' => 'Texto nuevo',
     'edit_title' => 'Editar el texto',
     'history_title' => 'Mis lecturas',
+    'create_subtitle' => 'Escriba el texto usted mismo o deje que la IA lo redacte, y guárdelo.',
+    'edit_subtitle' => 'Puede cambiar el texto, la etiqueta de curso y quién lo ve.',
 
     'delete_confirm_title' => '¿Eliminar el texto?',
     'delete_confirm_body' => 'El texto sale de la lista. Las lecturas ya guardadas se conservan.',
@@ -35,6 +37,13 @@ return [
         'word_count' => 'Número aproximado de palabras',
     ],
 
+    'placeholders' => [
+        'title' => 'Por ejemplo: Un día en el parque de otoño',
+        'body' => 'Escriba o pegue el texto aquí…',
+        'grade' => '3.º curso',
+        'topic' => 'Por ejemplo: naturaleza, amistad, espacio',
+    ],
+
     'hints' => [
         'body' => 'Escriba el texto que el niño lee en voz alta. Separe los párrafos con una línea en blanco.',
         'grade' => 'Una etiqueta para filtrar, por ejemplo «3.º curso».',
@@ -51,6 +60,7 @@ return [
         'all_languages' => 'Todos los idiomas',
         'all_grades' => 'Todos los cursos',
         'search_placeholder' => 'Buscar por título',
+        'clear' => 'Borrar filtros',
     ],
 
     'board' => [
@@ -82,12 +92,14 @@ return [
     ],
 
     'generate' => [
+        'description' => 'Indique un tema y una extensión aproximada: la IA redacta el texto.',
         'title' => 'Escribir un texto con IA',
         'waiting' => 'Se está escribiendo el texto…',
         'done' => 'El texto está listo. Revíselo antes de guardarlo.',
     ],
 
     'history' => [
+        'subtitle' => 'La fecha, la velocidad y la precisión de cada lectura guardada.',
         'empty' => 'Todavía no se ha guardado ninguna lectura.',
         'date' => 'Fecha',
         'passage' => 'Texto',

@@ -6,6 +6,8 @@ return [
     'create_title' => 'New passage',
     'edit_title' => 'Edit passage',
     'history_title' => 'My readings',
+    'create_subtitle' => 'Write the passage yourself or let the AI draft it, then save.',
+    'edit_subtitle' => 'You can change the text, the grade label and who sees it.',
 
     'delete_confirm_title' => 'Delete the passage?',
     'delete_confirm_body' => 'The passage leaves the list. The readings already saved stay.',
@@ -35,6 +37,13 @@ return [
         'word_count' => 'Approximate number of words',
     ],
 
+    'placeholders' => [
+        'title' => 'For example: A walk in the autumn park',
+        'body' => 'Write or paste the passage here…',
+        'grade' => 'Grade 3',
+        'topic' => 'For example: nature, friendship, space',
+    ],
+
     'hints' => [
         'body' => 'Write the text a child reads aloud. Separate paragraphs with an empty line.',
         'grade' => 'A label used for filtering, such as "3rd grade".',
@@ -51,6 +60,7 @@ return [
         'all_languages' => 'Every language',
         'all_grades' => 'Every grade',
         'search_placeholder' => 'Search by title',
+        'clear' => 'Clear filters',
     ],
 
     'board' => [
@@ -82,12 +92,14 @@ return [
     ],
 
     'generate' => [
+        'description' => 'Give a topic and a rough length, and the AI drafts the passage.',
         'title' => 'Write a passage with AI',
         'waiting' => 'The passage is being written…',
         'done' => 'The passage is ready. Check it before you save.',
     ],
 
     'history' => [
+        'subtitle' => 'The date, speed and accuracy of every reading you saved.',
         'empty' => 'No reading has been saved yet.',
         'date' => 'Date',
         'passage' => 'Passage',
