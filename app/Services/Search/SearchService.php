@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\DatabaseReadiness;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
+use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\QueryException;
@@ -16,6 +17,37 @@ use Illuminate\Support\Facades\Log;
 
 class SearchService
 {
+    private const CATEGORY_DEPTH = 200;
+
+    /**
+     * A category tab's page size. `limit` bounds the flat layout only; a tab is paginated
+     * at this fixed size and ignores it (§7.6: "20 rows per page").
+     */
+    private const PAGE_SIZE = 20;
+
+    private const ROWS_PER_BLOCK = 3;
+
+    private const RELEVANCE_CAP = 5;
+
+    private const RELEVANCE_WEIGHT = 120;
+
+    /**
+     * The top tier is a title that *names* the query: equal to it, or opening with it on a word
+     * boundary, which is what separates "Ingliz tili 1-sinf" from "ingliz tilida gaplashish".
+     * Derived, not chosen: it stands above the whole relevance term, or a document that merely
+     * mentions the query in its body outranks the row the query names. Measured on staging on
+     * 2026-12-11, where `q=matematika` led with a set titled "informatika o'qitish metodikasi"
+     * whose question bank mentions matematika three times. The weight span (620–900) is narrower
+     * than the gap to the next tier, so no per-category weight can lift a lower tier past it.
+     */
+    private const TITLE_HEAD_BONUS = self::RELEVANCE_CAP * self::RELEVANCE_WEIGHT + 100;
+
+    private const TITLE_PREFIX_BONUS = 400;
+
+    private const TITLE_CONTAINS_BONUS = 140;
+
+    private const DROPDOWN_FLOOR = 0.6;
+
     public const TYPES = [
         'all',
         SearchDocumentIndexer::CATEGORY_GAMES,
@@ -39,21 +71,27 @@ class SearchService
      */
     public static function types(): array
     {
-        if (LibrarySupport::isEnabled()) {
-            return self::TYPES;
+        $excluded = [SearchDocumentIndexer::CATEGORY_SUBJECTS];
+        if (! LibrarySupport::isEnabled()) {
+            $excluded[] = SearchDocumentIndexer::CATEGORY_LIBRARY;
         }
 
-        return array_values(array_diff(self::TYPES, [SearchDocumentIndexer::CATEGORY_LIBRARY]));
+        return array_values(array_diff(self::TYPES, $excluded));
     }
 
-    public function search(?User $user, ?string $query, string $type, string $locale, int $limit = 12): array
+    public function search(?User $user, ?string $query, string $type, string $locale, int $limit = 12, int $page = 1, string $layout = 'flat'): array
     {
         $query = $this->normalizeQuery($query);
         $type = in_array($type, self::types(), true) ? $type : 'all';
         $locale = Localization::isEnabled($locale) ? $locale : Localization::defaultLocale();
         $limit = max(1, min(20, $limit));
+        $layout = $layout === 'blocks' ? 'blocks' : 'flat';
 
         if ($query === null) {
+            return $this->emptyPayload($query, $type, $locale);
+        }
+
+        if (config('search.blob_reads_enabled') && mb_strlen(SearchText::query($query)) < 2) {
             return $this->emptyPayload($query, $type, $locale);
         }
 
@@ -61,158 +99,158 @@ class SearchService
             return $this->emptyPayload($query, $type, $locale);
         }
 
-        $resolver = fn (): array => $this->queryDocuments($user, $query, $type, $locale, $limit);
-        $results = $user
-            ? $resolver()
-            : Cache::remember($this->cacheKey($query, $type, $locale, $limit), now()->addSeconds(30), $resolver);
+        $resolver = fn (): array => $this->queryLayout($user, $query, $type, $locale, $limit, $page, $layout);
 
-        return [
-            'query' => $query,
-            'type' => $type,
-            'locale' => $locale,
-            'count' => count($results),
-            'results' => $results,
-            'groups' => collect($results)
-                ->groupBy('type')
-                ->map(fn ($group) => $group->values()->all())
-                ->all(),
-            'suggestions' => $results === [] ? $this->suggestions($locale) : [],
-        ];
+        return $user
+            ? $resolver()
+            : Cache::remember($this->cacheKey($query, $type, $locale, $limit).':'.$page.':'.$layout, now()->addSeconds(30), $resolver);
     }
 
-    private function queryDocuments(?User $user, string $query, string $type, string $locale, int $limit, bool $allowFullText = true): array
+    private function queryLayout(?User $user, string $query, string $type, string $locale, int $limit, int $page, string $layout, bool $allowFullText = true): array
     {
-        $likePrefix = $this->escapeLike($query).'%';
-        $likeContains = '%'.$this->escapeLike($query).'%';
-        $booleanQuery = BooleanModeQuery::build($query);
-        $fullText = $allowFullText && $this->supportsFullText($query, $booleanQuery);
-        $scoreExpression = $fullText
-            ? 'MATCH(title, description, keywords) AGAINST (? IN BOOLEAN MODE)'
-            : '0';
-        $scoreBindings = $fullText ? [$booleanQuery] : [];
+        $readBlob = (bool) config('search.blob_reads_enabled');
+        $blobOnly = $readBlob && (bool) config('search.blob_only');
+        $folded = $readBlob ? SearchText::query($query) : mb_strtolower($query);
+        $boolean = BooleanModeQuery::build($folded);
+        $legacyBoolean = BooleanModeQuery::build($query);
+        $fullText = $allowFullText && $this->supportsFullText($folded, $boolean);
+        $score = ! $fullText ? '0' : ($blobOnly ? 'MATCH(search_blob) AGAINST (? IN BOOLEAN MODE)' : ($readBlob ? '(MATCH(title, description, keywords) AGAINST (? IN BOOLEAN MODE) + MATCH(search_blob) AGAINST (? IN BOOLEAN MODE))' : 'MATCH(title, description, keywords) AGAINST (? IN BOOLEAN MODE)'));
+        $scoreBindings = ! $fullText ? [] : ($blobOnly ? [$boolean] : ($readBlob ? [$legacyBoolean, $boolean] : [$legacyBoolean]));
+        $contains = '%'.$this->escapeLike($folded).'%';
+        $prefix = $this->escapeLike($folded).'%';
+        $ownerId = (int) ($user?->getKey() ?? 0);
+        $rankText = $readBlob ? 'LOWER(COALESCE(search_blob, title))' : 'LOWER(title)';
+        if ($readBlob) {
+            $titleText = 'COALESCE(search_title, LOWER(title))';
+            $escaped = $this->escapeLike($folded);
+            $exactTitle = "({$titleText} = ? OR {$titleText} LIKE ? ESCAPE '!' OR {$titleText} LIKE ? ESCAPE '!' OR {$titleText} LIKE ? ESCAPE '!' OR {$titleText} LIKE ? ESCAPE '!')";
+            $prefixTitle = "({$titleText} LIKE ? ESCAPE '!' OR {$titleText} LIKE ? ESCAPE '!')";
+            $titleBindings = [$folded, $escaped."\n%", "%\n".$escaped, $escaped.' %', "%\n".$escaped.' %', $prefix, "%\n".$prefix];
+        } else {
+            $exactTitle = "(LOWER(title) = ? OR LOWER(title) LIKE ? ESCAPE '!')";
+            $prefixTitle = "LOWER(title) LIKE ? ESCAPE '!'";
+            $titleBindings = [$folded, $this->escapeLike($folded).' %', $prefix];
+        }
 
-        $builder = SearchDocument::query()
-            ->select([
-                'id',
-                'category',
-                'title',
-                'description',
-                'url',
-                'icon',
-                'visibility',
-                'owner_id',
-                'weight',
-                'popularity',
-                'source_updated_at',
-            ])
-            ->where('status', 'active')
-            ->where(function (Builder $builder) use ($locale): void {
-                $builder->whereNull('locale')->orWhere('locale', $locale);
-            })
-            ->where(function (Builder $builder) use ($user): void {
-                $builder->where('visibility', SearchDocument::VISIBILITY_PUBLIC);
-
+        $base = SearchDocument::query()
+            ->select(['id', 'category', 'title', 'description', 'url', 'icon', 'image_url', 'visibility', 'owner_id', 'weight', 'popularity', 'source_updated_at'])
+            ->where('status', 'active')->whereIn('category', self::types())
+            ->where(fn (Builder $b) => $b->whereNull('locale')->orWhere('locale', $locale))
+            ->where(function (Builder $b) use ($user): void {
+                $b->where('visibility', SearchDocument::VISIBILITY_PUBLIC);
                 if ($user) {
-                    $builder->orWhere(function (Builder $private) use ($user): void {
-                        $private
-                            ->where('visibility', SearchDocument::VISIBILITY_OWNER)
-                            ->where('owner_id', $user->getKey());
-                    });
+                    $b->orWhere(fn (Builder $private) => $private->where('visibility', SearchDocument::VISIBILITY_OWNER)->where('owner_id', $user->getKey()));
                 }
             })
-            ->when($type !== 'all', fn (Builder $builder) => $builder->where('category', $type))
-            // `all` must not become a way past the gate above.
-            ->when(
-                ! LibrarySupport::isEnabled(),
-                fn (Builder $builder) => $builder->where('category', '!=', SearchDocumentIndexer::CATEGORY_LIBRARY),
-            );
-
-        $builder->selectRaw($scoreExpression.' AS fulltext_score', $scoreBindings);
-
-        if ($fullText) {
-            $builder->where(function (Builder $builder) use ($booleanQuery, $likePrefix): void {
-                $builder
-                    ->whereRaw('MATCH(title, description, keywords) AGAINST (? IN BOOLEAN MODE)', [$booleanQuery])
-                    ->orWhereRaw("LOWER(title) LIKE ? ESCAPE '!'", [mb_strtolower($likePrefix)]);
-            });
-        } else {
-            $builder->where(function (Builder $builder) use ($likeContains, $likePrefix, $query): void {
-                // A 1-2 char query is not selective enough for a leading-wildcard
-                // %contains% scan across three columns, so restrict it to a title
-                // prefix match (index-friendly). Longer queries keep full contains.
-                if (mb_strlen($query) < 3) {
-                    $builder->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [mb_strtolower($likePrefix)]);
+            ->where(function (Builder $b) use ($fullText, $readBlob, $blobOnly, $boolean, $legacyBoolean, $contains, $prefix, $folded, $query): void {
+                if ($fullText) {
+                    if ($blobOnly) {
+                        $b->whereRaw('MATCH(search_blob) AGAINST (? IN BOOLEAN MODE)', [$boolean]);
+                    } else {
+                        $b->whereRaw('MATCH(title, description, keywords) AGAINST (? IN BOOLEAN MODE)', [$legacyBoolean]);
+                    }
+                    if ($readBlob && ! $blobOnly) {
+                        $b->orWhereRaw('MATCH(search_blob) AGAINST (? IN BOOLEAN MODE)', [$boolean]);
+                    }
+                    $b->orWhereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$prefix]);
 
                     return;
                 }
-
-                $binding = mb_strtolower($likeContains);
-                $builder
-                    ->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$binding])
-                    ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ? ESCAPE '!'", [$binding])
-                    ->orWhereRaw("LOWER(COALESCE(keywords, '')) LIKE ? ESCAPE '!'", [$binding]);
-            });
-        }
-
-        $lowerQuery = mb_strtolower($query);
-        $builder
-            ->selectRaw(
-                '(CASE
-                    WHEN LOWER(title) = ? THEN 1000
-                    WHEN LOWER(title) LIKE ? THEN 820
-                    WHEN LOWER(title) LIKE ? THEN 520
-                    ELSE 0
-                END)
-                + ('.$scoreExpression.' * 120)
-                + weight
-                + (CASE WHEN popularity > 1000 THEN 1000 ELSE popularity END) * 0.04
-                + CASE WHEN owner_id IS NOT NULL AND owner_id = ? THEN 80 ELSE 0 END AS rank_score,
-                CASE WHEN owner_id IS NOT NULL AND owner_id = ? THEN 1 ELSE 0 END AS is_owned',
-                array_merge([
-                    $lowerQuery,
-                    mb_strtolower($likePrefix),
-                    mb_strtolower($likeContains),
-                ], $scoreBindings, [
-                    (int) ($user?->getKey() ?? 0),
-                    (int) ($user?->getKey() ?? 0),
-                ]),
-            )
-            // The signed-in user's own materials always lead the results,
-            // then everything else by relevance.
-            ->orderByDesc('is_owned')
-            ->orderByDesc('rank_score')
-            ->orderByDesc('weight')
-            ->orderByDesc('popularity')
-            ->orderByDesc('source_updated_at')
-            ->limit($limit);
+                $legacyPattern = mb_strlen($query) < 3 ? $this->escapeLike(mb_strtolower($query)).'%' : '%'.$this->escapeLike(mb_strtolower($query)).'%';
+                $short = mb_strlen($query) < 3;
+                if ($readBlob) {
+                    // A one or two character query keeps a bound, the way the catalogue's own
+                    // short leg does: an unanchored `%ab%` over a LONGTEXT is a full scan.
+                    if (mb_strlen($folded) < 3) {
+                        $b->whereRaw("LOWER(search_blob) LIKE ? ESCAPE '!'", [$prefix]);
+                        if (preg_match('/^[\pL\pN]/u', $folded) === 1) {
+                            $b->orWhereRaw("LOWER(search_blob) LIKE ? ESCAPE '!'", ['% '.$this->escapeLike($folded).'%']);
+                        }
+                    } else {
+                        $b->whereRaw("LOWER(search_blob) LIKE ? ESCAPE '!'", [$contains]);
+                    }
+                }
+                $legacy = function (Builder $old) use ($legacyPattern, $readBlob, $short): void {
+                    if ($readBlob) {
+                        $old->whereNull('search_blob');
+                    }
+                    $old->where(function (Builder $text) use ($legacyPattern, $short): void {
+                        $text->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$legacyPattern]);
+                        if (! $short) {
+                            $text->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ? ESCAPE '!'", [$legacyPattern])
+                                ->orWhereRaw("LOWER(COALESCE(keywords, '')) LIKE ? ESCAPE '!'", [$legacyPattern]);
+                        }
+                    });
+                };
+                $readBlob ? $b->orWhere($legacy) : $b->where($legacy);
+            })
+            ->selectRaw('CASE WHEN owner_id IS NOT NULL AND owner_id = ? THEN 1 ELSE 0 END AS is_owned', [$ownerId])
+            ->selectRaw('((CASE WHEN '.$exactTitle.' THEN '.self::TITLE_HEAD_BONUS.' WHEN '.$prefixTitle.' THEN '.self::TITLE_PREFIX_BONUS.' WHEN '.$rankText.' LIKE ? ESCAPE \'!\' THEN '.self::TITLE_CONTAINS_BONUS.' ELSE 0 END) + (CASE WHEN '.$score.' > '.self::RELEVANCE_CAP.' THEN '.self::RELEVANCE_CAP.' ELSE '.$score.' END) * '.self::RELEVANCE_WEIGHT.' + weight + CASE WHEN description IS NOT NULL AND description <> \'\' THEN 60 ELSE 0 END + CASE WHEN image_url IS NOT NULL THEN 40 ELSE 0 END + CASE WHEN owner_id IS NOT NULL AND owner_id = ? THEN 80 ELSE 0 END) * 100 + (CASE WHEN popularity > 1000 THEN 1000 ELSE popularity END) * 8 AS rank_score',
+                array_merge($titleBindings, [$contains], $scoreBindings, $scoreBindings, [$ownerId]));
 
         try {
-            $documents = $this->fetchDocuments($builder);
+            $totals = $this->fetchDocuments(SearchDocument::query()->fromSub((clone $base)->toBase(), 'matching')
+                ->selectRaw('category, COUNT(*) AS aggregate')->groupBy('category'))
+                ->mapWithKeys(fn (SearchDocument $row): array => [(string) $row->category => (int) $row->getAttribute('aggregate')])->all();
+            // GROUP BY leaves the row order to the engine, and the tab strip is rendered from
+            // these keys: without a fixed order the tabs reshuffle between two identical
+            // requests. The vocabulary's own order is the one the product already states.
+            $totals = array_replace(array_intersect_key(array_fill_keys(self::types(), 0), $totals), $totals);
+            $total = $type === 'all' ? array_sum($totals) : ($totals[$type] ?? 0);
+            $lastPage = max(1, (int) ceil(min($total, self::CATEGORY_DEPTH) / self::PAGE_SIZE));
+            // Neither layout of the `all` tab paginates, so reporting anything but page 1
+            // there would name a page the response does not serve.
+            $page = $type === 'all' ? 1 : max(1, min($page, $lastPage));
+
+            $ranked = SearchDocument::query()->fromSub($base->toBase(), 'matching')
+                ->selectRaw('matching.*, ROW_NUMBER() OVER (PARTITION BY category ORDER BY is_owned DESC, rank_score DESC, weight DESC, popularity DESC, source_updated_at DESC, id DESC) AS category_rank, ROW_NUMBER() OVER (PARTITION BY category ORDER BY rank_score DESC, id DESC) AS score_rank');
+            $headed = SearchDocument::query()->fromSub($ranked->toBase(), 'ranked')
+                ->selectRaw('ranked.*, AVG(CASE WHEN score_rank <= 3 THEN rank_score ELSE NULL END) OVER (PARTITION BY category) AS category_head, MAX(rank_score) OVER (PARTITION BY category) AS category_top, MAX(weight) OVER (PARTITION BY category) AS category_weight');
+            $scored = SearchDocument::query()->fromSub($headed->toBase(), 'headed')
+                ->selectRaw('headed.*, MAX(category_head) OVER () AS best_head');
+            $rows = SearchDocument::query()->fromSub($scored->toBase(), 'candidates')
+                ->select('candidates.*')->where('category_rank', '<=', self::CATEGORY_DEPTH);
+
+            if ($type !== 'all') {
+                $rows->where('category', $type)->orderBy('category_rank')->offset(($page - 1) * self::PAGE_SIZE)->limit(self::PAGE_SIZE);
+            } elseif ($layout === 'blocks') {
+                $rows->where('category_rank', '<=', self::ROWS_PER_BLOCK)->orderByDesc('category_head')->orderByDesc('category_weight')->orderBy('category')->orderBy('category_rank');
+            } else {
+                $rows->orderByRaw('CASE WHEN category_head < best_head * ? THEN 1 ELSE 0 END', [self::DROPDOWN_FLOOR])->orderByRaw('1.0 * rank_score / CASE WHEN category_top = 0 THEN 1 ELSE category_top END DESC')->orderBy('category_rank')->orderByDesc('category_head')->orderBy('category')->limit($limit);
+            }
+            $documents = $this->fetchDocuments($rows);
         } catch (QueryException $exception) {
-            if (! $fullText || ! $this->isFullTextSyntaxError($exception)) {
+            if (! $fullText || ! FullTextAvailability::rejected($exception)) {
                 throw $exception;
             }
+            Log::warning('search.fulltext_rejected', ['query_hash' => hash('sha256', $boolean), 'sqlstate' => $exception->errorInfo[0] ?? null, 'driver_code' => $exception->errorInfo[1] ?? null]);
 
-            Log::warning('search.fulltext_rejected', [
-                'query_hash' => hash('sha256', $booleanQuery),
-                'sqlstate' => $exception->errorInfo[0] ?? null,
-                'driver_code' => $exception->errorInfo[1] ?? null,
-            ]);
-
-            return $this->queryDocuments($user, $query, $type, $locale, $limit, false);
+            return $this->queryLayout($user, $query, $type, $locale, $limit, $page, $layout, false);
         }
 
-        return $documents
-            ->map(fn (SearchDocument $document): array => [
-                'type' => (string) $document->category,
-                'type_label' => __('search.types.'.$document->category, [], $locale),
-                'title' => (string) $document->title,
-                'description' => (string) ($document->description ?? ''),
-                'url' => (string) $document->url,
-                'icon' => (string) ($document->icon ?: 'search'),
-            ])
-            ->values()
-            ->all();
+        $results = $documents->map(fn (SearchDocument $document): array => [
+            'type' => (string) $document->category,
+            'type_label' => __('search.types.'.$document->category, [], $locale),
+            'title' => (string) $document->title,
+            'description' => (string) ($document->description ?? ''),
+            'url' => $document->category === SearchDocumentIndexer::CATEGORY_PRICING ? (string) preg_replace('~^/[^/]+/pricing(?=#|$)~', '/'.$locale.'/pricing', (string) $document->url) : (string) $document->url,
+            'icon' => (string) ($document->icon ?: 'search'),
+            'image' => $document->image_url,
+            'image_kind' => $document->image_url ? ($document->category === 'library' ? 'cover' : 'thumbnail') : 'placeholder',
+        ])->all();
+        $groups = collect($results)->groupBy('type')->map(fn ($group) => $group->values()->all())->all();
+        $blocks = [];
+        if ($type === 'all' && $layout === 'blocks') {
+            foreach ($groups as $category => $items) {
+                $blocks[] = ['category' => $category, 'total' => $totals[$category] ?? count($items), 'results' => $items];
+            }
+        }
+        if ($total === 0) {
+            $logQuery = SearchText::query($query);
+            Log::info('search.zero_results', ['query_hash' => hash('sha256', $logQuery), 'token_count' => count(preg_split('/\s+/', trim($logQuery), -1, PREG_SPLIT_NO_EMPTY)), 'locale' => $locale, 'type' => $type]);
+        }
+
+        return ['query' => $query, 'type' => $type, 'locale' => $locale, 'count' => count($results), 'total' => $total, 'totals' => $totals, 'page' => $page, 'has_more' => $type !== 'all' && $page < $lastPage, 'depth_limited' => $type !== 'all' && $total > self::CATEGORY_DEPTH && $page === $lastPage, 'blocks' => $blocks, 'results' => $results, 'groups' => $groups, 'suggestions' => $total === 0 ? $this->suggestions($locale) : []];
     }
 
     /**
@@ -222,12 +260,6 @@ class SearchService
     protected function fetchDocuments(Builder $builder): EloquentCollection
     {
         return $builder->get();
-    }
-
-    private function isFullTextSyntaxError(QueryException $exception): bool
-    {
-        return ($exception->errorInfo[0] ?? null) === '42000'
-            && (int) ($exception->errorInfo[1] ?? 0) === 1064;
     }
 
     protected function supportsFullText(string $query, string $booleanQuery): bool
@@ -261,7 +293,9 @@ class SearchService
         // library hits from the guest cache for the rest of its window.
         $gates = LibrarySupport::isEnabled() ? 'l1' : 'l0';
 
-        return 'search:v1:'.$gates.':'.$locale.':'.$type.':'.$limit.':'.sha1(mb_strtolower($query));
+        $reader = ! config('search.blob_reads_enabled') ? 'legacy' : (config('search.blob_only') ? 'blob-only' : 'dual');
+
+        return 'search:v2:'.$gates.':'.$reader.':'.$locale.':'.$type.':'.$limit.':'.sha1(mb_strtolower($query));
     }
 
     private function emptyPayload(?string $query, string $type, string $locale): array
@@ -271,6 +305,12 @@ class SearchService
             'type' => $type,
             'locale' => $locale,
             'count' => 0,
+            'total' => 0,
+            'totals' => [],
+            'page' => 1,
+            'has_more' => false,
+            'depth_limited' => false,
+            'blocks' => [],
             'results' => [],
             'groups' => [],
             'suggestions' => $this->suggestions($locale),
@@ -282,11 +322,16 @@ class SearchService
      */
     private function suggestions(string $locale): array
     {
-        return [
+        $suggestions = [
             ['title' => __('navigation.games', [], $locale), 'url' => Localization::path('/games', $locale)],
             ['title' => __('games.online_quiz_title', [], $locale), 'url' => Localization::path('/games/online-quiz', $locale)],
             ['title' => __('materials.crossword_title', [], $locale), 'url' => Localization::path('/materials/crossword/create', $locale)],
             ['title' => __('navigation.videos', [], $locale), 'url' => Localization::path('/videos', $locale)],
         ];
+        if (LibrarySupport::isEnabled()) {
+            $suggestions[] = ['title' => __('search.types.library', [], $locale), 'url' => Localization::path('/library', $locale)];
+        }
+
+        return $suggestions;
     }
 }

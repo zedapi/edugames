@@ -28,7 +28,8 @@ const DECK_LAYOUTS = [
 require_once __DIR__.'/DeckScriptMap.php';
 
 final class DeckValidationException extends RuntimeException {}
-final class DeckUpstreamException extends RuntimeException {}
+class DeckUpstreamException extends RuntimeException {}
+final class DeckTransportException extends DeckUpstreamException {}
 
 function deck_env(string $key, ?string $default = null): ?string
 {

@@ -6,16 +6,24 @@ use App\Models\LibraryBook;
 use App\Models\LibraryBookGrade;
 use App\Models\MediaAsset;
 use App\Models\User;
+use App\Services\Library\LibraryAccessService;
+use App\Services\Library\LibraryCatalogueService;
+use App\Services\Library\LibraryCoverUrlService;
 use App\Services\Search\SearchDocumentIndexer;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     config()->set('edugames.library.enabled', true);
+    config()->set('search.blob_reads_enabled', true);
 });
 
 function catalogueBook(array $overrides = [], array $gradeNumbers = []): LibraryBook
@@ -143,6 +151,39 @@ it('escapes wildcards in the search term rather than matching on them', function
     $this->get('/uz/library?q=%')->assertOk()->assertDontSee('Aniq nom');
     $this->get('/uz/library?q='.urlencode('A%q'))->assertOk()->assertDontSee('Aniq nom');
     $this->get('/uz/library?q=niq')->assertOk()->assertSee('Aniq nom');
+    $this->get('/uz/library?'.http_build_query(['q' => "''"]))->assertOk()->assertDontSee('Aniq nom');
+});
+
+it('matches a grade query against indexed facets without including other grades', function (): void {
+    catalogueBook(['title' => 'Yettinchi darslik'], [7]);
+    catalogueBook(['title' => 'Birinchi darslik'], [1]);
+
+    $this->get('/uz/library?q=7-sinf')->assertOk()->assertSee('Yettinchi darslik')->assertDontSee('Birinchi darslik');
+    $this->get('/uz/library?q=7%20класс')->assertOk()->assertSee('Yettinchi darslik')->assertDontSee('Birinchi darslik');
+});
+
+it('keeps short title prefixes searchable when grade facets precede the title', function (): void {
+    catalogueBook(['title' => 'Fizika darsligi'], [7]);
+
+    $this->get('/uz/library?q=fi')->assertOk()->assertSee('Fizika darsligi');
+});
+
+it('keeps legacy catalogue counts stable during a partial blob backfill', function (): void {
+    $first = catalogueBook(['title' => 'Fizika 7-sinf birinchi'], [7]);
+    $second = catalogueBook(['title' => 'Fizika 7-sinf ikkinchi'], [7]);
+    \App\Models\SearchDocument::query()->where('searchable_id', $first->id)->where('searchable_type', 'library_book')->update(['search_blob' => null]);
+    \App\Models\SearchDocument::query()->where('searchable_id', $second->id)->where('searchable_type', 'library_book')->update(['search_blob' => 'sinf07 unrelated']);
+    config(['search.blob_reads_enabled' => false]);
+    $this->get('/uz/library?q=fizika')->assertOk()->assertSee('Fizika 7-sinf birinchi')->assertSee('Fizika 7-sinf ikkinchi');
+    $this->get('/uz/library?q=7-sinf')->assertOk()->assertSee('Fizika 7-sinf birinchi')->assertSee('Fizika 7-sinf ikkinchi');
+
+    app(SearchDocumentIndexer::class)->indexModel($first->fresh());
+    app(SearchDocumentIndexer::class)->indexModel($second->fresh());
+    $this->get('/uz/library?q=fizika')->assertOk()->assertSee('Fizika 7-sinf birinchi')->assertSee('Fizika 7-sinf ikkinchi');
+    $this->get('/uz/library?q=7-sinf')->assertOk()->assertSee('Fizika 7-sinf birinchi')->assertSee('Fizika 7-sinf ikkinchi');
+    config(['search.blob_reads_enabled' => true]);
+    $this->get('/uz/library?q=fizika')->assertOk()->assertSee('Fizika 7-sinf birinchi')->assertSee('Fizika 7-sinf ikkinchi');
+    $this->get('/uz/library?q=7-sinf')->assertOk()->assertSee('Fizika 7-sinf birinchi')->assertSee('Fizika 7-sinf ikkinchi');
 });
 
 /**
@@ -509,4 +550,95 @@ it('offers only languages that hold a published book', function (): void {
         ->assertSee('value="uz"', false)
         ->assertDontSee('value="ru"', false)
         ->assertDontSee('value="en"', false);
+});
+
+function catalogueServiceRejectingFullText(array $errorInfo): LibraryCatalogueService
+{
+    return new class($errorInfo, app(LibraryCoverUrlService::class), app(LibraryAccessService::class)) extends LibraryCatalogueService
+    {
+        private bool $rejected = false;
+
+        public function __construct(
+            private readonly array $errorInfo,
+            LibraryCoverUrlService $covers,
+            LibraryAccessService $access,
+        ) {
+            parent::__construct($covers, $access);
+        }
+
+        protected function supportsFullText(string $term, string $boolean): bool
+        {
+            // The driver list is the only thing this double replaces: it answers as a
+            // MySQL connection would, and still honours the degradation switch.
+            return $this->fullTextAvailable && mb_strlen($term) >= 3 && $boolean !== '';
+        }
+
+        protected function paginateOnce(array $filters): LengthAwarePaginator
+        {
+            if (! $this->rejected) {
+                // Builds the reader's own query, so the full-text decision is recorded,
+                // then answers the way a server with no FULLTEXT index answers.
+                $this->query($filters)->toSql();
+                $this->rejected = true;
+                $previous = new PDOException('rejected');
+                $previous->errorInfo = $this->errorInfo;
+
+                throw new QueryException('mysql', 'select 1', [], $previous);
+            }
+
+            return parent::paginateOnce($filters);
+        }
+    };
+}
+
+it('degrades the catalogue to the portable predicate when the column has no full-text index', function (): void {
+    catalogueBook(['title' => 'Fizika darsligi'], [7]);
+    app()->instance(LibraryCatalogueService::class, catalogueServiceRejectingFullText(['HY000', 1191, 'no matching key']));
+    Log::spy();
+
+    $this->get('/uz/library?q=fizika')->assertOk()->assertSee('Fizika darsligi');
+
+    Log::shouldHaveReceived('warning')
+        ->withArgs(fn (string $message, array $context): bool => $message === 'library.fulltext_rejected'
+            // The literal the search reader hashes for this query, so one refused
+            // query correlates across both logs.
+            && $context['query_hash'] === hash('sha256', '+fizika*')
+            && $context['driver_code'] === 1191
+            && ! str_contains(json_encode($context), 'fizika'))
+        ->once();
+});
+
+it('does not hide any other catalogue database failure behind the portable predicate', function (): void {
+    catalogueBook(['title' => 'Fizika darsligi'], [7]);
+    app()->instance(LibraryCatalogueService::class, catalogueServiceRejectingFullText(['HY000', 2006, 'server has gone away']));
+    Log::spy();
+
+    $this->get('/uz/library?q=fizika')->assertStatus(500);
+
+    Log::shouldNotHaveReceived('warning', fn (string $message): bool => $message === 'library.fulltext_rejected');
+});
+
+it('does not swallow a full-text refusal on a query that never used the index', function (): void {
+    catalogueBook(['title' => 'Fizika darsligi'], [7]);
+    app()->instance(LibraryCatalogueService::class, catalogueServiceRejectingFullText(['HY000', 1191, 'no matching key']));
+    Log::spy();
+
+    // Two characters: the reader is on its LIKE leg, so a missing index cannot be the
+    // cause and retrying would only hide the real failure.
+    $this->get('/uz/library?q=fi')->assertStatus(500);
+
+    Log::shouldNotHaveReceived('warning', fn (string $message): bool => $message === 'library.fulltext_rejected');
+});
+
+it('leaves the degradation behind with the read that caused it', function (): void {
+    catalogueBook(['title' => 'Fizika darsligi'], [7]);
+    $service = catalogueServiceRejectingFullText(['HY000', 1191, 'no matching key']);
+    app()->instance(LibraryCatalogueService::class, $service);
+
+    $this->get('/uz/library?q=fizika')->assertOk()->assertSee('Fizika darsligi');
+
+    // `query()` is public and resets nothing, so a degradation that outlived its read
+    // would hand this caller the LIKE predicate for good.
+    $filters = $service->filters(Request::create('/uz/library?q=fizika'));
+    expect(strtolower($service->query($filters)->toSql()))->toContain('match');
 });

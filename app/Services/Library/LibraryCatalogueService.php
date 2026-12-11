@@ -8,15 +8,19 @@ use App\Models\EducationSubject;
 use App\Models\LibraryBook;
 use App\Models\User;
 use App\Services\Search\BooleanModeQuery;
+use App\Services\Search\FullTextAvailability;
 use App\Support\ContentLanguages;
 use App\Support\Localization;
 use App\Support\QueryParam;
+use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class LibraryCatalogueService
 {
@@ -25,6 +29,8 @@ class LibraryCatalogueService
     public const ALL_LANGUAGES = 'all';
 
     private const OPTIONS_CACHE_SECONDS = 300;
+
+    protected bool $fullTextAvailable = true;
 
     public function __construct(
         private readonly LibraryCoverUrlService $covers,
@@ -68,6 +74,43 @@ class LibraryCatalogueService
      * @return LengthAwarePaginator<int, LibraryBook>
      */
     public function paginate(array $filters): LengthAwarePaginator
+    {
+        $this->fullTextAvailable = true;
+        $attemptedFullText = $filters['q'] !== '' && $this->fullTextEligible($filters['q']);
+        // The same string the search reader hashes, so one refused query is one
+        // correlatable pair of lines rather than two unrelated incidents.
+        $queryHash = hash('sha256', BooleanModeQuery::build($this->readerTerm($filters['q'])));
+
+        try {
+            return $this->paginateOnce($filters);
+        } catch (QueryException $exception) {
+            // The reader can be switched on ahead of its index; the search page degrades
+            // to LIKE rather than answering 500, and the catalogue reads the same column.
+            if (! $attemptedFullText || ! FullTextAvailability::rejected($exception)) {
+                throw $exception;
+            }
+
+            Log::warning('library.fulltext_rejected', [
+                'query_hash' => $queryHash,
+                'sqlstate' => $exception->errorInfo[0] ?? null,
+                'driver_code' => $exception->errorInfo[1] ?? null,
+            ]);
+            $this->fullTextAvailable = false;
+
+            return $this->paginateOnce($filters);
+        } finally {
+            // The degradation belongs to this read alone. `query()` is public and does not
+            // reset it, so leaving it false would silently hand the next caller on this
+            // instance the LIKE predicate.
+            $this->fullTextAvailable = true;
+        }
+    }
+
+    /**
+     * @param  array{language: string, grade: int|null, subject: string|null, type: string|null, q: string, sort: string}  $filters
+     * @return LengthAwarePaginator<int, LibraryBook>
+     */
+    protected function paginateOnce(array $filters): LengthAwarePaginator
     {
         $perPage = max(1, (int) config('edugames.library.per_page', 12));
 
@@ -338,34 +381,122 @@ class LibraryCatalogueService
     }
 
     /**
+     * The term each reader hands `supportsFullText()`, so the recovery leg asks the same
+     * question the branch it is recovering from asked.
+     */
+    private function fullTextEligible(string $term): bool
+    {
+        $term = $this->readerTerm($term);
+
+        return $this->supportsFullText($term, BooleanModeQuery::build($term));
+    }
+
+    /**
+     * What the active branch searches on: folded while blob reads are on, the raw term on
+     * the legacy leg. `SearchService` derives its own from the same two cases.
+     */
+    private function readerTerm(string $term): string
+    {
+        return config('search.blob_reads_enabled') ? SearchText::query($term) : $term;
+    }
+
+    /**
+     * The one place the reader decides to use `MATCH`, so the recovery leg in paginate()
+     * has a single switch to turn off. Reached from both the blob and the legacy branch.
+     */
+    protected function supportsFullText(string $term, string $boolean): bool
+    {
+        if (! $this->fullTextAvailable || mb_strlen($term) < 3 || $boolean === '') {
+            return false;
+        }
+
+        return in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
+    }
+
+    /**
      * @param  Builder<LibraryBook>  $query
      */
     private function intersectSearchDocuments(Builder $query, string $term): void
     {
+        if (! config('search.blob_reads_enabled')) {
+            $this->intersectLegacySearchDocuments($query, $term);
+
+            return;
+        }
+        $original = $term;
+        $term = SearchText::query($term);
+        if ($term === '') {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
         $escaped = $this->escapeLike($term);
         $boolean = BooleanModeQuery::build($term);
-        $fullText = mb_strlen($term) >= 3
-            && $boolean !== ''
-            && in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
+        $legacyBoolean = BooleanModeQuery::build($original);
+        $fullText = $this->supportsFullText($term, $boolean);
 
-        $query->whereIn('library_books.id', function ($sub) use ($term, $escaped, $fullText, $boolean): void {
+        $query->whereIn('library_books.id', function ($sub) use ($term, $escaped, $fullText, $boolean, $legacyBoolean): void {
             $sub->select('searchable_id')
                 ->from('search_documents')
                 ->where('searchable_type', 'library_book')
                 ->where('status', 'active');
 
             if ($fullText) {
-                $sub->whereRaw('MATCH(title, description, keywords) AGAINST (? IN BOOLEAN MODE)', [$boolean]);
+                if (config('search.blob_only')) {
+                    $sub->whereRaw('MATCH(search_blob) AGAINST (? IN BOOLEAN MODE)', [$boolean]);
+                } else {
+                    $sub->where(function ($inner) use ($boolean, $legacyBoolean): void {
+                        $inner->whereRaw('MATCH(title, description, keywords) AGAINST (? IN BOOLEAN MODE)', [$legacyBoolean])
+                            ->orWhereRaw('MATCH(search_blob) AGAINST (? IN BOOLEAN MODE)', [$boolean]);
+                    });
+                }
 
                 return;
             }
 
             if (mb_strlen($term) < 3) {
-                $sub->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [mb_strtolower($escaped.'%')]);
+                $sub->where(function ($inner) use ($term, $escaped): void {
+                    $inner->whereRaw("LOWER(COALESCE(search_blob, title)) LIKE ? ESCAPE '!'", [mb_strtolower($escaped.'%')]);
+                    if (preg_match('/^[\pL\pN]/u', $term) === 1) {
+                        $inner->orWhereRaw("LOWER(search_blob) LIKE ? ESCAPE '!'", [mb_strtolower('% '.$escaped.'%')]);
+                    }
+                });
 
                 return;
             }
 
+            $binding = mb_strtolower('%'.$escaped.'%');
+            $sub->where(function ($inner) use ($binding): void {
+                $inner->whereRaw("LOWER(search_blob) LIKE ? ESCAPE '!'", [$binding])
+                    ->orWhere(function ($legacy) use ($binding): void {
+                        $legacy->whereNull('search_blob')->where(function ($text) use ($binding): void {
+                            $text->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$binding])
+                                ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ? ESCAPE '!'", [$binding])
+                                ->orWhereRaw("LOWER(COALESCE(keywords, '')) LIKE ? ESCAPE '!'", [$binding]);
+                        });
+                    });
+            });
+        });
+    }
+
+    private function intersectLegacySearchDocuments(Builder $query, string $term): void
+    {
+        $escaped = $this->escapeLike($term);
+        $boolean = BooleanModeQuery::build($term);
+        $fullText = $this->supportsFullText($term, $boolean);
+        $query->whereIn('library_books.id', function ($sub) use ($term, $escaped, $fullText, $boolean): void {
+            $sub->select('searchable_id')->from('search_documents')
+                ->where('searchable_type', 'library_book')->where('status', 'active');
+            if ($fullText) {
+                $sub->whereRaw('MATCH(title, description, keywords) AGAINST (? IN BOOLEAN MODE)', [$boolean]);
+
+                return;
+            }
+            if (mb_strlen($term) < 3) {
+                $sub->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [mb_strtolower($escaped.'%')]);
+
+                return;
+            }
             $binding = mb_strtolower('%'.$escaped.'%');
             $sub->where(function ($inner) use ($binding): void {
                 $inner->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$binding])

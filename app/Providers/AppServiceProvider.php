@@ -800,6 +800,15 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('media.images', function (Request $request) {
             return $this->identityAndIpLimits($request, 'media.images', 300, 600);
         });
+
+        // Its own bucket rather than `media.images`. Cover URLs are public and one per
+        // book, so a sweep of the catalogue is the shape that fills a bucket, and each
+        // miss costs a decode and a resize. Sharing the bucket would let that sweep
+        // refuse every other image on the page from the same address. The ceilings match
+        // media.images until staging prices the real cold-miss rate.
+        RateLimiter::for('library.covers', function (Request $request) {
+            return $this->identityAndIpLimits($request, 'library.covers', 300, 600);
+        });
     }
 
     private function authLimit(string $key, int $decayMinutes, int $maxAttempts, string $errorField): Limit

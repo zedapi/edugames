@@ -2269,6 +2269,7 @@ window.headerGlobalSearch = (config = {}) => ({
     idBase: typeof config.id === 'string' && config.id.trim() !== '' ? config.id.trim() : 'global-search',
     query: '',
     results: [],
+    total: 0,
     popularSuggestions: Array.isArray(config.suggestions) ? config.suggestions : [],
     recentSearches: [],
     loading: false,
@@ -2817,6 +2818,7 @@ window.headerGlobalSearch = (config = {}) => ({
     },
     applyPayload(payload) {
         this.results = Array.isArray(payload?.results) ? payload.results : [];
+        this.total = Number(payload?.total ?? 0);
 
         if (Array.isArray(payload?.suggestions) && payload.suggestions.length > 0) {
             this.popularSuggestions = payload.suggestions;
@@ -2856,6 +2858,7 @@ window.headerGlobalSearch = (config = {}) => ({
             url.searchParams.set('type', 'all');
             url.searchParams.set('locale', config.locale || document.documentElement.lang || 'uz');
             url.searchParams.set('limit', String(config.limit || 8));
+            url.searchParams.set('layout', 'flat');
 
             const response = await fetch(url, {
                 credentials: 'same-origin',

@@ -34,6 +34,19 @@ class CdnMediaClient
      */
     public const CACHE_MARGIN_SECONDS = 60;
 
+    /** Maximum duration of the request retry ladder, or null when no timeout is set. */
+    public static function requestTimeBudgetSeconds(): ?int
+    {
+        $timeout = (int) config('edugames.media.cdn.timeout', 60);
+        if ($timeout <= 0) {
+            return null;
+        }
+
+        $delayMs = self::RETRY_DELAY_MS * self::SEND_ATTEMPTS * (self::SEND_ATTEMPTS - 1) / 2;
+
+        return self::SEND_ATTEMPTS * $timeout + (int) ceil($delayMs / 1000);
+    }
+
     public function enabled(): bool
     {
         $enabled = (bool) config('edugames.media.cdn.enabled', false)

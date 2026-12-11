@@ -13,8 +13,10 @@ use App\Models\SavedItem;
 use App\Models\SearchDocument;
 use App\Models\VideoLesson;
 use App\Services\Games\GameContentService;
+use App\Support\ContentLanguages;
 use App\Support\DatabaseReadiness;
 use App\Support\Localization;
+use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +43,10 @@ class SearchDocumentIndexer
 
     private ?bool $searchDocumentsTableExists = null;
 
-    private ?bool $educationSubjectHasIsActive = null;
+    private bool $searchBlobColumnExists = false;
+
+    /** @var array<int, int|null>|null */
+    private ?array $gradeNumbersById = null;
 
     /**
      * @return array<int, class-string<Model>>
@@ -68,7 +73,7 @@ class SearchDocumentIndexer
     {
         return match ($modelClass) {
             ContentSet::class, OnlineQuizSubject::class => ['grade:id,name,name_ru,number', 'subject:id,name,name_ru,name_en,name_de,name_es'],
-            LibraryBook::class => ['subject:id,name,name_ru,name_en,name_de,name_es'],
+            LibraryBook::class => ['subject:id,name,name_ru,name_en,name_de,name_es', 'grades', 'coverMedia:id,uuid'],
             default => [],
         };
     }
@@ -84,7 +89,6 @@ class SearchDocumentIndexer
             $model instanceof SavedItem => $this->savedItemPayload($model),
             $model instanceof BlogPost => $this->blogPostPayload($model),
             $model instanceof VideoLesson => $this->videoLessonPayload($model),
-            $model instanceof EducationSubject => $this->educationSubjectPayload($model),
             $model instanceof OnlineQuizSubject => $this->onlineQuizSubjectPayload($model),
             $model instanceof Plan => $this->planPayload($model),
             $model instanceof LibraryBook => $this->libraryBookPayload($model),
@@ -120,14 +124,27 @@ class SearchDocumentIndexer
         }
 
         $count = 0;
+        $written = [];
 
         foreach (Localization::enabledLocales() as $locale) {
             foreach ($this->staticGamePayloads($locale) as $payload) {
                 SearchDocument::query()->updateOrCreate([
                     'document_key' => $payload['document_key'],
                 ], $payload);
+                $written[] = $payload['document_key'];
                 $count++;
             }
+        }
+
+        // A game taken out of the catalog has no model to drive a delete, and this class is
+        // exempt from the drift gate, so without this its rows stay active and keep
+        // answering searches for a game the catalog no longer offers. Only ever runs with a
+        // non-empty catalogue, so a configuration that fails to load deletes nothing.
+        if ($written !== []) {
+            SearchDocument::query()
+                ->where('searchable_type', 'static_game')
+                ->whereNotIn('document_key', $written)
+                ->delete();
         }
 
         return $count;
@@ -161,6 +178,7 @@ class SearchDocumentIndexer
             'visibility' => $visibility,
             'title' => (string) $set->title,
             'description' => (string) $set->description,
+            'facets' => $this->contentSetGradeFacets($set),
             'keywords' => implode(' ', array_filter([
                 $gameKey,
                 ...$this->educationTerms($set->subject, $set->grade),
@@ -186,6 +204,11 @@ class SearchDocumentIndexer
 
         $metadata = is_array($item->metadata) ? $item->metadata : [];
         $tags = is_array($item->tags) ? $item->tags : [];
+        $grade = SearchText::query((string) $item->grade_label);
+        if (preg_match('/^\d{1,2}$/', $grade)) {
+            $grade = 'sinf'.str_pad((string) (int) $grade, 2, '0', STR_PAD_LEFT);
+        }
+        preg_match('/\bsinf\d{2}\b/', $grade, $gradeFacet);
 
         // Match the public browse/view rule (SavedMaterialService::publicFeed /
         // findForViewer): a material is publicly discoverable when its visibility
@@ -205,6 +228,7 @@ class SearchDocumentIndexer
             'category' => self::CATEGORY_MATERIALS,
             'visibility' => $visibility,
             'title' => (string) $item->title,
+            'facets' => $gradeFacet[0] ?? '',
             'description' => implode(' - ', array_filter([
                 $item->subject_name,
                 $item->grade_label,
@@ -230,6 +254,29 @@ class SearchDocumentIndexer
             'published_at' => $item->published_at,
             'source_updated_at' => $item->updated_at,
         ]);
+    }
+
+    private function contentSetGradeFacets(ContentSet $set): string
+    {
+        $ids = $set->selectedGradeIds();
+        if ($ids === []) {
+            return '';
+        }
+        if (count($ids) === 1 && $ids[0] === (int) $set->grade_id) {
+            $numbers = [$set->grade?->number];
+        } else {
+            // A rebuild reuses this indexer, so multi-grade sets share one lookup
+            // of the small grade table rather than issuing one query per set.
+            $this->gradeNumbersById ??= EducationGrade::query()->pluck('number', 'id')->all();
+            $numbers = array_map(fn (int $id) => $this->gradeNumbersById[$id] ?? null, $ids);
+        }
+        $numbers = array_values(array_unique(array_filter(array_map(
+            static fn ($number): int => (int) $number,
+            $numbers,
+        ), static fn (int $number): bool => $number >= 1 && $number <= 99)));
+        sort($numbers);
+
+        return implode(' ', array_map(static fn (int $number): string => 'sinf'.str_pad((string) $number, 2, '0', STR_PAD_LEFT), $numbers));
     }
 
     /**
@@ -300,10 +347,18 @@ class SearchDocumentIndexer
             'visibility' => SearchDocument::VISIBILITY_PUBLIC,
             'title' => (string) $book->title,
             'description' => (string) ($book->description ?: $authors),
-            'keywords' => $this->plainText(trim($authors.' '.$book->publisher.' '.($book->subject->name ?? '')), 400),
+            'keywords' => implode(' ', array_filter([
+                $authors, $book->publisher, $book->subject?->name, $book->subject?->name_ru,
+                $book->subject?->name_en, $book->subject?->name_de, $book->subject?->name_es,
+                $book->isbn, $book->publish_year, $book->language,
+                ContentLanguages::nativeName($book->language), ContentLanguages::englishName($book->language),
+                ...array_map(fn (string $language): string => $book->type()->label($language), Localization::enabledLocales()),
+            ])),
+            'facets' => $book->grades->pluck('grade_number')->filter()->map(fn ($grade): string => 'sinf'.str_pad((string) $grade, 2, '0', STR_PAD_LEFT))->implode(' '),
+            'image_url' => $book->coverMedia === null ? null : Localization::configuredOrigin().route('library.covers.thumb', ['mediaAsset' => $book->coverMedia->uuid, 'width' => 192], false),
             'url' => Localization::path('/library/'.$book->active_slug, $locale),
             'icon' => 'library',
-            'weight' => 700,
+            'weight' => 780,
             'popularity' => (int) $book->views_count,
             'published_at' => $book->created_at,
             'source_updated_at' => $book->updated_at,
@@ -332,45 +387,12 @@ class SearchDocumentIndexer
             'title' => (string) $lesson->title,
             'description' => (string) $lesson->description,
             'keywords' => implode(' ', array_filter([$lesson->oembed_title, $lesson->oembed_author_name, $lesson->youtube_id])),
+            'image_url' => $lesson->thumbnailUrl(),
             'url' => Localization::path('/videos/'.$lesson->slug, $locale),
             'icon' => 'play-circle',
             'weight' => 700,
             'published_at' => $lesson->published_at,
             'source_updated_at' => $lesson->updated_at,
-        ]);
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function educationSubjectPayload(EducationSubject $subject): ?array
-    {
-        if ($this->educationSubjectsHaveIsActive() && ! $subject->is_active) {
-            return null;
-        }
-
-        return $this->payload([
-            'document_key' => $this->documentKey($subject::class, (int) $subject->getKey()),
-            'searchable_type' => 'education_subject',
-            'searchable_id' => (int) $subject->getKey(),
-            'locale' => null,
-            'category' => self::CATEGORY_SUBJECTS,
-            'visibility' => SearchDocument::VISIBILITY_PUBLIC,
-            'title' => (string) $subject->name,
-            'description' => (string) ($subject->description_uz ?: $subject->description_ru),
-            'keywords' => implode(' ', array_filter([
-                $subject->slug,
-                $subject->code,
-                $subject->category,
-                $subject->name_ru,
-                $subject->name_en,
-                $subject->name_de,
-                $subject->name_es,
-            ])),
-            'url' => Localization::path('/games?subject='.$subject->getKey()),
-            'icon' => $subject->icon ?: 'book-open',
-            'weight' => 680,
-            'source_updated_at' => $subject->updated_at,
         ]);
     }
 
@@ -595,6 +617,31 @@ class SearchDocumentIndexer
         $payload['title'] = Str::limit($this->plainText((string) ($payload['title'] ?? ''), 255), 255, '');
         $payload['description'] = $this->plainText((string) ($payload['description'] ?? ''), 700) ?: null;
         $payload['keywords'] = $this->plainText((string) ($payload['keywords'] ?? ''), 8000) ?: null;
+        $this->searchBlobColumnExists = $this->searchBlobColumnExists || Schema::hasColumn('search_documents', 'search_blob');
+        if ($this->searchBlobColumnExists) {
+            // A newline cannot survive SearchText's whitespace collapse, so it safely
+            // separates the two transliterated title variants for exact/prefix scoring.
+            $titleVariants = SearchText::variants($payload['title']);
+            $payload['search_title'] = implode("\n", $titleVariants);
+            $body = implode(' ', array_filter(SearchText::variants(implode(' ', array_filter([
+                $payload['title'], $payload['description'], $payload['keywords'],
+            ]))), static fn (string $variant): bool => $variant !== ''));
+            $facets = trim((string) ($payload['facets'] ?? ''));
+            $blob = trim($facets.' '.$body);
+            $alternate = $titleVariants[1] ?? '';
+            // Move the alternate spelling forward only when the 16k cap would drop it.
+            // A short document keeps that spelling beside the words that follow it.
+            if ($alternate !== '' && mb_strlen($blob) > 16000 && ! str_contains(mb_substr($blob, 0, 16000), $alternate)) {
+                $body = trim((string) preg_replace('/(?<![a-z0-9])'.preg_quote($alternate, '/').'(?![a-z0-9])/', ' ', $body, 1));
+                $body = preg_replace('/\s+/u', ' ', $body) ?? $body;
+                $blob = trim($facets.' '.$alternate.' '.$body);
+            }
+            $payload['search_blob'] = mb_substr($blob, 0, 16000);
+            $payload['image_url'] = $this->imageUrl($payload['image_url'] ?? null);
+        } else {
+            unset($payload['image_url']);
+        }
+        unset($payload['facets']);
         $payload['status'] = $payload['status'] ?? 'active';
         $payload['weight'] = max(1, min(1000, (int) ($payload['weight'] ?? 100)));
         $payload['popularity'] = max(0, (int) ($payload['popularity'] ?? 0));
@@ -602,6 +649,20 @@ class SearchDocumentIndexer
         $payload['source_updated_at'] = $this->timestamp($payload['source_updated_at'] ?? null);
 
         return $payload;
+    }
+
+    private function imageUrl(mixed $value): ?string
+    {
+        if (! is_string($value) || mb_strlen($value) > 500 || filter_var($value, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+        $parts = parse_url($value);
+        if (! is_array($parts) || ! in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)
+            || isset($parts['user']) || isset($parts['pass'])) {
+            return null;
+        }
+
+        return $value;
     }
 
     private function plainText(string $value, int $limit): string
@@ -636,11 +697,6 @@ class SearchDocumentIndexer
     private function searchDocumentsReady(): bool
     {
         return $this->searchDocumentsTableExists ??= DatabaseReadiness::table('search_documents', 'search_documents');
-    }
-
-    private function educationSubjectsHaveIsActive(): bool
-    {
-        return $this->educationSubjectHasIsActive ??= Schema::hasColumn('education_subjects', 'is_active');
     }
 
     /**

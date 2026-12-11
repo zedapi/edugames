@@ -136,6 +136,23 @@ it('falls back to the portable search when the database rejects the full-text sy
         ->once();
 });
 
+it('falls back to the portable search when the column carries no full-text index', function (): void {
+    searchDocumentFixture();
+    // 1191 is the state a reader switched on ahead of its migration answers with; the
+    // shared classifier must degrade it, not only the 1064 syntax refusal.
+    app()->instance(SearchService::class, searchServiceRejectingFullText(['HY000', 1191, 'no matching key']));
+    Log::spy();
+
+    getJson('/api/search?q='.urlencode('Adabiyot'))
+        ->assertOk()
+        ->assertJsonFragment(['title' => 'Adabiyot 6-sinf']);
+
+    Log::shouldHaveReceived('warning')
+        ->withArgs(fn (string $message, array $context): bool => $message === 'search.fulltext_rejected'
+            && $context['driver_code'] === 1191)
+        ->once();
+});
+
 it('does not hide any other database failure behind the portable search', function (): void {
     searchDocumentFixture();
     app()->instance(SearchService::class, searchServiceRejectingFullText(['HY000', 2006, 'server has gone away']));
