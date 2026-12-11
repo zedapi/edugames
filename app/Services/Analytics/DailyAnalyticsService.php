@@ -2058,7 +2058,7 @@ class DailyAnalyticsService
         $replies = $this->pipeline(function ($pipe) use ($countryKey, $allKey, $setKey, $visitor, $country, $ttlSeconds, $date): void {
             $pipe->pfadd($countryKey, [$visitor]);
             $pipe->pfadd($allKey, [$visitor]);
-            $pipe->sadd($setKey, [$country]);
+            $pipe->sadd($setKey, $country);
             $pipe->set(self::GUEST_SINCE_KEY, $date->format('Ymd'), ['NX']);
             $pipe->expire($countryKey, $ttlSeconds);
             $pipe->expire($allKey, $ttlSeconds);

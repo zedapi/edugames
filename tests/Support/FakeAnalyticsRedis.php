@@ -145,13 +145,22 @@ final class FakeAnalyticsRedis
     /**
      * @param  array<int, string>  $members
      */
-    public function sAdd(string $key, array $members): int
+    /**
+     * phpredis takes the members variadically, through the facade as well as
+     * in a pipeline, and an array argument silently becomes the string
+     * "Array" rather than its elements.
+     */
+    public function sAdd(string $key, mixed ...$members): int
     {
         $this->guard('sAdd', $key);
         $this->commands[] = 'sadd '.$key;
         $added = 0;
 
         foreach ($members as $member) {
+            if (is_array($member)) {
+                throw new RuntimeException('Redis::sAdd(): members are passed variadically, an array becomes the literal string "Array"');
+            }
+
             if (! isset($this->sets[$key][(string) $member])) {
                 $this->sets[$key][(string) $member] = true;
                 $added++;
