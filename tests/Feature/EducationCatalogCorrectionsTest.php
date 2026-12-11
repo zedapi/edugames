@@ -217,13 +217,23 @@ it('indexes German and Spanish names on set and subject documents', function ():
         'config' => ['game_key' => GameContentService::GAME_TUG_OF_WAR],
     ]);
 
+    SearchDocument::query()->create([
+        'document_key' => 'App.Models.EducationSubject:'.$subject->getKey(),
+        'searchable_type' => 'education_subject', 'searchable_id' => $subject->getKey(),
+        'category' => 'subjects', 'visibility' => 'public', 'status' => 'active',
+        'title' => 'Hisob-kitob', 'url' => '/uz/games',
+    ]);
+
     app(SearchDocumentIndexer::class)->indexModel($set);
     app(SearchDocumentIndexer::class)->indexModel($subject);
 
     $keywords = fn (string $type, int $id): string => (string) SearchDocument::query()->where('searchable_type', $type)->where('searchable_id', $id)->value('keywords');
 
+    // A subject is no longer a result of its own (OD-5), so the corrected names have to
+    // reach the search index through the sets that carry the subject, and indexing the
+    // subject itself removes any document a previous release left behind.
     expect($keywords('content_set', $set->getKey()))->toContain('Rechnen')->toContain('Aritmética')
-        ->and($keywords('education_subject', $subject->getKey()))->toContain('Rechnen')->toContain('Aritmética');
+        ->and(SearchDocument::query()->where('searchable_type', 'education_subject')->where('searchable_id', $subject->getKey())->exists())->toBeFalse();
 });
 
 it('runs the corrections backfill migration without touching an empty catalogue', function (): void {

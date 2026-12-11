@@ -161,7 +161,7 @@
                         </a>
                     </template>
                     </div>
-                    <a :href="buildSearchPath(normalizedQuery)" class="flex min-h-10 items-center justify-center gap-2 text-sm font-semibold text-brand-600" x-text="@js(__('search.see_all', ['count' => ':count'])).replace(':count', String(total))"></a>
+                    <a :href="buildSearchPath(normalizedQuery)" class="flex min-h-10 items-center justify-center gap-2 text-sm font-semibold text-brand-600" x-text="@js(__('search.see_all', ['count' => '{count}'])).replace('{count}', String(total))"></a>
                 </div>
             </template>
 

@@ -234,3 +234,13 @@ it('bounds a short query to a word start instead of scanning the whole blob', fu
     expect($this->getJson('/api/search?q=fi')->assertOk()->json('total'))->toBe(1)
         ->and($this->getJson('/api/search?q=zi')->assertOk()->json('total'))->toBe(0);
 });
+
+it('keeps the header dropdown count substitution out of the translator placeholder space', function (): void {
+    // The header rides on every page, so a `:count` left in its markup is a visible
+    // placeholder on routes that have nothing to do with search — and the site-wide
+    // guard in PricingFeatureTest reads it as a leak.
+    $home = $this->get('/uz')->assertOk();
+
+    $home->assertDontSee(':count');
+    expect($home->getContent())->toContain('{count}');
+});
