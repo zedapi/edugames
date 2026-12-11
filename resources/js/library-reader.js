@@ -91,6 +91,14 @@ function start(el) {
     // the reshow cadence all come from there rather than from a second implementation.
     const gate = createGuestGate({ root: document.querySelector('[data-guest-gate]') });
 
+    // Registered here, before the gate adds its own capture listener on open, so this one
+    // sees the gate still open for the very event that closes it.
+    let gateHeldKey = false;
+
+    document.addEventListener('keydown', (event) => {
+        gateHeldKey = Boolean(gate) && gate.mode !== null && event.key === 'Escape';
+    }, true);
+
     const spreadMedia = window.matchMedia(SPREAD_QUERY);
     state.spread = spreadMedia.matches;
 
@@ -897,10 +905,18 @@ function start(el) {
             return;
         }
 
-        // While the gate is up it owns the keyboard. The dismissible arm closes on Escape
-        // without stopping propagation, and this handler's own Escape branch closes the
-        // book — so without this line, dismissing the boundary modal would also leave the
-        // reader.
+        // The Escape that dismissed the gate is not an Escape for the book. The gate's own
+        // handler runs in the capture phase and closes itself there, so by the time this
+        // one runs its mode is already null — hence the flag, set by a capture listener
+        // registered before the gate's. Swallowing the key globally inside the shared gate
+        // module would have been the shorter fix and the wrong one: an overlay seals the
+        // keyboard for itself, it does not take the key away from the whole page.
+        if (gateHeldKey) {
+            gateHeldKey = false;
+
+            return;
+        }
+
         if (gate && gate.mode !== null) {
             return;
         }
