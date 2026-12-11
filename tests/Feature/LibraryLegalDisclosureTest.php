@@ -4,9 +4,10 @@ use App\Support\LegalDocuments;
 use App\Support\Localization;
 
 /**
- * OD-2 requires an account before a book opens, so no published document may describe a
- * guest cookie counting library openings. The account-side reading records still exist and
- * are disclosed where they belong, in the privacy policy's collection list.
+ * A guest now opens a bounded preview of a free book, so the long-lived guest cookie
+ * carries a second purpose and a second retention window. WP-6 publishes both: the
+ * cookie document names the library purpose, and the privacy policy's guest item names
+ * the openings it records and how long they are kept.
  */
 $libraryWord = [
     'en' => 'library',
@@ -16,17 +17,25 @@ $libraryWord = [
     'es' => 'biblioteca',
 ];
 
-it('never tells a visitor that a guest cookie counts a library opening', function (string $locale) use ($libraryWord): void {
+it('tells a visitor that the guest cookie also identifies a library opening', function (string $locale) use ($libraryWord): void {
     expect(Localization::enabledLocales())->toContain($locale);
 
     $cookies = trans('legal.pages.cookies.sections', [], $locale);
-    $guestItem = trans('legal.pages.privacy.sections', [], $locale)[1]['items'][7] ?? null;
+    $body = (string) ($cookies[0]['body'] ?? '');
 
     expect($cookies[0]['title'] ?? '')->toStartWith('1.')
-        ->and(mb_strtolower((string) ($cookies[0]['body'] ?? '')))->not->toContain($libraryWord[$locale])
-        ->and($guestItem)->toBeString()
-        ->and(mb_strtolower((string) $guestItem))->not->toContain($libraryWord[$locale])
-        ->and((string) $guestItem)->toContain(':guest_days');
+        ->and(mb_strtolower($body))->toContain($libraryWord[$locale])
+        ->and($body)->toContain(':guest_days')
+        ->and($body)->toContain(':library_event_days');
+})->with(array_keys($libraryWord));
+
+it('discloses the guest library openings and both retention windows, in every locale', function (string $locale) use ($libraryWord): void {
+    $guestItem = trans('legal.pages.privacy.sections', [], $locale)[1]['items'][7] ?? null;
+
+    expect($guestItem)->toBeString()
+        ->and(mb_strtolower((string) $guestItem))->toContain($libraryWord[$locale])
+        ->and((string) $guestItem)->toContain(':guest_days')
+        ->and((string) $guestItem)->toContain(':library_event_days');
 })->with(array_keys($libraryWord));
 
 it('discloses the reading records an account leaves, in every locale', function (string $locale) use ($libraryWord): void {
@@ -38,8 +47,8 @@ it('discloses the reading records an account leaves, in every locale', function 
 })->with(array_keys($libraryWord));
 
 it('publishes both edited documents at a version above the one they replace', function (): void {
-    expect(LegalDocuments::version('privacy'))->toBe('2026-12-06')
-        ->and(strcmp(LegalDocuments::version('privacy'), '2026-10-10'))->toBeGreaterThan(0)
-        ->and(LegalDocuments::version('cookies'))->toBe('2026-12-06')
-        ->and(strcmp(LegalDocuments::version('cookies'), '2026-08-22'))->toBeGreaterThan(0);
+    expect(LegalDocuments::version('privacy'))->toBe('2026-12-11')
+        ->and(strcmp(LegalDocuments::version('privacy'), '2026-12-06'))->toBeGreaterThan(0)
+        ->and(LegalDocuments::version('cookies'))->toBe('2026-12-11')
+        ->and(strcmp(LegalDocuments::version('cookies'), '2026-12-06'))->toBeGreaterThan(0);
 });
