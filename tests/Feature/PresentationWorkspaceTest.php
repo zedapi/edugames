@@ -10,6 +10,7 @@ use App\Models\SavedItem;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Materials\AiMaterialAttemptRunner;
+use App\Services\Materials\AiMaterialAttemptState;
 use App\Services\Materials\MaterialUsageService;
 use App\Services\Materials\SavedMaterialService;
 use App\Support\PlanFeatureCopy;
@@ -132,6 +133,378 @@ function workspaceRunJob(): void
 
     $job->handle(app(AiMaterialAttemptRunner::class));
 }
+
+it('replaces a transport failure and completes the presentation', function (): void {
+    Queue::fake();
+    $calls = [];
+    Http::fake(function ($request, array $options) use (&$calls) {
+        $calls[] = $options['timeout'];
+        if (count($calls) === 1) {
+            throw new \Illuminate\Http\Client\ConnectionException('connection failed');
+        }
+
+        return Http::response(['choices' => [['message' => ['content' => json_encode(['slides' => workspaceDeckSlides()])]]]]);
+    });
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    workspaceRunJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail();
+    expect($attempt->status)->toBe(AiMaterialAttempt::STATUS_COMPLETED)
+        ->and($calls)->toHaveCount(2)
+        ->and($calls[1])->toBe(90)
+        ->and(SavedItem::query()->where('user_id', $user->id)->exists())->toBeTrue();
+});
+
+it('limits a replacement timeout to the remaining job budget', function (): void {
+    Queue::fake();
+    $calls = [];
+    Http::fake(function ($request, array $options) use (&$calls) {
+        $calls[] = ['at' => microtime(true), 'timeout' => $options['timeout']];
+        if (count($calls) === 1) {
+            throw new \Illuminate\Http\Client\ConnectionException('connection failed');
+        }
+
+        return Http::response(['choices' => [['message' => ['content' => json_encode(['slides' => workspaceDeckSlides()])]]]]);
+    });
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    test()->travelTo(now()->subSeconds(45));
+    workspaceRunJob();
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail();
+    $started = (float) $attempt->started_at->getTimestamp();
+    $earliest = (int) floor(130 - ($calls[0]['at'] - $started)) - 5;
+    $latest = (int) floor(130 - ($calls[1]['at'] - $started)) - 5;
+    expect($attempt->status)->toBe(AiMaterialAttempt::STATUS_COMPLETED)
+        ->and($calls)->toHaveCount(2)
+        ->and($calls[1]['timeout'])->toBeLessThan(90)
+        ->and($calls[1]['timeout'])->toBeGreaterThanOrEqual($latest)
+        ->and($calls[1]['timeout'])->toBeLessThanOrEqual($earliest);
+});
+
+it('replaces a failed repair after an invalid first deck', function (): void {
+    Queue::fake();
+    \Illuminate\Support\Facades\Log::spy();
+    $calls = 0;
+    Http::fake(function () use (&$calls) {
+        $calls++;
+        if ($calls === 2) {
+            throw new \Illuminate\Http\Client\ConnectionException('connection failed');
+        }
+        $slides = $calls === 1 ? [] : workspaceDeckSlides();
+
+        return Http::response(['choices' => [['message' => ['content' => json_encode(['slides' => $slides])]]]]);
+    });
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    workspaceRunJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail();
+    expect($attempt->status)->toBe(AiMaterialAttempt::STATUS_COMPLETED)
+        ->and($calls)->toBe(3)
+        ->and(SavedItem::query()->where('user_id', $user->id)->exists())->toBeTrue();
+    \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->withArgs(
+        fn (string $event, array $context): bool => $event === 'materials.presentation.call_failed'
+            && $context['attempt_id'] === $attempt->public_id && ! $context['deliverable']
+            && $context['retry_attempted'] && $context['refused'] === null && $context['dispatches'] === 2,
+    )->once();
+});
+
+it('delivers the first deck if the advisory follow-up fails', function (string $failure): void {
+    Queue::fake();
+    \Illuminate\Support\Facades\Log::spy();
+    $calls = 0;
+    $slides = workspaceDeckSlides();
+    array_walk_recursive($slides, function (&$value): void {
+        if (is_string($value)) {
+            $value = 'Образование';
+        }
+    });
+    foreach (workspaceDeckSlides() as $i => $slide) {
+        $slides[$i]['layout'] = $slide['layout'];
+    }
+    Http::fake(function () use (&$calls, $slides, $failure) {
+        if (++$calls === 2) {
+            if ($failure === 'transport') {
+                throw new \Illuminate\Http\Client\ConnectionException('connection failed');
+            }
+
+            return $failure === 'auth'
+                ? Http::response(['error' => ['code' => 'invalid_api_key']], 401)
+                : Http::response(['choices' => [['message' => ['content' => '']]]]);
+        }
+
+        return Http::response(['choices' => [['message' => ['content' => json_encode(['slides' => $slides], JSON_UNESCAPED_UNICODE)]]]]);
+    });
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    workspaceRunJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail();
+    expect($attempt->status)->toBe(AiMaterialAttempt::STATUS_COMPLETED)
+        ->and($calls)->toBe(2)
+        ->and(SavedItem::query()->where('user_id', $user->id)->exists())->toBeTrue();
+    $saved = SavedItem::query()->where('user_id', $user->id)->firstOrFail();
+    expect(data_get($saved->payload, 'data.script_advisory'))->toBe('script_mismatch');
+    \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->withArgs(
+        fn (string $event, array $context): bool => $event === 'materials.presentation.call_failed'
+            && $context['attempt_id'] === $attempt->public_id && $context['deliverable']
+            && ! $context['retry_attempted'] && $context['refused'] === 'in_hand' && $context['answers'] === 1,
+    )->once();
+})->with(['transport', 'auth', 'unreadable']);
+
+it('does not retry authentication or rate limiting failures', function (int $status): void {
+    Queue::fake();
+    $calls = 0;
+    Http::fake(function () use (&$calls, $status) {
+        $calls++;
+
+        return Http::response(['error' => ['code' => $status === 401 ? 'invalid_api_key' : 'rate_limit']], $status);
+    });
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    workspaceRunJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail();
+    expect($attempt->status)->toBe(AiMaterialAttempt::STATUS_FAILED)
+        ->and($attempt->error_code)->toBe('upstream_error')
+        ->and($calls)->toBe(1);
+})->with([401, 429]);
+
+it('does not treat a schema-mode authentication error as a schema rejection', function (array $error): void {
+    Queue::fake();
+    config(['ai_generation.presentation_schema_enabled' => true]);
+    $calls = 0;
+    Http::fake(function () use (&$calls, $error) {
+        $calls++;
+
+        return Http::response(['error' => $error], 400);
+    });
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    workspaceRunJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail();
+    expect($attempt->status)->toBe(AiMaterialAttempt::STATUS_FAILED)
+        ->and($attempt->error_code)->toBe('upstream_error')
+        ->and($calls)->toBe(1)
+        ->and($attempt->error_message)->toBe(__('materials.errors.ai_not_configured'));
+})->with([
+    'code' => [['code' => 'invalid_api_key']],
+    'type' => [['type' => 'authentication_error']],
+]);
+
+it('stops after one replacement and refunds the failed attempt', function (): void {
+    Queue::fake();
+    \Illuminate\Support\Facades\Log::spy();
+    $calls = 0;
+    Http::fake(function () use (&$calls) {
+        $calls++;
+        throw new \Illuminate\Http\Client\ConnectionException('connection failed');
+    });
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    workspaceRunJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail();
+    expect($attempt->status)->toBe(AiMaterialAttempt::STATUS_FAILED)
+        ->and($attempt->error_code)->toBe('upstream_error')
+        ->and($attempt->meter_spent_at)->not->toBeNull()
+        ->and($attempt->quota_refunded_at)->not->toBeNull()
+        ->and($calls)->toBe(2);
+    \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->withArgs(
+        fn (string $event, array $context): bool => $event === 'materials.presentation.call_failed'
+            && $context['attempt_id'] === $attempt->public_id,
+    )->twice();
+});
+
+it('preserves the upstream error when the repair and its replacement fail', function (): void {
+    Queue::fake();
+    $calls = 0;
+    Http::fake(function () use (&$calls) {
+        if (++$calls > 1) {
+            throw new \Illuminate\Http\Client\ConnectionException('connection failed');
+        }
+
+        return Http::response(['choices' => [['message' => ['content' => json_encode(['slides' => []])]]]]);
+    });
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    workspaceRunJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail();
+    expect($attempt->status)->toBe(AiMaterialAttempt::STATUS_FAILED)
+        ->and($attempt->error_code)->toBe('upstream_error')
+        ->and($calls)->toBe(3);
+});
+
+it('replaces an invalid successful HTTP response body', function (): void {
+    Queue::fake();
+    $calls = 0;
+    Http::fake(function () use (&$calls) {
+        if (++$calls === 1) {
+            return Http::response('<html>proxy error</html>', 200);
+        }
+
+        return Http::response(['choices' => [['message' => ['content' => json_encode(['slides' => workspaceDeckSlides()])]]]]);
+    });
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    workspaceRunJob();
+
+    expect(AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail()->status)->toBe(AiMaterialAttempt::STATUS_COMPLETED)
+        ->and($calls)->toBe(2);
+});
+
+it('suppresses schema on a replacement after a transient server error', function (): void {
+    Queue::fake();
+    \Illuminate\Support\Facades\Log::spy();
+    config(['ai_generation.presentation_schema_enabled' => true]);
+    $formats = [];
+    Http::fake(function ($request) use (&$formats) {
+        $formats[] = $request['response_format']['type'];
+        if (count($formats) === 1) {
+            return Http::response(['error' => ['code' => 'server_error']], 500);
+        }
+
+        return Http::response(['choices' => [['message' => ['content' => json_encode(['slides' => workspaceDeckSlides()])]]]]);
+    });
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    workspaceRunJob();
+
+    expect(AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail()->status)->toBe(AiMaterialAttempt::STATUS_COMPLETED)
+        ->and($formats)->toBe(['json_schema', 'json_object']);
+    \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->withArgs(
+        fn (string $event, array $context): bool => $event === 'materials.presentation.call_failed'
+            && $context['cause'] === 'upstream' && $context['retry_attempted'],
+    )->once();
+});
+
+it('enforces the provider dispatch ceiling even on a schema rejection', function (): void {
+    config(['ai_generation.presentation_schema_enabled' => true]);
+    $good = ['choices' => [['message' => ['content' => json_encode(['slides' => workspaceDeckSlides()])]]]];
+    Http::fake(['https://api.openai.com/*' => Http::sequence()->push($good)->push($good)->push(['error' => ['code' => 'invalid_schema']], 400)]);
+    $client = app(\App\Services\Presentation\DeckProviderClient::class);
+    $input = deck_normalize_request(['topic' => 'Fotosintez', 'slide_count' => 8]);
+
+    $client->call($input, 30);
+    $client->call($input, 30);
+    // The exact class, not an instanceof: the transient subclass would hand the
+    // generator a further replacement slot, which is what this ceiling exists to deny.
+    try {
+        $client->call($input, 30);
+        $thrown = null;
+    } catch (DeckUpstreamException $exception) {
+        $thrown = $exception::class;
+    }
+    expect($thrown)->toBe(DeckUpstreamException::class);
+    expect($client->calls())->toBe(3);
+    Http::assertSentCount(3);
+    Http::assertSequencesAreEmpty();
+});
+
+it('does not replace a failed call when the job budget has expired', function (): void {
+    Queue::fake();
+    \Illuminate\Support\Facades\Log::spy();
+    $calls = 0;
+    Http::fake(function () use (&$calls) {
+        $calls++;
+        throw new \Illuminate\Http\Client\ConnectionException('connection failed');
+    });
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    test()->travelTo(now()->subSeconds(200));
+    workspaceRunJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail();
+    expect($attempt->status)->toBe(AiMaterialAttempt::STATUS_FAILED)
+        ->and($attempt->error_code)->toBe('upstream_error')
+        ->and($calls)->toBe(1);
+    \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->withArgs(
+        fn (string $event, array $context): bool => $event === 'materials.presentation.call_failed'
+            && $context['attempt_id'] === $attempt->public_id && $context['refused'] === 'no_budget'
+            && ! $context['retry_attempted'],
+    )->once();
+});
+
+it('does not send a repair when the job budget has expired after an answer', function (): void {
+    Queue::fake();
+    $calls = 0;
+    Http::fake(function () use (&$calls) {
+        $calls++;
+
+        return Http::response(['choices' => [['message' => ['content' => json_encode(['slides' => []])]]]]);
+    });
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    test()->travelTo(now()->subSeconds(200));
+    workspaceRunJob();
+
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail();
+    expect($attempt->error_code)->toBe('generation_refused')->and($calls)->toBe(1);
+});
+
+it('adds the attempt identifier to transport and answer events', function (): void {
+    Queue::fake();
+    \Illuminate\Support\Facades\Log::spy();
+    $calls = 0;
+    Http::fake(function () use (&$calls) {
+        if (++$calls === 1) {
+            throw new \Illuminate\Http\Client\ConnectionException('connection failed');
+        }
+
+        return Http::response(['choices' => [['message' => ['content' => json_encode(['slides' => workspaceDeckSlides()])]]]]);
+    });
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    workspaceRunJob();
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail();
+
+    \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->with('materials.ai.transport_failed', Mockery::on(fn (array $context): bool => $context['attempt_id'] === $attempt->public_id))->once();
+    \Illuminate\Support\Facades\Log::shouldHaveReceived('info')->with('materials.presentation.provider_answered', Mockery::on(fn (array $context): bool => $context['attempt_id'] === $attempt->public_id))->once();
+    \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->with('materials.presentation.call_failed', Mockery::on(fn (array $context): bool => $context['attempt_id'] === $attempt->public_id && $context['cause'] === 'transport' && $context['retry_attempted'] && $context['refused'] === null))->once();
+});
+
+it('correlates a first-call provider answer with its attempt', function (): void {
+    Queue::fake();
+    \Illuminate\Support\Facades\Log::spy();
+    workspaceFakeProvider();
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    workspaceRunJob();
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail();
+    expect($attempt->status)->toBe(AiMaterialAttempt::STATUS_COMPLETED);
+
+    \Illuminate\Support\Facades\Log::shouldHaveReceived('info')->withArgs(
+        fn (string $event): bool => $event === 'materials.presentation.provider_answered',
+    )->once();
+    \Illuminate\Support\Facades\Log::shouldHaveReceived('info')->withArgs(
+        fn (string $event, array $context): bool => $event === 'materials.presentation.provider_answered'
+            && ($context['attempt_id'] ?? null) === $attempt->public_id,
+    )->once();
+});
+
+it('correlates a failed transport event with its attempt', function (): void {
+    Queue::fake();
+    \Illuminate\Support\Facades\Log::spy();
+    Http::fake(function () {
+        throw new \Illuminate\Http\Client\ConnectionException('connection failed');
+    });
+    $user = workspaceUser();
+    workspacePost($user)->assertStatus(202);
+    workspaceRunJob();
+    $attempt = AiMaterialAttempt::query()->where('user_id', $user->id)->firstOrFail();
+    expect($attempt->status)->toBe(AiMaterialAttempt::STATUS_FAILED);
+
+    \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->withArgs(
+        fn (string $event): bool => $event === 'materials.ai.transport_failed',
+    )->atLeast()->once();
+    \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->withArgs(
+        fn (string $event, array $context): bool => $event === 'materials.ai.transport_failed'
+            && ($context['attempt_id'] ?? null) === $attempt->public_id,
+    )->atLeast()->once();
+});
 
 it('A1 shows the presentation card on the materials hub in every locale behind the locale prefix', function (): void {
     $user = workspaceUser();
@@ -584,4 +957,17 @@ it('A30 asks the pinned deck model, not the admin setting the other generators r
     workspaceRunJob();
 
     expect(data_get(Http::recorded()[0][0]->data(), 'model'))->toBe('gpt-4o');
+});
+
+it('keeps the provider diagnostics a failed deck job reports on its refund line', function (): void {
+    $state = app(AiMaterialAttemptState::class);
+    $state->setAttemptId('att_probe');
+    $state->markProviderRequestDispatched();
+    $state->markProviderResponseReceived();
+
+    app(AiMaterialAttemptRunner::class)->failedJob(0);
+
+    expect($state->providerRequestDispatched())->toBeTrue()
+        ->and($state->providerResponseReceived())->toBeTrue()
+        ->and($state->attemptId())->toBeNull();
 });

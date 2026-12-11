@@ -367,7 +367,8 @@ it('T2-5b refunds the presentation allowance when a presentation fails after adm
         ->and(presentationCrosswordUsed($user))->toBe(0)
         ->and($attempt->error_code)->toBe('upstream_error')
         ->and($attempt->error_message)->toBe(__('materials.errors.ai_failed'))
-        ->and($attempt->error_message)->not->toContain('unavailable');
+        ->and($attempt->error_message)->not->toContain('unavailable')
+        ->and(count(Http::recorded()))->toBe(2);
 });
 
 it('T2-6 consumes the presentation allowance and leaves the topic and crossword allowances', function (): void {
@@ -470,7 +471,7 @@ it('T2-11 keeps the presentation deadline plus the repair budget inside the job 
     expect($sum)->toBeLessThan(AiGenerationConfig::jobTimeoutSeconds());
 });
 
-it('T2-12 sends at most two provider calls for one attempt', function (): void {
+it('T2-12 consumes at most two answered provider responses for one attempt', function (): void {
     Queue::fake();
     Http::fake([
         'https://api.openai.com/*' => Http::sequence()
@@ -562,7 +563,8 @@ it('T2-13 fails an upstream provider error as upstream_error', function (): void
 
     expect($attempt->error_code)->toBe('upstream_error')
         ->and($attempt->error_message)->toBe(__('materials.errors.ai_failed'))
-        ->and($attempt->error_message)->not->toContain('unavailable');
+        ->and($attempt->error_message)->not->toContain('unavailable')
+        ->and(count(Http::recorded()))->toBe(2);
 });
 
 it('T2-13 stores the fixed failure text when the provider rejects the key', function (): void {
@@ -605,7 +607,8 @@ it('T2-13 fails invalid provider JSON as generation_refused', function (): void 
     expect($attempt->error_code)->toBe('generation_refused')
         ->and($attempt->error_code)->not->toBe('internal_error')
         ->and($attempt->error_message)->toBe(__('materials.errors.ai_failed'))
-        ->and($attempt->error_message)->not->toContain('OpenAI');
+        ->and($attempt->error_message)->not->toContain('OpenAI')
+        ->and(count(Http::recorded()))->toBe(2);
 });
 
 it('T2-14 returns the presentation usage snapshot for a presentation poll', function (): void {

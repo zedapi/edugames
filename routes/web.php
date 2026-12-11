@@ -32,6 +32,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Legal\ConsentController;
 use App\Http\Controllers\Legal\LegalArchiveController;
 use App\Http\Controllers\LibraryController;
+use App\Http\Controllers\LibraryCoverThumbnailController;
 use App\Http\Controllers\Manage\BlogCategoryManagementController;
 use App\Http\Controllers\Manage\BlogManagementController;
 use App\Http\Controllers\Manage\VideoLessonManagementController;
@@ -61,6 +62,20 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
+
+Route::get('/library/covers/{mediaAsset:uuid}/{width}.webp', LibraryCoverThumbnailController::class)
+    ->where('width', '192')
+    ->withoutMiddleware([
+        \Illuminate\Session\Middleware\StartSession::class,
+        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+        \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+        \App\Http\Middleware\RecordVisitorAnalytics::class,
+        \App\Http\Middleware\SyncAuthenticatedDevice::class,
+        \App\Http\Middleware\SetLocale::class,
+        \App\Http\Middleware\SetRobotsHeader::class,
+    ])
+    ->middleware([\App\Http\Middleware\ReadOnlyImageSession::class, 'throttle:media.images'])
+    ->name('library.covers.thumb');
 
 // A locale-less inbound link carries its campaign or its intent in the query string, so
 // every hop to the localized path keeps it.

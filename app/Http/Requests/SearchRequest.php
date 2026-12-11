@@ -33,6 +33,8 @@ class SearchRequest extends FormRequest
             'type' => ['nullable', 'string', Rule::in(SearchService::TYPES)],
             'locale' => ['nullable', 'string', Rule::in(Localization::enabledLocales())],
             'limit' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'page' => ['nullable', 'integer'],
+            'layout' => ['nullable', Rule::in(['blocks', 'flat'])],
         ];
     }
 
@@ -60,6 +62,16 @@ class SearchRequest extends FormRequest
     public function searchLimit(): int
     {
         return max(1, min(20, (int) $this->validated('limit', 12)));
+    }
+
+    public function searchPage(): int
+    {
+        return (int) $this->validated('page', 1);
+    }
+
+    public function searchLayout(string $default): string
+    {
+        return (string) ($this->validated('layout') ?? $default);
     }
 
     private function nullableTrim(mixed $value): ?string

@@ -263,7 +263,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule
             ->command('search:rebuild')
             ->dailyAt('03:30')
-            ->withoutOverlapping(120);
+            ->when(fn (): bool => (bool) config('search.scheduled_rebuild_enabled', false))
+            ->withoutOverlapping(120)
+            ->onFailure(fn () => app(\App\Services\Search\SearchRebuildFailureNotifier::class)->notify());
     })
     // Registered here rather than through withRouting(channels:), which gives
     // /broadcasting/auth the `web` group alone. It is the one endpoint that runs
@@ -342,6 +344,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: [
             \App\Http\Middleware\SetSecurityHeaders::class,
         ]);
+        $middleware->prependToPriorityList(
+            \Illuminate\Session\Middleware\StartSession::class,
+            \App\Http\Middleware\ReadOnlyImageSession::class,
+        );
         $middleware->prependToPriorityList(
             \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
             \App\Http\Middleware\EnforceRememberCookieLifetime::class,

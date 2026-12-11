@@ -43,3 +43,53 @@ it('clamps an out-of-range chunk option and still rebuilds', function (): void {
     $this->artisan('search:rebuild', ['--chunk' => 999999])->assertSuccessful();
     expect(SearchDocument::query()->count())->toBeGreaterThan(0);
 });
+
+function seedWithdrawnSubjectDocuments(): void
+{
+    foreach (range(1, 6) as $number) {
+        $subject = \App\Models\EducationSubject::query()->create(['name' => 'Fizika '.$number, 'slug' => 'fizika-prune-'.$number]);
+        SearchDocument::query()->create([
+            'document_key' => 'App.Models.EducationSubject:'.$subject->id,
+            'searchable_type' => 'education_subject', 'searchable_id' => $subject->id,
+            'category' => 'subjects', 'visibility' => 'public', 'status' => 'active',
+            'title' => 'Fizika '.$number, 'url' => '/uz/games',
+        ]);
+    }
+}
+
+it('keeps subject refresh observation to delete old indexed rows on the incremental path', function (): void {
+    expect(app(\App\Services\Search\SearchDocumentIndexer::class)->modelClasses())->toContain(\App\Models\EducationSubject::class);
+    \Illuminate\Support\Facades\Queue::fake();
+    $subject = \App\Models\EducationSubject::query()->create(['name' => 'Fizika', 'slug' => 'fizika-refresh-prune']);
+    $document = SearchDocument::query()->create([
+        'document_key' => 'App.Models.EducationSubject:'.$subject->id,
+        'searchable_type' => 'education_subject', 'searchable_id' => $subject->id,
+        'category' => 'subjects', 'visibility' => 'public', 'status' => 'active',
+        'title' => 'Fizika', 'url' => '/uz/games',
+    ]);
+    $subject->update(['name' => 'Fizika yangilandi']);
+
+    \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\RefreshSearchDocumentJob::class,
+        fn (\App\Jobs\RefreshSearchDocumentJob $job): bool => $job->modelClass === $subject::class && $job->modelId === $subject->id && ! $job->delete);
+    $job = \Illuminate\Support\Facades\Queue::pushed(\App\Jobs\RefreshSearchDocumentJob::class)->first();
+    $job->handle(app(\App\Services\Search\SearchDocumentIndexer::class));
+    expect(SearchDocument::query()->whereKey($document->id)->exists())->toBeFalse();
+});
+
+it('reports an expected subject prune and reports zero on the next rebuild', function (): void {
+    seedWithdrawnSubjectDocuments();
+    SearchDocument::query()->create([
+        'document_key' => 'App.Models.EducationSubject:999999', 'searchable_type' => 'education_subject',
+        'searchable_id' => 999999, 'category' => 'subjects', 'visibility' => 'public', 'status' => 'active',
+        'title' => 'Orphan subject', 'url' => '/uz/games',
+    ]);
+    $this->artisan('search:rebuild', ['--expect-deleted' => 'education_subject'])
+        ->expectsOutputToContain('education_subject: created=0 deleted=7')->assertSuccessful();
+    expect(SearchDocument::query()->where('searchable_type', 'education_subject')->exists())->toBeFalse();
+    $this->artisan('search:rebuild')->expectsOutputToContain('education_subject: created=0 deleted=0')->assertSuccessful();
+});
+
+it('fails a rebuild when unexpected drift exceeds the small class threshold', function (): void {
+    seedWithdrawnSubjectDocuments();
+    $this->artisan('search:rebuild')->expectsOutputToContain('education_subject: drift 6 exceeds 5')->assertFailed();
+});

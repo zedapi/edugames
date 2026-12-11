@@ -4,6 +4,8 @@ namespace App\Services\Materials;
 
 class AiMaterialAttemptState
 {
+    private ?string $attemptId = null;
+
     private bool $providerResponseReceived = false;
 
     private bool $providerResponseIncomplete = false;
@@ -12,9 +14,20 @@ class AiMaterialAttemptState
 
     public function reset(): void
     {
+        $this->attemptId = null;
         $this->providerResponseReceived = false;
         $this->providerResponseIncomplete = false;
         $this->providerRequestDispatched = false;
+    }
+
+    public function setAttemptId(?string $attemptId): void
+    {
+        $this->attemptId = $attemptId;
+    }
+
+    public function attemptId(): ?string
+    {
+        return $this->attemptId;
     }
 
     public function markProviderResponseReceived(): void

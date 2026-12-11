@@ -88,6 +88,9 @@ class AiMaterialAttemptRunner
      */
     public function failedJob(int $attemptId): void
     {
+        // Only the identifier is cleared. `reset()` would also drop the provider flags that
+        // `refund()` logs, and on this path they are the ones `execute()` just wrote.
+        $this->attemptState->setAttemptId(null);
         $attempt = AiMaterialAttempt::query()->find($attemptId);
 
         if ($attempt instanceof AiMaterialAttempt) {
@@ -108,6 +111,7 @@ class AiMaterialAttemptRunner
      */
     public function timedOut(int $attemptId): void
     {
+        $this->attemptState->setAttemptId(null);
         $attempt = AiMaterialAttempt::query()->find($attemptId);
 
         if ($attempt instanceof AiMaterialAttempt) {
@@ -203,6 +207,7 @@ class AiMaterialAttemptRunner
         }
 
         $this->attemptState->reset();
+        $this->attemptState->setAttemptId($attempt->public_id);
         $restore = $this->bindCapturedRequest($context);
 
         try {

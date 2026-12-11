@@ -41,6 +41,7 @@ it('keeps an explicit inventory of application HTTP clients', function (): void 
         'app/Services/Billing/Refunds/PaynetRefundGateway.php',
         'app/Services/Geoip/GeoipDatabaseUpdater.php',
         'app/Services/Library/LibraryBookImporter.php',
+        'app/Services/Library/LibraryCoverThumbnailService.php',
         'app/Services/Mail/BrevoTransactionalMailService.php',
         'app/Services/Materials/OpenAiResponseService.php',
         'app/Services/Media/CdnMediaClient.php',

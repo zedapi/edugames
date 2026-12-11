@@ -11,6 +11,7 @@ use App\Services\Search\BooleanModeQuery;
 use App\Support\ContentLanguages;
 use App\Support\Localization;
 use App\Support\QueryParam;
+use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -342,30 +343,88 @@ class LibraryCatalogueService
      */
     private function intersectSearchDocuments(Builder $query, string $term): void
     {
+        if (! config('search.blob_reads_enabled')) {
+            $this->intersectLegacySearchDocuments($query, $term);
+
+            return;
+        }
+        $original = $term;
+        $term = SearchText::query($term);
+        if ($term === '') {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
         $escaped = $this->escapeLike($term);
         $boolean = BooleanModeQuery::build($term);
+        $legacyBoolean = BooleanModeQuery::build($original);
         $fullText = mb_strlen($term) >= 3
             && $boolean !== ''
             && in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
 
-        $query->whereIn('library_books.id', function ($sub) use ($term, $escaped, $fullText, $boolean): void {
+        $query->whereIn('library_books.id', function ($sub) use ($term, $escaped, $fullText, $boolean, $legacyBoolean): void {
             $sub->select('searchable_id')
                 ->from('search_documents')
                 ->where('searchable_type', 'library_book')
                 ->where('status', 'active');
 
             if ($fullText) {
-                $sub->whereRaw('MATCH(title, description, keywords) AGAINST (? IN BOOLEAN MODE)', [$boolean]);
+                if (config('search.blob_only')) {
+                    $sub->whereRaw('MATCH(search_blob) AGAINST (? IN BOOLEAN MODE)', [$boolean]);
+                } else {
+                    $sub->where(function ($inner) use ($boolean, $legacyBoolean): void {
+                        $inner->whereRaw('MATCH(title, description, keywords) AGAINST (? IN BOOLEAN MODE)', [$legacyBoolean])
+                            ->orWhereRaw('MATCH(search_blob) AGAINST (? IN BOOLEAN MODE)', [$boolean]);
+                    });
+                }
 
                 return;
             }
 
             if (mb_strlen($term) < 3) {
-                $sub->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [mb_strtolower($escaped.'%')]);
+                $sub->where(function ($inner) use ($term, $escaped): void {
+                    $inner->whereRaw("LOWER(COALESCE(search_blob, title)) LIKE ? ESCAPE '!'", [mb_strtolower($escaped.'%')]);
+                    if (preg_match('/^[\pL\pN]/u', $term) === 1) {
+                        $inner->orWhereRaw("LOWER(search_blob) LIKE ? ESCAPE '!'", [mb_strtolower('% '.$escaped.'%')]);
+                    }
+                });
 
                 return;
             }
 
+            $binding = mb_strtolower('%'.$escaped.'%');
+            $sub->where(function ($inner) use ($binding): void {
+                $inner->whereRaw("LOWER(search_blob) LIKE ? ESCAPE '!'", [$binding])
+                    ->orWhere(function ($legacy) use ($binding): void {
+                        $legacy->whereNull('search_blob')->where(function ($text) use ($binding): void {
+                            $text->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$binding])
+                                ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ? ESCAPE '!'", [$binding])
+                                ->orWhereRaw("LOWER(COALESCE(keywords, '')) LIKE ? ESCAPE '!'", [$binding]);
+                        });
+                    });
+            });
+        });
+    }
+
+    private function intersectLegacySearchDocuments(Builder $query, string $term): void
+    {
+        $escaped = $this->escapeLike($term);
+        $boolean = BooleanModeQuery::build($term);
+        $fullText = mb_strlen($term) >= 3 && $boolean !== ''
+            && in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
+        $query->whereIn('library_books.id', function ($sub) use ($term, $escaped, $fullText, $boolean): void {
+            $sub->select('searchable_id')->from('search_documents')
+                ->where('searchable_type', 'library_book')->where('status', 'active');
+            if ($fullText) {
+                $sub->whereRaw('MATCH(title, description, keywords) AGAINST (? IN BOOLEAN MODE)', [$boolean]);
+
+                return;
+            }
+            if (mb_strlen($term) < 3) {
+                $sub->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [mb_strtolower($escaped.'%')]);
+
+                return;
+            }
             $binding = mb_strtolower('%'.$escaped.'%');
             $sub->where(function ($inner) use ($binding): void {
                 $inner->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$binding])

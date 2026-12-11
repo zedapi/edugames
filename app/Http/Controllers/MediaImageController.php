@@ -7,19 +7,17 @@ use App\Models\BlogPost;
 use App\Models\ContentItem;
 use App\Models\ContentItemOption;
 use App\Models\ContentSet;
-use App\Models\LibraryBook;
 use App\Models\MediaAsset;
 use App\Models\OnlineQuizQuestion;
 use App\Models\OnlineQuizSubject;
 use App\Models\User;
 use App\Services\Games\GameContentService;
 use App\Services\Games\OnlineQuizService;
-use App\Services\Library\LibraryAccessService;
 use App\Services\Library\LibraryBookManagementService;
+use App\Services\Library\LibraryCoverAccess;
 use App\Services\Library\LibraryCoverUrlService;
 use App\Services\Media\CdnMediaClient;
 use App\Support\CdnAssetMetadata;
-use App\Support\LibrarySupport;
 use App\Support\MediaAssetUrl;
 use App\Support\QueryParam;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -250,17 +248,7 @@ class MediaImageController extends Controller
      */
     private function serveLibraryCoverImage(Request $request, MediaAsset $mediaAsset): Response
     {
-        abort_unless(LibrarySupport::isEnabled(), 404);
-
-        // Trashed books are excluded by the model's own scope, so a withdrawn book's cover
-        // stops resolving here rather than needing a second condition.
-        $book = LibraryBook::query()
-            ->where('cover_media_id', $mediaAsset->getKey())
-            ->first();
-
-        $canManage = app(LibraryAccessService::class)->canManage($request->user());
-
-        abort_unless($book instanceof LibraryBook && ($canManage || $book->isPublished()), 404);
+        $book = app(LibraryCoverAccess::class)->book($mediaAsset, $request->user());
 
         $url = app(LibraryCoverUrlService::class)->forAsset($mediaAsset);
 
@@ -269,7 +257,7 @@ class MediaImageController extends Controller
         return redirect()->away($url, 302, [
             // Below the mint's own window, so unpublishing takes effect at the origin
             // within a minute rather than at the end of a shared cache entry.
-            'Cache-Control' => 'public, max-age=60',
+            'Cache-Control' => $book->isPublished() ? 'public, max-age=60' : 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
             'X-Robots-Tag' => 'noindex, nofollow, noimageindex',
         ]);

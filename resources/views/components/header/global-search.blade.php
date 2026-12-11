@@ -10,6 +10,9 @@
         ['title' => __('materials.crossword_title'), 'url' => \App\Support\Localization::path('/materials/crossword/create')],
         ['title' => __('navigation.videos'), 'url' => \App\Support\Localization::path('/videos')],
     ];
+    if (\App\Support\LibrarySupport::isEnabled()) {
+        $suggestions[] = ['title' => __('search.types.library'), 'url' => \App\Support\Localization::path('/library')];
+    }
 @endphp
 
 <div
@@ -123,7 +126,8 @@
             </template>
 
             <template x-if="panelState === 'results'">
-                <div :id="listboxId" role="listbox" class="space-y-1">
+                <div>
+                    <div :id="listboxId" role="listbox" class="space-y-1">
                     <template x-for="(result, index) in results" :key="result.url + result.title">
                         <a
                             :id="optionId(index)"
@@ -136,8 +140,16 @@
                             class="group flex gap-3 rounded-2xl px-3 py-3 transition focus:outline-none dark:hover:bg-white/[0.04]"
                             :class="isActiveIndex(index) ? 'bg-gray-50 dark:bg-white/[0.05]' : 'hover:bg-gray-50'"
                         >
-                            <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-500 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/20">
-                                <x-menu.icon name="search" class="h-4 w-4" />
+                            <span x-data="{ imageFailed: false }" class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-500 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/20">
+                                <template x-if="result.image && !imageFailed"><img :src="result.image" x-on:error="imageFailed = true" alt="" width="36" height="36" loading="lazy" decoding="async" class="h-full w-full rounded-xl object-cover"></template>
+                                <span x-show="!result.image || imageFailed" aria-hidden="true">
+                                    <span x-show="result.type === 'library'"><x-menu.icon name="library" class="h-4 w-4" /></span>
+                                    <span x-show="result.type === 'games'"><x-menu.icon name="game" class="h-4 w-4" /></span>
+                                    <span x-show="['materials', 'quizzes'].includes(result.type)"><x-menu.icon name="book-open" class="h-4 w-4" /></span>
+                                    <span x-show="result.type === 'blog'"><x-menu.icon name="article" class="h-4 w-4" /></span>
+                                    <span x-show="result.type === 'videos'"><x-menu.icon name="play-circle" class="h-4 w-4" /></span>
+                                    <span x-show="result.type === 'pricing'"><x-menu.icon name="credit-card" class="h-4 w-4" /></span>
+                                </span>
                             </span>
                             <span class="min-w-0 flex-1">
                                 <span class="flex items-start gap-2">
@@ -148,6 +160,8 @@
                             </span>
                         </a>
                     </template>
+                    </div>
+                    <a :href="buildSearchPath(normalizedQuery)" class="flex min-h-10 items-center justify-center gap-2 text-sm font-semibold text-brand-600" x-text="@js(__('search.see_all', ['count' => ':count'])).replace(':count', String(total))"></a>
                 </div>
             </template>
 
@@ -155,6 +169,9 @@
                 <div class="rounded-2xl px-3 py-4" role="status" aria-live="polite">
                     <p class="text-sm font-semibold text-gray-800 dark:text-white/90">{{ __('search.empty_title') }}</p>
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('search.empty_hint') }}</p>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <template x-for="suggestion in popularSuggestions" :key="suggestion.url"><a :href="suggestion.url" class="rounded-xl border border-gray-200 px-3 py-2 text-sm dark:border-gray-700" x-text="suggestion.title"></a></template>
+                    </div>
                 </div>
             </template>
 

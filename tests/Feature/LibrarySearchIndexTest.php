@@ -13,6 +13,7 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     config()->set('edugames.library.enabled', true);
+    config()->set('search.blob_reads_enabled', true);
 });
 
 function indexedBook(array $overrides = []): LibraryBook
@@ -81,6 +82,105 @@ it('writes a public document when a book is published', function (): void {
         ->and($document->url)->toContain('/library/'.$book->active_slug)
         ->and($document->owner_id)->toBeNull();
 });
+
+it('keeps a paid book discoverable while withholding its reader and bytes', function (): void {
+    $book = indexedBook(['title' => 'Noyob pulli darslik', 'access_level' => 'paid']);
+    app(SearchDocumentIndexer::class)->indexModel($book);
+
+    $response = $this->getJson('/api/search?'.http_build_query(['q' => 'Noyob pulli', 'type' => 'library']))->assertOk();
+    expect(collect($response->json('results'))->pluck('title')->all())->toContain($book->title);
+    $this->get('/uz/library/'.$book->active_slug)->assertOk()->assertSee($book->title);
+
+    $viewer = User::factory()->create(['email_verified_at' => now()]);
+    $this->actingAs($viewer)->get('/uz/library/'.$book->active_slug.'/read')->assertNotFound();
+    $this->withHeaders(trustedBrowserApiHeaders())->postJson('/api/v1/library/'.$book->public_id.'/open')
+        ->assertForbidden()->assertJsonPath('code', 'library_forbidden');
+});
+
+it('indexes a book with normalized title and padded grade facets', function (): void {
+    $book = indexedBook(['title' => 'Oʻzbek tili']);
+    $grade = \App\Models\EducationGrade::query()->create([
+        'name' => '7-sinf', 'number' => 7, 'sort_order' => 7, 'is_active' => true,
+    ]);
+    $book->grades()->create(['grade_id' => $grade->id, 'grade_number' => 7]);
+    app(SearchDocumentIndexer::class)->indexModel($book->fresh());
+
+    expect(libraryDocument($book)->search_blob)->toStartWith('sinf07 ')
+        ->toContain('ozbek tili');
+});
+
+it('finds a book by its subject even when the subject name is absent from its title', function (): void {
+    $subject = \App\Models\EducationSubject::query()->create(['name' => 'Fizika', 'slug' => 'fizika-search-subject']);
+    $book = indexedBook(['title' => 'Yangi darslik', 'subject_id' => $subject->id]);
+    app(SearchDocumentIndexer::class)->indexModel($book->fresh());
+
+    $response = $this->getJson('/api/search?q=fizika&type=library')->assertOk();
+    expect(collect($response->json('results'))->pluck('title')->all())->toContain('Yangi darslik');
+});
+
+it('stores a stable locale-free cover thumbnail URL in the index', function (): void {
+    $owner = User::factory()->create();
+    $cover = MediaAsset::query()->create([
+        'uuid' => (string) Str::uuid(), 'user_id' => $owner->id, 'disk' => 'cdn', 'path' => 'cover',
+        'original_name' => 'cover.png', 'mime_type' => 'image/png', 'size_bytes' => 100, 'kind' => 'library-cover',
+    ]);
+    $book = indexedBook(['cover_media_id' => $cover->id]);
+    app(SearchDocumentIndexer::class)->indexModel($book->fresh());
+
+    expect(libraryDocument($book)->image_url)->toEndWith('/library/covers/'.$cover->uuid.'/192.webp');
+});
+
+it('finds the same Uzbek title across apostrophes and Cyrillic', function (): void {
+    $book = indexedBook(['title' => 'Oʻzbek tili darsligi']);
+    app(SearchDocumentIndexer::class)->indexModel($book->fresh());
+
+    foreach (["o'zbek tili", 'oʻzbek tili', 'ozbek tili', 'ўзбек тили'] as $term) {
+        $response = $this->getJson('/api/search?'.http_build_query(['q' => $term, 'type' => 'library']))->assertOk();
+        expect(collect($response->json('results'))->pluck('title')->all())->toContain('Oʻzbek tili darsligi');
+    }
+});
+
+it('ranks folded exact titles above stronger unrelated keyword matches', function (string $title, string $query): void {
+    $exact = indexedBook(['title' => $title]);
+    $other = indexedBook(['title' => 'Boshqa darslik', 'publisher' => $query]);
+    app(SearchDocumentIndexer::class)->indexModel($exact->fresh());
+    app(SearchDocumentIndexer::class)->indexModel($other->fresh());
+    libraryDocument($exact)->update(['weight' => 700]);
+    libraryDocument($other)->update(['weight' => 800]);
+
+    $this->getJson('/api/search?'.http_build_query(['q' => $query, 'type' => 'library']))
+        ->assertOk()->assertJsonPath('total', 2)->assertJsonPath('results.0.title', $title);
+})->with([
+    'apostrophe' => ['Oʻzbek tili', "o'zbek tili"],
+    'cyrillic' => ['Ўзбек тили', 'ozbek tili'],
+    'alternate transliteration' => ['Жураев', 'zhuraev'],
+]);
+
+it('ranks a folded title prefix above a stronger unrelated keyword match', function (): void {
+    $prefix = indexedBook(['title' => 'Oʻzbek tili darsligi']);
+    $other = indexedBook(['title' => 'Ingliz tili', 'publisher' => 'Ozbek tili']);
+    app(SearchDocumentIndexer::class)->indexModel($prefix->fresh());
+    app(SearchDocumentIndexer::class)->indexModel($other->fresh());
+    libraryDocument($prefix)->update(['weight' => 700]);
+    libraryDocument($other)->update(['weight' => 750]);
+
+    $this->getJson('/api/search?'.http_build_query(['q' => "o'zbek tili", 'type' => 'library']))
+        ->assertOk()->assertJsonPath('total', 2)->assertJsonPath('results.0.title', 'Oʻzbek tili darsligi');
+});
+
+it('treats SQL LIKE metacharacters literally in folded title ranking', function (string $character): void {
+    $literalTitle = '100'.$character.' matematika';
+    $query = '100'.$character;
+    $literal = indexedBook(['title' => $literalTitle]);
+    $other = indexedBook(['title' => '100x matematika', 'publisher' => $query]);
+    app(SearchDocumentIndexer::class)->indexModel($literal->fresh());
+    app(SearchDocumentIndexer::class)->indexModel($other->fresh());
+    libraryDocument($literal)->update(['weight' => 700]);
+    libraryDocument($other)->update(['weight' => 750]);
+
+    $this->getJson('/api/search?'.http_build_query(['q' => $query, 'type' => 'library']))
+        ->assertOk()->assertJsonPath('total', 2)->assertJsonPath('results.0.title', $literalTitle);
+})->with(['%', '_', '!']);
 
 /**
  * A book is reachable from every interface language, the way the catalogue lists it.

@@ -12,7 +12,7 @@ class SearchController extends Controller
 {
     public function index(SearchRequest $request, SearchService $search, UserRecentSearchService $recentSearches): View|JsonResponse
     {
-        $payload = $this->payload($request, $search, 20);
+        $payload = $this->payload($request, $search, 20, 'blocks');
 
         if (! $request->expectsJson() && $request->user() && $request->searchQuery()) {
             $recentSearches->remember($request->user(), $request->searchQuery(), $request->searchLocale());
@@ -33,7 +33,7 @@ class SearchController extends Controller
         return response()->json($this->payload($request, $search));
     }
 
-    private function payload(SearchRequest $request, SearchService $search, int $defaultLimit = 12): array
+    private function payload(SearchRequest $request, SearchService $search, int $defaultLimit = 12, string $defaultLayout = 'flat'): array
     {
         return $search->search(
             $request->user(),
@@ -41,6 +41,8 @@ class SearchController extends Controller
             $request->searchType(),
             $request->searchLocale(),
             $request->has('limit') ? $request->searchLimit() : $defaultLimit,
+            $request->searchPage(),
+            $request->searchLayout($defaultLayout),
         );
     }
 }

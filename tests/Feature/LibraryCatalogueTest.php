@@ -16,6 +16,7 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     config()->set('edugames.library.enabled', true);
+    config()->set('search.blob_reads_enabled', true);
 });
 
 function catalogueBook(array $overrides = [], array $gradeNumbers = []): LibraryBook
@@ -143,6 +144,39 @@ it('escapes wildcards in the search term rather than matching on them', function
     $this->get('/uz/library?q=%')->assertOk()->assertDontSee('Aniq nom');
     $this->get('/uz/library?q='.urlencode('A%q'))->assertOk()->assertDontSee('Aniq nom');
     $this->get('/uz/library?q=niq')->assertOk()->assertSee('Aniq nom');
+    $this->get('/uz/library?'.http_build_query(['q' => "''"]))->assertOk()->assertDontSee('Aniq nom');
+});
+
+it('matches a grade query against indexed facets without including other grades', function (): void {
+    catalogueBook(['title' => 'Yettinchi darslik'], [7]);
+    catalogueBook(['title' => 'Birinchi darslik'], [1]);
+
+    $this->get('/uz/library?q=7-sinf')->assertOk()->assertSee('Yettinchi darslik')->assertDontSee('Birinchi darslik');
+    $this->get('/uz/library?q=7%20класс')->assertOk()->assertSee('Yettinchi darslik')->assertDontSee('Birinchi darslik');
+});
+
+it('keeps short title prefixes searchable when grade facets precede the title', function (): void {
+    catalogueBook(['title' => 'Fizika darsligi'], [7]);
+
+    $this->get('/uz/library?q=fi')->assertOk()->assertSee('Fizika darsligi');
+});
+
+it('keeps legacy catalogue counts stable during a partial blob backfill', function (): void {
+    $first = catalogueBook(['title' => 'Fizika 7-sinf birinchi'], [7]);
+    $second = catalogueBook(['title' => 'Fizika 7-sinf ikkinchi'], [7]);
+    \App\Models\SearchDocument::query()->where('searchable_id', $first->id)->where('searchable_type', 'library_book')->update(['search_blob' => null]);
+    \App\Models\SearchDocument::query()->where('searchable_id', $second->id)->where('searchable_type', 'library_book')->update(['search_blob' => 'sinf07 unrelated']);
+    config(['search.blob_reads_enabled' => false]);
+    $this->get('/uz/library?q=fizika')->assertOk()->assertSee('Fizika 7-sinf birinchi')->assertSee('Fizika 7-sinf ikkinchi');
+    $this->get('/uz/library?q=7-sinf')->assertOk()->assertSee('Fizika 7-sinf birinchi')->assertSee('Fizika 7-sinf ikkinchi');
+
+    app(SearchDocumentIndexer::class)->indexModel($first->fresh());
+    app(SearchDocumentIndexer::class)->indexModel($second->fresh());
+    $this->get('/uz/library?q=fizika')->assertOk()->assertSee('Fizika 7-sinf birinchi')->assertSee('Fizika 7-sinf ikkinchi');
+    $this->get('/uz/library?q=7-sinf')->assertOk()->assertSee('Fizika 7-sinf birinchi')->assertSee('Fizika 7-sinf ikkinchi');
+    config(['search.blob_reads_enabled' => true]);
+    $this->get('/uz/library?q=fizika')->assertOk()->assertSee('Fizika 7-sinf birinchi')->assertSee('Fizika 7-sinf ikkinchi');
+    $this->get('/uz/library?q=7-sinf')->assertOk()->assertSee('Fizika 7-sinf birinchi')->assertSee('Fizika 7-sinf ikkinchi');
 });
 
 /**
