@@ -266,13 +266,6 @@ return [
             'image' => 'images/games/c545d98f-daf5-54c5-9ae5-242f9104753b.webp',
             'route_name' => 'games.online',
         ],
-        'speed_reading' => [
-            'guest_playable' => true,
-            'label' => 'speed_reading.hub_title',
-            'description' => 'speed_reading.hub_description',
-            'image' => 'images/games/speed-reading.webp',
-            'route_name' => 'games.speed-reading.hub',
-        ],
         'online_quiz' => [
             'guest_playable' => false,
             'label' => 'games.online_quiz_title',
