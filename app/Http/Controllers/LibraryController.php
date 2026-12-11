@@ -124,9 +124,14 @@ class LibraryController extends Controller
             ->where('active_slug', $slug)
             ->firstOrFail();
 
+        $previewPages = $this->access->previewPages($request->user(), $book);
+
         // Publication state is part of entitlement, not a listing filter: a withdrawn book
-        // is denied here for every viewer except a `library.manage` holder.
-        if (! $this->access->isReadable($request->user(), $book)) {
+        // is denied here for every viewer except a `library.manage` holder. A guest with a
+        // bounded preview is the one new way past this: `previewPages()` is null for a
+        // paid, unpublished or page-less title, so those stay 404 for a guest too — the
+        // login redirect is the flag-off answer and lives in `library.preview`.
+        if (! $this->access->isReadable($request->user(), $book) && $previewPages === null) {
             throw new NotFoundHttpException;
         }
 
@@ -142,6 +147,22 @@ class LibraryController extends Controller
             'openUrl' => route('api.library.open', ['book' => $book->public_id]),
             'progressUrl' => route('api.library.progress', ['book' => $book->public_id]),
             'canStoreProgress' => $request->user() !== null,
+            'previewPages' => $previewPages,
+            // The boundary modal reuses the live registration gate, so it needs that
+            // gate's own return URLs. `variant` is `preview` rather than a quota variant:
+            // there is no spent day to report and no reset line to show.
+            'gateState' => $previewPages === null ? null : [
+                'variant' => 'preview',
+                // Not blocked at paint: the boundary is reached later, and the live gate
+                // opens itself on a blocked state — which would put the modal over the
+                // first page of the preview.
+                'blocked' => false,
+                'show_modal' => false,
+                'resets_at' => null,
+                'google_url' => route('games.guest-gate.google', ['locale' => $pageLocale]),
+                'register_url' => route('games.guest-gate.register', ['locale' => $pageLocale]),
+                'login_url' => route('games.guest-gate.login', ['locale' => $pageLocale]),
+            ],
         ]);
     }
 

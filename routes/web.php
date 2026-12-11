@@ -189,13 +189,16 @@ Route::get('/api/v1/games/{contentSet}/play-token', [GamePlayController::class, 
     ->whereUuid('contentSet')
     ->name('api.games.plays.token');
 
-// Reading requires an account. Catalogue and detail stay public. `library.read` and
-// `library.open` are separate buckets on purpose — one reader open is a page load
-// *and* a POST, and a shared bucket would charge it twice.
+// A guest may read a bounded preview of a published free book (O-358); the full read
+// still requires an account, and `LibraryAccessService` decides both. `auth` is replaced
+// by `library.preview`, which answers exactly what `auth` did while the preview flag is
+// off and has to sit in the same place in the middleware priority list to do it.
+// `library.read` and `library.open` are separate buckets on purpose — one reader open is
+// a page load *and* a POST, and a shared bucket would charge it twice.
 if (! LibrarySupport::isFrozen()) {
     Route::prefix('/api/v1')->group(function (): void {
         Route::post('/library/{book}/open', [LibraryReaderController::class, 'open'])
-            ->middleware(['library.enabled', 'auth', 'browser.api', 'throttle:library.open'])
+            ->middleware(['library.enabled', 'library.preview', 'browser.api', 'throttle:library.open'])
             ->name('api.library.open');
 
         Route::post('/library/{book}/progress', [LibraryReaderController::class, 'progress'])
@@ -336,7 +339,7 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
             ->name('library.show');
 
         Route::get('/library/{slug}/read', [LibraryController::class, 'read'])
-            ->middleware(['library.enabled', 'auth', 'throttle:library.read'])
+            ->middleware(['library.enabled', 'library.preview', 'throttle:library.read'])
             ->name('library.read');
     }
 

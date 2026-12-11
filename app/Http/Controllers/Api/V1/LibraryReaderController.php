@@ -7,6 +7,7 @@ use App\Models\LibraryBook;
 use App\Models\LibraryBookEvent;
 use App\Models\LibraryBookSave;
 use App\Services\Library\LibraryAccessService;
+use App\Services\Library\LibraryPreviewQuota;
 use App\Services\Library\LibraryProgressService;
 use App\Services\Library\LibraryReaderService;
 use App\Support\ApiResponse;
@@ -23,6 +24,7 @@ class LibraryReaderController extends Controller
         private readonly LibraryAccessService $access,
         private readonly LibraryReaderService $reader,
         private readonly LibraryProgressService $progress,
+        private readonly LibraryPreviewQuota $quota,
     ) {}
 
     /**
@@ -35,12 +37,52 @@ class LibraryReaderController extends Controller
         $this->ensureEnabled();
 
         $viewer = $request->user();
+        $previewPages = $this->access->previewPages($viewer, $book);
 
-        if (! $this->access->isReadable($viewer, $book)) {
+        // A guest's bounded preview is a second, smaller entitlement. A `paid`,
+        // unpublished or page-less title gives one nothing, so this stays 403 for them —
+        // not a login wall, which is the flag-off answer and belongs to the middleware.
+        if (! $this->access->isReadable($viewer, $book) && $previewPages === null) {
             return ApiResponse::error('library_forbidden', 'library.reader.forbidden', 403);
         }
 
-        $session = $this->reader->session($book, $viewer);
+        if ($previewPages !== null) {
+            $decision = $this->quota->decide($book, $request);
+
+            // A count that could not be taken never falls through to a mint: the
+            // credential would be bounded by nothing this request knows.
+            if ($decision === LibraryPreviewQuota::DECISION_UNAVAILABLE) {
+                return ApiResponse::error('library_unavailable', 'library.reader.unavailable', 503);
+            }
+
+            // Two refusals, two messages. A visitor with no durable identity has no day
+            // to come back after, and the spent-day sentence would tell them a day they
+            // never spent is spent.
+            if ($decision === LibraryPreviewQuota::DECISION_UNBOUND) {
+                return ApiResponse::error(
+                    'library_preview_unbound',
+                    'library.reader.preview_unbound',
+                    429,
+                    null,
+                    ['gate' => ['reason' => 'preview_unbound']],
+                );
+            }
+
+            if ($decision === LibraryPreviewQuota::DECISION_GATE) {
+                return ApiResponse::error(
+                    'library_preview_exhausted',
+                    'library.reader.preview_exhausted',
+                    429,
+                    null,
+                    ['gate' => [
+                        'reason' => 'preview_quota',
+                        'booksPerDay' => (int) config('edugames.library.guest_preview.books_per_day', 3),
+                    ]],
+                );
+            }
+        }
+
+        $session = $this->reader->session($book, $viewer, $previewPages);
 
         if ($session === null) {
             return ApiResponse::error('library_unavailable', 'library.reader.unavailable', 503);

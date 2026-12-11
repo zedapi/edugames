@@ -224,6 +224,20 @@ return [
         // ability to choose the paid one. A paid title is refused while this is off,
         // never downgraded to free.
         'paid_access_enabled' => (bool) env('LIBRARY_PAID_ACCESS_ENABLED', false),
+        // A guest may read the first pages of a published free book. The bound travels
+        // inside the signed CDN scope (`pages:N`), so the browser never holds a page it
+        // is not allowed to show. Ships off; `LibraryAccessService::previewPages()` is
+        // the only reader of these keys.
+        'guest_preview' => [
+            'enabled' => (bool) env('LIBRARY_GUEST_PREVIEW_ENABLED', false),
+            'pages' => (int) env('LIBRARY_GUEST_PREVIEW_PAGES', 5),
+            'books_per_day' => (int) env('LIBRARY_GUEST_PREVIEW_BOOKS_PER_DAY', 3),
+            // An abuse ceiling, not a product limit (O-359): a shared school address
+            // must never meet it. `0` disables the per-address count.
+            'books_per_day_ip' => (int) env('LIBRARY_GUEST_PREVIEW_BOOKS_PER_DAY_IP', 2000),
+            // `allow` or `refuse`, the live guest-quota vocabulary.
+            'unbound_behaviour' => env('LIBRARY_GUEST_PREVIEW_UNBOUND', 'refuse'),
+        ],
     ],
 
     'media' => [

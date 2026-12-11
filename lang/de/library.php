@@ -29,10 +29,12 @@ return [
         'title' => 'Nach Titel',
     ],
     'card' => [
+        'read_preview' => 'Leseprobe lesen',
         'read' => 'Lesen',
         'no_cover' => 'Kein Cover',
     ],
     'detail' => [
+        'preview_note' => 'Die ersten :pages Seiten lesen Sie ohne Konto.',
         'about' => 'Über das Buch',
         'publisher' => 'Verlag',
         'year' => 'Jahr',
@@ -70,6 +72,12 @@ return [
         'paid' => 'Abonnement',
     ],
     'reader' => [
+        'preview_unbound' => 'Ohne Cookie im Browser können wir keine Leseprobe anbieten. Erlauben Sie Cookies, oder erstellen Sie ein Konto und lesen Sie das ganze Buch.',
+        'gate_dismiss' => 'Leseprobe weiterlesen',
+        'preview_exhausted' => 'Sie haben das heutige Leseproben-Limit erreicht. Kommen Sie morgen wieder oder erstellen Sie ein Konto.',
+        'gate_title' => 'Konto erstellen, um weiterzulesen',
+        'gate_body' => 'Die Leseprobe endet auf Seite :pages. Mit einem kostenlosen Konto lesen Sie das ganze Buch.',
+        'gate_locked_page' => 'Diese Seite liegt außerhalb der Leseprobe',
         'drawing' => 'Zeichenwerkzeuge',
         'pen' => 'Stift',
         'marker' => 'Textmarker',

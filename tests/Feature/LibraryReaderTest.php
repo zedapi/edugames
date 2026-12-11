@@ -488,3 +488,40 @@ it('answers 404 for a withdrawn book even to a manager', function (): void {
         ->postJson('/api/v1/library/'.$book->public_id.'/open')
         ->assertNotFound();
 });
+
+/**
+ * The three ways a flag-off refusal could drift if the gate were written in the
+ * controller instead of where `auth` sat in the middleware priority list: `auth` is
+ * hoisted above `SubstituteBindings`, `browser.api` and `ThrottleRequests`, so a
+ * controller statement would answer 404 for an unknown id, 403 for a request without the
+ * browser headers, and would let a guest spend the per-IP bucket signed-in readers share.
+ */
+it('keeps the flag-off refusal ahead of binding, the browser guard and the rate limiter', function (): void {
+    $book = readerBook();
+    fakePagesMint();
+
+    expect(config('edugames.library.guest_preview.enabled'))->toBeFalse();
+
+    // Ahead of `SubstituteBindings`: an id that resolves to nothing is still 401.
+    $this->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.Str::ulid().'/open')
+        ->assertUnauthorized();
+
+    // Ahead of `browser.api`: a POST without the browser headers is still 401, never 403.
+    $this->postJson('/api/v1/library/'.$book->public_id.'/open')
+        ->assertUnauthorized();
+
+    // Ahead of `ThrottleRequests`: 61 refused guest attempts spend nothing on the per-IP
+    // bucket of 60 a minute, which signed-in readers on the same address share. A gate in
+    // the controller would have burned it and answered this account 429.
+    for ($attempt = 0; $attempt < 61; $attempt++) {
+        $this->withHeaders(trustedBrowserApiHeaders())
+            ->postJson('/api/v1/library/'.$book->public_id.'/open')
+            ->assertUnauthorized();
+    }
+
+    $this->actingAs(User::factory()->create())
+        ->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/open')
+        ->assertOk();
+});

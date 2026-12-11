@@ -14,6 +14,7 @@
         data-book-id="{{ $book->public_id }}"
         data-pages="{{ (int) $book->pages_count }}"
         data-store-progress="{{ $canStoreProgress ? '1' : '0' }}"
+        @if ($previewPages !== null) data-preview-pages="{{ (int) $previewPages }}" @endif
         data-flip-sound="{{ asset('assets/library/page-flip.mp3') }}"
     >
         @php
@@ -25,6 +26,9 @@
                 'sessionFailed' => __('library.reader.session_failed'),
                 'soundOn' => __('library.reader.sound_on'),
                 'soundOff' => __('library.reader.sound_off'),
+                'previewExhausted' => __('library.reader.preview_exhausted'),
+                'previewUnbound' => __('library.reader.preview_unbound'),
+                'lockedPage' => __('library.reader.gate_locked_page'),
             ];
         @endphp
 
@@ -39,7 +43,7 @@
             <h1 class="lr-title" title="{{ $book->title }}">{{ $book->title }}</h1>
         </header>
 
-        <main class="lr-stage" data-reader-stage>
+        <main class="lr-stage" data-reader-stage data-guest-gate-seal>
             <button type="button" class="lr-edge lr-edge--prev" data-reader-prev
                 aria-label="{{ __('library.reader.previous_page') }}" title="{{ __('library.reader.previous_page') }}">
                 <x-menu.icon name="chevron-left" class="h-5 w-5" aria-hidden="true" />
@@ -159,10 +163,10 @@
             <form class="lr-goto__panel" data-reader-goto-form>
                 <label class="lr-goto__label" for="library-reader-goto">{{ __('library.reader.go_to_page') }}</label>
                 <input class="lr-goto__input" id="library-reader-goto" data-reader-goto-input type="number"
-                    inputmode="numeric" min="1" max="{{ (int) $book->pages_count }}" step="1"
+                    inputmode="numeric" min="1" max="{{ (int) ($previewPages ?? $book->pages_count) }}" step="1"
                     aria-describedby="library-reader-goto-hint">
                 <p class="lr-goto__hint" id="library-reader-goto-hint">
-                    {{ __('library.reader.go_to_page_hint', ['total' => (int) $book->pages_count]) }}
+                    {{ __('library.reader.go_to_page_hint', ['total' => (int) ($previewPages ?? $book->pages_count)]) }}
                 </p>
                 <div class="lr-goto__actions">
                     <button type="button" class="lr-button" data-reader-goto-cancel>{{ __('library.reader.cancel') }}</button>
@@ -172,5 +176,19 @@
         </div>
 
         <p class="sr-only" aria-live="polite" data-reader-live></p>
+
+        {{-- Rendered on every reader page, including an account's, so the host exists
+             before any API response does. `force` keeps it there with an empty state. --}}
+        <x-game.guest-gate :state="$gateState" theme="dark" :force="true" dismiss-icon="book-open" :copy="[
+            'actions' => ['dismiss' => __('library.reader.gate_dismiss')],
+            'soft' => [
+                'title' => __('library.reader.gate_title'),
+                'body' => __('library.reader.gate_body', ['pages' => (int) ($previewPages ?? 0)]),
+            ],
+            'hard' => [
+                'title' => __('library.reader.gate_title'),
+                'body' => __('library.reader.gate_body', ['pages' => (int) ($previewPages ?? 0)]),
+            ],
+        ]" />
     </div>
 @endsection

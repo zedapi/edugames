@@ -51,16 +51,19 @@ class LibraryReaderService
     /**
      * @return array<string, mixed>|null
      */
-    public function session(LibraryBook $book, ?User $viewer): ?array
+    public function session(LibraryBook $book, ?User $viewer, ?int $previewPages = null): ?array
     {
-        $template = $this->pageUrlTemplate($book);
+        $template = $this->pageUrlTemplate($book, $previewPages);
 
         if ($template === null) {
             return null;
         }
 
         return [
+            // The book's real length, even for a guest: the reader says "page 5 of 212",
+            // because hiding the length makes the boundary feel like a broken book.
             'pagesCount' => (int) $book->pages_count,
+            'previewPages' => $previewPages,
             'lastPage' => $this->progress->lastPage($book, $viewer),
             'scales' => self::SCALES,
             'pageUrlTemplate' => $template,
@@ -76,7 +79,7 @@ class LibraryReaderService
      * reported infected, and a bearer URL for withdrawn bytes is the one thing a short TTL
      * does not bound.
      */
-    private function pageUrlTemplate(LibraryBook $book): ?string
+    private function pageUrlTemplate(LibraryBook $book, ?int $previewPages = null): ?string
     {
         $asset = $book->pdfMedia;
 
@@ -91,7 +94,12 @@ class LibraryReaderService
         // letting the exception out would answer the same outage with a 500 the client
         // treats as permanent.
         try {
-            $url = $this->cdn->signedUrl($asset, $owner, self::TTL_SECONDS, self::CACHE_SECONDS, 'pages');
+            // `pages:N` for a guest. The bound is inside the string the CDN signs, so it
+            // cannot be edited out of the link, and the page route refuses `n > N`.
+            // `pages` stays byte-identical for an account, so no minted link is voided.
+            $scope = $previewPages === null ? 'pages' : 'pages:'.$previewPages;
+
+            $url = $this->cdn->signedUrl($asset, $owner, self::TTL_SECONDS, self::CACHE_SECONDS, $scope);
         } catch (Throwable $exception) {
             Log::warning('library.reader.mint_failed', [
                 'book_id' => (int) $book->getKey(),

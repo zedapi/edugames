@@ -53,6 +53,54 @@ class LibraryAccessService
         return $this->isEntitled($user, $book);
     }
 
+    /**
+     * How many pages a guest may read of this book, or null when there is no preview.
+     *
+     * Null is the answer for every reason there could be: no book, an unpublished book,
+     * a null `pages_count`, the module or the preview flag off, a `paid` title, and a
+     * viewer who is entitled to the whole book anyway. A `paid` book gives a guest
+     * nothing — every title is free today, and a future paid one must not leak five
+     * pages because this gate was written loosely.
+     *
+     * `isEntitled()` and `isReadable()` are deliberately untouched: they remain the
+     * full-read decision and a guest keeps failing them. This is a second, smaller
+     * entitlement, not a relaxation of the first.
+     *
+     * The `[1, 50]` clamp lives here and nowhere else. Unclamped, a `0` from the
+     * environment would read as "previewable", mint `scope=pages:0`, be refused by the
+     * CDN's parser and answer 503 to every guest while the flag looked on.
+     */
+    public function previewPages(?User $user, ?LibraryBook $book): ?int
+    {
+        if (! $book instanceof LibraryBook || $book->pages_count === null) {
+            return null;
+        }
+
+        if (! (bool) config('edugames.library.enabled', false)) {
+            return null;
+        }
+
+        if (! (bool) config('edugames.library.guest_preview.enabled', false)) {
+            return null;
+        }
+
+        if (! $book->isPublished()) {
+            return null;
+        }
+
+        if ($book->accessLevel() !== LibraryAccessLevel::Free) {
+            return null;
+        }
+
+        if ($this->isEntitled($user, $book)) {
+            return null;
+        }
+
+        $configured = max(1, min(50, (int) config('edugames.library.guest_preview.pages', 5)));
+
+        return min($configured, (int) $book->pages_count);
+    }
+
     public function canManage(?User $user): bool
     {
         return $user instanceof User && $user->can('viewAny', LibraryBook::class);

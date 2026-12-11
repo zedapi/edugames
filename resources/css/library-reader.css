@@ -534,3 +534,28 @@
         animation: none;
     }
 }
+
+/* ─── Guest preview boundary ──────────────────────────────────────────────────
+   The blur is a presentation of a limit the edge already enforces: the signed
+   scope is `pages:N`, so page N+1 never reaches the browser. What is blurred
+   here is the last allowed page, never the next one. */
+.library-reader.is-preview-boundary [data-reader-image] {
+    filter: blur(14px) brightness(0.72);
+    transform: scale(1.02);
+}
+
+.library-reader.is-preview-boundary [data-reader-ink],
+.library-reader.is-preview-boundary .lr-draw-tools,
+.library-reader.is-preview-boundary [data-reader-spread-toggle] {
+    pointer-events: none;
+    opacity: 0.4;
+}
+
+.lr-thumb--locked {
+    opacity: 0.45;
+}
+
+.lr-thumb--locked::after {
+    content: '•';
+    margin-inline-start: 0.25rem;
+}

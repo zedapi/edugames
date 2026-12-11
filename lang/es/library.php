@@ -29,10 +29,12 @@ return [
         'title' => 'Por título',
     ],
     'card' => [
+        'read_preview' => 'Leer una muestra',
         'read' => 'Leer',
         'no_cover' => 'Sin portada',
     ],
     'detail' => [
+        'preview_note' => 'Puedes leer las primeras :pages páginas sin cuenta.',
         'about' => 'Sobre el libro',
         'publisher' => 'Editorial',
         'year' => 'Año',
@@ -70,6 +72,12 @@ return [
         'paid' => 'Suscripción',
     ],
     'reader' => [
+        'preview_unbound' => 'No podemos ofrecer una muestra mientras el navegador no guarde cookies. Permite las cookies, o crea una cuenta y lee el libro completo.',
+        'gate_dismiss' => 'Seguir leyendo la muestra',
+        'preview_exhausted' => 'Has alcanzado el límite de muestras de hoy. Vuelve mañana o crea una cuenta.',
+        'gate_title' => 'Crea una cuenta para seguir leyendo',
+        'gate_body' => 'La muestra termina en la página :pages. Con una cuenta gratuita se abre el libro completo.',
+        'gate_locked_page' => 'Esta página está fuera de la muestra',
         'drawing' => 'Herramientas de dibujo',
         'pen' => 'Lápiz',
         'marker' => 'Marcador',

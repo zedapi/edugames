@@ -29,10 +29,12 @@ return [
         'title' => 'Nomi bo\'yicha',
     ],
     'card' => [
+        'read_preview' => 'Namunani o\'qish',
         'read' => 'O\'qish',
         'no_cover' => 'Muqova yo\'q',
     ],
     'detail' => [
+        'preview_note' => 'Hisob yaratmasdan birinchi :pages sahifani o\'qiysiz.',
         'about' => 'Kitob haqida',
         'publisher' => 'Nashriyot',
         'year' => 'Yil',
@@ -70,6 +72,12 @@ return [
         'paid' => 'Obuna',
     ],
     'reader' => [
+        'preview_unbound' => 'Brauzeringiz kukini saqlamaganda namunani bera olmaymiz. Kukiga ruxsat bering yoki hisob yaratib, kitobni to\'liq o\'qing.',
+        'gate_dismiss' => 'Namunani o\'qishda davom etish',
+        'preview_exhausted' => 'Bugun uchun namuna chegarasiga yetdingiz. Ertaga qaytib keling yoki hisob yarating.',
+        'gate_title' => 'O\'qishni davom ettirish uchun hisob yarating',
+        'gate_body' => 'Namuna :pages sahifa bilan tugadi. Bepul hisob bilan kitobni oxirigacha o\'qiysiz.',
+        'gate_locked_page' => 'Bu sahifa namunaga kirmaydi',
         'drawing' => 'Chizish vositalari',
         'pen' => 'Qalam',
         'marker' => 'Marker',
