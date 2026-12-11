@@ -32,13 +32,15 @@ class SearchService
     private const RELEVANCE_WEIGHT = 120;
 
     /**
-     * Derived, not chosen: an exact title has to stand above the whole relevance term, or a
-     * document that merely names the query in its body outranks the row the query names.
-     * Measured on staging on 2026-12-11, where `q=matematika` led with a set titled
-     * "informatika o'qitish metodikasi" whose question bank mentions matematika three times.
-     * The prefix tier deliberately stays inside the relevance range.
+     * The top tier is a title that *names* the query: equal to it, or opening with it on a word
+     * boundary, which is what separates "Ingliz tili 1-sinf" from "ingliz tilida gaplashish".
+     * Derived, not chosen: it stands above the whole relevance term, or a document that merely
+     * mentions the query in its body outranks the row the query names. Measured on staging on
+     * 2026-12-11, where `q=matematika` led with a set titled "informatika o'qitish metodikasi"
+     * whose question bank mentions matematika three times. The weight span (620–900) is narrower
+     * than the gap to the next tier, so no per-category weight can lift a lower tier past it.
      */
-    private const TITLE_EXACT_BONUS = self::RELEVANCE_CAP * self::RELEVANCE_WEIGHT + 100;
+    private const TITLE_HEAD_BONUS = self::RELEVANCE_CAP * self::RELEVANCE_WEIGHT + 100;
 
     private const TITLE_PREFIX_BONUS = 400;
 
@@ -120,14 +122,14 @@ class SearchService
         $rankText = $readBlob ? 'LOWER(COALESCE(search_blob, title))' : 'LOWER(title)';
         if ($readBlob) {
             $titleText = 'COALESCE(search_title, LOWER(title))';
-            $exactTitle = "({$titleText} = ? OR {$titleText} LIKE ? ESCAPE '!' OR {$titleText} LIKE ? ESCAPE '!')";
-            $prefixTitle = "({$titleText} LIKE ? ESCAPE '!' OR {$titleText} LIKE ? ESCAPE '!')";
             $escaped = $this->escapeLike($folded);
-            $titleBindings = [$folded, $escaped."\n%", "%\n".$escaped, $prefix, "%\n".$prefix];
+            $exactTitle = "({$titleText} = ? OR {$titleText} LIKE ? ESCAPE '!' OR {$titleText} LIKE ? ESCAPE '!' OR {$titleText} LIKE ? ESCAPE '!' OR {$titleText} LIKE ? ESCAPE '!')";
+            $prefixTitle = "({$titleText} LIKE ? ESCAPE '!' OR {$titleText} LIKE ? ESCAPE '!')";
+            $titleBindings = [$folded, $escaped."\n%", "%\n".$escaped, $escaped.' %', "%\n".$escaped.' %', $prefix, "%\n".$prefix];
         } else {
-            $exactTitle = 'LOWER(title) = ?';
+            $exactTitle = "(LOWER(title) = ? OR LOWER(title) LIKE ? ESCAPE '!')";
             $prefixTitle = "LOWER(title) LIKE ? ESCAPE '!'";
-            $titleBindings = [$folded, $prefix];
+            $titleBindings = [$folded, $this->escapeLike($folded).' %', $prefix];
         }
 
         $base = SearchDocument::query()
@@ -183,7 +185,7 @@ class SearchService
                 $readBlob ? $b->orWhere($legacy) : $b->where($legacy);
             })
             ->selectRaw('CASE WHEN owner_id IS NOT NULL AND owner_id = ? THEN 1 ELSE 0 END AS is_owned', [$ownerId])
-            ->selectRaw('((CASE WHEN '.$exactTitle.' THEN '.self::TITLE_EXACT_BONUS.' WHEN '.$prefixTitle.' THEN '.self::TITLE_PREFIX_BONUS.' WHEN '.$rankText.' LIKE ? ESCAPE \'!\' THEN '.self::TITLE_CONTAINS_BONUS.' ELSE 0 END) + (CASE WHEN '.$score.' > '.self::RELEVANCE_CAP.' THEN '.self::RELEVANCE_CAP.' ELSE '.$score.' END) * '.self::RELEVANCE_WEIGHT.' + weight + CASE WHEN description IS NOT NULL AND description <> \'\' THEN 60 ELSE 0 END + CASE WHEN image_url IS NOT NULL THEN 40 ELSE 0 END + CASE WHEN owner_id IS NOT NULL AND owner_id = ? THEN 80 ELSE 0 END) * 100 + (CASE WHEN popularity > 1000 THEN 1000 ELSE popularity END) * 8 AS rank_score',
+            ->selectRaw('((CASE WHEN '.$exactTitle.' THEN '.self::TITLE_HEAD_BONUS.' WHEN '.$prefixTitle.' THEN '.self::TITLE_PREFIX_BONUS.' WHEN '.$rankText.' LIKE ? ESCAPE \'!\' THEN '.self::TITLE_CONTAINS_BONUS.' ELSE 0 END) + (CASE WHEN '.$score.' > '.self::RELEVANCE_CAP.' THEN '.self::RELEVANCE_CAP.' ELSE '.$score.' END) * '.self::RELEVANCE_WEIGHT.' + weight + CASE WHEN description IS NOT NULL AND description <> \'\' THEN 60 ELSE 0 END + CASE WHEN image_url IS NOT NULL THEN 40 ELSE 0 END + CASE WHEN owner_id IS NOT NULL AND owner_id = ? THEN 80 ELSE 0 END) * 100 + (CASE WHEN popularity > 1000 THEN 1000 ELSE popularity END) * 8 AS rank_score',
                 array_merge($titleBindings, [$contains], $scoreBindings, $scoreBindings, [$ownerId]));
 
         try {

@@ -279,7 +279,23 @@ it('puts an exact title above a heavier document that only mentions the query', 
     expect($titles)->toBe(['Matematika', 'Informatika metodikasi']);
 });
 
-it('keeps the exact title tier above the whole relevance term', function (): void {
+it('counts a title that opens with the query on a word boundary as naming it', function (): void {
+    // "Ingliz tili 1-sinf" names the query; "ingliz tilida gaplashish" only starts with it.
+    foreach ([['book', 'Ingliz tili 1-sinf', 'ingliz tili 1-sinf', 'library', 780], ['talk', 'Ingliz tilida gaplashish', 'ingliz tilida gaplashish', 'games', 900]] as [$key, $title, $folded, $category, $weight]) {
+        SearchDocument::query()->create([
+            'document_key' => $category.':'.$key, 'searchable_type' => 'tests', 'category' => $category,
+            'visibility' => SearchDocument::VISIBILITY_PUBLIC, 'status' => 'active',
+            'title' => $title, 'search_title' => $folded, 'search_blob' => $folded,
+            'url' => '/uz/'.$category.'/'.$key, 'weight' => $weight,
+        ]);
+    }
+
+    $titles = array_column($this->getJson('/api/search?'.http_build_query(['q' => 'ingliz tili', 'type' => 'all', 'layout' => 'flat', 'limit' => 5]))->assertOk()->json('results'), 'title');
+
+    expect($titles)->toBe(['Ingliz tili 1-sinf', 'Ingliz tilida gaplashish']);
+});
+
+it('keeps the title-head tier above the whole relevance term', function (): void {
     // The relevance term is unreachable on sqlite, where no MATCH runs, so the tier's
     // margin over it is asserted from the expression's own numbers.
     $read = function (string $name): int|float {
@@ -288,7 +304,7 @@ it('keeps the exact title tier above the whole relevance term', function (): voi
         return $c->getConstant($name);
     };
 
-    expect($read('TITLE_EXACT_BONUS'))->toBe(700)
+    expect($read('TITLE_HEAD_BONUS'))->toBe(700)
         ->and($read('RELEVANCE_CAP') * $read('RELEVANCE_WEIGHT'))->toBe(600)
         ->and($read('TITLE_PREFIX_BONUS'))->toBe(400)
         ->and($read('TITLE_CONTAINS_BONUS'))->toBe(140);
