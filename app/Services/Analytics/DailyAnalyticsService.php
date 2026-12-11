@@ -2059,7 +2059,7 @@ class DailyAnalyticsService
             $pipe->pfadd($countryKey, [$visitor]);
             $pipe->pfadd($allKey, [$visitor]);
             $pipe->sadd($setKey, [$country]);
-            $pipe->set(self::GUEST_SINCE_KEY, $date->format('Ymd'), 'NX');
+            $pipe->set(self::GUEST_SINCE_KEY, $date->format('Ymd'), ['NX']);
             $pipe->expire($countryKey, $ttlSeconds);
             $pipe->expire($allKey, $ttlSeconds);
             $pipe->expire($setKey, $ttlSeconds);
