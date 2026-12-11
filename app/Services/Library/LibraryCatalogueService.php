@@ -325,6 +325,10 @@ class LibraryCatalogueService
             // Resolved server-side once; a view that re-decides is a second gate that can
             // disagree with the first.
             'isEntitled' => $this->access->isEntitled($viewer, $book),
+            // Null unless a guest may read a bounded preview of this book. The detail
+            // view branches on this field and never re-derives the flag, the access
+            // level or the cap.
+            'previewPages' => $this->access->previewPages($viewer, $book),
             'readUrl' => Localization::path('/library/'.$book->active_slug.'/read', $locale),
         ];
     }

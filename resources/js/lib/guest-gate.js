@@ -180,6 +180,10 @@ export function createGuestGate({ root, doc = document, win = window } = {}) {
         if (mode === 'soft') {
             if (event.key === 'Escape') {
                 event.preventDefault();
+                // A dialog consumes the Escape that dismisses it. Letting it through
+                // reaches the surface behind: in the library reader that surface closes
+                // the book, so one Escape would both dismiss the gate and leave the page.
+                event.stopImmediatePropagation();
                 close();
             } else if (event.key === 'Tab') {
                 trapFocus(event);

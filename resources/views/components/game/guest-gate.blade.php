@@ -1,6 +1,10 @@
-@props(['state' => null, 'theme' => null])
+@props(['state' => null, 'theme' => null, 'copy' => null, 'force' => false])
 
-@if (is_array($state) && $state !== [])
+{{-- `force` renders the host with whatever state it was given, including an empty one:
+     a gate driven by an API response has nothing to render from on first paint, and a
+     host that only appears once the server already knows is a host that never appears.
+     `copy` overrides the wording per surface; the mechanics stay in one place. --}}
+@if ($force || (is_array($state) && $state !== []))
     @php
         $gateId = 'guest-gate-'.\Illuminate\Support\Str::random(8);
         $gateCopy = [
@@ -20,6 +24,12 @@
             ],
             'resets' => __('games.guest_gate.resets_line', ['time' => ':time']),
         ];
+
+        if (is_array($copy)) {
+            $gateCopy = array_replace_recursive($gateCopy, $copy);
+        }
+
+        $state = is_array($state) ? $state : [];
     @endphp
 
     <div data-guest-gate @if ($theme === 'dark') data-gate-theme="dark" @endif data-state="{{ json_encode($state, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}"

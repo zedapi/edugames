@@ -14,6 +14,7 @@
         data-book-id="{{ $book->public_id }}"
         data-pages="{{ (int) $book->pages_count }}"
         data-store-progress="{{ $canStoreProgress ? '1' : '0' }}"
+        @if ($previewPages !== null) data-preview-pages="{{ (int) $previewPages }}" @endif
         data-flip-sound="{{ asset('assets/library/page-flip.mp3') }}"
     >
         @php
@@ -25,6 +26,8 @@
                 'sessionFailed' => __('library.reader.session_failed'),
                 'soundOn' => __('library.reader.sound_on'),
                 'soundOff' => __('library.reader.sound_off'),
+                'previewExhausted' => __('library.reader.preview_exhausted'),
+                'lockedPage' => __('library.reader.gate_locked_page'),
             ];
         @endphp
 
@@ -39,7 +42,7 @@
             <h1 class="lr-title" title="{{ $book->title }}">{{ $book->title }}</h1>
         </header>
 
-        <main class="lr-stage" data-reader-stage>
+        <main class="lr-stage" data-reader-stage data-guest-gate-seal>
             <button type="button" class="lr-edge lr-edge--prev" data-reader-prev
                 aria-label="{{ __('library.reader.previous_page') }}" title="{{ __('library.reader.previous_page') }}">
                 <x-menu.icon name="chevron-left" class="h-5 w-5" aria-hidden="true" />
@@ -172,5 +175,18 @@
         </div>
 
         <p class="sr-only" aria-live="polite" data-reader-live></p>
+
+        {{-- Rendered on every reader page, including an account's, so the host exists
+             before any API response does. `force` keeps it there with an empty state. --}}
+        <x-game.guest-gate :state="$gateState" theme="dark" :force="true" :copy="[
+            'soft' => [
+                'title' => __('library.reader.gate_title'),
+                'body' => __('library.reader.gate_body', ['pages' => (int) ($previewPages ?? 0)]),
+            ],
+            'hard' => [
+                'title' => __('library.reader.gate_title'),
+                'body' => __('library.reader.gate_body', ['pages' => (int) ($previewPages ?? 0)]),
+            ],
+        ]" />
     </div>
 @endsection

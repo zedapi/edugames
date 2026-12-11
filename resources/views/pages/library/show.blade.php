@@ -51,6 +51,14 @@
                                 <x-menu.icon name="book-open" class="h-4 w-4" aria-hidden="true" />
                                 {{ __('library.card.read') }}
                             </a>
+                        @elseif (! empty($card['previewPages']))
+                            <a href="{{ $card['readUrl'] }}" class="library-button library-button--primary library-detail__action">
+                                <x-menu.icon name="book-open" class="h-4 w-4" aria-hidden="true" />
+                                {{ __('library.card.read_preview') }}
+                            </a>
+                            <p class="library-paywall__text library-detail__preview-note">
+                                {{ __('library.detail.preview_note', ['pages' => $card['previewPages']]) }}
+                            </p>
                         @elseif (auth()->check())
                             <div class="library-paywall">
                                 <p class="library-paywall__text">{{ __('library.detail.locked') }}</p>

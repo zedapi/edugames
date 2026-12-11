@@ -11,6 +11,10 @@ const TURN_MODULE = readFileSync(path.resolve(HERE, '../../resources/js/library-
     .replace("'@openpageflip/core'", "'/openpageflip.js'");
 const FLIP_ENGINE = readFileSync(path.resolve(HERE, '../../node_modules/@openpageflip/core/dist/index.js'), 'utf8');
 const FLIP_CSS = readFileSync(path.resolve(HERE, '../../node_modules/@openpageflip/core/dist/styles.css'), 'utf8');
+// The reader is inlined here as a raw module, so its two bundler-resolved imports have to
+// be served: the gate module as itself, and its stylesheet as an empty module, because a
+// browser cannot import CSS without a bundler.
+const GATE_MODULE = readFileSync(path.resolve(HERE, '../../resources/js/lib/guest-gate.js'), 'utf8');
 const ORIGIN = 'https://library-reader-harness.test';
 
 // Every reader control carries its icon as an inline <svg>, so the icon is what a
@@ -92,6 +96,8 @@ test.beforeEach(async ({ page }) => {
         foldModuleServed = true;
     });
     await page.route(`${ORIGIN}/openpageflip.js`, (route) => route.fulfill({ contentType: 'text/javascript', body: FLIP_ENGINE }));
+    await page.route(`${ORIGIN}/lib/guest-gate.js`, (route) => route.fulfill({ contentType: 'text/javascript', body: GATE_MODULE }));
+    await page.route(`${ORIGIN}/css/guest-gate.css`, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
     await page.route(`${ORIGIN}/api/open`, (route) => route.fulfill({
         status: 200,
         contentType: 'application/json',

@@ -29,10 +29,12 @@ return [
         'title' => 'By title',
     ],
     'card' => [
+        'read_preview' => 'Read a preview',
         'read' => 'Read',
         'no_cover' => 'No cover',
     ],
     'detail' => [
+        'preview_note' => 'You can read the first :pages pages without an account.',
         'about' => 'About the book',
         'publisher' => 'Publisher',
         'year' => 'Year',
@@ -70,6 +72,10 @@ return [
         'paid' => 'Subscription',
     ],
     'reader' => [
+        'preview_exhausted' => 'You have reached today\'s preview limit. Come back tomorrow, or create an account.',
+        'gate_title' => 'Create an account to keep reading',
+        'gate_body' => 'The preview ends at page :pages. A free account opens the whole book.',
+        'gate_locked_page' => 'This page is outside the preview',
         'drawing' => 'Drawing tools',
         'pen' => 'Pen',
         'marker' => 'Highlighter',

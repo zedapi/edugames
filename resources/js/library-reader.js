@@ -1,3 +1,6 @@
+import '../css/guest-gate.css';
+import { createGuestGate } from './lib/guest-gate.js';
+
 const SWIPE_MAX_MS = 400;
 const SWIPE_MIN_DX = 50;
 const SWIPE_DY_RATIO = 0.7;
@@ -20,6 +23,16 @@ function start(el) {
     const openUrl = el.dataset.openUrl || '';
     const progressUrl = el.dataset.progressUrl || '';
     const storeProgress = el.dataset.storeProgress === '1';
+    // The preview bound, when this viewer is a guest reading a bounded preview. Every
+    // page number that becomes a URL or a control goes through `effectiveMax`, never
+    // through `pagesCount`: the credential is signed `pages:N`, so a request above the
+    // bound is a 403 the reader should never make. `pagesCount` stays the book's real
+    // length, because the counter says "page 5 of 212" on purpose.
+    const previewPages = Number.parseInt(el.dataset.previewPages || '', 10);
+    const effectiveMax = Number.isInteger(previewPages) && previewPages > 0
+        ? Math.min(previewPages, pagesCount)
+        : pagesCount;
+    const bounded = effectiveMax < pagesCount;
     const progressKey = `library.reader.${el.dataset.bookId || ''}`;
     // Drawing is a reading aid, not stored content: it lives in this tab and dies with
     // it. Session storage keeps a page's ink across a reload and across page turns
@@ -72,6 +85,11 @@ function start(el) {
         progressTimer: null,
         lastSaved: null,
     };
+
+    // The registration gate the games already use: `role="dialog"`, `aria-modal`, an
+    // `inert` seal over the content behind it, a capture-phase Escape, focus return and
+    // the reshow cadence all come from there rather than from a second implementation.
+    const gate = createGuestGate({ root: document.querySelector('[data-guest-gate]') });
 
     const spreadMedia = window.matchMedia(SPREAD_QUERY);
     state.spread = spreadMedia.matches;
@@ -164,7 +182,7 @@ function start(el) {
     }
 
     function visiblePages() {
-        if (!state.spread || state.page >= pagesCount) {
+        if (!state.spread || state.page >= effectiveMax) {
             return [state.page];
         }
 
@@ -222,7 +240,7 @@ function start(el) {
 
         for (let offset = 1; offset <= depth; offset += 1) {
             [state.page - offset, state.page + (state.spread ? 1 : 0) + offset].forEach((page) => {
-                if (page >= 1 && page <= pagesCount) {
+                if (page >= 1 && page <= effectiveMax) {
                     const warm = new Image();
                     warm.src = pageUrl(data, page, scale);
                 }
@@ -279,12 +297,57 @@ function start(el) {
         }
     }
 
+    // The boundary is a presentation of a limit that already exists at the edge: the
+    // credential is signed `pages:N`, so page N+1 is refused there whatever this code
+    // does. Blurring the last allowed page is how the reader says so without holding
+    // bytes it is pretending not to show.
+    function showBoundary() {
+        el.classList.add('is-preview-boundary');
+        announce(labels.lockedPage || '');
+
+        // `apply(state)` is the gate's public API, and the arm is chosen by the state:
+        // `show_modal` raises the dismissible arm, `blocked` the one that cannot be left.
+        // The boundary is dismissible on purpose — closing it leaves the guest on the
+        // last allowed page rather than in a dead end — so this is the soft arm, with the
+        // state's own urls and variant kept.
+        if (gate) {
+            gate.apply({ ...(gate.state || {}), blocked: false, show_modal: true });
+            // The dismissible arm traps Tab but does not seal, because a game behind it
+            // is still playable. The blurred page behind this one is not: a keyboard must
+            // not reach it. The gate's own `unseal()` clears this on close, because it
+            // looks for exactly this attribute on `[data-guest-gate-seal]`.
+            stage?.setAttribute('inert', '');
+        }
+    }
+
+    function clearBoundary() {
+        el.classList.remove('is-preview-boundary');
+        stage?.removeAttribute('inert');
+    }
+
     function goTo(page, { save = true } = {}) {
-        const target = Math.min(Math.max(1, Math.round(page)), pagesCount);
+        const wanted = Math.max(1, Math.round(page));
+
+        // A page above the bound is never fetched. The boundary frame is the last allowed
+        // page, blurred, with the modal over it — so no request is made that is expected
+        // to fail, and a real 403 stays what it is: a fault, not a gate.
+        if (bounded && wanted > effectiveMax) {
+            showBoundary();
+
+            if (state.page === effectiveMax) {
+                return;
+            }
+
+            page = effectiveMax;
+        }
+
+        const target = Math.min(Math.max(1, Math.round(page)), effectiveMax);
 
         if (target === state.page) {
             return;
         }
+
+        clearBoundary();
 
         playFlip();
         animateTurn(Math.sign(target - state.page), target);
@@ -301,7 +364,7 @@ function start(el) {
         cancelTurn?.();
         cancelTurn = null;
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !state.session) return;
-        const spread = state.spread && state.page < pagesCount && target < pagesCount;
+        const spread = state.spread && state.page < effectiveMax && target < effectiveMax;
         const count = spread ? 2 : 1;
         const current = slots.slice(0, count);
         if (current.some((slot) => slot.hidden || slot.classList.contains('is-loading') || !slot.querySelector('[data-reader-image]')?.getAttribute('src'))) return;
@@ -424,12 +487,22 @@ function start(el) {
         for (let page = 1; page <= pagesCount; page += 1) {
             const item = document.createElement('li');
             const button = document.createElement('button');
+            const locked = bounded && page > effectiveMax;
 
             button.type = 'button';
-            button.className = 'lr-thumb';
+            button.className = locked ? 'lr-thumb lr-thumb--locked' : 'lr-thumb';
             button.dataset.readerThumb = String(page);
             button.textContent = String(page);
-            button.setAttribute('aria-label', fill(labels.pageLabel, { page }));
+            button.setAttribute('aria-label', locked
+                ? `${fill(labels.pageLabel, { page })} — ${labels.lockedPage || ''}`.trim()
+                : fill(labels.pageLabel, { page }));
+
+            if (locked) {
+                // A locked thumb opens the modal instead of navigating; it is not
+                // disabled, because a control a keyboard cannot reach cannot explain
+                // itself.
+                button.dataset.readerThumbLocked = '1';
+            }
             item.appendChild(button);
             fragment.appendChild(item);
         }
@@ -474,6 +547,7 @@ function start(el) {
         goto.hidden = !open;
 
         if (open) {
+            gotoInput.max = String(effectiveMax);
             gotoInput.value = String(state.page);
             gotoInput.focus();
             gotoInput.select();
@@ -802,7 +876,13 @@ function start(el) {
         } else if (target.closest('[data-reader-retry]')) {
             render();
         } else if (target.closest('[data-reader-thumb]')) {
-            goTo(Number.parseInt(target.closest('[data-reader-thumb]').dataset.readerThumb, 10));
+            const thumb = target.closest('[data-reader-thumb]');
+
+            if (thumb.dataset.readerThumbLocked === '1') {
+                showBoundary();
+            } else {
+                goTo(Number.parseInt(thumb.dataset.readerThumb, 10));
+            }
         }
     });
 
@@ -814,6 +894,14 @@ function start(el) {
 
     document.addEventListener('keydown', (event) => {
         if (typingInInput(event.target) || event.altKey || event.ctrlKey || event.metaKey) {
+            return;
+        }
+
+        // While the gate is up it owns the keyboard. The dismissible arm closes on Escape
+        // without stopping propagation, and this handler's own Escape branch closes the
+        // book — so without this line, dismissing the boundary modal would also leave the
+        // reader.
+        if (gate && gate.mode !== null) {
             return;
         }
 
@@ -832,7 +920,7 @@ function start(el) {
                 goTo(1);
                 break;
             case 'End':
-                goTo(pagesCount);
+                goTo(effectiveMax);
                 break;
             case '+':
             case '=':
@@ -980,7 +1068,7 @@ function start(el) {
 
     session()
         .then((data) => {
-            state.page = Math.min(Math.max(1, restorePage(data)), pagesCount);
+            state.page = Math.min(Math.max(1, restorePage(data)), effectiveMax);
             state.lastSaved = state.page;
             render();
         })

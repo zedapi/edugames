@@ -321,6 +321,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'games.refusals' => \App\Http\Middleware\LogGameRoundRefusals::class,
             'organizations.enabled' => \App\Http\Middleware\EnsureOrganizationsEnabled::class,
             'library.enabled' => \App\Http\Middleware\EnsureLibraryEnabled::class,
+            'library.preview' => \App\Http\Middleware\EnsureLibraryPreviewViewer::class,
             'registration.open' => \App\Http\Middleware\EnsureRegistrationIsOpen::class,
             'subscription.active' => \App\Http\Middleware\RequireActiveSubscription::class,
             'support.headers' => \App\Http\Middleware\ValidateSupportRequestHeaders::class,
@@ -355,6 +356,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(
             \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
             \App\Http\Middleware\EnsureLibraryEnabled::class,
+        );
+        // Where `auth` sat on the reader route and the open endpoint. Anywhere later —
+        // including the controller — runs after `ThrottleRequests`, `SubstituteBindings`
+        // and `browser.api`, which turns the flag-off refusal from 401 into 404, 403 or a
+        // spent rate-limit bucket.
+        $middleware->prependToPriorityList(
+            \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
+            \App\Http\Middleware\EnsureLibraryPreviewViewer::class,
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -31,7 +31,13 @@ class LibraryProgressService
             return null;
         }
 
-        return 'g:'.GuestBinding::hash($request->session());
+        // `existingHash()`, never `hash()`: `hash()` mints a binding and re-queues a
+        // 400-day `Cookie::forever` on every call, so an open endpoint calling it would
+        // roll the cookie's life forward on every page open and mint one for a guest who
+        // carried none. Issuing belongs to the reader page's GET, once.
+        $hash = GuestBinding::existingHash($request->session());
+
+        return $hash === null ? null : 'g:'.$hash;
     }
 
     /**
