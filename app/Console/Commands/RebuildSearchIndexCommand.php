@@ -13,6 +13,14 @@ class RebuildSearchIndexCommand extends Command
 
     private const MIN_DRIFT_THRESHOLD = 5;
 
+    /**
+     * The one class this command still deletes wholesale, because it is no longer a
+     * result of its own and nothing writes it any more. The refusal below and the prune
+     * are two halves of one retirement: a release that makes this type indexable again
+     * removes both, or the refusal turns into an order to delete the new documents.
+     */
+    private const RETIRED_TYPE = 'education_subject';
+
     protected $signature = 'search:rebuild {--chunk=500 : Source records processed per chunk} {--expect-deleted= : Expected wholesale deletion type}';
 
     protected $description = 'Rebuild denormalized global search documents without changing source data.';
@@ -20,7 +28,7 @@ class RebuildSearchIndexCommand extends Command
     public function handle(SearchDocumentIndexer $indexer): int
     {
         $expectedDeletion = $this->option('expect-deleted');
-        if ($expectedDeletion !== null && $expectedDeletion !== 'education_subject') {
+        if ($expectedDeletion !== null && $expectedDeletion !== self::RETIRED_TYPE) {
             $this->error('Unsupported expected deletion type.');
 
             return self::FAILURE;
@@ -35,8 +43,8 @@ class RebuildSearchIndexCommand extends Command
         // schedule must not be the run that performs it: refuse before anything mutates
         // and let onFailure notify. Once the manual run has emptied the type, every
         // later run finds nothing to delete and proceeds.
-        if ($expectedDeletion !== 'education_subject'
-            && SearchDocument::query()->where('searchable_type', 'education_subject')->exists()) {
+        if ($expectedDeletion !== self::RETIRED_TYPE
+            && SearchDocument::query()->where('searchable_type', self::RETIRED_TYPE)->exists()) {
             $this->error('Retired education_subject documents are still indexed. Run the approved prune once with --expect-deleted=education_subject.');
 
             return self::FAILURE;
@@ -66,7 +74,7 @@ class RebuildSearchIndexCommand extends Command
                 });
         }
 
-        SearchDocument::query()->where('searchable_type', 'education_subject')
+        SearchDocument::query()->where('searchable_type', self::RETIRED_TYPE)
             ->chunkById($chunk, function ($documents): void {
                 foreach ($documents as $document) {
                     $document->delete();

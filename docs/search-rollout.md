@@ -25,21 +25,21 @@ and has no effect while blob reads are disabled. Both switches default to false.
    16,000-character cap cannot remove that spelling. Do not enable blob reads
    until the backfill is complete and the new full-text index is verified.
    The nightly schedule ships enabled, because it is the only reconciliation for a
-   lost incremental job. The shipped default only applies where the `.env` is
-   silent: an environment whose `.env` still carries
-   `SEARCH_SCHEDULED_REBUILD_ENABLED=false` from the earlier rollout keeps the
-   schedule off, and a schedule that never runs raises no alert. Remove that line
-   (or set it to true) in each environment and verify the value from the booted
-   configuration rather than from the file. Set `SEARCH_REBUILD_ALERT_EMAIL` and
-   verify delivery **before** the deploy: every nightly run between the deploy and
-   the approved prune refuses, reconciling nothing and measuring no drift for any
-   type, and without a recipient that window writes only
-   `search.rebuild_alert_unconfigured`. It cannot perform this prune unattended: while retired
-   `education_subject` documents are still indexed and
+   lost incremental job, and it cannot perform this prune unattended: while
+   retired `education_subject` documents are still indexed and
    `--expect-deleted=education_subject` is absent, the command refuses before it
    mutates anything, exits non-zero and so raises the alert. The approved manual
    run clears the class once; every later nightly run proceeds with deleted=0.
-   Set the alert recipient and verify delivery before relying on that alert.
+   Two conditions have to hold for that to be true in a given environment.
+   First, the shipped default only applies where the `.env` is silent: an
+   environment whose `.env` still carries `SEARCH_SCHEDULED_REBUILD_ENABLED=false`
+   from the earlier rollout keeps the schedule off, and a schedule that never runs
+   raises no alert — remove that line (or set it to true) in each environment and
+   verify the value from the booted configuration rather than from the file.
+   Second, set `SEARCH_REBUILD_ALERT_EMAIL` and verify delivery **before** the
+   deploy, not after: every nightly run between the deploy and the approved prune
+   refuses, reconciling nothing and measuring no drift for any type, and without a
+   recipient that window writes only `search.rebuild_alert_unconfigured`.
    `SEARCH_SCHEDULED_REBUILD_ENABLED=false` remains available to pause the
    schedule during an incident; while paused, incremental indexing continues but
    drift is not reconciled.
@@ -58,9 +58,11 @@ and has no effect while blob reads are disabled. Both switches default to false.
    Its `down()` restores the old index; dropping the index closes rollback to
    code that still uses it until the index is rebuilt.
 
-The thumbnail route is metered in its own limiter bucket (`library.covers`,
-300/min per identity and 600/min per address), not in the shared `media.images`
-bucket: cover URLs are public and one per book, so a catalogue sweep would
+The thumbnail route is metered in its own limiter bucket (`library.covers`), not
+in the shared `media.images` bucket: 600/min per address, plus 300/min per
+identity for a client that already carries a session user or a guest-binding
+hash. The route drops `StartSession`, so it mints no identity of its own and a
+cold anonymous client is bounded by the address leg alone. cover URLs are public and one per book, so a catalogue sweep would
 otherwise refuse every other image on the page from the same address. Staging
 must price the real cold-miss rate before these ceilings are treated as final.
 The thumbnail route reads an existing session without writing a session cookie;

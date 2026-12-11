@@ -235,6 +235,20 @@ it('bounds a short query to a word start instead of scanning the whole blob', fu
         ->and($this->getJson('/api/search?q=zi')->assertOk()->json('total'))->toBe(0);
 });
 
+it('renders the dropdown see-all label with a substitutable count in every locale', function (string $locale, string $expected): void {
+    // The token is only half the contract: the label has to reach the page with the
+    // count still substitutable, in the locale's own wording. The Playwright case
+    // asserts the substituted result, and only in `uz`.
+    expect($this->get('/'.$locale)->assertOk()->getContent())->toContain($expected);
+})->with([
+    'uz' => ['uz', 'Barcha {count} ta natija'],
+    // Cyrillic leaves `Js::from` as \uXXXX escapes, which is the form the page carries.
+    'ru' => ['ru', '\u0412\u0441\u0435 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u044b: {count}'],
+    'en' => ['en', 'See all {count} results'],
+    'de' => ['de', 'Alle {count} Ergebnisse'],
+    'es' => ['es', 'Ver los {count} resultados'],
+]);
+
 it('keeps the header dropdown count substitution out of the translator placeholder space', function (): void {
     // The header rides on every page, so a `:count` left in its markup is a visible
     // placeholder on routes that have nothing to do with search — and the site-wide

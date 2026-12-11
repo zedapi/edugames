@@ -600,7 +600,9 @@ it('degrades the catalogue to the portable predicate when the column has no full
 
     Log::shouldHaveReceived('warning')
         ->withArgs(fn (string $message, array $context): bool => $message === 'library.fulltext_rejected'
-            && $context['query_hash'] === hash('sha256', 'fizika')
+            // The literal the search reader hashes for this query, so one refused
+            // query correlates across both logs.
+            && $context['query_hash'] === hash('sha256', '+fizika*')
             && $context['driver_code'] === 1191
             && ! str_contains(json_encode($context), 'fizika'))
         ->once();

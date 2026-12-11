@@ -77,6 +77,9 @@ class LibraryCatalogueService
     {
         $this->fullTextAvailable = true;
         $attemptedFullText = $filters['q'] !== '' && $this->fullTextEligible($filters['q']);
+        // The same string the search reader hashes, so one refused query is one
+        // correlatable pair of lines rather than two unrelated incidents.
+        $queryHash = hash('sha256', BooleanModeQuery::build($this->readerTerm($filters['q'])));
 
         try {
             return $this->paginateOnce($filters);
@@ -88,7 +91,7 @@ class LibraryCatalogueService
             }
 
             Log::warning('library.fulltext_rejected', [
-                'query_hash' => hash('sha256', $filters['q']),
+                'query_hash' => $queryHash,
                 'sqlstate' => $exception->errorInfo[0] ?? null,
                 'driver_code' => $exception->errorInfo[1] ?? null,
             ]);
@@ -383,9 +386,18 @@ class LibraryCatalogueService
      */
     private function fullTextEligible(string $term): bool
     {
-        $term = config('search.blob_reads_enabled') ? SearchText::query($term) : $term;
+        $term = $this->readerTerm($term);
 
         return $this->supportsFullText($term, BooleanModeQuery::build($term));
+    }
+
+    /**
+     * What the active branch searches on: folded while blob reads are on, the raw term on
+     * the legacy leg. `SearchService` derives its own from the same two cases.
+     */
+    private function readerTerm(string $term): string
+    {
+        return config('search.blob_reads_enabled') ? SearchText::query($term) : $term;
     }
 
     /**
