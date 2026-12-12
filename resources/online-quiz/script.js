@@ -2453,7 +2453,10 @@
     var nameBorderLeft = parseFloat(nameStyle.borderLeftWidth || "0") || 0;
     var nameBorderRight = parseFloat(nameStyle.borderRightWidth || "0") || 0;
     var columnGap = parseFloat(cardStyle.columnGap || "0") || 0;
-    var avatarWidth = Math.ceil(Number(avatarNode.getBoundingClientRect().width || 0));
+    // offsetWidth is the untransformed box: the card measures itself while its entrance still scales it.
+    var avatarWidth = Math.ceil(
+      Number(avatarNode.offsetWidth || avatarNode.getBoundingClientRect().width || 0),
+    );
     var nameWidth = Math.ceil(
       measureWaitingNameWidth(nameNode) +
         namePaddingLeft +
@@ -2581,72 +2584,106 @@
 
   function renderPodium(players, totalQuestions) {
     if (!el.podium) return;
-    var list = Array.isArray(players) ? players.slice(0, 3) : [];
-    var mainSlots = [
-      { rank: 2, cls: "oq-podium-2" },
-      { rank: 1, cls: "oq-podium-1" },
-      { rank: 3, cls: "oq-podium-3" },
-    ];
+    var ranked = Array.isArray(players) ? players.filter(Boolean) : [];
+    var list = ranked.slice(0, 3);
+    var runners = ranked.slice(3, 5);
+    var layout = [
+      [],
+      [1],
+      [2, 1],
+      [2, 1, 3],
+    ][Math.min(list.length, 3)];
 
-    var buildMainSlot = function (slot) {
-      var player = list[slot.rank - 1] || null;
-      var avatarMarkup = player
-        ? getAvatarMarkup(String(player.avatar || ""), "podium")
-        : '<span class="oq-avatar-badge oq-avatar-badge--podium is-empty" aria-hidden="true"></span>';
-      var score = player ? Number(player.score || 0) : 0;
-      var slotStateClass = player ? " is-filled" : " is-empty";
-      var nickname = player ? String(player.nickname || "") : "";
-      var wrappedNickname = wrappedDisplayName(nickname);
-      var scoreMarkup = player ? formatBall(score) : "&nbsp;";
-      var nameplateMarkup =
-        '<div class="oq-podium-nameplate' +
-        (player ? "" : " is-empty") +
-        '" title="' +
+    var podiumName = function (player) {
+      var nickname = String((player && player.nickname) || "").trim();
+      return nickname || tr("player_default_name");
+    };
+
+    var buildMainSlot = function (rank) {
+      var player = list[rank - 1];
+      var nickname = podiumName(player);
+      return (
+        '<div class="oq-podium-slot oq-podium-' +
+        String(rank) +
+        ' is-filled" data-rank="' +
+        String(rank) +
+        '">' +
+        '<div class="oq-podium-nameplate" title="' +
         escapeHtml(nickname) +
         '">' +
-        (player ? wrappedNickname.markup : "&nbsp;") +
-        "</div>";
-      var medalMarkup =
-        '<div class="oq-podium-medal" data-podium-medal aria-hidden="true">' +
-        '<span class="oq-podium-medal-shape">' +
-        String(slot.rank) +
+        '<span class="oq-podium-nameplate-avatar">' +
+        getAvatarMarkup(String(player.avatar || ""), "podium") +
         "</span>" +
-        "</div>";
-      var bodyMarkup = player
-        ? '<div class="oq-podium-score">' + scoreMarkup + "</div>"
-        : '<div class="oq-podium-placeholder" aria-hidden="true">' +
-          "&nbsp;" +
-          "</div>";
-      return (
-        '<div class="oq-podium-slot ' +
-        slot.cls +
-        slotStateClass +
-        '" data-rank="' +
-        String(slot.rank) +
-        '">' +
-        nameplateMarkup +
-        '<div class="oq-podium-avatar-wrap">' +
-        '<div class="oq-podium-avatar">' +
-        avatarMarkup +
-        "</div>" +
+        '<span class="oq-podium-nameplate-name">' +
+        wrappedDisplayName(nickname).markup +
+        "</span>" +
         "</div>" +
         '<div class="oq-podium-block" data-podium-card>' +
-        medalMarkup +
-        bodyMarkup +
+        '<div class="oq-podium-medal" data-podium-medal aria-hidden="true">' +
+        '<span class="oq-podium-medal-shape">' +
+        String(rank) +
+        "</span>" +
+        "</div>" +
+        '<div class="oq-podium-score">' +
+        formatBall(Number(player.score || 0)) +
+        "</div>" +
         "</div>" +
         "</div>"
       );
     };
 
+    var buildRunnerRow = function (player, index) {
+      var rank = index + 4;
+      var nickname = podiumName(player);
+      return (
+        '<li class="oq-runner-card is-hidden" data-rank="' +
+        String(rank) +
+        '">' +
+        '<span class="oq-runner-rank">' +
+        top5RankMarkup(rank) +
+        "</span>" +
+        '<span class="oq-runner-avatar">' +
+        getAvatarMarkup(String(player.avatar || ""), "runner") +
+        "</span>" +
+        '<span class="oq-runner-meta">' +
+        '<span class="oq-runner-name" title="' +
+        escapeHtml(nickname) +
+        '">' +
+        wrappedDisplayName(nickname).markup +
+        "</span>" +
+        '<span class="oq-runner-score">' +
+        formatBall(Number(player.score || 0)) +
+        "</span>" +
+        "</span>" +
+        "</li>"
+      );
+    };
+
     var html =
-      '<div class="oq-podium-shell is-fixed is-count-3" data-filled-count="' +
-      String(Math.max(0, list.filter(Boolean).length)) +
-      '"><div class="oq-podium-main">';
-    mainSlots.forEach(function (slot) {
-      html += buildMainSlot(slot);
-    });
-    html += "</div></div>";
-    el.podium.innerHTML = html;
+      '<div class="oq-podium-shell is-count-' +
+      String(layout.length) +
+      '" data-filled-count="' +
+      String(list.length) +
+      '"><div class="oq-podium-main">' +
+      layout.map(buildMainSlot).join("") +
+      "</div>";
+
+    if (runners.length) {
+      html +=
+        '<ol class="oq-podium-runners" data-podium-runners>' +
+        runners.map(buildRunnerRow).join("") +
+        "</ol>";
+    }
+
+    el.podium.innerHTML = html + "</div>";
+  }
+
+  function revealPodiumRunners() {
+    if (!el.podium) return;
+    var rows = el.podium.querySelectorAll(".oq-runner-card");
+    for (var i = 0; i < rows.length; i += 1) {
+      rows[i].classList.remove("is-hidden");
+    }
   }
 
   function clearFinalRevealTimers() {
@@ -2700,6 +2737,7 @@
 
   function applyStaticPodiumWinnerFocus() {
     if (!el.podium) return;
+    revealPodiumRunners();
     var shell = el.podium.querySelector(".oq-podium-shell");
     var winnerSlot = shell ? shell.querySelector('[data-rank="1"]') : null;
     if (!shell || !winnerSlot) return;
@@ -2795,14 +2833,22 @@
       ? shell.querySelectorAll('[data-rank="2"],[data-rank="3"]')
       : [];
 
-    if (
-      !gsapLib ||
-      !shell ||
-      !winnerSlot ||
-      !winnerCard ||
-      !winnerMedal ||
-      !winnerBase
-    ) {
+    var revealTargets = function (target) {
+      if (!target) return null;
+      if (typeof target.length === "number" && !target.length) return null;
+      return target;
+    };
+    var setReveal = function (target, vars) {
+      var safe = revealTargets(target);
+      if (safe) gsapLib.set(safe, vars);
+    };
+    // A board with fewer than three places has no second or third plinth to tween.
+    var sparePodiumTarget = document.createElement("div");
+    var tweenTarget = function (target) {
+      return revealTargets(target) || sparePodiumTarget;
+    };
+
+    if (!gsapLib || !shell || !winnerSlot || !winnerCard || !winnerMedal) {
       applyStaticPodiumWinnerFocus();
       if (el.finalSuspense) {
         el.finalSuspense.classList.add("hidden");
@@ -2829,13 +2875,13 @@
       el.winnerText.textContent = tr("announcing_winner");
     }
 
-    gsapLib.set(backdrop, { opacity: 0 });
-    gsapLib.set(spotlight, {
+    setReveal(backdrop, { opacity: 0 });
+    setReveal(spotlight, {
       opacity: 0,
       scale: 0.2,
       transformOrigin: "50% 50%",
     });
-    gsapLib.set([secondSlot, thirdSlot, winnerSlot], {
+    setReveal([secondSlot, thirdSlot, winnerSlot].filter(Boolean), {
       y: 84,
       opacity: 0,
       transformOrigin: "50% 100%",
@@ -2847,7 +2893,7 @@
       transformOrigin: "50% 100%",
       clearProps: "filter",
     });
-    gsapLib.set(winnerBase, {
+    setReveal(winnerBase, {
       scaleY: 1,
       transformOrigin: "50% 100%",
     });
@@ -2858,14 +2904,13 @@
       scale: 0.86,
       transformOrigin: "50% 50%",
     });
-    gsapLib.set(winnerGlow, {
+    setReveal(winnerGlow, {
       scale: 0.55,
       opacity: 0,
       transformOrigin: "50% 50%",
     });
-    gsapLib.set(sideSlots, {
+    setReveal(sideSlots, {
       scale: 1,
-      opacity: 1,
       filter: "blur(0px) brightness(1)",
       transformOrigin: "50% 100%",
     });
@@ -2890,6 +2935,7 @@
         el.final.classList.add("is-reveal-done");
         shell.classList.remove("is-winner-focused");
         shell.classList.add("is-reveal-done");
+        revealPodiumRunners();
         gsapLib.set(
           [
             secondSlot,
@@ -2902,7 +2948,7 @@
             spotlight,
             backdrop,
             sideSlots,
-          ],
+          ].filter(Boolean),
           { clearProps: "transform,opacity,filter" },
         );
       },
@@ -2910,7 +2956,7 @@
 
     state.finalRevealTimeline
       .to(
-        thirdSlot,
+        tweenTarget(thirdSlot),
         {
           y: 0,
           opacity: 1,
@@ -2920,7 +2966,7 @@
         0.18,
       )
       .to(
-        secondSlot,
+        tweenTarget(secondSlot),
         {
           y: 0,
           opacity: 1,
@@ -2930,7 +2976,7 @@
         1.42,
       )
       .to(
-        winnerSlot,
+        tweenTarget(winnerSlot),
         {
           y: 0,
           opacity: 1,
@@ -2939,14 +2985,14 @@
         },
         2.72,
       )
-      .to(backdrop, { opacity: 0.32, duration: 0.52 }, 2.9)
+      .to(tweenTarget(backdrop), { opacity: 0.32, duration: 0.52 }, 2.9)
       .to(
-        spotlight,
+        tweenTarget(spotlight),
         { scale: 1.18, opacity: 0.38, duration: 1.22, ease: "power2.out" },
         2.92,
       )
       .to(
-        sideSlots,
+        tweenTarget(sideSlots),
         {
           filter: "blur(1px) brightness(0.84)",
           opacity: 0.75,
@@ -2958,7 +3004,7 @@
         3.02,
       )
       .to(
-        winnerCard,
+        tweenTarget(winnerCard),
         {
           y: -14,
           scale: 1.1,
@@ -2967,7 +3013,7 @@
         3.08,
       )
       .to(
-        winnerBase,
+        tweenTarget(winnerBase),
         {
           scaleY: 1.05,
           duration: 1.04,
@@ -2975,7 +3021,7 @@
         3.08,
       )
       .to(
-        winnerMedal,
+        tweenTarget(winnerMedal),
         {
           y: 0,
           opacity: 1,
@@ -2987,7 +3033,7 @@
         3.2,
       )
       .to(
-        winnerGlow,
+        tweenTarget(winnerGlow),
         {
           scale: 1,
           opacity: 0.56,
@@ -2997,7 +3043,7 @@
         3.18,
       )
       .to(
-        winnerGlow,
+        tweenTarget(winnerGlow),
         {
           scale: 1.12,
           opacity: 0.22,
@@ -3009,7 +3055,7 @@
         3.98,
       )
       .to(
-        sideSlots,
+        tweenTarget(sideSlots),
         {
           filter: "blur(0px) brightness(1)",
           opacity: 1,
@@ -3021,7 +3067,7 @@
         4.12,
       )
       .to(
-        spotlight,
+        tweenTarget(spotlight),
         {
           scale: 1.12,
           opacity: 0,
@@ -3031,7 +3077,7 @@
         4.18,
       )
       .to(
-        backdrop,
+        tweenTarget(backdrop),
         {
           opacity: 0.08,
           duration: 0.36,
@@ -3039,6 +3085,7 @@
         },
         4.2,
       )
+      .call(revealPodiumRunners, null, 4.12)
       .call(
         function () {
           launchConfetti();
