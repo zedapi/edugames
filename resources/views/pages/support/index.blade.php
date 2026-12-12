@@ -152,14 +152,12 @@
                             @endphp
 
                             <div class="border-b border-gray-200 px-4 py-4 dark:border-gray-800 sm:px-5">
-                                <div role="tablist" aria-label="{{ __('support.page_title') }}" class="no-scrollbar flex w-full min-w-0 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto sm:overflow-x-visible">
+                                <div role="group" aria-label="{{ __('support.page_title') }}" class="no-scrollbar flex w-full min-w-0 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto sm:overflow-x-visible">
                                     @foreach ($scopeTabs as $scopeKey => $scopeTab)
                                         <button
                                             type="button"
-                                            role="tab"
                                             x-on:click="activeScope = @js($scopeKey)"
-                                            :aria-selected="(activeScope === @js($scopeKey)).toString()"
-                                            :tabindex="activeScope === @js($scopeKey) ? 0 : -1"
+                                            :aria-pressed="(activeScope === @js($scopeKey)).toString()"
                                             :class="activeScope === @js($scopeKey) ? @js($scopeTabActive) : @js($scopeTabIdle)"
                                         >
                                             <span class="whitespace-nowrap">{{ $scopeTab['label'] }}</span>
