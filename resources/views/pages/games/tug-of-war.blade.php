@@ -1,9 +1,4 @@
 @php
-    use App\Services\Games\GameContentService;
-
-    $ownsSet = auth()->check() && (int) $contentSet->owner_id === (int) auth()->id();
-    $setIsUnpublished = $ownsSet && $contentSet->visibility !== GameContentService::VISIBILITY_PUBLIC;
-    $setBelowPublicMinimum = (int) $contentSet->items_count < GameContentService::PUBLIC_MIN_ITEMS;
     $seoTitle = __('games.tug_of_war_title', ['title' => $contentSet->title]).' - EduGames.uz';
     $seoDescription = $seo['description'];
     $socialLinks = config('edugames.social_links', []);
@@ -503,29 +498,6 @@
                                     </div>
                                 </div>
 
-                                @if ($setIsUnpublished)
-                                    <div class="winner-share-warning" id="privateShareNotice">
-                                        <p class="winner-share-warning__text" id="privateShareNoticeText">
-                                            {{ $setBelowPublicMinimum
-                                                ? __('games.public_requires_min', ['min' => GameContentService::PUBLIC_MIN_ITEMS])
-                                                : __('games.private_share.notice_text') }}
-                                        </p>
-                                        @if (! $setBelowPublicMinimum)
-                                            <button
-                                                class="secondary-btn winner-action-btn winner-share-warning__btn"
-                                                id="privateSharePublishBtn"
-                                                type="button"
-                                                data-visibility-url="{{ route('games.visibility.update', ['locale' => app()->getLocale(), 'contentSet' => $contentSet]) }}"
-                                                data-published-text="{{ __('games.private_share.published') }}"
-                                                data-failed-text="{{ __('games.copy_failed') }}"
-                                            >
-                                                <x-menu.icon name="globe" aria-hidden="true" />
-                                                <span>{{ __('games.private_share.publish') }}</span>
-                                            </button>
-                                        @endif
-                                    </div>
-                                @endif
-
                                 <div class="winner-actions">
                                     <button class="primary-btn winner-action-btn" id="playAgainBtn" type="button">
                                         <x-menu.icon name="refresh" aria-hidden="true" />
@@ -653,57 +625,6 @@
             </div>
         </div>
     </div>
-
-    <script nonce="{{ $cspNonce }}">
-        (function () {
-            var button = document.getElementById('privateSharePublishBtn');
-
-            if (!button) {
-                return;
-            }
-
-            button.addEventListener('click', function () {
-                var text = document.getElementById('privateShareNoticeText');
-                var token = document.querySelector('meta[name=csrf-token]');
-
-                button.disabled = true;
-
-                fetch(button.dataset.visibilityUrl, {
-                    method: 'PATCH',
-                    credentials: 'same-origin',
-                    headers: {
-                        Accept: 'application/json',
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': token ? token.content : '',
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    body: JSON.stringify({ visibility: 'public' })
-                }).then(function (response) {
-                    return response.json().catch(function () {
-                        return {};
-                    }).then(function (payload) {
-                        if (!response.ok) {
-                            throw new Error(payload.message || button.dataset.failedText);
-                        }
-
-                        return payload;
-                    });
-                }).then(function () {
-                    if (text) {
-                        text.textContent = button.dataset.publishedText;
-                    }
-
-                    button.hidden = true;
-                }).catch(function (error) {
-                    if (text) {
-                        text.textContent = (error && error.message) || button.dataset.failedText;
-                    }
-
-                    button.disabled = false;
-                });
-            });
-        })();
-    </script>
 
     <script nonce="{{ $cspNonce }}">
         (function () {

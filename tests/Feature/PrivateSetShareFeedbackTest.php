@@ -148,7 +148,7 @@ it('replaces the publish button with the minimum-question reason when the set is
         ->assertDontSee(__('games.private_share.notice_text', [], 'uz'));
 });
 
-it('warns the author on the play screen that offers the copy-link button', function (): void {
+it('leaves the end-of-game panel without a publish sentence for the author of an unpublished set', function (): void {
     $owner = User::factory()->create();
     $set = shareFixtureSet($owner);
     $playUrl = route('games.tug-of-war.play', ['locale' => 'uz', 'contentSet' => $set]);
@@ -156,15 +156,21 @@ it('warns the author on the play screen that offers the copy-link button', funct
     $this->actingAs($owner)
         ->get($playUrl)
         ->assertOk()
-        ->assertSee(__('games.private_share.notice_text', [], 'uz'))
-        ->assertSee(shareVisibilityUrl($set));
+        ->assertSee('id="playAgainBtn"', false)
+        ->assertDontSee('id="privateShareNotice"', false)
+        ->assertDontSee('id="privateSharePublishBtn"', false)
+        ->assertDontSee(__('games.private_share.notice_text', [], 'uz'))
+        ->assertDontSee(__('games.private_share.publish', [], 'uz'))
+        ->assertDontSee(__('games.public_requires_min', ['min' => GameContentService::PUBLIC_MIN_ITEMS], 'uz'))
+        ->assertDontSee(shareVisibilityUrl($set));
 
-    $set->forceFill(['visibility' => GameContentService::VISIBILITY_PUBLIC])->save();
+    $set->forceFill(['items_count' => GameContentService::PUBLIC_MIN_ITEMS - 1])->save();
 
     $this->actingAs($owner)
         ->get($playUrl)
         ->assertOk()
-        ->assertDontSee(__('games.private_share.notice_text', [], 'uz'));
+        ->assertDontSee('id="privateShareNotice"', false)
+        ->assertDontSee(__('games.public_requires_min', ['min' => GameContentService::PUBLIC_MIN_ITEMS], 'uz'));
 });
 
 it('warns before handing over a link from the my-games list', function (): void {

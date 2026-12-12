@@ -99,6 +99,7 @@ class TugOfWarGame {
       effectiveZoomPercent: this.getSavedZoomPercent(),
       zoomMinPercent: this.config.zoom.minPercent,
       zoomMaxPercent: this.config.zoom.maxPercent,
+      zoomRenderCeilingPercent: this.config.zoom.maxPercent,
       volumePercent: this.getSavedVolumePercent(),
       volumeMinPercent: this.config.audio.minPercent,
       volumeMaxPercent: this.config.audio.maxPercent,
@@ -1569,7 +1570,7 @@ class TugOfWarGame {
   }
 
   changeZoom(deltaPercent) {
-    const next = this.state.effectiveZoomPercent + deltaPercent;
+    const next = this.state.zoomPercent + deltaPercent;
     this.setZoom(next);
   }
 
@@ -1582,7 +1583,7 @@ class TugOfWarGame {
       this.config.zoom.minPercent,
       this.state.zoomMaxPercent,
     );
-    const next = Math.max(stored, this.state.zoomMinPercent);
+    const next = this.renderZoomPercent(stored);
 
     if (
       stored === this.state.zoomPercent &&
@@ -1608,13 +1609,57 @@ class TugOfWarGame {
 
     if (this.elements.zoomOutBtn) {
       this.elements.zoomOutBtn.disabled =
-        this.state.effectiveZoomPercent <= this.state.zoomMinPercent;
+        this.state.zoomPercent <= this.config.zoom.minPercent ||
+        (this.state.effectiveZoomPercent <= this.state.zoomMinPercent &&
+          this.state.zoomPercent <= this.state.zoomMinPercent);
     }
 
     if (this.elements.zoomInBtn) {
+      const atCeiling =
+        this.state.effectiveZoomPercent >= this.state.zoomRenderCeilingPercent;
+
       this.elements.zoomInBtn.disabled =
+        atCeiling ||
         this.state.effectiveZoomPercent >= this.state.zoomMaxPercent;
+
+      const label =
+        atCeiling &&
+        this.state.zoomRenderCeilingPercent < this.state.zoomMaxPercent
+          ? i18n.t("zoomAtFit")
+          : i18n.t("zoomIn");
+
+      this.elements.zoomInBtn.setAttribute("aria-label", label);
+      this.elements.zoomInBtn.setAttribute("title", label);
     }
+  }
+
+  // The shell clips what the fit already scaled up, so a percentage above the
+  // fit paints board nobody can reach. The ceiling is rendered, never stored:
+  // `setZoom` and the fit both persist against `zoomMaxPercent`.
+  renderZoomPercent(storedPercent) {
+    return Math.min(
+      Math.max(storedPercent, this.state.zoomMinPercent),
+      this.state.zoomRenderCeilingPercent,
+    );
+  }
+
+  deriveZoomRenderCeilingPercent(fitScale, availW, availH, baseW, baseH) {
+    if (!(fitScale > 0)) return this.config.zoom.maxPercent;
+
+    const headroom = Math.min(
+      availW / (baseW * fitScale),
+      availH / (baseH * fitScale),
+    );
+
+    if (!Number.isFinite(headroom) || !(headroom > 0)) {
+      return this.config.zoom.maxPercent;
+    }
+
+    return this.clamp(
+      Math.floor(headroom * 100),
+      100,
+      this.config.zoom.maxPercent,
+    );
   }
 
   async toggleFullscreen() {
@@ -4370,6 +4415,13 @@ class TugOfWarGame {
     this.state.zoomMinPercent = this.deriveZoomFloorPercent(fitScale);
 
     this.state.zoomMaxPercent = this.config.zoom.maxPercent;
+    this.state.zoomRenderCeilingPercent = this.deriveZoomRenderCeilingPercent(
+      fitScale,
+      availW,
+      availH,
+      baseW,
+      baseH,
+    );
 
     const clampedZoomPercent = this.clamp(
       this.state.zoomPercent,
@@ -4385,12 +4437,10 @@ class TugOfWarGame {
       });
     }
 
-    // The floor never reaches the teacher's stored choice: a zoom raised to
-    // keep targets tappable would otherwise be the number the next step and
-    // the next write start from.
-    this.state.effectiveZoomPercent = Math.max(
+    // Neither the floor nor the ceiling reaches the teacher's stored choice:
+    // both are rendered only, so no number the fit derived is ever saved.
+    this.state.effectiveZoomPercent = this.renderZoomPercent(
       this.state.zoomPercent,
-      this.state.zoomMinPercent,
     );
 
     const finalScale = fitScale * (this.state.effectiveZoomPercent / 100);
