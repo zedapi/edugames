@@ -8,6 +8,8 @@
     'titleId' => null,
     'showCloseButton' => true,
     'maxWidthClass' => 'max-w-[27rem]',
+    'closeOnBackdrop' => false,
+    'closeWatcher' => false,
 ])
 
 @php
@@ -29,12 +31,13 @@
 
 <template x-teleport="body">
     <div
-        x-data="uiModal({ close() { {{ $cancel }} }, initialFocus: '[data-modal-cancel], [data-modal-actions] button' })"
+        x-data="uiModal({ close() { {{ $cancel }} }, initialFocus: '[data-modal-cancel], [data-modal-actions] button', closeWatcher: {{ $closeWatcher ? 'true' : 'false' }} })"
         x-effect="sync(Boolean({{ $open }}))"
         x-show="{{ $open }}"
         x-cloak
         x-on:keydown.escape.window="requestClose()"
         x-on:keydown.tab="trapFocus($event)"
+        @if ($closeOnBackdrop) x-on:click="requestClose()" @endif
         class="fixed inset-0 z-[100120] flex items-center justify-center overflow-y-auto px-4 py-6 print:hidden"
         style="display: none;"
     >
@@ -73,7 +76,7 @@
             tabindex="-1"
             @click.stop
         >
-            <div class="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
+            <div class="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
                 <h3 id="{{ $resolvedTitleId }}" class="min-w-0 text-base font-semibold leading-6 text-gray-900 dark:text-white sm:text-lg">
                     {{ $title }}
                 </h3>
@@ -91,7 +94,7 @@
             </div>
 
             @if ($hasBody)
-                <div class="flex items-start gap-4 px-5 py-5">
+                <div data-modal-body class="flex min-h-0 items-start gap-4 px-5 py-5">
                     @if ($resolvedIcon)
                         <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-4 {{ $iconClasses }}">
                             <x-menu.icon :name="$resolvedIcon" class="h-5 w-5" />
@@ -112,7 +115,7 @@
                 </div>
             @endif
 
-            <div data-modal-actions class="flex flex-col gap-3 border-t border-gray-100 px-5 py-4 dark:border-gray-800 sm:flex-row sm:justify-end sm:[&>*]:w-auto sm:[&_button]:w-auto">
+            <div data-modal-actions class="flex shrink-0 flex-col gap-3 border-t border-gray-100 px-5 py-4 dark:border-gray-800 sm:flex-row sm:justify-end sm:[&>*]:w-auto sm:[&_button]:w-auto">
                 {{ $actions }}
             </div>
         </div>

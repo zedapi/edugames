@@ -86,11 +86,14 @@
                 :title="__('online-quiz.manage.launch_confirm_title')"
                 tone="primary"
                 icon="play-circle"
+                max-width-class="max-w-[27rem] max-h-[85dvh] md:max-w-[40rem] max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-w-none max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom,0px)] [&_[data-modal-body]]:overflow-y-auto"
+                :close-on-backdrop="true"
+                :close-watcher="true"
             >
                 <p x-text="@js(__('online-quiz.manage.launch_confirm_body')).replace(':title', launchTitle)"></p>
                 <ul class="mt-3 flex flex-wrap gap-2">
                     <template x-for="item in launchMeta" :key="item">
-                        <li class="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:text-gray-300 dark:ring-gray-800" x-text="item"></li>
+                        <li class="inline-flex max-w-full items-center gap-1.5 break-words rounded-full bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:text-gray-300 dark:ring-gray-800" x-text="item"></li>
                     </template>
                 </ul>
                 <p class="mt-3">{{ __('online-quiz.manage.launch_confirm_warning') }}</p>
