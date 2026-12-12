@@ -39,6 +39,7 @@ function hubHeaderFixture(string $html): array
     $html = preg_replace('/(<meta name="csrf-token" content=")[^"]*/', '$1harness-csrf-token', $html);
     $html = preg_replace('/(name="_token" value=")[^"]*/', '$1harness-csrf-token', $html);
     $html = preg_replace('/confirm-modal-[A-Za-z0-9]{10}/', 'confirm-modal-harness', $html);
+    $html = preg_replace('/(drafts\?issued=)[0-9]+/', '${1}0', $html);
     $html = preg_replace('/nonce="[^"]*"/', 'nonce="harness-nonce"', $html);
 
     return [
