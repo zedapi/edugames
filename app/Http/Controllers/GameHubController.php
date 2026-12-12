@@ -449,10 +449,16 @@ class GameHubController extends Controller
 
         $subjectCollection = collect($subjects);
         $fallback = $subjectCollection->first(fn (array $subject): bool => ($subject['is_fallback'] ?? false) === true);
-        $filtered = $subjectCollection
-            ->reject(fn (array $subject): bool => ($subject['is_fallback'] ?? false) === true)
-            ->filter(fn (array $subject): bool => $this->catalogSubjectMatchesGrade($subject, $gradeId))
-            ->values();
+        $real = $subjectCollection->reject(fn (array $subject): bool => ($subject['is_fallback'] ?? false) === true);
+
+        // The Other level has no academic grade->subject association, so the
+        // whitelist is the whole catalogue and the dropdown is faceted client
+        // side from the availability map (O-366).
+        $filtered = $gradeId === null
+            ? $real->values()
+            : $real
+                ->filter(fn (array $subject): bool => $this->catalogSubjectMatchesGrade($subject, $gradeId))
+                ->values();
 
         if ($fallback) {
             return [...$filtered->all(), $fallback];

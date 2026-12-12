@@ -77,7 +77,11 @@ test.describe('the builder chrome at 1280', () => {
         expect(before.headerHeight, 'the baseline is the header WP-2 measured').toBeGreaterThan(110);
         expect(now.headerHeight, 'builder header at 1280').toBeLessThanOrEqual(88);
         expect(now.panelHeight, 'the panel is no taller than today').toBeLessThanOrEqual(before.panelHeight);
-        expect(now.controls, 'every field keeps its name').toEqual(before.controls);
+        // No field is lost and none is renamed; WP-3 adds grade_other, so the
+        // check is that the pre-change set survives, not that the sets match.
+        for (const name of before.controls) {
+            expect(now.controls, `field ${name} keeps its name`).toContain(name);
+        }
     });
 });
 
