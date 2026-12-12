@@ -2097,29 +2097,6 @@ body.is-tug-game-over .timer-display {
   line-height: 1;
 }
 
-.winner-share-warning {
-  display: grid;
-  gap: 10px;
-  justify-items: center;
-  margin-bottom: 12px;
-  padding: 14px 16px;
-  border: 1px solid rgba(255, 193, 71, 0.5);
-  border-radius: 18px;
-  background: rgba(255, 193, 71, 0.12);
-  color: #fff;
-  text-align: center;
-}
-
-.winner-share-warning__text {
-  margin: 0;
-  font-size: clamp(13px, 1.4vw, 15px);
-  line-height: 1.5;
-}
-
-.winner-share-warning__btn {
-  max-width: 320px;
-}
-
 .winner-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

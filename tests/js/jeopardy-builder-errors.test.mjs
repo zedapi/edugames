@@ -23,7 +23,7 @@ function boardInput(overrides = {}, cells = {}) {
 
     return {
         title: 'Jeopardy taxtasi',
-        description: '',
+        description: 'Jeopardy taxtasi uchun qisqacha izoh.',
         gradeCount: 1,
         coverUploading: false,
         language: 'uz',
@@ -69,9 +69,12 @@ describe('jeopardy collectErrors (brief BSV-03, BSV-13; parity D and shared rows
         assert.deepEqual(errorsOf({ title: 'x'.repeat(150) }), []);
     });
 
-    it('limits the description to 300 characters', () => {
+    it('limits the description to 300 characters and refuses one under 20', () => {
         assert.deepEqual([only({ description: 'd'.repeat(301) }).key, only({ description: 'd'.repeat(301) }).message], ['description', 'description_max 300']);
         assert.deepEqual(errorsOf({ description: 'd'.repeat(300) }), []);
+        assert.deepEqual([only({ description: '' }).key, only({ description: '' }).message], ['description', 'description_required']);
+        assert.deepEqual([only({ description: 'd'.repeat(19) }).key, only({ description: 'd'.repeat(19) }).message], ['description', 'description_min 20']);
+        assert.deepEqual(errorsOf({ description: 'd'.repeat(20) }), []);
     });
 
     it('needs a grade', () => {

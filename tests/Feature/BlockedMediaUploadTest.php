@@ -304,7 +304,7 @@ function bmuGamePayload(array $questionOverrides = []): array
     return [
         'game_key' => GameContentService::GAME_BARABAN,
         'title' => 'Blocked media set',
-        'description' => 'Refusal fixture',
+        'description' => 'Refusal fixture for the blocked media suite.',
         'language' => 'uz',
         'grade_ids' => [(int) App\Models\EducationGrade::query()->value('id')],
         'subject_id' => 'other',

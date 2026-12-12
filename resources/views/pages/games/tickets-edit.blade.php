@@ -26,6 +26,7 @@
         'maxQuestions' => $ticketsConfig['maxQuestions'],
         'questions' => $questionsSeed,
         'selectedGrades' => $selectedGradeIds,
+        'gradeOther' => (string) old('grade_other', (string) data_get($set->config, 'grade_other', '')),
         'subjectId' => (string) old('subject_id', $set->subject_id ? (string) $set->subject_id : (data_get($set->config, 'subject_fallback') === 'other' ? 'other' : '')),
         'subjects' => $subjectOptions,
         'imageUploadUrl' => $imageUploadUrl,

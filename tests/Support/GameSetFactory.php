@@ -115,7 +115,7 @@ final class GameSetFactory
         return [
             'game_key' => $gameKey,
             'title' => $title,
-            'description' => 'QA to\'plami',
+            'description' => 'QA to\'plami: sinov uchun tayyorlangan savollar to\'plami.',
             'language' => 'uz',
             'grade_id' => $gradeId,
             'grade_ids' => [$gradeId],

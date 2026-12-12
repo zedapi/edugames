@@ -45,6 +45,8 @@
             titleMin: @js(__('games.validation.title_min')),
             titleMax: @js(__('games.validation.title_max', ['max' => 150])),
             descriptionMax: @js(__('games.validation.description_max', ['max' => 300])),
+            descriptionMin: @js(__('games.validation.description_min', ['min' => 20])),
+            descriptionRequired: @js(__('games.validation.description_required')),
             languageRequired: @js(__('games.validation.language_required')),
             gradeRequired: @js(__('games.validation.grade_required')),
             subjectRequired: @js(__('games.validation.subject_required')),
@@ -133,13 +135,16 @@
                             <template x-for="gradeId in selectedGradeIds()" :key="`grade-${gradeId}`">
                                 <input type="hidden" name="grade_ids[]" :value="gradeId">
                             </template>
+                            <input type="hidden" name="grade_other" :value="gradeOtherLabel()">
                             <div class="flex flex-wrap gap-2">
                                 @foreach ($gradeOptions as $grade)
                                     <button type="button" @click="toggleGrade(String(@js($grade['id'])))" class="h-10 min-w-10 rounded-xl border px-3 text-sm font-medium transition" :class="gradeSelected(String(@js($grade['id']))) ? 'border-brand-400 bg-brand-50 text-brand-600 ring-3 ring-brand-500/10 dark:bg-brand-500/10 dark:text-brand-300' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/5'">
                                         {{ $grade['number'] }}
                                     </button>
                                 @endforeach
+                                @include('pages.games.partials.grade-other-chip')
                             </div>
+                            @include('pages.games.partials.grade-other-dialog')
                             <p id="builderGradeError" class="mt-2 text-xs text-error-600 dark:text-error-300" x-show="showFieldError('grade') && gradeIssue()" x-text="gradeIssue()" x-cloak></p>
                         </div>
 
@@ -242,12 +247,12 @@
                                     :aria-invalid="isMarked('subject') ? 'true' : null"
                                     :aria-describedby="isMarked('subject') ? 'builderSubjectError' : null"
                                     @click="if (selectedGradeIds().length) { open = !open; if (open) $nextTick(() => $refs.subjSearch?.focus()) }"
-                                    :disabled="selectedGradeIds().length === 0"
+                                    :disabled="selectedGradeIds().length === 0 && ! hasGradeOther()"
                                     class="flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-800 outline-hidden transition focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:disabled:bg-gray-950"
                                 >
                                     <span class="flex min-w-0 items-center gap-2">
                                         <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-500 dark:bg-brand-500/10 dark:text-brand-300"><x-menu.icon name="book-open" class="h-3.5 w-3.5" /></span>
-                                        <span class="truncate" x-text="(availableSubjects().find(s => String(s.id) === String(form.subject_id)) || {}).name || (selectedGradeIds().length ? @js(__('games.select_subject')) : @js(__('games.select_grade_first')))"></span>
+                                        <span class="truncate" x-text="(availableSubjects().find(s => String(s.id) === String(form.subject_id)) || {}).name || ((selectedGradeIds().length || hasGradeOther()) ? @js(__('games.select_subject')) : @js(__('games.select_grade_first'))))"></span>
                                     </span>
                                     <x-menu.icon name="chevron-down" class="h-4 w-4 shrink-0 text-gray-400" />
                                 </button>

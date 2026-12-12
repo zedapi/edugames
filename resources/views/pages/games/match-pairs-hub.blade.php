@@ -14,6 +14,8 @@
             publishFailedCopiedMessage: @js(__('games.private_share.publish_failed_copied')),
             publishFailedNotCopiedMessage: @js(__('games.private_share.publish_failed_not_copied')),
             titleRequiredMessage: @js(__('games.card_edit.name_required')),
+            descriptionMin: 20,
+            descriptionMinMessage: @js(__('games.validation.description_min', ['min' => 20])),
             initialTab: @js($currentTab),
             tabs: @js($canViewPrivateTab ? ['public', 'me'] : ['public']),
         })"
@@ -26,10 +28,9 @@
                 @include('pages.games.partials.hub-header', [
                     'title' => __('games.match_pairs_hub_title'),
                     'description' => __('games.match_pairs_description'),
-                    'createGameKey' => 'match-pairs',
                 ])
 
-                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.match-pairs.hub'])
+                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.match-pairs.hub', 'createGameKey' => 'match-pairs'])
             </div>
 
             @include('pages.games.partials.hub-sets-panel', [

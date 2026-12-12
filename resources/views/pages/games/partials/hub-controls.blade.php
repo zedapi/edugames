@@ -1,5 +1,18 @@
 @php
     use App\Support\ContentLanguages;
+    use App\Support\Localization;
+
+    $createGameKey = $createGameKey ?? null;
+    $secondaryActions = $secondaryActions ?? [];
+
+    if (auth()->check() && ! isset($createUrl) && $createGameKey) {
+        $createUrl = Localization::path('/games/create?game='.$createGameKey);
+        $createGate = app(\App\Services\Games\GameSetQuota::class)->creationGate(
+            auth()->user(),
+            app(\App\Services\Games\GameContentService::class)->normalizeGameKey($createGameKey),
+            false,
+        );
+    }
 
     $tabParam = $tabParam ?? 'tab';
     $publicTab = $publicTab ?? 'public';
@@ -29,11 +42,24 @@
         ->values()
         ->all();
 
+    // The Other level travels as its own parameter, so a chip's remove link
+    // rewrites it rather than putting the sentinel back on `grade`.
+    $asQuery = function (array $filters): array {
+        if (($filters['grade'] ?? null) === \App\Http\Controllers\GameHubController::GRADE_OTHER_KEY) {
+            unset($filters['grade']);
+            $filters['grade_other'] = '1';
+        }
+
+        return $filters;
+    };
+
     $chips = [];
 
     foreach ($applied as $field => $value) {
         $label = match ($field) {
-            'grade' => collect($gradeOptions)->firstWhere('id', (int) $value)['name'] ?? null,
+            'grade' => $value === \App\Http\Controllers\GameHubController::GRADE_OTHER_KEY
+                ? __('games.fields.grade_other')
+                : (collect($gradeOptions)->firstWhere('id', (int) $value)['name'] ?? null),
             'subject' => collect($subjectCatalog ?? [])->first(fn (array $subject): bool => (string) $subject['id'] === $value)['name'] ?? null,
             default => ContentLanguages::map()[$value]['native'] ?? strtoupper($value),
         };
@@ -51,7 +77,7 @@
 
         $chips[] = [
             'label' => $label,
-            'url' => route($hubRouteName, [...$baseQuery, ...$remaining]),
+            'url' => route($hubRouteName, [...$baseQuery, ...$asQuery($remaining)]),
         ];
     }
 
@@ -61,7 +87,7 @@
 
         $chips[] = [
             'label' => $extraLabels[$field] ?? (string) $value,
-            'url' => route($hubRouteName, ['locale' => app()->getLocale(), ...$remaining, ...$applied]),
+            'url' => route($hubRouteName, ['locale' => app()->getLocale(), ...$remaining, ...$asQuery($applied)]),
         ];
     }
 
@@ -80,8 +106,9 @@
     $ddLabel = 'mb-1 inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300';
 @endphp
 
+<div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
 <div
-    class="mt-4 flex w-full rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto"
+    class="flex w-full rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto"
     role="tablist"
     aria-label="{{ __('games.collection_tabs_label') }}"
 >
@@ -104,7 +131,54 @@
     @endforeach
 </div>
 
+    @auth
+        @if (isset($createUrl, $createGate))
+            @include('pages.games.partials.hub-create-action', [
+                'createUrl' => $createUrl,
+                'createLabel' => __('games.create_set_action'),
+                'createGate' => $createGate,
+                'createClass' => '',
+            ])
+        @endif
+    @endauth
+</div>
+
+@auth
+    @if ($secondaryActions !== [])
+        {{-- Secondary routes sit after the primary create control, never above it. --}}
+        <div class="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+            @foreach ($secondaryActions as $action)
+                <a
+                    href="{{ $action['url'] }}"
+                    class="inline-flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 active:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:active:bg-white/10 sm:px-4"
+                >
+                    <x-menu.icon :name="$action['icon']" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span class="text-center leading-tight">{{ $action['label'] }}</span>
+                </a>
+            @endforeach
+        </div>
+    @endif
+@endauth
+
+{{-- Three controls, the actions row and the applied chips filled a phone screen and
+     pushed the first set card below the fold. The block collapses under its own button
+     there and stays open from 640px up, the way the library filters do. --}}
+<button
+    type="button"
+    class="mt-3 flex w-full items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/5 sm:hidden"
+    data-hub-filters-toggle
+    aria-expanded="true"
+    aria-controls="{{ $panelPrefix }}filters-body"
+>
+    <span class="inline-flex items-center gap-2">
+        <x-menu.icon name="filter" class="h-4 w-4" aria-hidden="true" />
+        {{ __('games.filters_toggle') }}
+    </span>
+    <x-menu.icon name="chevron-down" class="hub-filters-chevron h-4 w-4" aria-hidden="true" />
+</button>
 <form
+    id="{{ $panelPrefix }}filters-body"
+    data-hub-filters-body
     method="GET"
     action="{{ route($hubRouteName, ['locale' => app()->getLocale()]) }}"
     class="mt-3 rounded-2xl bg-gray-50 p-3 dark:bg-white/[0.03] sm:p-4"
@@ -121,6 +195,7 @@
         clearUrl: @js($clearUrl),
         labels: {
             allGrades: @js(__('games.filter_all_grades')),
+            gradeOther: @js(__('games.fields.grade_other')),
             selectSubject: @js(__('games.select_subject')),
             selectGradeFirst: @js(__('games.select_grade_first')),
             allLanguages: @js(__('games.filter_all_languages')),
@@ -128,7 +203,8 @@
     })"
 >
     <input type="hidden" name="{{ $tabParam }}" :value="activeTab">
-    <input type="hidden" name="grade" :value="grade">
+    <input type="hidden" name="grade" :value="grade === 'other' ? '' : grade">
+    <input type="hidden" name="grade_other" :value="grade === 'other' ? '1' : ''">
     <input type="hidden" name="subject" :value="subject">
     <input type="hidden" name="language" :value="language">
     @foreach ($extraQuery as $name => $value)
@@ -271,3 +347,26 @@
         </ul>
     @endif
 </form>
+{{-- Inline and synchronous: the block is hidden before the first paint, so a phone never
+     shows the filters and then drops them. Without JavaScript nothing is hidden. --}}
+<script nonce="{{ $cspNonce }}">
+    (() => {
+        const body = document.querySelector('[data-hub-filters-body]');
+        const toggle = document.querySelector('[data-hub-filters-toggle]');
+
+        if (!body || !toggle) {
+            return;
+        }
+
+        const wide = window.matchMedia('(min-width: 640px)');
+        const set = (open) => {
+            body.hidden = !open;
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+
+        set(wide.matches);
+        toggle.addEventListener('click', () => set(body.hidden));
+        wide.addEventListener('change', (event) => set(event.matches));
+    })();
+</script>
+

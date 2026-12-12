@@ -20,6 +20,8 @@
             metaUpdatedMessage: @js(__('games.messages.meta_updated')),
             actionFailedMessage: @js(__('games.copy_failed')),
             titleRequiredMessage: @js(__('games.card_edit.name_required')),
+            descriptionMin: 0,
+            descriptionMinMessage: @js(__('games.validation.description_min', ['min' => 20])),
             initialTab: @js($currentTab),
             tabs: @js([GameContentService::VISIBILITY_PUBLIC, GameContentService::VISIBILITY_PRIVATE]),
             tabParam: 'visibility',
@@ -32,16 +34,16 @@
                 @include('pages.games.partials.hub-header', [
                     'title' => __('online-quiz.manage.index_title'),
                     'description' => __('online-quiz.manage.index_description'),
+                ])
+
+                @include('pages.games.partials.hub-controls', [
+                    'hubRouteName' => 'games.online-quiz.hub',
                     'createUrl' => $createUrl,
                     'createGate' => $createGate,
                     'secondaryActions' => [
                         ['label' => __('online-quiz.manage.open_session_page'), 'url' => $liveUrl, 'icon' => 'play-circle'],
                         ['label' => __('online-quiz.manage.open_join_page'), 'url' => $joinUrl, 'icon' => 'game'],
                     ],
-                ])
-
-                @include('pages.games.partials.hub-controls', [
-                    'hubRouteName' => 'games.online-quiz.hub',
                     'tabParam' => 'visibility',
                     'publicTab' => GameContentService::VISIBILITY_PUBLIC,
                     'mineTab' => GameContentService::VISIBILITY_PRIVATE,

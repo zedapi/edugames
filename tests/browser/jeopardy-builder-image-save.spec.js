@@ -41,7 +41,7 @@ const harnessHtml = (boot) => `<!doctype html>
 <body>
 <form id="jeopardyBuilderForm" method="POST" action="/save">
     <input id="jeopardyTitle" name="title" value="Jeopardy taxtasi" required>
-    <textarea id="jeopardyDescription" name="description"></textarea>
+    <textarea id="jeopardyDescription" name="description">Sinov uchun tayyorlangan qisqacha izoh.</textarea>
     <input type="hidden" id="jeopardyLanguage" name="language" value="uz">
     <input type="hidden" id="jeopardyGradeSelect" name="grade_id" value="6">
     <div id="jeopardyGradeFields"><input type="hidden" name="grade_ids[]" value="6"></div>

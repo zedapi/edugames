@@ -89,6 +89,7 @@
                 language: @js(old('language', $set->language)),
                 grade_id: @js(old('grade_id', $set->grade_id ? (string) $set->grade_id : '')),
                 grade_ids: @js($selectedGradeIds),
+                grade_other: @js(old('grade_other', (string) data_get($set->config, 'grade_other', ''))),
                 subject_id: @js(old('subject_id', $set->subject_id ? (string) $set->subject_id : (data_get($set->config, 'subject_fallback') === 'other' ? 'other' : ''))),
                 visibility: @js(old('visibility', $set->visibility)),
                 questions: @js($initialQuestions ?: $existingQuestions),
@@ -98,6 +99,8 @@
             imageReuse: {
                 enabled: true,
                 applied: @js(__('games.builder.reuse_image_applied', ['count' => ':count'])),
+                hasImage: @js(__('games.builder.reuse_image_has_image')),
+                noImage: @js(__('games.builder.reuse_image_no_image')),
             },
 @endif
             labels: {
@@ -128,6 +131,8 @@
                 subjectGrade: @js(__('games.validation.subject_grade')),
                 titleMax: @js(__('games.validation.title_max', ['max' => 150])),
                 descriptionMax: @js(__('games.validation.description_max', ['max' => 300])),
+                descriptionMin: @js(__('games.validation.description_min', ['min' => 20])),
+                descriptionRequired: @js(__('games.validation.description_required')),
                 promptMax: @js(__('games.validation.prompt_max', ['max' => 1000])),
                 optionMax: @js(__('games.validation.option_max', ['max' => 500])),
                 promptRequired: @js(__('games.validation.prompt_required')),
@@ -146,10 +151,10 @@
             :back-href="Localization::path('/games/'.$set->uuid)"
             :back-label="__('games.back_to_games')"
             :title="__('games.edit_title', ['title' => $set->title])"
-            :description="$gameMeta['description']"
         />
 
         @include('pages.games.partials.content-set-form', [
+            'panelIntro' => $gameMeta['description'],
             'formAction' => route('games.update', ['locale' => app()->getLocale(), 'contentSet' => $set]),
             'httpMethod' => 'PUT',
             'submitLabel' => __('games.update_set'),

@@ -25,7 +25,7 @@
         x-transition:leave="transition ease-in duration-150"
         x-transition:leave-start="opacity-100 scale-100"
         x-transition:leave-end="opacity-0 scale-95"
-        class="relative flex w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-left shadow-theme-xl outline-none dark:border-gray-800 dark:bg-gray-900"
+        class="dialog-width-form relative flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-left shadow-theme-xl outline-none dark:border-gray-800 dark:bg-gray-900"
         @click.stop
     >
         <div class="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
@@ -72,7 +72,7 @@
                 <div class="mb-1 flex items-center justify-between gap-2">
                     <label for="hub-edit-meta-description" class="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
                         <x-menu.icon name="book-open" class="h-3.5 w-3.5 text-brand-500" />
-                        {{ __('games.fields.description') }}
+                        <span>{{ __('games.fields.description') }}<template x-if="editMetaDescriptionRequired()"><span class="text-error-500">*</span></template></span>
                     </label>
                     <span class="text-[11px] tabular-nums text-gray-400" x-text="`${editMetaForm.description.length}/${editMetaMaxDescription}`"></span>
                 </div>

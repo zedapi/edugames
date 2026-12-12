@@ -190,9 +190,12 @@ window.matchPairsBuilder = (config = {}) => ({
         language: document.documentElement.lang || 'uz',
         grade_id: '',
         grade_ids: [],
+        grade_other: '',
         subject_id: '',
         visibility: 'public',
     },
+    gradeOtherOpen: false,
+    gradeOtherDraft: '',
     init() {
         window.addEventListener('pageshow', (event) => {
             if (event.persisted) {
@@ -377,9 +380,49 @@ window.matchPairsBuilder = (config = {}) => ({
     gradeSelected(gradeId) {
         return this.selectedGradeIds().includes(String(gradeId));
     },
+    gradeOtherLabel() {
+        return String(this.form.grade_other || '').trim();
+    },
+    hasGradeOther() {
+        return this.gradeOtherLabel() !== '';
+    },
+    openGradeOther() {
+        this.gradeOtherDraft = this.gradeOtherLabel();
+        this.gradeOtherOpen = true;
+    },
+    closeGradeOther() {
+        this.gradeOtherOpen = false;
+    },
+    // One selection at a time (O-366): a free level clears the grades and a
+    // grade clears the label, so the pair is never posted.
+    confirmGradeOther() {
+        const label = String(this.gradeOtherDraft || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+
+        this.form.grade_other = label;
+
+        if (label !== '') {
+            this.form.grade_ids = [];
+            this.form.grade_id = '';
+            this.syncPrimaryGrade();
+        }
+
+        this.gradeOtherOpen = false;
+        this.syncSubjectSelection();
+        this.syncSubjectSelectElement();
+        this.persistDraft();
+    },
+    clearGradeOther() {
+        this.form.grade_other = '';
+        this.gradeOtherDraft = '';
+        this.gradeOtherOpen = false;
+        this.syncSubjectSelection();
+        this.syncSubjectSelectElement();
+        this.persistDraft();
+    },
     toggleGrade(gradeId) {
         const normalized = String(gradeId);
         this.markFieldTouched('grade');
+        this.form.grade_other = '';
         const selected = this.selectedGradeIds();
         const next = selected.includes(normalized)
             ? selected.filter((id) => id !== normalized)
@@ -406,7 +449,11 @@ window.matchPairsBuilder = (config = {}) => ({
         const selected = this.selectedGradeIds();
 
         if (selected.length === 0) {
-            return [];
+            // A free level has no grade->subject association, so the whole
+            // catalogue is offered rather than none (O-366, SR-01).
+            return this.hasGradeOther()
+                ? this.subjects.filter((subject) => !subject.is_fallback)
+                : [];
         }
 
         return this.subjects.filter((subject) => {
@@ -454,7 +501,7 @@ window.matchPairsBuilder = (config = {}) => ({
     syncSubjectSelection() {
         this.syncPrimaryGrade();
 
-        if (this.selectedGradeIds().length === 0) {
+        if (this.selectedGradeIds().length === 0 && !this.hasGradeOther()) {
             this.form.subject_id = '';
             this.syncSubjectSelectElement();
             return;
@@ -1000,6 +1047,16 @@ window.matchPairsBuilder = (config = {}) => ({
         return this.lengthLimitIssue(this.form.title, 150, this.labels.titleMax);
     },
     descriptionIssue() {
+        const value = normalizeString(this.form.description);
+
+        if (value === '') {
+            return this.labels.descriptionRequired || '';
+        }
+
+        if (value.length < 20) {
+            return String(this.labels.descriptionMin || '').replace(':min', '20');
+        }
+
         return this.lengthLimitIssue(this.form.description, 300, this.labels.descriptionMax);
     },
     languageIssue() {
@@ -1008,6 +1065,10 @@ window.matchPairsBuilder = (config = {}) => ({
             : '';
     },
     gradeIssue() {
+        if (this.hasGradeOther()) {
+            return '';
+        }
+
         return this.selectedGradeIds().length === 0
             ? (this.labels.gradeRequired || '')
             : '';

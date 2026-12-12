@@ -756,6 +756,97 @@ body.sidebar-mobile-open .app-shell-main {
     min-width: 0;
   }
 
+  /* One width scale for content dialogs (O-373): confirmations, forms, lists.
+     Below md every dialog is full width inside its 16px gutter. */
+  .dialog-width-confirm,
+  .dialog-width-form,
+  .dialog-width-list {
+    width: 100%;
+    max-width: calc(100vw - 2rem);
+  }
+
+  @media (min-width: 768px) {
+    .dialog-width-confirm {
+      max-width: min(30rem, calc(100vw - 2rem));
+    }
+
+    .dialog-width-form {
+      max-width: min(40rem, calc(100vw - 2rem));
+    }
+
+    .dialog-width-list {
+      max-width: min(51.25rem, calc(100vw - 2rem));
+    }
+  }
+
+  .hub-filters-chevron {
+    transition: rotate 150ms ease;
+  }
+
+  [data-hub-filters-toggle][aria-expanded='true'] .hub-filters-chevron {
+    rotate: 180deg;
+  }
+
+  .dashboard-page-header--centered {
+    align-items: center;
+  }
+
+  .dashboard-page-heading--centered {
+    position: relative;
+    justify-content: center;
+    gap: 0;
+    padding-inline: 3rem;
+    text-align: center;
+  }
+
+
+  .dashboard-page-heading--centered .dashboard-page-copy {
+    flex: 0 1 auto;
+  }
+
+  .dashboard-page-back {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 50%;
+    translate: 0 -50%;
+    display: inline-flex;
+    width: 2.5rem;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    color: var(--text-muted);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .dashboard-page-back:hover {
+    background: var(--color-gray-100);
+    color: var(--text-strong);
+  }
+
+  .dark .dashboard-page-back:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+  }
+
+  .dashboard-page-back:focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+
+  /* On a phone the row reserves only the control's own width, and the control
+     sits on the title's first line instead of the block's centre. */
+  @media (max-width: 639.98px) {
+    .dashboard-page-heading--centered {
+      padding-inline: 2.5rem;
+    }
+
+    .dashboard-page-back {
+      top: 0;
+      translate: none;
+    }
+  }
+
   .dashboard-page-title {
     font-size: clamp(1.25rem, 0.35vw + 1.18rem, 1.5rem);
     line-height: 1.2;

@@ -98,6 +98,10 @@
                                     {{ $grade['number'] }}
                                 </button>
                             @endforeach
+                            @include('pages.games.partials.grade-other-island', [
+                                'gradeOtherValue' => (string) ($gradeOtherValue ?? ''),
+                                'gradeOtherInputId' => 'jeopardyGradeOther',
+                            ])
                         </div>
                         <p id="jeopardyGradeError" data-builder-error class="mt-2 text-xs text-error-600 dark:text-error-300" hidden></p>
                     </div>

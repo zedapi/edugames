@@ -54,6 +54,7 @@ return [
     'volumeUp' => 'Ovoz baland',
     'zoomOut' => 'Kichraytirish',
     'zoomIn' => 'Kattalashtirish',
+    'zoomAtFit' => 'Doska ekranni to\'ldirib turibdi',
     'fullscreen' => 'To\'liq ekran',
     'enterFullscreen' => 'To\'liq ekranga o\'tish',
     'exitFullscreen' => 'To\'liq ekrandan chiqish',

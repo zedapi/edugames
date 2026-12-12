@@ -14,6 +14,8 @@
             publishFailedCopiedMessage: @js(__('games.private_share.publish_failed_copied')),
             publishFailedNotCopiedMessage: @js(__('games.private_share.publish_failed_not_copied')),
             titleRequiredMessage: @js(__('games.card_edit.name_required')),
+            descriptionMin: 20,
+            descriptionMinMessage: @js(__('games.validation.description_min', ['min' => 20])),
             initialTab: @js($currentTab),
             tabs: @js($canViewPrivateTab ? ['public', 'me'] : ['public']),
         })"
@@ -26,10 +28,9 @@
                 @include('pages.games.partials.hub-header', [
                     'title' => __('games.tug_of_war_hub_title'),
                     'description' => __('games.tug_of_war_description'),
-                    'createGameKey' => 'tug-of-war',
                 ])
 
-                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.tug-of-war.hub'])
+                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.tug-of-war.hub', 'createGameKey' => 'tug-of-war'])
             </div>
 
             @include('pages.games.partials.hub-sets-panel', [

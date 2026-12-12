@@ -69,8 +69,10 @@ window.groupingBuilder = (config = {}) => ({
     cover: { mediaId: '', existingId: '', existingUrl: '', existingName: '', url: '', nameOfFile: '', temporary: false, remove: false, uploading: false, error: '' },
     form: {
         game_key: 'grouping', title: '', description: '', language: document.documentElement.lang || 'uz',
-        grade_id: '', grade_ids: [], subject_id: '', visibility: 'public',
+        grade_id: '', grade_ids: [], grade_other: '', subject_id: '', visibility: 'public',
     },
+    gradeOtherOpen: false,
+    gradeOtherDraft: '',
     palette: ['emerald', 'blue', 'violet', 'amber', 'rose', 'cyan', 'lime', 'orange'],
     draftKey: String(config.draftKey || ''),
     draftTimer: null,
@@ -111,6 +113,7 @@ window.groupingBuilder = (config = {}) => ({
         this.form.grade_ids = this.normalizeGradeIds(metadata.grade_ids || (metadata.grade_id ? [metadata.grade_id] : []));
         this.form.grade_id = this.form.grade_ids[0] || '';
         this.form.subject_id = String(metadata.subject_id || '');
+        this.form.grade_other = String(metadata.grade_other || '').trim();
         const coverMediaRef = mediaReference(metadata.cover_media_uuid, metadata.cover_media_id);
         const existingCoverRef = mediaReference(metadata.existing_cover_media_uuid, metadata.existing_cover_media_id);
         const coverShowsExisting = existingCoverRef !== '' && coverMediaRef === '';
@@ -209,9 +212,45 @@ window.groupingBuilder = (config = {}) => ({
     gradeSelected(gradeId) {
         return this.selectedGradeIds().includes(String(gradeId || ''));
     },
+    gradeOtherLabel() {
+        return String(this.form.grade_other || '').trim();
+    },
+    hasGradeOther() {
+        return this.gradeOtherLabel() !== '';
+    },
+    openGradeOther() {
+        this.gradeOtherDraft = this.gradeOtherLabel();
+        this.gradeOtherOpen = true;
+    },
+    closeGradeOther() {
+        this.gradeOtherOpen = false;
+    },
+    // One selection at a time (O-366): a free level clears the grades and a
+    // grade clears the label, so the pair is never posted.
+    confirmGradeOther() {
+        const label = String(this.gradeOtherDraft || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+
+        this.form.grade_other = label;
+
+        if (label !== '') {
+            this.form.grade_ids = [];
+            this.form.grade_id = '';
+        }
+
+        this.gradeOtherOpen = false;
+        this.persistDraft?.();
+    },
+    clearGradeOther() {
+        this.form.grade_other = '';
+        this.gradeOtherDraft = '';
+        this.gradeOtherOpen = false;
+        this.persistDraft?.();
+    },
     toggleGrade(gradeId) {
         const nextGradeId = String(gradeId || '').trim();
         if (nextGradeId === '') return;
+
+        this.form.grade_other = '';
 
         const selected = new Set(this.selectedGradeIds());
         if (selected.has(nextGradeId)) {
@@ -229,7 +268,12 @@ window.groupingBuilder = (config = {}) => ({
     },
     availableSubjects() {
         const gradeIds = this.selectedGradeIds();
-        if (gradeIds.length === 0) return [];
+
+        if (gradeIds.length === 0) {
+            // A free level has no grade->subject association, so the whole
+            // catalogue is offered rather than none (O-366, SR-01).
+            return this.hasGradeOther() ? this.subjects : [];
+        }
 
         return this.subjects.filter((subject) => {
             if (subject?.is_fallback || String(subject?.id) === 'other') return true;
@@ -463,6 +507,7 @@ window.groupingBuilder = (config = {}) => ({
                 language: this.form.language,
                 grade_id: this.form.grade_id,
                 grade_ids: this.selectedGradeIds(),
+                grade_other: this.gradeOtherLabel(),
                 subject_id: this.form.subject_id,
                 visibility: this.form.visibility,
             },
@@ -550,6 +595,7 @@ window.groupingBuilder = (config = {}) => ({
             language: String(metadata.language || this.form.language),
             grade_ids: gradeIds,
             grade_id: gradeIds[0] || '',
+            grade_other: String(metadata.grade_other || '').trim(),
             subject_id: String(metadata.subject_id || ''),
             visibility: String(metadata.visibility || this.form.visibility),
             game_key: 'grouping',
@@ -934,12 +980,26 @@ window.groupingBuilder = (config = {}) => ({
         return String(this.form.title || '').length > 150 ? this.label('titleMax', { max: 150 }) : '';
     },
     descriptionIssue() {
-        return String(this.form.description || '').length > 300 ? this.label('descriptionMax', { max: 300 }) : '';
+        const value = String(this.form.description || '').trim();
+
+        if (value === '') {
+            return this.label('descriptionRequired');
+        }
+
+        if (value.length < 20) {
+            return this.label('descriptionMin', { min: 20 });
+        }
+
+        return value.length > 300 ? this.label('descriptionMax', { max: 300 }) : '';
     },
     languageIssue() {
         return text(this.form.language) === '' ? this.label('languageRequired') : '';
     },
     gradeIssue() {
+        if (this.hasGradeOther()) {
+            return '';
+        }
+
         return this.selectedGradeIds().length === 0 ? this.label('gradeRequired') : '';
     },
     subjectIssue() {
@@ -1144,7 +1204,8 @@ window.groupingBuilder = (config = {}) => ({
         return this.valid() && !this.isSaving();
     },
     valid() {
-        if (text(this.form.title).length < 3 || this.selectedGradeIds().length === 0 || !this.form.subject_id || !this.form.language) return false;
+        if (text(this.form.title).length < 3 || !this.form.subject_id || !this.form.language) return false;
+        if (this.selectedGradeIds().length === 0 && !this.hasGradeOther()) return false;
         if (this.groups.length < this.minGroups || this.elements.length < this.minElements) return false;
         if (this.groups.some((group) => !text(group.name))) return false;
         const keys = this.groups.map((group) => group.key);

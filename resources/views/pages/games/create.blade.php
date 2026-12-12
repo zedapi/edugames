@@ -57,6 +57,7 @@
                 language: @js($currentLocale),
                 grade_id: @js(old('grade_id', '')),
                 grade_ids: @js($selectedGradeIds),
+                grade_other: @js(old('grade_other', '')),
                 subject_id: @js(old('subject_id', '')),
                 visibility: @js(old('visibility', GameContentService::VISIBILITY_PRIVATE)),
                 questions: @js($initialQuestions),
@@ -66,6 +67,8 @@
             imageReuse: {
                 enabled: true,
                 applied: @js(__('games.builder.reuse_image_applied', ['count' => ':count'])),
+                hasImage: @js(__('games.builder.reuse_image_has_image')),
+                noImage: @js(__('games.builder.reuse_image_no_image')),
             },
 @endif
             labels: {
@@ -96,6 +99,8 @@
                 subjectGrade: @js(__('games.validation.subject_grade')),
                 titleMax: @js(__('games.validation.title_max', ['max' => 150])),
                 descriptionMax: @js(__('games.validation.description_max', ['max' => 300])),
+                descriptionMin: @js(__('games.validation.description_min', ['min' => 20])),
+                descriptionRequired: @js(__('games.validation.description_required')),
                 promptMax: @js(__('games.validation.prompt_max', ['max' => 1000])),
                 optionMax: @js(__('games.validation.option_max', ['max' => 500])),
                 promptRequired: @js(__('games.validation.prompt_required')),
@@ -114,12 +119,12 @@
             :back-href="$gameMeta['hub_url']"
             :back-label="__('games.back_to_hub')"
             :title="__('games.create_title')"
-            :description="__('games.create_subtitle')"
         />
 
         @include('pages.games.partials.creation-gate-notice')
 
         @include('pages.games.partials.content-set-form', [
+            'panelIntro' => __('games.create_subtitle'),
             'formAction' => route('games.store', ['locale' => app()->getLocale()]),
             'submitLabel' => __('games.create_set'),
             'secondaryLabel' => __('games.clear_short'),
