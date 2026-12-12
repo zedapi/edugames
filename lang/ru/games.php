@@ -286,6 +286,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'draft_file_notice' => 'Перед сохранением проверьте данные набора.',
     'catalog_optional_hint' => 'Выберите класс и предмет, которые соответствуют этому набору вопросов. Если предмета нет в списке, выберите "Другое".',
     'min_max_hint' => 'Минимум :min вопросов, максимум :max вопросов.',
+    'questions_progress' => 'Добавлено :count из :min обязательных',
     'select_subject' => 'Выберите предмет',
     'select_grade_first' => 'Сначала выберите класс',
     'no_grade' => 'Класс не указан',

@@ -297,6 +297,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'mental_arithmetic_title' => 'Kopfrechnen',
     'mental_arithmetic_description' => 'Flash-Anzan-Trainer: Addiere, subtrahiere, multipliziere und dividiere Zahlen, die auf dem Bildschirm aufblitzen. Trainiere Denkgeschwindigkeit und Gedächtnis.',
     'min_max_hint' => 'Mindestens :min Fragen, maximal :max Fragen.',
+    'questions_progress' => ':count von :min erforderlichen hinzugefügt',
     'select_subject' => 'Fach wählen',
     'select_grade_first' => 'Zuerst Klasse wählen',
     'no_grade' => 'Keine Klasse',

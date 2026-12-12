@@ -286,6 +286,7 @@ return [
     'draft_file_notice' => 'Review the set information before saving.',
     'catalog_optional_hint' => 'Select the grade and subject that match this question set. If the subject is not listed, choose "Other".',
     'min_max_hint' => 'Minimum :min questions, maximum :max questions.',
+    'questions_progress' => 'Added :count of :min required',
     'select_subject' => 'Select subject',
     'select_grade_first' => 'Select grade first',
     'no_grade' => 'No grade',

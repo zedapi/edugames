@@ -297,6 +297,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'mental_arithmetic_title' => 'Cálculo mental',
     'mental_arithmetic_description' => 'Entrenador flash anzan: suma, resta, multiplica y divide números que aparecen en la pantalla. Entrena la velocidad mental y la memoria.',
     'min_max_hint' => 'Mínimo :min preguntas, máximo :max preguntas.',
+    'questions_progress' => 'Añadidas :count de :min obligatorias',
     'select_subject' => 'Seleccione la asignatura',
     'select_grade_first' => 'Seleccione primero el curso',
     'no_grade' => 'Sin curso',

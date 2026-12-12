@@ -9639,6 +9639,10 @@ const gameDraftEndpointUrl = (value) => {
 
 window.gameContentBuilder = (config = {}) => ({
     min: Math.max(1, Number(config.min) || 1),
+    // The save floor is `min`; the builder opens with one slot and a row can be
+    // deleted down to one (O-370). One number carried all three before.
+    openSlots: 1,
+    removeFloor: 1,
     max: Number(config.max ?? 100),
     // `.v1` is the key generation, not the payload schema version: schema
     // changes are handled by the `v` field (GAME_BUILDER_DRAFT_VERSION), which
@@ -10855,7 +10859,7 @@ window.gameContentBuilder = (config = {}) => ({
         return !this.removeCover && Boolean(this.coverPreviewUrl || this.coverMediaId || this.hasExistingCover);
     },
     removeQuestion(index) {
-        if (this.questions.length <= this.min) {
+        if (this.questions.length <= this.removeFloor) {
             return;
         }
 
@@ -10865,7 +10869,7 @@ window.gameContentBuilder = (config = {}) => ({
         this.persistDraft();
     },
     ensureMinimumQuestions() {
-        while (this.questions.length < this.min) {
+        while (this.questions.length < this.openSlots) {
             this.questions.push(this.questionTemplate(this.activeType));
         }
     },

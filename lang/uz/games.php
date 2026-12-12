@@ -286,6 +286,7 @@ return [
     'draft_file_notice' => "Saqlashdan oldin to'plam ma'lumotlarini tekshiring.",
     'catalog_optional_hint' => "Savol to'plamiga mos sinf va fanni tanlang. Agar fan ro'yxatda bo'lmasa, \"Boshqa\" variantini tanlang.",
     'min_max_hint' => 'Kamida :min ta savol, maksimal :max ta savol.',
+    'questions_progress' => 'Kiritildi: :count / :min (kamida)',
     'select_subject' => 'Fanni tanlang',
     'select_grade_first' => 'Avval sinfni tanlang',
     'no_grade' => 'Sinf belgilanmagan',

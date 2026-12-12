@@ -254,6 +254,9 @@
                 <div>
                     <h2 data-builder-label class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ __('games.fields.questions') }}</h2>
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('games.min_max_hint', ['min' => $limits['min'], 'max' => $limits['max']]) }}</p>
+                    {{-- The builder opens with one slot (O-370), so the save floor is
+                         stated as progress from the first row onward. --}}
+                    <p class="mt-1 text-sm font-medium text-gray-600 dark:text-gray-300" x-text="@js(__('games.questions_progress', ['count' => ':count', 'min' => $limits['min']])).replace(':count', String(effectiveQuestions().length))"></p>
                     <p id="builderQuestionsError" class="mt-1 text-xs text-error-600 dark:text-error-300" x-show="isMarked('questions')" x-text="collectErrors().find((entry) => entry.key === 'questions')?.message || ''" x-cloak></p>
                 </div>
                 <div class="inline-flex items-center gap-2 self-start rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700 dark:bg-white/5 dark:text-gray-300">
@@ -335,7 +338,7 @@
                             <button
                                 type="button"
                                 @click="removeQuestion(index)"
-                                :disabled="questions.length <= min"
+                                :disabled="questions.length <= removeFloor"
                                 class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 transition hover:bg-error-50 hover:text-error-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-400 dark:hover:bg-error-500/10 dark:hover:text-error-300"
                                 aria-label="{{ __('games.builder.remove_question') }}"
                             >
