@@ -56,7 +56,7 @@
                                     @endif
                                     <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-gray-600 dark:bg-white/5 dark:text-gray-300">
                                         <x-menu.icon name="layer-group" class="h-3.5 w-3.5 text-brand-500" />
-                                        {{ $set->gradeBadge() ?? __('games.no_grade') }}
+                                        <x-games.grade-badge-text :set="$set" :fallback="__('games.no_grade')" />
                                     </span>
                                     <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-gray-600 dark:bg-white/5 dark:text-gray-300">
                                         <x-menu.icon name="sparkles" class="h-3.5 w-3.5 text-brand-500" />

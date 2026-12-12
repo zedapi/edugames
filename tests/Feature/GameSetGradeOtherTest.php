@@ -217,3 +217,35 @@ it('keeps one free-level control per builder', function (string $view): void {
     'jeopardy-form.blade.php',
     'tickets-form.blade.php',
 ]);
+
+// O-310: the label is set-language user text, so every surface that prints it
+// marks the node with the set's own language, never the interface locale.
+it('marks the free level with the set language on the card and on every set page', function (): void {
+    $owner = gradeOtherOwner();
+
+    $this->actingAs($owner)
+        ->post('/uz/games', gradeOtherPayload([
+            'title' => 'Erkin daraja',
+            'language' => 'de',
+            'grade_other' => 'Vorschulgruppe',
+        ]))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $set = ContentSet::query()->firstOrFail();
+    $set->forceFill([
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'items_count' => GameContentService::PUBLIC_MIN_ITEMS,
+    ])->saveQuietly();
+
+    Cache::flush();
+
+    $this->get('/uz/games/tug-of-war')
+        ->assertOk()
+        ->assertSee('<span lang="de">Vorschulgruppe</span>', false);
+
+    // A set authored in de is served on its own locale prefix.
+    $this->get('/de/games/'.$set->uuid)
+        ->assertOk()
+        ->assertSee('<span lang="de">Vorschulgruppe</span>', false);
+});
