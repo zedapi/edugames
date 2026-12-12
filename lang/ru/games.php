@@ -306,6 +306,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'cover_selected' => 'Обложка выбрана',
     'cover_none' => 'Обложка не выбрана',
     'other_subject' => 'Другое',
+    'filters_toggle' => 'Фильтры',
     'filter_all_grades' => 'Все классы',
     'filter_all_languages' => 'Все языки',
     'language_other' => 'Другой язык',

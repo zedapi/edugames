@@ -317,6 +317,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'cover_selected' => 'Titelbild ausgewählt',
     'cover_none' => 'Kein Titelbild ausgewählt',
     'other_subject' => 'Andere',
+    'filters_toggle' => 'Filter',
     'filter_all_grades' => 'Alle Klassen',
     'filter_all_languages' => 'Alle Sprachen',
     'language_other' => 'Andere Sprache',

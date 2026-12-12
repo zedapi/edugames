@@ -317,6 +317,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'cover_selected' => 'Portada seleccionada',
     'cover_none' => 'No hay portada seleccionada',
     'other_subject' => 'Otra',
+    'filters_toggle' => 'Filtros',
     'filter_all_grades' => 'Todos los cursos',
     'filter_all_languages' => 'Todos los idiomas',
     'language_other' => 'Otro idioma',

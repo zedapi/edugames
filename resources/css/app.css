@@ -779,6 +779,14 @@ body.sidebar-mobile-open .app-shell-main {
     }
   }
 
+  .hub-filters-chevron {
+    transition: rotate 150ms ease;
+  }
+
+  [data-hub-filters-toggle][aria-expanded='true'] .hub-filters-chevron {
+    rotate: 180deg;
+  }
+
   .dashboard-page-header--centered {
     align-items: center;
   }

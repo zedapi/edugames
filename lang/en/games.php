@@ -306,6 +306,7 @@ return [
     'cover_selected' => 'Cover selected',
     'cover_none' => 'No cover selected',
     'other_subject' => 'Other',
+    'filters_toggle' => 'Filters',
     'filter_all_grades' => 'All grades',
     'filter_all_languages' => 'All languages',
     'language_other' => 'Other language',

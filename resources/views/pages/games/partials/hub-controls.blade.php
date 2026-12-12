@@ -147,7 +147,25 @@
     @endif
 @endauth
 
+{{-- Three controls, the actions row and the applied chips filled a phone screen and
+     pushed the first set card below the fold. The block collapses under its own button
+     there and stays open from 640px up, the way the library filters do. --}}
+<button
+    type="button"
+    class="mt-3 flex w-full items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/5 sm:hidden"
+    data-hub-filters-toggle
+    aria-expanded="true"
+    aria-controls="{{ $panelPrefix }}filters-body"
+>
+    <span class="inline-flex items-center gap-2">
+        <x-menu.icon name="filter" class="h-4 w-4" aria-hidden="true" />
+        {{ __('games.filters_toggle') }}
+    </span>
+    <x-menu.icon name="chevron-down" class="hub-filters-chevron h-4 w-4" aria-hidden="true" />
+</button>
 <form
+    id="{{ $panelPrefix }}filters-body"
+    data-hub-filters-body
     method="GET"
     action="{{ route($hubRouteName, ['locale' => app()->getLocale()]) }}"
     class="mt-3 rounded-2xl bg-gray-50 p-3 dark:bg-white/[0.03] sm:p-4"
@@ -314,3 +332,26 @@
         </ul>
     @endif
 </form>
+{{-- Inline and synchronous: the block is hidden before the first paint, so a phone never
+     shows the filters and then drops them. Without JavaScript nothing is hidden. --}}
+<script nonce="{{ $cspNonce }}">
+    (() => {
+        const body = document.querySelector('[data-hub-filters-body]');
+        const toggle = document.querySelector('[data-hub-filters-toggle]');
+
+        if (!body || !toggle) {
+            return;
+        }
+
+        const wide = window.matchMedia('(min-width: 640px)');
+        const set = (open) => {
+            body.hidden = !open;
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+
+        set(wide.matches);
+        toggle.addEventListener('click', () => set(body.hidden));
+        wide.addEventListener('change', (event) => set(event.matches));
+    })();
+</script>
+

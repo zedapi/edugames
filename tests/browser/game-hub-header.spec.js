@@ -118,9 +118,10 @@ test.describe('the hub identity block at 390', () => {
 
         const measured = await page.evaluate(geometry);
 
-        // Same gap as at 1280: 732 was the baseline, 600 the brief's target.
-        expect(measured.cardTop, 'top of the first set card').toBeLessThan(732);
-        expect(measured.cardTop, 'top of the first set card').toBeLessThanOrEqual(650);
+        // WP-1's phone target, against a measured baseline of 732: the filter
+        // panel collapses under its own button below 640, the way the library
+        // filters do, which is what buys the last of the distance.
+        expect(measured.cardTop, 'top of the first set card').toBeLessThanOrEqual(600);
         expect(measured.descriptionHeight).toBeLessThanOrEqual(measured.descriptionLineHeight + 1);
     });
 });

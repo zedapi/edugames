@@ -306,6 +306,7 @@ return [
     'cover_selected' => 'Muqova tanlandi',
     'cover_none' => 'Muqova tanlanmagan',
     'other_subject' => 'Boshqa',
+    'filters_toggle' => 'Filtrlar',
     'filter_all_grades' => 'Barcha sinflar',
     'filter_all_languages' => 'Barcha tillar',
     'language_other' => 'Boshqa til',
