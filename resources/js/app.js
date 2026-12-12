@@ -63,6 +63,84 @@ const patchSetVisibility = async (url, visibility) => {
     return payload;
 };
 
+window.blogReaction = (config = {}) => ({
+    likes: Number(config.likes) || 0,
+    dislikes: Number(config.dislikes) || 0,
+    mine: [1, -1].includes(Number(config.mine)) ? Number(config.mine) : 0,
+    pending: false,
+    error: false,
+
+    async react(value) {
+        if (this.pending) {
+            return;
+        }
+
+        const snapshot = { likes: this.likes, dislikes: this.dislikes, mine: this.mine };
+
+        this.pending = true;
+        this.error = false;
+        this.applyOptimistic(value);
+
+        try {
+            const response = await fetch(String(config.url || ''), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-Locale': document.documentElement.lang || '',
+                },
+                body: JSON.stringify({ value }),
+            });
+            const payload = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                throw new Error('');
+            }
+
+            // The count the reader ends on is the server's, never the guess.
+            this.likes = Number(payload?.data?.likes) || 0;
+            this.dislikes = Number(payload?.data?.dislikes) || 0;
+            this.mine = [1, -1].includes(Number(payload?.data?.mine)) ? Number(payload.data.mine) : 0;
+        } catch (e) {
+            this.likes = snapshot.likes;
+            this.dislikes = snapshot.dislikes;
+            this.mine = snapshot.mine;
+            this.error = true;
+        } finally {
+            this.pending = false;
+        }
+    },
+
+    applyOptimistic(value) {
+        if (this.mine === value) {
+            this.bump(value, -1);
+            this.mine = 0;
+
+            return;
+        }
+
+        if (this.mine !== 0) {
+            this.bump(this.mine, -1);
+        }
+
+        this.bump(value, 1);
+        this.mine = value;
+    },
+
+    bump(value, delta) {
+        if (value === 1) {
+            this.likes = Math.max(0, this.likes + delta);
+
+            return;
+        }
+
+        this.dislikes = Math.max(0, this.dislikes + delta);
+    },
+});
+
 window.gameHubSetCard = (config = {}) => ({
     menuOpen: false,
     toggling: false,

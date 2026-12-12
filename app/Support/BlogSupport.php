@@ -10,6 +10,7 @@ class BlogSupport
             'blog_categories',
             'blog_posts',
             'blog_post_views',
+            'blog_post_reactions',
         ], 'blog');
     }
 }

@@ -794,6 +794,11 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('library.save', fn (Request $request) => $this->libraryReaderLimits($request, 'save', 30, 120));
 
+        // One account can only hold one reaction per post, so this bucket is an
+        // anti-hammering ceiling, not a product limit. Keyed on identity and
+        // address together: either alone is a bucket a client can mint.
+        RateLimiter::for('blog.react', fn (Request $request) => $this->identityAndIpLimits($request, 'blog.react', 60, 600));
+
         // Generous ceilings: pages legitimately load many images, and one shared address
         // is a whole classroom, but a public GET must not become an unbounded
         // CDN-fetch / DB-write amplifier.

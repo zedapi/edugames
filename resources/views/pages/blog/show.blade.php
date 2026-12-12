@@ -83,6 +83,60 @@
                 <div class="blog-content mt-7 text-gray-700 dark:text-gray-300">
                     {!! $post->content !!}
                 </div>
+
+                @auth
+                    <div
+                        class="mt-8 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-6 dark:border-gray-800"
+                        x-data="blogReaction({
+                            url: @js(route('api.blog.reaction', ['post' => $post->getKey()])),
+                            likes: {{ (int) $post->likes_count }},
+                            dislikes: {{ (int) $post->dislikes_count }},
+                            mine: {{ (int) ($viewerReaction ?? 0) }},
+                        })"
+                    >
+                        <button
+                            type="button"
+                            x-on:click="react(1)"
+                            x-bind:disabled="pending"
+                            x-bind:aria-pressed="(mine === 1).toString()"
+                            x-bind:class="mine === 1 ? 'border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200' : 'border-gray-200 text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:text-gray-300'"
+                            class="inline-flex min-h-10 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition disabled:opacity-60"
+                        >
+                            <x-menu.icon name="thumb-up" class="h-4 w-4" aria-hidden="true" />
+                            <span>{{ __('blog.reaction.like') }}</span>
+                            <span class="tabular-nums" x-text="likes"></span>
+                        </button>
+
+                        <button
+                            type="button"
+                            x-on:click="react(-1)"
+                            x-bind:disabled="pending"
+                            x-bind:aria-pressed="(mine === -1).toString()"
+                            x-bind:class="mine === -1 ? 'border-error-200 bg-error-50 text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-200' : 'border-gray-200 text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:text-gray-300'"
+                            class="inline-flex min-h-10 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition disabled:opacity-60"
+                        >
+                            <x-menu.icon name="thumb-down" class="h-4 w-4" aria-hidden="true" />
+                            <span>{{ __('blog.reaction.dislike') }}</span>
+                            <span class="tabular-nums" x-text="dislikes"></span>
+                        </button>
+
+                        <p class="text-sm text-error-600 dark:text-error-300" x-show="error" x-cloak x-text="@js(__('blog.reaction.failed'))"></p>
+                    </div>
+                @else
+                    <div class="mt-8 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-6 text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                        <span class="inline-flex items-center gap-1.5">
+                            <x-menu.icon name="thumb-up" class="h-4 w-4 text-gray-400" aria-hidden="true" />
+                            {{ number_format($post->likes_count) }}
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <x-menu.icon name="thumb-down" class="h-4 w-4 text-gray-400" aria-hidden="true" />
+                            {{ number_format($post->dislikes_count) }}
+                        </span>
+                        <a href="{{ route('login', ['locale' => app()->getLocale()]) }}" class="font-medium text-brand-600 transition hover:text-brand-700 dark:text-brand-300">
+                            {{ __('blog.reaction.sign_in') }}
+                        </a>
+                    </div>
+                @endauth
             </div>
         </article>
 

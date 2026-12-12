@@ -97,4 +97,11 @@ return [
     'reset_filters' => 'Filter zurücksetzen',
     'empty_manage_posts' => 'Keine Beiträge passen zu den aktuellen Filtern.',
     'empty_manage_categories' => 'Noch keine Blog-Kategorien.',
+    'reaction' => [
+        'like' => 'Hilfreich',
+        'dislike' => 'Nicht hilfreich',
+        'sign_in' => 'Melden Sie sich an, um diesen Beitrag zu bewerten.',
+        'saved' => 'Ihre Bewertung wurde gespeichert.',
+        'failed' => 'Die Bewertung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+    ],
 ];

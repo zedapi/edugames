@@ -184,6 +184,11 @@ Route::post('/api/v1/games/{contentSet}/plays', [GamePlayController::class, 'sto
     ->whereUuid('contentSet')
     ->name('api.games.plays.store');
 
+Route::post('/api/v1/blog/{post}/reaction', [\App\Http\Controllers\Api\V1\BlogReactionController::class, 'store'])
+    ->middleware(['auth', 'blog.ready', 'browser.api', 'throttle:blog.react'])
+    ->whereNumber('post')
+    ->name('api.blog.reaction');
+
 Route::get('/api/v1/games/{contentSet}/play-token', [GamePlayController::class, 'playCountToken'])
     ->middleware(['games.refusals:play-count,play_token', 'browser.api', 'throttle:games.play'])
     ->whereUuid('contentSet')
