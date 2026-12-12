@@ -62,6 +62,7 @@
     <template x-for="grade in selectedGrades" :key="grade">
         <input type="hidden" name="grade_ids[]" :value="grade">
     </template>
+    <input type="hidden" name="grade_other" :value="gradeOtherLabel()">
 
     @include('partials.builder-error-summary')
 
@@ -121,7 +122,9 @@
                                 {{ $grade['number'] }}
                             </button>
                         @endforeach
+                        @include('pages.games.partials.grade-other-chip')
                     </div>
+                    @include('pages.games.partials.grade-other-dialog')
                     <p id="builderGradeError" class="mt-2 text-xs text-error-600 dark:text-error-300" x-show="submissionAttempted && gradeIssue()" x-text="gradeIssue()" x-cloak></p>
                 </div>
 

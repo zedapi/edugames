@@ -190,9 +190,12 @@ window.matchPairsBuilder = (config = {}) => ({
         language: document.documentElement.lang || 'uz',
         grade_id: '',
         grade_ids: [],
+        grade_other: '',
         subject_id: '',
         visibility: 'public',
     },
+    gradeOtherOpen: false,
+    gradeOtherDraft: '',
     init() {
         window.addEventListener('pageshow', (event) => {
             if (event.persisted) {
@@ -377,9 +380,48 @@ window.matchPairsBuilder = (config = {}) => ({
     gradeSelected(gradeId) {
         return this.selectedGradeIds().includes(String(gradeId));
     },
+    gradeOtherLabel() {
+        return String(this.form.grade_other || '').trim();
+    },
+    hasGradeOther() {
+        return this.gradeOtherLabel() !== '';
+    },
+    openGradeOther() {
+        this.gradeOtherDraft = this.gradeOtherLabel();
+        this.gradeOtherOpen = true;
+    },
+    closeGradeOther() {
+        this.gradeOtherOpen = false;
+    },
+    // One selection at a time (O-366): a free level clears the grades and a
+    // grade clears the label, so the pair is never posted.
+    confirmGradeOther() {
+        const label = String(this.gradeOtherDraft || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+
+        this.form.grade_other = label;
+
+        if (label !== '') {
+            this.form.grade_ids = [];
+            this.syncPrimaryGrade();
+        }
+
+        this.gradeOtherOpen = false;
+        this.syncSubjectSelection();
+        this.syncSubjectSelectElement();
+        this.persistDraft();
+    },
+    clearGradeOther() {
+        this.form.grade_other = '';
+        this.gradeOtherDraft = '';
+        this.gradeOtherOpen = false;
+        this.syncSubjectSelection();
+        this.syncSubjectSelectElement();
+        this.persistDraft();
+    },
     toggleGrade(gradeId) {
         const normalized = String(gradeId);
         this.markFieldTouched('grade');
+        this.form.grade_other = '';
         const selected = this.selectedGradeIds();
         const next = selected.includes(normalized)
             ? selected.filter((id) => id !== normalized)
@@ -1018,6 +1060,10 @@ window.matchPairsBuilder = (config = {}) => ({
             : '';
     },
     gradeIssue() {
+        if (this.hasGradeOther()) {
+            return '';
+        }
+
         return this.selectedGradeIds().length === 0
             ? (this.labels.gradeRequired || '')
             : '';

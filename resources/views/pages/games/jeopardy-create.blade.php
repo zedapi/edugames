@@ -161,6 +161,7 @@
             'languageValue' => $currentLocale,
             'gradeValue' => $scalarString(old('grade_id', '')),
             'gradeValues' => $selectedGradeIds,
+            'gradeOtherValue' => (string) old('grade_other', ''),
             'subjectValue' => $scalarString(old('subject_id', '')),
             'existingCoverMediaId' => '',
             'coverMediaId' => $oldCoverMediaId,

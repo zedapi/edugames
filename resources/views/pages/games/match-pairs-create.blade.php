@@ -58,6 +58,7 @@
                 language: @js($currentLocale),
                 grade_id: @js(old('grade_id', '')),
                 grade_ids: @js($selectedGradeIds),
+                grade_other: @js(old('grade_other', '')),
                 subject_id: @js(old('subject_id', '')),
                 visibility: @js(old('visibility', \App\Services\Games\GameContentService::VISIBILITY_PRIVATE)),
                 pairs: @js($initialPairs),

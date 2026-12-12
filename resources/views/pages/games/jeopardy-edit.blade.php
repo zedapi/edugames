@@ -159,6 +159,7 @@
             'languageValue' => $currentLocale,
             'gradeValue' => $scalarString(old('grade_id', $set->grade_id ? (string) $set->grade_id : '')),
             'gradeValues' => $selectedGradeIds,
+            'gradeOtherValue' => (string) old('grade_other', (string) data_get($set->config, 'grade_other', '')),
             'subjectValue' => $scalarString(old('subject_id', $subjectSeed)),
             'existingCoverMediaId' => $existingCoverMediaId,
             'coverMediaId' => $oldCoverMediaId,

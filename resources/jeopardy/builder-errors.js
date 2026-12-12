@@ -104,7 +104,7 @@ export function collectJeopardyErrors(input = {}, translate = (key) => key) {
     add(jeopardyFieldTarget("description"), translate("description_max", { max: DESCRIPTION_MAX }));
   }
 
-  if (Number(input.gradeCount || 0) < 1) {
+  if (Number(input.gradeCount || 0) < 1 && text(input.gradeOther).trim() === "") {
     add(jeopardyFieldTarget("grade"), translate("grade_required"));
   }
 

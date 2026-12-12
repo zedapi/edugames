@@ -58,6 +58,7 @@
                 language: @js(old('language', $set->language)),
                 grade_id: @js(old('grade_id', $set->grade_id ? (string) $set->grade_id : '')),
                 grade_ids: @js($selectedGradeIds),
+                grade_other: @js(old('grade_other', (string) data_get($set->config, 'grade_other', ''))),
                 subject_id: @js(old('subject_id', $set->subject_id ? (string) $set->subject_id : (data_get($set->config, 'subject_fallback') === 'other' ? 'other' : ''))),
                 visibility: @js(old('visibility', $set->visibility)),
                 pairs: @js($initialPairs ?: $existingPairs),

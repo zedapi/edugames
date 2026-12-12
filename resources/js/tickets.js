@@ -60,6 +60,9 @@ window.ticketsBuilder = (boot = {}, extras = {}) => ({
     title: String(boot.title || ''),
     description: String(boot.description || ''),
     selectedGrades: (boot.selectedGrades || []).map(String),
+    gradeOther: String(boot.gradeOther || '').trim(),
+    gradeOtherOpen: false,
+    gradeOtherDraft: '',
     subjectId: String(boot.subjectId || ''),
     subjects: Array.isArray(boot.subjects) ? boot.subjects : [],
     visibility: boot.visibility === 'private' ? 'private' : 'public',
@@ -255,8 +258,42 @@ window.ticketsBuilder = (boot = {}, extras = {}) => ({
         return this.selectedGrades.includes(String(id));
     },
 
+    gradeOtherLabel() {
+        return String(this.gradeOther || '').trim();
+    },
+    hasGradeOther() {
+        return this.gradeOtherLabel() !== '';
+    },
+    openGradeOther() {
+        this.gradeOtherDraft = this.gradeOtherLabel();
+        this.gradeOtherOpen = true;
+    },
+    closeGradeOther() {
+        this.gradeOtherOpen = false;
+    },
+    // One selection at a time (O-366): a free level clears the grades and a
+    // grade clears the label, so the pair is never posted.
+    confirmGradeOther() {
+        const label = String(this.gradeOtherDraft || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+
+        this.gradeOther = label;
+
+        if (label !== '') {
+            this.selectedGrades = [];
+        }
+
+        this.gradeOtherOpen = false;
+        this.persistDraft?.();
+    },
+    clearGradeOther() {
+        this.gradeOther = '';
+        this.gradeOtherDraft = '';
+        this.gradeOtherOpen = false;
+        this.persistDraft?.();
+    },
     toggleGrade(id) {
         const value = String(id);
+        this.gradeOther = '';
         const index = this.selectedGrades.indexOf(value);
         if (index === -1) {
             this.selectedGrades.push(value);
@@ -308,6 +345,10 @@ window.ticketsBuilder = (boot = {}, extras = {}) => ({
     },
 
     gradeIssue() {
+        if (this.hasGradeOther()) {
+            return '';
+        }
+
         return this.selectedGrades.length === 0 ? this.label('gradeRequired') : '';
     },
 

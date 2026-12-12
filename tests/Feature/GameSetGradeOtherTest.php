@@ -180,3 +180,40 @@ it('renders the free level as the applied filter chip and offers a link that rem
         ->assertSee(__('games.fields.grade_other', [], 'uz'))
         ->assertSee('Erkin daraja');
 });
+
+// WP-3 puts the chip on every builder that posts grade_ids, so the server half
+// is exercised through each game's own request branch.
+it('stores a free level from every builder that posts a grade', function (string $gameKey): void {
+    $owner = gradeOtherOwner();
+    $payload = GameSetFactory::payload($gameKey, ['grade_other' => 'Tayyorlov guruhi']);
+    $payload['grade_ids'] = [];
+    $payload['grade_id'] = null;
+
+    $this->actingAs($owner)
+        ->post('/uz/games', $payload)
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $set = ContentSet::query()->latest('id')->firstOrFail();
+
+    expect($set->grade_id)->toBeNull()
+        ->and($set->gradeOtherLabel())->toBe('Tayyorlov guruhi');
+})->with([
+    GameContentService::GAME_GROUPING,
+    GameContentService::GAME_MATCH_PAIRS,
+    GameContentService::GAME_JEOPARDY,
+    GameContentService::GAME_TICKETS,
+    GameContentService::GAME_TRUE_FALSE,
+]);
+
+it('keeps one free-level control per builder', function (string $view): void {
+    $markup = (string) file_get_contents(resource_path('views/pages/games/partials/'.$view));
+
+    expect(substr_count($markup, 'name="grade_other"') + substr_count($markup, "grade-other-island"))->toBe(1);
+})->with([
+    'content-set-form.blade.php',
+    'grouping-form.blade.php',
+    'match-pairs-form.blade.php',
+    'jeopardy-form.blade.php',
+    'tickets-form.blade.php',
+]);
