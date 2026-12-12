@@ -16,7 +16,7 @@ return [
     ],
     'hub_intro' => [
         'definition_title' => "Ta'limiy o'yinlar nima va darsda qanday ishlatiladi?",
-        'definition' => "Ta'limiy o'yinlar — o'quvchilar mavzuni savol-javob, jamoaviy bellashuv, juftlarni topish yoki guruhlash orqali o'yin shaklida takrorlaydigan va mustahkamlaydigan interaktiv mashqlar. Darsda o'qituvchi tayyor to'plamni tanlaydi yoki o'z savollarini kiritadi, so'ng o'yinni doska yoki proyektorda butun sinf bilan ochadi; Online viktorinada esa o'quvchilar o'z telefonidan qo'shiladi.",
+        'definition' => "Ta'limiy o'yinlar — o'quvchilar mavzuni savol-javob, jamoaviy bellashuv, juftlarni topish yoki guruhlash orqali o'yin shaklida takrorlaydigan va mustahkamlaydigan interaktiv mashqlar. Darsda o'qituvchi tayyor to'plamni tanlaydi yoki o'z savollarini kiritadi, so'ng o'yinni doska yoki proyektorda butun sinf bilan ochadi; Edu Quizda esa o'quvchilar o'z telefonidan qo'shiladi.",
         'title' => "O'yin formatini tanlash",
         'formats' => "Bu yerdagi o'yinlarning ko'pchiligi siz tayyorlagan savol to'plami asosida ishlaydi, shuning uchun bitta material bir necha formatda o'ynaladi. Arqon tortish, Jeopardy va Baraban butun sinf bilan doska oldida ishlash uchun mo'ljallangan, Biletlar va To'g'ri / Noto'g'ri esa o'quvchilarni birma-bir tez tekshirishga mos keladi. Juftini top va Guruhlash yangi so'zlar, atamalar va tasniflarni mustahkamlaydi hamda til, matematika, tabiiy fanlar, tarix va geografiya darslarida bir xil ishlaydi.",
         'lesson' => "Bitta bosqich odatda besh-o'n besh daqiqa davom etadi, ya'ni o'yin darsni almashtirmaydi, uning ichiga sig'adi. O'qituvchilar ko'pincha uni dars boshida o'tilgan mavzuni eslatish uchun yoki dars oxirida nima o'zlashtirilganini tekshirish uchun ochadi. To'plam bir marta tayyorlanadi va keyingi sinflar bilan qayta ishlatiladi, natija ekranda qolgani uchun qaysi savol hali qiyin ekani darrov ko'rinadi.",
@@ -33,7 +33,7 @@ return [
             ],
             'account' => [
                 'question' => "O'quvchilar ro'yxatdan o'tishi kerakmi?",
-                'answer' => "Yo'q. Farqli rangni toping, Xotira mashqi, Bayroqlarni toping, Mental arifmetika va barcha ommaviy to'plamlar hisobsiz ochiladi, Online viktorinaga esa o'quvchilar PIN kod bilan hisobsiz qo'shiladi. O'qituvchi Online viktorina yoki Online arqon tortish xonasini ochish va o'z to'plamlarini yaratish uchun tizimga kiradi.",
+                'answer' => "Yo'q. Farqli rangni toping, Xotira mashqi, Bayroqlarni toping, Mental arifmetika va barcha ommaviy to'plamlar hisobsiz ochiladi, Edu Quizga esa o'quvchilar PIN kod bilan hisobsiz qo'shiladi. O'qituvchi Edu Quiz yoki Online arqon tortish xonasini ochish va o'z to'plamlarini yaratish uchun tizimga kiradi.",
             ],
             'own_set' => [
                 'question' => "O'z savollarimdan qanday o'yin tuzaman?",
@@ -41,7 +41,7 @@ return [
             ],
             'whole_class' => [
                 'question' => "Butun sinf bilan bitta ekranda qaysi o'yinlarni o'ynash mumkin?",
-                'answer' => "Arqon tortish, Jeopardy va Baraban doska yoki proyektorda butun sinf bilan o'ynash uchun mo'ljallangan: Arqon tortishda ikki jamoa bellashadi, Jeopardyda esa jamoalarni o'qituvchi o'zi qo'shadi va nomlaydi. Har bir o'quvchi o'z telefonidan javob berishi kerak bo'lsa, Online viktorinani oching.",
+                'answer' => "Arqon tortish, Jeopardy va Baraban doska yoki proyektorda butun sinf bilan o'ynash uchun mo'ljallangan: Arqon tortishda ikki jamoa bellashadi, Jeopardyda esa jamoalarni o'qituvchi o'zi qo'shadi va nomlaydi. Har bir o'quvchi o'z telefonidan javob berishi kerak bo'lsa, Edu Quizni oching.",
             ],
             'phone' => [
                 'question' => 'Telefonda ishlaydimi?',
@@ -797,7 +797,7 @@ return [
         'title' => 'Mening o\'yinlarim',
         'subtitle' => 'Siz yaratgan barcha o\'yinlar bir joyda, qaysi o\'yin turida bo\'lishidan qat\'i nazar.',
         'tab_sets' => 'O\'yinlar',
-        'tab_quiz' => 'Online viktorinalar',
+        'tab_quiz' => 'Edu Quiz',
         'filter_game' => 'O\'yin turi',
         'filter_all_games' => 'Barcha o\'yinlar',
         'filter_visibility' => 'Ko\'rinish',
@@ -814,7 +814,7 @@ return [
         'empty_text' => 'Birinchi o\'yiningizni yarating, u shu yerda saqlanadi.',
         'empty_filtered_title' => 'Hech narsa topilmadi',
         'empty_filtered_text' => 'Filtrlarni o\'zgartiring yoki tozalang.',
-        'quiz_manage_all' => 'Online viktorinalar bo\'limiga o\'tish',
+        'quiz_manage_all' => 'Edu Quiz bo\'limiga o\'tish',
         'owned_count' => '{1} Sizda :count ta o\'yin bor|[2,*] Sizda :count ta o\'yin bor',
         'back' => 'Mening o\'yinlarimga qaytish',
         'created_flash' => 'Savol to\'plami yaratildi. Uni har doim «Mening o\'yinlarim» bo\'limidan topasiz.',

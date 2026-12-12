@@ -51,7 +51,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     ],
     'hub_intro' => [
         'definition_title' => '¿Qué son los juegos educativos y cómo se usan en clase?',
-        'definition' => 'Los juegos educativos son ejercicios interactivos en los que el alumnado repasa y afianza un tema jugando, con preguntas, competiciones por equipos, búsqueda de parejas o clasificación. En clase, el docente elige un conjunto ya preparado o escribe sus propias preguntas y abre el juego en la pizarra o el proyector para toda la clase; en el Cuestionario en línea, los alumnos se unen desde su propio móvil.',
+        'definition' => 'Los juegos educativos son ejercicios interactivos en los que el alumnado repasa y afianza un tema jugando, con preguntas, competiciones por equipos, búsqueda de parejas o clasificación. En clase, el docente elige un conjunto ya preparado o escribe sus propias preguntas y abre el juego en la pizarra o el proyector para toda la clase; en Edu Quiz, los alumnos se unen desde su propio móvil.',
         'title' => 'Elegir el formato de juego',
         'formats' => 'La mayoría de los juegos funcionan con un conjunto de preguntas que preparas tú, así que un mismo material se puede jugar en varios formatos. Tira y afloja, Jeopardy y Baraban están pensados para toda la clase frente a la pizarra, mientras que Boletos y Verdadero / Falso van bien para preguntar rápido a un alumno cada vez. Encuentra la pareja y Agrupación afianzan vocabulario, términos y clasificaciones, y funcionan igual de bien en clase de lengua, matemáticas, ciencias naturales, historia y geografía.',
         'lesson' => 'Una ronda suele durar entre cinco y quince minutos, así que el juego cabe dentro de la clase en lugar de sustituirla. Lo más habitual es abrirlo al principio, para recuperar el tema anterior, o en los últimos minutos, para ver qué se les ha quedado. El conjunto se prepara una vez y se reutiliza con el siguiente grupo y, como el resultado queda en pantalla, se ve enseguida qué pregunta le sigue costando a la clase.',
@@ -68,7 +68,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             ],
             'account' => [
                 'question' => '¿Los jugadores tienen que registrarse?',
-                'answer' => 'No. Encuentra el color diferente, Ejercicio de memoria, Encuentra las banderas, Cálculo mental y todos los conjuntos públicos se abren sin cuenta, y los alumnos se unen a un Cuestionario en línea con un PIN, también sin cuenta. El docente inicia sesión para abrir una sala de Cuestionario en línea o de Tira y afloja online y para crear sus propios conjuntos.',
+                'answer' => 'No. Encuentra el color diferente, Ejercicio de memoria, Encuentra las banderas, Cálculo mental y todos los conjuntos públicos se abren sin cuenta, y los alumnos se unen a Edu Quiz con un PIN, también sin cuenta. El docente inicia sesión para abrir una sala de Edu Quiz o de Tira y afloja online y para crear sus propios conjuntos.',
             ],
             'own_set' => [
                 'question' => '¿Cómo creo un juego con mis propias preguntas?',
@@ -76,7 +76,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             ],
             'whole_class' => [
                 'question' => '¿Qué juegos sirven para toda la clase en una sola pantalla?',
-                'answer' => 'Tira y afloja, Jeopardy y Baraban están pensados para toda la clase frente a la pizarra o el proyector: en Tira y afloja compiten dos equipos y en Jeopardy el docente crea y nombra los equipos. Si cada alumno debe responder desde su propio móvil, abre el Cuestionario en línea.',
+                'answer' => 'Tira y afloja, Jeopardy y Baraban están pensados para toda la clase frente a la pizarra o el proyector: en Tira y afloja compiten dos equipos y en Jeopardy el docente crea y nombra los equipos. Si cada alumno debe responder desde su propio móvil, abre Edu Quiz.',
             ],
             'phone' => [
                 'question' => '¿Funciona en el móvil?',

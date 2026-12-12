@@ -40,7 +40,7 @@ return [
         'home' => [
             'title' => 'Educational games and lesson materials - in one platform',
             'description' => 'EduGames.uz helps teachers create and manage interactive games, AI crosswords, worksheets, and lesson materials in one platform.',
-            'keywords' => 'educational games, interactive games, interactive lesson, platform for teachers, lesson materials, lesson plan, test maker, online quiz, crossword maker, free educational games',
+            'keywords' => 'educational games, interactive games, interactive lesson, platform for teachers, lesson materials, lesson plan, test maker, Edu Quiz, crossword maker, free educational games',
         ],
         'games_baraban_hub' => [
             'title' => 'Baraban Game - EduGames.uz',
@@ -72,8 +72,8 @@ return [
             'description' => 'Online Tug of War: two players on different devices compete in one room, joining by code, link or QR code. A free question game for the classroom.',
         ],
         'games_online-quiz_live' => [
-            'title' => 'Online Quiz Game - EduGames.uz',
-            'description' => 'Online Quiz: the teacher opens a room and learners join from their phones with a PIN or QR code, no account needed. Timed questions and a live class ranking.',
+            'title' => 'Edu Quiz - live class game - EduGames.uz',
+            'description' => 'Edu Quiz: the teacher opens a room and learners join from their phones with a PIN or QR code, no account needed. Timed questions and a live class ranking.',
         ],
         'faq_show' => [
             'title' => 'Frequently asked questions - EduGames.uz',

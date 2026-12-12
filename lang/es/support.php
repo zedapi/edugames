@@ -250,7 +250,7 @@ El ticket :number, ":subject", fue cerrado.
             'dashboard' => 'Panel',
             'organizations_enquiry' => 'Consulta de licencia de equipo',
             'games_create' => 'Crear un set de preguntas',
-            'online_quiz' => 'Cuestionario en línea',
+            'online_quiz' => 'Edu Quiz',
             'materials_saved' => 'Materiales guardados',
             'profile_security' => 'Perfil - Seguridad',
             'forgot_password' => 'Recuperar la contraseña',

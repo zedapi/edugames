@@ -250,7 +250,7 @@ return [
             'dashboard' => 'Boshqaruv paneli',
             'organizations_enquiry' => 'Jamoa litsenziyasi bo\'yicha so\'rov',
             'games_create' => 'O\'yin to\'plamini yaratish',
-            'online_quiz' => 'Online viktorina',
+            'online_quiz' => 'Edu Quiz',
             'materials_saved' => 'Saqlangan materiallar',
             'profile_security' => 'Profil - Xavfsizlik',
             'forgot_password' => 'Parolni tiklash',

@@ -72,8 +72,8 @@ return [
             'description' => "Online arqon tortish: ikki o'yinchi turli qurilmalardan kod, havola yoki QR orqali bitta xonada bellashadi. Sinf uchun bepul savol-javob o'yini.",
         ],
         'games_online-quiz_live' => [
-            'title' => "Online viktorina o'yini - EduGames.uz",
-            'description' => "Online viktorina: o'qituvchi xona ochadi, o'quvchilar telefondan PIN yoki QR orqali hisobsiz qo'shiladi. Sinf bilan taymerli savollar va jonli reyting.",
+            'title' => "Edu Quiz - sinf uchun jonli o'yin - EduGames.uz",
+            'description' => "Edu Quiz: o'qituvchi xona ochadi, o'quvchilar telefondan PIN yoki QR orqali hisobsiz qo'shiladi. Sinf bilan taymerli savollar va jonli reyting.",
         ],
         'faq_show' => [
             'title' => "Ko'p so'raladigan savollar - EduGames.uz",

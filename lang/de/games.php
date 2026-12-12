@@ -51,7 +51,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     ],
     'hub_intro' => [
         'definition_title' => 'Was sind Lernspiele und wie setzt man sie im Unterricht ein?',
-        'definition' => 'Lernspiele sind interaktive Übungen, in denen Lernende ein Thema spielerisch wiederholen und festigen, etwa mit Fragen, Teamwettbewerben, Paarsuche oder Zuordnung. Im Unterricht wählt die Lehrkraft ein fertiges Set oder gibt eigene Fragen ein und öffnet das Spiel an der Tafel oder am Beamer für die ganze Klasse; beim Online-Quiz treten die Lernenden mit dem eigenen Handy bei.',
+        'definition' => 'Lernspiele sind interaktive Übungen, in denen Lernende ein Thema spielerisch wiederholen und festigen, etwa mit Fragen, Teamwettbewerben, Paarsuche oder Zuordnung. Im Unterricht wählt die Lehrkraft ein fertiges Set oder gibt eigene Fragen ein und öffnet das Spiel an der Tafel oder am Beamer für die ganze Klasse; bei Edu Quiz treten die Lernenden mit dem eigenen Handy bei.',
         'title' => 'Das passende Spielformat wählen',
         'formats' => 'Die meisten Spiele hier laufen mit einem Fragenset, das Sie selbst vorbereiten, deshalb lässt sich ein und dasselbe Material in mehreren Formaten spielen. Tauziehen, Jeopardy und Baraban sind für die ganze Klasse an der Tafel gedacht, während sich das Tickets-Spiel und Richtig / Falsch für die schnelle Abfrage einzelner Lernender eignen. Paare finden und Gruppieren festigen Wortschatz, Fachbegriffe und Zuordnungen und funktionieren im Sprach-, Mathematik-, Naturwissenschafts-, Geschichts- und Erdkundeunterricht gleichermaßen.',
         'lesson' => 'Eine Runde dauert meist fünf bis fünfzehn Minuten, ein Spiel passt also in den Unterricht hinein, statt ihn zu ersetzen. Am häufigsten öffnen Lehrkräfte eines zu Beginn, um das vorige Thema aufzufrischen, oder in den letzten Minuten, um zu sehen, was hängen geblieben ist. Ein Set wird einmal erstellt und in der nächsten Klasse wiederverwendet, und weil das Ergebnis auf dem Bildschirm stehen bleibt, ist sofort zu erkennen, welche Frage der Gruppe noch schwerfällt.',
@@ -68,7 +68,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             ],
             'account' => [
                 'question' => 'Müssen sich die Spielenden registrieren?',
-                'answer' => 'Nein. Finde die andere Farbe, Gedächtnisübung, Finde die Flaggen, Kopfrechnen und alle öffentlichen Sets öffnen sich ohne Konto, und einem Online-Quiz treten die Lernenden mit einer PIN ebenfalls ohne Konto bei. Die Lehrkraft meldet sich an, um einen Raum für das Online-Quiz oder das Online-Tauziehen zu öffnen und eigene Sets zu erstellen.',
+                'answer' => 'Nein. Finde die andere Farbe, Gedächtnisübung, Finde die Flaggen, Kopfrechnen und alle öffentlichen Sets öffnen sich ohne Konto, und Edu Quiz treten die Lernenden mit einer PIN ebenfalls ohne Konto bei. Die Lehrkraft meldet sich an, um einen Raum für Edu Quiz oder das Online-Tauziehen zu öffnen und eigene Sets zu erstellen.',
             ],
             'own_set' => [
                 'question' => 'Wie erstelle ich ein Spiel aus meinen eigenen Fragen?',
@@ -76,7 +76,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             ],
             'whole_class' => [
                 'question' => 'Welche Spiele eignen sich für die ganze Klasse an einem Bildschirm?',
-                'answer' => 'Tauziehen, Jeopardy und Baraban sind für die ganze Klasse an der Tafel oder am Beamer gedacht: Beim Tauziehen treten zwei Teams gegeneinander an, bei Jeopardy legt die Lehrkraft die Teams selbst an und benennt sie. Wenn alle Lernenden mit dem eigenen Handy antworten sollen, öffnen Sie das Online-Quiz.',
+                'answer' => 'Tauziehen, Jeopardy und Baraban sind für die ganze Klasse an der Tafel oder am Beamer gedacht: Beim Tauziehen treten zwei Teams gegeneinander an, bei Jeopardy legt die Lehrkraft die Teams selbst an und benennt sie. Wenn alle Lernenden mit dem eigenen Handy antworten sollen, öffnen Sie Edu Quiz.',
             ],
             'phone' => [
                 'question' => 'Funktioniert es auf dem Handy?',
@@ -778,7 +778,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'title' => 'Meine Spiele',
         'subtitle' => 'Alle Spiele, die Sie erstellt haben, an einem Ort, egal welcher Typ.',
         'tab_sets' => 'Spiele',
-        'tab_quiz' => 'Online-Quizze',
+        'tab_quiz' => 'Edu Quiz',
         'filter_game' => 'Spieltyp',
         'filter_all_games' => 'Alle Spiele',
         'filter_visibility' => 'Sichtbarkeit',
@@ -795,7 +795,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'empty_text' => 'Erstellen Sie Ihr erstes Spiel, dann erscheint es hier.',
         'empty_filtered_title' => 'Nichts gefunden',
         'empty_filtered_text' => 'Ändern Sie die Filter oder setzen Sie sie zurück.',
-        'quiz_manage_all' => 'Zu den Online-Quizzen',
+        'quiz_manage_all' => 'Zu Edu Quiz',
         'owned_count' => '{1} Sie haben :count Spiel|[2,*] Sie haben :count Spiele',
         'back' => 'Zurück zu Meine Spiele',
         'created_flash' => 'Fragenset erstellt. Sie finden es jederzeit unter „Meine Spiele“.',

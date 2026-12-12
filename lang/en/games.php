@@ -16,7 +16,7 @@ return [
     ],
     'hub_intro' => [
         'definition_title' => 'What are educational games and how are they used in class?',
-        'definition' => 'Educational games are interactive exercises in which learners review and reinforce a topic through questions, team contests, matching pairs or sorting. In class, the teacher picks a ready-made set or enters their own questions and opens the game on the board or projector for the whole class; in Online Quiz, learners join from their own phones.',
+        'definition' => 'Educational games are interactive exercises in which learners review and reinforce a topic through questions, team contests, matching pairs or sorting. In class, the teacher picks a ready-made set or enters their own questions and opens the game on the board or projector for the whole class; in Edu Quiz, learners join from their own phones.',
         'title' => 'Choosing a game format',
         'formats' => 'Most of the games here run on a question set you prepare yourself, so one set of material can be played in several formats. Tug of War, Jeopardy and Baraban are built for a whole class at the board, while Tickets and True / False suit a quick check of one learner at a time. Match Pairs and Grouping reinforce vocabulary, terms and classification, and work the same way in language, mathematics, natural science, history and geography lessons.',
         'lesson' => 'One round usually lasts five to fifteen minutes, so a game fits inside a lesson instead of replacing it. Teachers most often open one at the start, to bring back the previous topic, or in the closing minutes, to see what stuck. A set is prepared once and reused with the next class, and because the result stays on the screen it is clear straight away which question the group still finds hard.',
@@ -33,7 +33,7 @@ return [
             ],
             'account' => [
                 'question' => 'Do players need to sign up?',
-                'answer' => 'No. Find the Odd Color, Memory Exercise, Find the Flags, Mental Arithmetic and every public set open without an account, and learners join an Online Quiz with a PIN, also without an account. The teacher signs in to open an Online Quiz or Online Tug of War room and to create their own sets.',
+                'answer' => 'No. Find the Odd Color, Memory Exercise, Find the Flags, Mental Arithmetic and every public set open without an account, and learners join Edu Quiz with a PIN, also without an account. The teacher signs in to open an Edu Quiz or Online Tug of War room and to create their own sets.',
             ],
             'own_set' => [
                 'question' => 'How do I make a game from my own questions?',
@@ -41,7 +41,7 @@ return [
             ],
             'whole_class' => [
                 'question' => 'Which games work for a whole class on one screen?',
-                'answer' => 'Tug of War, Jeopardy and Baraban are built for the whole class at the board or projector: in Tug of War two teams compete, and in Jeopardy the teacher adds and names the teams. If every learner should answer from their own phone, open Online Quiz.',
+                'answer' => 'Tug of War, Jeopardy and Baraban are built for the whole class at the board or projector: in Tug of War two teams compete, and in Jeopardy the teacher adds and names the teams. If every learner should answer from their own phone, open Edu Quiz.',
             ],
             'phone' => [
                 'question' => 'Does it work on a phone?',
@@ -797,7 +797,7 @@ return [
         'title' => 'My games',
         'subtitle' => 'Every game you created, in one place, whatever its type.',
         'tab_sets' => 'Games',
-        'tab_quiz' => 'Online quizzes',
+        'tab_quiz' => 'Edu Quiz',
         'filter_game' => 'Game type',
         'filter_all_games' => 'All games',
         'filter_visibility' => 'Visibility',
@@ -814,7 +814,7 @@ return [
         'empty_text' => 'Create your first game and it will appear here.',
         'empty_filtered_title' => 'Nothing found',
         'empty_filtered_text' => 'Change or reset the filters.',
-        'quiz_manage_all' => 'Go to online quizzes',
+        'quiz_manage_all' => 'Go to Edu Quiz',
         'owned_count' => '{1} You have :count game|[2,*] You have :count games',
         'back' => 'Back to My games',
         'created_flash' => 'Question set created. You can always find it in My games.',

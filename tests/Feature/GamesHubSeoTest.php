@@ -154,7 +154,7 @@ it('pins the uz titles of the curated game pages and one explainer heading', fun
     ['/games/tickets', "Biletlar o'yini - EduGames.uz"],
     ['/games/true-false', "To'g'ri / Noto'g'ri o'yini - EduGames.uz"],
     ['/games/online', "Online arqon tortish o'yini - EduGames.uz"],
-    ['/games/online-quiz/live', "Online viktorina o'yini - EduGames.uz"],
+    ['/games/online-quiz/live', "Edu Quiz - sinf uchun jonli o'yin - EduGames.uz"],
 ]);
 
 it('pins the tug of war explainer heading', function (): void {

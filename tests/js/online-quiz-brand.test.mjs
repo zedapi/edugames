@@ -19,7 +19,9 @@ test('visible Edu Quiz titles stay in Latin across the five locales', () => {
 
         assert.match(quiz, /'page_title' => 'Edu Quiz'/);
         assert.match(quiz, /'lobby_title' => 'Edu Quiz'/);
-        assert.match(seo, /'title' => 'Edu Quiz - EduGames\.uz'/);
+        // The five SEO titles must differ from each other (EducationalGamesSeoTest), so the brand
+        // leads the title and the locale's own words follow it.
+        assert.match(seo, /'title' => (['"])Edu Quiz - .+? - EduGames\.uz\1/);
         assert.match(seo, /Edu Quiz:/);
         assert.match(games, /'online_quiz_title' => 'Edu Quiz'/);
         assert.match(home, /'title' => 'Edu Quiz'/);
@@ -30,4 +32,13 @@ test('visible Edu Quiz titles stay in Latin across the five locales', () => {
     assert.match(ru, /'index_title' => 'Наборы вопросов Edu Quiz'/);
     assert.match(ru, /'server_unavailable' => 'Сервер Edu Quiz временно недоступен\.'/);
     assert.equal(ru.includes('Онлайн-викторина'), false);
+
+    for (const locale of ['en', 'uz', 'ru', 'de', 'es']) {
+        for (const file of ['online-quiz.php', 'seo.php', 'games.php', 'home.php', 'support.php']) {
+            const body = read(`lang/${locale}/${file}`);
+            for (const stale of ['Online viktorina', 'Онлайн-викторин', 'онлайн-викторин', 'Online-Quiz', 'Cuestionario en línea', 'cuestionario en línea', 'Online Quiz Game']) {
+                assert.equal(body.includes(stale), false, `${locale}/${file} still carries "${stale}"`);
+            }
+        }
+    }
 });
