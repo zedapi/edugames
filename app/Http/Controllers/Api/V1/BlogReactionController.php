@@ -24,7 +24,9 @@ class BlogReactionController extends Controller
             return ApiResponse::error('blog_forbidden', 'blog.reaction.sign_in', 403);
         }
 
-        if (! $post->is_published || $post->published_at === null || $post->published_at->isFuture()) {
+        $published = BlogPost::query()->published()->whereKey($post->getKey())->exists();
+
+        if (! $published) {
             abort(404);
         }
 

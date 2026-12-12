@@ -22,7 +22,7 @@ return [
         'apply' => 'Qo\'llash',
         'reset' => 'Tozalash',
         'applied' => "Qo'llangan filtrlar",
-        'remove' => "Filtrni olib tashlash: :filter",
+        'remove' => 'Filtrni olib tashlash: :filter',
     ],
     'sort' => [
         'label' => 'Saralash',
