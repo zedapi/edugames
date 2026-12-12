@@ -1,8 +1,6 @@
 <?php
 
 return [
-    'show_col_question' => 'Savol',
-    'show_col_answers' => 'Javob variantlari',
     'show_empty_title' => "Savollar yo'q",
     'show_empty_text' => "Bu to'plamga hali savol qo'shilmagan.",
     'show_correct_answer' => "To'g'ri javob",
@@ -287,6 +285,7 @@ return [
     'catalog_optional_hint' => "Savol to'plamiga mos sinf va fanni tanlang. Agar fan ro'yxatda bo'lmasa, \"Boshqa\" variantini tanlang.",
     'min_max_hint' => 'Kamida :min ta savol, maksimal :max ta savol.',
     'questions_progress' => 'Kiritildi: :count / :min (kamida)',
+    'publish_remaining' => 'Nashr qilish uchun yana :count savol qo\'shing.|Nashr qilish uchun yana :count savol qo\'shing.',
     'select_subject' => 'Fanni tanlang',
     'select_grade_first' => 'Avval sinfni tanlang',
     'no_grade' => 'Sinf belgilanmagan',

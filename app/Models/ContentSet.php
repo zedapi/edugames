@@ -351,7 +351,10 @@ class ContentSet extends Model
             $facts[] = $subject;
         }
 
-        $grades = $this->gradeBadge();
+        // A free level is the author's text in the set's language, and this
+        // sentence is built in the interface locale, so only a catalogue badge
+        // joins it (O-310); the chip row prints the level, language-marked.
+        $grades = $this->gradeOtherLabel() === null ? $this->gradeBadge() : null;
 
         if ($grades !== null) {
             $facts[] = $grades;

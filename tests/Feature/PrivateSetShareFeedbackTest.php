@@ -116,26 +116,33 @@ it('keeps a json refusal for an unpublished set instead of the html page', funct
         ->assertDontSee(__('games.unpublished.title', [], 'uz'));
 });
 
-it('warns the author on the set page and offers the existing publish route', function (): void {
+// O-372: the set page offers a labelled Publish button beside Edit, and the old
+// warning strip is gone from all five views. The button stays visible below the
+// minimum and is disabled there, with the remaining count as the quiet reason.
+it('offers the author a publish button on the set page and keeps the old notice out', function (): void {
     $owner = User::factory()->create();
     $set = shareFixtureSet($owner);
+
+    $set->forceFill(['items_count' => GameContentService::PUBLIC_MIN_ITEMS])->save();
 
     $this->actingAs($owner)
         ->get('/uz/games/'.$set->uuid)
         ->assertOk()
-        ->assertSee(__('games.private_share.notice_text', [], 'uz'))
         ->assertSee(__('games.private_share.publish', [], 'uz'))
-        ->assertSee(Js::from(shareVisibilityUrl($set))->toHtml(), false);
+        ->assertSee(Js::from(shareVisibilityUrl($set))->toHtml(), false)
+        ->assertSee('canPublish: true', false)
+        ->assertDontSee(__('games.private_share.notice_text', [], 'uz'))
+        ->assertDontSee(__('games.public_requires_min', ['min' => GameContentService::PUBLIC_MIN_ITEMS], 'uz'));
 
     $set->forceFill(['visibility' => GameContentService::VISIBILITY_PUBLIC])->save();
 
     $this->actingAs($owner)
         ->get('/uz/games/'.$set->uuid)
         ->assertOk()
-        ->assertDontSee(__('games.private_share.notice_text', [], 'uz'));
+        ->assertSee("visibility: 'public'", false);
 });
 
-it('replaces the publish button with the minimum-question reason when the set is too small', function (): void {
+it('states the remaining count instead of the publish sentence when the set is too small', function (): void {
     $owner = User::factory()->create();
     $set = shareFixtureSet($owner);
 
@@ -144,8 +151,31 @@ it('replaces the publish button with the minimum-question reason when the set is
     $this->actingAs($owner)
         ->get('/uz/games/'.$set->uuid)
         ->assertOk()
-        ->assertSee(__('games.public_requires_min', ['min' => GameContentService::PUBLIC_MIN_ITEMS], 'uz'))
+        ->assertSee(__('games.private_share.publish', [], 'uz'))
+        ->assertSee('canPublish: false', false)
+        ->assertSee(trans_choice('games.publish_remaining', 1, ['count' => 1], 'uz'))
+        ->assertDontSee(__('games.public_requires_min', ['min' => GameContentService::PUBLIC_MIN_ITEMS], 'uz'))
         ->assertDontSee(__('games.private_share.notice_text', [], 'uz'));
+});
+
+it('shows no publish control to a visitor who does not own the set', function (): void {
+    $owner = User::factory()->create();
+    $stranger = User::factory()->create();
+    $set = shareFixtureSet($owner);
+
+    $set->forceFill([
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'items_count' => GameContentService::PUBLIC_MIN_ITEMS,
+    ])->save();
+
+    $this->actingAs($stranger)
+        ->get('/uz/games/'.$set->uuid)
+        ->assertOk()
+        ->assertDontSee(__('games.private_share.publish', [], 'uz'));
+
+    $this->actingAs($stranger)
+        ->patchJson(shareVisibilityUrl($set), ['visibility' => GameContentService::VISIBILITY_PRIVATE])
+        ->assertForbidden();
 });
 
 it('leaves the end-of-game panel without a publish sentence for the author of an unpublished set', function (): void {
@@ -205,4 +235,23 @@ it('publishes through the existing visibility route and only for the author', fu
     auth()->logout();
 
     $this->get('/uz/games/'.$set->uuid)->assertOk();
+});
+
+// WP-7.4: the rows are a list with A/B/C/D markers, a boolean row renders its
+// pair, and the old table chrome is gone.
+it('renders the question list with markers and a true-false pair', function (): void {
+    $owner = User::factory()->create();
+    $set = shareFixtureSet($owner);
+
+    $html = (string) $this->actingAs($owner)
+        ->get('/uz/games/'.$set->uuid)
+        ->assertOk()
+        ->assertDontSee('<table', false)
+        ->assertDontSee('overflow-x-auto rounded-2xl border border-gray-200', false)
+        ->getContent();
+
+    expect($html)->toContain('<ul class="mt-4 space-y-3"')
+        ->and($html)->toContain('>A<')
+        ->and($html)->toContain('>B<')
+        ->and($html)->not->toContain('type="radio"');
 });

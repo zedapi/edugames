@@ -72,7 +72,7 @@
                 <div class="mb-1 flex items-center justify-between gap-2">
                     <label for="hub-edit-meta-description" class="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
                         <x-menu.icon name="book-open" class="h-3.5 w-3.5 text-brand-500" />
-                        {{ __('games.fields.description') }}
+                        <span>{{ __('games.fields.description') }}<span class="text-error-500">*</span></span>
                     </label>
                     <span class="text-[11px] tabular-nums text-gray-400" x-text="`${editMetaForm.description.length}/${editMetaMaxDescription}`"></span>
                 </div>

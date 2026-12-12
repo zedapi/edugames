@@ -20,6 +20,7 @@
             metaUpdatedMessage: @js(__('games.messages.meta_updated')),
             actionFailedMessage: @js(__('games.copy_failed')),
             titleRequiredMessage: @js(__('games.card_edit.name_required')),
+            descriptionMinMessage: @js(__('games.validation.description_min', ['min' => 20])),
             initialTab: @js($currentTab),
             tabs: @js([GameContentService::VISIBILITY_PUBLIC, GameContentService::VISIBILITY_PRIVATE]),
             tabParam: 'visibility',

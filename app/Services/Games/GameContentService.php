@@ -2709,7 +2709,10 @@ class GameContentService
             return null;
         }
 
-        $label = trim((string) preg_replace('/\s+/u', ' ', $value));
+        // Format characters (bidi overrides, zero width) would let 40 characters
+        // reorder the chip row they are printed in, so they go before the cut.
+        $label = (string) preg_replace('/\p{Cf}/u', '', $value);
+        $label = trim((string) preg_replace('/\s+/u', ' ', $label));
 
         if ($label === '') {
             return null;

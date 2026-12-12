@@ -249,3 +249,71 @@ it('marks the free level with the set language on the card and on every set page
         ->assertOk()
         ->assertSee('<span lang="de">Vorschulgruppe</span>', false);
 });
+
+// SEC-03: the label is free user text, so one case drives markup through it and
+// reads the rendered card, and one proves the filter keeps the tab scoping.
+it('escapes markup stored in the free level wherever it is printed', function (): void {
+    $owner = gradeOtherOwner();
+
+    $this->actingAs($owner)
+        ->post('/uz/games', gradeOtherPayload([
+            'title' => 'Erkin daraja',
+            'grade_other' => '<script>alert(1)</script>',
+        ]))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $set = ContentSet::query()->firstOrFail();
+    $set->forceFill([
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'items_count' => GameContentService::PUBLIC_MIN_ITEMS,
+    ])->saveQuietly();
+
+    Cache::flush();
+
+    $hub = $this->get('/uz/games/tug-of-war')->assertOk();
+    $hub->assertDontSee('<script>alert(1)</script>', false)
+        ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
+
+    $this->get('/uz/games/'.$set->uuid)
+        ->assertOk()
+        ->assertDontSee('<script>alert(1)</script>', false);
+});
+
+it('keeps another owner\'s private free-level set off the public tab under the filter', function (): void {
+    $owner = gradeOtherOwner();
+    $stranger = gradeOtherOwner();
+
+    $this->actingAs($stranger)
+        ->post('/uz/games', gradeOtherPayload(['title' => 'Begona maxfiy', 'grade_other' => 'Tayyorlov guruhi']))
+        ->assertRedirect();
+
+    $this->actingAs($owner)
+        ->post('/uz/games', gradeOtherPayload(['title' => 'Mening maxfiy', 'grade_other' => 'Tayyorlov guruhi']))
+        ->assertRedirect();
+
+    Cache::flush();
+
+    // The hub renders the owner's own panel beside the public one, so the claim
+    // is about the other owner's set: it is private and must not appear under
+    // the filter for anyone else.
+    $this->actingAs($owner)
+        ->get('/uz/games/tug-of-war?grade_other=1')
+        ->assertOk()
+        ->assertDontSee('Begona maxfiy');
+
+    auth()->logout();
+
+    $this->get('/uz/games/tug-of-war?grade_other=1')
+        ->assertOk()
+        ->assertDontSee('Begona maxfiy')
+        ->assertDontSee('Mening maxfiy');
+
+    // The owner tab lists the owner's own set under the same filter, and the
+    // owner-scoped cache key keeps the stranger's out of it (DB-01-04).
+    $this->actingAs($owner)
+        ->get('/uz/games/tug-of-war?tab=me&grade_other=1')
+        ->assertOk()
+        ->assertSee('Mening maxfiy')
+        ->assertDontSee('Begona maxfiy');
+});

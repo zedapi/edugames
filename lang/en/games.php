@@ -3,8 +3,6 @@
 return [
     'page_title' => 'Games',
     'hub_heading' => 'Free online educational games',
-    'show_col_question' => 'Question',
-    'show_col_answers' => 'Answer options',
     'show_empty_title' => 'No questions',
     'show_empty_text' => 'No question has been added to this set yet.',
     'show_correct_answer' => 'Correct answer',
@@ -287,6 +285,7 @@ return [
     'catalog_optional_hint' => 'Select the grade and subject that match this question set. If the subject is not listed, choose "Other".',
     'min_max_hint' => 'Minimum :min questions, maximum :max questions.',
     'questions_progress' => 'Added :count of :min required',
+    'publish_remaining' => 'Add :count more question to publish this set.|Add :count more questions to publish this set.',
     'select_subject' => 'Select subject',
     'select_grade_first' => 'Select grade first',
     'no_grade' => 'No grade',

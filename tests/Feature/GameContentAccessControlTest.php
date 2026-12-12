@@ -245,15 +245,16 @@ it('returns 404 when opening a set through a play route it cannot be played as',
  * The show page is the URL the hub's share action hands to students, so the
  * correct answers must never reach a viewer who is not the owner or an admin.
  *
- * Assertions are scoped to the answers table because the shared layout chrome
+ * Assertions are scoped to the question list because the shared layout chrome
  * also uses `success-*` classes: a whole-page assertion would pass or fail for
- * reasons unrelated to the answer pills.
+ * reasons unrelated to the answer pills. WP-7.4 turned the table into a list,
+ * so the slice is taken from the list that carries the rows.
  */
 function qaAnswersTable(\Illuminate\Testing\TestResponse $response): string
 {
     $html = (string) $response->getContent();
-    $start = strpos($html, '<table');
-    $end = strpos($html, '</table>');
+    $start = strpos($html, '<ul class="mt-4 space-y-3"');
+    $end = strrpos($html, '</ul>');
 
     expect($start)->not->toBeFalse();
     expect($end)->not->toBeFalse();

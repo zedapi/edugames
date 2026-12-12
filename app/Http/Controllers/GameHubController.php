@@ -551,9 +551,12 @@ class GameHubController extends Controller
         }
 
         if (($filters['grade_other'] ?? false) === true) {
+            // One rule for all three readers: the query, gradeOtherLabel() and the
+            // availability map all treat an empty label as no level.
             $query
                 ->whereNull('grade_id')
-                ->whereNotNull('config->grade_other');
+                ->whereNotNull('config->grade_other')
+                ->where('config->grade_other', '!=', '');
         }
 
         $subjectId = trim((string) ($filters['subject_id'] ?? ''));

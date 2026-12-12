@@ -361,6 +361,13 @@ window.gameHubPage = (config = {}) => ({
             return;
         }
 
+        // updateMeta is a second writer of the description column and now holds
+        // the same twenty-character floor, so the dialog says so before the post.
+        if (this.editMetaForm.description.trim().length < 20) {
+            this.editMetaError = config.descriptionMinMessage || '';
+            return;
+        }
+
         this.editMetaSaving = true;
         this.editMetaError = '';
 
@@ -482,10 +489,17 @@ window.gameHubPage = (config = {}) => ({
 
 // Set page banner: the page URL is what a teacher copies, so an unpublished set
 // offers the publish action right there instead of only on the hub card.
+// The set page's publish control (O-372): a labelled button beside Edit, which
+// flips the visibility chip in place rather than reloading the page.
 window.gameSetPublishNotice = (config = {}) => ({
     publishing: false,
+    visibility: String(config.visibility || 'private'),
+    canPublish: Boolean(config.canPublish),
+    isPublic() {
+        return this.visibility === 'public';
+    },
     async publish() {
-        if (this.publishing) {
+        if (this.publishing || !this.canPublish || this.isPublic()) {
             return;
         }
 
@@ -493,7 +507,11 @@ window.gameSetPublishNotice = (config = {}) => ({
 
         try {
             await patchSetVisibility(config.action, 'public');
-            window.location.reload();
+            this.visibility = 'public';
+            this.publishing = false;
+            window.dispatchEvent(new CustomEvent('toast', {
+                detail: { type: 'success', message: config.publishedMessage || '' },
+            }));
         } catch (error) {
             this.publishing = false;
             window.dispatchEvent(new CustomEvent('toast', {

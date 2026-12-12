@@ -22,9 +22,18 @@
 
     <div class="space-y-6" x-data="{ showAnswers: false }">
         <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03]">
-            @include('pages.games.partials.private-set-notice')
-
-            <div class="border-b border-gray-100 px-5 py-5 dark:border-gray-800">
+            {{-- O-372: the publish control lives in the header, so the scope that
+                 owns the visibility state is the header itself. --}}
+            <div
+                class="border-b border-gray-100 px-5 py-5 dark:border-gray-800"
+                x-data="gameSetPublishNotice({
+                    action: @js(route('games.visibility.update', ['locale' => app()->getLocale(), 'contentSet' => $set])),
+                    actionFailedMessage: @js(__('games.copy_failed')),
+                    publishedMessage: @js(__('games.messages.visibility_updated')),
+                    visibility: @js($set->visibility),
+                    canPublish: @js((int) $set->items_count >= \App\Services\Games\GameContentService::PUBLIC_MIN_ITEMS),
+                })"
+            >
                 <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                     <div class="min-w-0 flex-1">
                         <div class="flex min-w-0 items-start gap-4">
@@ -38,7 +47,9 @@
                             </a>
 
                             <div class="min-w-0 flex-1">
-                                <div class="mb-3 flex flex-wrap items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
+                                <h1 class="text-2xl font-semibold text-gray-800 dark:text-white/90">{{ $set->title }}</h1>
+                                <p class="mt-3 max-w-3xl text-sm leading-7 text-gray-500 dark:text-gray-400">{{ $set->description ?: $set->pageSummary() }}</p>
+                                <div class="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
                                     @if ($subjectLabel)
                                         <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-gray-600 dark:bg-white/5 dark:text-gray-300"><x-menu.icon name="book-open" class="h-3.5 w-3.5 text-brand-500" />{{ $subjectLabel }}</span>
                                     @endif
@@ -46,14 +57,12 @@
                                     <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-gray-600 dark:bg-white/5 dark:text-gray-300"><x-menu.icon name="layout-grid" class="h-3.5 w-3.5 text-brand-500" />{{ trans_choice('grouping.group_count', count($grouping['groups']), ['count' => count($grouping['groups'])]) }}</span>
                                     <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-gray-600 dark:bg-white/5 dark:text-gray-300"><x-menu.icon name="clipboard-list" class="h-3.5 w-3.5 text-brand-500" />{{ trans_choice('grouping.element_count', count($grouping['elements']), ['count' => count($grouping['elements'])]) }}</span>
                                     <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-gray-600 dark:bg-white/5 dark:text-gray-300"><x-menu.icon name="play-circle" class="h-3.5 w-3.5 text-brand-500" />{{ \App\Support\PlayCount::label($playsCount) }}</span>
-                                    <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 {{ $set->visibility === GameContentService::VISIBILITY_PUBLIC ? 'bg-success-50 text-success-700 ring-success-100 dark:bg-success-500/10 dark:text-success-300 dark:ring-success-500/20' : 'bg-gray-100 text-gray-600 ring-gray-200 dark:bg-white/5 dark:text-gray-300 dark:ring-gray-700' }}">
+                                    <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1" :class="isPublic() ? 'bg-success-50 text-success-700 ring-success-100 dark:bg-success-500/10 dark:text-success-300 dark:ring-success-500/20' : 'bg-gray-100 text-gray-600 ring-gray-200 dark:bg-white/5 dark:text-gray-300 dark:ring-gray-700'">
                                         <x-menu.icon name="shield-check" class="h-3.5 w-3.5" />
-                                        {{ $set->visibility === GameContentService::VISIBILITY_PUBLIC ? __('games.public_label') : __('games.private_label') }}
+                                        <span x-text="isPublic() ? @js(__('games.public_label')) : @js(__('games.private_label'))">{{ $set->visibility === GameContentService::VISIBILITY_PUBLIC ? __('games.public_label') : __('games.private_label') }}</span>
                                     </span>
                                 </div>
-
-                                <h1 class="text-2xl font-semibold text-gray-800 dark:text-white/90">{{ $set->title }}</h1>
-                                <p class="mt-3 max-w-3xl text-sm leading-7 text-gray-500 dark:text-gray-400">{{ $set->description ?: $set->pageSummary() }}</p>
+                                @include('pages.games.partials.set-publish-line')
                                 @include('pages.games.partials.author-line')
                             </div>
                         </div>
@@ -76,6 +85,7 @@
                                 {{ __('games.edit_set') }}
                             </a>
                         @endif
+                        @include('pages.games.partials.set-publish-control')
                     </div>
                 </div>
             </div>
