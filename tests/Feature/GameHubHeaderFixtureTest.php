@@ -37,6 +37,8 @@ function hubHeaderFixture(string $html): array
     $html = str_replace(rtrim(url('/'), '/').'/', '/', $html);
     $html = preg_replace('/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/', '00000000-0000-0000-0000-000000000000', $html);
     $html = preg_replace('/(<meta name="csrf-token" content=")[^"]*/', '$1harness-csrf-token', $html);
+    $html = preg_replace('/(name="_token" value=")[^"]*/', '$1harness-csrf-token', $html);
+    $html = preg_replace('/confirm-modal-[A-Za-z0-9]{10}/', 'confirm-modal-harness', $html);
     $html = preg_replace('/nonce="[^"]*"/', 'nonce="harness-nonce"', $html);
 
     return [
@@ -49,7 +51,7 @@ it('keeps the game hub fixture equal to the rendered hub', function (): void {
     expect(config('database.default'))->toBe('sqlite')
         ->and(config('database.connections.sqlite.database'))->toBe(':memory:');
 
-    $owner = User::factory()->create(['name' => 'Harness Teacher']);
+    $owner = User::factory()->create(['name' => 'Harness Teacher', 'email' => 'harness.teacher@example.test']);
 
     $set = GameSetFactory::create($owner, GameContentService::GAME_TUG_OF_WAR, [
         'title' => 'Birinchi to\'plam',

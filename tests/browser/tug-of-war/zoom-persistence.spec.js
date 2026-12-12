@@ -91,7 +91,7 @@ test.describe('the zoom readout and what is rendered', () => {
 
         const after = await page.evaluate(zoomState, SETTINGS_KEY);
 
-        expect(after.label).toBe('90%');
+        expect(percent(after.label)).toBe(percent(before.label) - 10);
         expect(after.stored).toBe(90);
         expect(after.modalScale).toBeCloseTo(0.9, 3);
 

@@ -500,6 +500,7 @@ class TugOfWarGame {
   refreshI18nUi() {
     this.setupModeUi();
     this.updateVolumeControls();
+    this.updateZoomControls();
     this.updateFullscreenIcon();
 
     if (!this.state.customTeamNames.left) {

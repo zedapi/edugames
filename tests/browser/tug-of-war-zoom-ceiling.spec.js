@@ -109,6 +109,10 @@ const zoomState = (settingsKey) => {
         gameScale: parseFloat(stage.style.getPropertyValue('--game-scale') || ''),
         overflowX: boardRect.width - (shellRect.width - parseFloat(cs.paddingLeft || '0') - parseFloat(cs.paddingRight || '0')),
         overflowY: boardRect.height - (shellRect.height - parseFloat(cs.paddingTop || '0') - parseFloat(cs.paddingBottom || '0')),
+        outsideLeft: (shellRect.left + parseFloat(cs.paddingLeft || '0')) - boardRect.left,
+        outsideRight: boardRect.right - (shellRect.right - parseFloat(cs.paddingRight || '0')),
+        outsideTop: (shellRect.top + parseFloat(cs.paddingTop || '0')) - boardRect.top,
+        outsideBottom: boardRect.bottom - (shellRect.bottom - parseFloat(cs.paddingBottom || '0')),
     };
 };
 
@@ -143,6 +147,12 @@ for (const viewport of VIEWPORTS) {
             expect(ceiling.overflowX, 'the board never paints outside the shell').toBeLessThanOrEqual(1);
             expect(ceiling.overflowY, 'the board never paints outside the shell').toBeLessThanOrEqual(1);
 
+            // Size alone would still pass a board drawn off-centre, so each
+            // edge is compared against the shell's own padding edge.
+            for (const edge of ['outsideLeft', 'outsideRight', 'outsideTop', 'outsideBottom']) {
+                expect(ceiling[edge], edge).toBeLessThanOrEqual(1);
+            }
+
             await page.locator('#zoomOutBtn').click();
             await page.waitForTimeout(300);
 
@@ -174,9 +184,31 @@ test.describe('a stored 140 under a narrow ceiling', () => {
         expect(narrow.overflowX, 'the board stays inside the shell').toBeLessThanOrEqual(1);
         expect(narrow.overflowY, 'the board stays inside the shell').toBeLessThanOrEqual(1);
 
+        // The readout is the rendered percent, never the stored one: a label
+        // taken from state.zoomPercent would read 140% over a board painted at
+        // the ceiling.
+        expect(narrow.label, 'the readout is the rendered percent').not.toBe('140%');
+        expect(Number(narrow.label.replace('%', '')), 'the readout is the ceiling').toBeLessThanOrEqual(140);
+
+        // While the ceiling holds, a step down moves the stored choice one step
+        // at a time and leaves the pixels where they are. Stepping from the
+        // rendered percent instead would collapse 140 to 90 on the first press.
+        await page.locator('#zoomOutBtn').click();
+        await page.waitForTimeout(300);
+
+        const firstStepDown = await page.evaluate(zoomState, SETTINGS_KEY);
+
+        expect(firstStepDown.stored, 'one step down from the stored choice').toBe(130);
+        expect(firstStepDown.gameScale, 'the ceiling still holds the render').toBeCloseTo(narrow.gameScale, 4);
+
+        await page.locator('#zoomOutBtn').click();
+        await page.waitForTimeout(300);
+
+        expect((await page.evaluate(zoomState, SETTINGS_KEY)).stored, 'and another').toBe(120);
+
         await page.setViewportSize({ width: 1280, height: 720 });
         await page.waitForTimeout(900);
 
-        expect((await page.evaluate(zoomState, SETTINGS_KEY)).stored, 'the wide viewport still reads 140').toBe(140);
+        expect((await page.evaluate(zoomState, SETTINGS_KEY)).stored, 'the wide viewport reads what was stepped').toBe(120);
     });
 });
