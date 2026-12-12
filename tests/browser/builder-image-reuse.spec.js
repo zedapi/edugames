@@ -31,7 +31,13 @@ const jsString = (value) => escapeHtml(`'${value.replace(/\\/g, '\\\\').replace(
 
 const renderBlade = (source, locale) => source
     .replace(/^\s*@(if|endif)\b.*$/gm, '')
-    .replace(/@js\(__\('([^']+)', \['count' => '__COUNT__'\]\)\)/g, (_, key) => jsString(translate(locale, key).replace(':count', '__COUNT__')))
+    // `@js(__('key', ['a' => '__A__', …]))`: the dictionary string with each
+    // :placeholder swapped for the token the view replaces at runtime.
+    .replace(/@js\(__\('([^']+)', \[([^\]]*)\]\)\)/g, (_, key, args) => {
+        const tokens = [...args.matchAll(/'([a-z_]+)' => '([^']*)'/g)];
+
+        return jsString(tokens.reduce((text, [, name, token]) => text.replace(`:${name}`, token), translate(locale, key)));
+    })
     .replace(/@js\(__\('([^']+)'\)\)/g, (_, key) => jsString(translate(locale, key)))
     .replace(/\{\{\s*__\('([^']+)'\)\s*\}\}/g, (_, key) => escapeHtml(translate(locale, key)))
     .replace(/<x-menu\.icon\s+name="[^"]*"([^>]*?)\s*\/>/g, '<svg viewBox="0 0 24 24"$1></svg>');
@@ -246,6 +252,52 @@ test.describe('replacing a picture from the picker on a 320px dark touch screen 
         expect((await dialogMetrics(page)).pageOverflow).toBeLessThanOrEqual(0);
 
         await apply.tap();
+        await expect(dialog).toBeHidden();
+        expect(await tempValues(page)).toEqual(Array(QUESTION_COUNT).fill(MEDIA_UUID));
+    });
+});
+
+// WP-5: the second control is a filter over the visible list, and the selection
+// is kept against the unfiltered candidates, so a hidden tick still applies.
+test.describe('filtering the picker on a 390px touch screen', () => {
+    test.use({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+
+    test('hides rows without dropping their ticks, and Select all adds the visible ones', async ({ page }) => {
+        await openHarness(page, 'en');
+        await page.evaluate(() => {
+            const builder = window.Alpine.$data(document.querySelector('[x-data^="gameContentBuilder"]'));
+            builder.questions[1].existing_media_id = '6a0c2a1e-5b6d-4c3a-8e7f-1a2b3c4d5e6f';
+            builder.questions[1].imagePreviewUrl = '/preview.png';
+        });
+
+        await page.locator('[data-question]').first().getByRole('button', { name: translate('en', 'games.builder.reuse_image') }).tap();
+        const dialog = page.getByRole('dialog', { name: translate('en', 'games.builder.reuse_image_title') });
+        await expect(dialog).toBeVisible();
+
+        const filter = dialog.locator('[data-image-reuse-filter]');
+        const status = dialog.locator('[data-image-reuse-selection-status]');
+        const rows = dialog.locator('[data-image-reuse-row]');
+        const allRows = await rows.count();
+
+        await expect(filter).toHaveAttribute('aria-pressed', 'false');
+        await expect(status).toContainText('0');
+
+        // One candidate already carries a picture, so Select all ticks it too and
+        // the replace warning counts it.
+        await dialog.getByRole('button', { name: translate('en', 'games.builder.reuse_image_select_all') }).tap();
+        await expect(rows.locator(':checked')).toHaveCount(0); // :checked is read on the inputs below
+        const checkedBefore = await dialog.locator('[data-image-reuse-row]:checked').count();
+        expect(checkedBefore).toBe(allRows);
+
+        // With the filter on, the row that has a picture is hidden — and its tick
+        // survives, which the status line states and Apply still honours.
+        await filter.tap();
+        await expect(filter).toHaveAttribute('aria-pressed', 'true');
+        await expect(rows).toHaveCount(allRows - 1);
+        await expect(status).toContainText(String(checkedBefore));
+        await expect(status).toContainText('1');
+
+        await dialog.locator('[data-image-reuse-apply]').tap();
         await expect(dialog).toBeHidden();
         expect(await tempValues(page)).toEqual(Array(QUESTION_COUNT).fill(MEDIA_UUID));
     });

@@ -9490,20 +9490,50 @@ const releaseSharedQuestionMedia = (questions, question, deleteMedia) => {
 const questionImageReuse = (config) => ({
     imageReuseEnabled: config?.enabled === true,
     imageReuseAppliedLabel: String(config?.applied || ''),
+    imageReuseLabels: {
+        hasImage: String(config?.hasImage || ''),
+        noImage: String(config?.noImage || ''),
+    },
     imageReuse: {
         open: false,
         sourceKey: '',
         selected: [],
+        onlyWithoutImage: false,
     },
     imageReuseSource() {
         const key = this.imageReuse.sourceKey;
 
         return key === '' ? null : (this.questions.find((question) => this.imageReuseKey(question) === key) || null);
     },
-    imageReuseRows() {
+    // Every candidate of the source question, filter or no filter: the selection
+    // and the replace warning are counted against this list, never against the
+    // visible one, or a filter would silently drop ticked rows (F22).
+    imageReuseAllRows() {
         const source = this.imageReuseSource();
 
         return source ? this.imageReuseCandidates(source) : [];
+    },
+    imageReuseRows() {
+        const rows = this.imageReuseAllRows();
+
+        return this.imageReuse.onlyWithoutImage
+            ? rows.filter((row) => !this.questionHasImage(row))
+            : rows;
+    },
+    imageReuseHiddenCount() {
+        return this.imageReuseAllRows().length - this.imageReuseRows().length;
+    },
+    toggleImageReuseFilter() {
+        this.imageReuse.onlyWithoutImage = !this.imageReuse.onlyWithoutImage;
+    },
+    imageReuseRowState(row) {
+        if (row?.imageUploading) {
+            return String(this.labels?.imageUploading || '');
+        }
+
+        return this.questionHasImage(row)
+            ? String(this.imageReuseLabels?.hasImage || '')
+            : String(this.imageReuseLabels?.noImage || '');
     },
     canReuseImage(question) {
         return this.imageReuseEnabled
@@ -9527,6 +9557,7 @@ const questionImageReuse = (config) => ({
             selected: this.imageReuseCandidates(question)
                 .filter((row) => !row.imageUploading && !this.questionHasImage(row))
                 .map((row) => this.imageReuseKey(row)),
+            onlyWithoutImage: false,
         };
     },
     closeImageReuse() {
@@ -9538,6 +9569,7 @@ const questionImageReuse = (config) => ({
             open: false,
             sourceKey: '',
             selected: [],
+            onlyWithoutImage: false,
         };
     },
     imageReuseRowSelected(row) {
@@ -9555,17 +9587,14 @@ const questionImageReuse = (config) => ({
         this.imageReuse.selected = shouldSelect ? [...selected, key] : selected;
     },
     selectAllImageReuseRows() {
-        this.imageReuse.selected = this.imageReuseRows()
+        const visible = this.imageReuseRows()
             .filter((row) => !row.imageUploading)
             .map((row) => this.imageReuseKey(row));
-    },
-    selectImageReuseRowsWithoutImage() {
-        this.imageReuse.selected = this.imageReuseRows()
-            .filter((row) => !row.imageUploading && !this.questionHasImage(row))
-            .map((row) => this.imageReuseKey(row));
+
+        this.imageReuse.selected = Array.from(new Set([...this.imageReuse.selected, ...visible]));
     },
     imageReuseSelectedRows() {
-        return this.imageReuseRows().filter((row) => !row.imageUploading && this.imageReuseRowSelected(row));
+        return this.imageReuseAllRows().filter((row) => !row.imageUploading && this.imageReuseRowSelected(row));
     },
     imageReuseReplaceCount() {
         const mediaId = questionMediaId(this.imageReuseSource());

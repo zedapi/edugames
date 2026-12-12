@@ -67,6 +67,8 @@
             imageReuse: {
                 enabled: true,
                 applied: @js(__('games.builder.reuse_image_applied', ['count' => ':count'])),
+                hasImage: @js(__('games.builder.reuse_image_has_image')),
+                noImage: @js(__('games.builder.reuse_image_no_image')),
             },
 @endif
             labels: {
