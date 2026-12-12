@@ -64,11 +64,11 @@
                         <div class="mb-1.5 flex items-center justify-between gap-2">
                             <label for="jeopardyDescription" data-builder-label class="inline-flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                                 <x-menu.icon name="book-open" class="h-4 w-4 text-brand-500" />
-                                {{ __('games.fields.description') }}
+                                <span>{{ __('games.fields.description') }}<span class="text-error-500">*</span></span>
                             </label>
                             <span id="jeopardyDescCount" class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-400">0/300</span>
                         </div>
-                        <textarea id="jeopardyDescription" name="description" rows="4" maxlength="300" data-builder-control class="w-full resize-y rounded-xl border border-gray-200 bg-white px-4 py-3 text-base sm:text-sm text-gray-800 outline-hidden transition placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" placeholder="{{ __('jeopardy.placeholders.description') }}">{{ $descriptionValue }}</textarea>
+                        <textarea id="jeopardyDescription" name="description" rows="4" maxlength="300" required data-builder-control class="w-full resize-y rounded-xl border border-gray-200 bg-white px-4 py-3 text-base sm:text-sm text-gray-800 outline-hidden transition placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" placeholder="{{ __('jeopardy.placeholders.description') }}">{{ $descriptionValue }}</textarea>
                         <p id="jeopardyDescriptionError" data-builder-error class="mt-2 text-xs text-error-600 dark:text-error-300" hidden></p>
                     </div>
                 </div>
