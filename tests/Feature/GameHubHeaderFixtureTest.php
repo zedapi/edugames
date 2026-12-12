@@ -44,6 +44,11 @@ function hubHeaderFixture(string $html): array
     // The card prints the set's creation date, which is today's date on every
     // run, so the fixture is only stable once it is pinned.
     $html = preg_replace('/\b\d{2}\.\d{2}\.\d{4}\b/', '01.01.2026', $html);
+    // The notification dropdown prints whether browser push is configured and its
+    // VAPID public key: CI has both and a developer machine does not, so the
+    // fixture is only stable once they are pinned.
+    $html = preg_replace('/(\\\\u0022serverEnabled\\\\u0022:)(?:true|false)/', '${1}false', $html);
+    $html = preg_replace('/(\\\\u0022publicKey\\\\u0022:)(?:null|\\\\u0022[A-Za-z0-9_\\-]*\\\\u0022)/', '${1}null', $html);
 
     return [
         'entries' => array_values(array_unique($entries)),
