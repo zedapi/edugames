@@ -48,7 +48,7 @@ return [
     'hints' => [
         'body' => 'Bola ovoz chiqarib o\'qiydigan matnni yozing. Abzatslarni bo\'sh qator bilan ajrating.',
         'grade' => 'Saralash uchun yorliq, masalan: «3-sinf».',
-        'cover_image' => 'Bitta rasm, matn tepasida ko\'rsatiladi.',
+        'cover_image' => 'Bitta rasm, ro\'yxatdagi kartada ko\'rsatiladi.',
         'visibility' => 'Shaxsiy matnni faqat siz ko\'rasiz, ommaviy matn hammaga ochiq bo\'ladi.',
     ],
 
@@ -100,8 +100,9 @@ return [
     ],
 
     'history' => [
+        'empty_title' => 'Hali o\'qish saqlanmagan',
         'subtitle' => "Har bir o'qishning sanasi, tezligi va aniqligi.",
-        'empty' => 'Hali birorta o\'qish saqlanmagan.',
+        'empty' => 'Matnni ovoz chiqarib o\'qib tugatganingizda, tezlik va aniqlik shu yerda saqlanadi.',
         'date' => 'Sana',
         'passage' => 'Matn',
         'wcpm' => 'Daqiqasiga so\'z',
@@ -110,7 +111,10 @@ return [
     ],
 
     'list' => [
-        'empty' => 'Hozircha matn yo\'q.',
+        'empty_title' => 'Hozircha matn yo\'q',
+        'empty_filtered_title' => 'Filtrga mos matn topilmadi',
+        'empty_filtered' => 'Filtrlarni tozalab, butun ro\'yxatni ko\'ring.',
+        'empty' => 'Ommaviy matnlar shu yerda ko\'rinadi. O\'zingiz yozgan matnlar ham shu ro\'yxatga tushadi.',
         'own_badge' => 'Sizniki',
         'word_count' => ':count ta so\'z',
     ],

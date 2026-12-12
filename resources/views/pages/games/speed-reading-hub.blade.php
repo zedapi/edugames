@@ -114,69 +114,57 @@
             </div>
 
             @if ($passages->isEmpty())
-                <div class="rounded-2xl border border-dashed border-gray-200 px-5 py-12 text-center dark:border-gray-700">
-                    <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-500 dark:bg-brand-500/10 dark:text-brand-200">
-                        <x-menu.icon name="book-open" class="h-6 w-6" aria-hidden="true" />
+                <div class="dashboard-empty-state">
+                    <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-brand-50 dark:bg-brand-500/10">
+                        <x-menu.icon :name="$appliedFilters !== [] ? 'filter' : 'book-open'" class="h-7 w-7 text-brand-500" aria-hidden="true" />
                     </div>
-                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('speed_reading.list.empty') }}</p>
+                    <h2 class="text-lg font-semibold text-gray-900 dark:text-white/90">
+                        {{ $appliedFilters !== [] ? __('speed_reading.list.empty_filtered_title') : __('speed_reading.list.empty_title') }}
+                    </h2>
+                    <p class="mt-2 max-w-md text-sm text-gray-600 dark:text-gray-400">
+                        {{ $appliedFilters !== [] ? __('speed_reading.list.empty_filtered') : __('speed_reading.list.empty') }}
+                    </p>
 
-                    @auth
-                        <a href="{{ route('games.speed-reading.create', ['locale' => $locale]) }}" class="{{ $brandButtonClass }} mt-5">
-                            <x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />
-                            {{ __('speed_reading.actions.new_passage') }}
+                    @if ($appliedFilters !== [])
+                        <a href="{{ $hubUrl }}" class="{{ $buttonClass }} mt-5">
+                            <x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />
+                            {{ __('speed_reading.filters.clear') }}
                         </a>
-                    @endauth
+                    @else
+                        @auth
+                            <a href="{{ route('games.speed-reading.create', ['locale' => $locale]) }}" class="{{ $brandButtonClass }} mt-5">
+                                <x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />
+                                {{ __('speed_reading.actions.new_passage') }}
+                            </a>
+                        @else
+                            <a href="{{ \App\Support\Localization::path('/login') }}" class="{{ $brandButtonClass }} mt-5">
+                                <x-menu.icon name="user-profile" class="h-4 w-4" aria-hidden="true" />
+                                {{ __('auth.sign_in') }}
+                            </a>
+                        @endauth
+                    @endif
                 </div>
             @else
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    @foreach ($passages as $passage)
-                        @php $isOwn = $user && (int) $passage->user_id === (int) $user->getKey(); @endphp
-                        <article class="flex min-w-0 flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs transition hover:border-brand-200 dark:border-gray-800 dark:bg-white/[0.03] dark:hover:border-brand-500/30">
-                            <div class="flex items-start justify-between gap-2">
-                                <h2 lang="{{ $passage->language }}" class="min-w-0 break-words text-base font-semibold text-gray-800 dark:text-white/90">{{ $passage->title }}</h2>
-                                @if ($isOwn)
-                                    <span class="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
-                                        {{ __('speed_reading.list.own_badge') }}
-                                    </span>
-                                @endif
-                            </div>
-
-                            <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                                <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 dark:bg-white/5">
-                                    <x-menu.icon name="globe" class="h-3.5 w-3.5" aria-hidden="true" />
-                                    {{ $languageNames[$passage->language] ?? strtoupper($passage->language) }}
-                                </span>
-                                @if ($passage->grade_label)
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 dark:bg-white/5">
-                                        <x-menu.icon name="article" class="h-3.5 w-3.5" aria-hidden="true" />
-                                        {{ $passage->grade_label }}
-                                    </span>
-                                @endif
-                                <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 dark:bg-white/5">
-                                    <x-menu.icon name="book-open" class="h-3.5 w-3.5" aria-hidden="true" />
-                                    {{ __('speed_reading.list.word_count', ['count' => $passage->word_count]) }}
-                                </span>
-                            </div>
-
-                            <div class="mt-auto flex flex-wrap gap-2 pt-1">
-                                <a href="{{ route('games.speed-reading.play', ['locale' => $locale, 'passage' => $passage->public_id]) }}" class="{{ $brandButtonClass }} flex-1 sm:flex-none">
-                                    <x-menu.icon name="play" class="h-4 w-4" aria-hidden="true" />
-                                    {{ __('speed_reading.actions.open') }}
-                                </a>
-
-                                @if ($isOwn)
-                                    <a href="{{ route('games.speed-reading.edit', ['locale' => $locale, 'passage' => $passage->public_id]) }}" class="{{ $buttonClass }} flex-1 sm:flex-none">
-                                        <x-menu.icon name="edit" class="h-4 w-4" aria-hidden="true" />
-                                        {{ __('speed_reading.actions.edit') }}
-                                    </a>
-                                @endif
-                            </div>
-                        </article>
-                    @endforeach
+                <div class="dashboard-surface-body">
+                    <div class="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                        @foreach ($passages as $passage)
+                            @include('pages.games.partials.speed-reading-passage-card', [
+                                'passage' => $passage,
+                                'locale' => $locale,
+                                'languageNames' => $languageNames,
+                                'cardImage' => $cardImages[$passage->public_id] ?? \App\Services\Reading\ReadingPassageService::catalogImageUrl(),
+                            ])
+                        @endforeach
+                    </div>
                 </div>
 
-                <div class="mt-6">{{ $passages->links() }}</div>
+                @if ($passages->hasPages())
+                    <div class="border-t border-gray-100 px-5 py-4 dark:border-gray-800">
+                        {{ $passages->links() }}
+                    </div>
+                @endif
             @endif
+
         </section>
     </div>
 @endsection

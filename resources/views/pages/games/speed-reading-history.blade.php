@@ -7,30 +7,41 @@
     @endphp
 
     <div class="dashboard-page">
-        <div class="space-y-6">
-            <x-games.builder-page-header
-                :back-href="$hubUrl"
-                :back-label="__('speed_reading.actions.back_to_list')"
-                :title="__('speed_reading.history_title')"
-                :description="__('speed_reading.history.subtitle')"
-                :badge="__('speed_reading.hub_title')"
-                badge-icon="book-open"
-            />
+        <section class="dashboard-surface dashboard-surface--viewport">
+            <div class="dashboard-surface-header block">
+                @include('pages.games.partials.hub-header', [
+                    'title' => __('speed_reading.history_title'),
+                    'description' => __('speed_reading.history.subtitle'),
+                    'headerIcon' => 'clock',
+                    'parentCrumb' => [
+                        'url' => $hubUrl,
+                        'label' => __('speed_reading.hub_title'),
+                    ],
+                    'secondaryActions' => [
+                        [
+                            'url' => $hubUrl,
+                            'label' => __('speed_reading.actions.back_to_list'),
+                            'icon' => 'chevron-left',
+                        ],
+                    ],
+                ])
+            </div>
 
-            <x-games.builder-panel body-class="p-3 sm:p-5">
-                @if ($probes->isEmpty())
-                    <div class="rounded-2xl border border-dashed border-gray-200 px-5 py-12 text-center dark:border-gray-700">
-                        <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-500 dark:bg-brand-500/10 dark:text-brand-200">
-                            <x-menu.icon name="clock" class="h-6 w-6" aria-hidden="true" />
-                        </div>
-                        <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('speed_reading.history.empty') }}</p>
-
-                        <a href="{{ $hubUrl }}" class="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600">
-                            <x-menu.icon name="play" class="h-4 w-4" aria-hidden="true" />
-                            {{ __('speed_reading.actions.back_to_list') }}
-                        </a>
+            @if ($probes->isEmpty())
+                <div class="dashboard-empty-state">
+                    <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-brand-50 dark:bg-brand-500/10">
+                        <x-menu.icon name="clock" class="h-7 w-7 text-brand-500" aria-hidden="true" />
                     </div>
-                @else
+                    <h2 class="text-lg font-semibold text-gray-900 dark:text-white/90">{{ __('speed_reading.history.empty_title') }}</h2>
+                    <p class="mt-2 max-w-md text-sm text-gray-600 dark:text-gray-400">{{ __('speed_reading.history.empty') }}</p>
+
+                    <a href="{{ $hubUrl }}" class="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 shadow-theme-xs transition hover:bg-gray-50 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5">
+                        <x-menu.icon name="chevron-left" class="h-4 w-4" aria-hidden="true" />
+                        {{ __('speed_reading.actions.back_to_list') }}
+                    </a>
+                </div>
+            @else
+                <div class="dashboard-surface-body">
                     {{-- A four-column table is unreadable under 640px, so the same rows
                          are rendered as cards there and the table takes over at sm. --}}
                     <ul class="space-y-3 sm:hidden">
@@ -99,9 +110,14 @@
                         </table>
                     </div>
 
-                    <div class="mt-6">{{ $probes->links() }}</div>
+                </div>
+
+                @if ($probes->hasPages())
+                    <div class="border-t border-gray-100 px-5 py-4 dark:border-gray-800">
+                        {{ $probes->links() }}
+                    </div>
                 @endif
-            </x-games.builder-panel>
-        </div>
+            @endif
+        </section>
     </div>
 @endsection

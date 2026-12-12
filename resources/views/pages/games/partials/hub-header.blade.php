@@ -7,6 +7,8 @@
     // alone, and a null gate reads as allowed.
     $createGate = $createGate ?? null;
     $headerIcon = $headerIcon ?? 'game';
+    // A second-level page passes its own hub so the trail names the screen it came from.
+    $parentCrumb = $parentCrumb ?? null;
     $createLabel = $createLabel ?? __('games.create_set_action');
 @endphp
 
@@ -27,6 +29,17 @@
                                 {{ __('games.page_title') }}
                             </a>
                         </li>
+                        @if ($parentCrumb)
+                            <li class="flex min-w-0 items-center gap-1.5">
+                                <x-menu.icon name="chevron-right" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <a
+                                    href="{{ $parentCrumb['url'] }}"
+                                    class="inline-flex min-h-10 min-w-0 items-center truncate rounded-lg transition hover:text-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:hover:text-brand-300"
+                                >
+                                    {{ $parentCrumb['label'] }}
+                                </a>
+                            </li>
+                        @endif
                         <li class="flex min-w-0 items-center gap-1.5">
                             <x-menu.icon name="chevron-right" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             <span class="truncate" aria-current="page">{{ $title }}</span>
@@ -65,7 +78,7 @@
                 @endif
 
                 @if ($secondaryActions !== [])
-                    <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+                    <div class="grid gap-2 {{ count($secondaryActions) > 1 ? 'grid-cols-2' : 'grid-cols-1' }} sm:flex sm:flex-wrap sm:justify-end">
                         @foreach ($secondaryActions as $action)
                             <a
                                 href="{{ $action['url'] }}"

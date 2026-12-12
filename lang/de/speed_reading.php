@@ -48,7 +48,7 @@ return [
     'hints' => [
         'body' => 'Schreiben Sie den Text, den das Kind laut liest. Trennen Sie Absätze durch eine Leerzeile.',
         'grade' => 'Ein Etikett zum Filtern, zum Beispiel „3. Klasse“.',
-        'cover_image' => 'Ein Bild, über dem Text angezeigt.',
+        'cover_image' => 'Ein Bild, das auf der Textkarte angezeigt wird.',
         'visibility' => 'Einen privaten Text sehen nur Sie, ein öffentlicher steht allen offen.',
     ],
 
@@ -100,8 +100,9 @@ return [
     ],
 
     'history' => [
+        'empty_title' => 'Noch keine Lesung gespeichert',
         'subtitle' => 'Datum, Tempo und Genauigkeit jeder gespeicherten Messung.',
-        'empty' => 'Es ist noch keine Messung gespeichert.',
+        'empty' => 'Lesen Sie einen Text laut zu Ende, dann werden Tempo und Genauigkeit hier gespeichert.',
         'date' => 'Datum',
         'passage' => 'Text',
         'wcpm' => 'Wörter pro Minute',
@@ -110,7 +111,10 @@ return [
     ],
 
     'list' => [
-        'empty' => 'Es gibt noch keinen Text.',
+        'empty_title' => 'Noch kein Text',
+        'empty_filtered_title' => 'Kein Text passt zu den Filtern',
+        'empty_filtered' => 'Setzen Sie die Filter zurück, um die ganze Liste zu sehen.',
+        'empty' => 'Hier erscheinen öffentliche Texte. Ihre eigenen Texte landen ebenfalls in dieser Liste.',
         'own_badge' => 'Ihrer',
         'word_count' => ':count Wörter',
     ],

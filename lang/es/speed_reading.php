@@ -48,7 +48,7 @@ return [
     'hints' => [
         'body' => 'Escriba el texto que el niño lee en voz alta. Separe los párrafos con una línea en blanco.',
         'grade' => 'Una etiqueta para filtrar, por ejemplo «3.º curso».',
-        'cover_image' => 'Una imagen, mostrada encima del texto.',
+        'cover_image' => 'Una imagen, mostrada en la tarjeta del texto.',
         'visibility' => 'Un texto privado solo lo ve usted; uno público está abierto a todos.',
     ],
 
@@ -100,8 +100,9 @@ return [
     ],
 
     'history' => [
+        'empty_title' => 'Todavía no hay lecturas guardadas',
         'subtitle' => 'La fecha, la velocidad y la precisión de cada lectura guardada.',
-        'empty' => 'Todavía no se ha guardado ninguna lectura.',
+        'empty' => 'Termine de leer un texto en voz alta y aquí se guardarán la velocidad y la precisión.',
         'date' => 'Fecha',
         'passage' => 'Texto',
         'wcpm' => 'Palabras por minuto',
@@ -110,7 +111,10 @@ return [
     ],
 
     'list' => [
-        'empty' => 'Todavía no hay ningún texto.',
+        'empty_title' => 'Todavía no hay textos',
+        'empty_filtered_title' => 'Ningún texto coincide con los filtros',
+        'empty_filtered' => 'Quita los filtros para ver la lista completa.',
+        'empty' => 'Aquí aparecen los textos públicos. Los que usted escriba también entran en esta lista.',
         'own_badge' => 'Suyo',
         'word_count' => ':count palabras',
     ],

@@ -60,20 +60,6 @@
     background-color: var(--color-gray-800);
 }
 
-.sread-cover {
-    margin-bottom: 16px;
-    width: 100%;
-    max-height: 180px;
-    border-radius: var(--radius-lg);
-    object-fit: cover;
-}
-
-@media (min-width: 768px) {
-    .sread-cover {
-        max-height: 260px;
-    }
-}
-
 /* The reading text is the thing being measured, so it scales with the
    viewport instead of sitting at one desktop size on a phone. */
 .sread-paragraph {

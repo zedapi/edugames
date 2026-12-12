@@ -46,6 +46,11 @@ class SpeedReadingController extends Controller
             'search' => QueryParam::string($request, 'q'),
             'grade' => QueryParam::string($request, 'grade'),
             'grades' => $this->passages->gradeLabels($request->user()),
+            'cardImages' => collect($passages->items())
+                ->mapWithKeys(fn (ReadingPassage $passage): array => [
+                    $passage->public_id => $this->passages->cardImageUrl($passage, $locale),
+                ])
+                ->all(),
         ]);
     }
 
@@ -57,7 +62,6 @@ class SpeedReadingController extends Controller
             'title' => $passage->title,
             'passage' => $passage,
             'paragraphs' => ReadingPassageText::paragraphs($passage->body),
-            'coverUrl' => $this->passages->coverUrl($passage, $locale),
             'startUrl' => route('games.speed-reading.start', ['locale' => $locale, 'passage' => $passage->public_id]),
             'submitUrl' => route('games.speed-reading.probes.store', ['locale' => $locale, 'passage' => $passage->public_id]),
             'hubUrl' => route('games.speed-reading.hub', ['locale' => $locale]),
@@ -137,6 +141,7 @@ class SpeedReadingController extends Controller
             'action' => route('games.speed-reading.store', ['locale' => $locale]),
             'generateUrl' => route('api.reading.passages.generate', [], false),
             'attemptStatusUrlTemplate' => route('api.materials.attempts.show', ['attempt' => '__ATTEMPT__'], false),
+            'coverUrl' => null,
         ]);
     }
 

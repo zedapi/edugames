@@ -48,7 +48,7 @@ return [
     'hints' => [
         'body' => 'Write the text a child reads aloud. Separate paragraphs with an empty line.',
         'grade' => 'A label used for filtering, such as "3rd grade".',
-        'cover_image' => 'One picture, shown above the passage.',
+        'cover_image' => 'One picture, shown on the passage card.',
         'visibility' => 'A private passage is seen only by you; a public one is open to everyone.',
     ],
 
@@ -100,8 +100,9 @@ return [
     ],
 
     'history' => [
+        'empty_title' => 'No reading saved yet',
         'subtitle' => 'The date, speed and accuracy of every reading you saved.',
-        'empty' => 'No reading has been saved yet.',
+        'empty' => 'Finish reading a passage aloud and its speed and accuracy are kept here.',
         'date' => 'Date',
         'passage' => 'Passage',
         'wcpm' => 'Words per minute',
@@ -110,7 +111,10 @@ return [
     ],
 
     'list' => [
-        'empty' => 'There is no passage yet.',
+        'empty_title' => 'No passage yet',
+        'empty_filtered_title' => 'No passage matches the filters',
+        'empty_filtered' => 'Clear the filters to see the whole list.',
+        'empty' => 'Public passages appear here. The ones you write land in this list too.',
         'own_badge' => 'Yours',
         'word_count' => ':count words',
     ],

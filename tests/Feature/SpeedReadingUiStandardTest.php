@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\MediaAsset;
 use App\Models\Plan;
 use App\Models\ReadingPassage;
 use App\Models\ReadingProbe;
@@ -57,7 +58,7 @@ function uiStandardPassage(User $user): ReadingPassage
     ]);
 }
 
-it('gives the authoring form the shared builder chrome', function (): void {
+it('gives the authoring form the shared builder chrome in one column', function (): void {
     $user = uiStandardUser();
 
     $html = (string) $this->actingAs($user)->get('/uz/games/speed-reading/create')->assertOk()->getContent();
@@ -68,11 +69,99 @@ it('gives the authoring form the shared builder chrome', function (): void {
         // the header's back control, which the page did not have at all before
         ->toContain('href="'.e($hubUrl).'"')
         ->toContain(e(__('speed_reading.actions.back_to_list')))
-        // the AI side panel is a titled panel now, not a bare box
+        // the generation block is a titled panel, not a bare box
         ->toContain(e(__('speed_reading.generate.description')))
         // the standard field vocabulary: 44px controls and the 2xl panel radius
         ->toContain('h-11 w-full rounded-xl')
-        ->toContain('rounded-2xl border border-gray-200 bg-white shadow-theme-xs');
+        ->toContain('rounded-2xl border border-gray-200 bg-white shadow-theme-xs')
+        // the builder is one full-width column: the sticky side rail is gone
+        ->not->toContain('xl:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]')
+        ->not->toContain('xl:sticky xl:top-24');
+
+    // generation comes before the fields it fills, so the panels read in work order
+    expect(strpos($html, 'id="generate-topic"'))->toBeLessThan(strpos($html, 'id="passage-title"'));
+});
+
+it('keeps the delete dialog inside the page component on the edit screen', function (): void {
+    $user = uiStandardUser();
+    $passage = uiStandardPassage($user);
+
+    $html = (string) $this->actingAs($user)
+        ->get('/uz/games/speed-reading/'.$passage->public_id.'/edit')
+        ->assertOk()
+        ->getContent();
+
+    $document = new DOMDocument;
+    libxml_use_internal_errors(true);
+    $document->loadHTML('<?xml encoding="utf-8" ?>'.$html);
+    libxml_clear_errors();
+
+    $xpath = new DOMXPath($document);
+    $root = $xpath->query('//div[contains(@x-data, "speedReadingForm")]')->item(0);
+    $deleteForm = $xpath->query('//form[@x-ref="deleteForm"]')->item(0);
+
+    expect($root)->not->toBeNull()
+        ->and($deleteForm)->not->toBeNull();
+
+    // Alpine only walks a root's own subtree, so a dialog left outside it never
+    // sees `deleteOpen` and the delete button goes dead.
+    expect($root->contains($deleteForm))->toBeTrue();
+});
+
+it('builds the passage list from the shared card and grid vocabulary', function (): void {
+    $user = uiStandardUser();
+    uiStandardPassage($user);
+
+    $html = (string) $this->actingAs($user)->get('/uz/games/speed-reading')->assertOk()->getContent();
+
+    expect($html)
+        // the cards sit inside the surface body on the hub grid, not loose on the page
+        ->toContain('dashboard-surface-body')
+        ->toContain('grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4')
+        // the house card shape: 10px radius, a 16/9 image and the hover lift
+        ->toContain('rounded-[10px]')
+        ->toContain('aspect-[16/9]')
+        ->toContain('hover:-translate-y-1')
+        // the two actions are stacked full-width buttons, as on every other hub card
+        ->toContain('h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-brand-500');
+});
+
+it('falls back to the catalog picture the games config names', function (): void {
+    $user = uiStandardUser();
+    uiStandardPassage($user);
+
+    config(['games.catalog.speed_reading.image' => 'images/games/probe-cover.webp']);
+
+    $html = (string) $this->actingAs($user)->get('/uz/games/speed-reading')->assertOk()->getContent();
+
+    expect($html)->toContain('src="'.e(asset('images/games/probe-cover.webp')).'"');
+});
+
+it('keeps the cover picture on the card and off the reading screen', function (): void {
+    $user = uiStandardUser();
+    $passage = uiStandardPassage($user);
+
+    $cover = MediaAsset::query()->create([
+        'user_id' => $user->getKey(),
+        'disk' => 'public',
+        'path' => 'reading/cover.webp',
+        'original_name' => 'cover.webp',
+        'mime_type' => 'image/webp',
+        'size_bytes' => 2048,
+        'kind' => 'reading-passage-cover',
+    ]);
+
+    $passage->forceFill(['cover_media_id' => $cover->getKey()])->save();
+
+    $coverUrl = route('games.speed-reading.cover-image', ['locale' => 'uz', 'passage' => $passage->public_id], false);
+
+    $hub = (string) $this->actingAs($user)->get('/uz/games/speed-reading')->assertOk()->getContent();
+    $board = (string) $this->actingAs($user)->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->getContent();
+
+    // the card shows the author's own cover rather than the catalog fallback
+    expect($hub)->toContain('src="'.e($coverUrl).'"');
+    // and the reading screen stays text only, so nothing competes with the words
+    expect($board)->not->toContain($coverUrl);
 });
 
 it('counts the title and the body for the author', function (): void {
@@ -121,7 +210,10 @@ it('renders the reading history as cards on a phone and as a table above it', fu
         ->toContain('sm:hidden')
         ->toContain('hidden overflow-x-auto sm:block')
         ->toContain(e(__('speed_reading.history.subtitle')))
-        ->toContain(e(__('speed_reading.actions.back_to_list')));
+        ->toContain(e(__('speed_reading.actions.back_to_list')))
+        // the history wears the hub's surface, so the module has one chrome
+        ->toContain('dashboard-surface-header')
+        ->toContain('dashboard-surface-body');
 });
 
 it('keeps the catalog card out of the games hub until the environment lists it', function (): void {
