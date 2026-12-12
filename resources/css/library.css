@@ -396,16 +396,23 @@
     }
 }
 
-/* The card is wide, so it does not follow the four-column materials grid. */
-@media (min-width: 1280px) {
+/* O-380: three cards per row on a notebook. The card is wide, so it still does
+   not follow the four-column materials grid. */
+@media (min-width: 1024px) {
     .library-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
-@media (min-width: 2000px) {
+@media (min-width: 1280px) {
     .library-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 2000px) {
+    .library-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
 
