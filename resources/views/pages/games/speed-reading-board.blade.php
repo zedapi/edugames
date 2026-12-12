@@ -54,10 +54,6 @@
             <p class="sread-notice" x-cloak x-show="message !== ''" x-text="message"></p>
 
             <section class="sread-surface" lang="{{ $passage->language }}">
-                @if ($coverUrl)
-                    <img class="sread-cover" src="{{ $coverUrl }}" alt="" loading="lazy">
-                @endif
-
                 <h2 class="mb-3 text-theme-xl font-semibold">{{ $passage->title }}</h2>
                 <p class="mb-4 text-theme-sm text-gray-500">
                     {{ __('speed_reading.list.word_count', ['count' => $passage->word_count]) }}

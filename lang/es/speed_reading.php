@@ -6,6 +6,8 @@ return [
     'create_title' => 'Texto nuevo',
     'edit_title' => 'Editar el texto',
     'history_title' => 'Mis lecturas',
+    'create_subtitle' => 'Escriba el texto usted mismo o deje que la IA lo redacte, y guárdelo.',
+    'edit_subtitle' => 'Puede cambiar el texto, la etiqueta de curso y quién lo ve.',
 
     'delete_confirm_title' => '¿Eliminar el texto?',
     'delete_confirm_body' => 'El texto sale de la lista. Las lecturas ya guardadas se conservan.',
@@ -16,6 +18,7 @@ return [
         'edit' => 'Editar',
         'delete' => 'Eliminar',
         'history' => 'Mis lecturas',
+        'history_short' => 'Mis lecturas',
         'back_to_list' => 'Volver a los textos',
         'save' => 'Guardar',
         'cancel' => 'Cancelar',
@@ -35,10 +38,17 @@ return [
         'word_count' => 'Número aproximado de palabras',
     ],
 
+    'placeholders' => [
+        'title' => 'Por ejemplo: Un día en el parque de otoño',
+        'body' => 'Escriba o pegue el texto aquí…',
+        'grade' => '3.º curso',
+        'topic' => 'Por ejemplo: naturaleza, amistad, espacio',
+    ],
+
     'hints' => [
         'body' => 'Escriba el texto que el niño lee en voz alta. Separe los párrafos con una línea en blanco.',
         'grade' => 'Una etiqueta para filtrar, por ejemplo «3.º curso».',
-        'cover_image' => 'Una imagen, mostrada encima del texto.',
+        'cover_image' => 'Una imagen, mostrada en la tarjeta del texto.',
         'visibility' => 'Un texto privado solo lo ve usted; uno público está abierto a todos.',
     ],
 
@@ -51,6 +61,7 @@ return [
         'all_languages' => 'Todos los idiomas',
         'all_grades' => 'Todos los cursos',
         'search_placeholder' => 'Buscar por título',
+        'clear' => 'Borrar filtros',
     ],
 
     'board' => [
@@ -82,13 +93,16 @@ return [
     ],
 
     'generate' => [
+        'description' => 'Indique un tema y una extensión aproximada: la IA redacta el texto.',
         'title' => 'Escribir un texto con IA',
         'waiting' => 'Se está escribiendo el texto…',
         'done' => 'El texto está listo. Revíselo antes de guardarlo.',
     ],
 
     'history' => [
-        'empty' => 'Todavía no se ha guardado ninguna lectura.',
+        'empty_title' => 'Todavía no hay lecturas guardadas',
+        'subtitle' => 'La fecha, la velocidad y la precisión de cada lectura guardada.',
+        'empty' => 'Termine de leer un texto en voz alta y aquí se guardarán la velocidad y la precisión.',
         'date' => 'Fecha',
         'passage' => 'Texto',
         'wcpm' => 'Palabras por minuto',
@@ -97,7 +111,10 @@ return [
     ],
 
     'list' => [
-        'empty' => 'Todavía no hay ningún texto.',
+        'empty_title' => 'Todavía no hay textos',
+        'empty_filtered_title' => 'Ningún texto coincide con los filtros',
+        'empty_filtered' => 'Quita los filtros para ver la lista completa.',
+        'empty' => 'Aquí aparecen los textos públicos. Los que usted escriba también entran en esta lista.',
         'own_badge' => 'Suyo',
         'word_count' => ':count palabras',
     ],

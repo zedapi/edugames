@@ -2,12 +2,12 @@
     <a
         href="{{ $createUrl }}"
         class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:ring-offset-2 active:bg-brand-700 dark:focus-visible:ring-offset-gray-900"
-        @if (! $createGate->allowed) aria-describedby="hub-create-limit-badge" @endif
+        @if ($createGate && ! $createGate->allowed) aria-describedby="hub-create-limit-badge" @endif
     >
         <x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />
         {{ $createLabel }}
     </a>
-    @if (! $createGate->allowed && $createGate->reason !== null)
+    @if ($createGate && ! $createGate->allowed && $createGate->reason !== null)
         <span
             id="hub-create-limit-badge"
             data-creation-limit-badge="{{ $createGate->reason }}"

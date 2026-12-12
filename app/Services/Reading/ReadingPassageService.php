@@ -184,6 +184,16 @@ class ReadingPassageService
         ]);
     }
 
+    public function cardImageUrl(ReadingPassage $passage, string $locale): string
+    {
+        return $this->coverUrl($passage, $locale) ?? self::catalogImageUrl();
+    }
+
+    public static function catalogImageUrl(): string
+    {
+        return asset((string) config('games.catalog.speed_reading.image', 'images/games/speed-reading.webp'));
+    }
+
     public function coverUrl(ReadingPassage $passage, string $locale): ?string
     {
         if ($passage->cover_media_id === null) {

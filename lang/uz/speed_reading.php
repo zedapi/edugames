@@ -6,6 +6,8 @@ return [
     'create_title' => 'Yangi matn',
     'edit_title' => 'Matnni tahrirlash',
     'history_title' => 'Mening o\'qishlarim',
+    'create_subtitle' => "Matnni o'zingiz yozing yoki AI ga yozdiring, so'ng saqlang.",
+    'edit_subtitle' => "Matn, sinf yorlig'i va ko'rinishini o'zgartirishingiz mumkin.",
 
     'delete_confirm_title' => 'Matn o\'chirilsinmi?',
     'delete_confirm_body' => 'Matn ro\'yxatdan olib tashlanadi. Saqlangan o\'qish natijalari qoladi.',
@@ -16,6 +18,7 @@ return [
         'edit' => 'Tahrirlash',
         'delete' => 'O\'chirish',
         'history' => 'Mening o\'qishlarim',
+        'history_short' => "O'qishlarim",
         'back_to_list' => 'Matnlar ro\'yxatiga',
         'save' => 'Saqlash',
         'cancel' => 'Bekor qilish',
@@ -35,10 +38,17 @@ return [
         'word_count' => 'Taxminiy so\'zlar soni',
     ],
 
+    'placeholders' => [
+        'title' => "Masalan: «Kuz bog'ida»",
+        'body' => 'Matnni shu yerga yozing yoki joylashtiring…',
+        'grade' => '3-sinf',
+        'topic' => "Masalan: tabiat, do'stlik, kosmos",
+    ],
+
     'hints' => [
         'body' => 'Bola ovoz chiqarib o\'qiydigan matnni yozing. Abzatslarni bo\'sh qator bilan ajrating.',
         'grade' => 'Saralash uchun yorliq, masalan: «3-sinf».',
-        'cover_image' => 'Bitta rasm, matn tepasida ko\'rsatiladi.',
+        'cover_image' => 'Bitta rasm, ro\'yxatdagi kartada ko\'rsatiladi.',
         'visibility' => 'Shaxsiy matnni faqat siz ko\'rasiz, ommaviy matn hammaga ochiq bo\'ladi.',
     ],
 
@@ -51,6 +61,7 @@ return [
         'all_languages' => 'Barcha tillar',
         'all_grades' => 'Barcha sinflar',
         'search_placeholder' => 'Sarlavha bo\'yicha qidirish',
+        'clear' => 'Filtrlarni tozalash',
     ],
 
     'board' => [
@@ -82,13 +93,16 @@ return [
     ],
 
     'generate' => [
+        'description' => 'Mavzu va taxminiy hajmni kiriting — AI matn yozib beradi.',
         'title' => 'AI bilan matn yozdirish',
         'waiting' => 'Matn yozilmoqda…',
         'done' => 'Matn tayyor. Saqlashdan oldin tekshirib chiqing.',
     ],
 
     'history' => [
-        'empty' => 'Hali birorta o\'qish saqlanmagan.',
+        'empty_title' => 'Hali o\'qish saqlanmagan',
+        'subtitle' => "Har bir o'qishning sanasi, tezligi va aniqligi.",
+        'empty' => 'Matnni ovoz chiqarib o\'qib tugatganingizda, tezlik va aniqlik shu yerda saqlanadi.',
         'date' => 'Sana',
         'passage' => 'Matn',
         'wcpm' => 'Daqiqasiga so\'z',
@@ -97,7 +111,10 @@ return [
     ],
 
     'list' => [
-        'empty' => 'Hozircha matn yo\'q.',
+        'empty_title' => 'Hozircha matn yo\'q',
+        'empty_filtered_title' => 'Filtrga mos matn topilmadi',
+        'empty_filtered' => 'Filtrlarni tozalab, butun ro\'yxatni ko\'ring.',
+        'empty' => 'Ommaviy matnlar shu yerda ko\'rinadi. O\'zingiz yozgan matnlar ham shu ro\'yxatga tushadi.',
         'own_badge' => 'Sizniki',
         'word_count' => ':count ta so\'z',
     ],

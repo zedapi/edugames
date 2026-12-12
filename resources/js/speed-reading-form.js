@@ -29,6 +29,17 @@ window.speedReadingForm = (config = {}) => ({
     busy: false,
     message: '',
     deleteOpen: false,
+    titleLength: Number(config.titleLength) || 0,
+    bodyText: typeof config.bodyText === 'string' ? config.bodyText : '',
+    visibility: config.visibility === 'public' ? 'public' : 'private',
+
+    bodyWordCount() {
+        return this.bodyText.trim() === '' ? 0 : this.bodyText.trim().split(/\s+/u).length;
+    },
+
+    wordCountLabel(template) {
+        return String(template).replace(':count', String(this.bodyWordCount()));
+    },
 
     async generate() {
         if (this.busy || this.topic.trim() === '') {
@@ -104,13 +115,18 @@ window.speedReadingForm = (config = {}) => ({
         this.message = accepted.timeout_message || config.messages.failed;
     },
 
+    // The counters beside the two fields read Alpine state, so a value written
+    // straight onto the element would leave them showing the figures of the text
+    // the generator replaced.
     applyPassage(passage) {
         if (this.$refs.title && !this.$refs.title.value) {
             this.$refs.title.value = passage.title || '';
+            this.titleLength = this.$refs.title.value.length;
         }
 
         if (this.$refs.body) {
             this.$refs.body.value = passage.body || '';
+            this.bodyText = this.$refs.body.value;
         }
 
         if (this.$refs.grade && !this.$refs.grade.value && passage.grade_label) {

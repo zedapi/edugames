@@ -23,7 +23,14 @@
 
 @media (min-width: 768px) {
     .sread-stage {
+        gap: 20px;
         padding: 24px;
+    }
+}
+
+@media (min-width: 1280px) {
+    .sread-stage {
+        padding: 32px;
     }
 }
 
@@ -33,28 +40,34 @@
     max-width: 920px;
     border-radius: var(--radius-xl);
     background-color: var(--color-white);
-    padding: 20px;
+    padding: 16px;
     box-shadow: var(--shadow-theme-xs);
+}
+
+@media (min-width: 640px) {
+    .sread-surface {
+        padding: 24px;
+    }
+}
+
+@media (min-width: 1024px) {
+    .sread-surface {
+        padding: 28px 32px;
+    }
 }
 
 .dark .sread-surface {
     background-color: var(--color-gray-800);
 }
 
-.sread-cover {
-    margin-bottom: 16px;
-    width: 100%;
-    max-height: 260px;
-    border-radius: var(--radius-lg);
-    object-fit: cover;
-}
-
+/* The reading text is the thing being measured, so it scales with the
+   viewport instead of sitting at one desktop size on a phone. */
 .sread-paragraph {
     margin-bottom: 14px;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    font-size: 22px;
+    font-size: clamp(18px, 1rem + 0.7vw, 24px);
     line-height: 1.9;
 }
 
@@ -66,6 +79,20 @@
     font: inherit;
     color: inherit;
     cursor: pointer;
+}
+
+/* A word is the tap target of this game; on a touch screen the 2px padding
+   left it well under the 44px guidance, so the box grows where there is no
+   hover pointer rather than everywhere. */
+@media (pointer: coarse) {
+    .sread-word {
+        padding: 8px 10px;
+    }
+
+    .sread-paragraph {
+        gap: 4px;
+        line-height: 2.1;
+    }
 }
 
 .sread-word:focus-visible {
@@ -129,7 +156,9 @@
 
 .sread-button {
     display: inline-flex;
+    min-height: 44px;
     align-items: center;
+    justify-content: center;
     gap: 8px;
     border-radius: var(--radius-lg);
     border: 1px solid var(--color-gray-200);
@@ -169,6 +198,16 @@
     color: var(--color-white);
 }
 
+@media (max-width: 480px) {
+    .sread-controls {
+        gap: 8px;
+    }
+
+    .sread-controls .sread-button {
+        flex: 1 1 calc(50% - 8px);
+    }
+}
+
 .sread-hint {
     text-align: center;
     font-size: 14px;
@@ -200,6 +239,12 @@
     }
 }
 
+@media (min-width: 1280px) {
+    .sread-result {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+}
+
 .sread-result__tile {
     border-radius: var(--radius-lg);
     background-color: var(--color-gray-50);
@@ -216,6 +261,7 @@
 }
 
 .sread-result__value {
-    font-size: 26px;
+    font-size: clamp(20px, 1rem + 0.8vw, 26px);
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
