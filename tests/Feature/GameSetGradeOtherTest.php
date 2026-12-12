@@ -317,3 +317,32 @@ it('keeps another owner\'s private free-level set off the public tab under the f
         ->assertSee('Mening maxfiy')
         ->assertDontSee('Begona maxfiy');
 });
+
+// SR-01's server half: the subject stays required, so a free-level set must be
+// able to carry one — including the fallback — with no numeric grade.
+it('saves a free-level set with the fallback subject and with a real one', function (): void {
+    $owner = gradeOtherOwner();
+
+    $this->actingAs($owner)
+        ->post('/uz/games', gradeOtherPayload([
+            'title' => 'Erkin daraja, zaxira fan',
+            'grade_other' => 'Tayyorlov guruhi',
+            'subject_id' => 'other',
+        ]))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $subjectId = \App\Models\EducationSubject::query()->value('id');
+
+    $this->actingAs($owner)
+        ->post('/uz/games', gradeOtherPayload([
+            'title' => 'Erkin daraja, haqiqiy fan',
+            'grade_other' => 'Tayyorlov guruhi',
+            'subject_id' => (string) $subjectId,
+        ]))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect(ContentSet::query()->count())->toBe(2)
+        ->and(ContentSet::query()->whereNull('grade_id')->count())->toBe(2);
+});

@@ -402,6 +402,7 @@ window.matchPairsBuilder = (config = {}) => ({
 
         if (label !== '') {
             this.form.grade_ids = [];
+            this.form.grade_id = '';
             this.syncPrimaryGrade();
         }
 
@@ -448,7 +449,11 @@ window.matchPairsBuilder = (config = {}) => ({
         const selected = this.selectedGradeIds();
 
         if (selected.length === 0) {
-            return [];
+            // A free level has no grade->subject association, so the whole
+            // catalogue is offered rather than none (O-366, SR-01).
+            return this.hasGradeOther()
+                ? this.subjects.filter((subject) => !subject.is_fallback)
+                : [];
         }
 
         return this.subjects.filter((subject) => {
@@ -496,7 +501,7 @@ window.matchPairsBuilder = (config = {}) => ({
     syncSubjectSelection() {
         this.syncPrimaryGrade();
 
-        if (this.selectedGradeIds().length === 0) {
+        if (this.selectedGradeIds().length === 0 && !this.hasGradeOther()) {
             this.form.subject_id = '';
             this.syncSubjectSelectElement();
             return;

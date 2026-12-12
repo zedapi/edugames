@@ -268,7 +268,12 @@ window.groupingBuilder = (config = {}) => ({
     },
     availableSubjects() {
         const gradeIds = this.selectedGradeIds();
-        if (gradeIds.length === 0) return [];
+
+        if (gradeIds.length === 0) {
+            // A free level has no grade->subject association, so the whole
+            // catalogue is offered rather than none (O-366, SR-01).
+            return this.hasGradeOther() ? this.subjects : [];
+        }
 
         return this.subjects.filter((subject) => {
             if (subject?.is_fallback || String(subject?.id) === 'other') return true;
@@ -1199,7 +1204,8 @@ window.groupingBuilder = (config = {}) => ({
         return this.valid() && !this.isSaving();
     },
     valid() {
-        if (text(this.form.title).length < 3 || this.selectedGradeIds().length === 0 || !this.form.subject_id || !this.form.language) return false;
+        if (text(this.form.title).length < 3 || !this.form.subject_id || !this.form.language) return false;
+        if (this.selectedGradeIds().length === 0 && !this.hasGradeOther()) return false;
         if (this.groups.length < this.minGroups || this.elements.length < this.minElements) return false;
         if (this.groups.some((group) => !text(group.name))) return false;
         const keys = this.groups.map((group) => group.key);

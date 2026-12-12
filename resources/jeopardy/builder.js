@@ -581,6 +581,9 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
           syncGradeSelection([]);
         }
 
+        // The subject list is gated on the grade selection, so it is rebuilt
+        // for the free level rather than left empty (SR-01).
+        renderSubjectOptions(normalizeId(refs.subjectSelect && refs.subjectSelect.value));
         markDirty();
         updateSubmitActionState();
       });
@@ -1429,14 +1432,19 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
   }
 
   function subjectOptionsForGrades(gradeIds) {
-    return gradeIds.length > 0
-      ? subjectsCatalog.filter((subject) => {
-          if (subject && subject.is_fallback === true) {
-            return true;
-          }
-          return gradeIds.some((gradeId) => matchesGrade(subject, gradeId));
-        })
-      : [];
+    if (gradeIds.length === 0) {
+      // A free level has no grade->subject association, so the whole catalogue
+      // is offered rather than none (O-366, SR-01).
+      return gradeOtherLabel() !== "" ? subjectsCatalog.slice() : [];
+    }
+
+    return subjectsCatalog.filter((subject) => {
+      if (subject && subject.is_fallback === true) {
+        return true;
+      }
+
+      return gradeIds.some((gradeId) => matchesGrade(subject, gradeId));
+    });
   }
 
   function renderSubjectOptions(preferredSubjectId) {
@@ -1463,7 +1471,7 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
     });
 
     const hasPreferred = options.some((subject) => normalizeId(subject.id) === subjectId);
-    refs.subjectSelect.disabled = gradeIds.length === 0;
+    refs.subjectSelect.disabled = gradeIds.length === 0 && gradeOtherLabel() === "";
     refs.subjectSelect.value = hasPreferred ? subjectId : "";
     updateSubmitActionState();
   }

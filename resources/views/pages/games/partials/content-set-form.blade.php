@@ -203,7 +203,7 @@
                                     return selected.name;
                                 }
 
-                                return this.selectedGradeIds().length
+                                return this.selectedGradeIds().length || this.hasGradeOther()
                                     ? @js(__('games.select_subject'))
                                     : @js(__('games.select_grade_first'));
                             },
@@ -217,7 +217,7 @@
                             selected="form.subject_id"
                             on-select="form.subject_id = option.id; markFieldTouched('subject')"
                             trigger-label="subjectTriggerLabel()"
-                            disabled="selectedGradeIds().length === 0"
+                            disabled="selectedGradeIds().length === 0 && ! hasGradeOther()"
                             icon="book-open"
                             trigger-id="subject_id"
                             invalid="isMarked('subject')"

@@ -14,6 +14,7 @@
             publishFailedCopiedMessage: @js(__('games.private_share.publish_failed_copied')),
             publishFailedNotCopiedMessage: @js(__('games.private_share.publish_failed_not_copied')),
             titleRequiredMessage: @js(__('games.card_edit.name_required')),
+            descriptionMin: 20,
             descriptionMinMessage: @js(__('games.validation.description_min', ['min' => 20])),
             initialTab: @js($currentTab),
             tabs: @js($canViewPrivateTab ? ['public', 'me'] : ['public']),

@@ -144,3 +144,62 @@ for (const width of [390, 768, 1280, 1920]) {
         });
     });
 }
+
+// SR-01: WP-3's own acceptance — the Save control is enabled with a free level
+// and no grade. The subject list is gated on the grade selection, so a free
+// level that wipes the subject makes the set unsavable.
+test.describe('the grade picker Other chip at 1280', () => {
+    test.use({ viewport: { width: 1280, height: 900 } });
+
+    test('keeps the subject reachable and the set savable with a free level and no grade', async ({ page }) => {
+        await open(page, '/uz/games/create');
+
+        // The description floor is a separate requirement; fill it so the only
+        // thing under test is the grade and subject pair.
+        await page.fill('#description', 'Sinov uchun tayyorlangan qisqacha izoh.');
+
+        const state = () => page.evaluate(() => {
+            const builder = window.Alpine.$data(document.querySelector('[x-data^="gameContentBuilder"]'));
+
+            return {
+                gradeIds: builder.selectedGradeIds(),
+                gradeOther: builder.gradeOtherLabel(),
+                subjectId: String(builder.form.subject_id || ''),
+                subjectCount: builder.availableSubjects().length,
+                gradeError: builder.gradeError(),
+                subjectError: builder.subjectError(),
+                metadataError: builder.validateRequiredMetadata(),
+            };
+        });
+
+        // A grade first, then the free level: the chip clears the grades. The
+        // dialog's own buttons live in the same field, so the chip is addressed
+        // by its label rather than by position.
+        await page.locator('[data-builder-field="grade"] button:not([data-grade-other-chip])').first().click();
+        await page.locator('[data-grade-other-chip]').click();
+        await expect(page.locator('#gradeOtherInput')).toBeVisible();
+        await page.locator('#gradeOtherInput').fill('Tayyorlov guruhi');
+        await page.locator('#gradeOtherInput').press('Enter');
+
+        const withLevel = await state();
+
+        expect(withLevel.gradeOther).toBe('Tayyorlov guruhi');
+        expect(withLevel.gradeIds).toEqual([]);
+        expect(withLevel.gradeError, 'the free level stands in for a grade').toBe('');
+        expect(withLevel.subjectCount, 'the subject list is offered, not emptied').toBeGreaterThan(0);
+
+        // The subject control is reachable, and choosing one clears the last
+        // blocking metadata error.
+        await expect(page.locator('#subject_id')).toBeEnabled();
+        await page.evaluate(() => {
+            const builder = window.Alpine.$data(document.querySelector('[x-data^="gameContentBuilder"]'));
+            builder.form.subject_id = String(builder.availableSubjects()[0].id);
+        });
+
+        const chosen = await state();
+
+        expect(chosen.subjectId).not.toBe('');
+        expect(chosen.subjectError).toBe('');
+        expect(chosen.metadataError, 'nothing blocks the save but the questions').toBe('');
+    });
+});

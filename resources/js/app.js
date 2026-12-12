@@ -349,6 +349,9 @@ window.gameHubPage = (config = {}) => ({
         this.editMetaError = '';
         this.editMetaForm = { title: '', description: '' };
     },
+    editMetaDescriptionRequired() {
+        return Number(config.descriptionMin ?? 0) > 0;
+    },
     async submitEditMeta() {
         if (this.editMetaSaving) {
             return;
@@ -361,9 +364,12 @@ window.gameHubPage = (config = {}) => ({
             return;
         }
 
-        // updateMeta is a second writer of the description column and now holds
-        // the same twenty-character floor, so the dialog says so before the post.
-        if (this.editMetaForm.description.trim().length < 20) {
+        // updateMeta is a second writer of the description column and holds the
+        // same floor, so the dialog says so before the post. The floor is per
+        // page: the Edu Quiz subject route keeps its own rule, which allows none.
+        const descriptionMin = Number(config.descriptionMin ?? 0);
+
+        if (descriptionMin > 0 && this.editMetaForm.description.trim().length < descriptionMin) {
             this.editMetaError = config.descriptionMinMessage || '';
             return;
         }
@@ -10422,6 +10428,7 @@ window.gameContentBuilder = (config = {}) => ({
 
         if (label !== '') {
             this.form.grade_ids = [];
+            this.form.grade_id = '';
             this.syncPrimaryGrade();
         }
 
@@ -10459,7 +10466,7 @@ window.gameContentBuilder = (config = {}) => ({
         this.persistDraft();
     },
     availableSubjects() {
-        if (this.selectedGradeIds().length === 0) {
+        if (this.selectedGradeIds().length === 0 && !this.hasGradeOther()) {
             return [];
         }
 
@@ -10481,7 +10488,12 @@ window.gameContentBuilder = (config = {}) => ({
     },
     realAvailableSubjects() {
         if (this.selectedGradeIds().length === 0) {
-            return [];
+            // A free level has no grade->subject association, so every subject is
+            // offered rather than none (O-366); without this the set cannot be
+            // saved at all, because the subject itself is required.
+            return this.hasGradeOther()
+                ? this.subjects.filter((subject) => !subject.is_fallback)
+                : [];
         }
 
         return this.subjects
@@ -10525,7 +10537,7 @@ window.gameContentBuilder = (config = {}) => ({
     syncSubjectSelection() {
         this.syncPrimaryGrade();
 
-        if (this.selectedGradeIds().length === 0) {
+        if (this.selectedGradeIds().length === 0 && !this.hasGradeOther()) {
             this.form.subject_id = '';
             return;
         }
