@@ -42,11 +42,24 @@
         ->values()
         ->all();
 
+    // The Other level travels as its own parameter, so a chip's remove link
+    // rewrites it rather than putting the sentinel back on `grade`.
+    $asQuery = function (array $filters): array {
+        if (($filters['grade'] ?? null) === \App\Http\Controllers\GameHubController::GRADE_OTHER_KEY) {
+            unset($filters['grade']);
+            $filters['grade_other'] = '1';
+        }
+
+        return $filters;
+    };
+
     $chips = [];
 
     foreach ($applied as $field => $value) {
         $label = match ($field) {
-            'grade' => collect($gradeOptions)->firstWhere('id', (int) $value)['name'] ?? null,
+            'grade' => $value === \App\Http\Controllers\GameHubController::GRADE_OTHER_KEY
+                ? __('games.fields.grade_other')
+                : (collect($gradeOptions)->firstWhere('id', (int) $value)['name'] ?? null),
             'subject' => collect($subjectCatalog ?? [])->first(fn (array $subject): bool => (string) $subject['id'] === $value)['name'] ?? null,
             default => ContentLanguages::map()[$value]['native'] ?? strtoupper($value),
         };
@@ -64,7 +77,7 @@
 
         $chips[] = [
             'label' => $label,
-            'url' => route($hubRouteName, [...$baseQuery, ...$remaining]),
+            'url' => route($hubRouteName, [...$baseQuery, ...$asQuery($remaining)]),
         ];
     }
 
@@ -74,7 +87,7 @@
 
         $chips[] = [
             'label' => $extraLabels[$field] ?? (string) $value,
-            'url' => route($hubRouteName, ['locale' => app()->getLocale(), ...$remaining, ...$applied]),
+            'url' => route($hubRouteName, ['locale' => app()->getLocale(), ...$remaining, ...$asQuery($applied)]),
         ];
     }
 
@@ -182,6 +195,7 @@
         clearUrl: @js($clearUrl),
         labels: {
             allGrades: @js(__('games.filter_all_grades')),
+            gradeOther: @js(__('games.fields.grade_other')),
             selectSubject: @js(__('games.select_subject')),
             selectGradeFirst: @js(__('games.select_grade_first')),
             allLanguages: @js(__('games.filter_all_languages')),
@@ -189,7 +203,8 @@
     })"
 >
     <input type="hidden" name="{{ $tabParam }}" :value="activeTab">
-    <input type="hidden" name="grade" :value="grade">
+    <input type="hidden" name="grade" :value="grade === 'other' ? '' : grade">
+    <input type="hidden" name="grade_other" :value="grade === 'other' ? '1' : ''">
     <input type="hidden" name="subject" :value="subject">
     <input type="hidden" name="language" :value="language">
     @foreach ($extraQuery as $name => $value)

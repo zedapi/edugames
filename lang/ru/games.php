@@ -352,6 +352,13 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'name_required' => 'Введите корректное название (не менее 3 символов).',
     ],
 
+    'grade_other_dialog' => [
+        'title' => 'Другой уровень',
+        'description' => 'Укажите своими словами, для какого уровня этот набор.',
+        'placeholder' => 'Например: подготовительная группа',
+        'clear' => 'Удалить',
+        'confirm' => 'Сохранить уровень',
+    ],
     'fields' => [
         'game' => 'Игра',
         'title' => 'Название набора вопросов',
@@ -359,6 +366,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'cover_image' => 'Обложка',
         'language' => 'Язык',
         'grade' => 'Класс',
+        'grade_other' => 'Уровень',
         'subject' => 'Предмет',
         'visibility' => 'Видимость',
         'questions' => 'Вопросы',
@@ -445,6 +453,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'title_min' => 'Название набора вопросов должно содержать не менее 3 символов.',
         'language_required' => 'Выберите язык для набора вопросов.',
         'grade_required' => 'Выберите класс для набора вопросов.',
+        'grade_conflict' => 'Выберите класс или укажите уровень, но не то и другое.',
         'subject_required' => 'Выберите предмет для набора вопросов.',
         'title_max' => 'Название набора вопросов не должно превышать :max символов.',
         'description_required' => 'Напишите краткое описание набора вопросов.',

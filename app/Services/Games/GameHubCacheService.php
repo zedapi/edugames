@@ -207,6 +207,9 @@ class GameHubCacheService
     {
         $normalized = [
             'grade' => isset($filters['grade_id']) && $filters['grade_id'] !== null ? (int) $filters['grade_id'] : null,
+            // Without its own key every Other page would be served the
+            // unfiltered hub's cached rows (O-366).
+            'grade_other' => ($filters['grade_other'] ?? false) === true,
             'subject' => isset($filters['subject_id']) && $filters['subject_id'] !== null ? (string) $filters['subject_id'] : null,
             'language' => isset($filters['language']) && $filters['language'] !== null ? (string) $filters['language'] : null,
         ];

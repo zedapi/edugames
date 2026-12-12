@@ -2676,15 +2676,46 @@ class GameContentService
             ->values()
             ->all();
 
+        $freeLabel = $this->normalizeGradeOther($data['grade_other'] ?? null);
+
         if ($gradeIds === []) {
             unset($config['grade_ids']);
+
+            if ($freeLabel !== null) {
+                $config['grade_other'] = $freeLabel;
+            } else {
+                unset($config['grade_other']);
+            }
 
             return [null, $config];
         }
 
+        // One selection wins: a caller that skipped the request rules cannot
+        // leave a free label beside a real grade (O-366).
+        unset($config['grade_other']);
+
         $config['grade_ids'] = $gradeIds;
 
         return [$gradeIds[0], $config];
+    }
+
+    /**
+     * The free level the grade picker's Other chip writes: set-language user
+     * text, trimmed, whitespace collapsed and capped at the request's own 40.
+     */
+    private function normalizeGradeOther(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $label = trim((string) preg_replace('/\s+/u', ' ', $value));
+
+        if ($label === '') {
+            return null;
+        }
+
+        return mb_substr($label, 0, 40);
     }
 
     /**

@@ -570,6 +570,13 @@ return [
         ],
     ],
 
+    'grade_other_dialog' => [
+        'title' => 'Boshqa daraja',
+        'description' => 'To\'plam qaysi daraja uchun ekanini o\'z so\'zlaringiz bilan yozing.',
+        'placeholder' => 'Masalan: tayyorlov guruhi',
+        'clear' => 'O\'chirish',
+        'confirm' => 'Darajani saqlash',
+    ],
     'fields' => [
         'game' => "O'yin turi",
         'title' => "Savol to'plam nomi",
@@ -577,6 +584,7 @@ return [
         'cover_image' => 'Muqova rasmi',
         'language' => 'Til',
         'grade' => 'Sinf',
+        'grade_other' => 'Daraja',
         'subject' => 'Fan',
         'visibility' => "Ko'rinish",
         'questions' => 'Savollar',
@@ -709,6 +717,7 @@ return [
         'title_min' => "Savol to'plam nomi kamida 3 belgidan iborat bo'lsin.",
         'language_required' => "Savol to'plami uchun tilni tanlang.",
         'grade_required' => "Savol to'plami uchun sinfni tanlang.",
+        'grade_conflict' => 'Sinfni tanlang yoki darajani yozing — ikkisini birga yubormang.',
         'subject_required' => "Savol to'plami uchun fanni tanlang.",
         'title_max' => "Savol to'plam nomi :max belgidan oshmasin.",
         'description_required' => 'Savol to\'plamiga qisqacha izoh yozing.',

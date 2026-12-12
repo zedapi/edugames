@@ -542,6 +542,14 @@ window.gameHubFilter = (config = {}) => ({
             return [];
         }
 
+        // The Other level has no academic grade->subject association, so its
+        // subjects come from the availability map alone (O-366).
+        if (this.grade === 'other') {
+            const availableIds = new Set((this.subjectAvailability.other || []).map((v) => this.norm(v)));
+
+            return this.subjects.filter((s) => availableIds.has(this.norm(s.id)));
+        }
+
         const faceted = Object.keys(this.subjectAvailability).length > 0;
         const availableIds = faceted
             ? new Set((this.subjectAvailability[this.grade] || []).map((v) => this.norm(v)))
@@ -566,6 +574,10 @@ window.gameHubFilter = (config = {}) => ({
         return filtered;
     },
     gradeLabel() {
+        if (this.grade === 'other') {
+            return this.labels.gradeOther || '';
+        }
+
         const match = this.grades.find((g) => this.norm(g.id) === this.grade);
         return match ? match.name : (this.labels.allGrades || '');
     },
@@ -598,6 +610,7 @@ window.gameHubFilter = (config = {}) => ({
             return [
                 { value: '', label: this.labels.allGrades || '' },
                 ...this.grades.map((g) => ({ value: this.norm(g.id), label: g.name })),
+                { value: 'other', label: this.labels.gradeOther || '' },
             ];
         }
 
@@ -9697,9 +9710,12 @@ window.gameContentBuilder = (config = {}) => ({
         language: document.documentElement.lang || 'uz',
         grade_id: '',
         grade_ids: [],
+        grade_other: '',
         subject_id: '',
         visibility: 'public',
     },
+    gradeOtherOpen: false,
+    gradeOtherDraft: '',
     questions: [],
     letters: ['A', 'B', 'C', 'D', 'E', 'F'],
     init() {
@@ -9756,6 +9772,7 @@ window.gameContentBuilder = (config = {}) => ({
             language: String(initial.language || this.form.language || 'uz'),
             grade_id: initial.grade_id ? String(initial.grade_id) : '',
             grade_ids: this.normalizeGradeIds(initial.grade_ids || (initial.grade_id ? [initial.grade_id] : [])),
+            grade_other: String(initial.grade_other || '').trim(),
             subject_id: initial.subject_id ? String(initial.subject_id) : '',
             visibility: initial.visibility === 'private' ? 'private' : 'public',
         };
@@ -10231,6 +10248,7 @@ window.gameContentBuilder = (config = {}) => ({
             language: String(this.form.language || 'uz').slice(0, 10),
             grade_id: this.primaryGradeId(),
             grade_ids: this.selectedGradeIds(),
+            grade_other: this.gradeOtherLabel(),
             subject_id: String(this.form.subject_id || ''),
             visibility: this.form.visibility === 'private' ? 'private' : 'public',
         };
@@ -10285,6 +10303,7 @@ window.gameContentBuilder = (config = {}) => ({
         return String(this.form.title || '').trim() !== ''
             || String(this.form.description || '').trim() !== ''
             || this.selectedGradeIds().length > 0
+            || this.hasGradeOther()
             || String(this.form.subject_id || '').trim() !== ''
             || this.hasCoverImage()
             || this.questions.some((question) => !this.isQuestionEmpty(question));
@@ -10329,6 +10348,43 @@ window.gameContentBuilder = (config = {}) => ({
     gradeSelected(gradeId) {
         return this.selectedGradeIds().includes(String(gradeId || ''));
     },
+    gradeOtherLabel() {
+        return String(this.form.grade_other || '').trim();
+    },
+    hasGradeOther() {
+        return this.gradeOtherLabel() !== '';
+    },
+    openGradeOther() {
+        this.gradeOtherDraft = this.gradeOtherLabel();
+        this.gradeOtherOpen = true;
+    },
+    closeGradeOther() {
+        this.gradeOtherOpen = false;
+    },
+    // One selection at a time (O-366): confirming a free level clears the
+    // grades, and picking a grade clears the label, so the pair is never posted.
+    confirmGradeOther() {
+        const label = String(this.gradeOtherDraft || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+
+        this.markFieldTouched('grade');
+        this.form.grade_other = label;
+
+        if (label !== '') {
+            this.form.grade_ids = [];
+            this.syncPrimaryGrade();
+        }
+
+        this.gradeOtherOpen = false;
+        this.syncSubjectSelection();
+        this.syncSubjectSelectElement();
+        this.persistDraft();
+    },
+    clearGradeOther() {
+        this.form.grade_other = '';
+        this.gradeOtherDraft = '';
+        this.gradeOtherOpen = false;
+        this.persistDraft();
+    },
     toggleGrade(gradeId) {
         const nextGradeId = String(gradeId || '').trim();
         if (nextGradeId === '') {
@@ -10336,6 +10392,7 @@ window.gameContentBuilder = (config = {}) => ({
         }
 
         this.markFieldTouched('grade');
+        this.form.grade_other = '';
 
         const selected = new Set(this.selectedGradeIds());
         if (selected.has(nextGradeId)) {
@@ -11135,6 +11192,10 @@ window.gameContentBuilder = (config = {}) => ({
             : '';
     },
     gradeError() {
+        if (this.hasGradeOther()) {
+            return '';
+        }
+
         return this.selectedGradeIds().length === 0
             ? (this.labels.gradeRequired || '')
             : '';

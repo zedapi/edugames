@@ -211,6 +211,12 @@ class ContentSet extends Model
      */
     public function gradeLabel(): string
     {
+        $freeLabel = $this->gradeOtherLabel();
+
+        if ($freeLabel !== null) {
+            return $freeLabel;
+        }
+
         $grades = self::gradeCache();
 
         return collect($this->selectedGradeIds())
@@ -225,12 +231,34 @@ class ContentSet extends Model
 
     public function gradeBadge(?string $locale = null): ?string
     {
+        $freeLabel = $this->gradeOtherLabel();
+
+        if ($freeLabel !== null) {
+            return $freeLabel;
+        }
+
         $grades = self::gradeCache();
 
         return GradeBadge::format(
             array_map(fn (int $gradeId): ?int => $grades[$gradeId]['number'] ?? null, $this->selectedGradeIds()),
             $locale,
         );
+    }
+
+    /**
+     * The free level the grade picker's Other chip stored (O-366). It is the
+     * author's own text in the set's language, so it is only ever printed, never
+     * matched against the grade catalogue.
+     */
+    public function gradeOtherLabel(): ?string
+    {
+        if ($this->selectedGradeIds() !== []) {
+            return null;
+        }
+
+        $label = trim((string) data_get($this->config, 'grade_other', ''));
+
+        return $label !== '' ? $label : null;
     }
 
     /**

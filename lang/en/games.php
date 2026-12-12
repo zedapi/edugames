@@ -570,6 +570,13 @@ return [
         ],
     ],
 
+    'grade_other_dialog' => [
+        'title' => 'Other level',
+        'description' => 'Write the level this set is for, in your own words.',
+        'placeholder' => 'For example: preparatory group',
+        'clear' => 'Remove',
+        'confirm' => 'Save level',
+    ],
     'fields' => [
         'game' => 'Game',
         'title' => 'Question set name',
@@ -577,6 +584,7 @@ return [
         'cover_image' => 'Cover image',
         'language' => 'Language',
         'grade' => 'Grade',
+        'grade_other' => 'Level',
         'subject' => 'Subject',
         'visibility' => 'Visibility',
         'questions' => 'Questions',
@@ -709,6 +717,7 @@ return [
         'title_min' => 'The question set name must be at least 3 characters.',
         'language_required' => 'Select the language for the question set.',
         'grade_required' => 'Select the grade for the question set.',
+        'grade_conflict' => 'Choose a grade or write a level, not both.',
         'subject_required' => 'Select the subject for the question set.',
         'title_max' => 'The question set name may not be longer than :max characters.',
         'description_required' => 'Write a short description of the question set.',

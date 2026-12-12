@@ -57,6 +57,7 @@
                 language: @js($currentLocale),
                 grade_id: @js(old('grade_id', '')),
                 grade_ids: @js($selectedGradeIds),
+                grade_other: @js(old('grade_other', '')),
                 subject_id: @js(old('subject_id', '')),
                 visibility: @js(old('visibility', GameContentService::VISIBILITY_PRIVATE)),
                 questions: @js($initialQuestions),

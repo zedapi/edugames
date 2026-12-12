@@ -71,8 +71,9 @@ class StoreGameContentSetRequest extends FormRequest
                 ...$this->coverMediaRules(),
                 'language' => ['required', 'string', Rule::in(ContentLanguages::codes())],
                 'grade_id' => ['nullable', 'integer', 'exists:education_grades,id'],
-                'grade_ids' => ['required', 'array', 'min:1', 'max:12'],
+                'grade_ids' => ['required_without:grade_other', 'array', 'max:12'],
                 'grade_ids.*' => ['required', 'integer', 'distinct', 'exists:education_grades,id'],
+                'grade_other' => ['nullable', 'string', 'max:40'],
                 'subject_id' => [
                     'required',
                     'string',
@@ -114,8 +115,9 @@ class StoreGameContentSetRequest extends FormRequest
                 ...$this->coverMediaRules(),
                 'language' => ['required', 'string', Rule::in(ContentLanguages::codes())],
                 'grade_id' => ['nullable', 'integer', 'exists:education_grades,id'],
-                'grade_ids' => ['required', 'array', 'min:1', 'max:12'],
+                'grade_ids' => ['required_without:grade_other', 'array', 'max:12'],
                 'grade_ids.*' => ['required', 'integer', 'distinct', 'exists:education_grades,id'],
+                'grade_other' => ['nullable', 'string', 'max:40'],
                 'subject_id' => [
                     'bail',
                     'required',
@@ -162,8 +164,9 @@ class StoreGameContentSetRequest extends FormRequest
             ...$this->coverMediaRules(),
             'language' => ['required', 'string', Rule::in(ContentLanguages::codes())],
             'grade_id' => ['nullable', 'integer', 'exists:education_grades,id'],
-            'grade_ids' => ['required', 'array', 'min:1', 'max:12'],
+            'grade_ids' => ['required_without:grade_other', 'array', 'max:12'],
             'grade_ids.*' => ['required', 'integer', 'distinct', 'exists:education_grades,id'],
+            'grade_other' => ['nullable', 'string', 'max:40'],
             'subject_id' => [
                 'required',
                 'string',
@@ -205,6 +208,7 @@ class StoreGameContentSetRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            $this->validateGradeSelection($validator);
             $this->validateSubjectForGrade($validator);
             $this->validateQuestionAllowance($validator, (string) $this->input('game_key'));
 
@@ -293,6 +297,25 @@ class StoreGameContentSetRequest extends FormRequest
         });
     }
 
+    /**
+     * The grade picker posts either real grades or one free level, never both
+     * (O-366). The client clears the other side; this is the backstop for a
+     * caller that did not.
+     */
+    protected function validateGradeSelection(Validator $validator): void
+    {
+        $gradeIds = collect((array) $this->input('grade_ids', []))
+            ->map(fn ($id): int => (int) $id)
+            ->filter(fn (int $id): bool => $id > 0)
+            ->values()
+            ->all();
+        $freeLabel = trim((string) preg_replace('/\s+/u', ' ', $this->scalarText($this->input('grade_other'))));
+
+        if ($gradeIds !== [] && $freeLabel !== '') {
+            $validator->errors()->add('grade_other', __('games.validation.grade_conflict'));
+        }
+    }
+
     protected function validateSubjectForGrade(Validator $validator): void
     {
         $gradeIds = collect((array) $this->input('grade_ids', []))
@@ -331,6 +354,7 @@ class StoreGameContentSetRequest extends FormRequest
             'language' => __('games.fields.language'),
             'grade_id' => __('games.fields.grade'),
             'grade_ids' => __('games.fields.grade'),
+            'grade_other' => __('games.fields.grade_other'),
             'subject_id' => __('games.fields.subject'),
             'visibility' => __('games.fields.visibility'),
             'questions' => __('games.fields.questions'),
@@ -365,6 +389,7 @@ class StoreGameContentSetRequest extends FormRequest
             'language' => $this->languageOrRaw($this->input('language')),
             'grade_id' => $gradeIds[0] ?? null,
             'grade_ids' => $gradeIds,
+            'grade_other' => $this->trimmedOrRaw($this->input('grade_other')),
             'subject_id' => $subjectId !== '' ? $subjectId : null,
             'visibility' => in_array($visibility, [GameContentService::VISIBILITY_PRIVATE, GameContentService::VISIBILITY_PUBLIC], true)
                 ? $visibility
@@ -438,8 +463,9 @@ class StoreGameContentSetRequest extends FormRequest
             'remove_cover_image' => ['nullable', 'boolean'],
             'language' => ['required', 'string', Rule::in(ContentLanguages::codes())],
             'grade_id' => ['nullable', 'integer', 'exists:education_grades,id'],
-            'grade_ids' => ['required', 'array', 'min:1', 'max:12'],
+            'grade_ids' => ['required_without:grade_other', 'array', 'max:12'],
             'grade_ids.*' => ['required', 'integer', 'distinct', 'exists:education_grades,id'],
+            'grade_other' => ['nullable', 'string', 'max:40'],
             'subject_id' => [
                 'required',
                 'string',
