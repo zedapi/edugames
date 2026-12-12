@@ -72,31 +72,34 @@ const percent = (label) => Number(String(label).replace('%', ''));
 test.describe('the zoom readout and what is rendered', () => {
     test.use({ viewport: { width: 900, height: 700 } });
 
+    // The render ceiling is the fit (O-374), so a percentage above it is never
+    // displayed: the proportion is read from the default, which every ceiling
+    // admits, rather than from a stored 140 the fit refuses to paint.
     test('move together while the setup modal binds', async ({ page }) => {
-        await seedZoom(page, 140);
+        await seedZoom(page, 100);
         await openDemo(page);
         await openViewControls(page);
 
         const before = await page.evaluate(zoomState, SETTINGS_KEY);
 
-        expect(before.label).toBe('140%');
+        expect(before.label).toBe('100%');
         expect(before.gameScale).toBeGreaterThan(0);
-        expect(before.modalScale).toBeCloseTo(1.4, 3);
+        expect(before.modalScale).toBeCloseTo(1, 3);
 
         await page.locator('#zoomOutBtn').click();
         await page.waitForTimeout(400);
 
         const after = await page.evaluate(zoomState, SETTINGS_KEY);
 
-        expect(after.label).toBe('130%');
-        expect(after.stored).toBe(130);
-        expect(after.modalScale).toBeCloseTo(1.3, 3);
+        expect(after.label).toBe('90%');
+        expect(after.stored).toBe(90);
+        expect(after.modalScale).toBeCloseTo(0.9, 3);
 
         // One press, one proportion: the scale and the board move by exactly
         // the ratio the readout claims. A bound applied to the scale but not
         // to the readout freezes these two while the label walks down.
-        expect(after.gameScale / before.gameScale).toBeCloseTo(130 / 140, 3);
-        expect(after.boardWidth / before.boardWidth).toBeCloseTo(130 / 140, 2);
+        expect(after.gameScale / before.gameScale).toBeCloseTo(90 / 100, 3);
+        expect(after.boardWidth / before.boardWidth).toBeCloseTo(90 / 100, 2);
     });
 });
 

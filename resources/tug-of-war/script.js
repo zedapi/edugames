@@ -1570,8 +1570,17 @@ class TugOfWarGame {
   }
 
   changeZoom(deltaPercent) {
-    const next = this.state.zoomPercent + deltaPercent;
-    this.setZoom(next);
+    // A step starts from the number on screen, as the derived floor requires.
+    // While the render ceiling is holding the board below the stored choice, a
+    // step down starts from that stored choice instead, so a teacher's 140 walks
+    // down one step at a time rather than collapsing to the capped display.
+    const base =
+      deltaPercent < 0 &&
+      this.state.effectiveZoomPercent < this.state.zoomPercent
+        ? this.state.zoomPercent
+        : this.state.effectiveZoomPercent;
+
+    this.setZoom(base + deltaPercent);
   }
 
   setZoom(percent) {
