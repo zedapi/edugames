@@ -117,7 +117,7 @@
             }
         ],
         "headings": [
-            "<h1 class=\"sr-only\"> Online viktorina </h1>"
+            "<h1 class=\"sr-only\"> Edu Quiz </h1>"
         ],
         "header": "<header class=\"game-play-topbar\" id=\"oqPageHeader\"> <div class=\"game-play-topbar__start\"><a href=\"/uz/games/online-quiz\" class=\"game-play-topbar__action\" aria-label=\"Ortga\" title=\"Ortga\" > <svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <path d=\"M14.75 6.5L9.25 12L14.75 17.5\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> </svg> </a></div> <a href=\"/uz/games/online-quiz\" class=\"game-play-topbar__brand\" aria-label=\"EduGames.uz\"> <picture class=\"game-play-topbar__logo game-play-topbar__logo--light\"> <source media=\"(max-width: 639.98px)\" srcset=\"/images/logo/icon-b.svg\" width=\"816\" height=\"793\"> <img src=\"/images/logo/logo-horizontal-b.svg\" alt=\"\" width=\"2204\" height=\"355\" fetchpriority=\"high\"> </picture> <picture class=\"game-play-topbar__logo game-play-topbar__logo--dark\"> <source media=\"(max-width: 639.98px)\" srcset=\"/images/logo/icon-w.svg\" width=\"816\" height=\"793\"> <img src=\"/images/logo/logo-horizontal-w.svg\" alt=\"\" width=\"2204\" height=\"355\"> </picture> </a> <div class=\"game-play-topbar__end\"><span class=\"oq-conn\" id=\"oqConnState\" role=\"status\">Ulanmoqda...</span></div> </header>"
     },

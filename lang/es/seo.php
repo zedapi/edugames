@@ -72,8 +72,8 @@ return [
             'description' => 'Tira y afloja online: dos jugadores compiten en una sala desde dispositivos distintos y entran con código, enlace o QR. Juego de preguntas gratis para la clase.',
         ],
         'games_online-quiz_live' => [
-            'title' => 'Edu Quiz - EduGames.uz',
-            'description' => 'Edu Quiz: el docente abre una sala y los alumnos entran desde el móvil con un PIN o código QR, sin cuenta. Preguntas con tiempo y ranking en directo.',
+            'title' => 'Cuestionario en línea - EduGames.uz',
+            'description' => 'Cuestionario en línea (quiz): el docente abre una sala y los alumnos entran desde el móvil con un PIN o código QR, sin cuenta. Preguntas con tiempo y ranking en directo.',
         ],
         'faq_show' => [
             'title' => 'Preguntas frecuentes - EduGames.uz',

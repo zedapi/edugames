@@ -72,8 +72,8 @@ return [
             'description' => 'Online Tug of War: two players on different devices compete in one room, joining by code, link or QR code. A free question game for the classroom.',
         ],
         'games_online-quiz_live' => [
-            'title' => 'Edu Quiz - EduGames.uz',
-            'description' => 'Edu Quiz: the teacher opens a room and learners join from their phones with a PIN or QR code, no account needed. Timed questions and a live class ranking.',
+            'title' => 'Online Quiz Game - EduGames.uz',
+            'description' => 'Online Quiz: the teacher opens a room and learners join from their phones with a PIN or QR code, no account needed. Timed questions and a live class ranking.',
         ],
         'faq_show' => [
             'title' => 'Frequently asked questions - EduGames.uz',
