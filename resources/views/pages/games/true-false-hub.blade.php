@@ -26,10 +26,9 @@
                 @include('pages.games.partials.hub-header', [
                     'title' => __('true_false.hub_title'),
                     'description' => __('true_false.hub_description'),
-                    'createGameKey' => 'true-false',
                 ])
 
-                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.true-false.hub'])
+                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.true-false.hub', 'createGameKey' => 'true-false'])
             </div>
 
             @include('pages.games.partials.hub-sets-panel', [

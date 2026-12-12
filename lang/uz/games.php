@@ -215,7 +215,6 @@ return [
     'empty_title' => "Hali savol to'plami yo'q",
     'empty_text' => 'Hozircha ommaviy to\'plamlar yo\'q. Boshqa o\'qituvchilar ulashgan to\'plamlar shu yerda ko\'rinadi.',
     'back_to_games' => "O'yinlarga qaytish",
-    'breadcrumb_label' => "Sahifa yo'li",
     'back_to_hub' => "O'yin markaziga qaytish",
     'play_tug_of_war' => "O'ynash",
     'play_baraban' => 'Barabanni boshlash',

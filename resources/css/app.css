@@ -756,6 +756,52 @@ body.sidebar-mobile-open .app-shell-main {
     min-width: 0;
   }
 
+  .dashboard-page-header--centered {
+    align-items: center;
+  }
+
+  .dashboard-page-heading--centered {
+    position: relative;
+    justify-content: center;
+    gap: 0;
+    padding-inline: 3rem;
+    text-align: center;
+  }
+
+  .dashboard-page-heading--centered .dashboard-page-copy {
+    flex: 0 1 auto;
+  }
+
+  .dashboard-page-back {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 50%;
+    translate: 0 -50%;
+    display: inline-flex;
+    width: 2.5rem;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    color: var(--text-muted);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .dashboard-page-back:hover {
+    background: var(--color-gray-100);
+    color: var(--text-strong);
+  }
+
+  .dark .dashboard-page-back:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+  }
+
+  .dashboard-page-back:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(70, 95, 255, 0.4);
+  }
+
   .dashboard-page-title {
     font-size: clamp(1.25rem, 0.35vw + 1.18rem, 1.5rem);
     line-height: 1.2;

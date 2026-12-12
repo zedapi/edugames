@@ -277,7 +277,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'draft_file_notice' => 'Prüfen Sie die Angaben zum Fragenset vor dem Speichern.',
     'catalog_optional_hint' => 'Wählen Sie die passende Klasse und das passende Fach für dieses Fragenset. Falls das Fach nicht in der Liste steht, wählen Sie "Andere".',
     'back_to_games' => 'Zurück zu den Spielen',
-    'breadcrumb_label' => 'Brotkrümelnavigation',
     'back_to_hub' => 'Zurück zur Spielübersicht',
     'play_tug_of_war' => 'Spielen',
     'play_baraban' => 'Baraban spielen',

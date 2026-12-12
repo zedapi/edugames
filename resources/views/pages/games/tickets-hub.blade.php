@@ -26,10 +26,9 @@
                 @include('pages.games.partials.hub-header', [
                     'title' => __('tickets.hub_title'),
                     'description' => __('tickets.hub_description'),
-                    'createGameKey' => 'tickets',
                 ])
 
-                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.tickets.hub'])
+                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.tickets.hub', 'createGameKey' => 'tickets'])
             </div>
 
             @include('pages.games.partials.hub-sets-panel', [

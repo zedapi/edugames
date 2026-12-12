@@ -277,7 +277,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'draft_file_notice' => 'Revise la información del conjunto antes de guardarlo.',
     'catalog_optional_hint' => 'Seleccione el curso y la asignatura que correspondan a este conjunto de preguntas. Si la asignatura no aparece en la lista, elija "Otra".',
     'back_to_games' => 'Volver a los juegos',
-    'breadcrumb_label' => 'Ruta de navegación',
     'back_to_hub' => 'Volver al centro de juegos',
     'play_tug_of_war' => 'Jugar',
     'play_baraban' => 'Jugar Baraban',

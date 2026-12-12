@@ -26,10 +26,9 @@
                 @include('pages.games.partials.hub-header', [
                     'title' => __('jeopardy.hub_title'),
                     'description' => __('jeopardy.hub_description'),
-                    'createGameKey' => 'jeopardy',
                 ])
 
-                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.jeopardy.hub'])
+                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.jeopardy.hub', 'createGameKey' => 'jeopardy'])
             </div>
 
             @include('pages.games.partials.hub-sets-panel', [

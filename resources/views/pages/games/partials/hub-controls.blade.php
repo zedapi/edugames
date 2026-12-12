@@ -1,5 +1,17 @@
 @php
     use App\Support\ContentLanguages;
+    use App\Support\Localization;
+
+    $createGameKey = $createGameKey ?? null;
+
+    if (auth()->check() && ! isset($createUrl) && $createGameKey) {
+        $createUrl = Localization::path('/games/create?game='.$createGameKey);
+        $createGate = app(\App\Services\Games\GameSetQuota::class)->creationGate(
+            auth()->user(),
+            app(\App\Services\Games\GameContentService::class)->normalizeGameKey($createGameKey),
+            false,
+        );
+    }
 
     $tabParam = $tabParam ?? 'tab';
     $publicTab = $publicTab ?? 'public';
@@ -80,8 +92,9 @@
     $ddLabel = 'mb-1 inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300';
 @endphp
 
+<div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
 <div
-    class="mt-4 flex w-full rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto"
+    class="flex w-full rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto"
     role="tablist"
     aria-label="{{ __('games.collection_tabs_label') }}"
 >
@@ -102,6 +115,18 @@
             {{ $tab['label'] }}
         </button>
     @endforeach
+</div>
+
+    @auth
+        @if (isset($createUrl, $createGate))
+            @include('pages.games.partials.hub-create-action', [
+                'createUrl' => $createUrl,
+                'createLabel' => __('games.create_set_action'),
+                'createGate' => $createGate,
+                'createClass' => '',
+            ])
+        @endif
+    @endauth
 </div>
 
 <form

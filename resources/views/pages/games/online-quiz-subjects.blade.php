@@ -32,8 +32,6 @@
                 @include('pages.games.partials.hub-header', [
                     'title' => __('online-quiz.manage.index_title'),
                     'description' => __('online-quiz.manage.index_description'),
-                    'createUrl' => $createUrl,
-                    'createGate' => $createGate,
                     'secondaryActions' => [
                         ['label' => __('online-quiz.manage.open_session_page'), 'url' => $liveUrl, 'icon' => 'play-circle'],
                         ['label' => __('online-quiz.manage.open_join_page'), 'url' => $joinUrl, 'icon' => 'game'],
@@ -42,6 +40,8 @@
 
                 @include('pages.games.partials.hub-controls', [
                     'hubRouteName' => 'games.online-quiz.hub',
+                    'createUrl' => $createUrl,
+                    'createGate' => $createGate,
                     'tabParam' => 'visibility',
                     'publicTab' => GameContentService::VISIBILITY_PUBLIC,
                     'mineTab' => GameContentService::VISIBILITY_PRIVATE,

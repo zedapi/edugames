@@ -26,10 +26,9 @@
                 @include('pages.games.partials.hub-header', [
                     'title' => __('games.match_pairs_hub_title'),
                     'description' => __('games.match_pairs_description'),
-                    'createGameKey' => 'match-pairs',
                 ])
 
-                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.match-pairs.hub'])
+                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.match-pairs.hub', 'createGameKey' => 'match-pairs'])
             </div>
 
             @include('pages.games.partials.hub-sets-panel', [

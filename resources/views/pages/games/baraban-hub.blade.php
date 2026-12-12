@@ -26,10 +26,9 @@
                 @include('pages.games.partials.hub-header', [
                     'title' => __('baraban.page_title'),
                     'description' => __('baraban.catalog_description'),
-                    'createGameKey' => 'baraban',
                 ])
 
-                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.baraban.hub'])
+                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.baraban.hub', 'createGameKey' => 'baraban'])
             </div>
 
             @include('pages.games.partials.hub-sets-panel', [

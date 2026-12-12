@@ -26,10 +26,9 @@
                 @include('pages.games.partials.hub-header', [
                     'title' => __('games.tug_of_war_hub_title'),
                     'description' => __('games.tug_of_war_description'),
-                    'createGameKey' => 'tug-of-war',
                 ])
 
-                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.tug-of-war.hub'])
+                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.tug-of-war.hub', 'createGameKey' => 'tug-of-war'])
             </div>
 
             @include('pages.games.partials.hub-sets-panel', [

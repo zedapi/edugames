@@ -215,7 +215,6 @@ return [
     'empty_title' => 'No question sets yet',
     'empty_text' => 'There are no public sets yet. Sets other teachers share will appear here.',
     'back_to_games' => 'Back to games',
-    'breadcrumb_label' => 'Breadcrumb',
     'back_to_hub' => 'Back to game hub',
     'play_tug_of_war' => 'Play',
     'play_baraban' => 'Play Baraban',

@@ -26,10 +26,9 @@
                 @include('pages.games.partials.hub-header', [
                     'title' => __('grouping.title'),
                     'description' => __('grouping.description'),
-                    'createGameKey' => 'grouping',
                 ])
 
-                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.grouping.hub'])
+                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.grouping.hub', 'createGameKey' => 'grouping'])
             </div>
 
             @include('pages.games.partials.hub-sets-panel', [

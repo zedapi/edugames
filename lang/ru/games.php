@@ -271,7 +271,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'publish_failed_not_copied' => 'Набор всё ещё открывается только у вас, и ссылка не скопирована. Опубликовать не удалось: :reason',
     ],
     'back_to_games' => 'Назад к играм',
-    'breadcrumb_label' => 'Навигационная цепочка',
     'play_tug_of_war' => 'Играть',
     'play_baraban' => 'Играть в Baraban',
     'tug_of_war_title' => 'Перетягивание каната: :title',

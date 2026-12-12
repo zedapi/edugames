@@ -42,12 +42,33 @@ it('renders every game hub with the shared header and one filled create button',
     $html = $this->actingAs(User::factory()->create())
         ->get('/uz/games/'.$slug)
         ->assertOk()
-        ->assertSee('<nav aria-label="'.e(__('games.breadcrumb_label')).'">', false)
+        ->assertSee('class="dashboard-page-back"', false)
+        ->assertSee('aria-label="'.e(__('games.page_title')).'"', false)
+        ->assertDontSee('<ol class="flex min-w-0 items-center gap-1.5 text-xs', false)
         ->assertSee(__('games.create_set_action'))
         ->getContent();
 
     expect(substr_count($html, 'rounded-xl bg-brand-500 px-4 py-2.5'))->toBe(1)
-        ->and($html)->toContain('line-clamp-2');
+        ->and($html)->toContain('dashboard-page-subtitle line-clamp-1')
+        ->and($html)->not->toContain('dashboard-page-subtitle line-clamp-2')
+        ->and(substr_count($html, 'class="dashboard-page-back"'))->toBe(1);
+})->with(array_keys(STANDARD_HUBS));
+
+// The create control moved out of the header into the tab row (O-369), so the
+// row that carries the tablist is the row that has to carry it.
+it('puts the create control in the same row as the collection tabs', function (string $slug): void {
+    $html = $this->actingAs(User::factory()->create())
+        ->get('/uz/games/'.$slug)
+        ->assertOk()
+        ->getContent();
+
+    $row = strpos($html, 'sm:flex-row sm:items-center sm:justify-between');
+    $tablist = strpos($html, 'role="tablist"');
+    $create = strpos($html, 'rounded-xl bg-brand-500 px-4 py-2.5');
+
+    expect($row)->not->toBeFalse()
+        ->and($tablist)->toBeGreaterThan($row)
+        ->and($create)->toBeGreaterThan($tablist);
 })->with(array_keys(STANDARD_HUBS));
 
 it('keeps the create-form submit label separate from the hub create button', function (): void {
