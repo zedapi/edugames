@@ -9515,7 +9515,10 @@ body.oq-live-host-room .online-quiz-app.is-room-active[data-room-status="questio
 }
 
 body.oq-live-host-room .online-quiz-app.is-room-active[data-room-status="question"] #oqQuestionText {
-  grid-row: 2;
+  grid-row: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
 }
 
 body.oq-live-host-room .online-quiz-app.is-room-active[data-room-status="question"] .oq-question-media:not(.hidden) {
