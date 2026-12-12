@@ -21,6 +21,8 @@ return [
         'search_placeholder' => 'Título del libro',
         'apply' => 'Aplicar',
         'reset' => 'Restablecer',
+        'applied' => 'Filtros aplicados',
+        'remove' => 'Quitar el filtro :filter',
     ],
     'sort' => [
         'label' => 'Orden',

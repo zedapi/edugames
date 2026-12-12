@@ -4,6 +4,26 @@
     @php
         $locale = app()->getLocale();
         $resetUrl = route('library.index', ['locale' => $locale]);
+
+        // What the reader is filtering by, as removable chips: six controls do not
+        // say it, and the hub already shows the applied set this way.
+        $appliedQuery = array_filter([
+            'grade' => $filters['grade'],
+            'subject' => $filters['subject'],
+            'type' => $filters['type'],
+            'lang' => $filters['language'],
+            'q' => $filters['q'],
+        ], static fn ($value): bool => $value !== null && $value !== '' && $value !== 'all');
+
+        $chipLabel = static function (string $key, $value) use ($options): string {
+            return match ($key) {
+                'grade' => __('library.filters.grade').': '.$value,
+                'subject' => __('library.filters.subject').': '.(collect($options['subjects'])->firstWhere('value', $value)['label'] ?? $value),
+                'type' => __('library.filters.type').': '.(collect($options['types'])->firstWhere('value', $value)['label'] ?? $value),
+                'lang' => __('library.filters.language').': '.strtoupper((string) $value),
+                default => __('library.filters.search').': '.$value,
+            };
+        };
     @endphp
 
     <div class="dashboard-page">
@@ -119,6 +139,23 @@
                         </select>
                     </label>
                 </div>
+
+                @if ($appliedQuery !== [])
+                    <ul class="library-filters__chips" aria-label="{{ __('library.filters.applied') }}">
+                        @foreach ($appliedQuery as $chipKey => $chipValue)
+                            <li>
+                                <a
+                                    href="{{ $resetUrl.'?'.http_build_query(collect($appliedQuery)->except($chipKey)->merge(['sort' => $filters['sort']])->all()) }}"
+                                    class="library-chip library-chip--applied"
+                                    aria-label="{{ __('library.filters.remove', ['filter' => $chipLabel($chipKey, $chipValue)]) }}"
+                                >
+                                    {{ $chipLabel($chipKey, $chipValue) }}
+                                    <x-menu.icon name="x" class="h-3.5 w-3.5" aria-hidden="true" />
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
 
                 <div class="library-filters__actions">
                     <button type="submit" class="library-button library-button--primary">

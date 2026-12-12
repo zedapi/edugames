@@ -642,3 +642,25 @@ it('leaves the degradation behind with the read that caused it', function (): vo
     $filters = $service->filters(Request::create('/uz/library?q=fizika'));
     expect(strtolower($service->query($filters)->toSql()))->toContain('match');
 });
+
+// Six controls do not tell a reader what the list is filtered by; the hub has
+// shown the applied set as removable chips since the last wave.
+it('shows one removable chip per applied library filter', function (): void {
+    $html = (string) $this->get('/uz/library?grade=5&type=textbook&lang=uz&sort=newest')
+        ->assertOk()
+        ->getContent();
+
+    expect(substr_count($html, 'library-chip--applied'))->toBe(3)
+        ->and($html)->toContain(e(__('library.filters.applied')));
+
+    // Removing one chip drops exactly that parameter and keeps the rest.
+    expect($html)->toContain('?'.e(http_build_query(['type' => 'textbook', 'lang' => 'uz', 'sort' => 'newest'])));
+});
+
+it('shows no chips when nothing is applied', function (): void {
+    $html = (string) $this->get('/uz/library?lang=all')
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->not->toContain('library-chip--applied');
+});
