@@ -10,7 +10,7 @@ const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg
 const FIXTURE = JSON.parse(readFileSync(path.join(ROOT, 'tests/browser/support/game-hub-page.fixture.json'), 'utf8'));
 
 // The hub description the fixture renders, from lang/uz/games.php.
-const DESCRIPTION = FIXTURE.html.match(/dashboard-page-subtitle line-clamp-1">([^<]*)</)[1]
+const DESCRIPTION = FIXTURE.html.match(/dashboard-page-subtitle line-clamp-2">([^<]*)</)[1]
     .replace(/&#039;/g, "'")
     .trim();
 
