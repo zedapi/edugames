@@ -3,6 +3,7 @@
     use App\Support\Localization;
 
     $createGameKey = $createGameKey ?? null;
+    $secondaryActions = $secondaryActions ?? [];
 
     if (auth()->check() && ! isset($createUrl) && $createGameKey) {
         $createUrl = Localization::path('/games/create?game='.$createGameKey);
@@ -128,6 +129,23 @@
         @endif
     @endauth
 </div>
+
+@auth
+    @if ($secondaryActions !== [])
+        {{-- Secondary routes sit after the primary create control, never above it. --}}
+        <div class="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+            @foreach ($secondaryActions as $action)
+                <a
+                    href="{{ $action['url'] }}"
+                    class="inline-flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 active:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:active:bg-white/10 sm:px-4"
+                >
+                    <x-menu.icon :name="$action['icon']" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span class="text-center leading-tight">{{ $action['label'] }}</span>
+                </a>
+            @endforeach
+        </div>
+    @endif
+@endauth
 
 <form
     method="GET"

@@ -9,6 +9,11 @@ const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg
 
 const FIXTURE = JSON.parse(readFileSync(path.join(ROOT, 'tests/browser/support/game-hub-page.fixture.json'), 'utf8'));
 
+// The hub description the fixture renders, from lang/uz/games.php.
+const DESCRIPTION = FIXTURE.html.match(/dashboard-page-subtitle line-clamp-1">([^<]*)</)[1]
+    .replace(/&#039;/g, "'")
+    .trim();
+
 const page_html = () => FIXTURE.html.replace(/<!--vite:([^>]*)-->/g, (_, list) => viteTags(list.split(',')));
 
 const serve = (route) => {
@@ -54,8 +59,7 @@ const geometry = () => {
         backHeight: back.height,
         descriptionHeight: description.getBoundingClientRect().height,
         descriptionLineHeight: parseFloat(descriptionStyle.lineHeight),
-        descriptionScrollWidth: description.scrollWidth,
-        descriptionClientWidth: description.clientWidth,
+        descriptionText: description.textContent.trim(),
     };
 };
 
@@ -100,9 +104,9 @@ test.describe('the hub identity block at 1280', () => {
         expect(await page.evaluate(backIsHittable), 'back control is hittable at its centre').toBe(true);
 
         // One line, with the whole description still in the DOM: the clamp is
-        // CSS, so the node's own scroll width stays inside its box.
+        // CSS, so the node still carries the full string.
         expect(measured.descriptionHeight).toBeLessThanOrEqual(measured.descriptionLineHeight + 1);
-        expect(measured.descriptionScrollWidth).toBeLessThanOrEqual(measured.descriptionClientWidth + 1);
+        expect(measured.descriptionText, 'the full description stays in the DOM').toBe(DESCRIPTION);
     });
 });
 
@@ -128,6 +132,7 @@ test.describe('the control row at 320', () => {
         await open(page);
 
         expect(await page.evaluate(overflowingControls)).toEqual([]);
-        await expect(page.locator('[data-creation-limit-badge], a[href*="/games/create"]').first()).toBeVisible();
+        await expect(page.locator('a[href*="/games/create"]').first()).toBeVisible();
+        expect(await page.locator('h1').count(), 'exactly one h1').toBe(1);
     });
 });

@@ -791,6 +791,7 @@ body.sidebar-mobile-open .app-shell-main {
     text-align: center;
   }
 
+
   .dashboard-page-heading--centered .dashboard-page-copy {
     flex: 0 1 auto;
   }
@@ -821,8 +822,21 @@ body.sidebar-mobile-open .app-shell-main {
   }
 
   .dashboard-page-back:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px rgba(70, 95, 255, 0.4);
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+
+  /* On a phone the row reserves only the control's own width, and the control
+     sits on the title's first line instead of the block's centre. */
+  @media (max-width: 639.98px) {
+    .dashboard-page-heading--centered {
+      padding-inline: 2.5rem;
+    }
+
+    .dashboard-page-back {
+      top: 0;
+      translate: none;
+    }
   }
 
   .dashboard-page-title {
