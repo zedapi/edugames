@@ -327,11 +327,7 @@ return [
     'coming_soon_text' => 'More game types are being prepared.',
 
     'switch' => [
-        'title' => 'Other games',
-        'description' => 'The same questions can also be played as one of these games.',
         'current' => 'Current',
-        'show_all' => 'Show all',
-        'show_less' => 'Show less',
         'category_fallback' => 'Category :number',
         'partial_items' => ':playable of :total questions can be played in this game.',
         'partial_items_close' => 'Close',
@@ -576,6 +572,11 @@ return [
         'placeholder' => 'For example: preparatory group',
         'clear' => 'Remove',
         'confirm' => 'Save level',
+    ],
+    'play_chooser' => [
+        'title' => 'Choose a game',
+        'description' => 'This set can be played in these games.',
+        'note' => 'The set opens in the game you choose; its own game is always offered.',
     ],
     'fields' => [
         'game' => 'Game',

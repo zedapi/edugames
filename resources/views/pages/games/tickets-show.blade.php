@@ -21,7 +21,7 @@
 
     @include('partials.form-feedback')
 
-    <div class="space-y-6" x-data="{ showAnswers: false }">
+    <div class="space-y-6" x-data="{ showAnswers: false, playChooserOpen: false }">
         <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03]">
             {{-- O-372: the publish control lives in the header, so the scope that
                  owns the visibility state is the header itself. --}}
@@ -84,6 +84,7 @@
                     <div class="flex shrink-0 flex-wrap gap-2 xl:justify-end">
                         <a
                             href="{{ $playUrl }}"
+                            @if (count($switchTargets ?? []) > 1) @click.prevent="playChooserOpen = true" @endif
                             class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600"
                         >
                             <x-menu.icon name="play-circle" class="h-4 w-4" />
@@ -155,6 +156,6 @@
             </div>
         </section>
 
-        @include('pages.games.partials.switch-game')
+        @include('pages.games.partials.play-chooser')
     </div>
 @endsection

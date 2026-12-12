@@ -355,11 +355,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'empty_title' => 'Noch keine Fragensets',
     'empty_text' => 'Noch keine öffentlichen Sets. Hier erscheinen Sets, die andere Lehrkräfte teilen.',
     'switch' => [
-        'title' => 'Andere Spiele',
-        'description' => 'Dieselben Fragen können auch als eines dieser Spiele gespielt werden.',
         'current' => 'Aktuell',
-        'show_all' => 'Alle anzeigen',
-        'show_less' => 'Weniger anzeigen',
         'category_fallback' => 'Kategorie :number',
         'partial_items' => ':playable von :total Fragen lassen sich in diesem Spiel spielen.',
         'partial_items_close' => 'Schließen',
@@ -522,6 +518,11 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'placeholder' => 'Zum Beispiel: Vorschulgruppe',
         'clear' => 'Entfernen',
         'confirm' => 'Stufe speichern',
+    ],
+    'play_chooser' => [
+        'title' => 'Spiel auswählen',
+        'description' => 'Dieser Satz kann in diesen Spielen gespielt werden.',
+        'note' => 'Der Satz öffnet sich im gewählten Spiel; das eigene Spiel wird immer angeboten.',
     ],
     'fields' => [
         'game' => 'Spiel',

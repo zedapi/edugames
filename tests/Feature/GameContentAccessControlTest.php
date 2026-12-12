@@ -321,8 +321,9 @@ it('marks the correct answer on the show page for the set owner', function (): v
 
     qaAssertAnswersVisible($response);
 
-    // Projector safety: the reveal toggle still defaults to off.
-    $response->assertSee('x-data="{ showAnswers: false }"', escape: false);
+    // Projector safety: the reveal toggle still defaults to off. The page scope
+    // also owns the Play chooser's state since WP-6.
+    $response->assertSee('showAnswers: false', escape: false);
 });
 
 it('marks the correct answer on the show page for a content admin', function (): void {

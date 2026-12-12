@@ -327,11 +327,7 @@ return [
     'coming_soon_text' => "Yangi o'yin turlari tayyorlanmoqda. Kuzatib boring!",
 
     'switch' => [
-        'title' => "Boshqa o'yinlar",
-        'description' => "Shu savollarni quyidagi o'yinlardan birida ham o'ynash mumkin.",
         'current' => 'Joriy',
-        'show_all' => "Barchasini ko'rsatish",
-        'show_less' => "Kamroq ko'rsatish",
         'category_fallback' => 'Kategoriya :number',
         'partial_items' => ":total ta savoldan :playable tasi shu o'yinda o'ynaladi.",
         'partial_items_close' => 'Yopish',
@@ -576,6 +572,11 @@ return [
         'placeholder' => 'Masalan: tayyorlov guruhi',
         'clear' => 'O\'chirish',
         'confirm' => 'Darajani saqlash',
+    ],
+    'play_chooser' => [
+        'title' => 'O\'yinni tanlang',
+        'description' => 'Bu to\'plamni quyidagi o\'yinlarda o\'ynash mumkin.',
+        'note' => 'To\'plam siz tanlagan o\'yinda ochiladi; o\'zining o\'yini doim taklif qilinadi.',
     ],
     'fields' => [
         'game' => "O'yin turi",

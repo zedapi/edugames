@@ -255,3 +255,23 @@ it('renders the question list with markers and a true-false pair', function (): 
         ->and($html)->toContain('>B<')
         ->and($html)->not->toContain('type="radio"');
 });
+
+// WP-6 / O-368: Play opens a chooser of the games the set can be played in. The
+// cards are server-rendered anchors on all five show views, and a set playable
+// in one game only never gets the dialog.
+it('renders the play chooser anchors on the set page when more than one game is offered', function (): void {
+    $owner = User::factory()->create();
+    $set = shareFixtureSet($owner);
+
+    $html = (string) $this->actingAs($owner)
+        ->get('/uz/games/'.$set->uuid)
+        ->assertOk()
+        ->assertDontSee(__('games.switch.partial_items', ['playable' => 1, 'total' => 2], 'uz'))
+        ->getContent();
+
+    expect($html)->toContain('id="playChooserTitle"')
+        ->and($html)->toContain('data-play-chooser-card')
+        ->and($html)->toContain('playChooserOpen = true')
+        ->and(substr_count($html, 'data-play-chooser-card'))->toBeGreaterThan(1)
+        ->and($html)->toContain('aria-current="true"');
+});

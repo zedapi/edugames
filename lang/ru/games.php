@@ -359,6 +359,11 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'clear' => 'Удалить',
         'confirm' => 'Сохранить уровень',
     ],
+    'play_chooser' => [
+        'title' => 'Выберите игру',
+        'description' => 'Этот набор можно сыграть в следующих играх.',
+        'note' => 'Набор откроется в выбранной игре; собственная игра набора предлагается всегда.',
+    ],
     'fields' => [
         'game' => 'Игра',
         'title' => 'Название набора вопросов',
@@ -481,11 +486,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'mental_arithmetic_title' => 'Ментальная арифметика',
     'mental_arithmetic_description' => 'Тренажёр флеш-анзан: складывайте, вычитайте, умножайте и делите числа, мелькающие на экране. Развивайте скорость мышления и память.',
     'switch' => [
-        'title' => 'Другие игры',
-        'description' => 'Эти же вопросы можно сыграть и в одной из этих игр.',
         'current' => 'Текущая',
-        'show_all' => 'Показать все',
-        'show_less' => 'Свернуть',
         'category_fallback' => 'Категория :number',
         'partial_items' => 'В этой игре можно сыграть :playable из :total вопросов.',
         'partial_items_close' => 'Закрыть',

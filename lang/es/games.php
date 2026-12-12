@@ -355,11 +355,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'empty_title' => 'Aún no hay conjuntos de preguntas',
     'empty_text' => 'Todavía no hay conjuntos públicos. Aquí aparecerán los conjuntos que compartan otros docentes.',
     'switch' => [
-        'title' => 'Otros juegos',
-        'description' => 'Las mismas preguntas también se pueden jugar como uno de estos juegos.',
         'current' => 'Actual',
-        'show_all' => 'Ver todos',
-        'show_less' => 'Ver menos',
         'category_fallback' => 'Categoría :number',
         'partial_items' => ':playable de :total preguntas se pueden jugar en este juego.',
         'partial_items_close' => 'Cerrar',
@@ -525,6 +521,11 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'placeholder' => 'Por ejemplo: grupo preparatorio',
         'clear' => 'Quitar',
         'confirm' => 'Guardar nivel',
+    ],
+    'play_chooser' => [
+        'title' => 'Elija un juego',
+        'description' => 'Este conjunto se puede jugar en estos juegos.',
+        'note' => 'El conjunto se abre en el juego elegido; su propio juego siempre se ofrece.',
     ],
     'fields' => [
         'game' => 'Juego',
