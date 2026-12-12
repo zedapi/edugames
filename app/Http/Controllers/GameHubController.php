@@ -358,12 +358,12 @@ class GameHubController extends Controller
                         $grades = collect([(int) $set->grade_id])
                             ->merge(array_map('intval', (array) ($config['grade_ids'] ?? [])))
                             ->filter(fn (int $grade): bool => $grade > 0)
-                            ->unique()
-                            ->map(fn (int $grade): int|string => $grade);
+                            ->unique();
 
                         // A set whose level is the author's own text has no grade
                         // to count toward, so it counts toward the Other key the
                         // filter sends as its own parameter (O-366).
+                        /** @var \Illuminate\Support\Collection<int, int|string> $grades */
                         if ($grades->isEmpty() && trim((string) ($config['grade_other'] ?? '')) !== '') {
                             $grades = collect([self::GRADE_OTHER_KEY]);
                         }

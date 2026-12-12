@@ -209,7 +209,7 @@ it('stores a free level from every builder that posts a grade', function (string
 it('keeps one free-level control per builder', function (string $view): void {
     $markup = (string) file_get_contents(resource_path('views/pages/games/partials/'.$view));
 
-    expect(substr_count($markup, 'name="grade_other"') + substr_count($markup, "grade-other-island"))->toBe(1);
+    expect(substr_count($markup, 'name="grade_other"') + substr_count($markup, 'grade-other-island'))->toBe(1);
 })->with([
     'content-set-form.blade.php',
     'grouping-form.blade.php',
