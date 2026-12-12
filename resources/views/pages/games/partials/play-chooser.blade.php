@@ -33,7 +33,7 @@
                     type="button"
                     @click="playChooserOpen = false"
                     class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-gray-500 transition hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5"
-                    aria-label="{{ __('common.close') }}"
+                    aria-label="{{ __('navigation.close') }}"
                 >
                     <x-menu.icon name="x" class="h-5 w-5" aria-hidden="true" />
                 </button>
