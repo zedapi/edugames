@@ -711,6 +711,8 @@ return [
         'grade_required' => "Savol to'plami uchun sinfni tanlang.",
         'subject_required' => "Savol to'plami uchun fanni tanlang.",
         'title_max' => "Savol to'plam nomi :max belgidan oshmasin.",
+        'description_required' => 'Savol to\'plamiga qisqacha izoh yozing.',
+        'description_min' => 'Qisqacha izoh kamida :min ta belgidan iborat bo\'lishi kerak.',
         'description_max' => 'Tavsif :max belgidan oshmasin.',
         'prompt_max' => 'Savol matni :max belgidan oshmasin.',
         'option_max' => 'Javob varianti :max belgidan oshmasin.',

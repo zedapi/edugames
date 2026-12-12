@@ -84,6 +84,8 @@
                 subjectGrade: @js(__('games.validation.subject_grade')),
                 titleMax: @js(__('games.validation.title_max', ['max' => 150])),
                 descriptionMax: @js(__('games.validation.description_max', ['max' => 300])),
+                descriptionMin: @js(__('games.validation.description_min', ['min' => 20])),
+                descriptionRequired: @js(__('games.validation.description_required')),
                 pairTextMax: @js(__('games.validation.pair_text_max', ['max' => 1000])),
                 limitReached: @js(__('games.errors.question_limit_reached', ['max' => $limits['max']])),
                 leftTextRequired: @js(__('games.match_pairs.validation.left_text_required')),

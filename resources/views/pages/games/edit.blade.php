@@ -128,6 +128,8 @@
                 subjectGrade: @js(__('games.validation.subject_grade')),
                 titleMax: @js(__('games.validation.title_max', ['max' => 150])),
                 descriptionMax: @js(__('games.validation.description_max', ['max' => 300])),
+                descriptionMin: @js(__('games.validation.description_min', ['min' => 20])),
+                descriptionRequired: @js(__('games.validation.description_required')),
                 promptMax: @js(__('games.validation.prompt_max', ['max' => 1000])),
                 optionMax: @js(__('games.validation.option_max', ['max' => 500])),
                 promptRequired: @js(__('games.validation.prompt_required')),

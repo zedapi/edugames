@@ -24,7 +24,7 @@ trait ValidatesGroupingContent
         return [
             'game_key' => ['required', 'string', Rule::in(array_keys((array) config('games.supported_games', [])))],
             'title' => ['required', 'string', 'min:3', 'max:150'],
-            'description' => ['nullable', 'string', 'max:300'],
+            'description' => ['required', 'string', 'min:20', 'max:300'],
             'cover_image' => $coverImageRules,
             ...$this->coverMediaRules(),
             'remove_cover_image' => ['nullable', 'boolean'],

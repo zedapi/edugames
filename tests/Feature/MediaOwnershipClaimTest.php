@@ -83,7 +83,7 @@ function mediaClaimGamePayload(array $overrides = []): array
     return array_replace_recursive([
         'game_key' => GameContentService::GAME_BARABAN,
         'title' => 'Media claim set',
-        'description' => 'Ownership fixture',
+        'description' => 'Ownership fixture for the media claim suite.',
         'language' => 'uz',
         'grade_ids' => [mediaClaimGradeId()],
         'subject_id' => 'other',
@@ -100,6 +100,7 @@ function mediaClaimMatchPairsPayload(): array
     return [
         'game_key' => GameContentService::GAME_MATCH_PAIRS,
         'title' => 'Media claim pairs',
+        'description' => 'Media claim fixture for the match pairs suite.',
         'language' => 'uz',
         'grade_ids' => [mediaClaimGradeId()],
         'subject_id' => 'other',
@@ -121,6 +122,7 @@ function mediaClaimGroupingPayload(): array
     return [
         'game_key' => GameContentService::GAME_GROUPING,
         'title' => 'Media claim grouping',
+        'description' => 'Media claim fixture for the grouping suite.',
         'language' => 'uz',
         'grade_ids' => [mediaClaimGradeId()],
         'subject_id' => 'other',

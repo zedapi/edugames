@@ -616,6 +616,8 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'grade_required' => 'Seleccione el curso del conjunto de preguntas.',
         'subject_required' => 'Seleccione la asignatura del conjunto de preguntas.',
         'title_max' => 'El nombre del conjunto no puede superar :max caracteres.',
+        'description_required' => 'Escriba una descripción breve del conjunto de preguntas.',
+        'description_min' => 'La descripción debe tener al menos :min caracteres.',
         'description_max' => 'La descripción no puede superar :max caracteres.',
         'prompt_max' => 'El texto de la pregunta no puede superar :max caracteres.',
         'option_max' => 'Una opción de respuesta no puede superar :max caracteres.',

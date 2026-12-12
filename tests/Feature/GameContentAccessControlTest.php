@@ -44,7 +44,7 @@ if (! function_exists('qaGamePayload')) {
 
         return array_replace_recursive([
             'title' => 'Arqon tortish to\'plami',
-            'description' => 'QA test to\'plami',
+            'description' => 'QA test to\'plami: sinov uchun tayyorlangan savollar.',
             'game_key' => GameContentService::GAME_TUG_OF_WAR,
             'language' => 'uz',
             'grade_id' => $gradeId,
@@ -137,7 +137,7 @@ it('lets the owner rename a set via the meta endpoint and persists the change', 
     $this->actingAs($owner)
         ->patchJson('/uz/games/'.$set->uuid.'/meta', [
             'title' => 'After rename',
-            'description' => 'Fresh description',
+            'description' => 'Fresh description for the renamed set.',
         ])
         ->assertOk()
         ->assertJsonPath('data.title', 'After rename');
@@ -145,7 +145,34 @@ it('lets the owner rename a set via the meta endpoint and persists the change', 
     $fresh = $set->fresh();
 
     expect($fresh->title)->toBe('After rename')
-        ->and($fresh->description)->toBe('Fresh description');
+        ->and($fresh->description)->toBe('Fresh description for the renamed set.');
+});
+
+// updateMeta is the second writer of the same column, so the floor the builders
+// enforce holds here too and an empty description is refused, never stored null.
+it('refuses a meta update whose description is shorter than the shared floor', function (): void {
+    $owner = User::factory()->create();
+    $set = qaCreateSet($owner, ['title' => 'Valid original title']);
+    $before = $set->description;
+
+    $this->actingAs($owner)
+        ->patchJson('/uz/games/'.$set->uuid.'/meta', [
+            'title' => 'After rename',
+            'description' => 'Too short',
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['description']);
+
+    $this->actingAs($owner)
+        ->patchJson('/uz/games/'.$set->uuid.'/meta', [
+            'title' => 'After rename',
+            'description' => '',
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['description']);
+
+    expect($set->fresh()->description)->toBe($before)
+        ->and($set->fresh()->title)->toBe('Valid original title');
 });
 
 it('rejects a meta update whose title is shorter than the minimum length', function (): void {
@@ -364,7 +391,7 @@ function qaJeopardyPayload(): array
     return [
         'game_key' => GameContentService::GAME_JEOPARDY,
         'title' => 'Jeopardy javob probasi',
-        'description' => 'QA jeopardy taxtasi',
+        'description' => 'QA jeopardy taxtasi: sinov uchun tayyorlangan savollar.',
         'language' => 'uz',
         'grade_id' => qaGradeId(),
         'grade_ids' => [qaGradeId()],
@@ -392,7 +419,7 @@ function qaTicketsPayload(): array
     return [
         'game_key' => GameContentService::GAME_TICKETS,
         'title' => 'Bilet javob probasi',
-        'description' => 'QA bilet to\'plami',
+        'description' => 'QA bilet to\'plami: sinov uchun tayyorlangan savollar.',
         'language' => 'uz',
         'grade_id' => qaGradeId(),
         'grade_ids' => [qaGradeId()],
@@ -417,7 +444,7 @@ function qaGroupingPayload(): array
     return [
         'game_key' => GameContentService::GAME_GROUPING,
         'title' => 'Guruhlash javob probasi',
-        'description' => 'QA guruhlash to\'plami',
+        'description' => 'QA guruhlash to\'plami: sinov uchun savollar to\'plami.',
         'language' => 'uz',
         'grade_id' => qaGradeId(),
         'grade_ids' => [qaGradeId()],
@@ -436,7 +463,7 @@ function qaMatchPairsPayload(): array
     return [
         'game_key' => GameContentService::GAME_MATCH_PAIRS,
         'title' => 'Juftlik javob probasi',
-        'description' => 'QA juftlik to\'plami',
+        'description' => 'QA juftlik to\'plami: sinov uchun savollar to\'plami.',
         'language' => 'uz',
         'grade_id' => qaGradeId(),
         'grade_ids' => [qaGradeId()],

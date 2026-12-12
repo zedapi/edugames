@@ -18,6 +18,8 @@
             'titleMin' => __('games.validation.title_min'),
             'titleMax' => __('games.validation.title_max', ['max' => 150]),
             'descriptionMax' => __('games.validation.description_max', ['max' => 300]),
+            'descriptionMin' => __('games.validation.description_min', ['min' => 20]),
+            'descriptionRequired' => __('games.validation.description_required'),
             'languageRequired' => __('games.validation.language_required'),
             'gradeRequired' => __('games.validation.grade_required'),
             'subjectRequired' => __('games.validation.subject_required'),

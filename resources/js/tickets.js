@@ -290,7 +290,17 @@ window.ticketsBuilder = (boot = {}, extras = {}) => ({
     },
 
     descriptionIssue() {
-        return this.description.length > 300 ? this.label('descriptionMax', { max: 300 }) : '';
+        const value = String(this.description || '').trim();
+
+        if (value === '') {
+            return this.label('descriptionRequired');
+        }
+
+        if (value.length < 20) {
+            return this.label('descriptionMin', { min: 20 });
+        }
+
+        return value.length > 300 ? this.label('descriptionMax', { max: 300 }) : '';
     },
 
     languageIssue() {

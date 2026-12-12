@@ -612,6 +612,8 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'grade_required' => 'Wählen Sie die Klasse für das Fragenset.',
         'subject_required' => 'Wählen Sie das Fach für das Fragenset.',
         'title_max' => 'Der Name des Fragensets darf höchstens :max Zeichen lang sein.',
+        'description_required' => 'Schreiben Sie eine kurze Beschreibung des Fragensatzes.',
+        'description_min' => 'Die Beschreibung muss mindestens :min Zeichen lang sein.',
         'description_max' => 'Die Beschreibung darf höchstens :max Zeichen lang sein.',
         'prompt_max' => 'Der Fragetext darf höchstens :max Zeichen lang sein.',
         'option_max' => 'Eine Antwortoption darf höchstens :max Zeichen lang sein.',

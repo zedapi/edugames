@@ -711,6 +711,8 @@ return [
         'grade_required' => 'Select the grade for the question set.',
         'subject_required' => 'Select the subject for the question set.',
         'title_max' => 'The question set name may not be longer than :max characters.',
+        'description_required' => 'Write a short description of the question set.',
+        'description_min' => 'The description must be at least :min characters.',
         'description_max' => 'The description may not be longer than :max characters.',
         'prompt_max' => 'The question text may not be longer than :max characters.',
         'option_max' => 'An answer option may not be longer than :max characters.',

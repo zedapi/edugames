@@ -934,7 +934,17 @@ window.groupingBuilder = (config = {}) => ({
         return String(this.form.title || '').length > 150 ? this.label('titleMax', { max: 150 }) : '';
     },
     descriptionIssue() {
-        return String(this.form.description || '').length > 300 ? this.label('descriptionMax', { max: 300 }) : '';
+        const value = String(this.form.description || '').trim();
+
+        if (value === '') {
+            return this.label('descriptionRequired');
+        }
+
+        if (value.length < 20) {
+            return this.label('descriptionMin', { min: 20 });
+        }
+
+        return value.length > 300 ? this.label('descriptionMax', { max: 300 }) : '';
     },
     languageIssue() {
         return text(this.form.language) === '' ? this.label('languageRequired') : '';

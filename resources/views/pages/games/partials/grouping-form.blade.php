@@ -45,6 +45,8 @@
             titleMin: @js(__('games.validation.title_min')),
             titleMax: @js(__('games.validation.title_max', ['max' => 150])),
             descriptionMax: @js(__('games.validation.description_max', ['max' => 300])),
+            descriptionMin: @js(__('games.validation.description_min', ['min' => 20])),
+            descriptionRequired: @js(__('games.validation.description_required')),
             languageRequired: @js(__('games.validation.language_required')),
             gradeRequired: @js(__('games.validation.grade_required')),
             subjectRequired: @js(__('games.validation.subject_required')),

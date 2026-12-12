@@ -1000,6 +1000,16 @@ window.matchPairsBuilder = (config = {}) => ({
         return this.lengthLimitIssue(this.form.title, 150, this.labels.titleMax);
     },
     descriptionIssue() {
+        const value = normalizeString(this.form.description);
+
+        if (value === '') {
+            return this.labels.descriptionRequired || '';
+        }
+
+        if (value.length < 20) {
+            return String(this.labels.descriptionMin || '').replace(':min', '20');
+        }
+
         return this.lengthLimitIssue(this.form.description, 300, this.labels.descriptionMax);
     },
     languageIssue() {

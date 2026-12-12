@@ -9668,6 +9668,7 @@ window.gameContentBuilder = (config = {}) => ({
     serverErrors: [],
     touchedFields: {
         title: false,
+        description: false,
         language: false,
         grade: false,
         subject: false,
@@ -10665,7 +10666,7 @@ window.gameContentBuilder = (config = {}) => ({
         };
 
         add(this.fieldTarget('title', 0, '#title'), this.titleError() || this.titleMaxError());
-        add(this.fieldTarget('description', 1, '#description'), this.descriptionMaxError());
+        add(this.fieldTarget('description', 1, '#description'), this.descriptionError() || this.descriptionMaxError());
         add(this.fieldTarget('grade', 2, '[data-builder-field="grade"] button'), this.gradeError());
         add(this.fieldTarget('cover', 3), this.coverUploading ? (this.labels.imageUploading || 'Uploading...') : '');
         add(this.fieldTarget('language', 4, '[data-builder-field="language"] button'), this.languageError());
@@ -11044,7 +11045,7 @@ window.gameContentBuilder = (config = {}) => ({
         return first && typeof first === 'object' && typeof first.message === 'string' ? first.message : '';
     },
     validateRequiredMetadata() {
-        return this.languageError() || this.gradeError() || this.subjectError();
+        return this.descriptionError() || this.languageError() || this.gradeError() || this.subjectError();
     },
     markFieldTouched(field) {
         const key = String(field || '').trim();
@@ -11111,6 +11112,19 @@ window.gameContentBuilder = (config = {}) => ({
 
         if (value.length < 3) {
             return this.labels.titleMin || '';
+        }
+
+        return '';
+    },
+    descriptionError() {
+        const value = String(this.form.description || '').trim();
+
+        if (value === '') {
+            return this.labels.descriptionRequired || '';
+        }
+
+        if (value.length < 20) {
+            return String(this.labels.descriptionMin || '').replace(':min', '20');
         }
 
         return '';
