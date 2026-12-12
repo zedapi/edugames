@@ -114,12 +114,12 @@
             :back-href="$gameMeta['hub_url']"
             :back-label="__('games.back_to_hub')"
             :title="__('games.create_title')"
-            :description="__('games.create_subtitle')"
         />
 
         @include('pages.games.partials.creation-gate-notice')
 
         @include('pages.games.partials.content-set-form', [
+            'panelIntro' => __('games.create_subtitle'),
             'formAction' => route('games.store', ['locale' => app()->getLocale()]),
             'submitLabel' => __('games.create_set'),
             'secondaryLabel' => __('games.clear_short'),

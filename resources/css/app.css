@@ -756,6 +756,29 @@ body.sidebar-mobile-open .app-shell-main {
     min-width: 0;
   }
 
+  /* One width scale for content dialogs (O-373): confirmations, forms, lists.
+     Below md every dialog is full width inside its 16px gutter. */
+  .dialog-width-confirm,
+  .dialog-width-form,
+  .dialog-width-list {
+    width: 100%;
+    max-width: calc(100vw - 2rem);
+  }
+
+  @media (min-width: 768px) {
+    .dialog-width-confirm {
+      max-width: min(30rem, calc(100vw - 2rem));
+    }
+
+    .dialog-width-form {
+      max-width: min(40rem, calc(100vw - 2rem));
+    }
+
+    .dialog-width-list {
+      max-width: min(51.25rem, calc(100vw - 2rem));
+    }
+  }
+
   .dashboard-page-header--centered {
     align-items: center;
   }

@@ -146,10 +146,10 @@
             :back-href="Localization::path('/games/'.$set->uuid)"
             :back-label="__('games.back_to_games')"
             :title="__('games.edit_title', ['title' => $set->title])"
-            :description="$gameMeta['description']"
         />
 
         @include('pages.games.partials.content-set-form', [
+            'panelIntro' => $gameMeta['description'],
             'formAction' => route('games.update', ['locale' => app()->getLocale(), 'contentSet' => $set]),
             'httpMethod' => 'PUT',
             'submitLabel' => __('games.update_set'),

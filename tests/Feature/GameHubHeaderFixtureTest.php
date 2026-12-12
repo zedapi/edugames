@@ -78,3 +78,24 @@ it('keeps the game hub fixture equal to the rendered hub', function (): void {
 
     expect(json_decode((string) file_get_contents($path), true))->toBe($rendered);
 });
+
+it('keeps the builder page fixture equal to the rendered builder', function (): void {
+    expect(config('database.default'))->toBe('sqlite')
+        ->and(config('database.connections.sqlite.database'))->toBe(':memory:');
+
+    $owner = User::factory()->create(['name' => 'Harness Teacher', 'email' => 'harness.teacher@example.test']);
+
+    $this->swap(Vite::class, hubHeaderMarkingVite());
+
+    $rendered = hubHeaderFixture(
+        $this->actingAs($owner)->get('/uz/games/create?game=tug-of-war')->assertOk()->getContent()
+    );
+
+    $path = base_path(getenv('GAME_BUILDER_FIXTURE_PATH') ?: 'tests/browser/support/game-builder-page.fixture.json');
+
+    if (getenv('GAME_HUB_FIXTURE_WRITE') === '1') {
+        file_put_contents($path, json_encode($rendered, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
+    }
+
+    expect(json_decode((string) file_get_contents($path), true))->toBe($rendered);
+});

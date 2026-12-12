@@ -30,9 +30,13 @@
     <x-games.builder-panel
         body-class="space-y-4 p-3 sm:space-y-5 sm:p-5"
     >
+            @if (filled($panelIntro ?? null))
+                <p class="max-w-3xl break-words text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $panelIntro }}</p>
+            @endif
+
             {{-- Top: title + description on the left; grade + cover beside them on the right. --}}
             <div class="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
-                <div class="min-w-0 space-y-4 rounded-2xl border border-gray-100 bg-gray-50/70 p-3 sm:space-y-5 sm:p-4 dark:border-gray-800 dark:bg-white/[0.02]">
+                <div class="min-w-0 space-y-4 sm:space-y-5">
                     <div class="builder-anchor" data-builder-field="title" :data-invalid="isMarked('title') ? 'true' : null">
                         <div class="mb-1.5 flex items-center justify-between gap-2">
                             <label for="title" data-builder-label class="inline-flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -58,7 +62,7 @@
                     </div>
                 </div>
 
-                <div class="min-w-0 space-y-4 rounded-2xl border border-gray-100 bg-gray-50/70 p-3 sm:space-y-5 sm:p-4 dark:border-gray-800 dark:bg-white/[0.02]">
+                <div class="min-w-0 space-y-4 sm:space-y-5">
                     <div class="builder-anchor" data-builder-field="grade" role="group" aria-labelledby="builderGradeLabel" :data-invalid="isMarked('grade') ? 'true' : null" :aria-describedby="isMarked('grade') ? 'builderGradeError' : null">
                         <div id="builderGradeLabel" data-builder-label class="mb-2 inline-flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                             <x-menu.icon name="article" class="h-4 w-4 text-brand-500" />
@@ -116,8 +120,7 @@
             </div>
 
             {{-- Bottom: language / subject / visibility in an auto-responsive row. --}}
-            <div class="rounded-2xl border border-gray-100 bg-gray-50/70 p-3 sm:p-4 dark:border-gray-800 dark:bg-white/[0.02]">
-                <div class="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <div class="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
                 <div
                     class="builder-anchor"
                     data-builder-field="language"
@@ -238,7 +241,6 @@
                     <p class="mt-2 text-xs leading-5 text-amber-600 dark:text-amber-400" x-show="questions.length < {{ $publicMin }}" x-cloak>{{ __('games.public_requires_min', ['min' => $publicMin]) }}</p>
                 </div>
                 </div>
-            </div>
     </x-games.builder-panel>
 
     <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03]">
