@@ -110,7 +110,7 @@ it('gives each game hub its own snippet, explainer, breadcrumb trail and JSON-LD
     // The visual breadcrumb went with O-369; the one in-page route upward is
     // the header's back control, and the trail itself stays in the JSON-LD.
     expect($xpath->query('//div[contains(@class, "dashboard-page-header")]//a[@href="'.$gamesUrl.'"]')->length)->toBe(1)
-        ->and($xpath->query('//a[contains(@class, "dashboard-page-back")][@href="'.$gamesUrl.'"][@aria-label]')->length)->toBe(1)
+        ->and($xpath->query('//a[contains(@class, "dashboard-page-tile--back")][@href="'.$gamesUrl.'"][@aria-label]')->length)->toBe(1)
         ->and($xpath->query('//div[contains(@class, "dashboard-page-header")]//nav[@aria-label]/ol')->length)->toBe(0)
         ->and(trim($xpath->query('//h1')->item(0)?->textContent ?? ''))->not->toBe('');
 

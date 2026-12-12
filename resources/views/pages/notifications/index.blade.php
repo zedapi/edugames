@@ -28,16 +28,11 @@
     <div class="dashboard-page" x-data="notificationPage({{ \Illuminate\Support\Js::from($pageConfig) }})">
         <section class="dashboard-surface dashboard-surface--viewport notification-stream">
             <div class="dashboard-surface-header">
-                <div class="dashboard-page-header">
-                    <div class="dashboard-page-heading">
-                        <span class="dashboard-page-icon">
-                            <x-menu.icon name="notification" class="h-6 w-6" />
-                        </span>
-                        <div class="dashboard-page-copy">
-                            <h1 class="dashboard-page-title">{{ __('notifications.page_title') }}</h1>
-                        </div>
-                    </div>
-                    <p class="dashboard-page-subtitle">{{ __('notifications.page_subtitle') }}</p>
+                <x-page-header
+                    icon="notification"
+                    :title="__('notifications.page_title')"
+                    :description="__('notifications.page_subtitle')"
+                >
 
                     <div x-show="notifications.length > 0" x-cloak class="no-scrollbar mt-4 flex w-full min-w-0 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto sm:overflow-x-visible">
                         @php
@@ -59,7 +54,7 @@
                             <span :class="activeFilter === 'read' ? @js($notifBadgeActive) : @js($notifBadgeIdle)" x-text="filterCount('read')"></span>
                         </button>
                     </div>
-                </div>
+                </x-page-header>
 
                 <div class="dashboard-page-actions" x-show="unreadCount > 0" x-cloak>
                     <button

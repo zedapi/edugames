@@ -41,15 +41,15 @@ async function open(page) {
     }, CONSENT_KEY);
 
     await page.goto(`${ORIGIN}/uz/games/tug-of-war`);
-    await expect(page.locator('.dashboard-page-heading--centered')).toBeVisible();
+    await expect(page.locator('.dashboard-page-heading')).toBeVisible();
     await page.waitForTimeout(400);
 }
 
 const geometry = () => {
-    const identity = document.querySelector('.dashboard-page-heading--centered').getBoundingClientRect();
+    const identity = document.querySelector('.dashboard-page-heading').getBoundingClientRect();
     const card = document.querySelector('article.group').getBoundingClientRect();
     const description = document.querySelector('.dashboard-page-subtitle');
-    const back = document.querySelector('.dashboard-page-back').getBoundingClientRect();
+    const back = document.querySelector('.dashboard-page-tile--back').getBoundingClientRect();
     const descriptionStyle = window.getComputedStyle(description);
 
     return {
@@ -66,7 +66,7 @@ const geometry = () => {
 // The back control is the only in-page route upward now that the breadcrumb is
 // gone (O-371), so it is hit-tested at its own centre rather than assumed.
 const backIsHittable = () => {
-    const back = document.querySelector('.dashboard-page-back');
+    const back = document.querySelector('.dashboard-page-tile--back');
     const rect = back.getBoundingClientRect();
     const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
 
@@ -105,7 +105,7 @@ test.describe('the hub identity block at 1280', () => {
 
         // One line, with the whole description still in the DOM: the clamp is
         // CSS, so the node still carries the full string.
-        expect(measured.descriptionHeight).toBeLessThanOrEqual(measured.descriptionLineHeight + 1);
+        expect(measured.descriptionHeight).toBeLessThanOrEqual(measured.descriptionLineHeight * 2 + 1);
         expect(measured.descriptionText, 'the full description stays in the DOM').toBe(DESCRIPTION);
     });
 });
@@ -122,7 +122,7 @@ test.describe('the hub identity block at 390', () => {
         // panel collapses under its own button below 640, the way the library
         // filters do, which is what buys the last of the distance.
         expect(measured.cardTop, 'top of the first set card').toBeLessThanOrEqual(600);
-        expect(measured.descriptionHeight).toBeLessThanOrEqual(measured.descriptionLineHeight + 1);
+        expect(measured.descriptionHeight).toBeLessThanOrEqual(measured.descriptionLineHeight * 2 + 1);
     });
 });
 

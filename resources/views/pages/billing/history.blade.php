@@ -275,17 +275,11 @@
     <div class="dashboard-page" x-data="paymentHistoryPage(@js($refundConfig))">
         <section class="dashboard-surface">
             <div class="dashboard-surface-header py-3 lg:py-4">
-                <div class="dashboard-page-header">
-                    <div class="dashboard-page-heading">
-                        <span class="dashboard-page-icon">
-                            <x-menu.icon name="article" class="h-6 w-6" aria-hidden="true" />
-                        </span>
-                        <div class="dashboard-page-copy">
-                            <h1 class="dashboard-page-title">{{ __('billing.history_title') }}</h1>
-                        </div>
-                    </div>
-                    <p class="dashboard-page-subtitle">{{ __('billing.history_subtitle') }}</p>
-                </div>
+                <x-page-header
+                    icon="article"
+                    :title="__('billing.history_title')"
+                    :description="__('billing.history_subtitle')"
+                />
 
                 <div class="dashboard-page-actions">
                     @if ($providerSubscriptionRenewing ?? false)

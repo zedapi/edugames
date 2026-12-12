@@ -19,35 +19,20 @@
     <div class="dashboard-page">
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header">
-                <div class="dashboard-page-header">
-                    <div class="dashboard-page-heading">
-                        <span class="dashboard-page-icon">
-                            <x-menu.icon name="article" class="h-6 w-6" />
-                        </span>
-                        <div class="dashboard-page-copy">
-                            @if ($selectedCategory)
-                                <h1 class="dashboard-page-title">
-                                    {{ $selectedCategory->title }}
-                                </h1>
-                            @else
-                                <h1 class="dashboard-page-title">
-                                    {{ __('blog.overview_title') }}
-                                </h1>
-                            @endif
-                        </div>
-                    </div>
-                    <p class="dashboard-page-subtitle">
-                        {{ $selectedCategory?->description ?: __('blog.page_description') }}
-                    </p>
+                <x-page-header
+                    icon="article"
+                    :title="$selectedCategory ? $selectedCategory->title : __('blog.overview_title')"
+                    :description="$selectedCategory?->description ?: __('blog.page_description')"
+                >
 
                     <nav class="mt-5 w-full min-w-0" aria-labelledby="blog-categories-label">
                         <p id="blog-categories-label" class="text-xs font-semibold text-gray-500 dark:text-gray-400">{{ __('blog.categories_label') }}</p>
 
-                        <div class="mt-2 flex w-full flex-wrap gap-1 rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:w-fit sm:max-w-full">
+                        <div class="no-scrollbar mt-2 flex w-full min-w-0 gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:w-fit sm:max-w-full">
                             <a
                                 href="{{ route('blog.index', ['locale' => app()->getLocale(), 'sort' => $sort]) }}"
                                 @if ($selectedCategory === null) aria-current="page" @endif
-                                class="inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm transition {{ $selectedCategory === null ? 'bg-white font-semibold text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white' : 'font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200' }}"
+                                class="inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm transition {{ $selectedCategory === null ? 'bg-white font-semibold text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white' : 'font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200' }}"
                             >
                                 <x-menu.icon name="article" class="h-4 w-4 shrink-0" aria-hidden="true" />
                                 {{ __('blog.all_categories') }}
@@ -57,7 +42,7 @@
                                 <a
                                     href="{{ route('blog.category', ['locale' => app()->getLocale(), 'slug' => $category->slug, 'sort' => $sort]) }}"
                                     @if ($selectedCategory?->is($category)) aria-current="page" @endif
-                                    class="inline-flex min-h-10 min-w-0 max-w-full items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm transition {{ $selectedCategory?->is($category) ? 'bg-white font-semibold text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white' : 'font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200' }}"
+                                    class="inline-flex min-h-10 shrink-0 max-w-full items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm transition {{ $selectedCategory?->is($category) ? 'bg-white font-semibold text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white' : 'font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200' }}"
                                 >
                                     <x-menu.icon name="article" class="h-4 w-4 shrink-0" aria-hidden="true" />
                                     <span class="min-w-0 truncate">{{ $category->title }}</span>
@@ -66,7 +51,7 @@
                                     </span>
                                 </a>
                             @endforeach
-                        </div>
+                        </x-page-header>
                     </nav>
                 </div>
 

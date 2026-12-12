@@ -128,7 +128,7 @@ for (const width of [390, 768, 1280, 1920]) {
             }, CONSENT_KEY);
 
             await page.goto(`${ORIGIN}/uz/games/tug-of-war`);
-            await expect(page.locator('.dashboard-page-heading--centered')).toBeVisible();
+            await expect(page.locator('.dashboard-page-heading')).toBeVisible();
             // Reached through the real flow: the card's settings menu, then its
             // own edit item, which is what dispatches open-edit-meta.
             await page.locator('article.group button[aria-label="Savol to\'plam sozlamalari"]').first().click();

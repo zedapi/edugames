@@ -119,17 +119,11 @@
     >
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header">
-                <div class="dashboard-page-header">
-                    <div class="dashboard-page-heading">
-                        <span class="dashboard-page-icon">
-                            <x-menu.icon name="support" class="h-6 w-6" />
-                        </span>
-                        <div class="dashboard-page-copy">
-                            <h1 class="dashboard-page-title">{{ __('support.page_title') }}</h1>
-                        </div>
-                    </div>
-                    <p class="dashboard-page-subtitle">{{ __('support.page_description') }}</p>
-                </div>
+                <x-page-header
+                    icon="support"
+                    :title="__('support.page_title')"
+                    :description="__('support.page_description')"
+                />
 
                 <div class="dashboard-page-actions">
                     <a

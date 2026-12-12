@@ -9,17 +9,11 @@
     <div class="dashboard-page">
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header">
-                <div class="dashboard-page-header">
-                    <div class="dashboard-page-heading">
-                        <span class="dashboard-page-icon">
-                            <x-menu.icon name="library" class="h-6 w-6" aria-hidden="true" />
-                        </span>
-                        <div class="dashboard-page-copy">
-                            <h1 class="dashboard-page-title">{{ __('library.title') }}</h1>
-                        </div>
-                    </div>
-                    <p class="dashboard-page-subtitle">{{ __('library.subtitle') }}</p>
-                </div>
+                <x-page-header
+                    icon="library"
+                    :title="__('library.title')"
+                    :description="__('library.subtitle')"
+                />
             </div>
 
             {{-- Every filter lives in the query string, so a result is linkable and crawlable. --}}

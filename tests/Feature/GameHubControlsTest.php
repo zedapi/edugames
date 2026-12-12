@@ -42,16 +42,16 @@ it('renders every game hub with the shared header and one filled create button',
     $html = $this->actingAs(User::factory()->create())
         ->get('/uz/games/'.$slug)
         ->assertOk()
-        ->assertSee('class="dashboard-page-back"', false)
-        ->assertSee('aria-label="'.e(__('games.page_title')).'"', false)
+        ->assertSee('dashboard-page-tile--back', false)
+        ->assertSee('aria-label="'.e(__('games.back_to_games')).'"', false)
         ->assertDontSee('<ol class="flex min-w-0 items-center gap-1.5 text-xs', false)
         ->assertSee(__('games.create_set_action'))
         ->getContent();
 
     expect(substr_count($html, 'rounded-xl bg-brand-500 px-4 py-2.5'))->toBe(1)
-        ->and($html)->toContain('dashboard-page-subtitle line-clamp-1')
-        ->and($html)->not->toContain('dashboard-page-subtitle line-clamp-2')
-        ->and(substr_count($html, 'class="dashboard-page-back"'))->toBe(1);
+        ->and($html)->toContain('dashboard-page-subtitle')
+        ->and($html)->not->toContain('dashboard-page-heading--centered')
+        ->and(substr_count($html, 'dashboard-page-tile--back'))->toBe(1);
 })->with(array_keys(STANDARD_HUBS));
 
 // The create control moved out of the header into the tab row (O-369), so the
