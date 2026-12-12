@@ -2693,6 +2693,9 @@ pre[class*='language-'] {
 
   .blog-content {
     @apply text-base leading-8 text-gray-700 dark:text-gray-300;
+    /* A reading measure: the article card inherits the 1536px shell, which runs
+       a line far past what is comfortable to read on a wide screen. */
+    max-width: 68ch;
   }
 
   .blog-content > * + * {
