@@ -232,7 +232,7 @@ return [
     'match_pairs_description' => 'A card-based memory game where learners match text and images by finding the correct pair.',
     'online_title' => 'Online Tug of War',
     'online_description' => 'Real-time online tug of war with room codes, QR join, spectator access, and voice between players.',
-    'online_quiz_title' => 'Online Quiz',
+    'online_quiz_title' => 'Edu Quiz',
     'online_quiz_description' => 'Live quiz rooms with PIN and QR joining, timers, rankings, and host controls for the classroom.',
     'colors_title' => 'Find the Odd Color',
     'colors_description' => 'A visual focus game where you quickly spot the slightly different color.',

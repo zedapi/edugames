@@ -625,7 +625,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'energy' => 'Rhythmus',
         'energy_description' => 'Rhythmischer Track für aktive Runden.',
     ],
-    'online_quiz_title' => 'Online-Quiz',
+    'online_quiz_title' => 'Edu Quiz',
     'online_quiz_description' => 'Live-Quizräume mit PIN- und QR-Beitritt, Timern, Rangliste und Moderationssteuerung für den Unterricht.',
     'play_match_pairs' => 'Paare finden spielen',
     'match_pairs_title' => 'Paare finden: :title',

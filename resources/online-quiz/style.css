@@ -3035,12 +3035,12 @@ body.oq-live-room-active {
 }
 
 .online-quiz-app.is-room-active #oqQuestionText.oq-q-long {
-  font-size: clamp(1.45rem, 2.45vw, 2.05rem);
+  font-size: clamp(1.45rem, 2.45vw, 2.6rem);
   line-height: 1.18;
 }
 
 .online-quiz-app.is-room-active #oqQuestionText.oq-q-xlong {
-  font-size: clamp(1.1rem, 1.95vw, 1.5rem);
+  font-size: clamp(1.1rem, 1.95vw, 1.9rem);
   line-height: 1.28;
 }
 
@@ -3922,6 +3922,12 @@ body.oq-live-room-active {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
+.oq-settings-actions #oqSettingsAlert {
+  flex: 1 1 100%;
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
 .oq-result {
   overflow: hidden;
 }
@@ -4227,7 +4233,7 @@ body.oq-live-room-active {
   font-weight: 800;
   line-height: 1.15;
   text-align: center;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   box-shadow: 0 14px 30px rgba(15, 23, 42, 0.12);
 }
 
@@ -4540,7 +4546,7 @@ body.oq-live-room-active {
   border-radius: 1rem;
   display: grid;
   place-items: center;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   white-space: normal;
   line-height: 1.15;
 }
@@ -5015,7 +5021,7 @@ body.oq-live-room-active .online-quiz-app.is-room-active .oq-waiting-player {
 body.oq-live-room-active .online-quiz-app.is-room-active .oq-waiting-player-name {
   max-width: 100%;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   line-height: 1.15;
 }
 
@@ -5316,7 +5322,7 @@ body.oq-live-room-active .online-quiz-app.is-room-active .oq-question-card {
 
 body.oq-live-room-active .online-quiz-app.is-room-active #oqQuestionText {
   max-width: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 body.oq-live-room-active .online-quiz-app.is-room-active[data-room-status="question"] #oqQuestionText,
@@ -9506,11 +9512,11 @@ body.oq-live-host-room .online-quiz-app.is-room-active[data-room-status="questio
 body.oq-live-host-room .online-quiz-app.is-room-active[data-room-status="question_result"] #oqQuestionText {
   margin: 0 auto !important;
   max-width: min(100%, 48rem);
+  min-height: 0;
   text-align: center;
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: break-word;
 }
 
 body.oq-live-host-room .online-quiz-app.is-room-active[data-room-status="question"] #oqQuestionText {
@@ -9530,7 +9536,7 @@ body.oq-live-host-room .online-quiz-app.is-room-active[data-room-status="questio
   align-self: end !important;
   margin: 0 !important;
   width: 100%;
-  grid-template-columns: repeat(var(--oq-option-cols, 2), minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)) !important;
   gap: clamp(0.65rem, 1vw, 0.95rem) !important;
 }
 
@@ -9818,7 +9824,7 @@ body.oq-live-room-active .online-quiz-app.is-room-active .oq-waiting-self-name {
   overflow: visible !important;
   text-overflow: clip !important;
   word-break: break-word !important;
-  overflow-wrap: anywhere !important;
+  overflow-wrap: break-word !important;
   line-height: 1.12 !important;
   max-width: 100% !important;
 }
@@ -9850,7 +9856,7 @@ body.oq-live-room-active .online-quiz-app.is-room-active .oq-option-text {
   min-width: 0 !important;
   max-width: 100% !important;
   white-space: normal !important;
-  overflow-wrap: anywhere !important;
+  overflow-wrap: break-word !important;
   word-break: normal !important;
   text-align: left !important;
 }
@@ -10071,7 +10077,8 @@ body.oq-live-room-active .online-quiz-app.is-room-active #oqVolumeRange {
 body.oq-live-room-active .online-quiz-app.is-room-active #oqVolumeRange::-webkit-slider-runnable-track {
   height: 0.62rem;
   border-radius: 999px;
-  background: transparent;
+  background:
+    linear-gradient(90deg, #ec008c 0 var(--oq-volume-pct, 80%), rgba(70, 95, 255, 0.14) var(--oq-volume-pct, 80%) 100%);
 }
 
 body.oq-live-room-active .online-quiz-app.is-room-active #oqVolumeRange::-webkit-slider-thumb {
@@ -10086,7 +10093,8 @@ body.oq-live-room-active .online-quiz-app.is-room-active #oqVolumeRange::-webkit
 body.oq-live-room-active .online-quiz-app.is-room-active #oqVolumeRange::-moz-range-track {
   height: 0.62rem;
   border-radius: 999px;
-  background: rgba(70, 95, 255, 0.14);
+  background:
+    linear-gradient(90deg, #ec008c 0 var(--oq-volume-pct, 80%), rgba(70, 95, 255, 0.14) var(--oq-volume-pct, 80%) 100%);
 }
 
 body.oq-live-room-active .online-quiz-app.is-room-active #oqVolumeRange::-moz-range-progress {
@@ -10145,7 +10153,7 @@ body.oq-live-room-active .online-quiz-app.is-room-active .oq-waiting-participant
   white-space: normal !important;
   overflow: visible !important;
   text-overflow: clip !important;
-  overflow-wrap: anywhere !important;
+  overflow-wrap: break-word !important;
   word-break: break-word !important;
   line-height: 1.05 !important;
 }
@@ -10216,7 +10224,7 @@ body.oq-live-room-active .online-quiz-app.is-room-active .oq-podium-nameplate {
   font-weight: 900 !important;
   line-height: 1.04 !important;
   text-align: center;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 body.oq-live-room-active .online-quiz-app.is-room-active .oq-podium-nameplate.is-empty {
@@ -10419,7 +10427,7 @@ body.oq-live-room-active .online-quiz-app.is-room-active .oq-waiting-participant
   white-space: normal !important;
   overflow: visible !important;
   text-overflow: clip !important;
-  overflow-wrap: anywhere !important;
+  overflow-wrap: break-word !important;
   word-break: break-word !important;
   line-height: 1.08 !important;
 }
@@ -10433,7 +10441,7 @@ body.oq-live-room-active .online-quiz-app.is-room-active .oq-waiting-self-name {
   white-space: normal !important;
   overflow: visible !important;
   text-overflow: clip !important;
-  overflow-wrap: anywhere !important;
+  overflow-wrap: break-word !important;
   word-break: break-word !important;
   line-height: 1.05 !important;
 }
@@ -10451,7 +10459,7 @@ body.oq-live-room-active .online-quiz-app.is-room-active .oq-option-text {
   white-space: normal !important;
   overflow: visible !important;
   text-overflow: clip !important;
-  overflow-wrap: anywhere !important;
+  overflow-wrap: break-word !important;
   word-break: break-word !important;
   text-shadow: none !important;
 }
@@ -10637,7 +10645,7 @@ body.oq-live-room-active .online-quiz-app.is-room-active[data-room-theme="berry"
 
 @media (max-width: 767.98px) {
   body.oq-live-room-active .online-quiz-app.is-room-active .oq-volume-wrap {
-    grid-template-columns: 2.2rem minmax(0, 1fr) 3rem 2.2rem !important;
+    grid-template-columns: 2.75rem minmax(4.5rem, 1fr) 3rem 2.75rem !important;
   }
 
   body.oq-live-room-active .online-quiz-app.is-room-active .oq-waiting-participants[data-player-lobby-grid] .oq-waiting-player {
@@ -10712,7 +10720,7 @@ body.oq-live-room-active .online-quiz-app.is-room-active[data-room-role="host"][
   white-space: normal !important;
   overflow: visible !important;
   text-overflow: clip !important;
-  overflow-wrap: anywhere !important;
+  overflow-wrap: break-word !important;
   word-break: break-word !important;
 }
 
@@ -11146,7 +11154,7 @@ body.oq-live-host-room .online-quiz-app.is-room-active[data-room-status="waiting
   white-space: normal !important;
   overflow: visible !important;
   text-overflow: clip !important;
-  overflow-wrap: anywhere !important;
+  overflow-wrap: break-word !important;
   word-break: break-word !important;
 }
 
@@ -11352,7 +11360,7 @@ body.oq-live-room-active .online-quiz-app.is-room-active .oq-podium-nameplate.is
   line-height: 1.1 !important;
   text-align: center !important;
   box-shadow: 0 14px 28px rgba(15, 23, 42, 0.1) !important;
-  overflow-wrap: anywhere !important;
+  overflow-wrap: break-word !important;
 }
 
 body.oq-live-room-active .online-quiz-app.is-room-active .oq-podium-nameplate.is-empty {
@@ -11921,9 +11929,9 @@ body.oq-live-room-active .online-quiz-app.is-room-active .oq-waiting-self-name {
   max-width: 100% !important;
   justify-self: start !important;
   white-space: normal !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  overflow-wrap: anywhere !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  overflow-wrap: break-word !important;
   word-break: normal !important;
   line-height: 1.05 !important;
 }
@@ -12492,7 +12500,7 @@ body.oq-live-room-active .oq-settings-actions {
     font-size: 1rem !important;
     line-height: 1.15 !important;
     white-space: normal !important;
-    overflow-wrap: anywhere !important;
+    overflow-wrap: break-word !important;
   }
 
   body.oq-live-player-room .online-quiz-app.is-room-active[data-room-status="question_result"] .oq-question-card.is-player-result-mode {
@@ -12988,7 +12996,7 @@ body.oq-live-host-room .online-quiz-app.is-room-active[data-room-status="questio
    every photo: the heading takes the room's own plate, as `#oqQuestionMediaUnavailable` already does,
    which fixes its ground whatever preset the host picked and whatever image sits behind it. */
 body.oq-live-room-active .online-quiz-app.is-room-active[data-room-theme][data-room-cover="on"] #oqQuestionText {
-  width: fit-content;
+  width: max-content;
   max-width: 100%;
   margin: 0 auto;
   padding: 0.12em 0.42em;
@@ -12996,4 +13004,96 @@ body.oq-live-room-active .online-quiz-app.is-room-active[data-room-theme][data-r
   background: var(--oq-room-plate) !important;
   color: var(--oq-room-plate-ink) !important;
   text-shadow: none !important;
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 768px) {
+  body.oq-live-room-active .oq-settings-card,
+  .online-quiz-app.is-room-active .oq-settings-card {
+    box-sizing: border-box !important;
+    width: min(100% - 32px, 720px) !important;
+    max-width: min(100% - 32px, 720px) !important;
+  }
+}
+
+@media (max-width: 767.98px) {
+  body.oq-live-room-active .oq-settings-card,
+  .online-quiz-app.is-room-active .oq-settings-card {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
+.oq-settings-note {
+  margin: 0 0 0.35rem;
+  color: var(--oq-gray-500);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.online-quiz-app.is-room-active .oq-settings-note {
+  color: var(--oq-gray-500) !important;
+}
+
+.dark .oq-settings-note,
+.dark .online-quiz-app.is-room-active .oq-settings-note {
+  color: var(--oq-gray-400) !important;
+}
+
+@media (min-width: 1024px) {
+  .oq-top5-card {
+    box-sizing: border-box;
+    width: min(100% - 80px, 820px);
+  }
+}
+
+.oq-join-page-main:not(.is-room-shell-active),
+.oq-host-page-main:not(.is-room-shell-active) {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.oq-join-page-wrap:not(.is-room-shell-active),
+.oq-host-page-wrap:not(.is-room-shell-active) {
+  width: min(100%, 640px);
+  margin-inline: auto;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+.online-quiz-app .oq-avatar-grid {
+  grid-template-columns: repeat(auto-fit, minmax(3.5rem, 4.5rem));
+  justify-content: center;
+}
+
+.oq-hero.is-join-confirmed .oq-hero-copy p {
+  display: none;
+}
+
+body.oq-live-player-room .online-quiz-app.is-room-active[data-room-status="question"] #oqQuestionText,
+body.oq-live-player-room .online-quiz-app.is-room-active[data-room-status="question_result"] #oqQuestionText {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 767.98px) {
+  body.oq-live-room-active .online-quiz-app.is-room-active .oq-setting-row.is-volume {
+    --oq-tap-min: 2.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  body.oq-live-host-room .online-quiz-app.is-room-active[data-room-status="waiting"] .oq-stage {
+    justify-content: flex-start !important;
+    align-content: start !important;
+    overflow-y: auto !important;
+  }
+}
+
+@media (min-width: 1280px) {
+  body.oq-live-host-room .online-quiz-app.is-room-active[data-room-status="question"] #oqQuestionText,
+  body.oq-live-host-room .online-quiz-app.is-room-active[data-room-status="question_result"] #oqQuestionText {
+    max-width: min(100%, 60rem);
+  }
 }

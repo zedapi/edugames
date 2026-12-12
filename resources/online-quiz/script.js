@@ -80,6 +80,13 @@
     waitingLayoutSyncRaf: 0,
     endingInProgress: false,
     nextSubmitting: false,
+    questionIndex: 0,
+    hostNextAction: "",
+    canAnswer: false,
+    myAnswerIndex: -1,
+    pendingAnswer: null,
+    phaseToken: "",
+    pendingCreate: null,
     kickSubmitting: false,
     avatarUpdateSubmitting: false,
     waitingAvatarPickerOpen: false,
@@ -189,6 +196,7 @@
     options: document.getElementById("oqOptions"),
     answerWait: document.getElementById("oqAnswerWait"),
     answerWaitText: document.getElementById("oqAnswerWaitText"),
+    answerWaitTitle: document.getElementById("oqAnswerWaitTitle"),
     questionResult: document.getElementById("oqQuestionResult"),
     top5Modal: document.getElementById("oqTop5Modal"),
     top5Wrap: document.getElementById("oqTop5Wrap"),
@@ -224,6 +232,9 @@
 
     settingsBtns: document.querySelectorAll("[data-oq-settings]"),
     settingsModal: document.getElementById("oqSettingsModal"),
+    settingsAlert: document.getElementById("oqSettingsAlert"),
+    settingsDiscardModal: document.getElementById("oqSettingsDiscardModal"),
+    createConfirmModal: document.getElementById("oqCreateConfirmModal"),
     settingsCloseBtn: document.getElementById("oqSettingsCloseBtn"),
     settingsSaveBtn: document.getElementById("oqSettingsSaveBtn"),
     settingsCancelBtn: document.getElementById("oqSettingsCancelBtn"),
@@ -584,6 +595,8 @@
   function nextActionLabel(action) {
     var safe = String(action || "").trim();
     if (safe === "finish") return tr("next_action_finish");
+    if (safe === "show_leaderboard") return tr("next_action_show_leaderboard");
+    if (safe === "next_question") return tr("next_action_next_question");
     return tr("next_action_next_question");
   }
 
@@ -593,7 +606,6 @@
     button.innerHTML =
       icon(iconName || "next") + "<span>" + escapeHtml(text) + "</span>";
     if (text) button.setAttribute("aria-label", text);
-    else button.removeAttribute("aria-label");
   }
 
   function modalCardFor(modal) {
@@ -606,7 +618,7 @@
   }
 
   function hasOpenModal() {
-    return [el.top5Modal, el.settingsModal, el.avatarModal, el.mediaModal, el.endConfirmModal, el.kickConfirmModal, el.qrModal].some(
+    return [el.top5Modal, el.settingsModal, el.settingsDiscardModal, el.createConfirmModal, el.avatarModal, el.mediaModal, el.endConfirmModal, el.kickConfirmModal, el.qrModal].some(
       function (node) {
         return isModalOpen(node);
       },
@@ -702,6 +714,7 @@
     activeModal = modal;
     setModalHiddenState(modal, false);
     setModalScrollLock(true);
+    syncBackgroundInert();
     requestAnimationFrame(function () {
       modal.classList.add("is-open");
       focusModal(modal, options && options.focusSelector);
@@ -718,6 +731,7 @@
     if (activeModal === modal) {
       activeModal = null;
       setModalScrollLock(hasOpenModal());
+      syncBackgroundInert();
 
       if (!hasOpenModal() && (!options || options.restoreFocus !== false)) {
         restoreModalFocus();
@@ -727,6 +741,17 @@
     }
 
     setModalScrollLock(hasOpenModal());
+    syncBackgroundInert();
+  }
+
+  function syncBackgroundInert() {
+    var locked = hasOpenModal();
+    [el.room, el.lobby].forEach(function (node) {
+      if (!node) return;
+      if ("inert" in node) node.inert = locked;
+      else if (locked) node.setAttribute("inert", "");
+      else node.removeAttribute("inert");
+    });
   }
 
   function handleModalKeydown(event) {
@@ -735,7 +760,9 @@
     }
 
     if (event.key === "Escape") {
-      if (activeModal === el.settingsModal) closeSettingsModal();
+      if (activeModal === el.settingsDiscardModal) closeModal(el.settingsDiscardModal);
+      else if (activeModal === el.createConfirmModal) closeModal(el.createConfirmModal);
+      else if (activeModal === el.settingsModal) requestSettingsClose();
       else if (activeModal === el.avatarModal) closeWaitingAvatarModal();
       else if (activeModal === el.mediaModal) closeMediaModal();
       else if (activeModal === el.endConfirmModal) closeEndConfirmModal();
@@ -973,6 +1000,13 @@
     "Faqat host media boshqaradi.": "host_only_media",
     "Savolga media biriktirilmagan.": "question_media_missing",
     "Media hozir ochib bo'lmaydi.": "media_unavailable",
+    "Bu savolga javob qabul qilinmaydi.": "answer_not_accepted",
+    "Savol vaqti tugagan.": "answer_deadline_passed",
+    "Bu bosqich allaqachon o'tib ketgan.": "phase_already_passed",
+    "Bu urinish boshqa hisob yoki mavzuga tegishli.": "create_attempt_mismatch",
+    "Xona ochish tasdiqlanmagan. Qayta tasdiqlang.": "create_attempt_unconfirmed",
+    "Bu urinish yakunlangan. Yangi xona uchun qayta tasdiqlang.": "create_attempt_ended",
+    "Xona ochish natijasi noma'lum. Qayta tasdiqlang.": "create_attempt_uncertain",
   };
 
   function localizeMessage(message) {
@@ -2330,63 +2364,23 @@
   }
 
   function waitingNameWidthUnits(name, minUnits, maxUnits) {
-    var lines = splitDisplayNameLines(name, 10);
+    var safe = String(name || "").trim().replace(/\s+/g, " ");
     var min = Math.max(4, Number(minUnits || 0) || 6);
-    var max = Math.max(min, Number(maxUnits || 0) || 18);
-    var longest = lines.reduce(function (currentMax, line) {
-      return Math.max(currentMax, String(line || "").length);
-    }, 0);
-    return Math.max(min, Math.min(max, longest || min));
+    var max = Math.max(min, Number(maxUnits || 0) || 24);
+    return Math.max(min, Math.min(max, safe.length || min));
   }
 
-  function splitDisplayNameLines(name, maxChars) {
-    var safe = String(name || "")
-      .trim()
-      .replace(/\s+/g, " ");
-    var limit = Math.max(1, Math.round(Number(maxChars || 10)));
-    if (!safe) return [""];
-
-    var lines = [];
-    var current = "";
-    safe.split(" ").forEach(function (part) {
-      var token = String(part || "");
-      while (token.length > limit) {
-        if (current) {
-          lines.push(current);
-          current = "";
-        }
-        lines.push(token.slice(0, limit));
-        token = token.slice(limit);
-      }
-      if (!token) return;
-      if (!current) {
-        current = token;
-        return;
-      }
-      if ((current + " " + token).length <= limit) {
-        current += " " + token;
-        return;
-      }
-      lines.push(current);
-      current = token;
-    });
-
-    if (current) lines.push(current);
-    return lines.length ? lines : [safe.slice(0, limit)];
+  function splitDisplayNameLines(name) {
+    var safe = String(name || "").trim().replace(/\s+/g, " ");
+    return [safe];
   }
 
-  function wrappedDisplayName(name, maxChars) {
-    var lines = splitDisplayNameLines(name, maxChars);
+  function wrappedDisplayName(name) {
+    var safe = String(name || "").trim().replace(/\s+/g, " ");
     return {
-      lines: lines,
-      maxLineChars: lines.reduce(function (currentMax, line) {
-        return Math.max(currentMax, String(line || "").length);
-      }, 0),
-      markup: lines
-        .map(function (line) {
-          return escapeHtml(String(line || ""));
-        })
-        .join("<br>"),
+      lines: [safe],
+      maxLineChars: safe.length,
+      markup: escapeHtml(safe),
     };
   }
 
@@ -2406,7 +2400,7 @@
   function measureWaitingNameWidth(node) {
     if (!node) return 0;
     var source = String(node.getAttribute("title") || node.textContent || "").trim();
-    var lines = splitDisplayNameLines(source, 10);
+    var lines = splitDisplayNameLines(source);
     var style = window.getComputedStyle(node);
     var canvas = measureWaitingNameWidth.canvas;
     if (!canvas) {
@@ -2602,7 +2596,7 @@
       var score = player ? Number(player.score || 0) : 0;
       var slotStateClass = player ? " is-filled" : " is-empty";
       var nickname = player ? String(player.nickname || "") : "";
-      var wrappedNickname = wrappedDisplayName(nickname, 10);
+      var wrappedNickname = wrappedDisplayName(nickname);
       var scoreMarkup = player ? formatBall(score) : "&nbsp;";
       var nameplateMarkup =
         '<div class="oq-podium-nameplate' +
@@ -2776,7 +2770,6 @@
       }
       el.final.classList.remove("is-revealing");
       el.final.classList.add("is-reveal-done");
-      launchConfetti();
       return;
     }
 
@@ -3426,12 +3419,12 @@
           var nickname = String(
             player && player.nickname ? player.nickname : tr("player_default_name"),
           );
-          var wrappedName = wrappedDisplayName(nickname, 10);
+          var wrappedName = wrappedDisplayName(nickname);
           var connected = !!(player && player.connected);
           var participantId = String(
             player && player.participantId ? player.participantId : "",
           ).trim();
-          var nameUnits = waitingNameWidthUnits(nickname, 6, 10);
+          var nameUnits = waitingNameWidthUnits(nickname, 6, 24);
           var canKick =
             !player.isMe &&
             !!participantId;
@@ -3483,8 +3476,8 @@
       selfPlayer.nickname || (el.playerName ? el.playerName.value : "") || tr("player_default_name"),
     );
     var selfAvatar = String(selfPlayer.avatar || state.selectedAvatar || "rocket");
-    var wrappedSelfName = wrappedDisplayName(selfName, 10);
-    var selfNameUnits = waitingNameWidthUnits(selfName, 6, 10);
+    var wrappedSelfName = wrappedDisplayName(selfName);
+    var selfNameUnits = waitingNameWidthUnits(selfName, 6, 24);
     el.waitingParticipants.innerHTML =
       '<div class="oq-waiting-self-panel">' +
       '<div class="oq-waiting-self-card" style="--oq-name-ch:' +
@@ -3681,9 +3674,13 @@
       );
     }
     if (el.top5RingText) {
-      el.top5RingText.textContent = String(
-        Math.max(0, Math.ceil(remainingMs / 1000)),
-      );
+      el.top5RingText.textContent = String(Math.max(0, Math.ceil(remainingMs / 1000)));
+    }
+    if (el.top5Meta && remainingMs <= 0) {
+      el.top5Meta.textContent =
+        state.role === "host"
+          ? nextActionLabel(state.hostNextAction)
+          : tr("top5_wait_host");
     }
     if (el.top5Progress) {
       el.top5Progress.style.transition = "none";
@@ -4109,7 +4106,9 @@
       '">' +
       top5RankMarkup(rank) +
       "</span>" +
-      '<span class="oq-top5-name">' +
+      '<span class="oq-top5-name" title="' +
+      escapeHtml(String((player && player.nickname) || tr("player_default_name"))) +
+      '">' +
       '<span class="oq-top5-name-text">' +
       escapeHtml(
         String((player && player.nickname) || tr("player_default_name")),
@@ -5387,6 +5386,21 @@
     switchToRoom();
     clearRoomAlertFor(nextStatus);
 
+    var incomingQuestionIndex = Number(packet.question && packet.question.index) || 0;
+    state.questionIndex = incomingQuestionIndex;
+    state.hostNextAction = String(packet.hostNextAction || "");
+    state.canAnswer = !!packet.canAnswer;
+    state.myAnswerIndex = Number(packet.myAnswerIndex);
+    if (!Number.isFinite(state.myAnswerIndex)) state.myAnswerIndex = -1;
+    state.phaseToken = incomingQuestionIndex + ":" + nextStatus + ":" + state.hostNextAction;
+    if (
+      state.pendingAnswer &&
+      (state.pendingAnswer.questionIndex !== incomingQuestionIndex || nextStatus !== "question")
+    ) {
+      state.pendingAnswer = null;
+    }
+    if (state.pendingAnswer && state.myAnswerIndex >= 0) state.pendingAnswer = null;
+    if (!state.pendingAnswer) clearAnswerRetryAlert();
     state.role = String(packet.role || state.role || "guest");
     renderRoomExpiryWarning(state.role === "host" ? packet.expiryWarning : null, roomExpiryContext(packet));
     renderHostAwayNotice(state.role === "host" ? null : packet.hostAway);
@@ -5552,6 +5566,14 @@
     var canAnswer = !!packet.canAnswer;
     var myAnswer = Number(packet.myAnswerIndex);
     if (!Number.isFinite(myAnswer)) myAnswer = -1;
+    if (
+      state.pendingAnswer &&
+      question &&
+      state.pendingAnswer.questionIndex === Number(question.index)
+    ) {
+      myAnswer = state.pendingAnswer.optionIndex;
+      canAnswer = false;
+    }
     var reveal = !!packet.revealAnswers;
     var showStats =
       !!reveal &&
@@ -5965,11 +5987,20 @@
     state.joining = true;
     setHostCreateBusy(true);
     try {
-      var res = await emitAck("quiz:host:create", {
+      var createPayload = {
         subjectId: request.subjectId,
         hostName: request.hostName,
-      });
+      };
+      if (request.createAttemptId) {
+        createPayload.createAttemptId = String(request.createAttemptId);
+        createPayload.createAttemptReplay = !!request.createAttemptReplay;
+      }
+      var res = await emitAck("quiz:host:create", createPayload);
       if (!res || !res.ok) {
+        var attemptState = String(res && res.attempt ? res.attempt : "");
+        if (attemptState === "ended" || attemptState === "superseded" || attemptState === "unknown" || attemptState === "rejected" || attemptState === "uncertain" || attemptState === "mismatch") {
+          clearCreateAttempt();
+        }
         showAlert(
           alertNode || el.lobbyAlert,
           String((res && res.error) || tr("room_open_failed")),
@@ -5991,6 +6022,7 @@
         el.hostSubject.value = String(state.hostSubjectId);
       }
       saveSession();
+      clearCreateAttempt();
       applyRoomState(res.state || {});
       showAlert(el.roomAlert, tr("room_opened"), "success");
     } catch (_) {
@@ -6006,7 +6038,7 @@
     if (state.joining) return;
     var request = readHostRoomRequest(el.lobbyAlert);
     if (!request) return;
-    await executeHostRoomCreate(request, el.lobbyAlert);
+    openCreateConfirm(request, el.lobbyAlert);
   }
 
   async function handleReplayRoom() {
@@ -6015,7 +6047,34 @@
     stopAllGameAudio();
     var request = readHostRoomRequest(el.roomAlert, true);
     if (!request) return;
-    await executeHostRoomCreate(request, el.roomAlert);
+    openCreateConfirm(request, el.roomAlert);
+  }
+
+  function openCreateConfirm(request, alertNode) {
+    state.pendingCreate = { request: request, alertNode: alertNode };
+    if (!el.createConfirmModal) {
+      confirmPendingCreate();
+      return;
+    }
+    openModal(el.createConfirmModal, { focusSelector: "#oqCreateConfirmAccept" });
+  }
+
+  async function confirmPendingCreate() {
+    var pending = state.pendingCreate;
+    state.pendingCreate = null;
+    closeModal(el.createConfirmModal);
+    if (!pending || !pending.request) return;
+    var attemptId = newCreateAttemptId();
+    writeCreateAttempt({
+      id: attemptId,
+      subjectId: Number(pending.request.subjectId || 0),
+      accountId: Number(cfg.userId || 0),
+      createdAt: Date.now(),
+      submitted: true,
+    });
+    pending.request.createAttemptId = attemptId;
+    pending.request.createAttemptReplay = false;
+    await executeHostRoomCreate(pending.request, pending.alertNode);
   }
 
   async function handleJoinRoom() {
@@ -6282,6 +6341,7 @@
 
   function openSettingsModal() {
     if (!el.settingsModal) return;
+    hideAlert(el.settingsAlert);
     initSettingsDraft();
     applySettingsDraftUi();
     var isHost = state.role === "host";
@@ -6303,9 +6363,25 @@
     openModal(el.settingsModal, { focusSelector: "#oqSettingsCloseBtn" });
   }
 
+  function roomDraftIsDirty() {
+    if (!state.settingsDraft || state.role !== "host") return false;
+    if (!!state.settingsDraft.showQuestionsOnDevices !== !!state.roomSettings.showQuestionsOnDevices) return true;
+    return roomThemeSettingsKey(state.settingsDraft.theme) !== roomThemeSettingsKey(state.roomTheme);
+  }
+
   function closeSettingsModal() {
+    hideAlert(el.settingsAlert);
     closeModal(el.settingsModal);
+    closeModal(el.settingsDiscardModal);
     state.settingsDraft = null;
+  }
+
+  function requestSettingsClose() {
+    if (roomDraftIsDirty() && el.settingsDiscardModal) {
+      openModal(el.settingsDiscardModal, { focusSelector: "#oqSettingsDiscardContinue" });
+      return;
+    }
+    closeSettingsModal();
   }
 
   async function saveSettingsModal() {
@@ -6331,9 +6407,10 @@
       });
       if (!roomSettingSaved) {
         showAlert(
-          el.roomAlert,
+          el.settingsAlert,
           tr("settings_device_visibility_failed"),
           "error",
+          true,
         );
         return;
       }
@@ -6639,14 +6716,205 @@
     });
   }
 
-  async function submitAnswer(index) {
-    if (!state.socket || !state.socket.connected) return;
+  function answerRequestPayload(questionIndex, optionIndex) {
+    var payload = { optionIndex: Number(optionIndex || 0) };
+    var index = Number(questionIndex || 0);
+    if (index > 0) payload.questionIndex = index;
+    return payload;
+  }
+
+  function hostNextRequestPayload(pin, questionIndex, expectedAction) {
+    var payload = { pin: String(pin || "") };
+    var index = Number(questionIndex || 0);
+    var action = String(expectedAction || "");
+    if (index > 0 && action) {
+      payload.questionIndex = index;
+      payload.expectedAction = action;
+    }
+    return payload;
+  }
+
+  var CREATE_ATTEMPT_ID = /^[A-Za-z0-9_-]{16,80}$/;
+
+  function newCreateAttemptId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    return (
+      "oq" +
+      Date.now().toString(36) +
+      Math.random().toString(36).slice(2, 12) +
+      "attempt"
+    );
+  }
+
+  function readCreateAttempt() {
     try {
-      await emitAck("quiz:player:answer", {
-        pin: state.pin,
-        optionIndex: Number(index || 0),
-      });
+      var raw = window.sessionStorage.getItem("edugames.oq.createAttempt");
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return null;
+      if (!CREATE_ATTEMPT_ID.test(String(parsed.id || ""))) return null;
+      return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeCreateAttempt(marker) {
+    try {
+      window.sessionStorage.setItem("edugames.oq.createAttempt", JSON.stringify(marker));
     } catch (_) {}
+  }
+
+  function clearCreateAttempt() {
+    try {
+      window.sessionStorage.removeItem("edugames.oq.createAttempt");
+    } catch (_) {}
+  }
+
+  var CREATE_ATTEMPT_TTL_MS = 10 * 60 * 1000;
+
+  function pendingCreateAttempt() {
+    var marker = readCreateAttempt();
+    if (!marker) return null;
+    var createdAt = Number(marker.createdAt || 0);
+    if (!createdAt || Date.now() - createdAt > CREATE_ATTEMPT_TTL_MS) {
+      clearCreateAttempt();
+      return null;
+    }
+    var accountId = Number(marker.accountId || 0);
+    var userId = Number(cfg.userId || 0);
+    if (accountId > 0 && userId > 0 && accountId !== userId) {
+      clearCreateAttempt();
+      return null;
+    }
+    if (accountId === 0 && userId > 0) {
+      marker.accountId = userId;
+      writeCreateAttempt(marker);
+    }
+    return marker;
+  }
+
+  function markPendingOption(index) {
+    if (!el.options) return;
+    Array.prototype.forEach.call(el.options.querySelectorAll(".oq-option"), function (btn) {
+      var optionIndex = Number(btn.getAttribute("data-option") || 0);
+      var selected = optionIndex === Number(index);
+      btn.classList.toggle("is-selected", selected);
+      btn.disabled = true;
+    });
+  }
+
+  function releasePendingOptions(selectedIndex) {
+    if (!el.options) return;
+    Array.prototype.forEach.call(el.options.querySelectorAll(".oq-option"), function (btn) {
+      if (btn.classList.contains("hidden")) return;
+      var optionIndex = Number(btn.getAttribute("data-option") || 0);
+      if (selectedIndex == null || optionIndex === Number(selectedIndex)) {
+        btn.classList.remove("is-selected");
+      }
+      btn.disabled = false;
+    });
+  }
+
+  function questionStillOpen(questionIndex) {
+    return (
+      state.currentStatus === "question" &&
+      Number(state.questionIndex) === Number(questionIndex) &&
+      Number(state.myAnswerIndex) < 0
+    );
+  }
+
+  async function submitAnswer(index) {
+    if (state.role !== "player") return;
+    if (state.pendingAnswer) return;
+    if (state.currentStatus !== "question" || !state.canAnswer) return;
+    var questionIndex = Number(state.questionIndex || 0);
+    if (questionIndex <= 0) return;
+    var optionIndex = Number(index || 0);
+    var token = Date.now();
+    state.pendingAnswer = {
+      questionIndex: questionIndex,
+      optionIndex: optionIndex,
+      pin: state.pin,
+      token: token,
+      uncertain: false,
+    };
+    markPendingOption(optionIndex);
+    showAnswerStatus(tr("answer_pending"));
+    if (!state.socket || !state.socket.connected) {
+      state.pendingAnswer.uncertain = true;
+      showAnswerOutcome(tr("answer_not_saved"), true);
+      return;
+    }
+    try {
+      var res = await emitAck("quiz:player:answer", answerRequestPayload(questionIndex, optionIndex));
+      if (!state.pendingAnswer || state.pendingAnswer.token !== token) return;
+      if (state.questionIndex !== questionIndex || state.currentStatus !== "question") {
+        state.pendingAnswer = null;
+        return;
+      }
+      if (!res || !res.ok) {
+        state.pendingAnswer = null;
+        var stillOpen = questionStillOpen(questionIndex);
+        if (stillOpen) {
+          state.canAnswer = true;
+          releasePendingOptions(optionIndex);
+        }
+        showAnswerOutcome(String((res && res.error) || tr("answer_not_saved")), false);
+        return;
+      }
+      showAnswerStatus(tr("answer_accepted"));
+      if (res.duplicate) state.pendingAnswer = null;
+    } catch (err) {
+      if (!state.pendingAnswer || state.pendingAnswer.token !== token) return;
+      state.pendingAnswer.uncertain = true;
+      var timedOut = String(err && err.message ? err.message : "") === tr("server_timeout");
+      showAnswerOutcome(timedOut ? tr("answer_timeout") : tr("answer_not_saved"), true);
+    }
+  }
+
+  function showAnswerStatus(title) {
+    if (!el.answerWait) return;
+    el.answerWait.classList.remove("hidden");
+    if (el.answerWaitTitle) el.answerWaitTitle.textContent = String(title || "");
+    if (el.answerWaitText) el.answerWaitText.textContent = "";
+  }
+
+  function clearAnswerRetryAlert() {
+    if (!el.roomAlert || !el.roomAlert.querySelector) return;
+    if (!el.roomAlert.querySelector("[data-answer-retry]")) return;
+    hideAlert(el.roomAlert);
+  }
+
+  function showAnswerOutcome(message, canRetry) {
+    showAlert(el.roomAlert, message, "error", !!canRetry);
+    if (!canRetry || !el.roomAlert) return;
+    var body = el.roomAlert.querySelector ? el.roomAlert.querySelector(".oq-toast-body") : null;
+    if (!body || body.querySelector("[data-answer-retry]")) return;
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "oq-btn oq-btn-secondary oq-toast-action";
+    button.setAttribute("data-answer-retry", "");
+    button.innerHTML = icon("pin-checking") + "<span>" + escapeHtml(tr("answer_retry")) + "</span>";
+    button.addEventListener("click", function () {
+      retryPendingAnswer();
+    });
+    body.appendChild(button);
+  }
+
+  async function retryPendingAnswer() {
+    var pending = state.pendingAnswer;
+    if (!pending || !pending.uncertain) return;
+    if (!state.socket || !state.socket.connected) return;
+    if (state.currentStatus !== "question" || state.myAnswerIndex !== -1) return;
+    if (Number(state.questionIndex) !== Number(pending.questionIndex)) return;
+    if (!state.canAnswer && state.myAnswerIndex !== -1) return;
+    var optionIndex = pending.optionIndex;
+    state.pendingAnswer = null;
+    state.canAnswer = true;
+    await submitAnswer(optionIndex);
   }
 
   async function hostStart() {
@@ -6671,11 +6939,20 @@
       return;
     }
     if (state.nextSubmitting) return;
+    var phaseToken = state.phaseToken;
+    var questionIndex = Number(state.questionIndex || 0);
+    var expectedAction = String(state.hostNextAction || "");
     setNextButtonsBusy(true);
     try {
-      var res = await emitAck("quiz:host:next", { pin: state.pin }, 10000);
+      var res = await emitAck(
+        "quiz:host:next",
+        hostNextRequestPayload(state.pin, questionIndex, expectedAction),
+        10000,
+      );
+      if (state.phaseToken !== phaseToken) return;
       if (!res || !res.ok) {
         setNextButtonsBusy(false);
+        if (res && res.state) applyRoomState(res.state);
         showAlert(
           el.roomAlert,
           String(res && res.error ? res.error : tr("next_failed")),
@@ -6684,7 +6961,13 @@
       }
     } catch (_) {
       setNextButtonsBusy(false);
-      showAlert(el.roomAlert, tr("next_failed"), "error");
+      showAlert(el.roomAlert, tr("host_next_unknown"), "error");
+      try {
+        var restored = await emitAck("quiz:host:restore", { pin: state.pin }, 9000);
+        if (restored && restored.ok && restored.state && state.phaseToken === phaseToken) {
+          applyRoomState(restored.state);
+        }
+      } catch (_) {}
     }
   }
 
@@ -6831,6 +7114,8 @@
   }
 
   function showJoinStep(step) {
+    var hero = document.querySelector(".oq-hero");
+    if (hero) hero.classList.toggle("is-join-confirmed", step === 2);
     if (el.joinStep1) el.joinStep1.classList.toggle("hidden", step !== 1);
     if (el.joinStep2) el.joinStep2.classList.toggle("hidden", step !== 2);
     if (step !== 2) {
@@ -6945,6 +7230,18 @@
         handleCreateRoom();
       });
     }
+    var createAccept = document.getElementById("oqCreateConfirmAccept");
+    if (createAccept) createAccept.addEventListener("click", function () { confirmPendingCreate(); });
+    var createCancel = document.getElementById("oqCreateConfirmCancel");
+    if (createCancel) createCancel.addEventListener("click", function () { closeModal(el.createConfirmModal); });
+    var createClose = document.getElementById("oqCreateConfirmCloseBtn");
+    if (createClose) createClose.addEventListener("click", function () { closeModal(el.createConfirmModal); });
+    var discardClose = document.getElementById("oqSettingsDiscardCloseBtn");
+    if (discardClose) discardClose.addEventListener("click", function () { closeModal(el.settingsDiscardModal); });
+    var discardContinue = document.getElementById("oqSettingsDiscardContinue");
+    if (discardContinue) discardContinue.addEventListener("click", function () { closeModal(el.settingsDiscardModal); });
+    var discardAccept = document.getElementById("oqSettingsDiscardAccept");
+    if (discardAccept) discardAccept.addEventListener("click", function () { closeSettingsModal(); });
     Array.prototype.forEach.call(el.replayBtns || [], function (btn) {
       btn.addEventListener("click", function () {
         handleReplayRoom();
@@ -7039,8 +7336,12 @@
     }
     if (el.settingsModal) {
       el.settingsModal.addEventListener("click", function (event) {
-        if (event.target.closest("[data-close-settings]")) {
+        if (event.target.closest("[data-discard-settings]")) {
           closeSettingsModal();
+          return;
+        }
+        if (event.target.closest("[data-close-settings]")) {
+          requestSettingsClose();
         }
       });
     }
@@ -7343,11 +7644,16 @@
     state.socket.on("connect", function () {
       state.connected = true;
       setConnState("online", tr("status_connected"));
+      var marker = pendingCreateAttempt();
       Promise.resolve()
-        .then(tryReconnectStored)
+        .then(function () {
+          if (sanitizePin(String(cfg.joinPin || "")).length === 6) return tryRestoreHostFromQuery();
+          return false;
+        })
         .then(function (restored) {
           if (restored) return restored;
-          return tryRestoreHostFromQuery();
+          if (marker && pageRoleMode() === "host") return runConfirmedCreate(marker);
+          return tryReconnectStored();
         })
         .then(function (restored) {
           if (restored) return restored;
@@ -7419,12 +7725,42 @@
     return state.pinVerified === pin;
   }
 
+  async function runConfirmedCreate(marker) {
+    if (!marker || state.joining || state.role === "host" && state.pin) return false;
+    if (!cfg.isAuthenticated) {
+      window.location.assign(String(cfg.loginUrl || "/login"));
+      return true;
+    }
+    var replay = !!marker.submitted;
+    marker.submitted = true;
+    writeCreateAttempt(marker);
+    var request = {
+      subjectId: Number(marker.subjectId || cfg.prefillSubjectId || 0),
+      hostName: sanitizeName(cfg.username || "", cfg.username || tr("host_default_name")),
+      createAttemptId: String(marker.id || ""),
+      createAttemptReplay: replay,
+    };
+    if (!request.subjectId || !request.createAttemptId) return false;
+    await executeHostRoomCreate(request, el.lobbyAlert);
+    return true;
+  }
+
   function init() {
+    var marker = pendingCreateAttempt();
+    if (
+      marker &&
+      !cfg.isAuthenticated &&
+      pageRoleMode() === "host" &&
+      sanitizePin(String(cfg.joinPin || "")).length !== 6
+    ) {
+      window.location.assign(String(cfg.loginUrl || "/login"));
+      return;
+    }
     state.prefs = loadPrefs();
     applyDisplayMode(state.prefs.displayMode);
     applyPrefsUi();
     setConnState("loading", tr("status_connecting"));
-    [el.top5Modal, el.settingsModal, el.avatarModal, el.mediaModal, el.endConfirmModal, el.kickConfirmModal, el.qrModal].forEach(
+    [el.top5Modal, el.settingsModal, el.settingsDiscardModal, el.createConfirmModal, el.avatarModal, el.mediaModal, el.endConfirmModal, el.kickConfirmModal, el.qrModal].forEach(
       function (modal) {
         if (modal) setModalHiddenState(modal, modal.classList.contains("hidden"));
       },

@@ -23,6 +23,7 @@ use App\Support\ContentLanguages;
 use App\Support\Localization;
 use App\Support\MediaAssetUrl;
 use App\Support\QueryParam;
+use App\Support\ReturnPath;
 use App\Support\StructuredData;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
@@ -480,6 +481,12 @@ class OnlineQuizController extends Controller
         $joinPin = QueryParam::nullable($request, 'pin') ?? QueryParam::string($request, 'room');
         $joinPin = preg_replace('/[^0-9]/', '', $joinPin);
         $joinPin = $joinPin !== '' ? substr($joinPin, 0, 6) : '';
+        if (! $user && $hostOnly && $prefillSubjectId > 0 && $joinPin === '') {
+            ReturnPath::remember($request, route('games.online-quiz.live', [
+                'locale' => app()->getLocale(),
+                'subject' => $prefillSubjectId,
+            ]));
+        }
         $wsAuthToken = '';
         $bootError = '';
 

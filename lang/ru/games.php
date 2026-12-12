@@ -636,7 +636,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         ],
     ],
     'back_to_hub' => 'Назад к игровому разделу',
-    'online_quiz_title' => 'Онлайн-викторина',
+    'online_quiz_title' => 'Edu Quiz',
     'online_quiz_description' => 'Живая викторина с комнатами, входом по PIN и QR, таймерами, рейтингом и удобным управлением для преподавателя.',
     'play_match_pairs' => 'Играть в «Найди пару»',
     'match_pairs_title' => 'Найди пару: :title',

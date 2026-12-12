@@ -75,5 +75,48 @@
         ])
 
         @include('pages.games.partials.hub-edit-modal')
+
+        <div
+            x-data="{ launchOpen: false, launchTitle: '', launchUrl: '', launchSubjectId: 0, launchButton: null, launching: false, launchMeta: [] }"
+            x-on:oq-confirm-launch.window="launchOpen = true; launchTitle = $event.detail.title || ''; launchUrl = $event.detail.url || ''; launchSubjectId = Number($event.detail.subjectId || 0); launchButton = $event.detail.button || null; launching = false; launchMeta = Array.isArray($event.detail.meta) ? $event.detail.meta : []"
+        >
+            <x-ui.confirm-modal
+                open="launchOpen"
+                cancel="launchOpen = false; $nextTick(() => { if (launchButton && typeof launchButton.focus === 'function') launchButton.focus() })"
+                :title="__('online-quiz.manage.launch_confirm_title')"
+                tone="primary"
+                icon="play-circle"
+            >
+                <p x-text="@js(__('online-quiz.manage.launch_confirm_body')).replace(':title', launchTitle)"></p>
+                <ul class="mt-3 flex flex-wrap gap-2">
+                    <template x-for="item in launchMeta" :key="item">
+                        <li class="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:text-gray-300 dark:ring-gray-800" x-text="item"></li>
+                    </template>
+                </ul>
+                <p class="mt-3">{{ __('online-quiz.manage.launch_confirm_warning') }}</p>
+                <x-slot:actions>
+                    <button type="button" data-modal-cancel class="inline-flex h-11 items-center justify-center rounded-xl border border-gray-200 px-4 text-sm font-semibold text-gray-700" @click="requestClose()">
+                        {{ __('online-quiz.manage.launch_confirm_cancel') }}
+                    </button>
+                    <button
+                        type="button"
+                        class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white disabled:opacity-60"
+                        :disabled="launching"
+                        x-text="launching ? @js(__('online-quiz.manage.launch_confirm_opening')) : @js(__('online-quiz.manage.launch_confirm_accept'))"
+                        @click="
+                            if (launching || !launchUrl || !launchSubjectId) return;
+                            launching = true;
+                            const id = (window.crypto && typeof window.crypto.randomUUID === 'function')
+                                ? window.crypto.randomUUID()
+                                : ('oq' + Date.now().toString(36) + Math.random().toString(36).slice(2) + 'attempt');
+                            const marker = { id: id, subjectId: launchSubjectId, accountId: {{ (int) optional(auth()->user())->id }}, createdAt: Date.now(), submitted: false };
+                            try { sessionStorage.setItem('edugames.oq.createAttempt', JSON.stringify(marker)); } catch (e) {}
+                            launchOpen = false;
+                            window.location.assign(launchUrl);
+                        "
+                    >{{ __('online-quiz.manage.launch_confirm_accept') }}</button>
+                </x-slot:actions>
+            </x-ui.confirm-modal>
+        </div>
     </div>
 @endsection

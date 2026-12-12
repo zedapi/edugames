@@ -629,7 +629,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'energy' => 'Ritmo',
         'energy_description' => 'Pista rítmica para rondas activas.',
     ],
-    'online_quiz_title' => 'Cuestionario en línea',
+    'online_quiz_title' => 'Edu Quiz',
     'online_quiz_description' => 'Salas de quiz en vivo con acceso por PIN y QR, temporizadores, clasificación y controles del anfitrión para el aula.',
     'play_match_pairs' => 'Jugar encuentra la pareja',
     'match_pairs_title' => 'Encuentra la pareja: :title',

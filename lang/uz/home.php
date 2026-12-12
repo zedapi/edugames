@@ -39,7 +39,7 @@ return [
                         'badge' => 'Online',
                     ],
                     'quiz' => [
-                        'title' => 'Online viktorina',
+                        'title' => 'Edu Quiz',
                         'meta' => 'PIN, QR va taymer bilan boshqariladigan jonli viktorina.',
                         'badge' => 'Jonli',
                     ],
@@ -140,7 +140,7 @@ return [
         'cards' => [
             'games' => ['title' => 'Ta\'limiy o\'yinlar', 'text' => 'Sinf uchun tayyor interaktiv o\'yin formatlarini tanlang va ishga tushiring.', 'action' => 'O\'yinlarni ko\'rish'],
             'materials' => ['title' => 'Darsga tayyorgarlik — tez va oson', 'text' => 'Krossvord, ishchi varaq va mavzu topshiriqlarini avtomatik yarating.', 'action' => 'Material yaratish'],
-            'quiz' => ['title' => 'Online viktorina', 'text' => 'PIN yoki QR orqali qo\'shiladigan real vaqt viktorinasini boshqaring.', 'action' => 'Viktorinani ochish'],
+            'quiz' => ['title' => 'Edu Quiz', 'text' => 'PIN yoki QR orqali qo\'shiladigan real vaqt viktorinasini boshqaring.', 'action' => 'Viktorinani ochish'],
             'videos' => ['title' => 'Video darslar', 'text' => 'Platformadagi video darslar va tushuntirish materiallarini ko\'ring.', 'action' => 'Darslarni ko\'rish'],
             'blog' => ['title' => 'Foydali resurslar', 'text' => 'Maqolalar, yo\'riqnomalar va darsni yaxshilash bo\'yicha tavsiyalarni o\'qing.', 'action' => 'Blogni ochish'],
             'pricing' => ['title' => 'Tariflar', 'text' => 'Limitlar va imkoniyatlarni solishtirib, mos tarifni tanlang.', 'action' => 'Tariflarni solishtirish'],

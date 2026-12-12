@@ -847,12 +847,110 @@ const roomCodeByPin = new Map();
 const socketPresence = new Map();
 const roomPinLocks = new Set();
 const rateState = new Map();
+const createAttempts = new Map();
+const createQueues = new Map();
+const CREATE_ATTEMPT_ID = /^[A-Za-z0-9_-]{16,80}$/;
+const CREATE_ATTEMPT_TTL_MS = 6 * 60 * 60 * 1000;
+const CREATE_TASK_TIMEOUT_MS = 9000;
+
+// One stalled query must own one host's lane, never every host's: the lane is the attempt, or the
+// account when the client sends no attempt id.
+function enqueueCreate(key, task) {
+  const lane = String(key || "");
+  const previous = createQueues.get(lane) || Promise.resolve();
+  const run = previous.then(task, task);
+  const chain = run.then(
+    () => {},
+    () => {},
+  );
+  createQueues.set(lane, chain);
+  chain.then(() => {
+    if (createQueues.get(lane) === chain) createQueues.delete(lane);
+  });
+  return run;
+}
+
+function pruneCreateAttempts() {
+  const cutoff = nowMs() - CREATE_ATTEMPT_TTL_MS;
+  for (const [id, record] of createAttempts) {
+    if (!record || toInt(record.at, 0, 0) < cutoff) createAttempts.delete(id);
+  }
+}
+
+function rememberCreateAttempt(id, record) {
+  if (!id) return;
+  if (createAttempts.size > 500) pruneCreateAttempts();
+  createAttempts.set(id, Object.assign({ at: nowMs() }, record));
+}
+
+function markCreateAttemptEnded(room, reason) {
+  const id = room && room.createAttemptId ? String(room.createAttemptId) : "";
+  if (!id || !createAttempts.has(id)) return;
+  const current = createAttempts.get(id);
+  if (!current || (current.outcome !== "live" && current.outcome !== "pending")) return;
+  const endedReason = reason || "completed";
+  createAttempts.set(
+    id,
+    Object.assign({}, current, {
+      at: nowMs(),
+      outcome: endedReason === "superseded" ? "superseded" : "ended",
+      reason: endedReason,
+      pin: room.pin,
+      code: room.code,
+    }),
+  );
+}
+
+function hostAdvanceAction(room) {
+  if (!room || room.status !== "question_result") return "";
+  if (room.resultStage === "leaderboard") {
+    return room.questionIndex >= room.questions.length - 1 ? "finish" : "next_question";
+  }
+  return "show_leaderboard";
+}
+
+function createAttemptReply(attempt) {
+  if (!attempt) {
+    return {
+      ok: false,
+      attempt: "unknown",
+      error: "Xona ochish tasdiqlanmagan. Qayta tasdiqlang.",
+    };
+  }
+  if (attempt.outcome === "mismatch") {
+    return {
+      ok: false,
+      attempt: "mismatch",
+      error: "Bu urinish boshqa hisob yoki mavzuga tegishli.",
+    };
+  }
+  if (attempt.outcome === "uncertain") {
+    return {
+      ok: false,
+      attempt: "uncertain",
+      error: attempt.error || "Xona ochish natijasi noma'lum. Qayta tasdiqlang.",
+    };
+  }
+  if (attempt.outcome === "rejected") {
+    return {
+      ok: false,
+      attempt: "rejected",
+      error: attempt.error || "Xona ochish natijasi noma'lum. Qayta tasdiqlang.",
+    };
+  }
+  return {
+    ok: false,
+    attempt: attempt.outcome === "superseded" ? "superseded" : "ended",
+    error: "Bu urinish yakunlangan. Yangi xona uchun qayta tasdiqlang.",
+  };
+}
 
 function presenceOf(socketId) {
   return socketPresence.get(socketId) || null;
 }
 
-function bindSocketToParticipant(socket, room, participant) {
+function bindSocketToParticipant(socket, room, participant, options) {
+  const finishPreviousHost = !options || options.finishPreviousHost !== false;
   const previous = presenceOf(socket.id);
   if (
     previous &&
@@ -865,6 +963,7 @@ function bindSocketToParticipant(socket, room, participant) {
         socket.leave(detached.room.pin);
       } catch (_) {}
       if (
+        finishPreviousHost &&
         detached.participant &&
         detached.participant.role === "host" &&
         detached.room.status !== "finished"
@@ -1160,6 +1259,7 @@ function makeRoom(pin, hostSession, hostName, subjectData) {
     answerLog: [],
     persisted: false,
     persisting: false,
+    createAttemptId: "",
   };
 
   room.participantsById.set(hostParticipant.participantId, hostParticipant);
@@ -1531,6 +1631,7 @@ function finishRoom(room, reason) {
     participant.avgResponseMs = computeAvgResponseMs(participant);
     participant.lastSeenAt = nowMs();
   }
+  markCreateAttemptEnded(room, room.statusReason);
   makeRoomStateForAll(room);
 
   persistRoom(room).catch(() => {});
@@ -1943,7 +2044,7 @@ io.on("connection", (socket) => {
       .catch(() => reply({ ok: false, error: "unauthorized" }));
   });
 
-  socket.on("quiz:host:create", async (payload, ack) => {
+  socket.on("quiz:host:create", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket.id, "quiz:host:create", 8, 15000)) {
       reply({ ok: false, error: "Juda ko'p so'rov." });
@@ -1973,62 +2074,193 @@ io.on("connection", (socket) => {
       return;
     }
 
-    if (countLiveRooms() >= cfg.maxRooms) {
+    const attemptRaw = String(payload && payload.createAttemptId ? payload.createAttemptId : "").trim();
+    const hasAttempt = attemptRaw !== "";
+    const replay = !!(payload && payload.createAttemptReplay);
+    if (hasAttempt && !CREATE_ATTEMPT_ID.test(attemptRaw)) {
       reply({
         ok: false,
-        error: "Server band. Birozdan so'ng qayta urinib ko'ring.",
+        attempt: "unknown",
+        error: "Xona ochish tasdiqlanmagan. Qayta tasdiqlang.",
       });
       return;
     }
 
-    let subjectData = null;
-    try {
-      subjectData = await loadSubjectAndQuestions(uid, subjectId, session.minQuestions);
-    } catch (err) {
-      reply({ ok: false, error: "Mavzu yuklanmadi." });
-      return;
-    }
-    if (!subjectData) {
-      reply({
-        ok: false,
-        error: "Mavzu topilmadi yoki savollar soni yetarli emas.",
-      });
-      return;
-    }
-
-    const pin = tryReservePin();
-    if (!pin) {
-      reply({ ok: false, error: "Room PIN yaratib bo'lmadi." });
-      return;
-    }
-
-    try {
-      const supersededRooms = roomsToSupersede(
-        activeRoomsHostedBy(uid),
-        cfg.maxRoomsPerIdentity,
-      );
-      const room = makeRoom(pin, session, hostName, subjectData);
-      roomsByCode.set(room.code, room);
-      roomCodeByPin.set(room.pin, room.code);
-
-      const host = room.host;
-      bindSocketToParticipant(socket, room, host);
-      for (const stale of supersededRooms) {
-        finishRoom(stale, "superseded");
+    let replied = false;
+    const replyOnce = (payload) => {
+      if (replied) return;
+      replied = true;
+      reply(payload);
+    };
+    const stallTimer = setTimeout(() => {
+      if (replied) return;
+      if (hasAttempt) {
+        rememberCreateAttempt(attemptRaw, {
+          uid,
+          subjectId,
+          outcome: "uncertain",
+          pin: "",
+          code: "",
+          error: "Xona ochish natijasi noma'lum. Qayta tasdiqlang.",
+        });
       }
-      makeRoomStateForAll(room);
-
-      reply({
-        ok: true,
-        pin: room.pin,
-        role: "host",
-        participantId: host.participantId,
-        reconnectToken: host.reconnectToken,
-        state: makeParticipantState(room, host, buildRanking(room)),
+      replyOnce({
+        ok: false,
+        attempt: "uncertain",
+        error: "Xona ochish natijasi noma'lum. Qayta tasdiqlang.",
       });
-    } finally {
-      releasePinLock(pin);
-    }
+    }, CREATE_TASK_TIMEOUT_MS);
+
+    enqueueCreate(hasAttempt ? "attempt:" + attemptRaw : "uid:" + uid, async () => {
+      if (hasAttempt) {
+        const known = createAttempts.get(attemptRaw);
+        if (known && (known.uid !== uid || known.subjectId !== subjectId)) {
+          replyOnce({
+            ok: false,
+            attempt: "mismatch",
+            error: "Bu urinish boshqa hisob yoki mavzuga tegishli.",
+          });
+          return;
+        }
+        if (known && known.outcome === "live") {
+          const live = known.code ? roomsByCode.get(known.code) : null;
+          if (live && live.status !== "finished" && live.host && live.hostUserId === uid) {
+            bindSocketToParticipant(socket, live, live.host, { finishPreviousHost: false });
+            makeRoomStateForAll(live);
+            const liveAck = { ok: true };
+            liveAck.pin = live.pin;
+            liveAck.role = "host";
+            liveAck.participantId = live.host.participantId;
+            liveAck.reconnectToken = live.host.reconnectToken;
+            liveAck.state = makeParticipantState(live, live.host, buildRanking(live));
+            replyOnce(liveAck);
+            return;
+          }
+          markCreateAttemptEnded(live || { createAttemptId: attemptRaw, pin: known.pin, code: known.code, statusReason: "ended" }, "ended");
+          replyOnce(createAttemptReply(createAttempts.get(attemptRaw)));
+          return;
+        }
+        if (known && known.outcome !== "pending") {
+          replyOnce(createAttemptReply(known));
+          return;
+        }
+        if (!known && replay) {
+          replyOnce({
+            ok: false,
+            attempt: "unknown",
+            error: "Xona ochish tasdiqlanmagan. Qayta tasdiqlang.",
+          });
+          return;
+        }
+        if (!known) {
+          rememberCreateAttempt(attemptRaw, {
+            uid,
+            subjectId,
+            outcome: "pending",
+            pin: "",
+            code: "",
+            error: "",
+          });
+        }
+      }
+
+      const failAttempt = (outcome, error) => {
+        if (hasAttempt) {
+          rememberCreateAttempt(attemptRaw, {
+            uid,
+            subjectId,
+            outcome,
+            pin: "",
+            code: "",
+            error,
+          });
+        }
+        replyOnce(hasAttempt ? Object.assign({ attempt: outcome }, { ok: false, error }) : { ok: false, error });
+      };
+
+      if (countLiveRooms() >= cfg.maxRooms) {
+        failAttempt("rejected", "Server band. Birozdan so'ng qayta urinib ko'ring.");
+        return;
+      }
+
+      let subjectData = null;
+      try {
+        subjectData = await loadSubjectAndQuestions(uid, subjectId, session.minQuestions);
+      } catch (err) {
+        failAttempt("uncertain", hasAttempt ? "Xona ochish natijasi noma'lum. Qayta tasdiqlang." : "Mavzu yuklanmadi.");
+        return;
+      }
+      if (!subjectData) {
+        failAttempt("rejected", "Mavzu topilmadi yoki savollar soni yetarli emas.");
+        return;
+      }
+
+      const pin = tryReservePin();
+      if (!pin) {
+        failAttempt("rejected", "Room PIN yaratib bo'lmadi.");
+        return;
+      }
+
+      try {
+        const supersededRooms = roomsToSupersede(
+          activeRoomsHostedBy(uid),
+          cfg.maxRoomsPerIdentity,
+        );
+        const room = makeRoom(pin, session, hostName, subjectData);
+        room.createAttemptId = hasAttempt ? attemptRaw : "";
+        roomsByCode.set(room.code, room);
+        roomCodeByPin.set(room.pin, room.code);
+        if (hasAttempt) {
+          rememberCreateAttempt(attemptRaw, {
+            uid,
+            subjectId,
+            outcome: "live",
+            pin: room.pin,
+            code: room.code,
+            error: "",
+          });
+        }
+
+        for (const stale of supersededRooms) {
+          markCreateAttemptEnded(stale, "superseded");
+        }
+        const host = room.host;
+        bindSocketToParticipant(socket, room, host);
+        for (const stale of supersededRooms) {
+          finishRoom(stale, "superseded");
+        }
+        makeRoomStateForAll(room);
+
+        replyOnce({
+          ok: true,
+          pin: room.pin,
+          role: "host",
+          participantId: host.participantId,
+          reconnectToken: host.reconnectToken,
+          state: makeParticipantState(room, host, buildRanking(room)),
+        });
+      } finally {
+        releasePinLock(pin);
+      }
+    }).catch(() => {
+      if (hasAttempt) {
+        rememberCreateAttempt(attemptRaw, {
+          uid,
+          subjectId,
+          outcome: "uncertain",
+          pin: "",
+          code: "",
+          error: "Xona ochish natijasi noma'lum. Qayta tasdiqlang.",
+        });
+        replyOnce({
+          ok: false,
+          attempt: "uncertain",
+          error: "Xona ochish natijasi noma'lum. Qayta tasdiqlang.",
+        });
+        return;
+      }
+      replyOnce({ ok: false, error: "Mavzu yuklanmadi." });
+    }).finally(() => clearTimeout(stallTimer));
   });
 
   socket.on("quiz:pin:check", (payload, ack) => {
@@ -2344,6 +2576,24 @@ io.on("connection", (socket) => {
       reply({ ok: false, error: "Hali natija bosqichi emas." });
       return;
     }
+    const phaseGuarded =
+      payload &&
+      (Object.prototype.hasOwnProperty.call(payload, "questionIndex") ||
+        Object.prototype.hasOwnProperty.call(payload, "expectedAction"));
+    if (phaseGuarded) {
+      const sentIndex = toInt(payload.questionIndex, 0, 0);
+      const sentAction = String(payload.expectedAction || "");
+      const currentAction = hostAdvanceAction(room);
+      if (sentIndex !== room.questionIndex + 1 || !currentAction || sentAction !== currentAction) {
+        reply({
+          ok: false,
+          attempt: "stale",
+          error: "Bu bosqich allaqachon o'tib ketgan.",
+          state: makeParticipantState(room, participant, buildRanking(room)),
+        });
+        return;
+      }
+    }
     markHostAction(room);
 
     if (room.resultStage !== "leaderboard") {
@@ -2601,6 +2851,19 @@ io.on("connection", (socket) => {
       return;
     }
 
+    const answerGuarded = payload && Object.prototype.hasOwnProperty.call(payload, "questionIndex");
+    if (answerGuarded) {
+      const sentIndex = toInt(payload.questionIndex, 0, 0);
+      if (sentIndex !== room.questionIndex + 1) {
+        reply({ ok: false, error: "Bu savolga javob qabul qilinmaydi." });
+        return;
+      }
+    }
+    if (nowMs() > toInt(room.currentQuestion.endsAt, 0, 0)) {
+      reply({ ok: false, error: "Savol vaqti tugagan." });
+      return;
+    }
+
     const selectedOption = toInt(payload && payload.optionIndex, -1, -1, 3);
     if (!isSelectableOption(room.currentQuestion, selectedOption)) {
       reply({ ok: false, error: "Variant noto'g'ri." });
@@ -2724,6 +2987,7 @@ io.on("connection", (socket) => {
 
 function cleanupRooms() {
   const now = nowMs();
+  pruneCreateAttempts();
   for (const room of roomsByCode.values()) {
     if (room.status === "finished") {
       sweepFinishedRoom(room, now, cfg.finishedRoomTtlMs, {

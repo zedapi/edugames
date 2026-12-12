@@ -72,8 +72,8 @@ return [
             'description' => 'Online-Tauziehen: Zwei Spielende messen sich auf verschiedenen Geräten in einem Raum, Beitritt per Code, Link oder QR-Code. Kostenloses Fragespiel.',
         ],
         'games_online-quiz_live' => [
-            'title' => 'Online-Quiz - EduGames.uz',
-            'description' => 'Online-Quiz: Die Lehrkraft öffnet einen Raum, die Lernenden treten mit dem Handy per PIN oder QR-Code ohne Konto bei. Fragen mit Zeitlimit und Live-Rangliste.',
+            'title' => 'Edu Quiz - EduGames.uz',
+            'description' => 'Edu Quiz: Die Lehrkraft öffnet einen Raum, die Lernenden treten mit dem Handy per PIN oder QR-Code ohne Konto bei. Fragen mit Zeitlimit und Live-Rangliste.',
         ],
         'faq_show' => [
             'title' => 'Häufige Fragen - EduGames.uz',

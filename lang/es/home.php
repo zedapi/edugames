@@ -39,7 +39,7 @@ return [
                         'badge' => 'En línea',
                     ],
                     'quiz' => [
-                        'title' => 'Cuestionario en línea',
+                        'title' => 'Edu Quiz',
                         'meta' => 'Cuestionario en vivo con acceso por PIN, QR y control de tiempo.',
                         'badge' => 'En vivo',
                     ],
@@ -140,7 +140,7 @@ return [
         'cards' => [
             'games' => ['title' => 'Juegos educativos', 'text' => 'Elige formatos de juego listos para usar en clase y lánzalos de inmediato.', 'action' => 'Explorar juegos'],
             'materials' => ['title' => 'Preparación de clases — rápida y sencilla', 'text' => 'Genera automáticamente crucigramas, hojas de trabajo y tareas temáticas.', 'action' => 'Crear material'],
-            'quiz' => ['title' => 'Cuestionario en línea', 'text' => 'Dirige un cuestionario en tiempo real con acceso por PIN o QR.', 'action' => 'Abrir cuestionario'],
+            'quiz' => ['title' => 'Edu Quiz', 'text' => 'Dirige un cuestionario en tiempo real con acceso por PIN o QR.', 'action' => 'Abrir cuestionario'],
             'videos' => ['title' => 'Videolecciones', 'text' => 'Consulta lecciones en video y materiales explicativos.', 'action' => 'Ver lecciones'],
             'blog' => ['title' => 'Recursos de aprendizaje', 'text' => 'Lee artículos, guías y recomendaciones prácticas para la enseñanza.', 'action' => 'Abrir blog'],
             'pricing' => ['title' => 'Planes', 'text' => 'Compara límites y elige el plan que mejor se adapte a tu trabajo.', 'action' => 'Comparar planes'],

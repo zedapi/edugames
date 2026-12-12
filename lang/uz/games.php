@@ -232,7 +232,7 @@ return [
     'match_pairs_description' => "Kartalarni ochib, matn va rasmlar orasidagi mos juftlarni xotira orqali topadigan o'yin.",
     'online_title' => 'Online arqon tortish',
     'online_description' => "Realtime online arqon tortish o'yini. Room, QR ulanish, tomoshabin va voice bilan ikki jamoa bir-biriga qarshi o'ynaydi.",
-    'online_quiz_title' => 'Online viktorina',
+    'online_quiz_title' => 'Edu Quiz',
     'online_quiz_description' => "PIN, QR ulanish, taymer va reyting bilan jonli sinf viktorinasi. Boshlovchi room ochadi, ishtirokchilar tezkor qo'shiladi.",
     'colors_title' => 'Farqli rangni toping',
     'colors_description' => "Diqqat va ranglarni ajratish o'yini. Biroz boshqacha tusdagi rangni imkon qadar tez toping.",

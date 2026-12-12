@@ -296,13 +296,14 @@
 
                                     <div class="mt-auto flex flex-col gap-2 pt-4 pointer-events-auto">
                                         @if ($canPlay)
-                                            <a
-                                                href="{{ $launchUrl }}"
+                                            <button
+                                                type="button"
                                                 class="relative z-20 inline-flex h-11 w-full whitespace-nowrap items-center justify-center gap-2 rounded-2xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-sm transition hover:-translate-y-0.5 hover:bg-brand-600 hover:shadow-theme-md"
+                                                @click="$dispatch('oq-confirm-launch', { title: @js($subject->title ?? $subject->name), url: @js($launchUrl), subjectId: {{ (int) $subject->id }}, button: $el, meta: @js(array_values(array_filter([$gradeBadge ?: null, $subjectLabel ?: null, strtoupper((string) ($subject->language ?? app()->getLocale())), trans_choice('online-quiz.manage.questions', $questionCount, ['count' => $questionCount])]))) })"
                                             >
                                                 <x-menu.icon name="play-circle" class="h-4 w-4" />
                                                 {{ __('online-quiz.manage.open_live') }}
-                                            </a>
+                                            </button>
                                         @else
                                             <span class="inline-flex h-11 w-full whitespace-nowrap items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-gray-100 px-4 text-sm font-semibold text-gray-400 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-500">
                                                 <x-menu.icon name="play-circle" class="h-4 w-4" />
