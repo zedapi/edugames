@@ -41,6 +41,9 @@ function hubHeaderFixture(string $html): array
     $html = preg_replace('/confirm-modal-[A-Za-z0-9]{10}/', 'confirm-modal-harness', $html);
     $html = preg_replace('/(drafts\?issued=)[0-9]+/', '${1}0', $html);
     $html = preg_replace('/nonce="[^"]*"/', 'nonce="harness-nonce"', $html);
+    // The card prints the set's creation date, which is today's date on every
+    // run, so the fixture is only stable once it is pinned.
+    $html = preg_replace('/\b\d{2}\.\d{2}\.\d{4}\b/', '01.01.2026', $html);
 
     return [
         'entries' => array_values(array_unique($entries)),
