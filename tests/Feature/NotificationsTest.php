@@ -507,3 +507,31 @@ it('backfills the shared gratitude line for an older keyed notification row', fu
     expect($presented['message'])->toContain(__('notifications.common.thanks_choice', [], 'uz'))
         ->and($presented['message'])->not->toContain(':thanks');
 });
+
+// The detail page kept its only h1 in the body beside the sender avatar and put
+// a bare text link where every other page has its header (O-377).
+it('gives the notification page one header with the title and a back tile', function () {
+    $user = User::factory()->create();
+
+    $notification = Notification::query()->create([
+        'type' => 'success',
+        'title' => 'PLUS tarifi biriktirildi',
+        'message' => 'Tabriklaymiz.',
+        'created_at' => now(),
+    ]);
+
+    NotificationRecipient::query()->create([
+        'notification_id' => $notification->getKey(),
+        'user_id' => $user->getKey(),
+        'created_at' => now(),
+    ]);
+
+    $html = (string) $this->actingAs($user)
+        ->get('/uz/notifications/'.$notification->uuid)
+        ->assertOk()
+        ->getContent();
+
+    expect(substr_count($html, '<h1'))->toBe(1)
+        ->and($html)->toContain('dashboard-page-tile--back')
+        ->and($html)->toContain('dashboard-page-title');
+});

@@ -16,16 +16,30 @@
     <div class="space-y-6">
         <article class="overflow-hidden rounded-[10px] border border-gray-200 bg-white shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03]">
             @if ($post->cover_url)
-                <div class="border-b border-gray-100 bg-gray-50 px-3 py-3 dark:border-gray-800 dark:bg-gray-900/40 sm:px-6 sm:py-4">
-                    <img src="{{ $post->cover_url }}" alt="{{ $post->title }}" class="mx-auto max-h-56 w-auto max-w-full rounded-[10px] object-contain sm:max-h-72 lg:max-h-80" />
+                @php($coverSrcset = \App\Support\MediaAssetUrl::srcset($post->coverImage))
+                <div class="aspect-[16/10] w-full overflow-hidden border-b border-gray-100 bg-gray-100 dark:border-gray-800 dark:bg-gray-900/40">
+                    <img
+                        src="{{ $post->cover_url }}"
+                        @if ($coverSrcset) srcset="{{ $coverSrcset }}" sizes="(min-width: 1024px) 50rem, 100vw" @endif
+                        alt="{{ $post->title }}"
+                        width="1280"
+                        height="800"
+                        fetchpriority="high"
+                        class="h-full w-full object-cover"
+                    />
                 </div>
             @endif
 
             <div class="px-5 py-6 sm:px-7 sm:py-7 lg:px-10">
                 <div class="flex items-start gap-4">
-                    <span class="dashboard-page-icon mt-0.5">
-                        <x-menu.icon name="article" class="h-6 w-6" aria-hidden="true" />
-                    </span>
+                    <a
+                        href="{{ route('blog.index', ['locale' => app()->getLocale()]) }}"
+                        class="dashboard-page-tile dashboard-page-tile--back mt-0.5"
+                        aria-label="{{ __('blog.back_to_blog') }}"
+                        title="{{ __('blog.back_to_blog') }}"
+                    >
+                        <x-menu.icon name="arrow-left" class="h-5 w-5" aria-hidden="true" />
+                    </a>
                     <div class="min-w-0">
                         <h1 class="hyphens-auto break-words text-2xl font-semibold leading-tight text-gray-900 sm:text-3xl dark:text-white/90">
                             {{ $post->title }}
@@ -39,6 +53,12 @@
                 </div>
 
                 <div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-500 dark:text-gray-400">
+                    @if ($post->category)
+                        <a href="{{ $post->category->publicUrl() }}" class="inline-flex items-center gap-1.5 font-medium text-brand-600 transition hover:text-brand-700 dark:text-brand-300 dark:hover:text-brand-200">
+                            <x-menu.icon name="article" class="h-4 w-4" aria-hidden="true" />
+                            {{ $post->category->title }}
+                        </a>
+                    @endif
                     @if ($post->author?->name)
                         <span class="inline-flex items-center gap-1.5">
                             <x-menu.icon name="user-profile" class="h-4 w-4 text-gray-400" aria-hidden="true" />
@@ -63,6 +83,60 @@
                 <div class="blog-content mt-7 text-gray-700 dark:text-gray-300">
                     {!! $post->content !!}
                 </div>
+
+                @auth
+                    <div
+                        class="mt-8 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-6 dark:border-gray-800"
+                        x-data="blogReaction({
+                            url: @js(route('api.blog.reaction', ['post' => $post->getKey()])),
+                            likes: {{ (int) $post->likes_count }},
+                            dislikes: {{ (int) $post->dislikes_count }},
+                            mine: {{ (int) ($viewerReaction ?? 0) }},
+                        })"
+                    >
+                        <button
+                            type="button"
+                            x-on:click="react(1)"
+                            x-bind:disabled="pending"
+                            x-bind:aria-pressed="(mine === 1).toString()"
+                            x-bind:class="mine === 1 ? 'border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200' : 'border-gray-200 text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:text-gray-300'"
+                            class="inline-flex min-h-10 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition disabled:opacity-60"
+                        >
+                            <x-menu.icon name="thumb-up" class="h-4 w-4" aria-hidden="true" />
+                            <span>{{ __('blog.reaction.like') }}</span>
+                            <span class="tabular-nums" x-text="likes"></span>
+                        </button>
+
+                        <button
+                            type="button"
+                            x-on:click="react(-1)"
+                            x-bind:disabled="pending"
+                            x-bind:aria-pressed="(mine === -1).toString()"
+                            x-bind:class="mine === -1 ? 'border-error-200 bg-error-50 text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-200' : 'border-gray-200 text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:text-gray-300'"
+                            class="inline-flex min-h-10 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition disabled:opacity-60"
+                        >
+                            <x-menu.icon name="thumb-down" class="h-4 w-4" aria-hidden="true" />
+                            <span>{{ __('blog.reaction.dislike') }}</span>
+                            <span class="tabular-nums" x-text="dislikes"></span>
+                        </button>
+
+                        <p class="text-sm text-error-600 dark:text-error-300" x-show="error" x-cloak x-text="@js(__('blog.reaction.failed'))"></p>
+                    </div>
+                @else
+                    <div class="mt-8 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-6 text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                        <span class="inline-flex items-center gap-1.5">
+                            <x-menu.icon name="thumb-up" class="h-4 w-4 text-gray-400" aria-hidden="true" />
+                            {{ number_format($post->likes_count) }}
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <x-menu.icon name="thumb-down" class="h-4 w-4 text-gray-400" aria-hidden="true" />
+                            {{ number_format($post->dislikes_count) }}
+                        </span>
+                        <a href="{{ route('login', ['locale' => app()->getLocale()]) }}" class="font-medium text-brand-600 transition hover:text-brand-700 dark:text-brand-300">
+                            {{ __('blog.reaction.sign_in') }}
+                        </a>
+                    </div>
+                @endauth
             </div>
         </article>
 

@@ -39,7 +39,7 @@ return [
                         'badge' => 'Online',
                     ],
                     'quiz' => [
-                        'title' => 'Online-Quiz',
+                        'title' => 'Edu Quiz',
                         'meta' => 'Live-Quiz mit PIN, QR und Timer-Steuerung.',
                         'badge' => 'Live',
                     ],
@@ -140,7 +140,7 @@ return [
         'cards' => [
             'games' => ['title' => 'Lernspiele', 'text' => 'Wählen Sie fertige Spielformate für den Unterricht und starten Sie sie sofort.', 'action' => 'Spiele ansehen'],
             'materials' => ['title' => 'Unterrichtsvorbereitung — schnell und einfach', 'text' => 'Erstellen Sie automatisch Kreuzworträtsel, Arbeitsblätter und Themenaufgaben.', 'action' => 'Material erstellen'],
-            'quiz' => ['title' => 'Online-Quiz', 'text' => 'Führen Sie ein Quiz in Echtzeit mit Beitritt per PIN oder QR durch.', 'action' => 'Quiz öffnen'],
+            'quiz' => ['title' => 'Edu Quiz', 'text' => 'Führen Sie ein Quiz in Echtzeit mit Beitritt per PIN oder QR durch.', 'action' => 'Quiz öffnen'],
             'videos' => ['title' => 'Videolektionen', 'text' => 'Sehen Sie sich Lektionen und erklärende Inhalte an.', 'action' => 'Lektionen ansehen'],
             'blog' => ['title' => 'Lernressourcen', 'text' => 'Lesen Sie Artikel, Anleitungen und praktische Unterrichtstipps.', 'action' => 'Blog öffnen'],
             'pricing' => ['title' => 'Tarife', 'text' => 'Vergleichen Sie Limits und wählen Sie den passenden Tarif.', 'action' => 'Tarife vergleichen'],

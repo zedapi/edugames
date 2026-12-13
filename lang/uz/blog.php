@@ -97,4 +97,11 @@ return [
     'reset_filters' => 'Filtrlarni tozalash',
     'empty_manage_posts' => 'Joriy filtrlarga mos blog post topilmadi.',
     'empty_manage_categories' => "Hozircha blog kategoriyalari yo'q.",
+    'reaction' => [
+        'like' => 'Foydali',
+        'dislike' => 'Foydali emas',
+        'sign_in' => 'Ushbu postga munosabat bildirish uchun tizimga kiring.',
+        'saved' => 'Munosabatingiz saqlandi.',
+        'failed' => 'Munosabatni saqlab bo\'lmadi. Qaytadan urinib ko\'ring.',
+    ],
 ];

@@ -40,7 +40,7 @@ return [
         'home' => [
             'title' => 'Lernspiele und Unterrichtsmaterialien - auf einer Plattform',
             'description' => 'EduGames.uz hilft Lehrkräften, interaktive Spiele, AI-Kreuzworträtsel, Arbeitsblätter und Unterrichtsmaterialien auf einer Plattform zu erstellen und zu nutzen.',
-            'keywords' => 'Lernspiele, interaktive Spiele, interaktiver Unterricht, Plattform für Lehrkräfte, Unterrichtsmaterialien, Unterrichtsentwurf, Test erstellen, Online-Quiz, Kreuzworträtsel erstellen, kostenlose Lernspiele',
+            'keywords' => 'Lernspiele, interaktive Spiele, interaktiver Unterricht, Plattform für Lehrkräfte, Unterrichtsmaterialien, Unterrichtsentwurf, Test erstellen, Edu Quiz, Kreuzworträtsel erstellen, kostenlose Lernspiele',
         ],
         'games_baraban_hub' => [
             'title' => 'Baraban Spiel - EduGames.uz',
@@ -72,8 +72,8 @@ return [
             'description' => 'Online-Tauziehen: Zwei Spielende messen sich auf verschiedenen Geräten in einem Raum, Beitritt per Code, Link oder QR-Code. Kostenloses Fragespiel.',
         ],
         'games_online-quiz_live' => [
-            'title' => 'Online-Quiz - EduGames.uz',
-            'description' => 'Online-Quiz: Die Lehrkraft öffnet einen Raum, die Lernenden treten mit dem Handy per PIN oder QR-Code ohne Konto bei. Fragen mit Zeitlimit und Live-Rangliste.',
+            'title' => 'Edu Quiz - Live-Spiel für die Klasse - EduGames.uz',
+            'description' => 'Edu Quiz: Die Lehrkraft öffnet einen Raum, die Lernenden treten mit dem Handy per PIN oder QR-Code ohne Konto bei. Fragen mit Zeitlimit und Live-Rangliste.',
         ],
         'faq_show' => [
             'title' => 'Häufige Fragen - EduGames.uz',

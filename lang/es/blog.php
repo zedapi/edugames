@@ -97,4 +97,11 @@ return [
     'reset_filters' => 'Restablecer filtros',
     'empty_manage_posts' => 'Ninguna publicación coincide con los filtros actuales.',
     'empty_manage_categories' => 'Todavía no hay categorías del blog.',
+    'reaction' => [
+        'like' => 'Útil',
+        'dislike' => 'No útil',
+        'sign_in' => 'Inicie sesión para valorar esta publicación.',
+        'saved' => 'Su valoración se ha guardado.',
+        'failed' => 'No se ha podido guardar la valoración. Inténtelo de nuevo.',
+    ],
 ];

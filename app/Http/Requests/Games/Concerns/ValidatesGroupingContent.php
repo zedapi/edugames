@@ -24,14 +24,15 @@ trait ValidatesGroupingContent
         return [
             'game_key' => ['required', 'string', Rule::in(array_keys((array) config('games.supported_games', [])))],
             'title' => ['required', 'string', 'min:3', 'max:150'],
-            'description' => ['nullable', 'string', 'max:300'],
+            'description' => ['required', 'string', 'min:20', 'max:300'],
             'cover_image' => $coverImageRules,
             ...$this->coverMediaRules(),
             'remove_cover_image' => ['nullable', 'boolean'],
             'language' => ['required', 'string', Rule::in(ContentLanguages::codes())],
             'grade_id' => ['nullable', 'integer', 'exists:education_grades,id'],
-            'grade_ids' => ['required', 'array', 'min:1', 'max:12'],
+            'grade_ids' => ['required_without:grade_other', 'array', 'max:12'],
             'grade_ids.*' => ['required', 'integer', 'distinct', 'exists:education_grades,id'],
+            'grade_other' => ['nullable', 'string', 'max:40'],
             'subject_id' => [
                 'required',
                 'string',

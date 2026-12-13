@@ -63,6 +63,116 @@ const patchSetVisibility = async (url, visibility) => {
     return payload;
 };
 
+// One roving-focus handler for every `<x-ui.tabs>` rail that owns panels. The
+// component binds it itself, so no call site can ship a tablist whose inactive
+// tabs are out of the tab order with no key that reaches them.
+window.edugamesTabKeydown = (event) => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+
+    if (!keys.includes(event.key)) {
+        return;
+    }
+
+    const trigger = event.currentTarget;
+    const tabList = trigger instanceof HTMLElement ? trigger.closest('[role="tablist"]') : null;
+    const buttons = tabList ? Array.from(tabList.querySelectorAll('[role="tab"]')) : [];
+    const current = buttons.indexOf(trigger);
+
+    if (buttons.length === 0 || current < 0) {
+        return;
+    }
+
+    event.preventDefault();
+
+    const target = buttons[{
+        ArrowLeft: (current - 1 + buttons.length) % buttons.length,
+        ArrowRight: (current + 1) % buttons.length,
+        Home: 0,
+        End: buttons.length - 1,
+    }[event.key]];
+
+    target.focus();
+    target.click();
+};
+
+window.blogReaction = (config = {}) => ({
+    likes: Number(config.likes) || 0,
+    dislikes: Number(config.dislikes) || 0,
+    mine: [1, -1].includes(Number(config.mine)) ? Number(config.mine) : 0,
+    pending: false,
+    error: false,
+
+    async react(value) {
+        if (this.pending) {
+            return;
+        }
+
+        const snapshot = { likes: this.likes, dislikes: this.dislikes, mine: this.mine };
+
+        this.pending = true;
+        this.error = false;
+        this.applyOptimistic(value);
+
+        try {
+            const response = await fetch(String(config.url || ''), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-Locale': document.documentElement.lang || '',
+                },
+                body: JSON.stringify({ value }),
+            });
+            const payload = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                throw new Error('');
+            }
+
+            // The count the reader ends on is the server's, never the guess.
+            this.likes = Number(payload?.data?.likes) || 0;
+            this.dislikes = Number(payload?.data?.dislikes) || 0;
+            this.mine = [1, -1].includes(Number(payload?.data?.mine)) ? Number(payload.data.mine) : 0;
+        } catch (e) {
+            this.likes = snapshot.likes;
+            this.dislikes = snapshot.dislikes;
+            this.mine = snapshot.mine;
+            this.error = true;
+        } finally {
+            this.pending = false;
+        }
+    },
+
+    applyOptimistic(value) {
+        if (this.mine === value) {
+            this.bump(value, -1);
+            this.mine = 0;
+
+            return;
+        }
+
+        if (this.mine !== 0) {
+            this.bump(this.mine, -1);
+        }
+
+        this.bump(value, 1);
+        this.mine = value;
+    },
+
+    bump(value, delta) {
+        if (value === 1) {
+            this.likes = Math.max(0, this.likes + delta);
+
+            return;
+        }
+
+        this.dislikes = Math.max(0, this.dislikes + delta);
+    },
+});
+
 window.gameHubSetCard = (config = {}) => ({
     menuOpen: false,
     toggling: false,
@@ -258,38 +368,6 @@ window.gameHubPage = (config = {}) => ({
             // History API unavailable — the toggle still works client-side.
         }
     },
-    onTabKeydown(event) {
-        const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
-
-        if (!keys.includes(event.key)) {
-            return;
-        }
-
-        const tabList = event.currentTarget.closest('[role="tablist"]');
-        const buttons = tabList ? Array.from(tabList.querySelectorAll('[role="tab"]')) : [];
-        const current = buttons.indexOf(event.currentTarget);
-
-        if (buttons.length === 0 || current < 0) {
-            return;
-        }
-
-        event.preventDefault();
-
-        const next = {
-            ArrowLeft: (current - 1 + buttons.length) % buttons.length,
-            ArrowRight: (current + 1) % buttons.length,
-            Home: 0,
-            End: buttons.length - 1,
-        }[event.key];
-        const target = buttons[next];
-        const key = String(target.dataset.tabKey || '');
-
-        target.focus();
-
-        if (this.tabs.includes(key)) {
-            this.selectTab(key);
-        }
-    },
     tabUrl(url) {
         try {
             const target = new URL(url, window.location.origin);
@@ -349,6 +427,9 @@ window.gameHubPage = (config = {}) => ({
         this.editMetaError = '';
         this.editMetaForm = { title: '', description: '' };
     },
+    editMetaDescriptionRequired() {
+        return Number(config.descriptionMin ?? 0) > 0;
+    },
     async submitEditMeta() {
         if (this.editMetaSaving) {
             return;
@@ -358,6 +439,16 @@ window.gameHubPage = (config = {}) => ({
 
         if (title.length < 3) {
             this.editMetaError = config.titleRequiredMessage || 'Please enter a valid title.';
+            return;
+        }
+
+        // updateMeta is a second writer of the description column and holds the
+        // same floor, so the dialog says so before the post. The floor is per
+        // page: the Edu Quiz subject route keeps its own rule, which allows none.
+        const descriptionMin = Number(config.descriptionMin ?? 0);
+
+        if (descriptionMin > 0 && this.editMetaForm.description.trim().length < descriptionMin) {
+            this.editMetaError = config.descriptionMinMessage || '';
             return;
         }
 
@@ -482,10 +573,17 @@ window.gameHubPage = (config = {}) => ({
 
 // Set page banner: the page URL is what a teacher copies, so an unpublished set
 // offers the publish action right there instead of only on the hub card.
+// The set page's publish control (O-372): a labelled button beside Edit, which
+// flips the visibility chip in place rather than reloading the page.
 window.gameSetPublishNotice = (config = {}) => ({
     publishing: false,
+    visibility: String(config.visibility || 'private'),
+    canPublish: Boolean(config.canPublish),
+    isPublic() {
+        return this.visibility === 'public';
+    },
     async publish() {
-        if (this.publishing) {
+        if (this.publishing || !this.canPublish || this.isPublic()) {
             return;
         }
 
@@ -493,7 +591,11 @@ window.gameSetPublishNotice = (config = {}) => ({
 
         try {
             await patchSetVisibility(config.action, 'public');
-            window.location.reload();
+            this.visibility = 'public';
+            this.publishing = false;
+            window.dispatchEvent(new CustomEvent('toast', {
+                detail: { type: 'success', message: config.publishedMessage || '' },
+            }));
         } catch (error) {
             this.publishing = false;
             window.dispatchEvent(new CustomEvent('toast', {
@@ -542,6 +644,14 @@ window.gameHubFilter = (config = {}) => ({
             return [];
         }
 
+        // The Other level has no academic grade->subject association, so its
+        // subjects come from the availability map alone (O-366).
+        if (this.grade === 'other') {
+            const availableIds = new Set((this.subjectAvailability.other || []).map((v) => this.norm(v)));
+
+            return this.subjects.filter((s) => availableIds.has(this.norm(s.id)));
+        }
+
         const faceted = Object.keys(this.subjectAvailability).length > 0;
         const availableIds = faceted
             ? new Set((this.subjectAvailability[this.grade] || []).map((v) => this.norm(v)))
@@ -566,6 +676,10 @@ window.gameHubFilter = (config = {}) => ({
         return filtered;
     },
     gradeLabel() {
+        if (this.grade === 'other') {
+            return this.labels.gradeOther || '';
+        }
+
         const match = this.grades.find((g) => this.norm(g.id) === this.grade);
         return match ? match.name : (this.labels.allGrades || '');
     },
@@ -598,6 +712,7 @@ window.gameHubFilter = (config = {}) => ({
             return [
                 { value: '', label: this.labels.allGrades || '' },
                 ...this.grades.map((g) => ({ value: this.norm(g.id), label: g.name })),
+                { value: 'other', label: this.labels.gradeOther || '' },
             ];
         }
 
@@ -9459,20 +9574,50 @@ const releaseSharedQuestionMedia = (questions, question, deleteMedia) => {
 const questionImageReuse = (config) => ({
     imageReuseEnabled: config?.enabled === true,
     imageReuseAppliedLabel: String(config?.applied || ''),
+    imageReuseLabels: {
+        hasImage: String(config?.hasImage || ''),
+        noImage: String(config?.noImage || ''),
+    },
     imageReuse: {
         open: false,
         sourceKey: '',
         selected: [],
+        onlyWithoutImage: false,
     },
     imageReuseSource() {
         const key = this.imageReuse.sourceKey;
 
         return key === '' ? null : (this.questions.find((question) => this.imageReuseKey(question) === key) || null);
     },
-    imageReuseRows() {
+    // Every candidate of the source question, filter or no filter: the selection
+    // and the replace warning are counted against this list, never against the
+    // visible one, or a filter would silently drop ticked rows (F22).
+    imageReuseAllRows() {
         const source = this.imageReuseSource();
 
         return source ? this.imageReuseCandidates(source) : [];
+    },
+    imageReuseRows() {
+        const rows = this.imageReuseAllRows();
+
+        return this.imageReuse.onlyWithoutImage
+            ? rows.filter((row) => !this.questionHasImage(row))
+            : rows;
+    },
+    imageReuseHiddenCount() {
+        return this.imageReuseAllRows().length - this.imageReuseRows().length;
+    },
+    toggleImageReuseFilter() {
+        this.imageReuse.onlyWithoutImage = !this.imageReuse.onlyWithoutImage;
+    },
+    imageReuseRowState(row) {
+        if (row?.imageUploading) {
+            return String(this.labels?.imageUploading || '');
+        }
+
+        return this.questionHasImage(row)
+            ? String(this.imageReuseLabels?.hasImage || '')
+            : String(this.imageReuseLabels?.noImage || '');
     },
     canReuseImage(question) {
         return this.imageReuseEnabled
@@ -9496,6 +9641,7 @@ const questionImageReuse = (config) => ({
             selected: this.imageReuseCandidates(question)
                 .filter((row) => !row.imageUploading && !this.questionHasImage(row))
                 .map((row) => this.imageReuseKey(row)),
+            onlyWithoutImage: false,
         };
     },
     closeImageReuse() {
@@ -9507,6 +9653,7 @@ const questionImageReuse = (config) => ({
             open: false,
             sourceKey: '',
             selected: [],
+            onlyWithoutImage: false,
         };
     },
     imageReuseRowSelected(row) {
@@ -9524,17 +9671,14 @@ const questionImageReuse = (config) => ({
         this.imageReuse.selected = shouldSelect ? [...selected, key] : selected;
     },
     selectAllImageReuseRows() {
-        this.imageReuse.selected = this.imageReuseRows()
+        const visible = this.imageReuseRows()
             .filter((row) => !row.imageUploading)
             .map((row) => this.imageReuseKey(row));
-    },
-    selectImageReuseRowsWithoutImage() {
-        this.imageReuse.selected = this.imageReuseRows()
-            .filter((row) => !row.imageUploading && !this.questionHasImage(row))
-            .map((row) => this.imageReuseKey(row));
+
+        this.imageReuse.selected = Array.from(new Set([...this.imageReuse.selected, ...visible]));
     },
     imageReuseSelectedRows() {
-        return this.imageReuseRows().filter((row) => !row.imageUploading && this.imageReuseRowSelected(row));
+        return this.imageReuseAllRows().filter((row) => !row.imageUploading && this.imageReuseRowSelected(row));
     },
     imageReuseReplaceCount() {
         const mediaId = questionMediaId(this.imageReuseSource());
@@ -9626,6 +9770,10 @@ const gameDraftEndpointUrl = (value) => {
 
 window.gameContentBuilder = (config = {}) => ({
     min: Math.max(1, Number(config.min) || 1),
+    // The save floor is `min`; the builder opens with one slot and a row can be
+    // deleted down to one (O-370). One number carried all three before.
+    openSlots: 1,
+    removeFloor: 1,
     max: Number(config.max ?? 100),
     // `.v1` is the key generation, not the payload schema version: schema
     // changes are handled by the `v` field (GAME_BUILDER_DRAFT_VERSION), which
@@ -9668,6 +9816,7 @@ window.gameContentBuilder = (config = {}) => ({
     serverErrors: [],
     touchedFields: {
         title: false,
+        description: false,
         language: false,
         grade: false,
         subject: false,
@@ -9696,9 +9845,12 @@ window.gameContentBuilder = (config = {}) => ({
         language: document.documentElement.lang || 'uz',
         grade_id: '',
         grade_ids: [],
+        grade_other: '',
         subject_id: '',
         visibility: 'public',
     },
+    gradeOtherOpen: false,
+    gradeOtherDraft: '',
     questions: [],
     letters: ['A', 'B', 'C', 'D', 'E', 'F'],
     init() {
@@ -9755,6 +9907,7 @@ window.gameContentBuilder = (config = {}) => ({
             language: String(initial.language || this.form.language || 'uz'),
             grade_id: initial.grade_id ? String(initial.grade_id) : '',
             grade_ids: this.normalizeGradeIds(initial.grade_ids || (initial.grade_id ? [initial.grade_id] : [])),
+            grade_other: String(initial.grade_other || '').trim(),
             subject_id: initial.subject_id ? String(initial.subject_id) : '',
             visibility: initial.visibility === 'private' ? 'private' : 'public',
         };
@@ -10230,6 +10383,7 @@ window.gameContentBuilder = (config = {}) => ({
             language: String(this.form.language || 'uz').slice(0, 10),
             grade_id: this.primaryGradeId(),
             grade_ids: this.selectedGradeIds(),
+            grade_other: this.gradeOtherLabel(),
             subject_id: String(this.form.subject_id || ''),
             visibility: this.form.visibility === 'private' ? 'private' : 'public',
         };
@@ -10284,6 +10438,7 @@ window.gameContentBuilder = (config = {}) => ({
         return String(this.form.title || '').trim() !== ''
             || String(this.form.description || '').trim() !== ''
             || this.selectedGradeIds().length > 0
+            || this.hasGradeOther()
             || String(this.form.subject_id || '').trim() !== ''
             || this.hasCoverImage()
             || this.questions.some((question) => !this.isQuestionEmpty(question));
@@ -10328,6 +10483,44 @@ window.gameContentBuilder = (config = {}) => ({
     gradeSelected(gradeId) {
         return this.selectedGradeIds().includes(String(gradeId || ''));
     },
+    gradeOtherLabel() {
+        return String(this.form.grade_other || '').trim();
+    },
+    hasGradeOther() {
+        return this.gradeOtherLabel() !== '';
+    },
+    openGradeOther() {
+        this.gradeOtherDraft = this.gradeOtherLabel();
+        this.gradeOtherOpen = true;
+    },
+    closeGradeOther() {
+        this.gradeOtherOpen = false;
+    },
+    // One selection at a time (O-366): confirming a free level clears the
+    // grades, and picking a grade clears the label, so the pair is never posted.
+    confirmGradeOther() {
+        const label = String(this.gradeOtherDraft || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+
+        this.markFieldTouched('grade');
+        this.form.grade_other = label;
+
+        if (label !== '') {
+            this.form.grade_ids = [];
+            this.form.grade_id = '';
+            this.syncPrimaryGrade();
+        }
+
+        this.gradeOtherOpen = false;
+        this.syncSubjectSelection();
+        this.syncSubjectSelectElement();
+        this.persistDraft();
+    },
+    clearGradeOther() {
+        this.form.grade_other = '';
+        this.gradeOtherDraft = '';
+        this.gradeOtherOpen = false;
+        this.persistDraft();
+    },
     toggleGrade(gradeId) {
         const nextGradeId = String(gradeId || '').trim();
         if (nextGradeId === '') {
@@ -10335,6 +10528,7 @@ window.gameContentBuilder = (config = {}) => ({
         }
 
         this.markFieldTouched('grade');
+        this.form.grade_other = '';
 
         const selected = new Set(this.selectedGradeIds());
         if (selected.has(nextGradeId)) {
@@ -10350,7 +10544,7 @@ window.gameContentBuilder = (config = {}) => ({
         this.persistDraft();
     },
     availableSubjects() {
-        if (this.selectedGradeIds().length === 0) {
+        if (this.selectedGradeIds().length === 0 && !this.hasGradeOther()) {
             return [];
         }
 
@@ -10372,7 +10566,12 @@ window.gameContentBuilder = (config = {}) => ({
     },
     realAvailableSubjects() {
         if (this.selectedGradeIds().length === 0) {
-            return [];
+            // A free level has no grade->subject association, so every subject is
+            // offered rather than none (O-366); without this the set cannot be
+            // saved at all, because the subject itself is required.
+            return this.hasGradeOther()
+                ? this.subjects.filter((subject) => !subject.is_fallback)
+                : [];
         }
 
         return this.subjects
@@ -10416,7 +10615,7 @@ window.gameContentBuilder = (config = {}) => ({
     syncSubjectSelection() {
         this.syncPrimaryGrade();
 
-        if (this.selectedGradeIds().length === 0) {
+        if (this.selectedGradeIds().length === 0 && !this.hasGradeOther()) {
             this.form.subject_id = '';
             return;
         }
@@ -10665,7 +10864,7 @@ window.gameContentBuilder = (config = {}) => ({
         };
 
         add(this.fieldTarget('title', 0, '#title'), this.titleError() || this.titleMaxError());
-        add(this.fieldTarget('description', 1, '#description'), this.descriptionMaxError());
+        add(this.fieldTarget('description', 1, '#description'), this.descriptionError() || this.descriptionMaxError());
         add(this.fieldTarget('grade', 2, '[data-builder-field="grade"] button'), this.gradeError());
         add(this.fieldTarget('cover', 3), this.coverUploading ? (this.labels.imageUploading || 'Uploading...') : '');
         add(this.fieldTarget('language', 4, '[data-builder-field="language"] button'), this.languageError());
@@ -10797,7 +10996,7 @@ window.gameContentBuilder = (config = {}) => ({
         return !this.removeCover && Boolean(this.coverPreviewUrl || this.coverMediaId || this.hasExistingCover);
     },
     removeQuestion(index) {
-        if (this.questions.length <= this.min) {
+        if (this.questions.length <= this.removeFloor) {
             return;
         }
 
@@ -10807,7 +11006,7 @@ window.gameContentBuilder = (config = {}) => ({
         this.persistDraft();
     },
     ensureMinimumQuestions() {
-        while (this.questions.length < this.min) {
+        while (this.questions.length < this.openSlots) {
             this.questions.push(this.questionTemplate(this.activeType));
         }
     },
@@ -11044,7 +11243,7 @@ window.gameContentBuilder = (config = {}) => ({
         return first && typeof first === 'object' && typeof first.message === 'string' ? first.message : '';
     },
     validateRequiredMetadata() {
-        return this.languageError() || this.gradeError() || this.subjectError();
+        return this.descriptionError() || this.languageError() || this.gradeError() || this.subjectError();
     },
     markFieldTouched(field) {
         const key = String(field || '').trim();
@@ -11115,12 +11314,29 @@ window.gameContentBuilder = (config = {}) => ({
 
         return '';
     },
+    descriptionError() {
+        const value = String(this.form.description || '').trim();
+
+        if (value === '') {
+            return this.labels.descriptionRequired || '';
+        }
+
+        if (value.length < 20) {
+            return String(this.labels.descriptionMin || '').replace(':min', '20');
+        }
+
+        return '';
+    },
     languageError() {
         return String(this.form.language || '').trim() === ''
             ? (this.labels.languageRequired || '')
             : '';
     },
     gradeError() {
+        if (this.hasGradeOther()) {
+            return '';
+        }
+
         return this.selectedGradeIds().length === 0
             ? (this.labels.gradeRequired || '')
             : '';

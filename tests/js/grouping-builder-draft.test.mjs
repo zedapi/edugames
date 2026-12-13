@@ -97,6 +97,7 @@ const editConfig = (elements = SAVED_ELEMENTS) => ({
     initial: {
         metadata: {
             title: 'Saved set',
+            description: 'Saqlangan to\'plam uchun qisqacha izoh.',
             language: 'uz',
             grade_id: '1',
             subject_id: 'other',
@@ -120,7 +121,7 @@ const editConfig = (elements = SAVED_ELEMENTS) => ({
 const legacyDraft = ({ wildName = 'Wild', imageText = 'Caption', elements = null } = {}) => ({
     version: 1,
     updatedAt: Date.now(),
-    metadata: { title: 'Saved set', description: '', language: 'uz', grade_id: '1', grade_ids: ['1'], subject_id: 'other', visibility: 'private' },
+    metadata: { title: 'Saved set', description: 'Saqlangan to\'plam uchun qisqacha izoh.', language: 'uz', grade_id: '1', grade_ids: ['1'], subject_id: 'other', visibility: 'private' },
     groups: [
         { key: 'domestic', name: 'Domestic', color: 'emerald' },
         { key: 'wild', name: wildName, color: 'amber' },
@@ -533,6 +534,7 @@ describe('grouping builder server draft refused as superseded', () => {
 describe('grouping builder error list', () => {
     const LABELS = {
         titleRequired: 'title required', titleMin: 'title short', titleMax: 'title long', descriptionMax: 'description long',
+        descriptionRequired: 'description required', descriptionMin: 'description min :min',
         languageRequired: 'language required', gradeRequired: 'grade required', subjectRequired: 'subject required', subjectGrade: 'subject grade',
         imageUploading: 'uploading', groupsMin: 'groups min :min', groupsMax: 'groups max :max', groupNameRequired: 'group name required',
         groupNameMax: 'group name long', groupUnique: 'group unique', elementsMin: 'elements min :min', limitReached: 'limit reached',
@@ -639,6 +641,8 @@ describe('grouping builder error list', () => {
         const cases = [
             ['title min', (b) => { b.form.title = 'ab'; }, 'title', 'title short'],
             ['description max', (b) => { b.form.description = 'd'.repeat(301); }, 'description', 'description long'],
+            ['description required', (b) => { b.form.description = ''; }, 'description', 'description required'],
+            ['description min', (b) => { b.form.description = 'd'.repeat(19); }, 'description', 'description min 20'],
             ['subject not in grade', (b) => { b.subjects = [{ id: 7, name: 'Kimyo', grade_ids: ['5'] }]; b.form.subject_id = '7'; }, 'subject', 'subject grade'],
             ['groups min', (b) => { b.minGroups = 3; }, 'groups', 'groups min 3'],
             ['groups max', (b) => { b.maxGroups = 1; }, 'groups', 'groups max 1'],

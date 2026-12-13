@@ -21,6 +21,8 @@ return [
         'search_placeholder' => 'Название книги',
         'apply' => 'Применить',
         'reset' => 'Сбросить',
+        'applied' => 'Применённые фильтры',
+        'remove' => 'Убрать фильтр :filter',
     ],
     'sort' => [
         'label' => 'Сортировка',

@@ -19,6 +19,7 @@
         'maxQuestions' => $ticketsConfig['maxQuestions'],
         'questions' => collect($initialQuestions ?? [])->values()->all(),
         'selectedGrades' => $selectedGradeIds,
+        'gradeOther' => (string) old('grade_other', ''),
         'subjectId' => (string) old('subject_id', ''),
         'subjects' => $subjectOptions,
         'imageUploadUrl' => $imageUploadUrl,

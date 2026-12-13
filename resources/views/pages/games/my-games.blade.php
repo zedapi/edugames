@@ -5,8 +5,6 @@
         use App\Http\Controllers\MyGamesController;
         use App\Services\Games\GameContentService;
 
-        $segActive = 'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-white px-4 py-1.5 text-sm font-semibold text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white sm:flex-none';
-        $segIdle = 'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-medium text-gray-500 transition hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 sm:flex-none';
         $fieldClass = 'h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-800 outline-hidden transition focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90';
         $labelClass = 'mb-1 inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300';
         $hasQuiz = $quizSubjects->total() > 0;
@@ -29,6 +27,8 @@
             publishFailedCopiedMessage: @js(__('games.private_share.publish_failed_copied')),
             publishFailedNotCopiedMessage: @js(__('games.private_share.publish_failed_not_copied')),
             titleRequiredMessage: @js(__('games.card_edit.name_required')),
+            descriptionMin: 20,
+            descriptionMinMessage: @js(__('games.validation.description_min', ['min' => 20])),
         })"
         x-on:open-delete="openDeleteModal($event.detail.action, $event.detail.title)"
         x-on:open-edit-meta="openEditMeta($event.detail.action, $event.detail.title, $event.detail.description)"
@@ -36,34 +36,29 @@
     >
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header block">
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div class="dashboard-page-header">
-                        <div class="dashboard-page-heading">
-                            <span class="dashboard-page-icon">
-                                <x-menu.icon name="game" class="h-6 w-6" />
-                            </span>
-                            <div class="dashboard-page-copy">
-                                <h1 class="dashboard-page-title">{{ __('games.my_games.title') }}</h1>
-                            </div>
-                        </div>
-                        <p class="dashboard-page-subtitle">{{ __('games.my_games.subtitle') }}</p>
-                    </div>
+                <div class="dashboard-header-bar">
+                    <x-page-header
+                        icon="game"
+                        :title="__('games.my_games.title')"
+                        :description="__('games.my_games.subtitle')"
+                    />
 
-                    @include('pages.games.partials.my-games-create-menu', ['wrapperClass' => 'shrink-0'])
+                    @if ($hasQuiz)
+                        <x-ui.tabs
+                            :items="[
+                                ['key' => $setsTab, 'label' => __('games.my_games.tab_sets'), 'icon' => 'game'],
+                                ['key' => $quizTab, 'label' => __('games.my_games.tab_quiz'), 'icon' => 'play-circle'],
+                            ]"
+                            :aria-label="__('games.my_games.title')"
+                            panel-prefix="hub-panel-"
+                            :initial="$currentTab"
+                        />
+                    @endif
+
+                    <div class="dashboard-page-actions">
+                        @include('pages.games.partials.my-games-create-menu', ['wrapperClass' => 'shrink-0'])
+                    </div>
                 </div>
-
-                @if ($hasQuiz)
-                    <div class="mt-4 flex w-full rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto" role="tablist">
-                        <button type="button" role="tab" @click="selectTab(@js($setsTab))" :aria-selected="(activeTab === @js($setsTab)).toString()" aria-controls="hub-panel-{{ $setsTab }}" :class="activeTab === @js($setsTab) ? @js($segActive) : @js($segIdle)">
-                            <x-menu.icon name="game" class="h-4 w-4" />
-                            {{ __('games.my_games.tab_sets') }}
-                        </button>
-                        <button type="button" role="tab" @click="selectTab(@js($quizTab))" :aria-selected="(activeTab === @js($quizTab)).toString()" aria-controls="hub-panel-{{ $quizTab }}" :class="activeTab === @js($quizTab) ? @js($segActive) : @js($segIdle)">
-                            <x-menu.icon name="play-circle" class="h-4 w-4" />
-                            {{ __('games.my_games.tab_quiz') }}
-                        </button>
-                    </div>
-                @endif
 
                 <form
                     method="GET"
@@ -118,7 +113,8 @@
                 </form>
             </div>
 
-            <div x-show="activeTab === @js($setsTab)" x-cloak id="hub-panel-{{ $setsTab }}" class="scroll-mt-24" role="tabpanel">
+            <div x-show="activeTab === @js($setsTab)" x-cloak id="hub-panel-{{ $setsTab }}"
+                @if ($hasQuiz) aria-labelledby="hub-panel-tab-{{ $setsTab }}" @endif class="scroll-mt-24" role="tabpanel">
                 @if ($sets->count() > 0)
                     <div class="dashboard-surface-body">
                         <div class="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
@@ -171,7 +167,8 @@
             </div>
 
             @if ($hasQuiz)
-                <div x-show="activeTab === @js($quizTab)" x-cloak id="hub-panel-{{ $quizTab }}" class="scroll-mt-24" role="tabpanel">
+                <div x-show="activeTab === @js($quizTab)" x-cloak id="hub-panel-{{ $quizTab }}"
+                aria-labelledby="hub-panel-tab-{{ $quizTab }}" class="scroll-mt-24" role="tabpanel">
                     <form
                         method="GET"
                         action="{{ route('games.mine', ['locale' => app()->getLocale()]) }}"

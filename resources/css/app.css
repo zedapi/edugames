@@ -678,7 +678,10 @@ body.sidebar-mobile-open .app-shell-main {
 
   .dashboard-surface--viewport > .dashboard-surface-body,
   .dashboard-surface--viewport > .dashboard-list,
-  .dashboard-surface--viewport > .dashboard-empty-state {
+  .dashboard-surface--viewport > .dashboard-empty-state,
+  /* A tabbed page's direct children are its panels, so without this the card
+     grows to the viewport while its content stays pinned to the top. */
+  .dashboard-surface--viewport > [role='tabpanel'] {
     flex: 1 1 auto;
     min-height: 0;
   }
@@ -756,6 +759,85 @@ body.sidebar-mobile-open .app-shell-main {
     min-width: 0;
   }
 
+  /* O-377: one page-header tile. The decorative variant marks the page; the
+     back variant is the same box as a link, so the header's left edge reads the
+     same whether the page has a parent or not. */
+  .dashboard-page-tile {
+    display: inline-flex;
+    width: 2.875rem;
+    height: 2.875rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    background: var(--color-brand-50);
+    color: var(--color-brand-600);
+    box-shadow: inset 0 0 0 1px var(--color-brand-100);
+  }
+
+  .dark .dashboard-page-tile {
+    background: rgba(70, 95, 255, 0.12);
+    color: #c7d2fe;
+    box-shadow: inset 0 0 0 1px rgba(70, 95, 255, 0.22);
+  }
+
+  .dashboard-page-tile--back {
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .dashboard-page-tile--back:hover {
+    background: var(--color-brand-100);
+    color: var(--color-brand-700);
+  }
+
+  .dark .dashboard-page-tile--back:hover {
+    background: rgba(70, 95, 255, 0.2);
+    color: #fff;
+  }
+
+  .dashboard-page-tile--back:focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 639.98px) {
+    .dashboard-page-tile {
+      width: 2.5rem;
+      height: 2.5rem;
+    }
+  }
+
+  /* One width scale for content dialogs (O-373): confirmations, forms, lists.
+     Below md every dialog is full width inside its 16px gutter. */
+  .dialog-width-confirm,
+  .dialog-width-form,
+  .dialog-width-list {
+    width: 100%;
+    max-width: calc(100vw - 2rem);
+  }
+
+  @media (min-width: 768px) {
+    .dialog-width-confirm {
+      max-width: min(30rem, calc(100vw - 2rem));
+    }
+
+    .dialog-width-form {
+      max-width: min(40rem, calc(100vw - 2rem));
+    }
+
+    .dialog-width-list {
+      max-width: min(51.25rem, calc(100vw - 2rem));
+    }
+  }
+
+  .hub-filters-chevron {
+    transition: rotate 150ms ease;
+  }
+
+  [data-hub-filters-toggle][aria-expanded='true'] .hub-filters-chevron {
+    rotate: 180deg;
+  }
+
   .dashboard-page-title {
     font-size: clamp(1.25rem, 0.35vw + 1.18rem, 1.5rem);
     line-height: 1.2;
@@ -788,6 +870,185 @@ body.sidebar-mobile-open .app-shell-main {
     justify-content: flex-end;
     gap: 0.75rem;
     min-width: 0;
+  }
+
+  /* One segmented rail for every page: `<x-ui.tabs>` is the only producer of this
+     markup, so a page never styles its own tabs. */
+  .ui-tabs {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    /* The rail shrinks its own labels to fit; only a rail that opts into
+       scrolling (a category list) is allowed to run past its box. */
+    overflow-x: clip;
+    gap: 0.125rem;
+    border-radius: var(--radius-lg);
+    background: var(--color-gray-100);
+    padding: 0.25rem;
+  }
+
+  .dark .ui-tabs {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .ui-tab {
+    display: inline-flex;
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border-radius: var(--radius-md);
+    padding: 0.375rem 0.875rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-gray-500);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .ui-tab:hover {
+    color: var(--color-gray-800);
+  }
+
+  .ui-tab:focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: -2px;
+  }
+
+  .ui-tab.is-active {
+    background: var(--surface-bg);
+    font-weight: 600;
+    color: var(--color-gray-900);
+    box-shadow: var(--shadow-theme-xs);
+  }
+
+  .dark .ui-tab {
+    color: var(--color-gray-400);
+  }
+
+  .dark .ui-tab:hover {
+    color: var(--color-gray-200);
+  }
+
+  .dark .ui-tab.is-active {
+    background: var(--color-gray-900);
+    color: #fff;
+  }
+
+  .ui-tab__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* A phone splits the row between two or three labels, and uz and ru run long:
+     below the breakpoint the label wraps instead of ellipsing to a stub. A rail
+     that scrolls keeps one line, because its items are not sharing the width. */
+  @media (max-width: 639.98px) {
+    .ui-tabs:not(.ui-tabs--scroll) .ui-tab {
+      padding-inline: 0.5rem;
+    }
+
+    /* 320 is the narrowest layout the project supports, and two ru labels
+       (`Автоплатежи`) are single words wider than the box the icon leaves. */
+    @media (max-width: 374.98px) {
+      .ui-tabs:not(.ui-tabs--scroll) .ui-tab > svg {
+        display: none;
+      }
+    }
+
+    .ui-tabs:not(.ui-tabs--scroll) .ui-tab__label {
+      overflow: visible;
+      text-overflow: clip;
+      white-space: normal;
+      text-align: center;
+      line-height: 1.25;
+    }
+  }
+
+  .ui-tabs--scroll {
+    overflow-x: auto;
+  }
+
+  .ui-tabs--scroll .ui-tab {
+    flex: 0 0 auto;
+  }
+
+  .ui-tab__count {
+    flex: none;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.06);
+    padding: 0.0625rem 0.375rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    /* The chip is a figure, not a de-emphasised label: at 11px it carries the
+       text contrast floor on its own tinted ground. */
+    color: var(--color-gray-700);
+  }
+
+  .dark .ui-tab__count {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--color-gray-200);
+  }
+
+  @media (min-width: 640px) {
+    .ui-tabs {
+      display: inline-flex;
+      width: auto;
+    }
+
+    .ui-tab {
+      flex: 0 0 auto;
+    }
+  }
+
+  /* O-393: title, the page's own rail and its primary action read as one row —
+     the rail centred between them from lg up, stacked below it. */
+  .dashboard-header-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    justify-items: start;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .dashboard-header-bar > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  @media (min-width: 1024px) {
+    .dashboard-header-bar {
+      /* Equal side tracks centre the rail; their floors mean a long rail
+         shrinks (and scrolls) before it starves the title or the action. */
+      grid-template-columns: minmax(12rem, 1fr) minmax(0, auto) minmax(min-content, 1fr);
+      align-items: center;
+    }
+
+    /* The cells are named, so a page whose rail is conditional keeps its action
+       on the right instead of sliding into the empty middle column. */
+    .dashboard-header-bar > .ui-tabs {
+      grid-column: 2;
+      justify-self: center;
+    }
+
+    .dashboard-header-bar > .dashboard-page-actions {
+      grid-column: 3;
+      justify-self: end;
+    }
+
+    /* An open-ended rail is as wide as its content, and the middle track is sized
+       before the 1fr columns get what is left: in the centre cell a long
+       category list would squeeze the title and the action to nothing. */
+    .dashboard-header-bar > .ui-tabs--wide {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-self: stretch;
+    }
+
   }
 
   .dashboard-meta-pill {
@@ -2614,6 +2875,9 @@ pre[class*='language-'] {
 
   .blog-content {
     @apply text-base leading-8 text-gray-700 dark:text-gray-300;
+    /* A reading measure: the article card inherits the 1536px shell, which runs
+       a line far past what is comfortable to read on a wide screen. */
+    max-width: 68ch;
   }
 
   .blog-content > * + * {
@@ -3040,5 +3304,22 @@ pre[class*='language-'] {
 @media (prefers-reduced-motion: no-preference) {
   .builder-anchor[data-invalid='true'] {
     transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+}
+
+/* The rail takes the middle of the header row, so the title column is a third
+   of it: the description keeps one line there instead of growing the identity
+   block back to the height the breadcrumb header had. Unlayered on purpose —
+   the clamp count it overrides comes from a utility, which outranks
+   `@layer components`. */
+@media (min-width: 1024px) {
+  .dashboard-header-bar .dashboard-page-subtitle {
+    /* The clamp needs its own box: a page that writes the subtitle by hand
+       carries no `line-clamp-*` utility to inherit it from. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
   }
 }

@@ -97,4 +97,11 @@ return [
     'reset_filters' => 'Reset filters',
     'empty_manage_posts' => 'No blog posts matched the current filters.',
     'empty_manage_categories' => 'No blog categories yet.',
+    'reaction' => [
+        'like' => 'Helpful',
+        'dislike' => 'Not helpful',
+        'sign_in' => 'Sign in to react to this post.',
+        'saved' => 'Your reaction is saved.',
+        'failed' => 'The reaction could not be saved. Please try again.',
+    ],
 ];

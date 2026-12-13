@@ -23,6 +23,12 @@ class GameHubController extends Controller
     use GameControllerHelpers;
     use RedirectsPastLastPage;
 
+    /**
+     * The key the Other level takes in the subject-availability map and in the
+     * applied-filter chip. It is never a grade id, so it cannot collide.
+     */
+    public const GRADE_OTHER_KEY = 'other';
+
     public function __construct(
         private readonly GameContentService $games,
         private readonly GamePlayStatsService $stats,
@@ -66,7 +72,7 @@ class GameHubController extends Controller
             'currentTab' => $tab,
             'canViewPrivateTab' => (bool) $user,
             'gradeOptions' => $catalog['grades'],
-            'subjectOptions' => $this->filterableSubjects($catalog['subjects'], $filters['grade_id'], $filters['subject_id']),
+            'subjectOptions' => $this->filterableSubjects($catalog['subjects'], $filters['grade_id'], $filters['subject_id'], ($filters['grade_other'] ?? false) === true),
             'subjectCatalog' => $catalog['subjects'],
             'subjectAvailability' => $this->combinedSubjectAvailability($user, GameContentService::GAME_TUG_OF_WAR),
             'languageOptions' => $this->hubLanguageOptions(
@@ -77,7 +83,7 @@ class GameHubController extends Controller
                 // language filter, so its languages must be filterable too.
                 collect($this->games->tugOfWarDemoCatalog(app()->getLocale()))->pluck('language')->all(),
             ),
-            'selectedGradeId' => $filters['grade_id'] ? (string) $filters['grade_id'] : '',
+            'selectedGradeId' => $this->selectedGradeValue($filters),
             'selectedSubjectId' => (string) ($filters['subject_id'] ?? ''),
             'selectedLanguage' => (string) ($filters['language'] ?? ''),
         ]);
@@ -137,11 +143,11 @@ class GameHubController extends Controller
             'currentTab' => $tab,
             'canViewPrivateTab' => (bool) $user,
             'gradeOptions' => $catalog['grades'],
-            'subjectOptions' => $this->filterableSubjects($catalog['subjects'], $filters['grade_id'], $filters['subject_id']),
+            'subjectOptions' => $this->filterableSubjects($catalog['subjects'], $filters['grade_id'], $filters['subject_id'], ($filters['grade_other'] ?? false) === true),
             'subjectCatalog' => $catalog['subjects'],
             'subjectAvailability' => $this->combinedSubjectAvailability($user, $gameKey),
             'languageOptions' => $this->hubLanguageOptions($user, $tab, $gameKey),
-            'selectedGradeId' => $filters['grade_id'] ? (string) $filters['grade_id'] : '',
+            'selectedGradeId' => $this->selectedGradeValue($filters),
             'selectedSubjectId' => (string) ($filters['subject_id'] ?? ''),
             'selectedLanguage' => (string) ($filters['language'] ?? ''),
         ]);
@@ -246,6 +252,7 @@ class GameHubController extends Controller
         return array_filter([
             'tab' => $tab === 'public' ? 'public' : 'me',
             'grade' => $filters['grade_id'] ? (string) $filters['grade_id'] : '',
+            'grade_other' => ($filters['grade_other'] ?? false) ? '1' : '',
             'subject' => (string) ($filters['subject_id'] ?? ''),
             'language' => (string) ($filters['language'] ?? ''),
         ], fn (string $value): bool => $value !== '');
@@ -353,6 +360,14 @@ class GameHubController extends Controller
                             ->filter(fn (int $grade): bool => $grade > 0)
                             ->unique();
 
+                        // A set whose level is the author's own text has no grade
+                        // to count toward, so it counts toward the Other key the
+                        // filter sends as its own parameter (O-366).
+                        /** @var \Illuminate\Support\Collection<int, int|string> $grades */
+                        if ($grades->isEmpty() && trim((string) ($config['grade_other'] ?? '')) !== '') {
+                            $grades = collect([self::GRADE_OTHER_KEY]);
+                        }
+
                         $subject = $set->subject_id
                             ? (int) $set->subject_id
                             : ((($config['subject_fallback'] ?? null) === 'other') ? 'other' : null);
@@ -383,11 +398,15 @@ class GameHubController extends Controller
         $requestedGradeId = trim(QueryParam::string($request, 'grade'));
         $gradeId = in_array($requestedGradeId, $gradeIds, true) ? (int) $requestedGradeId : null;
 
+        // The sentinel cannot ride on `grade`: that value is matched against the
+        // catalogue and anything else becomes null, which is the unfiltered hub.
+        $gradeOther = $gradeId === null && trim(QueryParam::string($request, 'grade_other')) === '1';
+
         $requestedSubjectId = trim(QueryParam::string($request, 'subject'));
         $subjectId = null;
 
-        if ($gradeId !== null && $requestedSubjectId !== '') {
-            $subjectIds = collect($this->filterableSubjects($catalog['subjects'], $gradeId, $requestedSubjectId))
+        if (($gradeId !== null || $gradeOther) && $requestedSubjectId !== '') {
+            $subjectIds = collect($this->filterableSubjects($catalog['subjects'], $gradeId, $requestedSubjectId, $gradeOther))
                 ->pluck('id')
                 ->map(fn ($id): string => (string) $id)
                 ->all();
@@ -402,24 +421,44 @@ class GameHubController extends Controller
 
         return [
             'grade_id' => $gradeId,
+            'grade_other' => $gradeOther,
             'subject_id' => $subjectId,
             'language' => $language,
-            'has_grade_subject_filters' => $gradeId !== null || $subjectId !== null,
+            'has_grade_subject_filters' => $gradeId !== null || $gradeOther || $subjectId !== null,
         ];
     }
 
-    private function filterableSubjects(array $subjects, ?int $gradeId, ?string $selectedSubjectId = null): array
+    /**
+     * The grade dropdown's own value: a catalogue id, the Other sentinel, or
+     * empty. The sentinel never reaches the `grade` query parameter.
+     */
+    private function selectedGradeValue(array $filters): string
     {
-        if (! $gradeId) {
+        if ($filters['grade_id'] ?? null) {
+            return (string) $filters['grade_id'];
+        }
+
+        return ($filters['grade_other'] ?? false) === true ? self::GRADE_OTHER_KEY : '';
+    }
+
+    private function filterableSubjects(array $subjects, ?int $gradeId, ?string $selectedSubjectId = null, bool $gradeOther = false): array
+    {
+        if (! $gradeId && ! $gradeOther) {
             return [];
         }
 
         $subjectCollection = collect($subjects);
         $fallback = $subjectCollection->first(fn (array $subject): bool => ($subject['is_fallback'] ?? false) === true);
-        $filtered = $subjectCollection
-            ->reject(fn (array $subject): bool => ($subject['is_fallback'] ?? false) === true)
-            ->filter(fn (array $subject): bool => $this->catalogSubjectMatchesGrade($subject, $gradeId))
-            ->values();
+        $real = $subjectCollection->reject(fn (array $subject): bool => ($subject['is_fallback'] ?? false) === true);
+
+        // The Other level has no academic grade->subject association, so the
+        // whitelist is the whole catalogue and the dropdown is faceted client
+        // side from the availability map (O-366).
+        $filtered = $gradeId === null
+            ? $real->values()
+            : $real
+                ->filter(fn (array $subject): bool => $this->catalogSubjectMatchesGrade($subject, $gradeId))
+                ->values();
 
         if ($fallback) {
             return [...$filtered->all(), $fallback];
@@ -509,6 +548,15 @@ class GameHubController extends Controller
                     ->orWhereJsonContains('config->grade_ids', $gradeId)
                     ->orWhereJsonContains('config->grade_ids', (string) $gradeId);
             });
+        }
+
+        if (($filters['grade_other'] ?? false) === true) {
+            // One rule for all three readers: the query, gradeOtherLabel() and the
+            // availability map all treat an empty label as no level.
+            $query
+                ->whereNull('grade_id')
+                ->whereNotNull('config->grade_other')
+                ->where('config->grade_other', '!=', '');
         }
 
         $subjectId = trim((string) ($filters['subject_id'] ?? ''));

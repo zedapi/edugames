@@ -54,6 +54,7 @@ return [
     'volumeUp' => 'Lauter',
     'zoomOut' => 'Verkleinern',
     'zoomIn' => 'Vergrößern',
+    'zoomAtFit' => 'Das Spielbrett füllt den Bildschirm bereits',
     'fullscreen' => 'Vollbild',
     'enterFullscreen' => 'Vollbild starten',
     'exitFullscreen' => 'Vollbild verlassen',

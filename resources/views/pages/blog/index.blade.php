@@ -7,6 +7,42 @@
             'locale' => app()->getLocale(),
             'slug' => $selectedCategory?->slug,
         ]);
+        $categoryTabs = [[
+            'key' => 'all',
+            'label' => __('blog.all_categories'),
+            'icon' => 'article',
+            'url' => route('blog.index', ['locale' => app()->getLocale(), 'sort' => $sort]),
+            'active' => $selectedCategory === null,
+        ]];
+
+        foreach ($categories as $category) {
+            $categoryTabs[] = [
+                'key' => $category->slug,
+                'label' => $category->title,
+                'icon' => 'article',
+                'count' => $category->published_posts_count,
+                'url' => route('blog.category', ['locale' => app()->getLocale(), 'slug' => $category->slug, 'sort' => $sort]),
+                'active' => $selectedCategory?->is($category) ?? false,
+            ];
+        }
+
+        $sortTabs = [
+            [
+                'key' => 'latest',
+                'label' => __('blog.latest'),
+                'icon' => 'clock',
+                'url' => route($sortRouteName, $sortRouteParams + ['sort' => 'latest']),
+                'active' => $sort === 'latest',
+            ],
+            [
+                'key' => 'popular',
+                'label' => __('blog.popular'),
+                'icon' => 'trending-up',
+                'url' => route($sortRouteName, $sortRouteParams + ['sort' => 'popular']),
+                'active' => $sort === 'popular',
+            ],
+        ];
+
         $formatBlogDate = static function ($date): string {
             if (! $date) {
                 return '-';
@@ -18,81 +54,26 @@
 
     <div class="dashboard-page">
         <section class="dashboard-surface dashboard-surface--viewport">
-            <div class="dashboard-surface-header">
-                <div class="dashboard-page-header">
-                    <div class="dashboard-page-heading">
-                        <span class="dashboard-page-icon">
-                            <x-menu.icon name="article" class="h-6 w-6" />
-                        </span>
-                        <div class="dashboard-page-copy">
-                            @if ($selectedCategory)
-                                <h1 class="dashboard-page-title">
-                                    {{ $selectedCategory->title }}
-                                </h1>
-                            @else
-                                <h1 class="dashboard-page-title">
-                                    {{ __('blog.overview_title') }}
-                                </h1>
-                            @endif
-                        </div>
+            <div class="dashboard-surface-header block">
+                <div class="dashboard-header-bar">
+                    <x-page-header
+                        icon="article"
+                        :title="$selectedCategory ? $selectedCategory->title : __('blog.overview_title')"
+                        :description="$selectedCategory?->description ?: __('blog.page_description')"
+                    />
+
+                    <x-ui.tabs
+                        :items="$categoryTabs"
+                        :aria-label="__('blog.categories_label')"
+                        wide
+                    />
+
+                    <div class="dashboard-page-actions">
+                        <x-ui.tabs
+                            :items="$sortTabs"
+                            :aria-label="__('blog.sort_label')"
+                        />
                     </div>
-                    <p class="dashboard-page-subtitle">
-                        {{ $selectedCategory?->description ?: __('blog.page_description') }}
-                    </p>
-
-                    <nav class="mt-5 w-full min-w-0" aria-labelledby="blog-categories-label">
-                        <p id="blog-categories-label" class="text-xs font-semibold text-gray-500 dark:text-gray-400">{{ __('blog.categories_label') }}</p>
-
-                        <div class="mt-2 flex w-full flex-wrap gap-1 rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:w-fit sm:max-w-full">
-                            <a
-                                href="{{ route('blog.index', ['locale' => app()->getLocale(), 'sort' => $sort]) }}"
-                                @if ($selectedCategory === null) aria-current="page" @endif
-                                class="inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm transition {{ $selectedCategory === null ? 'bg-white font-semibold text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white' : 'font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200' }}"
-                            >
-                                <x-menu.icon name="article" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                                {{ __('blog.all_categories') }}
-                            </a>
-
-                            @foreach ($categories as $category)
-                                <a
-                                    href="{{ route('blog.category', ['locale' => app()->getLocale(), 'slug' => $category->slug, 'sort' => $sort]) }}"
-                                    @if ($selectedCategory?->is($category)) aria-current="page" @endif
-                                    class="inline-flex min-h-10 min-w-0 max-w-full items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm transition {{ $selectedCategory?->is($category) ? 'bg-white font-semibold text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white' : 'font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200' }}"
-                                >
-                                    <x-menu.icon name="article" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                                    <span class="min-w-0 truncate">{{ $category->title }}</span>
-                                    <span class="rounded-full px-1.5 py-0.5 text-[11px] font-semibold {{ $selectedCategory?->is($category) ? 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-200' : 'bg-gray-200/70 text-gray-500 dark:bg-white/10 dark:text-gray-300' }}">
-                                        {{ $category->published_posts_count }}
-                                    </span>
-                                </a>
-                            @endforeach
-                        </div>
-                    </nav>
-                </div>
-
-                <div class="dashboard-page-actions self-start">
-                    <nav class="min-w-0" aria-labelledby="blog-sort-label">
-                        <p id="blog-sort-label" class="text-xs font-semibold text-gray-500 dark:text-gray-400">{{ __('blog.sort_label') }}</p>
-
-                        <div class="mt-2 flex w-full min-w-0 rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto">
-                            <a
-                                href="{{ route($sortRouteName, $sortRouteParams + ['sort' => 'latest']) }}"
-                                @if ($sort === 'latest') aria-current="page" @endif
-                                class="inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition sm:flex-none sm:px-3.5 {{ $sort === 'latest' ? 'bg-white text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white' : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200' }}"
-                            >
-                                <x-menu.icon name="clock" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                                <span class="min-w-0 truncate">{{ __('blog.latest') }}</span>
-                            </a>
-                            <a
-                                href="{{ route($sortRouteName, $sortRouteParams + ['sort' => 'popular']) }}"
-                                @if ($sort === 'popular') aria-current="page" @endif
-                                class="inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition sm:flex-none sm:px-3.5 {{ $sort === 'popular' ? 'bg-white text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white' : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200' }}"
-                            >
-                                <x-menu.icon name="trending-up" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                                <span class="min-w-0 truncate">{{ __('blog.popular') }}</span>
-                            </a>
-                        </div>
-                    </nav>
                 </div>
             </div>
 

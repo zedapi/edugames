@@ -14,6 +14,8 @@
             publishFailedCopiedMessage: @js(__('games.private_share.publish_failed_copied')),
             publishFailedNotCopiedMessage: @js(__('games.private_share.publish_failed_not_copied')),
             titleRequiredMessage: @js(__('games.card_edit.name_required')),
+            descriptionMin: 20,
+            descriptionMinMessage: @js(__('games.validation.description_min', ['min' => 20])),
             initialTab: @js($currentTab),
             tabs: @js($canViewPrivateTab ? ['public', 'me'] : ['public']),
         })"
@@ -23,13 +25,12 @@
     >
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header block">
-                @include('pages.games.partials.hub-header', [
+                @include('pages.games.partials.hub-controls', [
                     'title' => __('tickets.hub_title'),
                     'description' => __('tickets.hub_description'),
+                    'hubRouteName' => 'games.tickets.hub',
                     'createGameKey' => 'tickets',
                 ])
-
-                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.tickets.hub'])
             </div>
 
             @include('pages.games.partials.hub-sets-panel', [

@@ -23,6 +23,7 @@ use App\Support\ContentLanguages;
 use App\Support\Localization;
 use App\Support\MediaAssetUrl;
 use App\Support\QueryParam;
+use App\Support\ReturnPath;
 use App\Support\StructuredData;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
@@ -305,8 +306,10 @@ class OnlineQuizController extends Controller
         abort_if($this->freeze->subjectFrozen($user, $subject), 403);
         $this->onlineQuiz->updateSubject($subject, $request->validated());
 
+        // O-395: saving the builder returns to the question-set list instead of
+        // re-rendering the same builder page the save came from.
         return redirect()
-            ->route('games.online-quiz.subjects.show', ['locale' => app()->getLocale(), 'subject' => $subject])
+            ->route('games.online-quiz.subjects.index', ['locale' => app()->getLocale()])
             ->with('success', __('online-quiz.manage.subject_updated'));
     }
 
@@ -480,6 +483,12 @@ class OnlineQuizController extends Controller
         $joinPin = QueryParam::nullable($request, 'pin') ?? QueryParam::string($request, 'room');
         $joinPin = preg_replace('/[^0-9]/', '', $joinPin);
         $joinPin = $joinPin !== '' ? substr($joinPin, 0, 6) : '';
+        if (! $user && $hostOnly && $prefillSubjectId > 0 && $joinPin === '') {
+            ReturnPath::remember($request, route('games.online-quiz.live', [
+                'locale' => app()->getLocale(),
+                'subject' => $prefillSubjectId,
+            ]));
+        }
         $wsAuthToken = '';
         $bootError = '';
 

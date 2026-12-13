@@ -202,6 +202,7 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
     gradeSelect: document.getElementById("jeopardyGradeSelect"),
     gradeFields: document.getElementById("jeopardyGradeFields"),
     gradeButtons: Array.from(document.querySelectorAll("[data-grade-option][data-grade-id]")),
+    gradeOtherInput: document.getElementById("jeopardyGradeOther"),
     visibilityInputs: Array.from(document.querySelectorAll("[data-visibility-input]")),
     visibilityCards: Array.from(document.querySelectorAll("[data-visibility-card]")),
   };
@@ -574,6 +575,17 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
       }
       refs.gradeSelect.addEventListener("change", () => {
         syncGradeSelection(getSelectedGradeIds());
+      });
+      document.addEventListener("grade-other-changed", (event) => {
+        if (normalizeId(event.detail?.label) !== "") {
+          syncGradeSelection([]);
+        }
+
+        // The subject list is gated on the grade selection, so it is rebuilt
+        // for the free level rather than left empty (SR-01).
+        renderSubjectOptions(normalizeId(refs.subjectSelect && refs.subjectSelect.value));
+        markDirty();
+        updateSubmitActionState();
       });
       refs.subjectSelect.addEventListener("change", () => {
         markDirty();
@@ -1383,9 +1395,19 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
     updateSubmitActionState();
   }
 
+  function gradeOtherLabel() {
+    return normalizeId(refs.gradeOtherInput ? refs.gradeOtherInput.value : "");
+  }
+
   function toggleGradeSelection(gradeId) {
     const normalized = normalizeId(gradeId);
     if (!normalized) return;
+
+    // One selection at a time (O-366): the island owns the label, so clearing
+    // it here goes through the island rather than through the input.
+    if (gradeOtherLabel() !== "") {
+      document.dispatchEvent(new CustomEvent("jeopardy-clear-grade-other"));
+    }
 
     const selected = new Set(getSelectedGradeIds());
     if (selected.has(normalized)) {
@@ -1410,14 +1432,19 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
   }
 
   function subjectOptionsForGrades(gradeIds) {
-    return gradeIds.length > 0
-      ? subjectsCatalog.filter((subject) => {
-          if (subject && subject.is_fallback === true) {
-            return true;
-          }
-          return gradeIds.some((gradeId) => matchesGrade(subject, gradeId));
-        })
-      : [];
+    if (gradeIds.length === 0) {
+      // A free level has no grade->subject association, so the whole catalogue
+      // is offered rather than none (O-366, SR-01).
+      return gradeOtherLabel() !== "" ? subjectsCatalog.slice() : [];
+    }
+
+    return subjectsCatalog.filter((subject) => {
+      if (subject && subject.is_fallback === true) {
+        return true;
+      }
+
+      return gradeIds.some((gradeId) => matchesGrade(subject, gradeId));
+    });
   }
 
   function renderSubjectOptions(preferredSubjectId) {
@@ -1444,7 +1471,7 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
     });
 
     const hasPreferred = options.some((subject) => normalizeId(subject.id) === subjectId);
-    refs.subjectSelect.disabled = gradeIds.length === 0;
+    refs.subjectSelect.disabled = gradeIds.length === 0 && gradeOtherLabel() === "";
     refs.subjectSelect.value = hasPreferred ? subjectId : "";
     updateSubmitActionState();
   }
@@ -1870,6 +1897,7 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
       title: refs.titleInput ? refs.titleInput.value : "",
       description: refs.descriptionInput ? refs.descriptionInput.value : "",
       gradeCount: getSelectedGradeIds().length,
+      gradeOther: gradeOtherLabel(),
       coverUploading: state.coverUploading,
       language: refs.languageSelect ? refs.languageSelect.value : "",
       languageCodes,

@@ -61,9 +61,13 @@ function loadQuizServer(options = {}) {
   let connectionHandler = null;
   let socketSeq = 0;
 
+  const stalls = new Map();
+
   const pool = {
     async execute(sql, params) {
       if (sql.includes("FROM online_quiz_subjects")) {
+        const stalled = stalls.get(Number(params[0]));
+        if (stalled) await stalled;
         const subject = subjects.get(Number(params[0]));
         const visible = subject && (subject.ownerId === Number(params[1]) || subject.visibility === "public");
         if (!visible) return [[]];
@@ -271,6 +275,15 @@ function loadQuizServer(options = {}) {
         coverDisk: cover ? cover.disk : null,
         coverMetadata: cover && cover.metadata ? JSON.stringify(cover.metadata) : null,
       });
+    },
+    // Holds one subject's load open, so a case can prove one stalled query owns one lane only.
+    stallSubject(id) {
+      let release = () => {};
+      stalls.set(Number(id), new Promise((resolve) => { release = resolve; }));
+      return () => {
+        stalls.delete(Number(id));
+        release();
+      };
     },
     addMediaFile(relativePath) {
       const file = path.join(appRoot, "storage", "app", relativePath);

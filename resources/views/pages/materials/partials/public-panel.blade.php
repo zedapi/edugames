@@ -24,23 +24,18 @@
 @endphp
 
 <div data-materials-panel="public">
-    <div class="flex flex-wrap gap-1.5 rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06]">
-        @foreach ($typeFilters as $filter)
-            @php($isActive = ($activeType ?? null) === $filter['key'])
-            <button
-                type="button"
-                data-materials-panel-link="{{ $filter['url'] }}"
-                @click.prevent="loadUrl(@js($filter['url']), 'public')"
-                @class([
-                    'inline-flex min-h-10 items-center justify-center rounded-lg px-3.5 py-1.5 text-xs font-semibold transition',
-                    'bg-white text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white' => $isActive,
-                    'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200' => ! $isActive,
-                ])
-                @if ($isActive) aria-current="page" @endif
-            >
-                {{ $filter['label'] }}
-            </button>
-        @endforeach
+    <div class="dashboard-surface-body pb-0">
+        <x-ui.tabs
+            :items="collect($typeFilters)->map(fn (array $filter): array => [
+                'key' => $filter['key'],
+                'label' => $filter['label'],
+                'active' => ($activeType ?? null) === $filter['key'],
+                'onSelect' => 'loadUrl('.\Illuminate\Support\Js::from($filter['url']).', \'public\')',
+            ])->all()"
+            :aria-label="__('materials.public.title')"
+            :state="null"
+            scroll
+        />
     </div>
 
     <div class="dashboard-surface-body">

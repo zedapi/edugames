@@ -39,7 +39,7 @@ return [
                         'badge' => 'Online',
                     ],
                     'quiz' => [
-                        'title' => 'Online quiz',
+                        'title' => 'Edu Quiz',
                         'meta' => 'A live quiz managed with PIN, QR, and timer controls.',
                         'badge' => 'Live',
                     ],
@@ -140,7 +140,7 @@ return [
         'cards' => [
             'games' => ['title' => 'Educational games', 'text' => 'Choose ready classroom game formats and launch them quickly.', 'action' => 'Explore games'],
             'materials' => ['title' => 'Lesson prep — fast and easy', 'text' => 'Generate crosswords, worksheets, and topic-based classroom tasks automatically.', 'action' => 'Create material'],
-            'quiz' => ['title' => 'Online quiz', 'text' => 'Run a real-time quiz with PIN or QR joining for the class.', 'action' => 'Open quiz'],
+            'quiz' => ['title' => 'Edu Quiz', 'text' => 'Run a real-time quiz with PIN or QR joining for the class.', 'action' => 'Open quiz'],
             'videos' => ['title' => 'Video lessons', 'text' => 'Browse lesson videos and supporting classroom explanations.', 'action' => 'View lessons'],
             'blog' => ['title' => 'Learning resources', 'text' => 'Read articles, guides, and practical teaching suggestions.', 'action' => 'Open blog'],
             'pricing' => ['title' => 'Pricing', 'text' => 'Compare limits and choose the plan that matches your workflow.', 'action' => 'Compare plans'],

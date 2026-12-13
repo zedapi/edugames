@@ -54,6 +54,7 @@ return [
     'volumeUp' => 'Volume up',
     'zoomOut' => 'Zoom out',
     'zoomIn' => 'Zoom in',
+    'zoomAtFit' => 'Board already fills the screen',
     'fullscreen' => 'Fullscreen',
     'enterFullscreen' => 'Enter fullscreen',
     'exitFullscreen' => 'Exit fullscreen',

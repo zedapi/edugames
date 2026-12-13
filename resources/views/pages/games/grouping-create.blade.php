@@ -16,6 +16,7 @@
             'description' => old('description', ''),
             'language' => old('language', app()->getLocale()),
             'grade_id' => old('grade_id', collect(old('grade_ids', []))->first()),
+            'grade_other' => old('grade_other', ''),
             'subject_id' => old('subject_id', ''),
             'visibility' => old('visibility', \App\Services\Games\GameContentService::VISIBILITY_PRIVATE),
             'cover_media_uuid' => $oldCoverMediaUuid,

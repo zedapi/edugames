@@ -78,7 +78,7 @@ class SupportTicketService
     public function paginateForUser(User $user, ?string $status = null, string $scope = 'mine', int $perPage = 12): LengthAwarePaginator
     {
         return $this->indexQueryForUser($user, $scope)
-            ->with(['latestMessage.attachments.media', 'participants', 'user.profile.avatar', 'assignedAdmin.profile.avatar'])
+            ->with(['participants', 'user.profile.avatar', 'assignedAdmin.profile.avatar'])
             ->when($status && in_array($status, SupportTicket::userStatuses(), true), fn ($query) => $query->where('status_key', SupportTicket::statusKey($status)))
             ->orderByDesc('last_message_at')
             ->orderByDesc('id')

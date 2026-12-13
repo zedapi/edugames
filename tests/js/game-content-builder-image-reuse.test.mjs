@@ -400,7 +400,9 @@ describe('content set builder: use this image in other questions', () => {
         builder.openImageReuse(source);
         assert.deepEqual(builder.imageReuse.selected, [idle.id]);
         builder.selectAllImageReuseRows();
-        assert.deepEqual(builder.imageReuse.selected, [idle.id]);
+        // Select all now adds the visible keys to what is already ticked (F22),
+        // so the list is rebuilt: compare the values, not the array identity.
+        assert.deepEqual([...builder.imageReuse.selected], [idle.id]);
 
         builder.questions.splice(1, 2);
         assert.deepEqual(builder.imageReuseRows(), []);

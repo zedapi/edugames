@@ -30,9 +30,13 @@
     <x-games.builder-panel
         body-class="space-y-4 p-3 sm:space-y-5 sm:p-5"
     >
+            @if (filled($panelIntro ?? null))
+                <p class="max-w-3xl break-words text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $panelIntro }}</p>
+            @endif
+
             {{-- Top: title + description on the left; grade + cover beside them on the right. --}}
             <div class="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
-                <div class="min-w-0 space-y-4 rounded-2xl border border-gray-100 bg-gray-50/70 p-3 sm:space-y-5 sm:p-4 dark:border-gray-800 dark:bg-white/[0.02]">
+                <div class="min-w-0 space-y-4 sm:space-y-5">
                     <div class="builder-anchor" data-builder-field="title" :data-invalid="isMarked('title') ? 'true' : null">
                         <div class="mb-1.5 flex items-center justify-between gap-2">
                             <label for="title" data-builder-label class="inline-flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -49,16 +53,16 @@
                         <div class="mb-1.5 flex items-center justify-between gap-2">
                             <label for="description" data-builder-label class="inline-flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                                 <x-menu.icon name="book-open" class="h-4 w-4 text-brand-500" />
-                                {{ __('games.fields.description') }}
+                                <span>{{ __('games.fields.description') }}<span class="text-error-500">*</span></span>
                             </label>
                             <span class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-400" x-text="(form.description || '').length + '/300'"></span>
                         </div>
-                        <textarea id="description" name="description" x-model="form.description" rows="4" maxlength="300" :aria-invalid="isMarked('description') ? 'true' : null" :aria-describedby="isMarked('description') ? 'builderDescriptionError' : null" data-builder-control class="w-full resize-y rounded-xl border border-gray-200 bg-white px-4 py-3 text-base sm:text-sm text-gray-800 outline-hidden transition placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" placeholder="{{ __('games.placeholders.description') }}"></textarea>
-                        <p id="builderDescriptionError" class="mt-2 text-xs text-error-600 dark:text-error-300" x-show="submissionAttempted && descriptionMaxError()" x-text="descriptionMaxError()" x-cloak></p>
+                        <textarea id="description" name="description" x-model="form.description" @blur="markFieldTouched('description')" rows="4" maxlength="300" required :aria-invalid="isMarked('description') ? 'true' : null" :aria-describedby="isMarked('description') ? 'builderDescriptionError' : null" data-builder-control class="w-full resize-y rounded-xl border border-gray-200 bg-white px-4 py-3 text-base sm:text-sm text-gray-800 outline-hidden transition placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" placeholder="{{ __('games.placeholders.description') }}"></textarea>
+                        <p id="builderDescriptionError" class="mt-2 text-xs text-error-600 dark:text-error-300" x-show="shouldShowFieldError('description') && (descriptionError() || descriptionMaxError())" x-text="descriptionError() || descriptionMaxError()" x-cloak></p>
                     </div>
                 </div>
 
-                <div class="min-w-0 space-y-4 rounded-2xl border border-gray-100 bg-gray-50/70 p-3 sm:space-y-5 sm:p-4 dark:border-gray-800 dark:bg-white/[0.02]">
+                <div class="min-w-0 space-y-4 sm:space-y-5">
                     <div class="builder-anchor" data-builder-field="grade" role="group" aria-labelledby="builderGradeLabel" :data-invalid="isMarked('grade') ? 'true' : null" :aria-describedby="isMarked('grade') ? 'builderGradeError' : null">
                         <div id="builderGradeLabel" data-builder-label class="mb-2 inline-flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                             <x-menu.icon name="article" class="h-4 w-4 text-brand-500" />
@@ -68,13 +72,18 @@
                         <template x-for="gradeId in selectedGradeIds()" :key="`grade-${gradeId}`">
                             <input type="hidden" name="grade_ids[]" :value="gradeId">
                         </template>
+                        {{-- The dialog teleports its body out of the form, so the value
+                             is mirrored into this input, which stays inside it. --}}
+                        <input type="hidden" name="grade_other" :value="gradeOtherLabel()">
                         <div class="flex flex-wrap gap-2">
                             @foreach ($gradeOptions as $grade)
                                 <button type="button" @click="toggleGrade(String(@js($grade['id'])))" class="h-10 min-w-10 rounded-xl border px-3 text-sm font-medium transition" :class="gradeSelected(String(@js($grade['id']))) ? 'border-brand-400 bg-brand-50 text-brand-600 ring-3 ring-brand-500/10 dark:bg-brand-500/10 dark:text-brand-300' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/5'">
                                     {{ $grade['number'] }}
                                 </button>
                             @endforeach
+                            @include('pages.games.partials.grade-other-chip')
                         </div>
+                        @include('pages.games.partials.grade-other-dialog')
                         <p id="builderGradeError" class="mt-2 text-xs text-error-600 dark:text-error-300" x-show="shouldShowFieldError('grade') && gradeError()" x-text="gradeError()" x-cloak></p>
                     </div>
 
@@ -116,8 +125,7 @@
             </div>
 
             {{-- Bottom: language / subject / visibility in an auto-responsive row. --}}
-            <div class="rounded-2xl border border-gray-100 bg-gray-50/70 p-3 sm:p-4 dark:border-gray-800 dark:bg-white/[0.02]">
-                <div class="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <div class="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
                 <div
                     class="builder-anchor"
                     data-builder-field="language"
@@ -195,7 +203,7 @@
                                     return selected.name;
                                 }
 
-                                return this.selectedGradeIds().length
+                                return this.selectedGradeIds().length || this.hasGradeOther()
                                     ? @js(__('games.select_subject'))
                                     : @js(__('games.select_grade_first'));
                             },
@@ -209,7 +217,7 @@
                             selected="form.subject_id"
                             on-select="form.subject_id = option.id; markFieldTouched('subject')"
                             trigger-label="subjectTriggerLabel()"
-                            disabled="selectedGradeIds().length === 0"
+                            disabled="selectedGradeIds().length === 0 && ! hasGradeOther()"
                             icon="book-open"
                             trigger-id="subject_id"
                             invalid="isMarked('subject')"
@@ -238,7 +246,6 @@
                     <p class="mt-2 text-xs leading-5 text-amber-600 dark:text-amber-400" x-show="questions.length < {{ $publicMin }}" x-cloak>{{ __('games.public_requires_min', ['min' => $publicMin]) }}</p>
                 </div>
                 </div>
-            </div>
     </x-games.builder-panel>
 
     <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03]">
@@ -247,6 +254,9 @@
                 <div>
                     <h2 data-builder-label class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ __('games.fields.questions') }}</h2>
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('games.min_max_hint', ['min' => $limits['min'], 'max' => $limits['max']]) }}</p>
+                    {{-- The builder opens with one slot (O-370), so the save floor is
+                         stated as progress from the first row onward. --}}
+                    <p class="mt-1 text-sm font-medium text-gray-600 dark:text-gray-300" x-text="@js(__('games.questions_progress', ['count' => ':count', 'min' => $limits['min']])).replace(':count', String(effectiveQuestions().length))"></p>
                     <p id="builderQuestionsError" class="mt-1 text-xs text-error-600 dark:text-error-300" x-show="isMarked('questions')" x-text="collectErrors().find((entry) => entry.key === 'questions')?.message || ''" x-cloak></p>
                 </div>
                 <div class="inline-flex items-center gap-2 self-start rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700 dark:bg-white/5 dark:text-gray-300">
@@ -328,7 +338,7 @@
                             <button
                                 type="button"
                                 @click="removeQuestion(index)"
-                                :disabled="questions.length <= min"
+                                :disabled="questions.length <= removeFloor"
                                 class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 transition hover:bg-error-50 hover:text-error-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-400 dark:hover:bg-error-500/10 dark:hover:text-error-300"
                                 aria-label="{{ __('games.builder.remove_question') }}"
                             >

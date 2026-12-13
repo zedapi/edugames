@@ -2,5 +2,12 @@
     "preset": "laravel",
     "exclude": [
         "tmp"
-    ]
+    ],
+    "rules": {
+        "fully_qualified_strict_types": false,
+        "ordered_imports": false,
+        "single_line_after_imports": false,
+        "unary_operator_spaces": false,
+        "not_operator_with_successor_space": false
+    }
 }

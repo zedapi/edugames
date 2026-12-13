@@ -92,7 +92,7 @@ function imageReuseSetPayload(array $questions): array
     return [
         'game_key' => GameContentService::GAME_TUG_OF_WAR,
         'title' => 'Bitta rasmli to\'plam',
-        'description' => '',
+        'description' => 'Image reuse fixture set for the builder suite.',
         'language' => 'uz',
         'grade_id' => $gradeId,
         'grade_ids' => [$gradeId],
@@ -228,7 +228,7 @@ it('attaches a quiz owner\'s own saved picture on subject update but never anoth
     $gradeId = $subject?->grades->first()?->getKey() ?? EducationGrade::query()->value('id');
     $payload = fn (array $questions): array => [
         'name' => 'Bitta rasmli viktorina',
-        'description' => '',
+        'description' => 'Image reuse fixture set for the builder suite.',
         'language' => 'uz',
         'grade_id' => $gradeId,
         'grade_ids' => [$gradeId],
@@ -292,7 +292,7 @@ it('keeps a picture shared by five quiz questions when one question is deleted',
     $this->actingAs($owner)
         ->post('/uz/games/online-quiz/subjects', [
             'name' => 'Bitta rasmli viktorina',
-            'description' => '',
+            'description' => 'Image reuse fixture set for the builder suite.',
             'language' => 'uz',
             'grade_id' => $gradeId,
             'grade_ids' => [$gradeId],
