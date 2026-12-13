@@ -48,9 +48,28 @@ class OnlineQuizController extends Controller
         private readonly UserAuditLogService $audit,
     ) {}
 
-    public function live(Request $request): View
+    public function live(Request $request): View|RedirectResponse
     {
+        // A signed-in host who reaches this screen without a room has nothing to do
+        // on it: a session starts from the question-set page. A guest keeps the page,
+        // because it is the only Edu Quiz surface a crawler can read — the hub sends
+        // one to login (see SitemapController).
+        if ($request->user() && ! $this->liveRequestCarriesSession($request)) {
+            return redirect()->route('games.online-quiz.hub', ['locale' => app()->getLocale()]);
+        }
+
         return $this->renderLivePage($request, false);
+    }
+
+    private function liveRequestCarriesSession(Request $request): bool
+    {
+        if (max(0, QueryParam::int($request, 'subject')) > 0) {
+            return true;
+        }
+
+        $pin = QueryParam::nullable($request, 'pin') ?? QueryParam::string($request, 'room');
+
+        return preg_replace('/[^0-9]/', '', (string) $pin) !== '';
     }
 
     public function room(Request $request): View
@@ -135,7 +154,6 @@ class OnlineQuizController extends Controller
             'publicSubjects' => $publicSubjects,
             'privateSubjects' => $privateSubjects,
             'minimumQuestions' => $this->onlineQuiz->minQuestions(),
-            'liveUrl' => route('games.online-quiz.live', ['locale' => app()->getLocale()]),
             'createUrl' => route('games.online-quiz.subjects.create', ['locale' => app()->getLocale()]),
             'createGate' => $this->gameSets->creationGate($user, GameSetQuota::SURFACE_ONLINE_QUIZ, false),
             'joinUrl' => route('games.online-quiz.room', ['locale' => app()->getLocale()]),
