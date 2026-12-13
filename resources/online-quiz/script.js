@@ -285,11 +285,29 @@
     if (!el.connState) return;
     el.connState.classList.remove("is-online", "is-error");
     if (mode === "online") el.connState.classList.add("is-online");
-    if (mode === "error") el.connState.classList.add("is-error");
+    if (mode === "error") {
+      el.connState.classList.add("is-error");
+      if (state.lobbyLaunching) setLobbyLaunching(false);
+    }
     el.connState.textContent = text;
     // Below 480px the pill collapses to its status dot, so the label only
     // survives as the tooltip and the accessible name.
     el.connState.setAttribute("title", String(text == null ? "" : text));
+  }
+
+  // A host arriving from the catalog's confirm dialog is opening a room, not
+  // picking one: the create form stays hidden until the room opens or the
+  // attempt fails, so the empty picker never flashes between the two.
+  function setLobbyLaunching(active) {
+    var on = !!active;
+    state.lobbyLaunching = on;
+    if (el.lobby) el.lobby.classList.toggle("is-launching", on);
+    if (on) {
+      showAlert(el.lobbyAlert, tr("status_connecting"), "info", true);
+    } else if (state.lobbyLaunchingAlert) {
+      hideAlert(el.lobbyAlert);
+    }
+    state.lobbyLaunchingAlert = on;
   }
 
   function setRoomShellState(isActive) {
@@ -7787,8 +7805,15 @@
       createAttemptId: String(marker.id || ""),
       createAttemptReplay: replay,
     };
-    if (!request.subjectId || !request.createAttemptId) return false;
-    await executeHostRoomCreate(request, el.lobbyAlert);
+    if (!request.subjectId || !request.createAttemptId) {
+      setLobbyLaunching(false);
+      return false;
+    }
+    try {
+      await executeHostRoomCreate(request, el.lobbyAlert);
+    } finally {
+      setLobbyLaunching(false);
+    }
     return true;
   }
 
@@ -7815,6 +7840,7 @@
     bindUi();
     initFromQuery();
     switchToLobby();
+    if (marker && pageRoleMode() === "host") setLobbyLaunching(true);
     bindSubjectSearch();
     loadSubjects();
     connectSocket();

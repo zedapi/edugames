@@ -13167,11 +13167,26 @@ body.oq-live-room-active .online-quiz-app.is-room-active[data-room-theme][data-r
   min-height: 100dvh;
 }
 
+/* The lobby is two columns from 1024px (hero beside the 620px pane), so the
+   narrow cap belongs to the single-column range only: at 640px the pane takes
+   the row and the hero collapses to a one-word column. */
+@media (max-width: 1023.98px) {
+  .oq-join-page-wrap:not(.is-room-shell-active),
+  .oq-host-page-wrap:not(.is-room-shell-active) {
+    width: min(100%, 640px);
+    margin-inline: auto;
+  }
+}
+
 .oq-join-page-wrap:not(.is-room-shell-active),
 .oq-host-page-wrap:not(.is-room-shell-active) {
-  width: min(100%, 640px);
-  margin-inline: auto;
   padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* The create form is not an option while the room it was confirmed for is
+   opening; the hero and the status line stay. */
+.oq-lobby.is-launching .oq-lobby-grid {
+  display: none;
 }
 
 .online-quiz-app .oq-avatar-grid {
