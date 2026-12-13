@@ -187,7 +187,10 @@ it('points the live page back and brand links at the games hub for guests', func
     expect(array_unique($hrefs($xpath)))->toBe([route('games.index', ['locale' => 'uz'])]);
 
     $this->actingAs(User::factory()->create());
-    $member = educationalXpath((string) $this->get($path)->assertOk()->getContent());
+    // O-397: the bare host page returns a signed-in host to the question sets, so
+    // the signed-in half asks for the page a host still gets.
+    $memberPath = $path === '/uz/games/online-quiz/live' ? $path.'?room=123456' : $path;
+    $member = educationalXpath((string) $this->get($memberPath)->assertOk()->getContent());
 
     expect(array_values(array_unique($hrefs($member))))->toBe([route('games.online-quiz.hub', ['locale' => 'uz'])]);
 })->with(['/uz/games/online-quiz/live', '/uz/games/online-quiz/room']);

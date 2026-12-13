@@ -581,7 +581,7 @@ it('renders the public join page and authenticated live page in the standalone o
         ->assertDontSee('app-shell-main', false);
 
     $this->actingAs($user)
-        ->get('/uz/games/online-quiz/live')
+        ->get('/uz/games/online-quiz/live?room=123456')
         ->assertOk()
         ->assertSee(__('online-quiz.live.page_title'))
         // The host subject picker is searchable so a capped catalog stays reachable.
@@ -844,4 +844,30 @@ it('builds quiz cover and question image urls under a site locale for a non-site
 
     expect($fresh->cover_url)->toBe('/uz/images/'.$cover->uuid)
         ->and($fresh->questions->firstOrFail()->image_url)->toBe('/uz/images/'.$image->uuid);
+});
+
+// O-397: the host session screen exists for a room. A signed-in host who typed
+// the URL is sent to the question-set page; a guest keeps it, because it is the
+// only Edu Quiz page a crawler can read.
+it('returns a signed-in host from the bare session page to the question sets', function () {
+    $this->actingAs(User::factory()->create())
+        ->get('/uz/games/online-quiz/live')
+        ->assertRedirect('/uz/games/online-quiz');
+});
+
+it('keeps the session page for a confirmed set, a room and a guest', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post('/uz/games/online-quiz/subjects', onlineQuizPayload())
+        ->assertRedirect();
+
+    $subject = OnlineQuizSubject::query()->firstOrFail();
+
+    $this->actingAs($user)->get('/uz/games/online-quiz/live?subject='.$subject->getKey())->assertOk();
+    $this->actingAs($user)->get('/uz/games/online-quiz/live?room=123456')->assertOk();
+});
+
+it('keeps the bare session page for a guest, which is the crawler', function () {
+    $this->get('/uz/games/online-quiz/live')->assertOk();
 });

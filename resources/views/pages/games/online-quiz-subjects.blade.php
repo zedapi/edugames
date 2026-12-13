@@ -38,7 +38,8 @@
                     'createUrl' => $createUrl,
                     'createGate' => $createGate,
                     'secondaryActions' => [
-                        ['label' => __('online-quiz.manage.open_session_page'), 'url' => $liveUrl, 'icon' => 'play-circle'],
+                        // The bare session page now returns a signed-in host here, so the
+                        // link that opened it would lead back to this page.
                         ['label' => __('online-quiz.manage.open_join_page'), 'url' => $joinUrl, 'icon' => 'game'],
                     ],
                     'tabParam' => 'visibility',

@@ -216,7 +216,9 @@ it('gives the quiz the shared header with its own create link and secondary acti
     expect(substr_count($html, 'rounded-xl bg-brand-500 px-4 py-2.5'))->toBe(1)
         ->and($html)->toContain(route('games.online-quiz.subjects.create', ['locale' => 'uz']))
         ->not->toContain('/games/create?game=')
-        ->toContain(e(__('online-quiz.manage.open_session_page')))
+        // O-397: the bare session page returns a signed-in host here, so the link
+        // that opened it is gone and only the join page is offered.
+        ->not->toContain(e(__('online-quiz.manage.open_session_page')))
         ->toContain(e(__('online-quiz.manage.open_join_page')));
 });
 
