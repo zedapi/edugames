@@ -62,12 +62,6 @@
                         :description="$selectedCategory?->description ?: __('blog.page_description')"
                     />
 
-                    <x-ui.tabs
-                        :items="$categoryTabs"
-                        :aria-label="__('blog.categories_label')"
-                        wide
-                    />
-
                     <div class="dashboard-page-actions">
                         <x-ui.tabs
                             :items="$sortTabs"
@@ -75,6 +69,15 @@
                         />
                     </div>
                 </div>
+
+                {{-- The category list is open-ended, so it takes its own row under the
+                     header instead of a column inside it. --}}
+                <x-ui.tabs
+                    class="mt-4"
+                    :items="$categoryTabs"
+                    :aria-label="__('blog.categories_label')"
+                    wide
+                />
             </div>
 
             @if ($posts->count() > 0)

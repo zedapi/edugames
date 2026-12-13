@@ -878,6 +878,7 @@ body.sidebar-mobile-open .app-shell-main {
     display: flex;
     width: 100%;
     min-width: 0;
+    max-width: 100%;
     /* The rail shrinks its own labels to fit; only a rail that opts into
        scrolling (a category list) is allowed to run past its box. */
     overflow-x: clip;
@@ -972,6 +973,15 @@ body.sidebar-mobile-open .app-shell-main {
     overflow-x: auto;
   }
 
+  /* An open-ended rail (a category list) takes its own full-width row, outside
+     the three-column header row: as a grid item its content sized the columns,
+     which starved the title to one word per line and pushed the action off the
+     card. */
+  .ui-tabs--wide {
+    display: flex;
+    width: 100%;
+  }
+
   .ui-tabs--scroll .ui-tab {
     flex: 0 0 auto;
   }
@@ -999,6 +1009,11 @@ body.sidebar-mobile-open .app-shell-main {
       width: auto;
     }
 
+    .ui-tabs--wide {
+      display: flex;
+      width: 100%;
+    }
+
     .ui-tab {
       flex: 0 0 auto;
     }
@@ -1024,7 +1039,7 @@ body.sidebar-mobile-open .app-shell-main {
     .dashboard-header-bar {
       /* Equal side tracks centre the rail; their floors mean a long rail
          shrinks (and scrolls) before it starves the title or the action. */
-      grid-template-columns: minmax(12rem, 1fr) minmax(0, auto) minmax(min-content, 1fr);
+      grid-template-columns: minmax(12rem, 1fr) fit-content(40%) minmax(min-content, 1fr);
       align-items: center;
     }
 
@@ -1038,15 +1053,6 @@ body.sidebar-mobile-open .app-shell-main {
     .dashboard-header-bar > .dashboard-page-actions {
       grid-column: 3;
       justify-self: end;
-    }
-
-    /* An open-ended rail is as wide as its content, and the middle track is sized
-       before the 1fr columns get what is left: in the centre cell a long
-       category list would squeeze the title and the action to nothing. */
-    .dashboard-header-bar > .ui-tabs--wide {
-      grid-column: 1 / -1;
-      grid-row: 2;
-      justify-self: stretch;
     }
 
   }
