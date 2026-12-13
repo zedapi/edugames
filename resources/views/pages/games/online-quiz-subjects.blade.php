@@ -31,12 +31,9 @@
     >
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header block">
-                @include('pages.games.partials.hub-header', [
+                @include('pages.games.partials.hub-controls', [
                     'title' => __('online-quiz.manage.index_title'),
                     'description' => __('online-quiz.manage.index_description'),
-                ])
-
-                @include('pages.games.partials.hub-controls', [
                     'hubRouteName' => 'games.online-quiz.hub',
                     'createUrl' => $createUrl,
                     'createGate' => $createGate,

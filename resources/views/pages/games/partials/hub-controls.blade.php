@@ -21,9 +21,6 @@
     $extraQuery = array_filter($extraQuery ?? [], fn ($value): bool => is_scalar($value) && trim((string) $value) !== '');
     $extraLabels = $extraLabels ?? [];
 
-    $segActive = 'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-white px-4 py-1.5 text-sm font-semibold text-gray-900 shadow-theme-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:bg-gray-900 dark:text-white sm:flex-none';
-    $segIdle = 'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-medium text-gray-600 transition hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:text-gray-400 dark:hover:text-gray-200 sm:flex-none';
-
     $applied = array_filter([
         'grade' => $selectedGradeId,
         'subject' => $selectedSubjectId,
@@ -106,39 +103,29 @@
     $ddLabel = 'mb-1 inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300';
 @endphp
 
-<div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-<div
-    class="flex w-full rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto"
-    role="tablist"
-    aria-label="{{ __('games.collection_tabs_label') }}"
->
-    @foreach ($tabs as $tab)
-        <button
-            type="button"
-            role="tab"
-            id="{{ $panelPrefix }}tab-{{ $tab['key'] }}"
-            data-tab-key="{{ $tab['key'] }}"
-            aria-controls="{{ $panelPrefix }}{{ $tab['key'] }}"
-            :aria-selected="(activeTab === @js($tab['key'])).toString()"
-            :tabindex="activeTab === @js($tab['key']) ? 0 : -1"
-            @click="selectTab(@js($tab['key']))"
-            @keydown="onTabKeydown($event)"
-            :class="activeTab === @js($tab['key']) ? @js($segActive) : @js($segIdle)"
-        >
-            <x-menu.icon :name="$tab['icon']" class="h-4 w-4" aria-hidden="true" />
-            {{ $tab['label'] }}
-        </button>
-    @endforeach
-</div>
+<div class="dashboard-header-bar">
+    @include('pages.games.partials.hub-header', [
+        'title' => $title,
+        'description' => $description,
+    ])
+
+    <x-ui.tabs
+        :items="$tabs"
+        :aria-label="__('games.collection_tabs_label')"
+        :panel-prefix="$panelPrefix"
+        :initial="$currentTab ?? $publicTab"
+    />
 
     @auth
         @if (isset($createUrl, $createGate))
-            @include('pages.games.partials.hub-create-action', [
-                'createUrl' => $createUrl,
-                'createLabel' => __('games.create_set_action'),
-                'createGate' => $createGate,
-                'createClass' => '',
-            ])
+            <div class="dashboard-page-actions">
+                @include('pages.games.partials.hub-create-action', [
+                    'createUrl' => $createUrl,
+                    'createLabel' => __('games.create_set_action'),
+                    'createGate' => $createGate,
+                    'createClass' => '',
+                ])
+            </div>
         @endif
     @endauth
 </div>

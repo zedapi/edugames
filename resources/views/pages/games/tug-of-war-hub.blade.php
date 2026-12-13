@@ -25,12 +25,12 @@
     >
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header block">
-                @include('pages.games.partials.hub-header', [
+                @include('pages.games.partials.hub-controls', [
                     'title' => __('games.tug_of_war_hub_title'),
                     'description' => __('games.tug_of_war_description'),
+                    'hubRouteName' => 'games.tug-of-war.hub',
+                    'createGameKey' => 'tug-of-war',
                 ])
-
-                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.tug-of-war.hub', 'createGameKey' => 'tug-of-war'])
             </div>
 
             @include('pages.games.partials.hub-sets-panel', [

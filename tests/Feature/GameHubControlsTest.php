@@ -54,15 +54,15 @@ it('renders every game hub with the shared header and one filled create button',
         ->and(substr_count($html, 'dashboard-page-tile--back'))->toBe(1);
 })->with(array_keys(STANDARD_HUBS));
 
-// The create control moved out of the header into the tab row (O-369), so the
-// row that carries the tablist is the row that has to carry it.
+// The title, the rail and the create control are one header row (O-393): the rail
+// sits between them, so the order inside that row is what has to hold.
 it('puts the create control in the same row as the collection tabs', function (string $slug): void {
     $html = $this->actingAs(User::factory()->create())
         ->get('/uz/games/'.$slug)
         ->assertOk()
         ->getContent();
 
-    $row = strpos($html, 'sm:flex-row sm:items-center sm:justify-between');
+    $row = strpos($html, 'class="dashboard-header-bar"');
     $tablist = strpos($html, 'role="tablist"');
     $create = strpos($html, 'rounded-xl bg-brand-500 px-4 py-2.5');
 
@@ -127,7 +127,7 @@ it('wires the tabs to their panels for keyboard and screen reader use', function
         ->toContain('aria-controls="hub-panel-public"')
         ->toContain('aria-labelledby="hub-panel-tab-public"')
         ->toContain('aria-labelledby="hub-panel-tab-me"')
-        ->toContain('@keydown="onTabKeydown($event)"')
+        ->toContain('x-on:keydown="window.edugamesTabKeydown($event)"')
         ->toContain('role="combobox"')
         ->toContain('role="listbox"');
 });

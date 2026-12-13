@@ -27,45 +27,38 @@
 
     <div class="dashboard-page" x-data="notificationPage({{ \Illuminate\Support\Js::from($pageConfig) }})">
         <section class="dashboard-surface dashboard-surface--viewport notification-stream">
-            <div class="dashboard-surface-header">
-                <x-page-header
-                    icon="notification"
-                    :title="__('notifications.page_title')"
-                    :description="__('notifications.page_subtitle')"
-                >
+            <div class="dashboard-surface-header block">
+                <div class="dashboard-header-bar">
+                    <x-page-header
+                        icon="notification"
+                        :title="__('notifications.page_title')"
+                        :description="__('notifications.page_subtitle')"
+                    />
 
-                    <div x-show="notifications.length > 0" x-cloak role="group" aria-label="{{ __('notifications.page_title') }}" class="no-scrollbar mt-4 flex w-full min-w-0 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto sm:overflow-x-visible">
-                        @php
-                            $notifTabActive = 'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 text-sm font-semibold text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white sm:flex-none';
-                            $notifTabIdle = 'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium text-gray-500 transition hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 sm:flex-none';
-                            $notifBadgeActive = 'rounded-full bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-200';
-                            $notifBadgeIdle = 'rounded-full bg-gray-200/70 px-1.5 py-0.5 text-[11px] font-semibold text-gray-500 dark:bg-white/10 dark:text-gray-300';
-                        @endphp
-                        <button type="button" x-on:click="setFilter('all')" :aria-pressed="(activeFilter === 'all').toString()" :class="activeFilter === 'all' ? @js($notifTabActive) : @js($notifTabIdle)">
-                            <span x-text="labels.allLabel"></span>
-                            <span :class="activeFilter === 'all' ? @js($notifBadgeActive) : @js($notifBadgeIdle)" x-text="filterCount('all')"></span>
-                        </button>
-                        <button type="button" x-on:click="setFilter('unread')" :aria-pressed="(activeFilter === 'unread').toString()" :class="activeFilter === 'unread' ? @js($notifTabActive) : @js($notifTabIdle)">
-                            <span x-text="labels.unreadLabel"></span>
-                            <span :class="activeFilter === 'unread' ? @js($notifBadgeActive) : @js($notifBadgeIdle)" x-text="filterCount('unread')"></span>
-                        </button>
-                        <button type="button" x-on:click="setFilter('read')" :aria-pressed="(activeFilter === 'read').toString()" :class="activeFilter === 'read' ? @js($notifTabActive) : @js($notifTabIdle)">
-                            <span x-text="labels.readLabel"></span>
-                            <span :class="activeFilter === 'read' ? @js($notifBadgeActive) : @js($notifBadgeIdle)" x-text="filterCount('read')"></span>
+                    <x-ui.tabs
+                        :items="[
+                            ['key' => 'all', 'label' => __('support.tabs.all'), 'labelExpr' => 'labels.allLabel', 'icon' => 'notification', 'countExpr' => 'filterCount(\'all\')'],
+                            ['key' => 'unread', 'label' => __('notifications.unread'), 'labelExpr' => 'labels.unreadLabel', 'icon' => 'eye-off', 'countExpr' => 'filterCount(\'unread\')'],
+                            ['key' => 'read', 'label' => __('notifications.read'), 'labelExpr' => 'labels.readLabel', 'icon' => 'check', 'countExpr' => 'filterCount(\'read\')'],
+                        ]"
+                        :aria-label="__('notifications.page_title')"
+                        state="activeFilter"
+                        select="setFilter(:key)"
+                        show="notifications.length > 0"
+                        scroll
+                    />
+
+                    <div class="dashboard-page-actions" x-show="unreadCount > 0" x-cloak>
+                        <button
+                            type="button"
+                            x-on:click="markAllRead()"
+                            x-bind:disabled="markingAllRead"
+                            class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600"
+                        >
+                            <x-menu.icon name="check" class="h-4 w-4" x-bind:class="markingAllRead ? 'animate-pulse' : ''" />
+                            {{ __('notifications.mark_all_read') }}
                         </button>
                     </div>
-                </x-page-header>
-
-                <div class="dashboard-page-actions" x-show="unreadCount > 0" x-cloak>
-                    <button
-                        type="button"
-                        x-on:click="markAllRead()"
-                        x-bind:disabled="markingAllRead"
-                        class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600"
-                    >
-                        <x-menu.icon name="check" class="h-4 w-4" x-bind:class="markingAllRead ? 'animate-pulse' : ''" />
-                        {{ __('notifications.mark_all_read') }}
-                    </button>
                 </div>
             </div>
 

@@ -25,12 +25,12 @@
     >
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header block">
-                @include('pages.games.partials.hub-header', [
+                @include('pages.games.partials.hub-controls', [
                     'title' => __('grouping.title'),
                     'description' => __('grouping.description'),
+                    'hubRouteName' => 'games.grouping.hub',
+                    'createGameKey' => 'grouping',
                 ])
-
-                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.grouping.hub', 'createGameKey' => 'grouping'])
             </div>
 
             @include('pages.games.partials.hub-sets-panel', [

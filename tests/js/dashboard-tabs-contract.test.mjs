@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 
@@ -11,6 +11,10 @@ const materialsSavedView = readFileSync(resolve('resources/views/pages/materials
 const paginationView = readFileSync(resolve('resources/views/vendor/pagination/edugames.blade.php'), 'utf8');
 const pricingCardView = readFileSync(resolve('resources/views/pages/pricing/partials/pricing-card.blade.php'), 'utf8');
 const onlineQuizReportsView = readFileSync(resolve('resources/views/pages/games/online-quiz-reports.blade.php'), 'utf8');
+const supportView = readFileSync(resolve('resources/views/pages/support/index.blade.php'), 'utf8');
+const notificationsView = readFileSync(resolve('resources/views/pages/notifications/index.blade.php'), 'utf8');
+const hubControls = readFileSync(resolve('resources/views/pages/games/partials/hub-controls.blade.php'), 'utf8');
+const sharedTabs = readFileSync(resolve('resources/views/components/ui/tabs.blade.php'), 'utf8');
 const appScript = readFileSync(resolve('resources/js/app.js'), 'utf8');
 const appCss = readFileSync(resolve('resources/css/app.css'), 'utf8');
 const gameHubController = readFileSync(resolve('app/Http/Controllers/GameHubController.php'), 'utf8');
@@ -74,9 +78,10 @@ describe('materials dashboard tabs', () => {
         assert.match(materialsSavedView, /x-data="materialsTabbedPage\(/);
         assert.match(materialsPublicView, /data-materials-panel-host/);
         assert.match(materialsSavedView, /data-materials-panel-host/);
-        assert.match(materialsTabs, /type="button"/);
-        assert.match(materialsTabs, /@click\.prevent="selectTab\('public'\)"/);
-        assert.match(materialsTabs, /@click\.prevent="selectTab\('mine'\)"/);
+        assert.match(materialsTabs, /<x-ui\.tabs/);
+        assert.match(materialsTabs, /'key' => 'public'/);
+        assert.match(materialsTabs, /'key' => 'mine'/);
+        assert.match(sharedTabs, /x-on:click="\{\{ preg_replace_callback\(/);
         assert.doesNotMatch(materialsTabs, /href="\{\{ Localization::path\('\/materials\/public'\) \}\}"/);
         assert.doesNotMatch(materialsTabs, /href="\{\{ Localization::path\('\/materials\/saved'\) \}\}"/);
     });
@@ -112,10 +117,12 @@ describe('materials dashboard tabs', () => {
 describe('payments dashboard tabs', () => {
     it('keeps history and automatic payments in separate client-side panels', () => {
         assert.match(paymentsView, /x-data="paymentHistoryPage\(/);
-        assert.match(paymentsView, /role="tablist"[\s\S]*?payments-tab-history[\s\S]*?payments-tab-auto/);
+        assert.match(paymentsView, /<x-ui\.tabs[\s\S]*?state="activePaymentTab"[\s\S]*?id-prefix="payments-"[\s\S]*?panel-prefix="payments-panel-"/);
         assert.match(paymentsView, /id="payments-panel-history"[\s\S]*?x-show="activePaymentTab === 'history'"/);
         assert.match(paymentsView, /id="payments-panel-auto"[\s\S]*?x-show="activePaymentTab === 'auto'"/);
-        assert.doesNotMatch(paymentsView, /dashboard-surface dashboard-surface--viewport/);
+        // O-394: the owner asked for this card to fill the screen like the video lessons page,
+        // which is what the empty band below the two payment rows was.
+        assert.match(paymentsView, /dashboard-surface dashboard-surface--viewport/);
     });
 
     it('uses a wider refund request dialog variant', () => {
@@ -129,6 +136,55 @@ describe('payments dashboard tabs', () => {
         assert.doesNotMatch(paymentsView, /external_transaction_id/);
         assert.doesNotMatch(paymentsView, /__\('billing\.external_id'\)/);
         assert.doesNotMatch(paymentsView, /line-clamp-2 max-w-\[16rem\]/);
+    });
+});
+
+describe('shared tab rail', () => {
+    // O-393: one component owns every page rail, so a page never writes the segmented
+    // markup again. The list below is the remaining inventory, not an exemption.
+    const bespokeRails = [
+        // Builder mode switches inside a form, not page navigation.
+        'resources/views/pages/games/partials/content-set-form.blade.php',
+        'resources/views/pages/games/partials/grouping-form.blade.php',
+        // Icon-only below sm and its own roving-focus handlers; next migration.
+        'resources/views/pages/profile.blade.php',
+    ];
+
+    const bladeViews = () => {
+        const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+            const path = `${dir}/${entry.name}`;
+
+            return entry.isDirectory() ? walk(path) : (path.endsWith('.blade.php') ? [path] : []);
+        });
+
+        return walk('resources/views');
+    };
+
+    it('leaves no page writing its own segmented rail', () => {
+        const found = bladeViews()
+            .filter((path) => /rounded-(?:xl|lg) bg-gray-100 p-1/.test(readFileSync(resolve(path), 'utf8')))
+            .sort();
+
+        assert.deepEqual(found, [...bespokeRails].sort());
+    });
+
+    it('carries both rail semantics and the keyboard contract', () => {
+        assert.match(sharedTabs, /role="\{\{ \$isTablist \? 'tablist' : 'group' \}\}"/);
+        assert.match(sharedTabs, /aria-selected=/);
+        assert.match(sharedTabs, /aria-pressed=/);
+        assert.match(sharedTabs, /data-tab-key="\{\{ \$key \}\}"/);
+        assert.match(appCss, /\.ui-tab\.is-active \{/);
+    });
+
+    it('seats the rail between the title and the page action', () => {
+        assert.match(appCss, /\.dashboard-header-bar \{/);
+        assert.match(appCss, /\.dashboard-header-bar > \.ui-tabs \{\s*\n\s*grid-column: 2;/);
+        assert.match(appCss, /\.dashboard-header-bar > \.dashboard-page-actions \{\s*\n\s*grid-column: 3;/);
+
+        for (const view of [paymentsView, supportView, hubControls, notificationsView]) {
+            assert.match(view, /class="dashboard-header-bar"/);
+            assert.match(view, /<x-ui\.tabs/);
+        }
     });
 });
 

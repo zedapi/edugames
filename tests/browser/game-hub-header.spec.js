@@ -74,7 +74,7 @@ const backIsHittable = () => {
 };
 
 const overflowingControls = () => {
-    const row = document.querySelector('.dashboard-surface-header .sm\\:justify-between');
+    const row = document.querySelector('.dashboard-header-bar');
     const nodes = [row, ...row.querySelectorAll('[role="tablist"], a')];
 
     return nodes

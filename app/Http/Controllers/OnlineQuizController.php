@@ -306,8 +306,10 @@ class OnlineQuizController extends Controller
         abort_if($this->freeze->subjectFrozen($user, $subject), 403);
         $this->onlineQuiz->updateSubject($subject, $request->validated());
 
+        // O-395: saving the builder returns to the question-set list instead of
+        // re-rendering the same builder page the save came from.
         return redirect()
-            ->route('games.online-quiz.subjects.show', ['locale' => app()->getLocale(), 'subject' => $subject])
+            ->route('games.online-quiz.subjects.index', ['locale' => app()->getLocale()])
             ->with('success', __('online-quiz.manage.subject_updated'));
     }
 

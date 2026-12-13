@@ -25,12 +25,12 @@
     >
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header block">
-                @include('pages.games.partials.hub-header', [
+                @include('pages.games.partials.hub-controls', [
                     'title' => __('baraban.page_title'),
                     'description' => __('baraban.catalog_description'),
+                    'hubRouteName' => 'games.baraban.hub',
+                    'createGameKey' => 'baraban',
                 ])
-
-                @include('pages.games.partials.hub-controls', ['hubRouteName' => 'games.baraban.hub', 'createGameKey' => 'baraban'])
             </div>
 
             @include('pages.games.partials.hub-sets-panel', [

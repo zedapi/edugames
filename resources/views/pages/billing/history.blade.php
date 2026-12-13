@@ -273,95 +273,75 @@
     @include('partials.form-feedback')
 
     <div class="dashboard-page" x-data="paymentHistoryPage(@js($refundConfig))">
-        <section class="dashboard-surface">
-            <div class="dashboard-surface-header py-3 lg:py-4">
-                <x-page-header
-                    icon="article"
-                    :title="__('billing.history_title')"
-                    :description="__('billing.history_subtitle')"
-                />
+        <section class="dashboard-surface dashboard-surface--viewport">
+            <div class="dashboard-surface-header block py-3 lg:py-4">
+                <div class="dashboard-header-bar">
+                    <x-page-header
+                        icon="article"
+                        :title="__('billing.history_title')"
+                        :description="__('billing.history_subtitle')"
+                    />
 
-                <div class="dashboard-page-actions">
-                    @if ($providerSubscriptionRenewing ?? false)
-                        <div
-                            class="relative flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap"
-                            x-data="{ hintPinned: false, hintHovered: false, get hintOpen() { return this.hintPinned || this.hintHovered; } }"
-                            x-on:mouseenter="hintHovered = true"
-                            x-on:mouseleave="hintHovered = false"
-                            x-on:click.outside="hintPinned = false"
-                            x-on:keydown.escape.window="hintPinned = false; hintHovered = false"
-                        >
-                            <span class="inline-flex h-11 cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-brand-500/50 px-4 text-sm font-semibold text-white" aria-disabled="true">
+                    <x-ui.tabs
+                        :items="[
+                            ['key' => 'history', 'label' => __('billing.tabs.history'), 'icon' => 'article'],
+                            ['key' => 'auto', 'label' => __('billing.tabs.auto'), 'icon' => 'refresh'],
+                        ]"
+                        :aria-label="__('billing.tabs.label')"
+                        state="activePaymentTab"
+                        select="selectPaymentTab(:key)"
+                        id-prefix="payments-"
+                        panel-prefix="payments-panel-"
+                        initial="history"
+                    />
+
+                    <div class="dashboard-page-actions">
+                        @if ($providerSubscriptionRenewing ?? false)
+                            <div
+                                class="relative flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap"
+                                x-data="{ hintPinned: false, hintHovered: false, get hintOpen() { return this.hintPinned || this.hintHovered; } }"
+                                x-on:mouseenter="hintHovered = true"
+                                x-on:mouseleave="hintHovered = false"
+                                x-on:click.outside="hintPinned = false"
+                                x-on:keydown.escape.window="hintPinned = false; hintHovered = false"
+                            >
+                                <span class="inline-flex h-11 cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-brand-500/50 px-4 text-sm font-semibold text-white" aria-disabled="true">
+                                    <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
+                                    {{ __('billing.new_payment') }}
+                                </span>
+
+                                <button
+                                    type="button"
+                                    x-on:click="hintPinned = !hintPinned"
+                                    x-on:focus="hintHovered = true"
+                                    x-on:blur="hintHovered = false"
+                                    :aria-expanded="hintOpen.toString()"
+                                    aria-controls="new-payment-hint"
+                                    class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 transition hover:border-brand-200 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-300 dark:hover:border-brand-500/30 dark:hover:text-brand-200"
+                                >
+                                    <x-menu.icon name="question-circle" class="h-4 w-4" aria-hidden="true" />
+                                    <span class="sr-only">{{ __('billing.new_payment') }}</span>
+                                </button>
+
+                                <p
+                                    id="new-payment-hint"
+                                    role="tooltip"
+                                    x-show="hintOpen"
+                                    x-cloak
+                                    x-transition.opacity.duration.150ms
+                                    class="order-last w-full rounded-xl border border-gray-200 bg-white p-3 text-xs leading-5 text-gray-600 shadow-theme-lg dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 sm:absolute sm:end-0 sm:top-full sm:z-20 sm:mt-2 sm:w-72"
+                                >
+                                    {{ __('billing.new_payment_blocked', ['tab' => __('billing.tabs.auto')]) }}
+                                </p>
+                            </div>
+                        @else
+                            <button type="button" x-data x-on:click="$dispatch('checkout:open')" class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600">
                                 <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
                                 {{ __('billing.new_payment') }}
-                            </span>
-
-                            <button
-                                type="button"
-                                x-on:click="hintPinned = !hintPinned"
-                                x-on:focus="hintHovered = true"
-                                x-on:blur="hintHovered = false"
-                                :aria-expanded="hintOpen.toString()"
-                                aria-controls="new-payment-hint"
-                                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 transition hover:border-brand-200 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-300 dark:hover:border-brand-500/30 dark:hover:text-brand-200"
-                            >
-                                <x-menu.icon name="question-circle" class="h-4 w-4" aria-hidden="true" />
-                                <span class="sr-only">{{ __('billing.new_payment') }}</span>
                             </button>
-
-                            <p
-                                id="new-payment-hint"
-                                role="tooltip"
-                                x-show="hintOpen"
-                                x-cloak
-                                x-transition.opacity.duration.150ms
-                                class="order-last w-full rounded-xl border border-gray-200 bg-white p-3 text-xs leading-5 text-gray-600 shadow-theme-lg dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 sm:absolute sm:end-0 sm:top-full sm:z-20 sm:mt-2 sm:w-72"
-                            >
-                                {{ __('billing.new_payment_blocked', ['tab' => __('billing.tabs.auto')]) }}
-                            </p>
-                        </div>
-                    @else
-                        <button type="button" x-data x-on:click="$dispatch('checkout:open')" class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600">
-                            <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
-                            {{ __('billing.new_payment') }}
-                        </button>
-                    @endif
-                </div>
-            </div>
-
-            <div class="dashboard-surface-body">
-                <nav aria-label="{{ __('billing.tabs.label') }}">
-                    <div role="tablist" aria-orientation="horizontal" class="flex w-full rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto">
-                        <button
-                            id="payments-tab-history"
-                            type="button"
-                            role="tab"
-                            aria-controls="payments-panel-history"
-                            :aria-selected="(activePaymentTab === 'history').toString()"
-                            :tabindex="activePaymentTab === 'history' ? 0 : -1"
-                            x-on:click="selectPaymentTab('history')"
-                            :class="activePaymentTab === 'history' ? 'bg-white text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white' : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'"
-                            class="inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-brand-500 sm:flex-none sm:px-3.5"
-                        >
-                            <x-menu.icon name="article" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span>{{ __('billing.tabs.history') }}</span>
-                        </button>
-                        <button
-                            id="payments-tab-auto"
-                            type="button"
-                            role="tab"
-                            aria-controls="payments-panel-auto"
-                            :aria-selected="(activePaymentTab === 'auto').toString()"
-                            :tabindex="activePaymentTab === 'auto' ? 0 : -1"
-                            x-on:click="selectPaymentTab('auto')"
-                            :class="activePaymentTab === 'auto' ? 'bg-white text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white' : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'"
-                            class="inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-brand-500 sm:flex-none sm:px-3.5"
-                        >
-                            <x-menu.icon name="refresh" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span>{{ __('billing.tabs.auto') }}</span>
-                        </button>
+                        @endif
                     </div>
-                </nav>
+                </div>
             </div>
 
             <div

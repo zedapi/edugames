@@ -63,6 +63,38 @@ const patchSetVisibility = async (url, visibility) => {
     return payload;
 };
 
+// One roving-focus handler for every `<x-ui.tabs>` rail that owns panels. The
+// component binds it itself, so no call site can ship a tablist whose inactive
+// tabs are out of the tab order with no key that reaches them.
+window.edugamesTabKeydown = (event) => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+
+    if (!keys.includes(event.key)) {
+        return;
+    }
+
+    const trigger = event.currentTarget;
+    const tabList = trigger instanceof HTMLElement ? trigger.closest('[role="tablist"]') : null;
+    const buttons = tabList ? Array.from(tabList.querySelectorAll('[role="tab"]')) : [];
+    const current = buttons.indexOf(trigger);
+
+    if (buttons.length === 0 || current < 0) {
+        return;
+    }
+
+    event.preventDefault();
+
+    const target = buttons[{
+        ArrowLeft: (current - 1 + buttons.length) % buttons.length,
+        ArrowRight: (current + 1) % buttons.length,
+        Home: 0,
+        End: buttons.length - 1,
+    }[event.key]];
+
+    target.focus();
+    target.click();
+};
+
 window.blogReaction = (config = {}) => ({
     likes: Number(config.likes) || 0,
     dislikes: Number(config.dislikes) || 0,
@@ -334,38 +366,6 @@ window.gameHubPage = (config = {}) => ({
             window.history.replaceState({}, '', url);
         } catch (_) {
             // History API unavailable — the toggle still works client-side.
-        }
-    },
-    onTabKeydown(event) {
-        const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
-
-        if (!keys.includes(event.key)) {
-            return;
-        }
-
-        const tabList = event.currentTarget.closest('[role="tablist"]');
-        const buttons = tabList ? Array.from(tabList.querySelectorAll('[role="tab"]')) : [];
-        const current = buttons.indexOf(event.currentTarget);
-
-        if (buttons.length === 0 || current < 0) {
-            return;
-        }
-
-        event.preventDefault();
-
-        const next = {
-            ArrowLeft: (current - 1 + buttons.length) % buttons.length,
-            ArrowRight: (current + 1) % buttons.length,
-            Home: 0,
-            End: buttons.length - 1,
-        }[event.key];
-        const target = buttons[next];
-        const key = String(target.dataset.tabKey || '');
-
-        target.focus();
-
-        if (this.tabs.includes(key)) {
-            this.selectTab(key);
         }
     },
     tabUrl(url) {

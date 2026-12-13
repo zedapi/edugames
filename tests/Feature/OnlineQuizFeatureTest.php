@@ -313,6 +313,23 @@ it('creates an online quiz subject with nested questions and renders the unified
         ->assertSee('8-sinf tarix viktorinasi');
 });
 
+// O-395: saving the builder used to redirect to the page the save came from,
+// which re-renders the same form, so nothing changed for the author.
+it('returns the author to the question-set list after a save', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post('/uz/games/online-quiz/subjects', onlineQuizPayload())
+        ->assertRedirect();
+
+    $subject = OnlineQuizSubject::query()->firstOrFail();
+
+    $this->actingAs($user)
+        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), onlineQuizPayload(['name' => 'Saqlangan to\'plam']))
+        ->assertRedirect('/uz/games/online-quiz/subjects')
+        ->assertSessionHas('success');
+});
+
 it('updates an online quiz subject and synchronizes nested question records by payload order', function () {
     $user = User::factory()->create();
 
