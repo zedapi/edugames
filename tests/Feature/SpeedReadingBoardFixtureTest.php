@@ -48,6 +48,9 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
     $markup = (string) $document->saveHTML($board);
     // The CSP nonce is minted per request; nothing else inside the board varies.
     $markup = (string) preg_replace('/ nonce="[^"]*"/', ' nonce="harness"', $markup);
+    // Routes and assets render against this environment's app URL, which CI does not
+    // share, and the harness serves everything from its own origin anyway.
+    $markup = str_replace([url('/').'/', str_replace('/', '\/', url('/')).'\/'], ['/', '\/'], $markup);
 
     $fixture = [
         // The harness needs what the layout loads (Alpine and the shared dialog) as
