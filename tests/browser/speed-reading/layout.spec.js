@@ -132,6 +132,10 @@ test.describe('the reading screen', () => {
         await firstCard.click();
         await page.waitForURL(/\/games\/speed-reading\/[^/]+$/);
 
+        // the start dialog opens over the page, and its backdrop swallows bar clicks
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toBeHidden();
+
         const measure = () => page.locator('.sread-text').evaluate(
             (node) => Number.parseFloat(window.getComputedStyle(node).fontSize),
         );
