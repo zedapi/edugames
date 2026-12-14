@@ -37,23 +37,23 @@
                     title="{{ __('speed_reading.actions.back_to_list') }}"
                 >
                     <x-menu.icon name="x" aria-hidden="true" />
-                    <span class="game-play-topbar__action-label">{{ __('speed_reading.actions.back_to_list') }}</span>
                 </button>
 
                 <x-games.play-topbar-pill icon="clock" :label="__('speed_reading.board.remaining')">
                     <strong class="sread-timer" :class="lowTime ? 'sread-timer--low' : ''" x-text="remainingLabel">0:00</strong>
                 </x-games.play-topbar-pill>
 
-                <x-games.play-topbar-pill icon="check" tone="success" :label="__('speed_reading.board.marked')">
+                <x-games.play-topbar-pill class="sread-topbar-wide" icon="check" tone="success" :label="__('speed_reading.board.marked')">
                     <strong x-text="markedCount">0</strong>
                 </x-games.play-topbar-pill>
 
-                <x-games.play-topbar-pill icon="x" tone="danger" :label="__('speed_reading.board.errors')">
-                    <strong x-text="errorCount">0</strong>
-                </x-games.play-topbar-pill>
             </x-slot:start>
 
             <x-slot:end>
+                <x-games.play-topbar-pill icon="x" tone="danger" :label="__('speed_reading.board.errors')">
+                    <strong x-text="errorCount">0</strong>
+                </x-games.play-topbar-pill>
+
                 <button
                     type="button"
                     class="game-play-topbar__action"
@@ -63,7 +63,6 @@
                     title="{{ __('speed_reading.board.font_smaller') }}"
                 >
                     <x-menu.icon name="magnifying-glass-minus" aria-hidden="true" />
-                    <span class="game-play-topbar__action-label">{{ __('speed_reading.board.font_smaller') }}</span>
                 </button>
 
                 <button
@@ -75,19 +74,19 @@
                     title="{{ __('speed_reading.board.font_larger') }}"
                 >
                     <x-menu.icon name="magnifying-glass-plus" aria-hidden="true" />
-                    <span class="game-play-topbar__action-label">{{ __('speed_reading.board.font_larger') }}</span>
                 </button>
 
                 <button
                     type="button"
-                    class="game-play-topbar__action"
+                    class="game-play-topbar__action sread-topbar-wide"
                     x-on:click="toggleFullscreen()"
+                    aria-label="{{ __('speed_reading.board.fullscreen_enter') }}"
+                    title="{{ __('speed_reading.board.fullscreen_enter') }}"
                     x-bind:aria-label="isFullscreen ? @js(__('speed_reading.board.fullscreen_exit')) : @js(__('speed_reading.board.fullscreen_enter'))"
                     x-bind:title="isFullscreen ? @js(__('speed_reading.board.fullscreen_exit')) : @js(__('speed_reading.board.fullscreen_enter'))"
                 >
                     <x-menu.icon name="fullscreen-enter" x-show="!isFullscreen" aria-hidden="true" />
                     <x-menu.icon name="fullscreen-exit" x-show="isFullscreen" x-cloak aria-hidden="true" />
-                    <span class="game-play-topbar__action-label">{{ __('speed_reading.board.fullscreen_enter') }}</span>
                 </button>
             </x-slot:end>
         </x-games.play-topbar>

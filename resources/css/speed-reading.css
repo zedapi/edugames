@@ -325,7 +325,7 @@
 
 .sread-timer {
     font-variant-numeric: tabular-nums;
-    font-size: clamp(18px, 1rem + 0.8vw, 24px);
+    font-size: 18px;
     font-weight: 700;
 }
 
@@ -407,4 +407,13 @@
 
 .dark .sread-hint {
     color: var(--color-brand-300);
+}
+
+/* A phone fits the clock, the error count and the text-size pair on one bar row and
+   no more: the marked count is the one the cursor already shows, and a phone browser
+   either denies the fullscreen request or is already chromeless on this layout. */
+@media (max-width: 639.98px) {
+    .sread-topbar-wide {
+        display: none;
+    }
 }
