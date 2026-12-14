@@ -35,22 +35,55 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
 
     $html = (string) $this->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->getContent();
 
-    $document = new DOMDocument;
-    libxml_use_internal_errors(true);
-    $document->loadHTML('<?xml encoding="utf-8" ?>'.$html);
-    libxml_clear_errors();
+    // Cut the board out of the raw response. A DOM round-trip cannot be used: libxml
+    // serializes void elements and Alpine's dotted attributes differently between
+    // versions, so the fixture would depend on the machine that wrote it.
+    $marker = strpos($html, 'class="sread-board"');
 
-    $xpath = new DOMXPath($document);
-    $board = $xpath->query('//div[contains(@class, "sread-board")]')->item(0);
+    expect($marker)->not->toBeFalse();
 
-    expect($board)->not->toBeNull();
+    $start = strrpos(substr($html, 0, $marker), '<div');
 
-    $markup = (string) $document->saveHTML($board);
+    expect($start)->not->toBeFalse();
+
+    $depth = 0;
+    $cursor = $start;
+    $end = null;
+    $length = strlen($html);
+
+    while ($cursor < $length) {
+        $nextOpen = strpos($html, '<div', $cursor);
+        $nextClose = strpos($html, '</div>', $cursor);
+
+        if ($nextClose === false) {
+            break;
+        }
+
+        if ($nextOpen !== false && $nextOpen < $nextClose) {
+            $depth++;
+            $cursor = $nextOpen + 4;
+
+            continue;
+        }
+
+        $depth--;
+        $cursor = $nextClose + 6;
+
+        if ($depth === 0) {
+            $end = $cursor;
+
+            break;
+        }
+    }
+
+    expect($end)->not->toBeNull();
+
+    $markup = substr($html, $start, $end - $start);
     // The CSP nonce is minted per request; nothing else inside the board varies.
     $markup = (string) preg_replace('/ nonce="[^"]*"/', ' nonce="harness"', $markup);
     // Routes and assets render against this environment's app URL, which CI does not
     // share, and the harness serves everything from its own origin anyway.
-    $markup = str_replace([url('/').'/', str_replace('/', '\/', url('/')).'\/'], ['/', '\/'], $markup);
+    $markup = str_replace([url('/').'/', str_replace('/', '\\/', url('/')).'\\/'], ['/', '\\/'], $markup);
 
     $fixture = [
         // The harness needs what the layout loads (Alpine and the shared dialog) as
