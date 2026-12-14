@@ -1,0 +1,174 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { expect, test } from '@playwright/test';
+import { BUILD_DIR, ROOT, viteTags } from './support/play-page.mjs';
+
+/**
+ * The reading screen's start and result dialogs, measured on the shipped markup
+ * (tests/browser/support/speed-reading-board.fixture.html, kept equal to the Blade
+ * render by SpeedReadingBoardFixtureTest). The defect this guards: the shared dialog
+ * gives an icon prop its own column and squeezed the result's numbers into a narrow
+ * strip against the right edge, which no PHP assertion can see.
+ */
+const ORIGIN = 'https://speed-reading-harness.test';
+const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp3': 'audio/mpeg' };
+const FIXTURE = JSON.parse(readFileSync(new URL('./support/speed-reading-board.fixture.json', import.meta.url), 'utf8'));
+const PAGE = `<!doctype html><html lang="uz" class="h-full"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="harness">
+<title>reading board harness</title>
+${viteTags(FIXTURE.entries)}
+</head><body class="h-full">${FIXTURE.board}</body></html>`;
+
+const RESULT = {
+    saved: true,
+    wcpm: 115,
+    accuracy: 100,
+    words_read: 21,
+    correct_count: 21,
+    errors_count: 0,
+    elapsed_seconds: 11,
+    reader_name: 'Anvar Karimov',
+};
+
+const serve = (route) => {
+    const url = new URL(route.request().url());
+
+    if (url.origin !== ORIGIN) {
+        return route.abort();
+    }
+
+    if (url.pathname === '/' || url.pathname.startsWith('/uz/games/speed-reading')) {
+        return route.fulfill({ status: 200, contentType: 'text/html', body: PAGE });
+    }
+
+    const file = url.pathname.startsWith('/build/')
+        ? path.join(BUILD_DIR, url.pathname.slice('/build/'.length))
+        : path.join(ROOT, 'public', url.pathname);
+
+    if (existsSync(file) && statSync(file).isFile()) {
+        return route.fulfill({ status: 200, contentType: TYPES[path.extname(file)] || 'application/octet-stream', body: readFileSync(file) });
+    }
+
+    return route.fulfill({ status: 404, body: '' });
+};
+
+async function open(page) {
+    await page.context().route('**/*', serve);
+    await page.goto(`${ORIGIN}/`);
+    await page.waitForFunction(() => Boolean(document.querySelector('.sread-board')?._x_dataStack));
+    await page.evaluate(() => document.fonts.ready);
+}
+
+const board = async (page, mutate) => {
+    await page.evaluate((state) => {
+        const data = document.querySelector('.sread-board')._x_dataStack[0];
+
+        Object.assign(data, state);
+    }, mutate);
+
+    // The shared dialog enters on a scale transition; a box read mid-enter is not the
+    // box the user sees.
+    await settled(page);
+};
+
+// Two agreeing reads one frame apart: the dialog has stopped moving.
+const settled = (page) => page.waitForFunction(() => new Promise((resolve) => {
+    const read = () => {
+        const node = document.querySelector('[role="dialog"]:not([style*="display: none"])');
+
+        return node ? Math.round(node.getBoundingClientRect().width) : -1;
+    };
+    const first = read();
+
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve(first > 0 && read() === first)));
+}));
+
+// A dialog whose body hugs one edge is the defect; the body has to use the panel it is in.
+const measureDialog = (selector) => (page) => page.evaluate((bodySelector) => {
+    const body = document.querySelector(bodySelector);
+    const panel = body.closest('[role="dialog"]');
+    // the padded row the dialog lays its body out in
+    const row = body.closest('.items-start') ?? panel;
+    const bodyBox = body.getBoundingClientRect();
+    const panelBox = panel.getBoundingClientRect();
+    const rowStyle = getComputedStyle(row);
+    const inner = row.getBoundingClientRect().width
+        - Number.parseFloat(rowStyle.paddingLeft)
+        - Number.parseFloat(rowStyle.paddingRight);
+
+    return {
+        ratio: bodyBox.width / inner,
+        offCentre: Math.abs((bodyBox.left + bodyBox.width / 2) - (panelBox.left + panelBox.width / 2)),
+        overflowsRight: bodyBox.right > panelBox.right + 1,
+        panelInViewport: panelBox.top >= -1 && panelBox.bottom <= window.innerHeight + 1,
+    };
+}, selector);
+
+const measurePrepare = measureDialog('.sread-prepare');
+const measureResult = measureDialog('.sread-result');
+
+for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
+    test.describe(`${viewport.name} (${viewport.width}px)`, () => {
+        test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+        test('the start dialog fills its panel and shows every control', async ({ page }) => {
+            await open(page);
+
+            const dialog = page.locator('.sread-prepare');
+            await expect(dialog).toBeVisible();
+            await settled(page);
+
+            const metrics = await measurePrepare(page);
+            expect(metrics.ratio, 'the body uses the panel it sits in').toBeGreaterThan(0.9);
+            expect(metrics.offCentre, 'the body is centred in the panel').toBeLessThanOrEqual(8);
+            expect(metrics.overflowsRight, 'the body stays inside the panel').toBe(false);
+
+            await expect(page.locator('.sread-duration__option')).toHaveCount(6);
+
+            for (const control of await page.locator('.sread-duration__option').all()) {
+                await expect(control).toBeVisible();
+            }
+
+            await expect(page.locator('#speed-reading-reader')).toBeVisible();
+            await expect(page.locator('[data-modal-actions] button, [data-modal-actions] a').first()).toBeVisible();
+        });
+
+        test('the result dialog fills its panel and lists every row', async ({ page }) => {
+            await open(page);
+
+            await board(page, { prepareOpen: false, phase: 'finished', result: RESULT, resultOpen: true });
+
+            await expect(page.locator('.sread-result__headline-value')).toHaveText('115');
+
+            const metrics = await measureResult(page);
+            expect(metrics.ratio, 'the numbers use the panel they sit in').toBeGreaterThan(0.9);
+            expect(metrics.offCentre, 'the numbers are centred in the panel').toBeLessThanOrEqual(8);
+            expect(metrics.overflowsRight, 'the numbers stay inside the panel').toBe(false);
+
+            // six rows: accuracy, words, correct, errors, elapsed and the named reader
+            await expect(page.locator('.sread-result__row:visible')).toHaveCount(6);
+
+            const rows = await page.locator('.sread-result__row:visible').evaluateAll((nodes) => nodes.map((node) => {
+                const term = node.querySelector('dt').getBoundingClientRect();
+                const value = node.querySelector('dd').getBoundingClientRect();
+
+                return { gap: value.left - term.right, rowWidth: node.getBoundingClientRect().width };
+            }));
+
+            for (const row of rows) {
+                expect(row.gap, 'the label and its value are on one line').toBeGreaterThan(0);
+                expect(row.rowWidth).toBeGreaterThan(160);
+            }
+        });
+
+        test('a guest result says it was not kept and offers the way to keep it', async ({ page }) => {
+            await open(page);
+
+            await board(page, { prepareOpen: false, phase: 'finished', result: { ...RESULT, saved: false, reader_name: null }, resultOpen: true });
+
+            await expect(page.locator('.sread-result__notice')).toBeVisible();
+            await expect(page.locator('.sread-result__row:visible')).toHaveCount(5);
+        });
+    });
+}

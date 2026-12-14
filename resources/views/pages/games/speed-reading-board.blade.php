@@ -300,13 +300,17 @@
             open="resultOpen"
             cancel="closeResult()"
             tone="primary"
-            icon="trophy"
+            {{-- No icon prop: the shared dialog gives an icon its own column and squeezes
+                 the body into the rest, which left the numbers ragged against the edge. --}}
             :title="__('speed_reading.result.title')"
             title-id="speed-reading-result-modal-title"
             max-width-class="max-w-[30rem]"
         >
             <div class="sread-result">
                 <div class="sread-result__headline">
+                    <span class="sread-result__headline-badge" aria-hidden="true">
+                        <x-menu.icon name="trophy" class="h-5 w-5" />
+                    </span>
                     <span class="sread-result__headline-value" x-text="result?.wcpm ?? 0">0</span>
                     <span class="sread-result__headline-label">{{ __('speed_reading.result.wcpm') }}</span>
                 </div>
