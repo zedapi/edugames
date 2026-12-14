@@ -143,6 +143,7 @@ return [
     ],
 
     'messages' => [
+        'scored_not_saved' => 'The reading was scored but not saved.',
         'started' => 'The reading has started.',
         'saved' => 'The result is saved.',
         'passage_saved' => 'The passage is saved.',

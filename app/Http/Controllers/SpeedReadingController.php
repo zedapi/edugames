@@ -52,7 +52,7 @@ class SpeedReadingController extends Controller
             'language' => QueryParam::string($request, 'language'),
             'search' => QueryParam::string($request, 'q'),
             'grade' => QueryParam::string($request, 'grade'),
-            'grades' => $this->passages->gradeLabels($request->user()),
+            'grades' => $this->passages->gradeLabels($request->user(), $tab),
             'cardImages' => collect($passages->items())
                 ->mapWithKeys(fn (ReadingPassage $passage): array => [
                     $passage->public_id => $this->passages->cardImageUrl($passage, $locale),
@@ -99,7 +99,7 @@ class SpeedReadingController extends Controller
         $user = $request->user();
         $validated = $request->validated();
 
-        if ($this->scorer->score((array) $validated['marks'], $passage->word_count, 1)['words_read'] < 1) {
+        if ($this->scorer->wordsRead((array) $validated['marks'], $passage->word_count) < 1) {
             return ApiResponse::error('no_words_marked', 'speed_reading.errors.no_words_marked', 422);
         }
 
@@ -118,8 +118,9 @@ class SpeedReadingController extends Controller
         // A guest reads the passage like anyone else, so the reading is scored and shown;
         // only the row that would belong to an account is not written.
         if ($user === null) {
-            return ApiResponse::success('reading_probe_scored', 'speed_reading.errors.sign_in_to_save', [
+            return ApiResponse::success('reading_probe_scored', 'speed_reading.messages.scored_not_saved', [
                 'saved' => false,
+                'probe_id' => null,
                 'wcpm' => $score['wcpm'],
                 'accuracy' => $score['accuracy'],
                 'words_read' => $score['words_read'],

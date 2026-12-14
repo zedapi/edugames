@@ -143,6 +143,7 @@ return [
     ],
 
     'messages' => [
+        'scored_not_saved' => 'Natija hisoblandi, lekin saqlanmadi.',
         'started' => 'O\'qish boshlandi.',
         'saved' => 'Natija saqlandi.',
         'passage_saved' => 'Matn saqlandi.',

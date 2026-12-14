@@ -5,7 +5,7 @@ import { BUILD_DIR, ROOT, viteTags } from './support/play-page.mjs';
 
 /**
  * The reading screen's start and result dialogs, measured on the shipped markup
- * (tests/browser/support/speed-reading-board.fixture.html, kept equal to the Blade
+ * (tests/browser/support/speed-reading-board.fixture.json, kept equal to the Blade
  * render by SpeedReadingBoardFixtureTest). The defect this guards: the shared dialog
  * gives an icon prop its own column and squeezed the result's numbers into a narrow
  * strip against the right edge, which no PHP assertion can see.
@@ -13,12 +13,12 @@ import { BUILD_DIR, ROOT, viteTags } from './support/play-page.mjs';
 const ORIGIN = 'https://speed-reading-harness.test';
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp3': 'audio/mpeg' };
 const FIXTURE = JSON.parse(readFileSync(new URL('./support/speed-reading-board.fixture.json', import.meta.url), 'utf8'));
-const PAGE = `<!doctype html><html lang="uz" class="h-full"><head><meta charset="utf-8">
+const page = (locale) => `<!doctype html><html lang="${locale}" class="h-full"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="harness">
 <title>reading board harness</title>
 ${viteTags(FIXTURE.entries)}
-</head><body class="h-full">${FIXTURE.board}</body></html>`;
+</head><body class="h-full">${FIXTURE.boards[locale]}</body></html>`;
 
 const RESULT = {
     saved: true,
@@ -31,7 +31,7 @@ const RESULT = {
     reader_name: 'Anvar Karimov',
 };
 
-const serve = (route) => {
+const serve = (locale) => (route) => {
     const url = new URL(route.request().url());
 
     if (url.origin !== ORIGIN) {
@@ -39,7 +39,7 @@ const serve = (route) => {
     }
 
     if (url.pathname === '/' || url.pathname.startsWith('/uz/games/speed-reading')) {
-        return route.fulfill({ status: 200, contentType: 'text/html', body: PAGE });
+        return route.fulfill({ status: 200, contentType: 'text/html', body: page(locale) });
     }
 
     const file = url.pathname.startsWith('/build/')
@@ -53,8 +53,8 @@ const serve = (route) => {
     return route.fulfill({ status: 404, body: '' });
 };
 
-async function open(page) {
-    await page.context().route('**/*', serve);
+async function open(page, locale) {
+    await page.context().route('**/*', serve(locale));
     await page.goto(`${ORIGIN}/`);
     await page.waitForFunction(() => Boolean(document.querySelector('.sread-board')?._x_dataStack));
     await page.evaluate(() => document.fonts.ready);
@@ -108,12 +108,19 @@ const measureDialog = (selector) => (page) => page.evaluate((bodySelector) => {
 const measurePrepare = measureDialog('.sread-prepare');
 const measureResult = measureDialog('.sread-result');
 
-for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
-    test.describe(`${viewport.name} (${viewport.width}px)`, () => {
+for (const viewport of [
+    { name: 'desktop', width: 1280, height: 900 },
+    { name: 'phone', width: 390, height: 844 },
+    // the narrowest phone the project supports, where a row has the least room
+    { name: 'narrow phone', width: 320, height: 568 },
+]) {
+    // uz is the owner's locale; de carries the longest row labels of the five
+    for (const locale of ['uz', 'de']) {
+    test.describe(`${viewport.name} (${viewport.width}px) in ${locale}`, () => {
         test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
         test('the start dialog fills its panel and shows every control', async ({ page }) => {
-            await open(page);
+            await open(page, locale);
 
             const dialog = page.locator('.sread-prepare');
             await expect(dialog).toBeVisible();
@@ -124,6 +131,7 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
             expect(metrics.offCentre, 'the body is centred in the panel').toBeLessThanOrEqual(8);
             expect(metrics.overflowsRight, 'the body stays inside the panel').toBe(false);
 
+            // four reading lengths and the two sound choices share the chip class
             await expect(page.locator('.sread-duration__option')).toHaveCount(6);
 
             for (const control of await page.locator('.sread-duration__option').all()) {
@@ -135,7 +143,7 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
         });
 
         test('the result dialog fills its panel and lists every row', async ({ page }) => {
-            await open(page);
+            await open(page, locale);
 
             await board(page, { prepareOpen: false, phase: 'finished', result: RESULT, resultOpen: true });
 
@@ -163,7 +171,7 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
         });
 
         test('a guest result says it was not kept and offers the way to keep it', async ({ page }) => {
-            await open(page);
+            await open(page, locale);
 
             await board(page, { prepareOpen: false, phase: 'finished', result: { ...RESULT, saved: false, reader_name: null }, resultOpen: true });
 
@@ -171,4 +179,5 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
             await expect(page.locator('.sread-result__row:visible')).toHaveCount(5);
         });
     });
+    }
 }

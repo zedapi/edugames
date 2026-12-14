@@ -1,16 +1,24 @@
 const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
 const requestJson = async (url, options = {}) => {
-    const response = await fetch(url, {
-        headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-TOKEN': csrfToken(),
-        },
-        credentials: 'same-origin',
-        ...options,
-    });
+    let response;
+
+    try {
+        response = await fetch(url, {
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': csrfToken(),
+            },
+            credentials: 'same-origin',
+            ...options,
+        });
+    } catch (error) {
+        // A dropped connection rejects the call; the page states it in its own words
+        // instead of leaving the button disabled under a waiting sentence.
+        return { ok: false, status: 0, payload: null };
+    }
 
     let payload = null;
 

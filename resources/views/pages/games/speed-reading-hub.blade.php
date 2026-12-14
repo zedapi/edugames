@@ -2,7 +2,6 @@
 
 @section('content')
     @php
-        $user = auth()->user();
         $hubUrl = route('games.speed-reading.hub', ['locale' => $locale]);
 
         $fieldClass = 'h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-base sm:text-sm text-gray-800 outline-hidden transition placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90';

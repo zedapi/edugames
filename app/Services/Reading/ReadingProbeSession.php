@@ -31,7 +31,9 @@ final class ReadingProbeSession
      * identifier can be replaced while the reading is open (a CSRF refresh is enough),
      * and a run nobody can find is a reading that scores nothing. The token is 20 random
      * bytes the server issued, it is spent once, and a guest reading is never stored, so
-     * the token is the whole capability it guards.
+     * the token is the whole capability it guards. A guest's runs are not capped the way
+     * an account's are: each start writes its own key, bounded by the route's rate limit
+     * and by a TTL no longer than a run can live.
      */
     private const GUEST_SCOPE = 'reading:probe:guest';
 
@@ -50,11 +52,13 @@ final class ReadingProbeSession
         ];
 
         if (! $user instanceof User) {
+            // A run older than the ceiling is refused anyway, so the key is kept for
+            // exactly as long as it can still be spent.
             $this->state->putIn(
                 self::GUEST_SCOPE,
                 $this->guestKey($passage, $run['token']),
                 $run,
-                $this->state->sessionLifetimeSeconds(),
+                self::MAX_ELAPSED_SECONDS,
             );
 
             return $run;

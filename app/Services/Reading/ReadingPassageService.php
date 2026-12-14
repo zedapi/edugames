@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Services\Media\ImageUploadService;
 use App\Services\Media\MediaUploadService;
 use App\Support\MediaAssetReferences;
-use App\Support\MediaAssetUrl;
 use App\Support\UploadPolicy;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
@@ -102,6 +101,22 @@ class ReadingPassageService
     }
 
     /**
+     * The one definition of what each hub tab lists.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<ReadingPassage>
+     */
+    private function scoped(?User $user, string $scope)
+    {
+        $mine = $scope === self::SCOPE_MINE && $user instanceof User;
+
+        return ReadingPassage::query()->when(
+            $mine,
+            fn ($builder) => $builder->where('user_id', $user->getKey()),
+            fn ($builder) => $builder->where('visibility', ReadingPassage::VISIBILITY_PUBLIC),
+        );
+    }
+
+    /**
      * @return LengthAwarePaginator<int, ReadingPassage>
      */
     public function catalogue(
@@ -112,15 +127,8 @@ class ReadingPassageService
         int $perPage = 24,
         string $scope = self::SCOPE_PUBLIC,
     ): LengthAwarePaginator {
-        $mine = $scope === self::SCOPE_MINE && $user instanceof User;
-
-        $query = ReadingPassage::query()
+        $query = $this->scoped($user, $scope)
             ->with('coverMedia')
-            ->when(
-                $mine,
-                fn ($builder) => $builder->where('user_id', $user->getKey()),
-                fn ($builder) => $builder->where('visibility', ReadingPassage::VISIBILITY_PUBLIC),
-            )
             ->latest('created_at');
 
         if (is_string($language) && $language !== '' && array_key_exists($language, (array) config('content_languages', []))) {
@@ -142,16 +150,11 @@ class ReadingPassageService
     /**
      * @return list<string>
      */
-    public function gradeLabels(?User $user): array
+    public function gradeLabels(?User $user, string $scope = self::SCOPE_PUBLIC): array
     {
-        return ReadingPassage::query()
-            ->where(function ($scoped) use ($user): void {
-                $scoped->where('visibility', ReadingPassage::VISIBILITY_PUBLIC);
-
-                if ($user instanceof User) {
-                    $scoped->orWhere('user_id', $user->getKey());
-                }
-            })
+        // Scoped to the tab being rendered, so the lookup reads one side of the table
+        // instead of an OR across both.
+        return $this->scoped($user, $scope)
             ->whereNotNull('grade_label')
             ->distinct()
             ->orderBy('grade_label')
@@ -226,11 +229,6 @@ class ReadingPassageService
         } catch (\Throwable) {
             return null;
         }
-    }
-
-    public function coverIsCdnBacked(ReadingPassage $passage): bool
-    {
-        return MediaAssetUrl::isCdnBacked($passage->coverMedia);
     }
 
     private function storeCover(User $owner, mixed $file): ?MediaAsset

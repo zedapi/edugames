@@ -1,6 +1,6 @@
 @php
     $isOwn = auth()->check() && (int) $passage->user_id === (int) auth()->id();
-    $isPrivate = $passage->visibility !== 'public';
+    $isPrivate = ! $passage->isPublic();
     $playUrl = route('games.speed-reading.play', ['locale' => $locale, 'passage' => $passage->public_id]);
     $chipClass = 'inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800';
     $excerpt = \Illuminate\Support\Str::limit(trim((string) preg_replace('/\s+/u', ' ', (string) $passage->body)), 160);

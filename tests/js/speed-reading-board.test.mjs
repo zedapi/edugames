@@ -22,7 +22,11 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
             }
 
             if (failure && ! String(url).endsWith('/start')) {
-                return { ok: false, status: failure.status, json: async () => ({ message: failure.message }) };
+                return {
+                    ok: false,
+                    status: failure.status,
+                    json: async () => ({ message: failure.message, code: failure.code }),
+                };
             }
 
             return {
@@ -361,6 +365,35 @@ describe('speedReadingBoard', () => {
 
         // marking disables the word that was read, so the next one has to take focus
         assert.deepEqual(focused, ['[data-sread-index="1"]']);
+    });
+
+    it('keeps a refused reading in hand instead of losing it', async () => {
+        const { board } = loadBoard({}, { offline: true });
+
+        board.phase = 'running';
+        board.playToken = 'token';
+        board.marks = { 0: { index: 0, state: 'correct' } };
+
+        await board.finish();
+
+        // the server never saw the run, so the same reading can be handed in again
+        assert.equal(board.phase, 'running');
+        assert.equal(board.playToken, 'token');
+        assert.equal(board.message, 'failed');
+    });
+
+    it('ends a reading the server refused after spending its run', async () => {
+        const { board } = loadBoard({}, {
+            failure: { status: 422, message: 'too long', code: 'reading_run_too_long' },
+        });
+        await startRun(board);
+        board.mark(0);
+
+        await board.finish();
+
+        assert.equal(board.phase, 'finished');
+        assert.equal(board.playToken, '');
+        assert.equal(board.message, 'too long');
     });
 
     it('renders the reason the server gave for refusing a reading', async () => {

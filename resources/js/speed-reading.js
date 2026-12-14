@@ -4,6 +4,11 @@ const FONT_SCALES = [0.85, 1, 1.15, 1.35, 1.6];
 const FONT_STORAGE_KEY = 'edugames:speed-reading:font-step';
 const SOUND_STORAGE_KEY = 'edugames:speed-reading:sound';
 const DEFAULT_FONT_STEP = 1;
+// A transport failure, a validation refusal and a throttle all answer before the run
+// is spent, so the reader can hand the same reading in again. The one 422 raised after
+// the spend names itself, and that reading is over.
+const RECOVERABLE_SUBMIT_STATUSES = [0, 422, 429];
+const SPENT_RUN_CODE = 'reading_run_too_long';
 const COUNTDOWN_FROM = 3;
 const COUNTDOWN_STEP_MS = 800;
 const GO_HOLD_MS = 500;
@@ -455,15 +460,27 @@ window.speedReadingBoard = (config = {}) => ({
         });
 
         this.saving = false;
-        this.playToken = '';
 
         if (! ok || typeof payload?.data?.wcpm !== 'number') {
             this.message = status === 401
                 ? (config.messages?.signInToSave || '')
                 : (payload?.message || config.messages?.saveFailed || '');
 
+            // A dropped connection or a refused request never spent the run, so the
+            // reading is handed in again rather than lost: only a spent or expired
+            // run clears the token.
+            if (RECOVERABLE_SUBMIT_STATUSES.includes(status) && payload?.code !== SPENT_RUN_CODE) {
+                this.phase = 'running';
+
+                return;
+            }
+
+            this.playToken = '';
+
             return;
         }
+
+        this.playToken = '';
 
         this.result = payload.data;
         this.resultOpen = true;

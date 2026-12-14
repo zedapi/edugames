@@ -166,6 +166,35 @@ it('scores a guest reading and still writes nothing', function (): void {
         ->and(ReadingProbe::query()->count())->toBe(0);
 });
 
+it('keeps a guest run and an account run in separate scopes', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    // a token issued to a guest is not spendable by an account
+    $guestToken = startProbe($passage);
+
+    $this->actingAs($user);
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => $guestToken,
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ])->assertStatus(403);
+
+    expect(ReadingProbe::query()->count())->toBe(0);
+
+    // and the reverse: an account's token is not spendable by a guest
+    $accountToken = startProbe($passage);
+
+    app('auth')->guard()->logout();
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => $accountToken,
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ])->assertStatus(403);
+
+    expect(ReadingProbe::query()->count())->toBe(0);
+});
+
 it('refuses a submit that marked no word of the passage', function (): void {
     $user = readingUser();
     $passage = readingPassage();

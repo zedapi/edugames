@@ -15,36 +15,55 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
  */
 uses(RefreshDatabase::class);
 
-it('keeps the reading board fixture equal to the rendered board', function (): void {
-    expect(config('database.default'))->toBe('sqlite')
-        ->and(config('database.connections.sqlite.database'))->toBe(':memory:');
+/**
+ * @return list<string>
+ */
+function readingBoardViteEntries(): array
+{
+    // Derived from the layout and the view themselves: a hand-written list would keep
+    // the harness green while the shipped page loaded a different set.
+    $sources = [
+        base_path('resources/views/layouts/fullscreen-layout.blade.php'),
+        base_path('resources/views/pages/games/speed-reading-board.blade.php'),
+    ];
+    $entries = [];
 
-    $body = "Kuz keldi. Bog'da olmalar pishdi. Barglar sarg'ayib, yerga tushmoqda. Anvar va Malika buvisiga yordam berishadi.";
+    foreach ($sources as $source) {
+        preg_match_all('/@vite\((\[[^\]]*\]|\x27[^\x27]*\x27)\)/', (string) file_get_contents($source), $matches);
 
-    $passage = ReadingPassage::query()->create([
-        'public_id' => '00000000-0000-4000-8000-000000000001',
-        'user_id' => null,
-        'title' => 'Kuz keldi',
-        'language' => 'uz',
-        'grade_label' => '3-sinf',
-        'body' => $body,
-        'word_count' => ReadingPassageText::wordCount($body),
-        'visibility' => ReadingPassage::VISIBILITY_PUBLIC,
-        'source' => ReadingPassage::SOURCE_MANUAL,
-    ]);
+        foreach ($matches[1] as $argument) {
+            preg_match_all('/\x27([^\x27]+)\x27/', $argument, $names);
 
-    $html = (string) $this->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->getContent();
+            foreach ($names[1] as $name) {
+                // Only the entries this screen's own render pulls in.
+                if (str_contains($name, 'materials/runtime')) {
+                    continue;
+                }
 
+                $entries[] = $name;
+            }
+        }
+    }
+
+    return array_values(array_unique($entries));
+}
+
+function readingBoardMarkup(string $html, string $appUrl): string
+{
     // Cut the board out of the raw response. A DOM round-trip cannot be used: libxml
     // serializes void elements and Alpine's dotted attributes differently between
     // versions, so the fixture would depend on the machine that wrote it.
     $marker = strpos($html, 'class="sread-board"');
 
-    expect($marker)->not->toBeFalse();
+    if ($marker === false) {
+        return '';
+    }
 
     $start = strrpos(substr($html, 0, $marker), '<div');
 
-    expect($start)->not->toBeFalse();
+    if ($start === false) {
+        return '';
+    }
 
     $depth = 0;
     $cursor = $start;
@@ -76,20 +95,52 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         }
     }
 
-    expect($end)->not->toBeNull();
+    if ($end === null) {
+        return '';
+    }
 
     $markup = substr($html, $start, $end - $start);
     // The CSP nonce is minted per request; nothing else inside the board varies.
     $markup = (string) preg_replace('/ nonce="[^"]*"/', ' nonce="harness"', $markup);
     // Routes and assets render against this environment's app URL, which CI does not
     // share, and the harness serves everything from its own origin anyway.
-    $markup = str_replace([url('/').'/', str_replace('/', '\\/', url('/')).'\\/'], ['/', '\\/'], $markup);
+    $markup = str_replace([$appUrl.'/', str_replace('/', '\\/', $appUrl).'\\/'], ['/', '\\/'], $markup);
+
+    return $markup;
+}
+
+it('keeps the reading board fixture equal to the rendered board', function (): void {
+    expect(config('database.default'))->toBe('sqlite')
+        ->and(config('database.connections.sqlite.database'))->toBe(':memory:');
+
+    $body = "Kuz keldi. Bog'da olmalar pishdi. Barglar sarg'ayib, yerga tushmoqda. Anvar va Malika buvisiga yordam berishadi.";
+
+    $passage = ReadingPassage::query()->create([
+        'public_id' => '00000000-0000-4000-8000-000000000001',
+        'user_id' => null,
+        'title' => 'Kuz keldi',
+        'language' => 'uz',
+        'grade_label' => '3-sinf',
+        'body' => $body,
+        'word_count' => ReadingPassageText::wordCount($body),
+        'visibility' => ReadingPassage::VISIBILITY_PUBLIC,
+        'source' => ReadingPassage::SOURCE_MANUAL,
+    ]);
+
+    // Two locales, because the row labels German and Russian carry are the longest the
+    // dialogs have to fit.
+    $boards = [];
+
+    foreach (['uz', 'de'] as $locale) {
+        $boards[$locale] = readingBoardMarkup(
+            (string) $this->get('/'.$locale.'/games/speed-reading/'.$passage->public_id)->assertOk()->getContent(),
+            url('/'),
+        );
+    }
 
     $fixture = [
-        // The harness needs what the layout loads (Alpine and the shared dialog) as
-        // well as the screen's own entry.
-        'entries' => ['resources/css/app.css', 'resources/js/app.js', 'resources/js/speed-reading.js'],
-        'board' => $markup,
+        'entries' => readingBoardViteEntries(),
+        'boards' => $boards,
     ];
 
     $path = base_path('tests/browser/support/speed-reading-board.fixture.json');
@@ -102,10 +153,14 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
 
     // Compared as strings, so a mismatch prints the differing markup rather than
     // "two arrays are identical".
-    expect((string) ($stored['board'] ?? ''))->toBe($markup)
-        ->and($stored['entries'] ?? null)->toBe($fixture['entries']);
+    expect((string) ($stored['boards']['uz'] ?? ''))->toBe($boards['uz'])
+        ->and((string) ($stored['boards']['de'] ?? ''))->toBe($boards['de'])
+        ->and($stored['entries'] ?? null)->toBe($fixture['entries'])
+        // the harness loads what the shipped page loads
+        ->and($fixture['entries'])->toContain('resources/js/speed-reading.js')
+        ->and($fixture['entries'])->toContain('resources/js/app.js');
 
-    expect($markup)->toContain('sread-prepare')
+    expect($boards['uz'])->toContain('sread-prepare')
         ->toContain('sread-result__headline')
         ->toContain('sread-word');
 });

@@ -143,6 +143,7 @@ return [
     ],
 
     'messages' => [
+        'scored_not_saved' => 'La lectura se calculó, pero no se guardó.',
         'started' => 'La lectura ha comenzado.',
         'saved' => 'El resultado se ha guardado.',
         'passage_saved' => 'El texto se ha guardado.',

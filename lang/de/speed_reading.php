@@ -143,6 +143,7 @@ return [
     ],
 
     'messages' => [
+        'scored_not_saved' => 'Die Messung wurde berechnet, aber nicht gespeichert.',
         'started' => 'Die Messung hat begonnen.',
         'saved' => 'Das Ergebnis ist gespeichert.',
         'passage_saved' => 'Der Text ist gespeichert.',

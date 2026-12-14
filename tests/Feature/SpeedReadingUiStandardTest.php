@@ -216,25 +216,12 @@ it('renders the reading history as cards on a phone and as a table above it', fu
         ->toContain('dashboard-surface-body');
 });
 
-it('keeps the catalog card out of the games hub until the environment lists it', function (): void {
-    expect(array_key_exists('speed_reading', config('games.catalog')))->toBeFalse();
+it('shows the reading marathon on the games hub with its own card', function (): void {
+    expect(config('games.catalog.speed_reading.route_name'))->toBe('games.speed-reading.hub');
 
+    // The card is a guest-playable entry of the catalogue, like every other game's.
     $hub = (string) $this->get('/uz/games')->assertOk()->getContent();
-    expect($hub)->not->toContain(e(__('speed_reading.hub_title')));
 
-    config([
-        'games.catalog' => [
-            ...config('games.catalog'),
-            'speed_reading' => [
-                'guest_playable' => true,
-                'label' => 'speed_reading.hub_title',
-                'description' => 'speed_reading.hub_description',
-                'image' => 'images/games/speed-reading.webp',
-                'route_name' => 'games.speed-reading.hub',
-            ],
-        ],
-    ]);
-
-    $listed = (string) $this->get('/uz/games')->assertOk()->getContent();
-    expect($listed)->toContain(e(__('speed_reading.hub_title')));
+    expect($hub)->toContain(e(__('speed_reading.hub_title')))
+        ->toContain(e(route('games.speed-reading.hub', ['locale' => 'uz'])));
 });
