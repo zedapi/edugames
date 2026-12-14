@@ -278,7 +278,7 @@
 .sread-countdown {
     position: fixed;
     inset: 0;
-    z-index: 100130;
+    z-index: 100115;
     display: flex;
     align-items: center;
     justify-content: center;

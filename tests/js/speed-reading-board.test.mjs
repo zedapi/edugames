@@ -7,9 +7,8 @@ const source = readFileSync(new URL('../../resources/js/speed-reading.js', impor
     // the module imports its stylesheet, which only the bundler resolves
     .replace(/^import .*$/m, '');
 
-function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 } } = {}) {
+function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage = new Map(), now = { value: 1_000_000 } } = {}) {
     const timers = [];
-    const storage = new Map();
     const context = {
         document: {
             querySelector: () => ({ getAttribute: () => 'csrf' }),
@@ -25,6 +24,7 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 } } = {}) 
             }),
         }),
     };
+    context.Date = { now: () => now.value };
     context.window = {
         localStorage: {
             getItem: (key) => storage.get(key) ?? null,
@@ -67,7 +67,7 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 } } = {}) 
 
     board.init();
 
-    return { board, timers, storage };
+    return { board, timers, storage, now };
 }
 
 async function startRun(board, seconds = 60) {
@@ -86,7 +86,7 @@ describe('speedReadingBoard', () => {
     });
 
     it('counts the chosen duration down and does not mark before the start', async () => {
-        const { board } = loadBoard();
+        const { board, now } = loadBoard();
 
         board.mark(0);
         assert.equal(board.markedCount, 0);
@@ -97,6 +97,7 @@ describe('speedReadingBoard', () => {
         assert.equal(board.remaining, 120);
         assert.equal(board.remainingLabel, '2:00');
 
+        now.value += 1000;
         board.tick();
         assert.equal(board.remainingLabel, '1:59');
     });
@@ -133,13 +134,15 @@ describe('speedReadingBoard', () => {
     });
 
     it('finishes by itself when the chosen time runs out', async () => {
-        const { board } = loadBoard();
+        const { board, now } = loadBoard();
         await startRun(board, 2);
 
         board.mark(0);
+        now.value += 1000;
         board.tick();
         assert.equal(board.phase, 'running');
 
+        now.value += 1000;
         board.tick();
         await Promise.resolve();
         await Promise.resolve();
@@ -157,6 +160,20 @@ describe('speedReadingBoard', () => {
 
         assert.equal(board.phase, 'finished');
         assert.equal(board.cursor, 2);
+    });
+
+    it('ends on the deadline even when the tab fired no tick in between', async () => {
+        const { board, now } = loadBoard();
+        await startRun(board, 60);
+        board.mark(0);
+
+        now.value += 65_000;
+        board.tick();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        assert.equal(board.remaining, 0);
+        assert.equal(board.phase, 'finished');
     });
 
     it('does not submit a reading in which nothing was marked', async () => {
@@ -191,7 +208,8 @@ describe('speedReadingBoard', () => {
     });
 
     it('keeps the chosen text size between readings', () => {
-        const { board, storage } = loadBoard();
+        const storage = new Map();
+        const { board } = loadBoard({}, { storage });
 
         board.growFont();
         board.growFont();
@@ -199,8 +217,10 @@ describe('speedReadingBoard', () => {
         assert.equal(board.fontScale > 1, true);
         assert.equal(storage.get('edugames:speed-reading:font-step'), '3');
 
-        const next = loadBoard({}, {});
-        assert.equal(next.board.fontStep, 1);
+        // the next reading in the same browser opens at the size the teacher chose
+        const next = loadBoard({}, { storage });
+        assert.equal(next.board.fontStep, 3);
+        assert.equal(next.board.fontScale, board.fontScale);
     });
 
     it('stops at the ends of the text size range', () => {
@@ -232,5 +252,7 @@ describe('speedReadingBoard', () => {
         assert.equal(board.cursor, 0);
         assert.equal(board.phase, 'ready');
         assert.equal(board.prepareOpen, true);
+        // the bar shows the reading it is about to time again, not a spent clock
+        assert.equal(board.remainingLabel, '1:00');
     });
 });

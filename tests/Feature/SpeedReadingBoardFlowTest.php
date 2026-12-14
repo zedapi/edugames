@@ -191,6 +191,22 @@ it('offers the own tab to a signed-in teacher only', function (): void {
         ->and($member)->toContain(e(__('speed_reading.filters.mine')));
 });
 
+it('shows a guest the public passages even when the own tab is asked for', function (): void {
+    $owner = boardFlowUser();
+
+    boardFlowPassage(['title' => 'Ommaviy matn']);
+    boardFlowPassage([
+        'title' => 'Shaxsiy matn',
+        'user_id' => $owner->getKey(),
+        'visibility' => ReadingPassage::VISIBILITY_PRIVATE,
+    ]);
+
+    $html = (string) $this->get('/uz/games/speed-reading?tab=me')->assertOk()->getContent();
+
+    expect($html)->toContain('Ommaviy matn')
+        ->and($html)->not->toContain('Shaxsiy matn');
+});
+
 it('keeps the open tab on the filter form and on the clear link', function (): void {
     $user = boardFlowUser();
     boardFlowPassage([

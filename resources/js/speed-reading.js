@@ -62,6 +62,7 @@ window.speedReadingBoard = (config = {}) => ({
     countdownLabel: '',
     countdownGo: false,
     remaining: 0,
+    deadline: 0,
     cursor: 0,
     marks: {},
     result: null,
@@ -185,9 +186,9 @@ window.speedReadingBoard = (config = {}) => ({
         this.result = null;
         this.message = '';
         this.playToken = '';
-        this.remaining = 0;
         this.saving = false;
         this.starting = false;
+        this.chooseDuration(this.durationSeconds);
     },
 
     confirmPrepare() {
@@ -257,8 +258,9 @@ window.speedReadingBoard = (config = {}) => ({
         this.cursor = 0;
         this.result = null;
         this.remaining = this.durationSeconds;
+        this.deadline = Date.now() + this.durationSeconds * 1000;
         this.phase = 'running';
-        this.ticker = window.setInterval(() => this.tick(), 1000);
+        this.ticker = window.setInterval(() => this.tick(), 250);
     },
 
     tick() {
@@ -266,10 +268,11 @@ window.speedReadingBoard = (config = {}) => ({
             return;
         }
 
-        this.remaining -= 1;
+        // A background tab throttles the interval, so the clock is read from the
+        // deadline rather than counted in ticks that may never have fired.
+        this.remaining = Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000));
 
-        if (this.remaining <= 0) {
-            this.remaining = 0;
+        if (this.remaining === 0) {
             this.finish();
         }
     },

@@ -55,23 +55,23 @@
                 ])
 
                 @if (count($tabs) > 1)
-                    <div
+                    {{-- Links, not an ARIA tablist: each one loads its own page of passages,
+                         so there is no panel to control and no roving focus to keep. --}}
+                    <nav
                         class="mt-4 flex w-full rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto"
-                        role="tablist"
                         aria-label="{{ __('speed_reading.filters.tabs_label') }}"
                     >
                         @foreach ($tabs as $tabOption)
                             <a
                                 href="{{ route('games.speed-reading.hub', ['locale' => $locale, ...($tabOption['key'] === \App\Services\Reading\ReadingPassageService::SCOPE_MINE ? ['tab' => $tabOption['key']] : []), ...$appliedFilters]) }}"
-                                role="tab"
-                                aria-selected="{{ $tab === $tabOption['key'] ? 'true' : 'false' }}"
+                                @if ($tab === $tabOption['key']) aria-current="page" @endif
                                 class="{{ $tab === $tabOption['key'] ? $segActive : $segIdle }}"
                             >
                                 <x-menu.icon :name="$tabOption['icon']" class="h-4 w-4" aria-hidden="true" />
                                 {{ $tabOption['label'] }}
                             </a>
                         @endforeach
-                    </div>
+                    </nav>
                 @endif
 
                 <form method="GET" action="{{ $hubUrl }}" class="mt-3 grid grid-cols-1 gap-3 rounded-2xl bg-gray-50 p-3 dark:bg-white/[0.03] sm:grid-cols-2 sm:p-4 lg:flex lg:flex-wrap lg:items-center">
