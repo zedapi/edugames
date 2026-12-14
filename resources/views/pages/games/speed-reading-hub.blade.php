@@ -66,6 +66,16 @@
 
                     @auth
                         <div class="dashboard-page-actions">
+                            {{-- Both routes sit in the header's action cell: a second row
+                                 under the title left a band of empty page beside it. --}}
+                            <a
+                                href="{{ route('games.speed-reading.history', ['locale' => $locale]) }}"
+                                class="inline-flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 active:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:active:bg-white/10 sm:px-4"
+                            >
+                                <x-menu.icon name="clock" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span class="text-center leading-tight">{{ __('speed_reading.actions.history_short') }}</span>
+                            </a>
+
                             @include('pages.games.partials.hub-create-action', [
                                 'createUrl' => route('games.speed-reading.create', ['locale' => $locale]),
                                 'createLabel' => __('speed_reading.actions.new_passage'),
@@ -76,25 +86,12 @@
                     @endauth
                 </div>
 
-                @auth
-                    {{-- The secondary route sits after the primary create control. --}}
-                    <div class="mt-2 flex flex-wrap sm:justify-end">
-                        <a
-                            href="{{ route('games.speed-reading.history', ['locale' => $locale]) }}"
-                            class="inline-flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 active:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:active:bg-white/10 sm:px-4"
-                        >
-                            <x-menu.icon name="clock" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span class="text-center leading-tight">{{ __('speed_reading.actions.history_short') }}</span>
-                        </a>
-                    </div>
-                @endauth
-
-                <form method="GET" action="{{ $hubUrl }}" class="mt-3 grid grid-cols-1 gap-3 rounded-2xl bg-gray-50 p-3 dark:bg-white/[0.03] sm:grid-cols-2 sm:p-4 lg:flex lg:flex-wrap lg:items-center">
+                <form method="GET" action="{{ $hubUrl }}" class="mt-4 grid grid-cols-1 gap-3 rounded-2xl bg-gray-50 p-3 dark:bg-white/[0.03] sm:grid-cols-2 sm:p-4 lg:flex lg:flex-nowrap lg:items-center">
                     @if ($tabQuery !== [])
                         <input type="hidden" name="tab" value="{{ $tab }}">
                     @endif
 
-                    <div class="sm:col-span-2 lg:w-72">
+                    <div class="min-w-0 sm:col-span-2 lg:flex-1">
                         <label class="sr-only" for="passage-search">{{ __('speed_reading.actions.search') }}</label>
                         <input
                             id="passage-search"
@@ -106,7 +103,7 @@
                         >
                     </div>
 
-                    <div class="lg:w-48">
+                    <div class="min-w-0 lg:w-52 lg:shrink-0">
                         <label class="sr-only" for="passage-language-filter">{{ __('speed_reading.fields.language') }}</label>
                         <select id="passage-language-filter" name="language" class="{{ $fieldClass }}">
                             <option value="">{{ __('speed_reading.filters.all_languages') }}</option>
@@ -117,7 +114,7 @@
                     </div>
 
                     @if ($grades !== [])
-                        <div class="lg:w-40">
+                        <div class="min-w-0 lg:w-44 lg:shrink-0">
                             <label class="sr-only" for="passage-grade-filter">{{ __('speed_reading.fields.grade') }}</label>
                             <select id="passage-grade-filter" name="grade" class="{{ $fieldClass }}">
                                 <option value="">{{ __('speed_reading.filters.all_grades') }}</option>
@@ -128,7 +125,7 @@
                         </div>
                     @endif
 
-                    <div class="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-1">
+                    <div class="flex flex-wrap items-center gap-2 sm:col-span-2 lg:shrink-0">
                         <button type="submit" class="{{ $brandButtonClass }}">
                             <x-menu.icon name="search" class="h-4 w-4" aria-hidden="true" />
                             {{ __('speed_reading.actions.search') }}

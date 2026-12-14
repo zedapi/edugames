@@ -120,6 +120,19 @@ test.describe('the reading screen', () => {
         await expect(words.nth(1)).toHaveClass(/sread-word--current/);
 
         await expectNoHorizontalScroll(page);
+
+        // finishing hands the numbers to a dialog, not to a panel under the text;
+        // a guest cannot save a reading, so there the notice answers instead
+        await page.locator('.sread-controls .sread-button--brand').click();
+
+        if (EMAIL === '' || PASSWORD === '') {
+            await expect(page.locator('.sread-notice').last()).toBeVisible({ timeout: 10000 });
+
+            return;
+        }
+
+        await expect(page.locator('.sread-result__headline')).toBeVisible({ timeout: 10000 });
+        await expect(page.locator('.sread-result__row').first()).toBeVisible();
     });
 
     test('resizes the text from the bar and keeps the choice', async ({ page }) => {

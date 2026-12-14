@@ -90,6 +90,22 @@ it('gives every word its own control and marks only the one the reader is on', f
         ->and($html)->toContain(e(__('speed_reading.board.remaining')));
 });
 
+it('keeps the result in a dialog and carries the game sounds', function (): void {
+    $passage = boardFlowPassage();
+
+    $html = (string) $this->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->getContent();
+
+    expect($html)
+        // the result is a dialog over the board, not a panel below it
+        ->toContain('x-show="resultOpen"')
+        ->toContain('sread-result__headline')
+        ->not->toContain('sread-result__tile')
+        // and the clips the start and a correct word play are served to the page
+        // @js escapes the slashes of the URL it prints
+        ->toContain(trim(json_encode(asset('assets/speed-reading/sound')), '"'))
+        ->toContain(e(__('speed_reading.board.sound')));
+});
+
 it('files the result under the reader the teacher named', function (): void {
     $user = boardFlowUser();
     $passage = boardFlowPassage();

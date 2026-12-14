@@ -58,7 +58,7 @@
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_12rem_auto] lg:items-end">
                 <div>
                     <label class="{{ $labelClass }}" for="generate-topic">
-                        <x-menu.icon name="sparkles" class="h-4 w-4 text-brand-500" />
+                        <x-menu.icon name="sparkles" class="h-4 w-4 text-brand-500" aria-hidden="true" />
                         {{ __('speed_reading.fields.topic') }}
                     </label>
                     <input id="generate-topic" type="text" class="{{ $inputClass }}" maxlength="200" x-model="topic" x-on:keydown.enter.prevent="generate()" placeholder="{{ __('speed_reading.placeholders.topic') }}">
@@ -66,7 +66,7 @@
 
                 <div>
                     <label class="{{ $labelClass }}" for="generate-words">
-                        <x-menu.icon name="article" class="h-4 w-4 text-brand-500" />
+                        <x-menu.icon name="article" class="h-4 w-4 text-brand-500" aria-hidden="true" />
                         {{ __('speed_reading.fields.word_count') }}
                     </label>
                     <input id="generate-words" type="number" min="30" max="300" step="10" class="{{ $inputClass }}" x-model.number="wordCount">
@@ -100,7 +100,7 @@
                     <div>
                         <div class="flex items-center justify-between gap-2">
                             <label class="{{ $labelClass }}" for="passage-title">
-                                <x-menu.icon name="article" class="h-4 w-4 text-brand-500" />
+                                <x-menu.icon name="article" class="h-4 w-4 text-brand-500" aria-hidden="true" />
                                 <span>{{ __('speed_reading.fields.title') }}<span class="text-error-500">*</span></span>
                             </label>
                             <span class="{{ $counterClass }}" x-text="titleLength + '/120'">{{ mb_strlen($titleValue) }}/120</span>
@@ -122,7 +122,7 @@
                     <div>
                         <div class="flex items-center justify-between gap-2">
                             <label class="{{ $labelClass }}" for="passage-body">
-                                <x-menu.icon name="book-open" class="h-4 w-4 text-brand-500" />
+                                <x-menu.icon name="book-open" class="h-4 w-4 text-brand-500" aria-hidden="true" />
                                 <span>{{ __('speed_reading.fields.body') }}<span class="text-error-500">*</span></span>
                             </label>
                             <span class="{{ $counterClass }}" x-text="wordCountLabel(@js(__('speed_reading.list.word_count', ['count' => ':count'])))">{{ __('speed_reading.list.word_count', ['count' => 0]) }}</span>
@@ -145,7 +145,7 @@
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
                         <div>
                             <label class="{{ $labelClass }}" for="passage-language">
-                                <x-menu.icon name="globe" class="h-4 w-4 text-brand-500" />
+                                <x-menu.icon name="globe" class="h-4 w-4 text-brand-500" aria-hidden="true" />
                                 <span>{{ __('speed_reading.fields.language') }}<span class="text-error-500">*</span></span>
                             </label>
                             <select id="passage-language" name="language" class="{{ $selectClass }}" required x-ref="language">
@@ -159,7 +159,7 @@
 
                         <div>
                             <label class="{{ $labelClass }}" for="passage-grade">
-                                <x-menu.icon name="article" class="h-4 w-4 text-brand-500" />
+                                <x-menu.icon name="article" class="h-4 w-4 text-brand-500" aria-hidden="true" />
                                 {{ __('speed_reading.fields.grade') }}
                             </label>
                             <input
@@ -179,7 +179,7 @@
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
                         <div>
                             <div class="{{ $labelClass }}">
-                                <x-menu.icon name="shield-check" class="h-4 w-4 text-brand-500" />
+                                <x-menu.icon name="shield-check" class="h-4 w-4 text-brand-500" aria-hidden="true" />
                                 {{ __('speed_reading.fields.visibility') }}
                             </div>
                             <input type="hidden" name="visibility" x-model="visibility">
@@ -204,7 +204,7 @@
 
                         <div>
                             <label class="{{ $labelClass }}" for="passage-cover">
-                                <x-menu.icon name="image" class="h-4 w-4 text-brand-500" />
+                                <x-menu.icon name="image" class="h-4 w-4 text-brand-500" aria-hidden="true" />
                                 {{ __('speed_reading.fields.cover_image') }}
                             </label>
                             {{-- The native control prints the browser's own label, which is not
@@ -256,7 +256,7 @@
             <x-games.builder-footer>
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div class="inline-flex items-center gap-2 self-start rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700 dark:bg-white/5 dark:text-gray-300">
-                        <x-menu.icon name="book-open" class="h-4 w-4 text-brand-500" />
+                        <x-menu.icon name="book-open" class="h-4 w-4 text-brand-500" aria-hidden="true" />
                         <span x-text="wordCountLabel(@js(__('speed_reading.list.word_count', ['count' => ':count'])))">{{ __('speed_reading.list.word_count', ['count' => 0]) }}</span>
                     </div>
 

@@ -1,8 +1,8 @@
 <?php
 
 return [
-    'hub_title' => 'Velocidad lectora',
-    'hub_description' => 'Un alumno lee un texto en voz alta, el docente marca las palabras y el resultado son las palabras correctas por minuto.',
+    'hub_title' => 'Maratón de lectura',
+    'hub_description' => 'El alumno lee en voz alta y usted marca las palabras.',
     'create_title' => 'Texto nuevo',
     'edit_title' => 'Editar el texto',
     'history_title' => 'Mis lecturas',
@@ -18,7 +18,7 @@ return [
         'edit' => 'Editar',
         'delete' => 'Eliminar',
         'history' => 'Mis lecturas',
-        'history_short' => 'Mis lecturas',
+        'history_short' => 'Lecturas',
         'back_to_list' => 'Volver a los textos',
         'save' => 'Guardar',
         'cancel' => 'Cancelar',
@@ -93,10 +93,14 @@ return [
         'font_larger' => 'Texto más grande',
         'fullscreen_enter' => 'Pantalla completa',
         'fullscreen_exit' => 'Salir de pantalla completa',
+        'sound_on' => 'Sí',
+        'sound_off' => 'No',
+        'sound' => 'Sonido',
         'guest_notice' => 'Inicie sesión para guardar el resultado de la lectura.',
     ],
 
     'result' => [
+        'not_saved' => 'Este resultado no se guardó: inicie sesión para conservarlo.',
         'reader' => 'Lector',
         'title' => 'Resultado',
         'wcpm' => 'Palabras correctas por minuto',

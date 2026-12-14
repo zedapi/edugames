@@ -94,6 +94,9 @@
    pointer rather than everywhere. */
 @media (pointer: coarse) {
     .sread-word {
+        display: inline-flex;
+        min-height: 40px;
+        align-items: center;
         padding: 8px 14px;
     }
 
@@ -234,47 +237,228 @@
     color: var(--color-warning-300);
 }
 
-.sread-result {
-    display: grid;
+.sread-prepare {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.sread-prepare__passage {
+    display: flex;
+    align-items: center;
     gap: 12px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-@media (min-width: 768px) {
-    .sread-result {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-}
-
-@media (min-width: 1280px) {
-    .sread-result {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-}
-
-.sread-result__tile {
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-xl);
     background-color: var(--color-gray-50);
-    padding: 14px;
+    padding: 12px 14px;
 }
 
-.dark .sread-result__tile {
-    background-color: var(--color-gray-900);
+.dark .sread-prepare__passage {
+    background-color: var(--color-gray-800);
 }
 
-.sread-result__label {
+.sread-prepare__cover {
+    display: inline-flex;
+    height: 40px;
+    width: 40px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-lg);
+    background-color: var(--color-brand-50);
+    color: var(--color-brand-500);
+}
+
+.dark .sread-prepare__cover {
+    background-color: color-mix(in srgb, var(--color-brand-500) 18%, transparent);
+    color: var(--color-brand-300);
+}
+
+.sread-prepare__title {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-gray-900);
+}
+
+.dark .sread-prepare__title {
+    color: var(--color-white);
+}
+
+.sread-prepare__meta {
+    display: block;
+    margin-top: 2px;
     font-size: 13px;
     color: var(--color-gray-500);
 }
 
-.sread-result__value {
-    font-size: clamp(20px, 1rem + 0.8vw, 26px);
+.sread-prepare__label {
+    margin-bottom: 8px;
+    display: block;
+    font-size: 13px;
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
+    color: var(--color-gray-700);
 }
 
-/* The 3-2-1 overlay mirrors the tug-of-war start (resources/tug-of-war/style.css):
-   the same dark wash and one oversized glyph, so a start reads the same in both games. */
+.dark .sread-prepare__label,
+.dark .sread-prepare__meta {
+    color: var(--color-gray-300);
+}
+
+.dark .sread-prepare__hint {
+    color: var(--color-gray-400);
+}
+
+.sread-duration--pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sread-duration__option {
+    gap: 6px;
+}
+
+/* UX-011: a short viewport scrolls the dialog's own body rather than pushing its
+   title and actions out of the centred wrapper. */
+.sread-prepare {
+    max-height: 62dvh;
+    overflow-y: auto;
+}
+
+.sread-prepare__hint {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--color-gray-500);
+}
+
+.sread-prepare__note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: var(--radius-lg);
+    background-color: var(--color-brand-50);
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--color-brand-700);
+}
+
+.dark .sread-prepare__note {
+    background-color: color-mix(in srgb, var(--color-brand-500) 14%, transparent);
+    color: var(--color-brand-200);
+}
+
+.sread-prepare__note--warning {
+    background-color: var(--color-warning-50);
+    color: var(--color-warning-700);
+}
+
+.dark .sread-prepare__note--warning {
+    background-color: color-mix(in srgb, var(--color-warning-500) 16%, transparent);
+    color: var(--color-warning-300);
+}
+
+.sread-result__notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: var(--radius-lg);
+    background-color: var(--color-warning-50);
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--color-warning-700);
+}
+
+.dark .sread-result__notice {
+    background-color: color-mix(in srgb, var(--color-warning-500) 16%, transparent);
+    color: var(--color-warning-300);
+}
+
+.sread-result {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.sread-result__headline {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    border-radius: var(--radius-xl);
+    background-color: var(--color-brand-50);
+    padding: 18px 16px;
+    text-align: center;
+}
+
+.dark .sread-result__headline {
+    background-color: color-mix(in srgb, var(--color-brand-500) 16%, transparent);
+}
+
+.sread-result__headline-value {
+    font-size: clamp(40px, 8vw, 54px);
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-brand-600);
+}
+
+.dark .sread-result__headline-value {
+    color: var(--color-brand-200);
+}
+
+.sread-result__headline-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-brand-700);
+}
+
+.dark .sread-result__headline-label {
+    color: var(--color-brand-200);
+}
+
+.sread-result__list {
+    display: flex;
+    flex-direction: column;
+}
+
+.sread-result__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--color-gray-100);
+    padding: 10px 2px;
+}
+
+.sread-result__row:last-child {
+    border-bottom: 0;
+}
+
+.dark .sread-result__row {
+    border-bottom-color: var(--color-gray-800);
+}
+
+.sread-result__row dt {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--color-gray-600);
+}
+
+.dark .sread-result__row dt {
+    color: var(--color-gray-300);
+}
+
+.sread-result__row dd {
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-gray-900);
+}
+
+.dark .sread-result__row dd {
+    color: var(--color-white);
+}
+
 .sread-countdown {
     position: fixed;
     inset: 0;
@@ -335,7 +519,7 @@
 
 .sread-duration {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
     gap: 8px;
 }
 
@@ -410,8 +594,10 @@
 }
 
 /* A phone fits the clock, the error count and the text-size pair on one bar row and
-   no more: the marked count is the one the cursor already shows, and a phone browser
-   either denies the fullscreen request or is already chromeless on this layout. */
+   no more, and a row wider than the viewport cuts its last control off. What a phone
+   drops: the marked count, which the cursor already shows; the fullscreen toggle,
+   which a phone browser denies or has already applied; and the sound toggle, the
+   device's own volume keys standing in for it. */
 @media (max-width: 639.98px) {
     .sread-topbar-wide {
         display: none;

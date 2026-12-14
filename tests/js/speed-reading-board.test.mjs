@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../../resources/js/speed-reading.js', impor
     // the module imports its stylesheet, which only the bundler resolves
     .replace(/^import .*$/m, '');
 
-function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage = new Map(), now = { value: 1_000_000 } } = {}) {
+function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage = new Map(), now = { value: 1_000_000 }, offline = false, failure = null } = {}) {
     const timers = [];
     const context = {
         document: {
@@ -16,15 +16,38 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
             removeEventListener: () => {},
             fullscreenElement: null,
         },
-        fetch: async (url) => ({
-            ok: String(url).endsWith('/start') ? startOk : true,
-            status: 200,
-            json: async () => ({
-                data: String(url).endsWith('/start') ? { play_token: 'token' } : submit,
-            }),
-        }),
+        fetch: async (url) => {
+            if (offline) {
+                throw new TypeError('Failed to fetch');
+            }
+
+            if (failure && ! String(url).endsWith('/start')) {
+                return { ok: false, status: failure.status, json: async () => ({ message: failure.message }) };
+            }
+
+            return {
+                ok: String(url).endsWith('/start') ? startOk : true,
+                status: 200,
+                json: async () => ({
+                    data: String(url).endsWith('/start') ? { play_token: 'token' } : submit,
+                }),
+            };
+        },
     };
     context.Date = { now: () => now.value };
+    const played = [];
+    context.Audio = class {
+        constructor(src) {
+            this.src = src;
+            this.currentTime = 0;
+        }
+
+        play() {
+            played.push(this.src);
+
+            return Promise.resolve();
+        }
+    };
     context.window = {
         localStorage: {
             getItem: (key) => storage.get(key) ?? null,
@@ -52,6 +75,7 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
         submitUrl: '/uz/games/speed-reading/x/probes',
         hubUrl: '/uz/games/speed-reading',
         wordTotal: 4,
+        soundBase: '/assets/speed-reading/sound',
         durations: [60, 120, 180, 300],
         messages: {
             signInToSave: 'sign-in',
@@ -67,7 +91,7 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
 
     board.init();
 
-    return { board, timers, storage, now };
+    return { board, timers, storage, now, played };
 }
 
 async function startRun(board, seconds = 60) {
@@ -239,6 +263,114 @@ describe('speedReadingBoard', () => {
 
         assert.equal(board.canShrinkFont, false);
         assert.equal(board.fontScale < largest, true);
+    });
+
+    it('answers a correct word with the point sound and the start with the intro', async () => {
+        const { board, played, timers } = loadBoard();
+
+        board.confirmPrepare();
+        // the countdown's three steps, then the hold that hands over to the run
+        timers[0]();
+        timers[0]();
+        timers[0]();
+        timers[timers.length - 1]();
+        // the hold hands over to beginRun(), which awaits the start request
+        await new Promise((resolve) => { setTimeout(resolve, 0); });
+
+        assert.equal(played.includes('/assets/speed-reading/sound/intro.mp3'), true);
+        assert.equal(board.phase, 'running');
+
+        board.mark(0);
+        assert.equal(played.includes('/assets/speed-reading/sound/puntos.mp3'), true);
+    });
+
+    it('plays nothing once the sound is turned off, and keeps that choice', async () => {
+        const storage = new Map();
+        const { board, played } = loadBoard({}, { storage });
+
+        board.toggleSound();
+        assert.equal(board.soundOn, false);
+
+        await startRun(board);
+        board.mark(0);
+
+        assert.equal(played.length, 0);
+        assert.equal(storage.get('edugames:speed-reading:sound'), '0');
+        assert.equal(loadBoard({}, { storage }).board.soundOn, false);
+    });
+
+    it('opens the result dialog on a saved reading and reopens it after a close', async () => {
+        const { board } = loadBoard();
+        await startRun(board);
+        board.mark(0);
+        await board.finish();
+
+        assert.equal(board.resultOpen, true);
+
+        board.closeResult();
+        assert.equal(board.resultOpen, false);
+        assert.equal(board.result.wcpm, 42);
+
+        board.openResult();
+        assert.equal(board.resultOpen, true);
+
+        board.restart();
+        assert.equal(board.resultOpen, false);
+        assert.equal(board.result, null);
+    });
+
+    it('states a dropped connection instead of freezing the board', async () => {
+        const { board } = loadBoard({}, { offline: true });
+
+        await startRun(board);
+
+        // the start is refused in the page's own words, and the dialog is usable again
+        assert.equal(board.starting, false);
+        assert.equal(board.phase, 'ready');
+        assert.equal(board.prepareOpen, true);
+        assert.equal(board.message, 'failed');
+    });
+
+    it('states a dropped connection when the reading is handed in', async () => {
+        const { board } = loadBoard({}, { offline: true });
+
+        // the run is already open when the connection goes; only the submit fails
+        board.phase = 'running';
+        board.playToken = 'token';
+        board.marks = { 0: { index: 0, state: 'correct' } };
+
+        await board.finish();
+
+        assert.equal(board.saving, false);
+        assert.equal(board.message, 'failed');
+        assert.equal(board.result, null);
+    });
+
+    it('moves focus to the word the reader is on', async () => {
+        const { board } = loadBoard();
+        const focused = [];
+        board.$el = {
+            querySelector: (selector) => ({
+                focus: () => focused.push(selector),
+                scrollIntoView: () => {},
+            }),
+        };
+
+        await startRun(board);
+        board.mark(0);
+
+        // marking disables the word that was read, so the next one has to take focus
+        assert.deepEqual(focused, ['[data-sread-index="1"]']);
+    });
+
+    it('renders the reason the server gave for refusing a reading', async () => {
+        const { board } = loadBoard({}, { failure: { status: 422, message: 'The reading ran too long.' } });
+        await startRun(board);
+        board.mark(0);
+
+        await board.finish();
+
+        assert.equal(board.message, 'The reading ran too long.');
     });
 
     it('restarts into the dialog with an empty board', async () => {

@@ -2,6 +2,7 @@ import '../css/speed-reading.css';
 
 const FONT_SCALES = [0.85, 1, 1.15, 1.35, 1.6];
 const FONT_STORAGE_KEY = 'edugames:speed-reading:font-step';
+const SOUND_STORAGE_KEY = 'edugames:speed-reading:sound';
 const DEFAULT_FONT_STEP = 1;
 const COUNTDOWN_FROM = 3;
 const COUNTDOWN_STEP_MS = 800;
@@ -10,17 +11,24 @@ const GO_HOLD_MS = 500;
 const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
 const postJson = async (url, body) => {
-    const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-TOKEN': csrfToken(),
-        },
-        credentials: 'same-origin',
-        body: JSON.stringify(body || {}),
-    });
+    let response;
+
+    try {
+        response = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': csrfToken(),
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify(body || {}),
+        });
+    } catch (error) {
+        // A dropped connection rejects the call; the page states it in its own words.
+        return { ok: false, status: 0, payload: null };
+    }
 
     let payload = null;
 
@@ -40,6 +48,22 @@ const readStoredFontStep = () => {
         return Number.isInteger(stored) && stored >= 0 && stored < FONT_SCALES.length ? stored : DEFAULT_FONT_STEP;
     } catch (error) {
         return DEFAULT_FONT_STEP;
+    }
+};
+
+const readStoredSound = () => {
+    try {
+        return window.localStorage?.getItem(SOUND_STORAGE_KEY) !== '0';
+    } catch (error) {
+        return true;
+    }
+};
+
+const writeStoredSound = (on) => {
+    try {
+        window.localStorage?.setItem(SOUND_STORAGE_KEY, on ? '1' : '0');
+    } catch (error) {
+        // A private window refuses the write; the choice still holds for this reading.
     }
 };
 
@@ -66,12 +90,15 @@ window.speedReadingBoard = (config = {}) => ({
     cursor: 0,
     marks: {},
     result: null,
+    resultOpen: false,
     message: '',
     starting: false,
     saving: false,
     playToken: '',
     fontStep: DEFAULT_FONT_STEP,
+    soundOn: true,
     isFullscreen: false,
+    sounds: {},
     wordTotal: Number.isInteger(config.wordTotal) ? config.wordTotal : 0,
     ticker: 0,
     countdownTimer: 0,
@@ -80,6 +107,7 @@ window.speedReadingBoard = (config = {}) => ({
     init() {
         this.chooseDuration(this.durations[0]);
         this.fontStep = readStoredFontStep();
+        this.soundOn = readStoredSound();
         this.fullscreenListener = () => {
             this.isFullscreen = Boolean(document.fullscreenElement);
         };
@@ -120,6 +148,56 @@ window.speedReadingBoard = (config = {}) => ({
 
     get lowTime() {
         return this.phase === 'running' && this.remaining <= 10;
+    },
+
+    toggleSound() {
+        this.soundOn = ! this.soundOn;
+        writeStoredSound(this.soundOn);
+    },
+
+    /**
+     * The clips are built and unlocked inside the click that starts the reading:
+     * iOS keeps the gate on an element first played in a later task.
+     */
+    unlockSounds() {
+        if (! config.soundBase) {
+            return;
+        }
+
+        for (const name of ['intro', 'puntos']) {
+            if (this.sounds[name]) {
+                continue;
+            }
+
+            const clip = new Audio(`${config.soundBase}/${name}.mp3`);
+            clip.volume = 0.6;
+            clip.muted = true;
+            this.sounds[name] = clip;
+            clip.play().then(() => {
+                clip.pause();
+                clip.currentTime = 0;
+                clip.muted = false;
+            }).catch(() => {
+                clip.muted = false;
+            });
+        }
+    },
+
+    play(name) {
+        if (! this.soundOn || ! config.soundBase) {
+            return;
+        }
+
+        let clip = this.sounds[name];
+
+        if (! clip) {
+            clip = new Audio(`${config.soundBase}/${name}.mp3`);
+            clip.volume = 0.6;
+            this.sounds[name] = clip;
+        }
+
+        clip.currentTime = 0;
+        clip.play().catch(() => {});
     },
 
     shrinkFont() {
@@ -184,6 +262,7 @@ window.speedReadingBoard = (config = {}) => ({
         this.cursor = 0;
         this.marks = {};
         this.result = null;
+        this.resultOpen = false;
         this.message = '';
         this.playToken = '';
         this.saving = false;
@@ -197,6 +276,7 @@ window.speedReadingBoard = (config = {}) => ({
         }
 
         this.prepareOpen = false;
+        this.unlockSounds();
         this.runCountdown();
     },
 
@@ -222,6 +302,7 @@ window.speedReadingBoard = (config = {}) => ({
                 this.countdownTimer = 0;
                 this.countdownLabel = '';
                 this.countdownGo = false;
+                this.play('intro');
                 this.beginRun();
             }, GO_HOLD_MS);
         }, COUNTDOWN_STEP_MS);
@@ -248,7 +329,8 @@ window.speedReadingBoard = (config = {}) => ({
         if (! ok || ! payload?.data?.play_token) {
             this.phase = 'ready';
             this.prepareOpen = true;
-            this.message = config.messages?.saveFailed || '';
+            // The page notice sits under the dialog's dim, so the dialog states it too.
+            this.message = payload?.message || config.messages?.saveFailed || '';
 
             return;
         }
@@ -307,6 +389,7 @@ window.speedReadingBoard = (config = {}) => ({
         }
 
         this.marks[index] = { index, state: 'correct' };
+        this.play('puntos');
         this.advance();
     },
 
@@ -334,6 +417,9 @@ window.speedReadingBoard = (config = {}) => ({
     focusCursor() {
         const node = this.$el?.querySelector?.(`[data-sread-index="${this.cursor}"]`);
 
+        // Marking disables the word that was just read, which drops focus to the body:
+        // without this the next word is reachable only with a pointer.
+        node?.focus?.({ preventScroll: true });
         node?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
     },
 
@@ -374,12 +460,21 @@ window.speedReadingBoard = (config = {}) => ({
         if (! ok || typeof payload?.data?.wcpm !== 'number') {
             this.message = status === 401
                 ? (config.messages?.signInToSave || '')
-                : (config.messages?.saveFailed || '');
+                : (payload?.message || config.messages?.saveFailed || '');
 
             return;
         }
 
         this.result = payload.data;
+        this.resultOpen = true;
+    },
+
+    openResult() {
+        this.resultOpen = this.result !== null;
+    },
+
+    closeResult() {
+        this.resultOpen = false;
     },
 
     restart() {

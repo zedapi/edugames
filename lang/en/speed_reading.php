@@ -1,8 +1,8 @@
 <?php
 
 return [
-    'hub_title' => 'Speed reading',
-    'hub_description' => 'A learner reads a passage aloud, the teacher marks the words, and the result is words correct per minute.',
+    'hub_title' => 'Reading marathon',
+    'hub_description' => 'The pupil reads aloud, you mark the words.',
     'create_title' => 'New passage',
     'edit_title' => 'Edit passage',
     'history_title' => 'My readings',
@@ -18,7 +18,7 @@ return [
         'edit' => 'Edit',
         'delete' => 'Delete',
         'history' => 'My readings',
-        'history_short' => 'My readings',
+        'history_short' => 'Readings',
         'back_to_list' => 'Back to passages',
         'save' => 'Save',
         'cancel' => 'Cancel',
@@ -93,10 +93,14 @@ return [
         'font_larger' => 'Larger text',
         'fullscreen_enter' => 'Full screen',
         'fullscreen_exit' => 'Leave full screen',
+        'sound_on' => 'On',
+        'sound_off' => 'Off',
+        'sound' => 'Sound',
         'guest_notice' => 'Sign in to keep the result of this reading.',
     ],
 
     'result' => [
+        'not_saved' => 'This result was not saved — sign in to keep it.',
         'reader' => 'Reader',
         'title' => 'Result',
         'wcpm' => 'Words correct per minute',

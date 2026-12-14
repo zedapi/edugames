@@ -1,8 +1,8 @@
 <?php
 
 return [
-    'hub_title' => 'Lesegeschwindigkeit',
-    'hub_description' => 'Ein Kind liest einen Text laut vor, die Lehrkraft markiert die Wörter, und das Ergebnis sind richtig gelesene Wörter pro Minute.',
+    'hub_title' => 'Lesemarathon',
+    'hub_description' => 'Das Kind liest vor, Sie markieren die Wörter.',
     'create_title' => 'Neuer Text',
     'edit_title' => 'Text bearbeiten',
     'history_title' => 'Meine Messungen',
@@ -18,7 +18,7 @@ return [
         'edit' => 'Bearbeiten',
         'delete' => 'Löschen',
         'history' => 'Meine Messungen',
-        'history_short' => 'Meine Messungen',
+        'history_short' => 'Messungen',
         'back_to_list' => 'Zurück zur Textliste',
         'save' => 'Speichern',
         'cancel' => 'Abbrechen',
@@ -93,10 +93,14 @@ return [
         'font_larger' => 'Text vergrößern',
         'fullscreen_enter' => 'Vollbild',
         'fullscreen_exit' => 'Vollbild verlassen',
+        'sound_on' => 'An',
+        'sound_off' => 'Aus',
+        'sound' => 'Ton',
         'guest_notice' => 'Melden Sie sich an, um das Ergebnis zu speichern.',
     ],
 
     'result' => [
+        'not_saved' => 'Dieses Ergebnis wurde nicht gespeichert — melden Sie sich an, um es zu behalten.',
         'reader' => 'Lesende Person',
         'title' => 'Ergebnis',
         'wcpm' => 'Richtige Wörter pro Minute',

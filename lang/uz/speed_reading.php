@@ -1,8 +1,8 @@
 <?php
 
 return [
-    'hub_title' => 'Tezlik o\'qish',
-    'hub_description' => 'O\'quvchi matnni ovoz chiqarib o\'qiydi, o\'qituvchi so\'zlarni belgilaydi, natija esa daqiqasiga to\'g\'ri o\'qilgan so\'zlar soni bo\'ladi.',
+    'hub_title' => 'O\'qish marafoni',
+    'hub_description' => 'Bola matnni ovoz chiqarib o\'qiydi, siz so\'zlarni belgilaysiz.',
     'create_title' => 'Yangi matn',
     'edit_title' => 'Matnni tahrirlash',
     'history_title' => 'Mening o\'qishlarim',
@@ -93,10 +93,14 @@ return [
         'font_larger' => 'Matnni kattalashtirish',
         'fullscreen_enter' => 'To\'liq ekran',
         'fullscreen_exit' => 'To\'liq ekrandan chiqish',
+        'sound_on' => 'Yoniq',
+        'sound_off' => 'O\'chiq',
+        'sound' => 'Ovoz',
         'guest_notice' => 'Natijani saqlash uchun hisobingizga kiring.',
     ],
 
     'result' => [
+        'not_saved' => 'Natija saqlanmadi — saqlash uchun hisobingizga kiring.',
         'reader' => 'O\'quvchi',
         'title' => 'Natija',
         'wcpm' => 'Daqiqasiga to\'g\'ri so\'z',

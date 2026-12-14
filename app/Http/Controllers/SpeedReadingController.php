@@ -97,11 +97,6 @@ class SpeedReadingController extends Controller
         abort_unless($passage->isReadableBy($request->user()), 404);
 
         $user = $request->user();
-
-        if ($user === null) {
-            return ApiResponse::error('authentication_required', 'speed_reading.errors.sign_in_to_save', 401);
-        }
-
         $validated = $request->validated();
 
         if ($this->scorer->score((array) $validated['marks'], $passage->word_count, 1)['words_read'] < 1) {
@@ -120,6 +115,21 @@ class SpeedReadingController extends Controller
 
         $score = $this->scorer->score((array) $validated['marks'], $passage->word_count, $run['elapsed']);
 
+        // A guest reads the passage like anyone else, so the reading is scored and shown;
+        // only the row that would belong to an account is not written.
+        if ($user === null) {
+            return ApiResponse::success('reading_probe_scored', 'speed_reading.errors.sign_in_to_save', [
+                'saved' => false,
+                'wcpm' => $score['wcpm'],
+                'accuracy' => $score['accuracy'],
+                'words_read' => $score['words_read'],
+                'errors_count' => $score['errors_count'],
+                'correct_count' => $score['correct_count'],
+                'elapsed_seconds' => $score['elapsed_seconds'],
+                'reader_name' => null,
+            ]);
+        }
+
         $probe = $this->passages->storeProbe(
             $passage,
             $user,
@@ -129,6 +139,7 @@ class SpeedReadingController extends Controller
         );
 
         return ApiResponse::success('reading_probe_stored', 'speed_reading.messages.saved', [
+            'saved' => true,
             'probe_id' => $probe->public_id,
             'wcpm' => $probe->wcpm,
             'accuracy' => $probe->accuracy,

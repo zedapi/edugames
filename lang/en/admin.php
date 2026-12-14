@@ -50,7 +50,7 @@ return [
         'settings' => 'Settings',
     ],
     'reading' => [
-        'navigation_label' => 'Speed reading',
+        'navigation_label' => 'Reading marathon',
         'model_label' => 'Reading passage',
         'plural_model_label' => 'Reading passages',
         'sections' => [

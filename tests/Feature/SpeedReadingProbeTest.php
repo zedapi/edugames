@@ -147,17 +147,23 @@ it('spends a play token once', function (): void {
     expect(ReadingProbe::query()->count())->toBe(1);
 });
 
-it('writes nothing for a guest', function (): void {
+it('scores a guest reading and still writes nothing', function (): void {
     $passage = readingPassage();
     $token = startProbe($passage);
 
     $response = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
         'play_token' => $token,
         'marks' => [['index' => 0, 'state' => 'correct']],
+        'reader_name' => 'Anvar',
     ]);
 
-    $response->assertStatus(401);
-    expect(ReadingProbe::query()->count())->toBe(0);
+    // A guest reads like anyone else, so the numbers come back; only the row is not written.
+    $response->assertOk();
+    expect($response->json('data.saved'))->toBeFalse()
+        ->and($response->json('data.wcpm'))->toBeInt()
+        ->and($response->json('data.words_read'))->toBe(1)
+        ->and($response->json('data.reader_name'))->toBeNull()
+        ->and(ReadingProbe::query()->count())->toBe(0);
 });
 
 it('refuses a submit that marked no word of the passage', function (): void {

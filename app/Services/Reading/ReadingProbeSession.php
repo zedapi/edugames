@@ -26,6 +26,15 @@ final class ReadingProbeSession
 
     private const OUTSTANDING_RUNS = 4;
 
+    /**
+     * A guest's run is keyed by its own token, not by the session: a guest's session
+     * identifier can be replaced while the reading is open (a CSRF refresh is enough),
+     * and a run nobody can find is a reading that scores nothing. The token is 20 random
+     * bytes the server issued, it is spent once, and a guest reading is never stored, so
+     * the token is the whole capability it guards.
+     */
+    private const GUEST_SCOPE = 'reading:probe:guest';
+
     public function __construct(
         private readonly GameSessionState $state,
     ) {}
@@ -39,6 +48,17 @@ final class ReadingProbeSession
             'token' => bin2hex(random_bytes(20)),
             'started_at' => now()->getTimestamp(),
         ];
+
+        if (! $user instanceof User) {
+            $this->state->putIn(
+                self::GUEST_SCOPE,
+                $this->guestKey($passage, $run['token']),
+                $run,
+                $this->state->sessionLifetimeSeconds(),
+            );
+
+            return $run;
+        }
 
         $scope = $this->scope($session, $user);
         $key = $this->key($passage);
@@ -63,6 +83,10 @@ final class ReadingProbeSession
     {
         if ($token === '') {
             return null;
+        }
+
+        if (! $user instanceof User) {
+            return $this->spendGuestRun($passage, $token);
         }
 
         $scope = $this->scope($session, $user);
@@ -95,6 +119,36 @@ final class ReadingProbeSession
                 'elapsed' => max(1, now()->getTimestamp() - $startedAt),
             ];
         });
+    }
+
+    /**
+     * @return array{started_at: int, elapsed: int}|null
+     */
+    private function spendGuestRun(ReadingPassage $passage, string $token): ?array
+    {
+        $key = $this->guestKey($passage, $token);
+
+        return $this->state->exclusivelyIn(self::GUEST_SCOPE, $key, function () use ($key, $token): ?array {
+            $run = $this->state->getIn(self::GUEST_SCOPE, $key);
+
+            if (! is_array($run) || ! hash_equals((string) ($run['token'] ?? ''), $token)) {
+                return null;
+            }
+
+            $this->state->forgetIn(self::GUEST_SCOPE, $key);
+
+            $startedAt = (int) ($run['started_at'] ?? 0);
+
+            return [
+                'started_at' => $startedAt,
+                'elapsed' => max(1, now()->getTimestamp() - $startedAt),
+            ];
+        });
+    }
+
+    private function guestKey(ReadingPassage $passage, string $token): string
+    {
+        return $this->key($passage).':'.hash('sha256', $token);
     }
 
     /**
