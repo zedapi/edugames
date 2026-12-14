@@ -67,13 +67,11 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
 
     $stored = json_decode((string) file_get_contents($path), true);
 
-    if (($stored['board'] ?? null) !== $markup) {
-        $storedBoard = (string) ($stored['board'] ?? '');
-        $offset = strspn($storedBoard ^ $markup, "\0");
-        fwrite(STDERR, "\nBOARD FIXTURE DIFF at {$offset}\n stored: ".substr($storedBoard, max(0, $offset - 80), 200)."\n render: ".substr($markup, max(0, $offset - 80), 200)."\n");
-    }
+    // Compared as strings, so a mismatch prints the differing markup rather than
+    // "two arrays are identical".
+    expect((string) ($stored['board'] ?? ''))->toBe($markup)
+        ->and($stored['entries'] ?? null)->toBe($fixture['entries']);
 
-    expect($stored)->toBe($fixture);
     expect($markup)->toContain('sread-prepare')
         ->toContain('sread-result__headline')
         ->toContain('sread-word');
