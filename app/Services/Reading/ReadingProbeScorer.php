@@ -51,6 +51,18 @@ final class ReadingProbeScorer
     }
 
     /**
+     * How far into the passage the marks reach, without scoring the run.
+     *
+     * @param  array<int, mixed>  $marks
+     */
+    public function wordsRead(array $marks, int $wordCount): int
+    {
+        $resolved = $this->resolveMarks($marks, $wordCount);
+
+        return $resolved === [] ? 0 : max(array_keys($resolved)) + 1;
+    }
+
+    /**
      * A later mark on a word replaces the earlier one; a word is never counted twice and
      * a mark outside the passage is dropped rather than scored.
      *

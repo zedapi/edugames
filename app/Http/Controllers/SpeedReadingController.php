@@ -31,21 +31,33 @@ class SpeedReadingController extends Controller
 
     public function hub(Request $request, string $locale): View
     {
+        $tab = $request->user() !== null && QueryParam::string($request, 'tab') === ReadingPassageService::SCOPE_MINE
+            ? ReadingPassageService::SCOPE_MINE
+            : ReadingPassageService::SCOPE_PUBLIC;
+
         $passages = $this->passages->catalogue(
             $request->user(),
             QueryParam::string($request, 'language'),
             QueryParam::string($request, 'q'),
             QueryParam::string($request, 'grade'),
+            24,
+            $tab,
         );
 
         return view('pages.games.speed-reading-hub', [
+            'tab' => $tab,
             'title' => __('speed_reading.hub_title'),
             'passages' => $passages,
             'locale' => $locale,
             'language' => QueryParam::string($request, 'language'),
             'search' => QueryParam::string($request, 'q'),
             'grade' => QueryParam::string($request, 'grade'),
-            'grades' => $this->passages->gradeLabels($request->user()),
+            'grades' => $this->passages->gradeLabels($request->user(), $tab),
+            'cardImages' => collect($passages->items())
+                ->mapWithKeys(fn (ReadingPassage $passage): array => [
+                    $passage->public_id => $this->passages->cardImageUrl($passage, $locale),
+                ])
+                ->all(),
         ]);
     }
 
@@ -57,12 +69,14 @@ class SpeedReadingController extends Controller
             'title' => $passage->title,
             'passage' => $passage,
             'paragraphs' => ReadingPassageText::paragraphs($passage->body),
-            'coverUrl' => $this->passages->coverUrl($passage, $locale),
             'startUrl' => route('games.speed-reading.start', ['locale' => $locale, 'passage' => $passage->public_id]),
             'submitUrl' => route('games.speed-reading.probes.store', ['locale' => $locale, 'passage' => $passage->public_id]),
             'hubUrl' => route('games.speed-reading.hub', ['locale' => $locale]),
             'historyUrl' => route('games.speed-reading.history', ['locale' => $locale]),
             'isGuest' => $request->user() === null,
+            'durations' => ReadingProbeSession::DURATION_CHOICES,
+            'languageName' => \App\Support\ContentLanguages::map()[$passage->language]['native']
+                ?? strtoupper((string) $passage->language),
         ]);
     }
 
@@ -83,14 +97,9 @@ class SpeedReadingController extends Controller
         abort_unless($passage->isReadableBy($request->user()), 404);
 
         $user = $request->user();
-
-        if ($user === null) {
-            return ApiResponse::error('authentication_required', 'speed_reading.errors.sign_in_to_save', 401);
-        }
-
         $validated = $request->validated();
 
-        if ($this->scorer->score((array) $validated['marks'], $passage->word_count, 1)['words_read'] < 1) {
+        if ($this->scorer->wordsRead((array) $validated['marks'], $passage->word_count) < 1) {
             return ApiResponse::error('no_words_marked', 'speed_reading.errors.no_words_marked', 422);
         }
 
@@ -106,9 +115,32 @@ class SpeedReadingController extends Controller
 
         $score = $this->scorer->score((array) $validated['marks'], $passage->word_count, $run['elapsed']);
 
-        $probe = $this->passages->storeProbe($passage, $user, $score, $run['started_at']);
+        // A guest reads the passage like anyone else, so the reading is scored and shown;
+        // only the row that would belong to an account is not written.
+        if ($user === null) {
+            return ApiResponse::success('reading_probe_scored', 'speed_reading.messages.scored_not_saved', [
+                'saved' => false,
+                'probe_id' => null,
+                'wcpm' => $score['wcpm'],
+                'accuracy' => $score['accuracy'],
+                'words_read' => $score['words_read'],
+                'errors_count' => $score['errors_count'],
+                'correct_count' => $score['correct_count'],
+                'elapsed_seconds' => $score['elapsed_seconds'],
+                'reader_name' => null,
+            ]);
+        }
+
+        $probe = $this->passages->storeProbe(
+            $passage,
+            $user,
+            $score,
+            $run['started_at'],
+            $validated['reader_name'] ?? null,
+        );
 
         return ApiResponse::success('reading_probe_stored', 'speed_reading.messages.saved', [
+            'saved' => true,
             'probe_id' => $probe->public_id,
             'wcpm' => $probe->wcpm,
             'accuracy' => $probe->accuracy,
@@ -116,6 +148,7 @@ class SpeedReadingController extends Controller
             'errors_count' => $probe->errors_count,
             'correct_count' => $probe->correct_count,
             'elapsed_seconds' => $probe->elapsed_seconds,
+            'reader_name' => $probe->reader_name,
         ]);
     }
 
@@ -137,6 +170,7 @@ class SpeedReadingController extends Controller
             'action' => route('games.speed-reading.store', ['locale' => $locale]),
             'generateUrl' => route('api.reading.passages.generate', [], false),
             'attemptStatusUrlTemplate' => route('api.materials.attempts.show', ['attempt' => '__ATTEMPT__'], false),
+            'coverUrl' => null,
         ]);
     }
 

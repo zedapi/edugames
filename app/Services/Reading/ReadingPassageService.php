@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Services\Media\ImageUploadService;
 use App\Services\Media\MediaUploadService;
 use App\Support\MediaAssetReferences;
-use App\Support\MediaAssetUrl;
 use App\Support\UploadPolicy;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
@@ -20,6 +19,10 @@ use Illuminate\Support\Str;
 class ReadingPassageService
 {
     public const COVER_IMAGE_KIND = 'reading-passage-cover';
+
+    public const SCOPE_PUBLIC = 'public';
+
+    public const SCOPE_MINE = 'me';
 
     public function __construct(
         private readonly ImageUploadService $imageUploads,
@@ -98,19 +101,34 @@ class ReadingPassageService
     }
 
     /**
+     * The one definition of what each hub tab lists.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<ReadingPassage>
+     */
+    private function scoped(?User $user, string $scope)
+    {
+        $mine = $scope === self::SCOPE_MINE && $user instanceof User;
+
+        return ReadingPassage::query()->when(
+            $mine,
+            fn ($builder) => $builder->where('user_id', $user->getKey()),
+            fn ($builder) => $builder->where('visibility', ReadingPassage::VISIBILITY_PUBLIC),
+        );
+    }
+
+    /**
      * @return LengthAwarePaginator<int, ReadingPassage>
      */
-    public function catalogue(?User $user, ?string $language, ?string $search, ?string $grade = null, int $perPage = 24): LengthAwarePaginator
-    {
-        $query = ReadingPassage::query()
+    public function catalogue(
+        ?User $user,
+        ?string $language,
+        ?string $search,
+        ?string $grade = null,
+        int $perPage = 24,
+        string $scope = self::SCOPE_PUBLIC,
+    ): LengthAwarePaginator {
+        $query = $this->scoped($user, $scope)
             ->with('coverMedia')
-            ->where(function ($scoped) use ($user): void {
-                $scoped->where('visibility', ReadingPassage::VISIBILITY_PUBLIC);
-
-                if ($user instanceof User) {
-                    $scoped->orWhere('user_id', $user->getKey());
-                }
-            })
             ->latest('created_at');
 
         if (is_string($language) && $language !== '' && array_key_exists($language, (array) config('content_languages', []))) {
@@ -132,16 +150,11 @@ class ReadingPassageService
     /**
      * @return list<string>
      */
-    public function gradeLabels(?User $user): array
+    public function gradeLabels(?User $user, string $scope = self::SCOPE_PUBLIC): array
     {
-        return ReadingPassage::query()
-            ->where(function ($scoped) use ($user): void {
-                $scoped->where('visibility', ReadingPassage::VISIBILITY_PUBLIC);
-
-                if ($user instanceof User) {
-                    $scoped->orWhere('user_id', $user->getKey());
-                }
-            })
+        // Scoped to the tab being rendered, so the lookup reads one side of the table
+        // instead of an OR across both.
+        return $this->scoped($user, $scope)
             ->whereNotNull('grade_label')
             ->distinct()
             ->orderBy('grade_label')
@@ -166,9 +179,17 @@ class ReadingPassageService
     /**
      * @param  array{marks: list<array{index: int, state: string, label: string|null}>, words_read: int, errors_count: int, correct_count: int, elapsed_seconds: int, wcpm: int, accuracy: int}  $score
      */
-    public function storeProbe(ReadingPassage $passage, User $user, array $score, int $startedAtTimestamp): ReadingProbe
-    {
+    public function storeProbe(
+        ReadingPassage $passage,
+        User $user,
+        array $score,
+        int $startedAtTimestamp,
+        ?string $readerName = null,
+    ): ReadingProbe {
+        $reader = trim((string) $readerName);
+
         return ReadingProbe::query()->create([
+            'reader_name' => $reader === '' ? null : mb_substr($reader, 0, 80),
             'public_id' => (string) Str::uuid(),
             'reading_passage_id' => $passage->getKey(),
             'user_id' => $user->getKey(),
@@ -182,6 +203,16 @@ class ReadingPassageService
             'started_at' => now()->setTimestamp($startedAtTimestamp),
             'submitted_at' => now(),
         ]);
+    }
+
+    public function cardImageUrl(ReadingPassage $passage, string $locale): string
+    {
+        return $this->coverUrl($passage, $locale) ?? self::catalogImageUrl();
+    }
+
+    public static function catalogImageUrl(): string
+    {
+        return asset((string) config('games.catalog.speed_reading.image', 'images/games/speed-reading.webp'));
     }
 
     public function coverUrl(ReadingPassage $passage, string $locale): ?string
@@ -198,11 +229,6 @@ class ReadingPassageService
         } catch (\Throwable) {
             return null;
         }
-    }
-
-    public function coverIsCdnBacked(ReadingPassage $passage): bool
-    {
-        return MediaAssetUrl::isCdnBacked($passage->coverMedia);
     }
 
     private function storeCover(User $owner, mixed $file): ?MediaAsset

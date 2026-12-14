@@ -10,7 +10,7 @@ export default defineConfig({
     // blog-compact.spec.js is the same kind of spec without a directory of its
     // own: it drives http://127.0.0.1:8000 rather than a served harness, so it
     // needs that server too. Run it the same way, by path.
-    testIgnore: ['account-support/**', 'admin-dashboard/**', 'app-shell/**', 'blog-compact.spec.js', 'builder-limit/**', 'free-games/**', 'game-online/**', 'jeopardy/**', 'mental-arithmetic/**', 'presentation-create/**', 'presentation-deck/**', 'pricing/**', 'search/**', 'tug-of-war/**', 'worksheet/**'],
+    testIgnore: ['account-support/**', 'admin-dashboard/**', 'app-shell/**', 'blog-compact.spec.js', 'builder-limit/**', 'free-games/**', 'game-online/**', 'jeopardy/**', 'mental-arithmetic/**', 'presentation-create/**', 'presentation-deck/**', 'pricing/**', 'search/**', 'speed-reading/**', 'tug-of-war/**', 'worksheet/**'],
     outputDir: '../../test-results',
     fullyParallel: false,
     forbidOnly: !!process.env.CI,

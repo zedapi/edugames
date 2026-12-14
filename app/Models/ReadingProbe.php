@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $public_id
  * @property int $reading_passage_id
  * @property int $user_id
+ * @property string|null $reader_name
  * @property int $words_read
  * @property int $errors_count
  * @property int $correct_count
@@ -28,6 +29,7 @@ class ReadingProbe extends Model
         'public_id',
         'reading_passage_id',
         'user_id',
+        'reader_name',
         'words_read',
         'errors_count',
         'correct_count',

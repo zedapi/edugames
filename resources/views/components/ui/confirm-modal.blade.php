@@ -101,7 +101,9 @@
                         </div>
                     @endif
 
-                    <div id="{{ $resolvedDescriptionId }}" class="min-w-0 pt-0.5 text-sm leading-6 text-gray-600 dark:text-gray-300">
+                    {{-- The body is a flex item, so without `grow` it is sized by its own
+                         content and leaves the panel's remaining width empty beside it. --}}
+                    <div id="{{ $resolvedDescriptionId }}" class="min-w-0 grow pt-0.5 text-sm leading-6 text-gray-600 dark:text-gray-300">
                         @if ($description !== '')
                             <p>{{ $description }}</p>
                         @endif

@@ -50,7 +50,7 @@ return [
         'settings' => 'Sozlamalar',
     ],
     'reading' => [
-        'navigation_label' => 'Tezlik o\'qish',
+        'navigation_label' => 'O\'qish marafoni',
         'model_label' => 'O\'qish matni',
         'plural_model_label' => 'O\'qish matnlari',
         'sections' => [

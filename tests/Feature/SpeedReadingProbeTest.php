@@ -147,16 +147,51 @@ it('spends a play token once', function (): void {
     expect(ReadingProbe::query()->count())->toBe(1);
 });
 
-it('writes nothing for a guest', function (): void {
+it('scores a guest reading and still writes nothing', function (): void {
     $passage = readingPassage();
     $token = startProbe($passage);
 
     $response = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
         'play_token' => $token,
         'marks' => [['index' => 0, 'state' => 'correct']],
+        'reader_name' => 'Anvar',
     ]);
 
-    $response->assertStatus(401);
+    // A guest reads like anyone else, so the numbers come back; only the row is not written.
+    $response->assertOk();
+    expect($response->json('data.saved'))->toBeFalse()
+        ->and($response->json('data.wcpm'))->toBeInt()
+        ->and($response->json('data.words_read'))->toBe(1)
+        ->and($response->json('data.reader_name'))->toBeNull()
+        ->and(ReadingProbe::query()->count())->toBe(0);
+});
+
+it('keeps a guest run and an account run in separate scopes', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    // a token issued to a guest is not spendable by an account
+    $guestToken = startProbe($passage);
+
+    $this->actingAs($user);
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => $guestToken,
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ])->assertStatus(403);
+
+    expect(ReadingProbe::query()->count())->toBe(0);
+
+    // and the reverse: an account's token is not spendable by a guest
+    $accountToken = startProbe($passage);
+
+    app('auth')->guard()->logout();
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => $accountToken,
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ])->assertStatus(403);
+
     expect(ReadingProbe::query()->count())->toBe(0);
 });
 

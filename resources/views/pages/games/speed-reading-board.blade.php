@@ -7,32 +7,30 @@
 @section('content')
     <div
         class="sread-board"
+        style="--sread-font-scale: 1"
+        :style="`--sread-font-scale: ${fontScale}`"
         x-data="speedReadingBoard({
             startUrl: @js($startUrl),
             submitUrl: @js($submitUrl),
             hubUrl: @js($hubUrl),
+            wordTotal: @js($passage->word_count),
+            durations: @js($durations),
+            soundBase: @js(asset('assets/speed-reading/sound')),
             messages: {
                 signInToSave: @js(__('speed_reading.errors.sign_in_to_save')),
                 saveFailed: @js(__('speed_reading.errors.save_failed')),
+                noWordsMarked: @js(__('speed_reading.errors.no_words_marked')),
                 correct: @js(__('speed_reading.board.state_correct')),
                 error: @js(__('speed_reading.board.state_error')),
+                current: @js(__('speed_reading.board.state_current')),
+                go: @js(__('speed_reading.board.countdown_go')),
             },
         })"
         x-on:beforeunload.window="destroy()"
+        x-on:click="if ((phase === 'running' || phase === 'countdown') && $event.target.closest('.game-play-topbar__brand')) { $event.preventDefault(); requestExit(); }"
     >
         <x-games.play-topbar :brand-href="$hubUrl" :heading="$passage->title">
             <x-slot:start>
-                <x-games.play-topbar-pill icon="clock" :label="__('speed_reading.board.elapsed')">
-                    <strong x-text="elapsedLabel">00:00</strong>
-                </x-games.play-topbar-pill>
-                <x-games.play-topbar-pill icon="check" tone="success" :label="__('speed_reading.board.marked')">
-                    <strong x-text="markedCount">0</strong>
-                </x-games.play-topbar-pill>
-            </x-slot:start>
-            <x-slot:end>
-                <x-games.play-topbar-pill icon="x" tone="danger" :label="__('speed_reading.board.errors')">
-                    <strong x-text="errorCount">0</strong>
-                </x-games.play-topbar-pill>
                 <button
                     type="button"
                     class="game-play-topbar__action"
@@ -40,8 +38,69 @@
                     aria-label="{{ __('speed_reading.actions.back_to_list') }}"
                     title="{{ __('speed_reading.actions.back_to_list') }}"
                 >
-                    <x-menu.icon name="arrow-left" aria-hidden="true" />
-                    <span class="game-play-topbar__action-label">{{ __('speed_reading.actions.back_to_list') }}</span>
+                    <x-menu.icon name="x" aria-hidden="true" />
+                </button>
+
+                <x-games.play-topbar-pill icon="clock" :label="__('speed_reading.board.remaining')">
+                    <strong class="sread-timer" :class="lowTime ? 'sread-timer--low' : ''" x-text="remainingLabel">0:00</strong>
+                </x-games.play-topbar-pill>
+
+                <x-games.play-topbar-pill class="sread-topbar-wide" icon="check" tone="success" :label="__('speed_reading.board.marked')">
+                    <strong x-text="markedCount">0</strong>
+                </x-games.play-topbar-pill>
+
+            </x-slot:start>
+
+            <x-slot:end>
+                <x-games.play-topbar-pill icon="x" tone="danger" :label="__('speed_reading.board.errors')">
+                    <strong x-text="errorCount">0</strong>
+                </x-games.play-topbar-pill>
+
+                <button
+                    type="button"
+                    class="game-play-topbar__action"
+                    x-on:click="shrinkFont()"
+                    x-bind:disabled="!canShrinkFont"
+                    aria-label="{{ __('speed_reading.board.font_smaller') }}"
+                    title="{{ __('speed_reading.board.font_smaller') }}"
+                >
+                    <x-menu.icon name="magnifying-glass-minus" aria-hidden="true" />
+                </button>
+
+                <button
+                    type="button"
+                    class="game-play-topbar__action"
+                    x-on:click="growFont()"
+                    x-bind:disabled="!canGrowFont"
+                    aria-label="{{ __('speed_reading.board.font_larger') }}"
+                    title="{{ __('speed_reading.board.font_larger') }}"
+                >
+                    <x-menu.icon name="magnifying-glass-plus" aria-hidden="true" />
+                </button>
+
+                <button
+                    type="button"
+                    class="game-play-topbar__action sread-topbar-wide"
+                    x-on:click="toggleSound()"
+                    aria-label="{{ __('speed_reading.board.sound') }}"
+                    title="{{ __('speed_reading.board.sound') }}"
+                    x-bind:aria-pressed="soundOn ? 'true' : 'false'"
+                >
+                    <x-menu.icon name="volume-high" x-show="soundOn" aria-hidden="true" />
+                    <x-menu.icon name="volume-off" x-show="!soundOn" x-cloak aria-hidden="true" />
+                </button>
+
+                <button
+                    type="button"
+                    class="game-play-topbar__action sread-topbar-wide"
+                    x-on:click="toggleFullscreen()"
+                    aria-label="{{ __('speed_reading.board.fullscreen_enter') }}"
+                    title="{{ __('speed_reading.board.fullscreen_enter') }}"
+                    x-bind:aria-label="isFullscreen ? @js(__('speed_reading.board.fullscreen_exit')) : @js(__('speed_reading.board.fullscreen_enter'))"
+                    x-bind:title="isFullscreen ? @js(__('speed_reading.board.fullscreen_exit')) : @js(__('speed_reading.board.fullscreen_enter'))"
+                >
+                    <x-menu.icon name="fullscreen-enter" x-show="!isFullscreen" aria-hidden="true" />
+                    <x-menu.icon name="fullscreen-exit" x-show="isFullscreen" x-cloak aria-hidden="true" />
                 </button>
             </x-slot:end>
         </x-games.play-topbar>
@@ -51,80 +110,41 @@
                 <p class="sread-notice">{{ __('speed_reading.board.guest_notice') }}</p>
             @endif
 
-            <p class="sread-notice" x-cloak x-show="message !== ''" x-text="message"></p>
+            <p class="sread-notice" role="status" aria-live="polite" x-cloak x-show="message !== ''" x-text="message"></p>
 
             <section class="sread-surface" lang="{{ $passage->language }}">
-                @if ($coverUrl)
-                    <img class="sread-cover" src="{{ $coverUrl }}" alt="" loading="lazy">
-                @endif
-
-                <h2 class="mb-3 text-theme-xl font-semibold">{{ $passage->title }}</h2>
-                <p class="mb-4 text-theme-sm text-gray-500">
-                    {{ __('speed_reading.list.word_count', ['count' => $passage->word_count]) }}
-                </p>
-
-                @foreach ($paragraphs as $paragraph)
-                    <p class="sread-paragraph">
-                        @foreach ($paragraph as $token)
-                            @if ($token['index'] === null)
-                                <span class="sread-plain">{{ $token['text'] }}</span>
-                            @else
-                                <button
-                                    type="button"
-                                    class="sread-word"
-                                    :class="{
-                                        'sread-word--correct': stateOf({{ $token['index'] }}) === 'correct',
-                                        'sread-word--error': stateOf({{ $token['index'] }}) === 'error',
-                                    }"
-                                    x-bind:aria-pressed="stateOf({{ $token['index'] }}) !== '' ? 'true' : 'false'"
-                                    x-bind:aria-label="markLabel({{ $token['index'] }}, @js($token['text']))"
-                                    x-on:click="mark({{ $token['index'] }})"
-                                >{{ $token['text'] }}</button>
-                            @endif
-                        @endforeach
-                    </p>
-                @endforeach
-            </section>
-
-            <section class="sread-surface" x-cloak x-show="result !== null">
-                <h2 class="mb-4 text-theme-xl font-semibold">{{ __('speed_reading.result.title') }}</h2>
-                <div class="sread-result">
-                    <div class="sread-result__tile">
-                        <div class="sread-result__label">{{ __('speed_reading.result.wcpm') }}</div>
-                        <div class="sread-result__value" x-text="result?.wcpm ?? 0">0</div>
-                    </div>
-                    <div class="sread-result__tile">
-                        <div class="sread-result__label">{{ __('speed_reading.result.accuracy') }}</div>
-                        <div class="sread-result__value"><span x-text="result?.accuracy ?? 0">0</span>%</div>
-                    </div>
-                    <div class="sread-result__tile">
-                        <div class="sread-result__label">{{ __('speed_reading.result.words_read') }}</div>
-                        <div class="sread-result__value" x-text="result?.words_read ?? 0">0</div>
-                    </div>
-                    <div class="sread-result__tile">
-                        <div class="sread-result__label">{{ __('speed_reading.result.correct') }}</div>
-                        <div class="sread-result__value" x-text="result?.correct_count ?? 0">0</div>
-                    </div>
-                    <div class="sread-result__tile">
-                        <div class="sread-result__label">{{ __('speed_reading.result.errors') }}</div>
-                        <div class="sread-result__value" x-text="result?.errors_count ?? 0">0</div>
-                    </div>
-                    <div class="sread-result__tile">
-                        <div class="sread-result__label">{{ __('speed_reading.result.elapsed') }}</div>
-                        <div class="sread-result__value">
-                            <span x-text="result?.elapsed_seconds ?? 0">0</span>
-                            <span class="text-theme-sm">{{ __('speed_reading.result.seconds') }}</span>
-                        </div>
-                    </div>
+                <div class="sread-text">
+                    @foreach ($paragraphs as $paragraph)
+                        <p class="sread-paragraph">
+                            @foreach ($paragraph as $token)
+                                @if ($token['index'] === null)
+                                    <span class="sread-plain">{{ $token['text'] }}</span>
+                                @else
+                                    <button
+                                        type="button"
+                                        class="sread-word"
+                                        data-sread-index="{{ $token['index'] }}"
+                                        :class="{
+                                            'sread-word--current': isCurrent({{ $token['index'] }}),
+                                            'sread-word--correct': stateOf({{ $token['index'] }}) === 'correct',
+                                            'sread-word--error': stateOf({{ $token['index'] }}) === 'error',
+                                        }"
+                                        x-bind:disabled="!isMarkable({{ $token['index'] }})"
+                                        x-bind:aria-current="isCurrent({{ $token['index'] }}) ? 'true' : null"
+                                        x-bind:aria-label="wordLabel({{ $token['index'] }}, @js($token['text']))"
+                                        x-on:click="mark({{ $token['index'] }})"
+                                    >{{ $token['text'] }}</button>
+                                @endif
+                            @endforeach
+                        </p>
+                    @endforeach
                 </div>
-
-                <a class="sread-button mt-4 inline-flex" href="{{ $historyUrl }}">
-                    <x-menu.icon name="clock" class="h-4 w-4" aria-hidden="true" />
-                    {{ __('speed_reading.actions.history') }}
-                </a>
             </section>
 
-            <p class="sread-hint">{{ __('speed_reading.board.mode_hint') }}</p>
+            <p class="sread-hint" x-cloak x-show="phase === 'running'">
+                <x-menu.icon name="feather" class="h-4 w-4" aria-hidden="true" />
+                {{ __('speed_reading.board.mode_hint') }}
+            </p>
         </main>
 
         <div class="sread-controls">
@@ -132,37 +152,218 @@
                 type="button"
                 class="sread-button sread-button--brand"
                 x-cloak
-                x-show="!running && result === null"
-                x-bind:disabled="starting"
-                x-on:click="start()"
-            ><x-menu.icon name="play" class="h-4 w-4" aria-hidden="true" />{{ __('speed_reading.board.start') }}</button>
-
-            <button
-                type="button"
-                class="sread-button sread-button--error"
-                x-cloak
-                x-show="running"
-                x-bind:aria-pressed="errorArmed ? 'true' : 'false'"
-                x-on:click="armError()"
-            ><x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />{{ __('speed_reading.board.mark_error') }}</button>
-
-            <button
-                type="button"
-                class="sread-button sread-button--brand"
-                x-cloak
-                x-show="running"
-                x-bind:disabled="saving || markedCount === 0"
-                x-on:click="finish()"
-            ><x-menu.icon name="check" class="h-4 w-4" aria-hidden="true" />{{ __('speed_reading.board.finish') }}</button>
+                x-show="phase !== 'running'"
+                x-bind:disabled="starting || phase === 'countdown'"
+                x-on:click="openPrepare()"
+            >
+                <x-menu.icon name="play" class="h-4 w-4" aria-hidden="true" />
+                <span x-text="result !== null || markedCount > 0 ? @js(__('speed_reading.board.restart')) : @js(__('speed_reading.board.start'))">{{ __('speed_reading.board.start') }}</span>
+            </button>
 
             <button
                 type="button"
                 class="sread-button"
                 x-cloak
-                x-show="!running && (result !== null || markedCount > 0)"
-                x-on:click="restart()"
-            ><x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />{{ __('speed_reading.board.restart') }}</button>
+                x-show="result !== null && !resultOpen"
+                x-on:click="openResult()"
+            >
+                <x-menu.icon name="trophy" class="h-4 w-4" aria-hidden="true" />
+                {{ __('speed_reading.result.title') }}
+            </button>
+
+            <button
+                type="button"
+                class="sread-button sread-button--error"
+                x-cloak
+                x-show="phase === 'running'"
+                x-on:click="markError()"
+            >
+                <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
+                {{ __('speed_reading.board.mark_error') }}
+            </button>
+
+            <button
+                type="button"
+                class="sread-button sread-button--brand"
+                x-cloak
+                x-show="phase === 'running'"
+                x-bind:disabled="saving || markedCount === 0"
+                x-on:click="finish()"
+            >
+                <x-menu.icon name="check" class="h-4 w-4" aria-hidden="true" />
+                {{ __('speed_reading.board.finish') }}
+            </button>
         </div>
+
+        <div class="sread-countdown" :class="countdownGo ? 'sread-countdown--go' : ''" x-cloak x-show="phase === 'countdown'" role="status" aria-live="assertive">
+            {{-- Keyed on the value so each number is a new node: a CSS animation only
+                 replays when the element it sits on is created again. --}}
+            <template x-for="label in [countdownLabel]" :key="label">
+                <span class="sread-countdown__value" x-text="label"></span>
+            </template>
+        </div>
+
+        <x-ui.confirm-modal
+            open="prepareOpen"
+            cancel="cancelPrepare()"
+            tone="primary"
+            :title="__('speed_reading.board.prepare_title')"
+            title-id="speed-reading-prepare-modal-title"
+            max-width-class="max-w-[32rem]"
+        >
+            <div class="sread-prepare">
+                <div class="sread-prepare__passage">
+                    <span class="sread-prepare__cover" aria-hidden="true">
+                        <x-menu.icon name="book-open" class="h-5 w-5" />
+                    </span>
+                    <span class="min-w-0">
+                        <span class="sread-prepare__title" lang="{{ $passage->language }}">{{ $passage->title }}</span>
+                        <span class="sread-prepare__meta">
+                            {{ $languageName }} · {{ __('speed_reading.list.word_count', ['count' => $passage->word_count]) }}@if ($passage->grade_label) · {{ $passage->grade_label }}@endif
+                        </span>
+                    </span>
+                </div>
+
+                <div>
+                    <p class="sread-prepare__label" id="speed-reading-duration-label">{{ __('speed_reading.board.duration') }}</p>
+                    <div class="sread-duration" role="group" aria-labelledby="speed-reading-duration-label">
+                        @foreach ($durations as $duration)
+                            <button
+                                type="button"
+                                class="sread-duration__option"
+                                x-bind:aria-pressed="isChosenDuration({{ $duration }}) ? 'true' : 'false'"
+                                x-on:click="chooseDuration({{ $duration }})"
+                            >{{ __('speed_reading.board.duration_option', ['count' => (int) round($duration / 60)]) }}</button>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div>
+                    <p class="sread-prepare__label" id="speed-reading-sound-label">{{ __('speed_reading.board.sound') }}</p>
+                    <div class="sread-duration sread-duration--pair" role="group" aria-labelledby="speed-reading-sound-label">
+                        <button
+                            type="button"
+                            class="sread-duration__option"
+                            x-bind:aria-pressed="soundOn ? 'true' : 'false'"
+                            x-on:click="soundOn || toggleSound()"
+                        >
+                            <x-menu.icon name="volume-high" class="h-4 w-4" aria-hidden="true" />
+                            {{ __('speed_reading.board.sound_on') }}
+                        </button>
+                        <button
+                            type="button"
+                            class="sread-duration__option"
+                            x-bind:aria-pressed="soundOn ? 'false' : 'true'"
+                            x-on:click="soundOn && toggleSound()"
+                        >
+                            <x-menu.icon name="volume-off" class="h-4 w-4" aria-hidden="true" />
+                            {{ __('speed_reading.board.sound_off') }}
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="sread-prepare__label" for="speed-reading-reader">{{ __('speed_reading.board.reader') }}</label>
+                    <input
+                        id="speed-reading-reader"
+                        type="text"
+                        class="sread-field"
+                        maxlength="80"
+                        autocomplete="off"
+                        placeholder="{{ __('speed_reading.board.reader_placeholder') }}"
+                        aria-describedby="speed-reading-reader-hint"
+                        x-model="readerName"
+                    >
+                    <p class="sread-prepare__hint" id="speed-reading-reader-hint">{{ __('speed_reading.board.reader_hint') }}</p>
+                </div>
+
+                <p class="sread-prepare__note sread-prepare__note--warning" role="status" x-cloak x-show="message !== ''" x-text="message"></p>
+
+                <p class="sread-prepare__note" x-show="message === ''">
+                    <x-menu.icon name="hourglass" class="h-4 w-4 shrink-0 text-brand-500" aria-hidden="true" />
+                    {{ __('speed_reading.board.prepare_description') }}
+                </p>
+            </div>
+
+            <x-slot:actions>
+                <button type="button" class="sread-button" data-modal-cancel x-on:click="cancelPrepare()">
+                    {{ __('speed_reading.actions.cancel') }}
+                </button>
+                <button type="button" class="sread-button sread-button--brand" x-on:click="confirmPrepare()">
+                    <x-menu.icon name="play" class="h-4 w-4" aria-hidden="true" />
+                    {{ __('speed_reading.board.start') }}
+                </button>
+            </x-slot:actions>
+        </x-ui.confirm-modal>
+
+        <x-ui.confirm-modal
+            open="resultOpen"
+            cancel="closeResult()"
+            tone="primary"
+            {{-- No icon prop: the shared dialog gives an icon its own column and squeezes
+                 the body into the rest, which left the numbers ragged against the edge. --}}
+            :title="__('speed_reading.result.title')"
+            title-id="speed-reading-result-modal-title"
+            max-width-class="max-w-[30rem]"
+        >
+            <div class="sread-result">
+                <div class="sread-result__headline">
+                    <span class="sread-result__headline-badge" aria-hidden="true">
+                        <x-menu.icon name="trophy" class="h-5 w-5" />
+                    </span>
+                    <span class="sread-result__headline-value" x-text="result?.wcpm ?? 0">0</span>
+                    <span class="sread-result__headline-label">{{ __('speed_reading.result.wcpm') }}</span>
+                </div>
+
+                <p class="sread-result__notice" x-cloak x-show="result?.saved === false">
+                    <x-menu.icon name="info" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ __('speed_reading.result.not_saved') }}
+                </p>
+
+                <dl class="sread-result__list">
+                    <div class="sread-result__row">
+                        <dt><x-menu.icon name="gauge-high" class="h-4 w-4 text-brand-500" aria-hidden="true" />{{ __('speed_reading.result.accuracy') }}</dt>
+                        <dd><span x-text="result?.accuracy ?? 0">0</span>%</dd>
+                    </div>
+                    <div class="sread-result__row">
+                        <dt><x-menu.icon name="article" class="h-4 w-4 text-brand-500" aria-hidden="true" />{{ __('speed_reading.result.words_read') }}</dt>
+                        <dd x-text="result?.words_read ?? 0">0</dd>
+                    </div>
+                    <div class="sread-result__row">
+                        <dt><x-menu.icon name="check" class="h-4 w-4 text-success-500" aria-hidden="true" />{{ __('speed_reading.result.correct') }}</dt>
+                        <dd x-text="result?.correct_count ?? 0">0</dd>
+                    </div>
+                    <div class="sread-result__row">
+                        <dt><x-menu.icon name="x" class="h-4 w-4 text-error-500" aria-hidden="true" />{{ __('speed_reading.result.errors') }}</dt>
+                        <dd x-text="result?.errors_count ?? 0">0</dd>
+                    </div>
+                    <div class="sread-result__row">
+                        <dt><x-menu.icon name="clock" class="h-4 w-4 text-brand-500" aria-hidden="true" />{{ __('speed_reading.result.elapsed') }}</dt>
+                        <dd><span x-text="result?.elapsed_seconds ?? 0">0</span> {{ __('speed_reading.result.seconds') }}</dd>
+                    </div>
+                    <div class="sread-result__row" x-cloak x-show="(result?.reader_name ?? '') !== ''">
+                        <dt><x-menu.icon name="user" class="h-4 w-4 text-brand-500" aria-hidden="true" />{{ __('speed_reading.result.reader') }}</dt>
+                        <dd x-text="result?.reader_name"></dd>
+                    </div>
+                </dl>
+            </div>
+
+            <x-slot:actions>
+                <a class="sread-button" href="{{ $historyUrl }}" x-show="result?.saved !== false">
+                    <x-menu.icon name="clock" class="h-4 w-4" aria-hidden="true" />
+                    {{ __('speed_reading.actions.history') }}
+                </a>
+
+                <a class="sread-button" href="{{ \App\Support\Localization::path('/login') }}" x-cloak x-show="result?.saved === false">
+                    <x-menu.icon name="login" class="h-4 w-4" aria-hidden="true" />
+                    {{ __('auth.sign_in') }}
+                </a>
+                <button type="button" class="sread-button sread-button--brand" x-on:click="closeResult(); restart()">
+                    <x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />
+                    {{ __('speed_reading.board.restart') }}
+                </button>
+            </x-slot:actions>
+        </x-ui.confirm-modal>
 
         <x-ui.confirm-modal
             open="exitOpen"

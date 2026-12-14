@@ -1,11 +1,13 @@
 <?php
 
 return [
-    'hub_title' => 'Lesegeschwindigkeit',
-    'hub_description' => 'Ein Kind liest einen Text laut vor, die Lehrkraft markiert die Wörter, und das Ergebnis sind richtig gelesene Wörter pro Minute.',
+    'hub_title' => 'Lesemarathon',
+    'hub_description' => 'Das Kind liest vor, Sie markieren die Wörter.',
     'create_title' => 'Neuer Text',
     'edit_title' => 'Text bearbeiten',
     'history_title' => 'Meine Messungen',
+    'create_subtitle' => 'Schreiben Sie den Text selbst oder lassen Sie ihn von der KI entwerfen, dann speichern Sie ihn.',
+    'edit_subtitle' => 'Text, Klassenangabe und Sichtbarkeit lassen sich ändern.',
 
     'delete_confirm_title' => 'Text löschen?',
     'delete_confirm_body' => 'Der Text verschwindet aus der Liste. Bereits gespeicherte Messungen bleiben.',
@@ -16,6 +18,7 @@ return [
         'edit' => 'Bearbeiten',
         'delete' => 'Löschen',
         'history' => 'Meine Messungen',
+        'history_short' => 'Messungen',
         'back_to_list' => 'Zurück zur Textliste',
         'save' => 'Speichern',
         'cancel' => 'Abbrechen',
@@ -35,10 +38,17 @@ return [
         'word_count' => 'Ungefähre Wortzahl',
     ],
 
+    'placeholders' => [
+        'title' => 'Zum Beispiel: Ein Tag im Herbstpark',
+        'body' => 'Text hier schreiben oder einfügen …',
+        'grade' => '3. Klasse',
+        'topic' => 'Zum Beispiel: Natur, Freundschaft, Weltraum',
+    ],
+
     'hints' => [
         'body' => 'Schreiben Sie den Text, den das Kind laut liest. Trennen Sie Absätze durch eine Leerzeile.',
         'grade' => 'Ein Etikett zum Filtern, zum Beispiel „3. Klasse“.',
-        'cover_image' => 'Ein Bild, über dem Text angezeigt.',
+        'cover_image' => 'Ein Bild, das auf der Textkarte angezeigt wird.',
         'visibility' => 'Einen privaten Text sehen nur Sie, ein öffentlicher steht allen offen.',
     ],
 
@@ -48,9 +58,12 @@ return [
     ],
 
     'filters' => [
+        'tabs_label' => 'Textliste',
+        'mine' => 'Meine Texte',
         'all_languages' => 'Alle Sprachen',
         'all_grades' => 'Alle Klassen',
         'search_placeholder' => 'Nach Titel suchen',
+        'clear' => 'Filter zurücksetzen',
     ],
 
     'board' => [
@@ -60,17 +73,35 @@ return [
         'mark_error' => 'Fehler',
         'state_correct' => 'richtig',
         'state_error' => 'Fehler',
-        'mode_hint' => 'Tippen Sie ein Wort an, um es zu markieren. Die Fehlertaste gilt nur für das nächste Wort.',
-        'elapsed' => 'Zeit',
+        'mode_hint' => 'Tippen Sie das gelesene Wort an — nur das hervorgehobene Wort wird markiert.',
         'marked' => 'Markiert',
         'errors' => 'Fehler',
         'exit_confirm_title' => 'Messung verlassen?',
         'exit_confirm_body' => 'Die Markierungen dieser Messung werden nicht gespeichert.',
         'exit_confirm_action' => 'Verlassen',
+        'prepare_title' => 'Bereit zum Lesen',
+        'prepare_description' => 'Wählen Sie die Dauer, danach startet das Lesen nach einem 3-2-1-Countdown.',
+        'duration' => 'Dauer',
+        'duration_option' => ':count Min.',
+        'reader' => 'Wer liest?',
+        'reader_placeholder' => 'Name des Kindes',
+        'reader_hint' => 'Optional — das Ergebnis wird unter diesem Namen gespeichert.',
+        'countdown_go' => 'Los',
+        'remaining' => 'Restzeit',
+        'state_current' => 'nächstes',
+        'font_smaller' => 'Text verkleinern',
+        'font_larger' => 'Text vergrößern',
+        'fullscreen_enter' => 'Vollbild',
+        'fullscreen_exit' => 'Vollbild verlassen',
+        'sound_on' => 'An',
+        'sound_off' => 'Aus',
+        'sound' => 'Ton',
         'guest_notice' => 'Melden Sie sich an, um das Ergebnis zu speichern.',
     ],
 
     'result' => [
+        'not_saved' => 'Dieses Ergebnis wurde nicht gespeichert — melden Sie sich an, um es zu behalten.',
+        'reader' => 'Lesende Person',
         'title' => 'Ergebnis',
         'wcpm' => 'Richtige Wörter pro Minute',
         'accuracy' => 'Genauigkeit',
@@ -82,13 +113,17 @@ return [
     ],
 
     'generate' => [
+        'description' => 'Thema und ungefähre Länge angeben — die KI schreibt den Text.',
         'title' => 'Einen Text mit KI schreiben',
         'waiting' => 'Der Text wird geschrieben…',
         'done' => 'Der Text ist fertig. Prüfen Sie ihn vor dem Speichern.',
     ],
 
     'history' => [
-        'empty' => 'Es ist noch keine Messung gespeichert.',
+        'reader' => 'Lesende Person',
+        'empty_title' => 'Noch keine Lesung gespeichert',
+        'subtitle' => 'Datum, Tempo und Genauigkeit jeder gespeicherten Messung.',
+        'empty' => 'Lesen Sie einen Text laut zu Ende, dann werden Tempo und Genauigkeit hier gespeichert.',
         'date' => 'Datum',
         'passage' => 'Text',
         'wcpm' => 'Wörter pro Minute',
@@ -97,12 +132,18 @@ return [
     ],
 
     'list' => [
-        'empty' => 'Es gibt noch keinen Text.',
+        'empty_mine_title' => 'Sie haben noch keine Texte',
+        'empty_mine' => 'Schreiben Sie einen Text, dann erscheint er hier.',
+        'empty_title' => 'Noch kein Text',
+        'empty_filtered_title' => 'Kein Text passt zu den Filtern',
+        'empty_filtered' => 'Setzen Sie die Filter zurück, um die ganze Liste zu sehen.',
+        'empty' => 'Hier erscheinen öffentliche Texte. Ihre eigenen Texte landen ebenfalls in dieser Liste.',
         'own_badge' => 'Ihrer',
         'word_count' => ':count Wörter',
     ],
 
     'messages' => [
+        'scored_not_saved' => 'Die Messung wurde berechnet, aber nicht gespeichert.',
         'started' => 'Die Messung hat begonnen.',
         'saved' => 'Das Ergebnis ist gespeichert.',
         'passage_saved' => 'Der Text ist gespeichert.',

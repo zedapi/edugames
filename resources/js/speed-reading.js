@@ -1,19 +1,39 @@
 import '../css/speed-reading.css';
 
+const FONT_SCALES = [0.85, 1, 1.15, 1.35, 1.6];
+const FONT_STORAGE_KEY = 'edugames:speed-reading:font-step';
+const SOUND_STORAGE_KEY = 'edugames:speed-reading:sound';
+const DEFAULT_FONT_STEP = 1;
+// A transport failure, a validation refusal and a throttle all answer before the run
+// is spent, so the reader can hand the same reading in again. The one 422 raised after
+// the spend names itself, and that reading is over.
+const RECOVERABLE_SUBMIT_STATUSES = [0, 422, 429];
+const SPENT_RUN_CODE = 'reading_run_too_long';
+const COUNTDOWN_FROM = 3;
+const COUNTDOWN_STEP_MS = 800;
+const GO_HOLD_MS = 500;
+
 const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
 const postJson = async (url, body) => {
-    const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-TOKEN': csrfToken(),
-        },
-        credentials: 'same-origin',
-        body: JSON.stringify(body || {}),
-    });
+    let response;
+
+    try {
+        response = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': csrfToken(),
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify(body || {}),
+        });
+    } catch (error) {
+        // A dropped connection rejects the call; the page states it in its own words.
+        return { ok: false, status: 0, payload: null };
+    }
 
     let payload = null;
 
@@ -26,21 +46,81 @@ const postJson = async (url, body) => {
     return { ok: response.ok, status: response.status, payload };
 };
 
+const readStoredFontStep = () => {
+    try {
+        const stored = Number.parseInt(window.localStorage?.getItem(FONT_STORAGE_KEY) ?? '', 10);
+
+        return Number.isInteger(stored) && stored >= 0 && stored < FONT_SCALES.length ? stored : DEFAULT_FONT_STEP;
+    } catch (error) {
+        return DEFAULT_FONT_STEP;
+    }
+};
+
+const readStoredSound = () => {
+    try {
+        return window.localStorage?.getItem(SOUND_STORAGE_KEY) !== '0';
+    } catch (error) {
+        return true;
+    }
+};
+
+const writeStoredSound = (on) => {
+    try {
+        window.localStorage?.setItem(SOUND_STORAGE_KEY, on ? '1' : '0');
+    } catch (error) {
+        // A private window refuses the write; the choice still holds for this reading.
+    }
+};
+
+const writeStoredFontStep = (step) => {
+    try {
+        window.localStorage?.setItem(FONT_STORAGE_KEY, String(step));
+    } catch (error) {
+        // A private window refuses the write; the size still applies to this reading.
+    }
+};
+
 window.speedReadingBoard = (config = {}) => ({
-    running: false,
-    starting: false,
-    saving: false,
-    errorArmed: false,
-    elapsed: 0,
-    playToken: '',
+    // ready → countdown → running → finished; the modal owns `ready`.
+    phase: 'ready',
+    prepareOpen: true,
+    exitOpen: false,
+    durations: Array.isArray(config.durations) && config.durations.length > 0 ? config.durations : [60, 120, 180, 300],
+    durationSeconds: 0,
+    readerName: '',
+    countdownLabel: '',
+    countdownGo: false,
+    remaining: 0,
+    deadline: 0,
+    cursor: 0,
     marks: {},
     result: null,
+    resultOpen: false,
     message: '',
-    exitOpen: false,
+    starting: false,
+    saving: false,
+    playToken: '',
+    fontStep: DEFAULT_FONT_STEP,
+    soundOn: true,
+    isFullscreen: false,
+    sounds: {},
+    wordTotal: Number.isInteger(config.wordTotal) ? config.wordTotal : 0,
     ticker: 0,
+    countdownTimer: 0,
+    fullscreenListener: null,
 
     init() {
-        this.errorArmed = false;
+        this.chooseDuration(this.durations[0]);
+        this.fontStep = readStoredFontStep();
+        this.soundOn = readStoredSound();
+        this.fullscreenListener = () => {
+            this.isFullscreen = Boolean(document.fullscreenElement);
+        };
+        document.addEventListener('fullscreenchange', this.fullscreenListener);
+    },
+
+    get running() {
+        return this.phase === 'running';
     },
 
     get markedCount() {
@@ -51,25 +131,198 @@ window.speedReadingBoard = (config = {}) => ({
         return Object.values(this.marks).filter((mark) => mark.state === 'error').length;
     },
 
-    get elapsedLabel() {
-        const minutes = Math.floor(this.elapsed / 60);
-        const seconds = this.elapsed % 60;
-
-        return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    get fontScale() {
+        return FONT_SCALES[this.fontStep] ?? 1;
     },
 
-    stateOf(index) {
-        return this.marks[index]?.state || '';
+    get canShrinkFont() {
+        return this.fontStep > 0;
     },
 
-    markLabel(index, word) {
-        const state = this.stateOf(index);
-
-        return state === '' ? word : `${word} — ${config.messages[state]}`;
+    get canGrowFont() {
+        return this.fontStep < FONT_SCALES.length - 1;
     },
 
-    async start() {
-        if (this.starting || this.running) {
+    get remainingLabel() {
+        const safe = Math.max(0, this.remaining);
+        const minutes = Math.floor(safe / 60);
+        const seconds = safe % 60;
+
+        return `${minutes}:${String(seconds).padStart(2, '0')}`;
+    },
+
+    get lowTime() {
+        return this.phase === 'running' && this.remaining <= 10;
+    },
+
+    toggleSound() {
+        this.soundOn = ! this.soundOn;
+        writeStoredSound(this.soundOn);
+    },
+
+    /**
+     * The clips are built and unlocked inside the click that starts the reading:
+     * iOS keeps the gate on an element first played in a later task.
+     */
+    unlockSounds() {
+        if (! config.soundBase) {
+            return;
+        }
+
+        for (const name of ['intro', 'puntos']) {
+            if (this.sounds[name]) {
+                continue;
+            }
+
+            const clip = new Audio(`${config.soundBase}/${name}.mp3`);
+            clip.volume = 0.6;
+            clip.muted = true;
+            this.sounds[name] = clip;
+            clip.play().then(() => {
+                clip.pause();
+                clip.currentTime = 0;
+                clip.muted = false;
+            }).catch(() => {
+                clip.muted = false;
+            });
+        }
+    },
+
+    play(name) {
+        if (! this.soundOn || ! config.soundBase) {
+            return;
+        }
+
+        let clip = this.sounds[name];
+
+        if (! clip) {
+            clip = new Audio(`${config.soundBase}/${name}.mp3`);
+            clip.volume = 0.6;
+            this.sounds[name] = clip;
+        }
+
+        clip.currentTime = 0;
+        clip.play().catch(() => {});
+    },
+
+    shrinkFont() {
+        if (! this.canShrinkFont) {
+            return;
+        }
+
+        this.fontStep -= 1;
+        writeStoredFontStep(this.fontStep);
+    },
+
+    growFont() {
+        if (! this.canGrowFont) {
+            return;
+        }
+
+        this.fontStep += 1;
+        writeStoredFontStep(this.fontStep);
+    },
+
+    async toggleFullscreen() {
+        try {
+            if (document.fullscreenElement) {
+                await document.exitFullscreen();
+
+                return;
+            }
+
+            await document.documentElement.requestFullscreen();
+        } catch (error) {
+            // The browser refused the request; the reading continues windowed.
+        }
+    },
+
+    chooseDuration(seconds) {
+        this.durationSeconds = seconds;
+        // The bar shows the reading it is about to time, not a zero.
+        this.remaining = seconds;
+    },
+
+    isChosenDuration(seconds) {
+        return this.durationSeconds === seconds;
+    },
+
+    openPrepare() {
+        if (this.phase === 'running' || this.phase === 'countdown') {
+            return;
+        }
+
+        this.resetRun();
+        this.prepareOpen = true;
+    },
+
+    cancelPrepare() {
+        this.prepareOpen = false;
+    },
+
+    resetRun() {
+        this.stopTicker();
+        this.stopCountdown();
+        this.phase = 'ready';
+        this.cursor = 0;
+        this.marks = {};
+        this.result = null;
+        this.resultOpen = false;
+        this.message = '';
+        this.playToken = '';
+        this.saving = false;
+        this.starting = false;
+        this.chooseDuration(this.durationSeconds);
+    },
+
+    confirmPrepare() {
+        if (this.phase === 'countdown' || this.phase === 'running') {
+            return;
+        }
+
+        this.prepareOpen = false;
+        this.unlockSounds();
+        this.runCountdown();
+    },
+
+    runCountdown() {
+        this.phase = 'countdown';
+        this.countdownGo = false;
+        let value = COUNTDOWN_FROM;
+        this.countdownLabel = String(value);
+
+        this.countdownTimer = window.setInterval(() => {
+            value -= 1;
+
+            if (value > 0) {
+                this.countdownLabel = String(value);
+
+                return;
+            }
+
+            this.stopCountdown();
+            this.countdownGo = true;
+            this.countdownLabel = config.messages?.go || '';
+            this.countdownTimer = window.setTimeout(() => {
+                this.countdownTimer = 0;
+                this.countdownLabel = '';
+                this.countdownGo = false;
+                this.play('intro');
+                this.beginRun();
+            }, GO_HOLD_MS);
+        }, COUNTDOWN_STEP_MS);
+    },
+
+    stopCountdown() {
+        if (this.countdownTimer) {
+            window.clearInterval(this.countdownTimer);
+            window.clearTimeout(this.countdownTimer);
+            this.countdownTimer = 0;
+        }
+    },
+
+    async beginRun() {
+        if (this.starting || this.phase === 'running') {
             return;
         }
 
@@ -78,34 +331,101 @@ window.speedReadingBoard = (config = {}) => ({
         const { ok, payload } = await postJson(config.startUrl);
         this.starting = false;
 
-        if (!ok || !payload?.data?.play_token) {
-            this.message = config.messages.saveFailed;
+        if (! ok || ! payload?.data?.play_token) {
+            this.phase = 'ready';
+            this.prepareOpen = true;
+            // The page notice sits under the dialog's dim, so the dialog states it too.
+            this.message = payload?.message || config.messages?.saveFailed || '';
 
             return;
         }
 
         this.playToken = payload.data.play_token;
         this.marks = {};
+        this.cursor = 0;
         this.result = null;
-        this.errorArmed = false;
-        this.elapsed = 0;
-        this.running = true;
-        this.ticker = window.setInterval(() => {
-            this.elapsed += 1;
-        }, 1000);
+        this.remaining = this.durationSeconds;
+        this.deadline = Date.now() + this.durationSeconds * 1000;
+        this.phase = 'running';
+        this.ticker = window.setInterval(() => this.tick(), 250);
     },
 
-    mark(index) {
-        if (!this.running) {
+    tick() {
+        if (this.phase !== 'running') {
             return;
         }
 
-        this.marks[index] = { index, state: this.errorArmed ? 'error' : 'correct' };
-        this.errorArmed = false;
+        // A background tab throttles the interval, so the clock is read from the
+        // deadline rather than counted in ticks that may never have fired.
+        this.remaining = Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000));
+
+        if (this.remaining === 0) {
+            this.finish();
+        }
     },
 
-    armError() {
-        this.errorArmed = !this.errorArmed;
+    stateOf(index) {
+        return this.marks[index]?.state || '';
+    },
+
+    isCurrent(index) {
+        return this.phase === 'running' && index === this.cursor;
+    },
+
+    // Only the word the reader is on answers a tap: a probe is a sequence, so a click
+    // on a word further down the page would score every word between as read.
+    isMarkable(index) {
+        return this.isCurrent(index);
+    },
+
+    wordLabel(index, word) {
+        const state = this.stateOf(index);
+
+        if (state !== '') {
+            return `${word} — ${config.messages?.[state] || state}`;
+        }
+
+        return this.isCurrent(index) ? `${word} — ${config.messages?.current || ''}`.trim() : word;
+    },
+
+    mark(index) {
+        if (! this.isMarkable(index)) {
+            return;
+        }
+
+        this.marks[index] = { index, state: 'correct' };
+        this.play('puntos');
+        this.advance();
+    },
+
+    markError() {
+        if (this.phase !== 'running') {
+            return;
+        }
+
+        this.marks[this.cursor] = { index: this.cursor, state: 'error' };
+        this.advance();
+    },
+
+    advance() {
+        this.cursor += 1;
+
+        if (this.wordTotal > 0 && this.cursor >= this.wordTotal) {
+            this.finish();
+
+            return;
+        }
+
+        this.focusCursor();
+    },
+
+    focusCursor() {
+        const node = this.$el?.querySelector?.(`[data-sread-index="${this.cursor}"]`);
+
+        // Marking disables the word that was just read, which drops focus to the body:
+        // without this the next word is reachable only with a pointer.
+        node?.focus?.({ preventScroll: true });
+        node?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
     },
 
     stopTicker() {
@@ -116,42 +436,67 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     async finish() {
-        if (!this.running || this.saving) {
+        if (this.phase !== 'running' || this.saving) {
             return;
         }
 
         this.stopTicker();
-        this.running = false;
-        this.saving = true;
+        this.phase = 'finished';
         this.message = '';
+
+        if (this.markedCount === 0) {
+            this.playToken = '';
+            this.message = config.messages?.noWordsMarked || '';
+
+            return;
+        }
+
+        this.saving = true;
 
         const { ok, status, payload } = await postJson(config.submitUrl, {
             play_token: this.playToken,
             marks: Object.values(this.marks),
+            reader_name: this.readerName.trim(),
         });
 
         this.saving = false;
-        this.playToken = '';
 
-        if (!ok || typeof payload?.data?.wcpm !== 'number') {
-            this.message = status === 401 ? config.messages.signInToSave : config.messages.saveFailed;
+        if (! ok || typeof payload?.data?.wcpm !== 'number') {
+            this.message = status === 401
+                ? (config.messages?.signInToSave || '')
+                : (payload?.message || config.messages?.saveFailed || '');
+
+            // A dropped connection or a refused request never spent the run, so the
+            // reading is handed in again rather than lost: only a spent or expired
+            // run clears the token.
+            if (RECOVERABLE_SUBMIT_STATUSES.includes(status) && payload?.code !== SPENT_RUN_CODE) {
+                this.phase = 'running';
+
+                return;
+            }
+
+            this.playToken = '';
 
             return;
         }
 
+        this.playToken = '';
+
         this.result = payload.data;
+        this.resultOpen = true;
+    },
+
+    openResult() {
+        this.resultOpen = this.result !== null;
+    },
+
+    closeResult() {
+        this.resultOpen = false;
     },
 
     restart() {
-        this.stopTicker();
-        this.running = false;
-        this.saving = false;
-        this.errorArmed = false;
-        this.elapsed = 0;
-        this.marks = {};
-        this.result = null;
-        this.message = '';
-        this.playToken = '';
+        this.resetRun();
+        this.prepareOpen = true;
     },
 
     requestExit() {
@@ -164,10 +509,17 @@ window.speedReadingBoard = (config = {}) => ({
 
     confirmExit() {
         this.stopTicker();
+        this.stopCountdown();
         window.location.assign(config.hubUrl);
     },
 
     destroy() {
         this.stopTicker();
+        this.stopCountdown();
+
+        if (this.fullscreenListener) {
+            document.removeEventListener('fullscreenchange', this.fullscreenListener);
+            this.fullscreenListener = null;
+        }
     },
 });

@@ -76,8 +76,8 @@ it('describes the hub as a collection of the catalog games with a breadcrumb', f
         ->and($collection['url'])->toBe("http://localhost/{$locale}/games")
         ->and($collection['inLanguage'])->toBe($locale)
         ->and($collection['mainEntity']['@type'])->toBe('ItemList')
-        ->and($items)->toHaveCount(13)
-        ->and(array_column($items, 'position'))->toBe(range(1, 13));
+        ->and($items)->toHaveCount(14)
+        ->and(array_column($items, 'position'))->toBe(range(1, 14));
 
     foreach ($items as $item) {
         expect($item['@type'])->toBe('ListItem')
@@ -88,7 +88,7 @@ it('describes the hub as a collection of the catalog games with a breadcrumb', f
 
     expect(array_column($items, 'url'))->toBe(array_map(fn (string $path): string => "http://localhost/{$locale}/games{$path}", [
         '/tug-of-war', '/baraban', '/match-pairs', '/grouping', '/jeopardy', '/tickets', '/true-false',
-        '/colors', '/memory', '/mental-arithmetic', '/flags', '/online', '/online-quiz/live',
+        '/colors', '/memory', '/mental-arithmetic', '/flags', '/online', '/speed-reading', '/online-quiz/live',
     ]))
         ->and(array_column($items, 'name'))->toBe(array_values(array_map(
             fn (array $game): string => trans($game['label'], [], $locale),
