@@ -32,7 +32,7 @@ test.describe('compact blog cards', () => {
         await assertNoHorizontalOverflow(page);
     });
 
-    test('uses compact related links and removes the detached back/category chrome', async ({ page }) => {
+    test('uses compact related links, a header back tile and one category link', async ({ page }) => {
         await page.setViewportSize({ width: 1366, height: 900 });
         await page.goto(`${BASE_URL}/uz/blog`);
 
@@ -41,7 +41,9 @@ test.describe('compact blog cards', () => {
 
         await expect(page.getByText('Blogga qaytish')).toHaveCount(0);
         await expect(page.locator('article h1')).toBeVisible();
-        await expect(page.locator('article a').filter({ hasText: "Ta'lim va AI yangiliklari" })).toHaveCount(0);
+        // The category is back as one link in the metadata line (never the
+        // detached chip this case was written against), so it is expected once.
+        await expect(page.locator('article a').filter({ hasText: "Ta'lim va AI yangiliklari" })).toHaveCount(1);
 
         const relatedItems = page.locator('.blog-related-item');
         await expect(relatedItems.first()).toBeVisible();

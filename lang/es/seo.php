@@ -40,7 +40,7 @@ return [
         'home' => [
             'title' => 'Juegos educativos y materiales de clase - en una sola plataforma',
             'description' => 'EduGames.uz ayuda a docentes a crear y usar juegos interactivos, crucigramas AI, hojas de trabajo y materiales de clase en una sola plataforma.',
-            'keywords' => 'juegos educativos, juegos interactivos, clase interactiva, plataforma para docentes, materiales de clase, plan de clase, crear test, cuestionario en línea, crear crucigrama, juegos educativos gratis',
+            'keywords' => 'juegos educativos, juegos interactivos, clase interactiva, plataforma para docentes, materiales de clase, plan de clase, crear test, Edu Quiz, crear crucigrama, juegos educativos gratis',
         ],
         'games_baraban_hub' => [
             'title' => 'Juego Baraban - EduGames.uz',
@@ -72,8 +72,8 @@ return [
             'description' => 'Tira y afloja online: dos jugadores compiten en una sala desde dispositivos distintos y entran con código, enlace o QR. Juego de preguntas gratis para la clase.',
         ],
         'games_online-quiz_live' => [
-            'title' => 'Cuestionario en línea - EduGames.uz',
-            'description' => 'Cuestionario en línea (quiz): el docente abre una sala y los alumnos entran desde el móvil con un PIN o código QR, sin cuenta. Preguntas con tiempo y ranking en directo.',
+            'title' => 'Edu Quiz - juego en vivo para la clase - EduGames.uz',
+            'description' => 'Edu Quiz: el docente abre una sala y los alumnos entran desde el móvil con un PIN o código QR, sin cuenta. Preguntas con tiempo y ranking en directo.',
         ],
         'faq_show' => [
             'title' => 'Preguntas frecuentes - EduGames.uz',

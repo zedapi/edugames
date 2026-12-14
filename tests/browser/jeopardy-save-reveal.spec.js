@@ -104,6 +104,8 @@ const LABELS = {
     category_duplicate: 'Bunday kategoriya bor.',
     category_max: 'Kategoriya nomi 120 belgidan oshmasin.',
     description_max: 'Tavsif 300 belgidan oshmasin.',
+    description_min: 'Tavsif kamida :min belgidan iborat bo\'lsin.',
+    description_required: 'Tavsif yozing.',
     max_categories_reached: 'Ko‘pi bilan :count kategoriya.',
     complete_board: 'Barcha kataklarni to‘ldiring.',
     no_changes: 'Saqlash uchun o‘zgarish yo‘q.',
@@ -163,7 +165,7 @@ ${ANCHOR_CSS}
     </div>
     <div class="builder-anchor" data-builder-field="description">
         <label for="jeopardyDescription" data-builder-label>Tavsif</label>
-        <textarea id="jeopardyDescription" name="description" maxlength="300" data-builder-control></textarea>
+        <textarea id="jeopardyDescription" name="description" maxlength="300" data-builder-control>Jeopardy taxtasi uchun qisqacha izoh.</textarea>
         <p id="jeopardyDescriptionError" data-builder-error hidden></p>
     </div>
     <div class="builder-anchor" data-builder-field="grade" role="group" aria-labelledby="jeopardyGradeLabel">
@@ -619,6 +621,7 @@ const exactDuplicateDraft = (categories) => ({
     updatedAt: new Date().toISOString(),
     gameKey: 'jeopardy',
     title: 'Qoralama',
+    description: 'Sinov uchun tayyorlangan qisqacha izoh.',
     language: 'uz',
     grade_ids: ['6'],
     subject_id: '1',
@@ -866,7 +869,7 @@ test('a description restored above 300 characters and a language outside the con
     await expect(page.locator('#jeopardyDescription')).toHaveAttribute('aria-invalid', 'true');
     expect(await describedText(page.locator('#jeopardyDescription'))).toBe('Tavsif 300 belgidan oshmasin.');
 
-    await page.fill('#jeopardyDescription', 'Qisqa');
+    await page.fill('#jeopardyDescription', 'Qisqa, ammo yangi chegaradan uzun izoh.');
     await save(page).click();
     await expect(page.locator('#languageUz')).toBeFocused();
     await expect(page.locator('[data-builder-field="language"] [data-builder-control]')).toHaveAttribute('aria-describedby', 'jeopardyLanguageError');
@@ -876,7 +879,7 @@ test('a description restored above 300 characters and a language outside the con
 
 for (const [key, act, focus, extra = {}] of [
     ['title', (page) => page.fill('#jeopardyTitle', 'Yangi nom'), '#jeopardyTitle'],
-    ['description', (page) => page.fill('#jeopardyDescription', 'Yangi tavsif'), '#jeopardyDescription'],
+    ['description', (page) => page.fill('#jeopardyDescription', 'Yangi tavsif: yangi chegaradan uzun.'), '#jeopardyDescription'],
     ['subject_id', (page) => page.selectOption('#jeopardySubjectSelect', '3'), '#jeopardySubjectSelect'],
     ['subject_id', (page) => page.selectOption('#jeopardySubjectSelect', ''), '#jeopardySubjectSelect', { expectPost: false, title: 'emptied' }],
     ['grade_ids', (page) => page.locator('[data-grade-id="7"]').click(), '[data-grade-id="6"]'],

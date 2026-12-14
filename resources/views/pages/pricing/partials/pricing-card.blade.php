@@ -16,9 +16,6 @@
         ['key' => 'personal', 'label' => __('organization.pricing.tab_personal'), 'icon' => 'user-profile'],
         ['key' => 'team', 'label' => __('organization.pricing.tab_team'), 'icon' => 'users'],
     ];
-    $segBase = 'inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm leading-snug transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:px-4 lg:flex-none lg:whitespace-nowrap';
-    $segActive = 'bg-white font-semibold text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white';
-    $segIdle = 'font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200';
     // One treatment for the whole row, so one asset per mark: in dark every tile is the white
     // plate `checkout.blade.php` already gives every provider, which is what the three marks with
     // no dark file needed and what keeps the row from being three white plates among six dark
@@ -50,11 +47,11 @@
     @if ($hasTeamPanel) x-data="gameHubPage({ tabs: ['personal', 'team'], tabParam: 'for', initialTab: @js($initialAudience) })" @endif
 >
     <div class="border-b border-gray-100 px-5 py-5 dark:border-gray-800 sm:px-6">
-        <div class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <div class="dashboard-header-bar">
             <div class="dashboard-page-header">
                 <div class="dashboard-page-heading">
-                    <span class="dashboard-page-icon">
-                        <x-menu.icon name="credit-card" class="h-6 w-6" aria-hidden="true" />
+                    <span class="dashboard-page-tile" aria-hidden="true">
+                        <x-menu.icon name="credit-card" class="h-6 w-6" />
                     </span>
                     <div class="dashboard-page-copy">
                         <{{ $headingLevel }} class="dashboard-page-title">{{ __('pricing.eyebrow') }}</{{ $headingLevel }}>
@@ -64,39 +61,13 @@
             </div>
 
             @if ($hasTeamPanel)
-                <div
-                    class="flex w-full max-w-md shrink-0 rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] lg:col-start-2 lg:w-auto"
-                    role="tablist"
-                    aria-label="{{ __('organization.pricing.audience_label') }}"
-                >
-                    @foreach ($audienceTabs as $tab)
-                        @php
-                            $isInitialTab = $initialAudience === $tab['key'];
-                            $otherKey = $tab['key'] === 'personal' ? 'team' : 'personal';
-                            $selfRef = 'audienceTab'.ucfirst($tab['key']);
-                            $otherRef = 'audienceTab'.ucfirst($otherKey);
-                        @endphp
-                        <button
-                            type="button"
-                            role="tab"
-                            id="pricing-tab-{{ $tab['key'] }}"
-                            aria-controls="pricing-panel-{{ $tab['key'] }}"
-                            aria-selected="{{ $isInitialTab ? 'true' : 'false' }}"
-                            tabindex="{{ $isInitialTab ? '0' : '-1' }}"
-                            class="{{ $segBase }} {{ $isInitialTab ? $segActive : $segIdle }}"
-                            x-ref="{{ $selfRef }}"
-                            :class="{ @js($segActive): activeTab === @js($tab['key']), @js($segIdle): activeTab !== @js($tab['key']) }"
-                            :aria-selected="(activeTab === @js($tab['key'])).toString()"
-                            :tabindex="activeTab === @js($tab['key']) ? 0 : -1"
-                            x-on:click="selectTab(@js($tab['key']))"
-                            x-on:keydown.left.prevent="selectTab(@js($otherKey)); $refs.{{ $otherRef }}.focus()"
-                            x-on:keydown.right.prevent="selectTab(@js($otherKey)); $refs.{{ $otherRef }}.focus()"
-                        >
-                            <x-menu.icon :name="$tab['icon']" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span class="min-w-0 text-center">{{ $tab['label'] }}</span>
-                        </button>
-                    @endforeach
-                </div>
+                <x-ui.tabs
+                    :items="$audienceTabs"
+                    :aria-label="__('organization.pricing.audience_label')"
+                    id-prefix="pricing-"
+                    panel-prefix="pricing-panel-"
+                    :initial="$initialAudience"
+                />
             @endif
         </div>
     </div>

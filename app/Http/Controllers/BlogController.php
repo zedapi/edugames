@@ -119,8 +119,14 @@ class BlogController extends Controller
             ->limit(3)
             ->get();
 
+        $viewerReaction = $request->user() === null ? 0 : (int) (\App\Models\BlogPostReaction::query()
+            ->where('blog_post_id', $post->getKey())
+            ->where('user_id', $request->user()->getKey())
+            ->value('value') ?? 0);
+
         return view('pages.blog.show', [
             'title' => $post->title,
+            'viewerReaction' => $viewerReaction,
             'seo' => [
                 'title' => ($post->meta_title ?: $post->title).' - EduGames.uz',
                 'description' => $post->meta_description ?: $post->excerpt ?: __('blog.page_description'),

@@ -49,17 +49,12 @@
     >
         <div class="dashboard-surface">
             <div class="dashboard-surface-header">
-                <div class="dashboard-page-header">
-                    <div class="dashboard-page-copy">
-                        <a
-                            href="{{ \App\Support\Localization::path('/notifications') }}"
-                            class="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-brand-600 transition hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
-                        >
-                            <x-menu.icon name="chevron-left" class="h-4 w-4" aria-hidden="true" />
-                            {{ __('notifications.back_to_notifications') }}
-                        </a>
-                    </div>
-                </div>
+                <x-page-header
+                    :title="$notification['title']"
+                    :description="$notification['typeLabel']"
+                    :back-url="\App\Support\Localization::path('/notifications')"
+                    :back-label="__('notifications.back_to_notifications')"
+                />
 
                 <div class="dashboard-page-actions">
                     <span class="inline-flex rounded-full px-3 py-1 text-xs font-medium {{ $notification['isRead'] ? 'bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-300' : 'bg-warning-50 text-warning-700 dark:bg-warning-500/10 dark:text-warning-300' }}">
@@ -98,11 +93,7 @@
                         @endif
                     </div>
 
-                    <h1 class="col-start-2 row-start-1 min-w-0 text-xl font-semibold text-gray-800 sm:row-start-2 sm:mt-3 sm:text-2xl dark:text-white/90">
-                        {{ $notification['title'] }}
-                    </h1>
-
-                    <div class="col-span-2 row-start-2 mt-3 flex min-w-0 flex-wrap items-center gap-2 text-sm text-gray-500 sm:col-start-2 sm:col-end-3 sm:row-start-1 sm:mt-0 dark:text-gray-400">
+                    <div class="col-start-2 flex min-w-0 flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
                         <span class="inline-flex items-center gap-1 font-medium text-gray-700 dark:text-gray-300">
                             {{ $notification['senderName'] }}
                             @if ($notification['senderIsVerified'])

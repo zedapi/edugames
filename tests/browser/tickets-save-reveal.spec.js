@@ -25,7 +25,7 @@ const question = (text, answer, ticket = 1) => ({ ticket, question: text, answer
 
 const BOOT = {
     title: 'Biletlar',
-    description: '',
+    description: 'Sinov uchun tayyorlangan qisqacha izoh.',
     language: 'uz',
     maxQuestionsPerTicket: 5,
     maxTickets: 60,

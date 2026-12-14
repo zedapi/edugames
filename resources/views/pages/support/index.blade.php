@@ -3,7 +3,6 @@
 @section('content')
     @php
         use App\Services\Support\SupportTicketService;
-        use Illuminate\Support\Str;
 
         $supportPresenter = app(SupportTicketService::class);
 
@@ -118,315 +117,125 @@
         }"
     >
         <section class="dashboard-surface dashboard-surface--viewport">
-            <div class="dashboard-surface-header">
-                <div class="dashboard-page-header">
-                    <div class="dashboard-page-heading">
-                        <span class="dashboard-page-icon">
-                            <x-menu.icon name="support" class="h-6 w-6" />
-                        </span>
-                        <div class="dashboard-page-copy">
-                            <h1 class="dashboard-page-title">{{ __('support.page_title') }}</h1>
-                        </div>
-                    </div>
-                    <p class="dashboard-page-subtitle">{{ __('support.page_description') }}</p>
-                </div>
+            <div class="dashboard-surface-header block">
+                <div class="dashboard-header-bar">
+                    <x-page-header
+                        icon="support"
+                        :title="__('support.page_title')"
+                        :description="__('support.page_description')"
+                    />
 
-                <div class="dashboard-page-actions">
-                    <a
-                        href="{{ \App\Support\Localization::path('/support/new') }}"
-                        class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600"
-                    >
-                        <x-menu.icon name="plus" class="h-4 w-4" />
-                        {{ __('support.new_ticket') }}
-                    </a>
+                    @if ($canViewAssigned)
+                        <x-ui.tabs
+                            :items="[
+                                ['key' => 'all', 'label' => __('support.tabs.all'), 'icon' => 'support', 'count' => (int) ($scopeCounts['all'] ?? 0)],
+                                ['key' => 'mine', 'label' => __('support.tabs.mine'), 'icon' => 'user-profile', 'count' => (int) ($scopeCounts['mine'] ?? 0)],
+                                ['key' => 'assigned', 'label' => __('support.tabs.assigned'), 'icon' => 'shield-check', 'count' => (int) ($scopeCounts['assigned'] ?? 0)],
+                            ]"
+                            :aria-label="__('support.page_title')"
+                            state="activeScope"
+                            select="activeScope = :key"
+                            :initial="$scope"
+                            scroll
+                        />
+                    @endif
+
+                    <div class="dashboard-page-actions">
+                        <a
+                            href="{{ \App\Support\Localization::path('/support/new') }}"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600"
+                        >
+                            <x-menu.icon name="plus" class="h-4 w-4" />
+                            {{ __('support.new_ticket') }}
+                        </a>
+                    </div>
                 </div>
             </div>
 
                 <div class="dashboard-surface-body pt-0">
                     <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03]">
-                        @if ($canViewAssigned)
-                            @php
-                                $scopeTabActive = 'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 text-sm font-semibold text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white sm:flex-none';
-                                $scopeTabIdle = 'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium text-gray-500 transition hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 sm:flex-none';
-                                $scopeBadgeActive = 'rounded-full bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-200';
-                                $scopeBadgeIdle = 'rounded-full bg-gray-200/70 px-1.5 py-0.5 text-[11px] font-semibold text-gray-500 dark:bg-white/10 dark:text-gray-300';
-                                $scopeTabs = [
-                                    'all' => ['label' => __('support.tabs.all'), 'count' => (int) ($scopeCounts['all'] ?? 0)],
-                                    'mine' => ['label' => __('support.tabs.mine'), 'count' => (int) ($scopeCounts['mine'] ?? 0)],
-                                    'assigned' => ['label' => __('support.tabs.assigned'), 'count' => (int) ($scopeCounts['assigned'] ?? 0)],
-                                ];
-                            @endphp
-
-                            <div class="border-b border-gray-200 px-4 py-4 dark:border-gray-800 sm:px-5">
-                                <div role="tablist" aria-label="{{ __('support.page_title') }}" class="no-scrollbar flex w-full min-w-0 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto sm:overflow-x-visible">
-                                    @foreach ($scopeTabs as $scopeKey => $scopeTab)
-                                        <button
-                                            type="button"
-                                            role="tab"
-                                            x-on:click="activeScope = @js($scopeKey)"
-                                            :aria-selected="(activeScope === @js($scopeKey)).toString()"
-                                            :tabindex="activeScope === @js($scopeKey) ? 0 : -1"
-                                            :class="activeScope === @js($scopeKey) ? @js($scopeTabActive) : @js($scopeTabIdle)"
-                                        >
-                                            <span class="whitespace-nowrap">{{ $scopeTab['label'] }}</span>
-                                            <span :class="activeScope === @js($scopeKey) ? @js($scopeBadgeActive) : @js($scopeBadgeIdle)">{{ $scopeTab['count'] }}</span>
-                                        </button>
-                                    @endforeach
-                                </div>
-                            </div>
-                        @endif
-
                         @if ($tickets->count() > 0)
-                        <div x-show="visibleCount() > 0" class="hidden lg:block overflow-x-auto">
-                            <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-800">
-                                <thead class="bg-gray-50/80 dark:bg-gray-950/30">
-                                    <tr>
-                                        <th scope="col" class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-[0.14em] text-gray-500 dark:text-gray-400">{{ __('support.fields.number') }}</th>
-                                        <th scope="col" class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-[0.14em] text-gray-500 dark:text-gray-400">{{ __('support.fields.requester') }}</th>
-                                        <th scope="col" class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-[0.14em] text-gray-500 dark:text-gray-400">{{ __('support.fields.subject') }}</th>
-                                        <th scope="col" class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-[0.14em] text-gray-500 dark:text-gray-400">{{ __('billing.created_at') }}</th>
-                                        <th scope="col" class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-[0.14em] text-gray-500 dark:text-gray-400">{{ __('support.fields.status') }}</th>
-                                        <th scope="col" class="px-5 py-4 text-right text-xs font-semibold uppercase tracking-[0.14em] text-gray-500 dark:text-gray-400">{{ __('support.actions_column_title') }}</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
-                                    @foreach ($tickets as $ticket)
-                                        @php
-                                            $participant = $ticket->participants->firstWhere('user_id', auth()->id());
-                                            $isUnread = $ticket->last_message_at && (! $participant?->last_read_at || $ticket->last_message_at->gt($participant->last_read_at));
-                                            $lastMessage = $ticket->latestMessage;
-                                            $attachmentCount = $lastMessage?->attachments?->count() ?? 0;
-                                            $messagePreview = Str::of((string) ($lastMessage?->message ?? ''))
-                                                ->squish()
-                                                ->limit(150)
-                                                ->value();
-                                            $requesterName = $ticket->user?->name ?: __('support.unknown_sender');
-                                            $requesterEmail = $ticket->user?->email ?: null;
-                                            $createdAt = $ticket->created_at;
-                                            $createdAtLabel = $createdAt?->format('d.m.Y') ?? '-';
-                                            $createdAtTimeLabel = $createdAt?->format('H:i') ?? null;
-                                            $canDeleteTicket = auth()->user()?->can('delete', $ticket) ?? false;
-                                            ['mine' => $isMine, 'assigned' => $isAssigned] = $ticketScope($ticket);
-                                            $actionMenuId = 'support-action-menu-'.$ticket->public_id;
-                                        @endphp
-                                        <tr
-                                            x-show="scopeMatches(@js($isMine), @js($isAssigned))"
-                                            class="align-top transition hover:bg-gray-50/70 dark:hover:bg-white/[0.03]"
-                                        >
-                                            <td class="px-5 py-4">
-                                                <div class="min-w-[12rem]">
-                                                    <div class="flex items-center gap-2">
-                                                        @if ($isUnread)
-                                                            <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-brand-500"></span>
-                                                        @endif
-                                                        <a href="{{ \App\Support\Localization::path('/support/'.$ticket->public_id) }}" class="block truncate py-2.5 text-sm font-semibold text-gray-900 transition hover:text-brand-600 dark:text-white dark:hover:text-brand-300">
-                                                            {{ $ticket->number ?: $ticket->public_id }}
-                                                        </a>
-                                                    </div>
-                                                    <div class="mt-2 inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-medium text-gray-600 dark:border-gray-700 dark:bg-white/5 dark:text-gray-300">
-                                                        <x-menu.icon name="article" class="h-3.5 w-3.5" />
-                                                        {{ __('support.categories.'.$ticket->category) }}
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td class="px-5 py-4">
-                                                <div class="flex min-w-[15rem] items-center gap-3">
-                                                    <span class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gray-100 ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
-                                                        @if ($ticket->user)
-                                                            <img
-                                                                src="{{ \App\Support\UserProfileData::avatarThumbUrl($ticket->user) }}"
-                                                                alt="{{ $requesterName }}"
-                                                                class="h-full w-full object-cover"
-                                                            />
-                                                        @else
-                                                            <span class="text-xs font-semibold text-gray-500 dark:text-gray-300">{{ strtoupper(substr($requesterName, 0, 1)) }}</span>
-                                                        @endif
-                                                    </span>
-                                                    <div class="min-w-0">
-                                                        <p class="flex min-w-0 items-center gap-1 truncate text-sm font-semibold text-gray-900 dark:text-white">
-                                                            <span class="truncate">{{ $requesterName }}</span>
-                                                            @if ($ticket->user?->is_verified)
-                                                                <img src="{{ asset('images/icons/verified.svg') }}" alt="{{ __('profile.verified_user') }}" class="h-4 w-4 shrink-0" draggable="false" />
-                                                            @endif
-                                                        </p>
-                                                        <p class="truncate text-xs text-gray-500 dark:text-gray-400">{{ $requesterEmail ?: __('support.unknown_sender') }}</p>
-                                                        @if ($ticket->assignedAdmin)
-                                                            <div class="mt-1 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                                                                <x-menu.icon name="support" class="h-3.5 w-3.5 shrink-0" />
-                                                                <span class="truncate">{{ $ticket->assignedAdmin->name }}</span>
-                                                                <x-verified-badge :user="$ticket->assignedAdmin" size="xs" />
-                                                            </div>
-                                                        @endif
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td class="px-5 py-4">
-                                                <div class="min-w-[20rem]">
-                                                    <a href="{{ \App\Support\Localization::path('/support/'.$ticket->public_id) }}" class="block truncate py-2.5 text-sm font-semibold text-gray-900 transition hover:text-brand-600 dark:text-white dark:hover:text-brand-300">
-                                                        {{ $ticket->subject }}
-                                                    </a>
-                                                    <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                                                        @if ($messagePreview !== '')
-                                                            <span class="max-w-[26rem] truncate">{{ $messagePreview }}</span>
-                                                        @endif
-                                                        @if ($attachmentCount > 0)
-                                                            <span class="inline-flex shrink-0 items-center gap-1 rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:border-gray-700 dark:bg-white/5 dark:text-gray-300">
-                                                                <x-menu.icon name="paperclip" class="h-3.5 w-3.5" />
-                                                                {{ $attachmentCount }} x {{ __('support.attachment') }}
-                                                            </span>
-                                                        @endif
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td class="px-5 py-4 whitespace-nowrap">
-                                                <div class="text-sm font-medium text-gray-700 dark:text-gray-200">{{ $createdAtLabel }}</div>
-                                                @if ($createdAtTimeLabel)
-                                                    <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ $createdAtTimeLabel }}</div>
-                                                @endif
-                                            </td>
-                                            <td class="px-5 py-4 whitespace-nowrap">
-                                                <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 {{ $statusColor($ticket->status) }}">
-                                                    {{ __('support.statuses.'.$ticket->status) }}
-                                                </span>
-                                            </td>
-                                            <td class="px-5 py-4 text-right">
-                                                <div class="inline-flex">
-                                                    <button
-                                                        type="button"
-                                                        class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-500 shadow-theme-xs transition hover:border-brand-200 hover:text-brand-600 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-300 dark:hover:border-brand-500/30 dark:hover:text-brand-200"
-                                                        @click.stop="toggleActionMenu($event, {
-                                                            id: @js('desktop-'.$ticket->public_id),
-                                                            viewUrl: @js(\App\Support\Localization::path('/support/'.$ticket->public_id)),
-                                                            deleteUrl: @js($canDeleteTicket ? route('support.destroy', ['locale' => app()->getLocale(), 'ticket' => $ticket]) : null),
-                                                            title: @js($ticket->subject),
-                                                            canDelete: @js($canDeleteTicket),
-                                                        })"
-                                                        :aria-expanded="(actionMenu.open && actionMenu.item?.id === @js('desktop-'.$ticket->public_id)).toString()"
-                                                        aria-haspopup="menu"
-                                                        aria-label="{{ __('support.actions_column_title') }}"
-                                                        aria-controls="support-fixed-action-menu"
-                                                    >
-                                                        <x-menu.icon name="dots-horizontal" class="h-4 w-4" />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div x-show="visibleCount() > 0" class="divide-y divide-gray-100 dark:divide-gray-800 lg:hidden">
+                        <div x-show="visibleCount() > 0" class="divide-y divide-gray-100 dark:divide-gray-800">
                             @foreach ($tickets as $ticket)
                                 @php
                                     $participant = $ticket->participants->firstWhere('user_id', auth()->id());
                                     $isUnread = $ticket->last_message_at && (! $participant?->last_read_at || $ticket->last_message_at->gt($participant->last_read_at));
-                                    $lastMessage = $ticket->latestMessage;
-                                    $attachmentCount = $lastMessage?->attachments?->count() ?? 0;
-                                    $messagePreview = Str::of((string) ($lastMessage?->message ?? ''))
-                                        ->squish()
-                                        ->limit(120)
-                                        ->value();
                                     $requesterName = $ticket->user?->name ?: __('support.unknown_sender');
-                                    $requesterEmail = $ticket->user?->email ?: null;
-                                    $createdAt = $ticket->created_at;
-                                    $createdAtLabel = $createdAt?->format('d.m.Y') ?? '-';
-                                    $createdAtTimeLabel = $createdAt?->format('H:i') ?? null;
+                                    $createdAtLabel = $ticket->created_at?->format('d.m.Y') ?? '-';
+                                    $ticketUrl = \App\Support\Localization::path('/support/'.$ticket->public_id);
                                     $canDeleteTicket = auth()->user()?->can('delete', $ticket) ?? false;
                                     ['mine' => $isMine, 'assigned' => $isAssigned] = $ticketScope($ticket);
-                                    $actionMenuId = 'support-mobile-action-menu-'.$ticket->public_id;
                                 @endphp
                                 <article
                                     x-show="scopeMatches(@js($isMine), @js($isAssigned))"
-                                    class="px-4 py-4 sm:px-5"
+                                    class="px-4 py-3 sm:px-5"
                                 >
-                                    <div class="flex items-start gap-3">
-                                        <span class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gray-100 ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
-                                            @if ($ticket->user)
-                                                <img
-                                                    src="{{ \App\Support\UserProfileData::avatarThumbUrl($ticket->user) }}"
-                                                    alt="{{ $requesterName }}"
-                                                    class="h-full w-full object-cover"
-                                                />
-                                            @else
-                                                <span class="text-xs font-semibold text-gray-500 dark:text-gray-300">{{ strtoupper(substr($requesterName, 0, 1)) }}</span>
+                                    <div class="flex items-start gap-3 sm:items-center">
+                                    <span class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-100 ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
+                                        @if ($ticket->user)
+                                            <img
+                                                src="{{ \App\Support\UserProfileData::avatarThumbUrl($ticket->user) }}"
+                                                alt=""
+                                                class="h-full w-full object-cover"
+                                            />
+                                        @else
+                                            <span class="text-xs font-semibold text-gray-500 dark:text-gray-300">{{ strtoupper(substr($requesterName, 0, 1)) }}</span>
+                                        @endif
+                                    </span>
+
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex min-w-0 items-center gap-2">
+                                            @if ($isUnread)
+                                                <span class="h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-hidden="true"></span>
                                             @endif
-                                        </span>
-
-                                        <div class="min-w-0 flex-1">
-                                            <div class="flex items-start justify-between gap-3">
-                                                <div class="min-w-0">
-                                                    <div class="flex items-center gap-2">
-                                                        @if ($isUnread)
-                                                            <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-brand-500"></span>
-                                                        @endif
-                                                        <a href="{{ \App\Support\Localization::path('/support/'.$ticket->public_id) }}" class="block truncate py-2.5 text-sm font-semibold text-gray-900 transition hover:text-brand-600 dark:text-white dark:hover:text-brand-300">
-                                                            {{ $ticket->number ?: $ticket->public_id }}
-                                                        </a>
-                                                    </div>
-                                                    <p class="mt-1 flex min-w-0 items-center gap-1 truncate text-sm font-medium text-gray-700 dark:text-gray-200">
-                                                        <span class="truncate">{{ $requesterName }}</span>
-                                                        @if ($ticket->user?->is_verified)
-                                                            <img src="{{ asset('images/icons/verified.svg') }}" alt="{{ __('profile.verified_user') }}" class="h-4 w-4 shrink-0" draggable="false" />
-                                                        @endif
-                                                    </p>
-                                                    <p class="truncate text-xs text-gray-500 dark:text-gray-400">{{ $requesterEmail ?: __('support.unknown_sender') }}</p>
-                                                </div>
-
-                                                <div>
-                                                    <button
-                                                        type="button"
-                                                        class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-500 shadow-theme-xs transition hover:border-brand-200 hover:text-brand-600 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-300"
-                                                        @click.stop="toggleActionMenu($event, {
-                                                            id: @js('mobile-'.$ticket->public_id),
-                                                            viewUrl: @js(\App\Support\Localization::path('/support/'.$ticket->public_id)),
-                                                            deleteUrl: @js($canDeleteTicket ? route('support.destroy', ['locale' => app()->getLocale(), 'ticket' => $ticket]) : null),
-                                                            title: @js($ticket->subject),
-                                                            canDelete: @js($canDeleteTicket),
-                                                        })"
-                                                        :aria-expanded="(actionMenu.open && actionMenu.item?.id === @js('mobile-'.$ticket->public_id)).toString()"
-                                                        aria-haspopup="menu"
-                                                        aria-label="{{ __('support.actions_column_title') }}"
-                                                        aria-controls="support-fixed-action-menu"
-                                                    >
-                                                        <x-menu.icon name="dots-horizontal" class="h-4 w-4" />
-                                                    </button>
-                                                </div>
-                                            </div>
-
-                                            <div class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-medium text-gray-600 dark:border-gray-700 dark:bg-white/5 dark:text-gray-300">
-                                                <x-menu.icon name="article" class="h-3.5 w-3.5" />
-                                                {{ __('support.categories.'.$ticket->category) }}
-                                            </div>
-
-                                            <a href="{{ \App\Support\Localization::path('/support/'.$ticket->public_id) }}" class="mt-3 block py-2.5 text-sm font-semibold text-gray-900 transition hover:text-brand-600 dark:text-white dark:hover:text-brand-300">
+                                            <a href="{{ $ticketUrl }}" class="truncate text-sm font-semibold text-gray-900 transition hover:text-brand-600 dark:text-white dark:hover:text-brand-300">
                                                 {{ $ticket->subject }}
                                             </a>
-
-                                            @if ($messagePreview !== '')
-                                                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ $messagePreview }}</p>
-                                            @endif
-
-                                            <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                                                <span>{{ $createdAtLabel }}</span>
-                                                @if ($createdAtTimeLabel)
-                                                    <span>{{ $createdAtTimeLabel }}</span>
-                                                @endif
-                                                @if ($attachmentCount > 0)
-                                                    <span class="inline-flex shrink-0 items-center gap-1 rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:border-gray-700 dark:bg-white/5 dark:text-gray-300">
-                                                        <x-menu.icon name="paperclip" class="h-3.5 w-3.5" />
-                                                        {{ $attachmentCount }} x {{ __('support.attachment') }}
-                                                    </span>
-                                                @endif
-                                            </div>
-
-                                            <div class="mt-3">
-                                                <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 {{ $statusColor($ticket->status) }}">
-                                                    {{ __('support.statuses.'.$ticket->status) }}
-                                                </span>
-                                            </div>
                                         </div>
+                                        <p class="mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-xs text-gray-500 dark:text-gray-400">
+                                            <span class="truncate">{{ $requesterName }}</span>
+                                            @if ($ticket->user?->is_verified)
+                                                <img src="{{ asset('images/icons/verified.svg') }}" alt="{{ __('profile.verified_user') }}" class="h-3.5 w-3.5 shrink-0" draggable="false" />
+                                            @endif
+                                            <span class="hidden shrink-0 sm:inline" aria-hidden="true">&middot;</span>
+                                            <span class="hidden shrink-0 sm:inline">{{ $ticket->number ?: $ticket->public_id }}</span>
+                                        </p>
+
                                     </div>
+
+                                    <span class="hidden shrink-0 text-xs text-gray-500 dark:text-gray-400 sm:inline">{{ $createdAtLabel }}</span>
+
+                                    <span class="hidden shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 sm:inline-flex {{ $statusColor($ticket->status) }}">
+                                        {{ __('support.statuses.'.$ticket->status) }}
+                                    </span>
+
+                                    <button
+                                        type="button"
+                                        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-gray-500 transition hover:bg-gray-100 hover:text-brand-600 dark:text-gray-300 dark:hover:bg-white/5"
+                                        @click.stop="toggleActionMenu($event, {
+                                            id: @js('mobile-'.$ticket->public_id),
+                                            viewUrl: @js($ticketUrl),
+                                            deleteUrl: @js($canDeleteTicket ? route('support.destroy', ['locale' => app()->getLocale(), 'ticket' => $ticket]) : null),
+                                            title: @js($ticket->subject),
+                                            canDelete: @js($canDeleteTicket),
+                                        })"
+                                        :aria-expanded="(actionMenu.open && actionMenu.item?.id === @js('mobile-'.$ticket->public_id)).toString()"
+                                        aria-haspopup="menu"
+                                        aria-label="{{ __('support.actions_column_title') }}"
+                                        aria-controls="support-fixed-action-menu"
+                                    >
+                                        <x-menu.icon name="dots-horizontal" class="h-4 w-4" />
+                                    </button>
+                                    </div>
+
+                                    {{-- A phone has no room for a status beside the subject, so the pill
+                                         takes its own line at the row's full width. --}}
+                                    <p class="mt-2 flex items-center gap-2 sm:hidden">
+                                        <span class="inline-flex min-w-0 items-center truncate rounded-full px-2.5 py-1 text-xs font-medium ring-1 {{ $statusColor($ticket->status) }}">
+                                            {{ __('support.statuses.'.$ticket->status) }}
+                                        </span>
+                                        <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">{{ $createdAtLabel }}</span>
+                                    </p>
                                 </article>
                             @endforeach
                         </div>

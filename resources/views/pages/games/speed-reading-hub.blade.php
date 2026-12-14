@@ -9,22 +9,33 @@
         $buttonClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5';
         $brandButtonClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600';
 
-        $tabs = [['key' => \App\Services\Reading\ReadingPassageService::SCOPE_PUBLIC, 'label' => __('games.public_label'), 'icon' => 'shield-check']];
-
-        if (auth()->check()) {
-            $tabs[] = ['key' => \App\Services\Reading\ReadingPassageService::SCOPE_MINE, 'label' => __('speed_reading.filters.mine'), 'icon' => 'user-profile'];
-        }
-
-        $segActive = 'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-white px-4 py-1.5 text-sm font-semibold text-gray-900 shadow-theme-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:bg-gray-900 dark:text-white sm:flex-none';
-        $segIdle = 'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-medium text-gray-600 transition hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:text-gray-400 dark:hover:text-gray-200 sm:flex-none';
-
-        $tabQuery = $tab === \App\Services\Reading\ReadingPassageService::SCOPE_MINE ? ['tab' => $tab] : [];
+        $scopePublic = \App\Services\Reading\ReadingPassageService::SCOPE_PUBLIC;
+        $scopeMine = \App\Services\Reading\ReadingPassageService::SCOPE_MINE;
+        $tabQuery = $tab === $scopeMine ? ['tab' => $tab] : [];
 
         $appliedFilters = array_filter([
             'q' => $search,
             'language' => $language,
             'grade' => $grade,
         ], fn ($value): bool => trim((string) $value) !== '');
+
+        $tabs = [[
+            'key' => $scopePublic,
+            'label' => __('games.public_label'),
+            'icon' => 'shield-check',
+            'url' => route('games.speed-reading.hub', ['locale' => $locale, ...$appliedFilters]),
+            'active' => $tab === $scopePublic,
+        ]];
+
+        if (auth()->check()) {
+            $tabs[] = [
+                'key' => $scopeMine,
+                'label' => __('speed_reading.filters.mine'),
+                'icon' => 'user-profile',
+                'url' => route('games.speed-reading.hub', ['locale' => $locale, 'tab' => $scopeMine, ...$appliedFilters]),
+                'active' => $tab === $scopeMine,
+            ];
+        }
 
         $languageNames = collect(\App\Support\ContentLanguages::all())
             ->keyBy('code')
@@ -37,42 +48,46 @@
     <div class="dashboard-page">
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header block">
-                @include('pages.games.partials.hub-header', [
-                    'title' => __('speed_reading.hub_title'),
-                    'description' => __('speed_reading.hub_description'),
-                    'headerIcon' => 'book-open',
-                    ...(auth()->check() ? [
-                        'createUrl' => route('games.speed-reading.create', ['locale' => $locale]),
-                        'createLabel' => __('speed_reading.actions.new_passage'),
-                        'secondaryActions' => [
-                            [
-                                'url' => route('games.speed-reading.history', ['locale' => $locale]),
-                                'label' => __('speed_reading.actions.history_short'),
-                                'icon' => 'clock',
-                            ],
-                        ],
-                    ] : []),
-                ])
+                <div class="dashboard-header-bar">
+                    @include('pages.games.partials.hub-header', [
+                        'title' => __('speed_reading.hub_title'),
+                        'description' => __('speed_reading.hub_description'),
+                    ])
 
-                @if (count($tabs) > 1)
-                    {{-- Links, not an ARIA tablist: each one loads its own page of passages,
-                         so there is no panel to control and no roving focus to keep. --}}
-                    <nav
-                        class="mt-4 flex w-full rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto"
-                        aria-label="{{ __('speed_reading.filters.tabs_label') }}"
-                    >
-                        @foreach ($tabs as $tabOption)
-                            <a
-                                href="{{ route('games.speed-reading.hub', ['locale' => $locale, ...($tabOption['key'] === \App\Services\Reading\ReadingPassageService::SCOPE_MINE ? ['tab' => $tabOption['key']] : []), ...$appliedFilters]) }}"
-                                @if ($tab === $tabOption['key']) aria-current="page" @endif
-                                class="{{ $tab === $tabOption['key'] ? $segActive : $segIdle }}"
-                            >
-                                <x-menu.icon :name="$tabOption['icon']" class="h-4 w-4" aria-hidden="true" />
-                                {{ $tabOption['label'] }}
-                            </a>
-                        @endforeach
-                    </nav>
-                @endif
+                    @if (count($tabs) > 1)
+                        {{-- Links, not an ARIA tablist: each tab loads its own page of
+                             passages, so there is no panel to control. --}}
+                        <x-ui.tabs
+                            state=""
+                            :items="$tabs"
+                            :aria-label="__('speed_reading.filters.tabs_label')"
+                        />
+                    @endif
+
+                    @auth
+                        <div class="dashboard-page-actions">
+                            @include('pages.games.partials.hub-create-action', [
+                                'createUrl' => route('games.speed-reading.create', ['locale' => $locale]),
+                                'createLabel' => __('speed_reading.actions.new_passage'),
+                                'createGate' => null,
+                                'createClass' => '',
+                            ])
+                        </div>
+                    @endauth
+                </div>
+
+                @auth
+                    {{-- The secondary route sits after the primary create control. --}}
+                    <div class="mt-2 flex flex-wrap sm:justify-end">
+                        <a
+                            href="{{ route('games.speed-reading.history', ['locale' => $locale]) }}"
+                            class="inline-flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 active:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:active:bg-white/10 sm:px-4"
+                        >
+                            <x-menu.icon name="clock" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span class="text-center leading-tight">{{ __('speed_reading.actions.history_short') }}</span>
+                        </a>
+                    </div>
+                @endauth
 
                 <form method="GET" action="{{ $hubUrl }}" class="mt-3 grid grid-cols-1 gap-3 rounded-2xl bg-gray-50 p-3 dark:bg-white/[0.03] sm:grid-cols-2 sm:p-4 lg:flex lg:flex-wrap lg:items-center">
                     @if ($tabQuery !== [])

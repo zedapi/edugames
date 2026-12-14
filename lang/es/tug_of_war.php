@@ -54,6 +54,7 @@ return [
     'volumeUp' => 'Subir volumen',
     'zoomOut' => 'Alejar',
     'zoomIn' => 'Acercar',
+    'zoomAtFit' => 'El tablero ya ocupa toda la pantalla',
     'fullscreen' => 'Pantalla completa',
     'enterFullscreen' => 'Entrar en pantalla completa',
     'exitFullscreen' => 'Salir de pantalla completa',

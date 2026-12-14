@@ -18,6 +18,7 @@
             csrfToken: @json(csrf_token(), \App\Support\Json::SCRIPT),
             isAuthenticated: @json($isAuthenticated),
             username: @json((string) ($currentUser['username'] ?? $currentUser['name'] ?? ''), \App\Support\Json::SCRIPT),
+            userId: @json((int) ($currentUser['id'] ?? 0)),
             loginUrl: @json(route('login', ['locale' => app()->getLocale()]), \App\Support\Json::SCRIPT),
             homeUrl: @json($homeUrl, \App\Support\Json::SCRIPT),
             roomUrl: @json($roomUrl, \App\Support\Json::SCRIPT),
@@ -127,16 +128,18 @@
                                     </div>
                                 @endunless
 
-                                <label>
-                                    <span><x-menu.icon name="user-profile" class="oq-icon" aria-hidden="true" /> {{ __('online-quiz.live.host_name') }}</span>
-                                    <input
-                                        id="oqHostName"
-                                        type="text"
-                                        maxlength="40"
-                                        placeholder="{{ __('online-quiz.live.host_name_placeholder') }}"
-                                        value="{{ (string) ($currentUser['username'] ?? $currentUser['name'] ?? '') }}"
-                                    >
-                                </label>
+                                @unless ($isAuthenticated)
+                                    <label>
+                                        <span><x-menu.icon name="user-profile" class="oq-icon" aria-hidden="true" /> {{ __('online-quiz.live.host_name') }}</span>
+                                        <input
+                                            id="oqHostName"
+                                            type="text"
+                                            maxlength="24"
+                                            placeholder="{{ __('online-quiz.live.host_name_placeholder') }}"
+                                            value=""
+                                        >
+                                    </label>
+                                @endunless
 
                                 <label>
                                     <span><x-menu.icon name="layer-group" class="oq-icon" aria-hidden="true" /> {{ __('online-quiz.live.host_subject') }}</span>
@@ -570,6 +573,10 @@
                     </div>
 
                     <div class="oq-settings-grid">
+                        <p class="oq-settings-note">{{ __('online-quiz.live.settings_local_note') }}</p>
+                        @if ($isAuthenticated)
+                            <p class="oq-settings-note">{{ __('online-quiz.live.settings_room_note') }}</p>
+                        @endif
                         <label class="oq-setting-row">
                             <span><x-menu.icon name="volume-off" class="oq-setting-icon" aria-hidden="true" />{{ __('online-quiz.live.settings_mute') }}</span>
                             <input id="oqMuteToggle" type="checkbox">
@@ -632,12 +639,47 @@
                     </div>
 
                     <div class="oq-settings-actions">
-                        <button id="oqSettingsCancelBtn" class="oq-btn oq-btn-ghost" type="button" data-close-settings>
+                        <div class="oq-alert hidden" id="oqSettingsAlert" role="alert" aria-live="assertive"></div>
+                        <button id="oqSettingsCancelBtn" class="oq-btn oq-btn-ghost" type="button" data-discard-settings>
                             {{ __('online-quiz.live.settings_cancel') }}
                         </button>
                         <button id="oqSettingsSaveBtn" class="oq-btn oq-btn-primary" type="button">
                             {{ __('online-quiz.live.settings_save') }}
                         </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="oq-modal hidden" id="oqCreateConfirmModal" aria-hidden="true">
+                <div class="oq-modal-overlay" aria-hidden="true"></div>
+                <div class="oq-modal-card" role="dialog" aria-modal="true" aria-labelledby="oqCreateConfirmTitle" tabindex="-1">
+                    <div class="oq-modal-head">
+                        <h3 id="oqCreateConfirmTitle">{{ __('online-quiz.live.create_confirm_title') }}</h3>
+                        <button id="oqCreateConfirmCloseBtn" type="button" aria-label="{{ __('online-quiz.live.settings_close') }}">
+                            <x-menu.icon name="x" class="h-5 w-5" aria-hidden="true" />
+                        </button>
+                    </div>
+                    <p id="oqCreateConfirmText">{{ __('online-quiz.live.create_confirm_body') }}</p>
+                    <div class="oq-settings-actions">
+                        <button id="oqCreateConfirmCancel" class="oq-btn oq-btn-ghost" type="button">{{ __('online-quiz.live.settings_cancel') }}</button>
+                        <button id="oqCreateConfirmAccept" class="oq-btn oq-btn-primary" type="button">{{ __('online-quiz.live.create_confirm_accept') }}</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="oq-modal hidden" id="oqSettingsDiscardModal" aria-hidden="true">
+                <div class="oq-modal-overlay" aria-hidden="true"></div>
+                <div class="oq-modal-card" role="dialog" aria-modal="true" aria-labelledby="oqSettingsDiscardTitle" tabindex="-1">
+                    <div class="oq-modal-head">
+                        <h3 id="oqSettingsDiscardTitle">{{ __('online-quiz.live.settings_discard_title') }}</h3>
+                        <button id="oqSettingsDiscardCloseBtn" type="button" aria-label="{{ __('online-quiz.live.settings_close') }}">
+                            <x-menu.icon name="x" class="h-5 w-5" aria-hidden="true" />
+                        </button>
+                    </div>
+                    <p>{{ __('online-quiz.live.settings_discard_body') }}</p>
+                    <div class="oq-settings-actions">
+                        <button id="oqSettingsDiscardContinue" class="oq-btn oq-btn-ghost" type="button">{{ __('online-quiz.live.settings_discard_continue') }}</button>
+                        <button id="oqSettingsDiscardAccept" class="oq-btn oq-btn-primary" type="button">{{ __('online-quiz.live.settings_discard_accept') }}</button>
                     </div>
                 </div>
             </div>

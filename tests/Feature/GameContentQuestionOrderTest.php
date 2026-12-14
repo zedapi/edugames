@@ -77,7 +77,7 @@ function questionOrderMeta(string $gameKey): array
 {
     $base = GameSetFactory::payload($gameKey);
 
-    return array_intersect_key($base, array_flip(['game_key', 'title', 'language', 'grade_ids', 'subject_id', 'visibility']));
+    return array_intersect_key($base, array_flip(['game_key', 'title', 'description', 'language', 'grade_ids', 'subject_id', 'visibility']));
 }
 
 function storedPromptOrder(ContentSet $set): array

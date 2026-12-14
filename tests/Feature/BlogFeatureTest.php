@@ -373,10 +373,13 @@ it('renders compact blog index and related article cards', function () {
         ->assertSee('aspect-[16/10]', false)
         ->assertSee('line-clamp-2', false);
 
+    // The detached back chip and the category chip are still gone; the route
+    // upward is now the header tile and the category is one link in the
+    // metadata line, not a chip of its own.
     $this->get('/uz/blog/'.$post->slug)
         ->assertOk()
-        ->assertDontSee(__('blog.back_to_blog'))
-        ->assertDontSee('href="'.$category->publicUrl().'"', false)
+        ->assertSee('dashboard-page-tile--back', false)
+        ->assertSee('href="'.$category->publicUrl().'"', false)
         ->assertSee('blog-related-list', false)
         ->assertSee('blog-related-item', false)
         ->assertDontSee('aspect-[16/9]', false);

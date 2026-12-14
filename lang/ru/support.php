@@ -250,7 +250,7 @@ return [
             'dashboard' => 'Панель управления',
             'organizations_enquiry' => 'Запрос командной лицензии',
             'games_create' => 'Создание набора для игры',
-            'online_quiz' => 'Онлайн-викторина',
+            'online_quiz' => 'Edu Quiz',
             'materials_saved' => 'Сохранённые материалы',
             'profile_security' => 'Профиль - Безопасность',
             'forgot_password' => 'Восстановление пароля',

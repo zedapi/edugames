@@ -27,25 +27,24 @@
             class="dashboard-surface"
         >
             <div class="dashboard-surface-header block">
-                <div class="dashboard-page-header">
-                    <div class="dashboard-page-heading">
-                        <a x-show="activeTab === 'mine'" x-cloak href="{{ Localization::path('/materials') }}" class="materials-saved-back inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-4 focus:ring-brand-500/15 dark:border-gray-700 dark:text-gray-200" aria-label="{{ __('materials.back') }}">
-                            <x-menu.icon name="chevron-left" class="h-5 w-5" aria-hidden="true" />
-                        </a>
-                        <span class="dashboard-page-icon" x-show="activeTab === 'public'">
-                            <x-menu.icon name="globe" class="h-6 w-6" />
-                        </span>
-                        <span class="dashboard-page-icon" x-show="activeTab === 'mine'" x-cloak>
-                            <x-menu.icon name="copy" class="h-6 w-6" />
-                        </span>
-                        <div class="dashboard-page-copy">
-                            <h1 class="dashboard-page-title" x-text="activeLabel('title')">{{ __('materials.public.title') }}</h1>
+                <div class="dashboard-header-bar">
+                    <div class="dashboard-page-header">
+                        <div class="dashboard-page-heading">
+                            <a x-show="activeTab === 'mine'" x-cloak href="{{ Localization::path('/materials') }}" class="materials-saved-back inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-4 focus:ring-brand-500/15 dark:border-gray-700 dark:text-gray-200" aria-label="{{ __('materials.back') }}">
+                                <x-menu.icon name="chevron-left" class="h-5 w-5" aria-hidden="true" />
+                            </a>
+                            <span class="dashboard-page-icon" x-show="activeTab === 'public'">
+                                <x-menu.icon name="globe" class="h-6 w-6" />
+                            </span>
+                            <span class="dashboard-page-icon" x-show="activeTab === 'mine'" x-cloak>
+                                <x-menu.icon name="copy" class="h-6 w-6" />
+                            </span>
+                            <div class="dashboard-page-copy">
+                                <h1 class="dashboard-page-title" x-text="activeLabel('title')">{{ __('materials.public.title') }}</h1>
+                            </div>
                         </div>
+                        <p class="dashboard-page-subtitle" x-text="activeLabel('subtitle')">{{ __('materials.public.subtitle') }}</p>
                     </div>
-                    <p class="dashboard-page-subtitle" x-text="activeLabel('subtitle')">{{ __('materials.public.subtitle') }}</p>
-                </div>
-
-                <div class="mt-5 flex w-full flex-col gap-3">
                     @include('partials.materials-tabs', ['active' => 'public'])
                 </div>
             </div>

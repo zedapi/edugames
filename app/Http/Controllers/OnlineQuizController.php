@@ -23,6 +23,7 @@ use App\Support\ContentLanguages;
 use App\Support\Localization;
 use App\Support\MediaAssetUrl;
 use App\Support\QueryParam;
+use App\Support\ReturnPath;
 use App\Support\StructuredData;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
@@ -47,9 +48,28 @@ class OnlineQuizController extends Controller
         private readonly UserAuditLogService $audit,
     ) {}
 
-    public function live(Request $request): View
+    public function live(Request $request): View|RedirectResponse
     {
+        // A signed-in host who reaches this screen without a room has nothing to do
+        // on it: a session starts from the question-set page. A guest keeps the page,
+        // because it is the only Edu Quiz surface a crawler can read — the hub sends
+        // one to login (see SitemapController).
+        if ($request->user() && ! $this->liveRequestCarriesSession($request)) {
+            return redirect()->route('games.online-quiz.hub', ['locale' => app()->getLocale()]);
+        }
+
         return $this->renderLivePage($request, false);
+    }
+
+    private function liveRequestCarriesSession(Request $request): bool
+    {
+        if (max(0, QueryParam::int($request, 'subject')) > 0) {
+            return true;
+        }
+
+        $pin = QueryParam::nullable($request, 'pin') ?? QueryParam::string($request, 'room');
+
+        return preg_replace('/[^0-9]/', '', (string) $pin) !== '';
     }
 
     public function room(Request $request): View
@@ -134,7 +154,6 @@ class OnlineQuizController extends Controller
             'publicSubjects' => $publicSubjects,
             'privateSubjects' => $privateSubjects,
             'minimumQuestions' => $this->onlineQuiz->minQuestions(),
-            'liveUrl' => route('games.online-quiz.live', ['locale' => app()->getLocale()]),
             'createUrl' => route('games.online-quiz.subjects.create', ['locale' => app()->getLocale()]),
             'createGate' => $this->gameSets->creationGate($user, GameSetQuota::SURFACE_ONLINE_QUIZ, false),
             'joinUrl' => route('games.online-quiz.room', ['locale' => app()->getLocale()]),
@@ -305,8 +324,10 @@ class OnlineQuizController extends Controller
         abort_if($this->freeze->subjectFrozen($user, $subject), 403);
         $this->onlineQuiz->updateSubject($subject, $request->validated());
 
+        // O-395: saving the builder returns to the question-set list instead of
+        // re-rendering the same builder page the save came from.
         return redirect()
-            ->route('games.online-quiz.subjects.show', ['locale' => app()->getLocale(), 'subject' => $subject])
+            ->route('games.online-quiz.subjects.index', ['locale' => app()->getLocale()])
             ->with('success', __('online-quiz.manage.subject_updated'));
     }
 
@@ -480,6 +501,12 @@ class OnlineQuizController extends Controller
         $joinPin = QueryParam::nullable($request, 'pin') ?? QueryParam::string($request, 'room');
         $joinPin = preg_replace('/[^0-9]/', '', $joinPin);
         $joinPin = $joinPin !== '' ? substr($joinPin, 0, 6) : '';
+        if (! $user && $hostOnly && $prefillSubjectId > 0 && $joinPin === '') {
+            ReturnPath::remember($request, route('games.online-quiz.live', [
+                'locale' => app()->getLocale(),
+                'subject' => $prefillSubjectId,
+            ]));
+        }
         $wsAuthToken = '';
         $bootError = '';
 

@@ -42,7 +42,7 @@ if (! function_exists('qaGamePayload')) {
 
         return array_replace_recursive([
             'title' => 'Arqon tortish to\'plami',
-            'description' => 'QA test to\'plami',
+            'description' => 'QA test to\'plami: sinov uchun tayyorlangan savollar.',
             'game_key' => GameContentService::GAME_TUG_OF_WAR,
             'language' => 'uz',
             'grade_id' => $gradeId,

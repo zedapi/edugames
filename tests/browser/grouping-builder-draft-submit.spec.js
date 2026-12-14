@@ -21,7 +21,7 @@ function formOpeningTag() {
 
 const CONFIG = {
     initial: {
-        metadata: { title: 'Saved set', language: 'uz', grade_id: '1', grade_ids: ['1'], subject_id: 'other', visibility: 'private' },
+        metadata: { title: 'Saved set', description: 'Sinov uchun tayyorlangan qisqacha izoh.', language: 'uz', grade_id: '1', grade_ids: ['1'], subject_id: 'other', visibility: 'private' },
         groups: [
             { id: 1, key: 'domestic', name: 'Domestic', color: 'emerald' },
             { id: 2, key: 'wild', name: 'Wild', color: 'amber' },
@@ -250,7 +250,7 @@ const IMAGE_SET_CONFIG = {
 const legacyDraft = (elements) => ({
     version: 1,
     updatedAt: Date.now(),
-    metadata: { title: 'Draft title', description: '', language: 'uz', grade_id: '1', grade_ids: ['1'], subject_id: 'other', visibility: 'private' },
+    metadata: { title: 'Draft title', description: 'Sinov uchun tayyorlangan qisqacha izoh.', language: 'uz', grade_id: '1', grade_ids: ['1'], subject_id: 'other', visibility: 'private' },
     groups: [{ key: 'domestic', name: 'Domestic', color: 'emerald' }, { key: 'wild', name: 'Wild', color: 'amber' }],
     elements,
 });

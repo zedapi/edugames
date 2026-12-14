@@ -358,6 +358,20 @@
         </svg>
         @break
 
+    @case('thumb-up')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M7.5 10.75L11 3.75C12.1046 3.75 13 4.64543 13 5.75V9.25H18.25C19.3546 9.25 20.1861 10.2568 19.9695 11.34L18.7695 17.34C18.6026 18.1745 17.87 18.775 17.0195 18.775H7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M7.5 10.75H5.75C5.19772 10.75 4.75 11.1977 4.75 11.75V17.775C4.75 18.3273 5.19772 18.775 5.75 18.775H7.5V10.75Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
+        </svg>
+        @break
+
+    @case('thumb-down')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M16.5 13.25L13 20.25C11.8954 20.25 11 19.3546 11 18.25V14.75H5.75C4.64543 14.75 3.81386 13.7432 4.03049 12.66L5.23049 6.66C5.39737 5.82547 6.12996 5.225 6.98049 5.225H16.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M16.5 13.25H18.25C18.8023 13.25 19.25 12.8023 19.25 12.25V6.225C19.25 5.67272 18.8023 5.225 18.25 5.225H16.5V13.25Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
+        </svg>
+        @break
+
     @case('smile')
         <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" stroke="currentColor" stroke-width="1.8"></path>

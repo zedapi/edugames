@@ -189,7 +189,7 @@
             @if ($gradeBadge = $set->gradeBadge())
                 <span data-chip class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 ring-1 ring-gray-100 dark:bg-white/[0.04] dark:ring-gray-800">
                     <x-menu.icon name="layer-group" class="h-3.5 w-3.5 shrink-0 text-brand-500" />
-                    <span class="min-w-0 truncate">{{ $gradeBadge }}</span>
+                    <span class="min-w-0 truncate"><x-games.grade-badge-text :set="$set" /></span>
                 </span>
             @endif
             @if ($subjectLabel)

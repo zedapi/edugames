@@ -16,6 +16,7 @@
             'description' => old('description', $set->description),
             'language' => old('language', $set->language),
             'grade_id' => old('grade_id', collect(old('grade_ids', data_get($set->config, 'grade_ids', [$set->grade_id])))->first()),
+            'grade_other' => old('grade_other', (string) data_get($set->config, 'grade_other', '')),
             'subject_id' => old('subject_id', $set->subject_id ?: data_get($set->config, 'subject_fallback', '')),
             'visibility' => old('visibility', $set->visibility),
             'cover_media_uuid' => $oldCoverMediaUuid,

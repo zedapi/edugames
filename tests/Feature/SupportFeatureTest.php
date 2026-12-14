@@ -895,3 +895,26 @@ it('refuses a staff reply from an actor without the support reply permission ins
     expect(SupportMessage::query()->where('ticket_id', $ticket->getKey())->count())->toBe($messages)
         ->and($ticket->fresh()->status)->toBe($status);
 });
+
+// The ticket list used to render twice — a six-column table above lg that
+// scrolled sideways and clipped its own status column, and a card list below
+// it — from one duplicated data block. One treatment now serves every width.
+it('renders the ticket list once, with no sideways-scrolling table', function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+
+    $user = User::factory()->create();
+    app(SupportTicketService::class)->createTicket($user, [
+        'category' => 'other',
+        'subject' => 'Jeopardy',
+        'message' => 'Savollarni to\'liq kiritganmizmi?',
+    ]);
+
+    $html = (string) $this->actingAs($user)
+        ->get('/uz/support')
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->not->toContain('<table')
+        ->and($html)->not->toContain('hidden lg:block overflow-x-auto')
+        ->and(substr_count($html, 'x-show="scopeMatches('))->toBe(1);
+});

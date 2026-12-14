@@ -107,9 +107,12 @@ it('gives each game hub its own snippet, explainer, breadcrumb trail and JSON-LD
     $xpath = educationalXpath($html);
     $gamesUrl = "/{$locale}/games";
 
+    // The visual breadcrumb went with O-369; the one in-page route upward is
+    // the header's back control, and the trail itself stays in the JSON-LD.
     expect($xpath->query('//div[contains(@class, "dashboard-page-header")]//a[@href="'.$gamesUrl.'"]')->length)->toBe(1)
-        ->and($xpath->query('//div[contains(@class, "dashboard-page-header")]//nav[@aria-label]/ol/li/a[@href="'.$gamesUrl.'"]')->length)->toBe(1)
-        ->and(trim($xpath->query('//nav[@aria-label]/ol/li/span[@aria-current="page"]')->item(0)?->textContent ?? ''))->not->toBe('');
+        ->and($xpath->query('//a[contains(@class, "dashboard-page-tile--back")][@href="'.$gamesUrl.'"][@aria-label]')->length)->toBe(1)
+        ->and($xpath->query('//div[contains(@class, "dashboard-page-header")]//nav[@aria-label]/ol')->length)->toBe(0)
+        ->and(trim($xpath->query('//h1')->item(0)?->textContent ?? ''))->not->toBe('');
 
     $crumbs = educationalBreadcrumb($html);
 
@@ -184,7 +187,10 @@ it('points the live page back and brand links at the games hub for guests', func
     expect(array_unique($hrefs($xpath)))->toBe([route('games.index', ['locale' => 'uz'])]);
 
     $this->actingAs(User::factory()->create());
-    $member = educationalXpath((string) $this->get($path)->assertOk()->getContent());
+    // O-397: the bare host page returns a signed-in host to the question sets, so
+    // the signed-in half asks for the page a host still gets.
+    $memberPath = $path === '/uz/games/online-quiz/live' ? $path.'?room=123456' : $path;
+    $member = educationalXpath((string) $this->get($memberPath)->assertOk()->getContent());
 
     expect(array_values(array_unique($hrefs($member))))->toBe([route('games.online-quiz.hub', ['locale' => 'uz'])]);
 })->with(['/uz/games/online-quiz/live', '/uz/games/online-quiz/room']);
@@ -200,7 +206,6 @@ it('writes no digit into any new copy and translates every new key in every loca
         $values = [
             'games.hub_heading' => $games['hub_heading'] ?? null,
             'games.games_hub_subtitle' => $games['games_hub_subtitle'] ?? null,
-            'games.breadcrumb_label' => $games['breadcrumb_label'] ?? null,
             'games.hub_intro.definition_title' => $games['hub_intro']['definition_title'] ?? null,
             'games.hub_intro.definition' => $games['hub_intro']['definition'] ?? null,
             'games.hub_faq' => $games['hub_faq'] ?? null,

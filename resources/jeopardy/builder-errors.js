@@ -15,6 +15,7 @@ const CELL_CONTROLS = Object.freeze({ cell: 0, prompt: 0, image: 0, caption: 1, 
 
 const TITLE_MIN = 3;
 const TITLE_MAX = 150;
+const DESCRIPTION_MIN = 20;
 const DESCRIPTION_MAX = 300;
 const CATEGORY_MAX = 120;
 const PROMPT_MAX = 2000;
@@ -94,11 +95,16 @@ export function collectJeopardyErrors(input = {}, translate = (key) => key) {
     add(jeopardyFieldTarget("title"), translate("title_max", { max: TITLE_MAX }));
   }
 
-  if (length(text(input.description).trim()) > DESCRIPTION_MAX) {
+  const description = text(input.description).trim();
+  if (description === "") {
+    add(jeopardyFieldTarget("description"), translate("description_required"));
+  } else if (length(description) < DESCRIPTION_MIN) {
+    add(jeopardyFieldTarget("description"), translate("description_min", { min: DESCRIPTION_MIN }));
+  } else if (length(description) > DESCRIPTION_MAX) {
     add(jeopardyFieldTarget("description"), translate("description_max", { max: DESCRIPTION_MAX }));
   }
 
-  if (Number(input.gradeCount || 0) < 1) {
+  if (Number(input.gradeCount || 0) < 1 && text(input.gradeOther).trim() === "") {
     add(jeopardyFieldTarget("grade"), translate("grade_required"));
   }
 
