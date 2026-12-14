@@ -65,7 +65,15 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         file_put_contents($path, json_encode($fixture, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
     }
 
-    expect(json_decode((string) file_get_contents($path), true))->toBe($fixture);
+    $stored = json_decode((string) file_get_contents($path), true);
+
+    if (($stored['board'] ?? null) !== $markup) {
+        $storedBoard = (string) ($stored['board'] ?? '');
+        $offset = strspn($storedBoard ^ $markup, "\0");
+        fwrite(STDERR, "\nBOARD FIXTURE DIFF at {$offset}\n stored: ".substr($storedBoard, max(0, $offset - 80), 200)."\n render: ".substr($markup, max(0, $offset - 80), 200)."\n");
+    }
+
+    expect($stored)->toBe($fixture);
     expect($markup)->toContain('sread-prepare')
         ->toContain('sread-result__headline')
         ->toContain('sread-word');
