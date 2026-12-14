@@ -58,6 +58,8 @@ return [
     ],
 
     'filters' => [
+        'tabs_label' => 'Textliste',
+        'mine' => 'Meine Texte',
         'all_languages' => 'Alle Sprachen',
         'all_grades' => 'Alle Klassen',
         'search_placeholder' => 'Nach Titel suchen',
@@ -71,17 +73,31 @@ return [
         'mark_error' => 'Fehler',
         'state_correct' => 'richtig',
         'state_error' => 'Fehler',
-        'mode_hint' => 'Tippen Sie ein Wort an, um es zu markieren. Die Fehlertaste gilt nur für das nächste Wort.',
-        'elapsed' => 'Zeit',
+        'mode_hint' => 'Tippen Sie das gelesene Wort an — nur das hervorgehobene Wort wird markiert.',
         'marked' => 'Markiert',
         'errors' => 'Fehler',
         'exit_confirm_title' => 'Messung verlassen?',
         'exit_confirm_body' => 'Die Markierungen dieser Messung werden nicht gespeichert.',
         'exit_confirm_action' => 'Verlassen',
+        'prepare_title' => 'Bereit zum Lesen',
+        'prepare_description' => 'Wählen Sie die Dauer, danach startet das Lesen nach einem 3-2-1-Countdown.',
+        'duration' => 'Dauer',
+        'duration_option' => ':count Min.',
+        'reader' => 'Wer liest?',
+        'reader_placeholder' => 'Name des Kindes',
+        'reader_hint' => 'Optional — das Ergebnis wird unter diesem Namen gespeichert.',
+        'countdown_go' => 'Los',
+        'remaining' => 'Restzeit',
+        'state_current' => 'nächstes',
+        'font_smaller' => 'Text verkleinern',
+        'font_larger' => 'Text vergrößern',
+        'fullscreen_enter' => 'Vollbild',
+        'fullscreen_exit' => 'Vollbild verlassen',
         'guest_notice' => 'Melden Sie sich an, um das Ergebnis zu speichern.',
     ],
 
     'result' => [
+        'reader' => 'Lesende Person',
         'title' => 'Ergebnis',
         'wcpm' => 'Richtige Wörter pro Minute',
         'accuracy' => 'Genauigkeit',
@@ -100,6 +116,7 @@ return [
     ],
 
     'history' => [
+        'reader' => 'Lesende Person',
         'empty_title' => 'Noch keine Lesung gespeichert',
         'subtitle' => 'Datum, Tempo und Genauigkeit jeder gespeicherten Messung.',
         'empty' => 'Lesen Sie einen Text laut zu Ende, dann werden Tempo und Genauigkeit hier gespeichert.',
@@ -111,6 +128,8 @@ return [
     ],
 
     'list' => [
+        'empty_mine_title' => 'Sie haben noch keine Texte',
+        'empty_mine' => 'Schreiben Sie einen Text, dann erscheint er hier.',
         'empty_title' => 'Noch kein Text',
         'empty_filtered_title' => 'Kein Text passt zu den Filtern',
         'empty_filtered' => 'Setzen Sie die Filter zurück, um die ganze Liste zu sehen.',

@@ -59,6 +59,12 @@
                                             @endif
                                         </p>
                                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ $probe->submitted_at?->translatedFormat('d.m.Y H:i') }}</p>
+                                        @if ($probe->reader_name)
+                                            <p class="mt-1 inline-flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+                                                <x-menu.icon name="user" class="h-3.5 w-3.5 text-brand-500" aria-hidden="true" />
+                                                <span class="min-w-0 break-words">{{ $probe->reader_name }}</span>
+                                            </p>
+                                        @endif
                                     </div>
                                 </div>
 
@@ -77,11 +83,12 @@
                     </ul>
 
                     <div class="hidden overflow-x-auto sm:block">
-                        <table class="w-full min-w-[32rem] text-left text-sm">
+                        <table class="w-full min-w-[40rem] text-left text-sm">
                             <thead class="border-b border-gray-100 text-xs font-medium uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
                                 <tr>
                                     <th scope="col" class="{{ $cellClass }}">{{ __('speed_reading.history.date') }}</th>
                                     <th scope="col" class="{{ $cellClass }}">{{ __('speed_reading.history.passage') }}</th>
+                                    <th scope="col" class="{{ $cellClass }}">{{ __('speed_reading.history.reader') }}</th>
                                     <th scope="col" class="{{ $cellClass }} text-right">{{ __('speed_reading.history.wcpm') }}</th>
                                     <th scope="col" class="{{ $cellClass }} text-right">{{ __('speed_reading.history.accuracy') }}</th>
                                 </tr>
@@ -101,6 +108,9 @@
                                             @else
                                                 {{ __('speed_reading.history.deleted_passage') }}
                                             @endif
+                                        </td>
+                                        <td class="{{ $cellClass }} text-gray-600 dark:text-gray-300">
+                                            {{ $probe->reader_name ?: '—' }}
                                         </td>
                                         <td class="{{ $cellClass }} text-right font-semibold tabular-nums">{{ $probe->wcpm }}</td>
                                         <td class="{{ $cellClass }} text-right tabular-nums">{{ $probe->accuracy }}%</td>

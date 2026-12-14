@@ -21,6 +21,10 @@ class ReadingPassageService
 {
     public const COVER_IMAGE_KIND = 'reading-passage-cover';
 
+    public const SCOPE_PUBLIC = 'public';
+
+    public const SCOPE_MINE = 'me';
+
     public function __construct(
         private readonly ImageUploadService $imageUploads,
         private readonly MediaUploadService $mediaUploads,
@@ -100,17 +104,23 @@ class ReadingPassageService
     /**
      * @return LengthAwarePaginator<int, ReadingPassage>
      */
-    public function catalogue(?User $user, ?string $language, ?string $search, ?string $grade = null, int $perPage = 24): LengthAwarePaginator
-    {
+    public function catalogue(
+        ?User $user,
+        ?string $language,
+        ?string $search,
+        ?string $grade = null,
+        int $perPage = 24,
+        string $scope = self::SCOPE_PUBLIC,
+    ): LengthAwarePaginator {
+        $mine = $scope === self::SCOPE_MINE && $user instanceof User;
+
         $query = ReadingPassage::query()
             ->with('coverMedia')
-            ->where(function ($scoped) use ($user): void {
-                $scoped->where('visibility', ReadingPassage::VISIBILITY_PUBLIC);
-
-                if ($user instanceof User) {
-                    $scoped->orWhere('user_id', $user->getKey());
-                }
-            })
+            ->when(
+                $mine,
+                fn ($builder) => $builder->where('user_id', $user->getKey()),
+                fn ($builder) => $builder->where('visibility', ReadingPassage::VISIBILITY_PUBLIC),
+            )
             ->latest('created_at');
 
         if (is_string($language) && $language !== '' && array_key_exists($language, (array) config('content_languages', []))) {
@@ -166,9 +176,17 @@ class ReadingPassageService
     /**
      * @param  array{marks: list<array{index: int, state: string, label: string|null}>, words_read: int, errors_count: int, correct_count: int, elapsed_seconds: int, wcpm: int, accuracy: int}  $score
      */
-    public function storeProbe(ReadingPassage $passage, User $user, array $score, int $startedAtTimestamp): ReadingProbe
-    {
+    public function storeProbe(
+        ReadingPassage $passage,
+        User $user,
+        array $score,
+        int $startedAtTimestamp,
+        ?string $readerName = null,
+    ): ReadingProbe {
+        $reader = trim((string) $readerName);
+
         return ReadingProbe::query()->create([
+            'reader_name' => $reader === '' ? null : mb_substr($reader, 0, 80),
             'public_id' => (string) Str::uuid(),
             'reading_passage_id' => $passage->getKey(),
             'user_id' => $user->getKey(),

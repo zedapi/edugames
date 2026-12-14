@@ -31,14 +31,21 @@ class SpeedReadingController extends Controller
 
     public function hub(Request $request, string $locale): View
     {
+        $tab = $request->user() !== null && QueryParam::string($request, 'tab') === ReadingPassageService::SCOPE_MINE
+            ? ReadingPassageService::SCOPE_MINE
+            : ReadingPassageService::SCOPE_PUBLIC;
+
         $passages = $this->passages->catalogue(
             $request->user(),
             QueryParam::string($request, 'language'),
             QueryParam::string($request, 'q'),
             QueryParam::string($request, 'grade'),
+            24,
+            $tab,
         );
 
         return view('pages.games.speed-reading-hub', [
+            'tab' => $tab,
             'title' => __('speed_reading.hub_title'),
             'passages' => $passages,
             'locale' => $locale,
@@ -67,6 +74,9 @@ class SpeedReadingController extends Controller
             'hubUrl' => route('games.speed-reading.hub', ['locale' => $locale]),
             'historyUrl' => route('games.speed-reading.history', ['locale' => $locale]),
             'isGuest' => $request->user() === null,
+            'durations' => ReadingProbeSession::DURATION_CHOICES,
+            'languageName' => \App\Support\ContentLanguages::map()[$passage->language]['native']
+                ?? strtoupper((string) $passage->language),
         ]);
     }
 
@@ -110,7 +120,13 @@ class SpeedReadingController extends Controller
 
         $score = $this->scorer->score((array) $validated['marks'], $passage->word_count, $run['elapsed']);
 
-        $probe = $this->passages->storeProbe($passage, $user, $score, $run['started_at']);
+        $probe = $this->passages->storeProbe(
+            $passage,
+            $user,
+            $score,
+            $run['started_at'],
+            $validated['reader_name'] ?? null,
+        );
 
         return ApiResponse::success('reading_probe_stored', 'speed_reading.messages.saved', [
             'probe_id' => $probe->public_id,
@@ -120,6 +136,7 @@ class SpeedReadingController extends Controller
             'errors_count' => $probe->errors_count,
             'correct_count' => $probe->correct_count,
             'elapsed_seconds' => $probe->elapsed_seconds,
+            'reader_name' => $probe->reader_name,
         ]);
     }
 

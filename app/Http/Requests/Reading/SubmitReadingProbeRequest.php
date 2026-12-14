@@ -25,6 +25,7 @@ class SubmitReadingProbeRequest extends FormRequest
             'marks.*.index' => ['required', 'integer', 'min:0'],
             'marks.*.state' => ['required', Rule::in([ReadingProbeScorer::STATE_CORRECT, ReadingProbeScorer::STATE_ERROR])],
             'marks.*.label' => ['nullable', Rule::in(ReadingProbeScorer::MISCUE_LABELS)],
+            'reader_name' => ['nullable', 'string', 'max:80'],
         ];
     }
 }

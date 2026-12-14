@@ -81,3 +81,66 @@ for (const viewport of WIDTHS) {
         });
     });
 }
+
+// The reading screen is the measured surface of this game: the dialog has to ask
+// for a length, the start has to be counted in, and only the word the reader is on
+// may answer a tap. Public passages need no credentials, so this runs everywhere.
+test.describe('the reading screen', () => {
+    test.use({ viewport: { width: 1280, height: 860 } });
+
+    test('asks for a length, counts in, and walks the words in order', async ({ page }) => {
+        await page.goto('/uz/games/speed-reading');
+        await dismissConsent(page);
+
+        const firstCard = page.locator('article a[href*="/games/speed-reading/"]').first();
+        test.skip(await firstCard.count() === 0, 'no public passage on this host');
+
+        await firstCard.click();
+        await page.waitForURL(/\/games\/speed-reading\/[^/]+$/);
+        await dismissConsent(page);
+
+        const dialog = page.getByRole('dialog').filter({ hasText: /./ }).first();
+        await expect(dialog).toBeVisible();
+
+        const oneMinute = dialog.locator('.sread-duration__option').first();
+        await oneMinute.click();
+        await expect(oneMinute).toHaveAttribute('aria-pressed', 'true');
+
+        await dialog.locator('button.sread-button--brand').click();
+
+        await expect(page.locator('.sread-countdown')).toBeVisible();
+        await expect(page.locator('.sread-word--current')).toBeVisible({ timeout: 10000 });
+
+        const words = page.locator('.sread-word');
+        await expect(words.first()).toBeEnabled();
+        await expect(words.nth(2)).toBeDisabled();
+
+        await words.first().click();
+        await expect(words.first()).toHaveClass(/sread-word--correct/);
+        await expect(words.nth(1)).toHaveClass(/sread-word--current/);
+
+        await expectNoHorizontalScroll(page);
+    });
+
+    test('resizes the text from the bar and keeps the choice', async ({ page }) => {
+        await page.goto('/uz/games/speed-reading');
+        await dismissConsent(page);
+
+        const firstCard = page.locator('article a[href*="/games/speed-reading/"]').first();
+        test.skip(await firstCard.count() === 0, 'no public passage on this host');
+
+        await firstCard.click();
+        await page.waitForURL(/\/games\/speed-reading\/[^/]+$/);
+
+        const measure = () => page.locator('.sread-text').evaluate(
+            (node) => Number.parseFloat(window.getComputedStyle(node).fontSize),
+        );
+
+        const before = await measure();
+        await page.locator('.game-play-topbar__end button').nth(1).click();
+        expect(await measure()).toBeGreaterThan(before);
+
+        await page.reload();
+        expect(await measure()).toBeGreaterThan(before);
+    });
+});

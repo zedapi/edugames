@@ -1,5 +1,12 @@
 import '../css/speed-reading.css';
 
+const FONT_SCALES = [0.85, 1, 1.15, 1.35, 1.6];
+const FONT_STORAGE_KEY = 'edugames:speed-reading:font-step';
+const DEFAULT_FONT_STEP = 1;
+const COUNTDOWN_FROM = 3;
+const COUNTDOWN_STEP_MS = 800;
+const GO_HOLD_MS = 500;
+
 const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
 const postJson = async (url, body) => {
@@ -26,21 +33,60 @@ const postJson = async (url, body) => {
     return { ok: response.ok, status: response.status, payload };
 };
 
+const readStoredFontStep = () => {
+    try {
+        const stored = Number.parseInt(window.localStorage?.getItem(FONT_STORAGE_KEY) ?? '', 10);
+
+        return Number.isInteger(stored) && stored >= 0 && stored < FONT_SCALES.length ? stored : DEFAULT_FONT_STEP;
+    } catch (error) {
+        return DEFAULT_FONT_STEP;
+    }
+};
+
+const writeStoredFontStep = (step) => {
+    try {
+        window.localStorage?.setItem(FONT_STORAGE_KEY, String(step));
+    } catch (error) {
+        // A private window refuses the write; the size still applies to this reading.
+    }
+};
+
 window.speedReadingBoard = (config = {}) => ({
-    running: false,
-    starting: false,
-    saving: false,
-    errorArmed: false,
-    elapsed: 0,
-    playToken: '',
+    // ready → countdown → running → finished; the modal owns `ready`.
+    phase: 'ready',
+    prepareOpen: true,
+    exitOpen: false,
+    durations: Array.isArray(config.durations) && config.durations.length > 0 ? config.durations : [60, 120, 180, 300],
+    durationSeconds: 0,
+    readerName: '',
+    countdownLabel: '',
+    countdownGo: false,
+    remaining: 0,
+    cursor: 0,
     marks: {},
     result: null,
     message: '',
-    exitOpen: false,
+    starting: false,
+    saving: false,
+    playToken: '',
+    fontStep: DEFAULT_FONT_STEP,
+    isFullscreen: false,
+    wordTotal: Number.isInteger(config.wordTotal) ? config.wordTotal : 0,
     ticker: 0,
+    countdownTimer: 0,
+    fullscreenListener: null,
 
     init() {
-        this.errorArmed = false;
+        this.chooseDuration(this.durations[0]);
+        this.fontStep = readStoredFontStep();
+        this.fullscreenListener = () => {
+            this.isFullscreen = Boolean(document.fullscreenElement);
+        };
+        document.addEventListener('fullscreenchange', this.fullscreenListener);
+    },
+
+    get running() {
+        return this.phase === 'running';
     },
 
     get markedCount() {
@@ -51,25 +97,145 @@ window.speedReadingBoard = (config = {}) => ({
         return Object.values(this.marks).filter((mark) => mark.state === 'error').length;
     },
 
-    get elapsedLabel() {
-        const minutes = Math.floor(this.elapsed / 60);
-        const seconds = this.elapsed % 60;
-
-        return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    get fontScale() {
+        return FONT_SCALES[this.fontStep] ?? 1;
     },
 
-    stateOf(index) {
-        return this.marks[index]?.state || '';
+    get canShrinkFont() {
+        return this.fontStep > 0;
     },
 
-    markLabel(index, word) {
-        const state = this.stateOf(index);
-
-        return state === '' ? word : `${word} — ${config.messages[state]}`;
+    get canGrowFont() {
+        return this.fontStep < FONT_SCALES.length - 1;
     },
 
-    async start() {
-        if (this.starting || this.running) {
+    get remainingLabel() {
+        const safe = Math.max(0, this.remaining);
+        const minutes = Math.floor(safe / 60);
+        const seconds = safe % 60;
+
+        return `${minutes}:${String(seconds).padStart(2, '0')}`;
+    },
+
+    get lowTime() {
+        return this.phase === 'running' && this.remaining <= 10;
+    },
+
+    shrinkFont() {
+        if (! this.canShrinkFont) {
+            return;
+        }
+
+        this.fontStep -= 1;
+        writeStoredFontStep(this.fontStep);
+    },
+
+    growFont() {
+        if (! this.canGrowFont) {
+            return;
+        }
+
+        this.fontStep += 1;
+        writeStoredFontStep(this.fontStep);
+    },
+
+    async toggleFullscreen() {
+        try {
+            if (document.fullscreenElement) {
+                await document.exitFullscreen();
+
+                return;
+            }
+
+            await document.documentElement.requestFullscreen();
+        } catch (error) {
+            // The browser refused the request; the reading continues windowed.
+        }
+    },
+
+    chooseDuration(seconds) {
+        this.durationSeconds = seconds;
+        // The bar shows the reading it is about to time, not a zero.
+        this.remaining = seconds;
+    },
+
+    isChosenDuration(seconds) {
+        return this.durationSeconds === seconds;
+    },
+
+    openPrepare() {
+        if (this.phase === 'running' || this.phase === 'countdown') {
+            return;
+        }
+
+        this.resetRun();
+        this.prepareOpen = true;
+    },
+
+    cancelPrepare() {
+        this.prepareOpen = false;
+    },
+
+    resetRun() {
+        this.stopTicker();
+        this.stopCountdown();
+        this.phase = 'ready';
+        this.cursor = 0;
+        this.marks = {};
+        this.result = null;
+        this.message = '';
+        this.playToken = '';
+        this.remaining = 0;
+        this.saving = false;
+        this.starting = false;
+    },
+
+    confirmPrepare() {
+        if (this.phase === 'countdown' || this.phase === 'running') {
+            return;
+        }
+
+        this.prepareOpen = false;
+        this.runCountdown();
+    },
+
+    runCountdown() {
+        this.phase = 'countdown';
+        this.countdownGo = false;
+        let value = COUNTDOWN_FROM;
+        this.countdownLabel = String(value);
+
+        this.countdownTimer = window.setInterval(() => {
+            value -= 1;
+
+            if (value > 0) {
+                this.countdownLabel = String(value);
+
+                return;
+            }
+
+            this.stopCountdown();
+            this.countdownGo = true;
+            this.countdownLabel = config.messages?.go || '';
+            this.countdownTimer = window.setTimeout(() => {
+                this.countdownTimer = 0;
+                this.countdownLabel = '';
+                this.countdownGo = false;
+                this.beginRun();
+            }, GO_HOLD_MS);
+        }, COUNTDOWN_STEP_MS);
+    },
+
+    stopCountdown() {
+        if (this.countdownTimer) {
+            window.clearInterval(this.countdownTimer);
+            window.clearTimeout(this.countdownTimer);
+            this.countdownTimer = 0;
+        }
+    },
+
+    async beginRun() {
+        if (this.starting || this.phase === 'running') {
             return;
         }
 
@@ -78,34 +244,94 @@ window.speedReadingBoard = (config = {}) => ({
         const { ok, payload } = await postJson(config.startUrl);
         this.starting = false;
 
-        if (!ok || !payload?.data?.play_token) {
-            this.message = config.messages.saveFailed;
+        if (! ok || ! payload?.data?.play_token) {
+            this.phase = 'ready';
+            this.prepareOpen = true;
+            this.message = config.messages?.saveFailed || '';
 
             return;
         }
 
         this.playToken = payload.data.play_token;
         this.marks = {};
+        this.cursor = 0;
         this.result = null;
-        this.errorArmed = false;
-        this.elapsed = 0;
-        this.running = true;
-        this.ticker = window.setInterval(() => {
-            this.elapsed += 1;
-        }, 1000);
+        this.remaining = this.durationSeconds;
+        this.phase = 'running';
+        this.ticker = window.setInterval(() => this.tick(), 1000);
     },
 
-    mark(index) {
-        if (!this.running) {
+    tick() {
+        if (this.phase !== 'running') {
             return;
         }
 
-        this.marks[index] = { index, state: this.errorArmed ? 'error' : 'correct' };
-        this.errorArmed = false;
+        this.remaining -= 1;
+
+        if (this.remaining <= 0) {
+            this.remaining = 0;
+            this.finish();
+        }
     },
 
-    armError() {
-        this.errorArmed = !this.errorArmed;
+    stateOf(index) {
+        return this.marks[index]?.state || '';
+    },
+
+    isCurrent(index) {
+        return this.phase === 'running' && index === this.cursor;
+    },
+
+    // Only the word the reader is on answers a tap: a probe is a sequence, so a click
+    // on a word further down the page would score every word between as read.
+    isMarkable(index) {
+        return this.isCurrent(index);
+    },
+
+    wordLabel(index, word) {
+        const state = this.stateOf(index);
+
+        if (state !== '') {
+            return `${word} — ${config.messages?.[state] || state}`;
+        }
+
+        return this.isCurrent(index) ? `${word} — ${config.messages?.current || ''}`.trim() : word;
+    },
+
+    mark(index) {
+        if (! this.isMarkable(index)) {
+            return;
+        }
+
+        this.marks[index] = { index, state: 'correct' };
+        this.advance();
+    },
+
+    markError() {
+        if (this.phase !== 'running') {
+            return;
+        }
+
+        this.marks[this.cursor] = { index: this.cursor, state: 'error' };
+        this.advance();
+    },
+
+    advance() {
+        this.cursor += 1;
+
+        if (this.wordTotal > 0 && this.cursor >= this.wordTotal) {
+            this.finish();
+
+            return;
+        }
+
+        this.focusCursor();
+    },
+
+    focusCursor() {
+        const node = this.$el?.querySelector?.(`[data-sread-index="${this.cursor}"]`);
+
+        node?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
     },
 
     stopTicker() {
@@ -116,25 +342,36 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     async finish() {
-        if (!this.running || this.saving) {
+        if (this.phase !== 'running' || this.saving) {
             return;
         }
 
         this.stopTicker();
-        this.running = false;
-        this.saving = true;
+        this.phase = 'finished';
         this.message = '';
+
+        if (this.markedCount === 0) {
+            this.playToken = '';
+            this.message = config.messages?.noWordsMarked || '';
+
+            return;
+        }
+
+        this.saving = true;
 
         const { ok, status, payload } = await postJson(config.submitUrl, {
             play_token: this.playToken,
             marks: Object.values(this.marks),
+            reader_name: this.readerName.trim(),
         });
 
         this.saving = false;
         this.playToken = '';
 
-        if (!ok || typeof payload?.data?.wcpm !== 'number') {
-            this.message = status === 401 ? config.messages.signInToSave : config.messages.saveFailed;
+        if (! ok || typeof payload?.data?.wcpm !== 'number') {
+            this.message = status === 401
+                ? (config.messages?.signInToSave || '')
+                : (config.messages?.saveFailed || '');
 
             return;
         }
@@ -143,15 +380,8 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     restart() {
-        this.stopTicker();
-        this.running = false;
-        this.saving = false;
-        this.errorArmed = false;
-        this.elapsed = 0;
-        this.marks = {};
-        this.result = null;
-        this.message = '';
-        this.playToken = '';
+        this.resetRun();
+        this.prepareOpen = true;
     },
 
     requestExit() {
@@ -164,10 +394,17 @@ window.speedReadingBoard = (config = {}) => ({
 
     confirmExit() {
         this.stopTicker();
+        this.stopCountdown();
         window.location.assign(config.hubUrl);
     },
 
     destroy() {
         this.stopTicker();
+        this.stopCountdown();
+
+        if (this.fullscreenListener) {
+            document.removeEventListener('fullscreenchange', this.fullscreenListener);
+            this.fullscreenListener = null;
+        }
     },
 });

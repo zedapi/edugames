@@ -60,38 +60,45 @@
     background-color: var(--color-gray-800);
 }
 
-/* The reading text is the thing being measured, so it scales with the
-   viewport instead of sitting at one desktop size on a phone. */
+.sread-text {
+    font-size: calc(clamp(18px, 1rem + 0.6vw, 22px) * var(--sread-font-scale, 1));
+}
+
 .sread-paragraph {
-    margin-bottom: 14px;
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    font-size: clamp(18px, 1rem + 0.7vw, 24px);
-    line-height: 1.9;
+    gap: 8px;
+    margin-bottom: 18px;
+    line-height: 1.6;
 }
 
+/* Every word is its own card: the reader follows one box at a time, so the box has
+   to be visible before it is marked, not only after. */
 .sread-word {
-    border-radius: var(--radius-sm);
-    border: 0;
-    background-color: transparent;
-    padding: 2px 6px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-gray-200);
+    background-color: var(--color-white);
+    padding: 6px 12px;
     font: inherit;
     color: inherit;
-    cursor: pointer;
+    cursor: default;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
-/* A word is the tap target of this game; on a touch screen the 2px padding
-   left it well under the 44px guidance, so the box grows where there is no
-   hover pointer rather than everywhere. */
+.dark .sread-word {
+    border-color: var(--color-gray-700);
+    background-color: var(--color-gray-800);
+}
+
+/* A word is the tap target of this game, so the box grows where there is no hover
+   pointer rather than everywhere. */
 @media (pointer: coarse) {
     .sread-word {
-        padding: 8px 10px;
+        padding: 8px 14px;
     }
 
     .sread-paragraph {
-        gap: 4px;
-        line-height: 2.1;
+        line-height: 1.8;
     }
 }
 
@@ -100,28 +107,34 @@
     outline-offset: 2px;
 }
 
+.sread-word--current {
+    border-color: var(--color-brand-500);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-500) 22%, transparent);
+    cursor: pointer;
+}
+
 .sread-word--correct {
+    border-color: var(--color-success-200);
     background-color: var(--color-success-50);
     color: var(--color-success-700);
-    box-shadow: inset 0 0 0 1px var(--color-success-200);
 }
 
 .dark .sread-word--correct {
+    border-color: color-mix(in srgb, var(--color-success-500) 35%, transparent);
     background-color: color-mix(in srgb, var(--color-success-500) 18%, transparent);
     color: var(--color-success-300);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-success-500) 35%, transparent);
 }
 
 .sread-word--error {
+    border-color: var(--color-error-200);
     background-color: var(--color-error-50);
     color: var(--color-error-700);
-    box-shadow: inset 0 0 0 1px var(--color-error-200);
 }
 
 .dark .sread-word--error {
+    border-color: color-mix(in srgb, var(--color-error-500) 35%, transparent);
     background-color: color-mix(in srgb, var(--color-error-500) 18%, transparent);
     color: var(--color-error-300);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-error-500) 35%, transparent);
 }
 
 .sread-plain {
@@ -208,12 +221,6 @@
     }
 }
 
-.sread-hint {
-    text-align: center;
-    font-size: 14px;
-    color: var(--color-gray-500);
-}
-
 .sread-notice {
     border-radius: var(--radius-lg);
     background-color: var(--color-warning-50);
@@ -264,4 +271,140 @@
     font-size: clamp(20px, 1rem + 0.8vw, 26px);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+}
+
+/* The 3-2-1 overlay mirrors the tug-of-war start (resources/tug-of-war/style.css):
+   the same dark wash and one oversized glyph, so a start reads the same in both games. */
+.sread-countdown {
+    position: fixed;
+    inset: 0;
+    z-index: 100130;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgb(3 7 18 / 0.82);
+    font-size: clamp(64px, 16vw, 140px);
+    font-weight: 800;
+    line-height: 1;
+    color: var(--color-white);
+    text-shadow: 0 0 24px color-mix(in srgb, var(--color-brand-500) 85%, transparent);
+}
+
+.sread-countdown__value {
+    animation: sread-countdown-pop 0.8s ease-out;
+}
+
+.sread-countdown--go {
+    font-size: clamp(36px, 9vw, 86px);
+    color: var(--color-success-400);
+    text-shadow: 0 0 24px color-mix(in srgb, var(--color-success-500) 85%, transparent);
+}
+
+@keyframes sread-countdown-pop {
+    0% {
+        opacity: 0;
+        transform: scale(0.55);
+    }
+
+    45% {
+        opacity: 1;
+        transform: scale(1.08);
+    }
+
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sread-countdown__value {
+        animation: none;
+    }
+}
+
+.sread-timer {
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(18px, 1rem + 0.8vw, 24px);
+    font-weight: 700;
+}
+
+.sread-timer--low {
+    color: var(--color-error-500);
+}
+
+.sread-duration {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.sread-duration__option {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-gray-200);
+    background-color: var(--color-white);
+    padding: 8px 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-gray-700);
+    cursor: pointer;
+}
+
+.dark .sread-duration__option {
+    border-color: var(--color-gray-700);
+    background-color: var(--color-gray-900);
+    color: var(--color-gray-200);
+}
+
+.sread-duration__option[aria-pressed='true'] {
+    border-color: var(--color-brand-500);
+    background-color: var(--color-brand-500);
+    color: var(--color-white);
+}
+
+.sread-prepare__summary {
+    border-radius: var(--radius-lg);
+    background-color: var(--color-gray-50);
+    padding: 12px 14px;
+}
+
+.dark .sread-prepare__summary {
+    background-color: var(--color-gray-800);
+}
+
+.sread-field {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-gray-200);
+    background-color: var(--color-white);
+    padding: 10px 14px;
+    font-size: 15px;
+    color: var(--color-gray-800);
+}
+
+.dark .sread-field {
+    border-color: var(--color-gray-700);
+    background-color: var(--color-gray-900);
+    color: var(--color-white);
+}
+
+.sread-hint {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-brand-600);
+}
+
+.dark .sread-hint {
+    color: var(--color-brand-300);
 }

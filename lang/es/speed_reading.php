@@ -58,6 +58,8 @@ return [
     ],
 
     'filters' => [
+        'tabs_label' => 'Lista de textos',
+        'mine' => 'Mis textos',
         'all_languages' => 'Todos los idiomas',
         'all_grades' => 'Todos los cursos',
         'search_placeholder' => 'Buscar por título',
@@ -71,17 +73,31 @@ return [
         'mark_error' => 'Error',
         'state_correct' => 'correcta',
         'state_error' => 'error',
-        'mode_hint' => 'Toque una palabra para marcarla. El botón de error se aplica solo a la siguiente palabra.',
-        'elapsed' => 'Tiempo',
+        'mode_hint' => 'Toque la palabra leída: solo se marca la palabra resaltada.',
         'marked' => 'Marcadas',
         'errors' => 'Errores',
         'exit_confirm_title' => '¿Salir de la lectura?',
         'exit_confirm_body' => 'Las marcas de esta lectura no se guardan.',
         'exit_confirm_action' => 'Salir',
+        'prepare_title' => 'Preparación de la lectura',
+        'prepare_description' => 'Elija la duración; la lectura empieza tras una cuenta de 3-2-1.',
+        'duration' => 'Duración',
+        'duration_option' => ':count min',
+        'reader' => '¿Quién lee?',
+        'reader_placeholder' => 'Nombre del alumno',
+        'reader_hint' => 'Opcional: el resultado se guarda con este nombre.',
+        'countdown_go' => 'Ya',
+        'remaining' => 'Tiempo restante',
+        'state_current' => 'siguiente',
+        'font_smaller' => 'Texto más pequeño',
+        'font_larger' => 'Texto más grande',
+        'fullscreen_enter' => 'Pantalla completa',
+        'fullscreen_exit' => 'Salir de pantalla completa',
         'guest_notice' => 'Inicie sesión para guardar el resultado de la lectura.',
     ],
 
     'result' => [
+        'reader' => 'Lector',
         'title' => 'Resultado',
         'wcpm' => 'Palabras correctas por minuto',
         'accuracy' => 'Precisión',
@@ -100,6 +116,7 @@ return [
     ],
 
     'history' => [
+        'reader' => 'Lector',
         'empty_title' => 'Todavía no hay lecturas guardadas',
         'subtitle' => 'La fecha, la velocidad y la precisión de cada lectura guardada.',
         'empty' => 'Termine de leer un texto en voz alta y aquí se guardarán la velocidad y la precisión.',
@@ -111,6 +128,8 @@ return [
     ],
 
     'list' => [
+        'empty_mine_title' => 'Todavía no tiene textos',
+        'empty_mine' => 'Cree un texto nuevo y aparecerá aquí.',
         'empty_title' => 'Todavía no hay textos',
         'empty_filtered_title' => 'Ningún texto coincide con los filtros',
         'empty_filtered' => 'Quita los filtros para ver la lista completa.',

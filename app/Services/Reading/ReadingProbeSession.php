@@ -17,6 +17,13 @@ final class ReadingProbeSession
 {
     public const MAX_ELAPSED_SECONDS = 3600;
 
+    /**
+     * The reading lengths the start dialog offers, in seconds.
+     *
+     * @var list<int>
+     */
+    public const DURATION_CHOICES = [60, 120, 180, 300];
+
     private const OUTSTANDING_RUNS = 4;
 
     public function __construct(

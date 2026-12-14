@@ -58,6 +58,8 @@ return [
     ],
 
     'filters' => [
+        'tabs_label' => 'Passage list',
+        'mine' => 'My passages',
         'all_languages' => 'Every language',
         'all_grades' => 'Every grade',
         'search_placeholder' => 'Search by title',
@@ -71,17 +73,31 @@ return [
         'mark_error' => 'Error',
         'state_correct' => 'correct',
         'state_error' => 'error',
-        'mode_hint' => 'Tap a word to mark it. The error button applies to the next word only.',
-        'elapsed' => 'Time',
+        'mode_hint' => 'Tap the word that was read — only the highlighted word is marked.',
         'marked' => 'Marked',
         'errors' => 'Errors',
         'exit_confirm_title' => 'Leave the reading?',
         'exit_confirm_body' => 'The marks of this reading are not saved.',
         'exit_confirm_action' => 'Leave',
+        'prepare_title' => 'Ready to read',
+        'prepare_description' => 'Choose the length, then the reading starts after a 3-2-1 count.',
+        'duration' => 'Length',
+        'duration_option' => ':count min',
+        'reader' => 'Who is reading?',
+        'reader_placeholder' => 'Pupil\'s name',
+        'reader_hint' => 'Optional — the result is saved under this name.',
+        'countdown_go' => 'Go',
+        'remaining' => 'Time left',
+        'state_current' => 'next',
+        'font_smaller' => 'Smaller text',
+        'font_larger' => 'Larger text',
+        'fullscreen_enter' => 'Full screen',
+        'fullscreen_exit' => 'Leave full screen',
         'guest_notice' => 'Sign in to keep the result of this reading.',
     ],
 
     'result' => [
+        'reader' => 'Reader',
         'title' => 'Result',
         'wcpm' => 'Words correct per minute',
         'accuracy' => 'Accuracy',
@@ -100,6 +116,7 @@ return [
     ],
 
     'history' => [
+        'reader' => 'Reader',
         'empty_title' => 'No reading saved yet',
         'subtitle' => 'The date, speed and accuracy of every reading you saved.',
         'empty' => 'Finish reading a passage aloud and its speed and accuracy are kept here.',
@@ -111,6 +128,8 @@ return [
     ],
 
     'list' => [
+        'empty_mine_title' => 'You have no passages yet',
+        'empty_mine' => 'Write a new passage and it appears here.',
         'empty_title' => 'No passage yet',
         'empty_filtered_title' => 'No passage matches the filters',
         'empty_filtered' => 'Clear the filters to see the whole list.',

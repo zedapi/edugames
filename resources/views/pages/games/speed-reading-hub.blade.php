@@ -9,6 +9,17 @@
         $buttonClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5';
         $brandButtonClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600';
 
+        $tabs = [['key' => \App\Services\Reading\ReadingPassageService::SCOPE_PUBLIC, 'label' => __('games.public_label'), 'icon' => 'shield-check']];
+
+        if (auth()->check()) {
+            $tabs[] = ['key' => \App\Services\Reading\ReadingPassageService::SCOPE_MINE, 'label' => __('speed_reading.filters.mine'), 'icon' => 'user-profile'];
+        }
+
+        $segActive = 'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-white px-4 py-1.5 text-sm font-semibold text-gray-900 shadow-theme-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:bg-gray-900 dark:text-white sm:flex-none';
+        $segIdle = 'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-medium text-gray-600 transition hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:text-gray-400 dark:hover:text-gray-200 sm:flex-none';
+
+        $tabQuery = $tab === \App\Services\Reading\ReadingPassageService::SCOPE_MINE ? ['tab' => $tab] : [];
+
         $appliedFilters = array_filter([
             'q' => $search,
             'language' => $language,
@@ -43,7 +54,31 @@
                     ] : []),
                 ])
 
-                <form method="GET" action="{{ $hubUrl }}" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
+                @if (count($tabs) > 1)
+                    <div
+                        class="mt-4 flex w-full rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06] sm:inline-flex sm:w-auto"
+                        role="tablist"
+                        aria-label="{{ __('speed_reading.filters.tabs_label') }}"
+                    >
+                        @foreach ($tabs as $tabOption)
+                            <a
+                                href="{{ route('games.speed-reading.hub', ['locale' => $locale, ...($tabOption['key'] === \App\Services\Reading\ReadingPassageService::SCOPE_MINE ? ['tab' => $tabOption['key']] : []), ...$appliedFilters]) }}"
+                                role="tab"
+                                aria-selected="{{ $tab === $tabOption['key'] ? 'true' : 'false' }}"
+                                class="{{ $tab === $tabOption['key'] ? $segActive : $segIdle }}"
+                            >
+                                <x-menu.icon :name="$tabOption['icon']" class="h-4 w-4" aria-hidden="true" />
+                                {{ $tabOption['label'] }}
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
+
+                <form method="GET" action="{{ $hubUrl }}" class="mt-3 grid grid-cols-1 gap-3 rounded-2xl bg-gray-50 p-3 dark:bg-white/[0.03] sm:grid-cols-2 sm:p-4 lg:flex lg:flex-wrap lg:items-center">
+                    @if ($tabQuery !== [])
+                        <input type="hidden" name="tab" value="{{ $tab }}">
+                    @endif
+
                     <div class="sm:col-span-2 lg:w-72">
                         <label class="sr-only" for="passage-search">{{ __('speed_reading.actions.search') }}</label>
                         <input
@@ -85,7 +120,7 @@
                         </button>
 
                         @if ($appliedFilters !== [])
-                            <a href="{{ $hubUrl }}" class="{{ $buttonClass }}">
+                            <a href="{{ route('games.speed-reading.hub', ['locale' => $locale, ...$tabQuery]) }}" class="{{ $buttonClass }}">
                                 <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
                                 {{ __('speed_reading.filters.clear') }}
                             </a>
@@ -102,7 +137,7 @@
                                 $chipLabel = $field === 'language' ? ($languageNames[$value] ?? strtoupper((string) $value)) : (string) $value;
                             @endphp
                             <a
-                                href="{{ route('games.speed-reading.hub', ['locale' => $locale, ...$remaining]) }}"
+                                href="{{ route('games.speed-reading.hub', ['locale' => $locale, ...$tabQuery, ...$remaining]) }}"
                                 class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700 transition hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
                             >
                                 <span class="max-w-[12rem] truncate">{{ $chipLabel }}</span>
@@ -119,14 +154,14 @@
                         <x-menu.icon :name="$appliedFilters !== [] ? 'filter' : 'book-open'" class="h-7 w-7 text-brand-500" aria-hidden="true" />
                     </div>
                     <h2 class="text-lg font-semibold text-gray-900 dark:text-white/90">
-                        {{ $appliedFilters !== [] ? __('speed_reading.list.empty_filtered_title') : __('speed_reading.list.empty_title') }}
+                        {{ $appliedFilters !== [] ? __('speed_reading.list.empty_filtered_title') : ($tab === \App\Services\Reading\ReadingPassageService::SCOPE_MINE ? __('speed_reading.list.empty_mine_title') : __('speed_reading.list.empty_title')) }}
                     </h2>
                     <p class="mt-2 max-w-md text-sm text-gray-600 dark:text-gray-400">
-                        {{ $appliedFilters !== [] ? __('speed_reading.list.empty_filtered') : __('speed_reading.list.empty') }}
+                        {{ $appliedFilters !== [] ? __('speed_reading.list.empty_filtered') : ($tab === \App\Services\Reading\ReadingPassageService::SCOPE_MINE ? __('speed_reading.list.empty_mine') : __('speed_reading.list.empty')) }}
                     </p>
 
                     @if ($appliedFilters !== [])
-                        <a href="{{ $hubUrl }}" class="{{ $buttonClass }} mt-5">
+                        <a href="{{ route('games.speed-reading.hub', ['locale' => $locale, ...$tabQuery]) }}" class="{{ $buttonClass }} mt-5">
                             <x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />
                             {{ __('speed_reading.filters.clear') }}
                         </a>

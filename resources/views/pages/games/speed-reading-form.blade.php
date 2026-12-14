@@ -207,13 +207,33 @@
                                 <x-menu.icon name="image" class="h-4 w-4 text-brand-500" />
                                 {{ __('speed_reading.fields.cover_image') }}
                             </label>
-                            <input
-                                id="passage-cover"
-                                name="cover_image"
-                                type="file"
-                                class="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-600 outline-hidden transition file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-brand-600 hover:file:bg-brand-100 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:file:bg-brand-500/10 dark:file:text-brand-300"
-                                accept="{{ implode(',', \App\Support\UploadPolicy::displayImageAccept()) }}"
-                            >
+                            {{-- The native control prints the browser's own label, which is not
+                                 the page's locale; the file input stays off-screen behind a
+                                 button this application writes. --}}
+                            <div x-data="{ coverName: '' }">
+                                <input
+                                    id="passage-cover"
+                                    name="cover_image"
+                                    type="file"
+                                    class="sr-only"
+                                    accept="{{ implode(',', \App\Support\UploadPolicy::displayImageAccept()) }}"
+                                    x-ref="cover"
+                                    x-on:change="coverName = $event.target.files?.[0]?.name ?? ''"
+                                >
+
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        class="{{ $secondaryButtonClass }} border-dashed"
+                                        x-on:click="$refs.cover.click()"
+                                    >
+                                        <x-menu.icon name="upload" class="h-4 w-4" aria-hidden="true" />
+                                        <span x-text="coverName === '' ? @js(__('games.builder.upload_image')) : @js(__('games.builder.replace_image'))">{{ __('games.builder.upload_image') }}</span>
+                                    </button>
+
+                                    <span class="min-w-0 truncate text-xs text-gray-600 dark:text-gray-300" x-cloak x-show="coverName !== ''" x-text="coverName"></span>
+                                </div>
+                            </div>
                             <p class="{{ $hintClass }}">{{ __('speed_reading.hints.cover_image') }}</p>
 
                             @if ($passage?->cover_media_id)
