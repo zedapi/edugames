@@ -54,7 +54,7 @@ function badgeCardMap(string $html): array
 it('declares an explicit guest capability flag for every catalog game', function (): void {
     $catalog = badgeCatalog();
 
-    $this->assertCount(13, $catalog);
+    $this->assertCount(14, $catalog);
 
     $kinds = [];
 
@@ -65,7 +65,7 @@ it('declares an explicit guest capability flag for every catalog game', function
     }
 
     $this->assertSame('sign-in', $kinds['online_quiz']);
-    $this->assertSame(['guest' => 12, 'sign-in' => 1], array_count_values($kinds));
+    $this->assertSame(['guest' => 13, 'sign-in' => 1], array_count_values($kinds));
 });
 
 it('badges only the card that needs an account, and leaves the other twelve silent', function (string $locale): void {
