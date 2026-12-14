@@ -121,18 +121,16 @@ test.describe('the reading screen', () => {
 
         await expectNoHorizontalScroll(page);
 
-        // finishing hands the numbers to a dialog, not to a panel under the text;
-        // a guest cannot save a reading, so there the notice answers instead
-        await page.locator('.sread-controls .sread-button--brand').click();
-
-        if (EMAIL === '' || PASSWORD === '') {
-            await expect(page.locator('.sread-notice').last()).toBeVisible({ timeout: 10000 });
-
-            return;
-        }
+        // finishing hands the numbers to a dialog, not to a panel under the text; a guest
+        // gets the same dialog with the line that says the reading was not kept.
+        // The bar holds a hidden Start beside the visible Finish, both brand buttons.
+        await page.locator('.sread-controls .sread-button--brand:visible').click();
 
         await expect(page.locator('.sread-result__headline')).toBeVisible({ timeout: 10000 });
         await expect(page.locator('.sread-result__row').first()).toBeVisible();
+
+        const notSaved = page.locator('.sread-result__notice');
+        await expect(notSaved).toBeVisible({ visible: EMAIL === '' || PASSWORD === '' });
     });
 
     test('resizes the text from the bar and keeps the choice', async ({ page }) => {
