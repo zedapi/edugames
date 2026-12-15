@@ -132,8 +132,12 @@ class SearchService
             $titleBindings = [$folded, $this->escapeLike($folded).' %', $prefix];
         }
 
+        // The three window layers below materialize this projection into a temporary table
+        // each, and a temporary table holding TEXT columns is built on disk, so carrying
+        // title/description/url/icon/image_url through them costs an order of magnitude;
+        // the display payload is joined back by primary key after the ranking is done.
         $base = SearchDocument::query()
-            ->select(['id', 'category', 'title', 'description', 'url', 'icon', 'image_url', 'visibility', 'owner_id', 'weight', 'popularity', 'source_updated_at'])
+            ->select(['id', 'category', 'visibility', 'owner_id', 'weight', 'popularity', 'source_updated_at'])
             ->where('status', 'active')->whereIn('category', self::types())
             ->where(fn (Builder $b) => $b->whereNull('locale')->orWhere('locale', $locale))
             ->where(function (Builder $b) use ($user): void {
@@ -204,19 +208,28 @@ class SearchService
 
             $ranked = SearchDocument::query()->fromSub($base->toBase(), 'matching')
                 ->selectRaw('matching.*, ROW_NUMBER() OVER (PARTITION BY category ORDER BY is_owned DESC, rank_score DESC, weight DESC, popularity DESC, source_updated_at DESC, id DESC) AS category_rank, ROW_NUMBER() OVER (PARTITION BY category ORDER BY rank_score DESC, id DESC) AS score_rank');
-            $headed = SearchDocument::query()->fromSub($ranked->toBase(), 'ranked')
-                ->selectRaw('ranked.*, AVG(CASE WHEN score_rank <= 3 THEN rank_score ELSE NULL END) OVER (PARTITION BY category) AS category_head, MAX(rank_score) OVER (PARTITION BY category) AS category_top, MAX(weight) OVER (PARTITION BY category) AS category_weight');
-            $scored = SearchDocument::query()->fromSub($headed->toBase(), 'headed')
-                ->selectRaw('headed.*, MAX(category_head) OVER () AS best_head');
-            $rows = SearchDocument::query()->fromSub($scored->toBase(), 'candidates')
-                ->select('candidates.*')->where('category_rank', '<=', self::CATEGORY_DEPTH);
+            // These four numbers are per-category aggregates and one global maximum, so they
+            // carry the same value for every row of a category; computed as window functions
+            // they cost a sort of the whole match set per layer, and as a GROUP BY they cost
+            // one row per category. `heads` therefore holds one row per category, and the
+            // inner join loses nothing because it is grouped from the same match set.
+            $heads = SearchDocument::query()->fromSub($ranked->toBase(), 'ranked')
+                ->selectRaw('category, AVG(CASE WHEN score_rank <= 3 THEN rank_score ELSE NULL END) AS category_head, MAX(rank_score) AS category_top, MAX(weight) AS category_weight')
+                ->groupBy('category');
+            $scored = SearchDocument::query()->fromSub($heads->toBase(), 'heads')
+                ->selectRaw('heads.*, MAX(category_head) OVER () AS best_head');
+            $rows = SearchDocument::query()->fromSub($ranked->toBase(), 'candidates')
+                ->joinSub($scored->toBase(), 'heads', 'heads.category', '=', 'candidates.category')
+                ->join('search_documents as payload', 'payload.id', '=', 'candidates.id')
+                ->select('candidates.*', 'heads.category_head', 'heads.category_top', 'heads.category_weight', 'heads.best_head', 'payload.title', 'payload.description', 'payload.url', 'payload.icon', 'payload.image_url')
+                ->where('category_rank', '<=', self::CATEGORY_DEPTH);
 
             if ($type !== 'all') {
-                $rows->where('category', $type)->orderBy('category_rank')->offset(($page - 1) * self::PAGE_SIZE)->limit(self::PAGE_SIZE);
+                $rows->where('candidates.category', $type)->orderBy('category_rank')->offset(($page - 1) * self::PAGE_SIZE)->limit(self::PAGE_SIZE);
             } elseif ($layout === 'blocks') {
-                $rows->where('category_rank', '<=', self::ROWS_PER_BLOCK)->orderByDesc('category_head')->orderByDesc('category_weight')->orderBy('category')->orderBy('category_rank');
+                $rows->where('category_rank', '<=', self::ROWS_PER_BLOCK)->orderByDesc('category_head')->orderByDesc('category_weight')->orderBy('candidates.category')->orderBy('category_rank');
             } else {
-                $rows->orderByRaw('CASE WHEN category_head < best_head * ? THEN 1 ELSE 0 END', [self::DROPDOWN_FLOOR])->orderByRaw('1.0 * rank_score / CASE WHEN category_top = 0 THEN 1 ELSE category_top END DESC')->orderBy('category_rank')->orderByDesc('category_head')->orderBy('category')->limit($limit);
+                $rows->orderByRaw('CASE WHEN category_head < best_head * ? THEN 1 ELSE 0 END', [self::DROPDOWN_FLOOR])->orderByRaw('1.0 * rank_score / CASE WHEN category_top = 0 THEN 1 ELSE category_top END DESC')->orderBy('category_rank')->orderByDesc('category_head')->orderBy('candidates.category')->limit($limit);
             }
             $documents = $this->fetchDocuments($rows);
         } catch (QueryException $exception) {
