@@ -82,6 +82,7 @@ class SitemapController extends Controller
                 '/games/jeopardy',
                 '/games/tickets',
                 '/games/online',
+                '/games/speed-reading',
                 // The hub itself (`/games/online-quiz`) is deliberately absent: it lists the
                 // signed-in author's own subjects and sends a guest to login, and a crawler is a
                 // guest. The live page is what the old site had indexed here and answers a guest.

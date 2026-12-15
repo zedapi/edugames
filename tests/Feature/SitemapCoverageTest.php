@@ -44,6 +44,8 @@ it('includes free games and public dynamic content in the sitemap', function () 
         ->assertOk()
         ->assertHeader('content-type', 'application/xml')
         ->assertSee('/uz/games/flags', false)
+        // a listed, guest-playable game belongs in the sitemap like the others
+        ->assertSee('/uz/games/speed-reading', false)
         ->assertSee('/uz/videos/flags-basics', false)
         ->assertSee('/uz/games/'.$uuid, false);
 });
