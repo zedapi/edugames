@@ -43,14 +43,22 @@ it('keeps the display payload out of the ranked subquery', function (): void {
 
     $this->getJson('/api/search?q=kimyo')->assertOk();
 
+    // The ranked subquery is embedded in the outer ranking statement, so this is the
+    // statement that carries it; splitting the pipeline would re-point the selector.
     $ranking = collect($statements)->first(fn (string $sql): bool => str_contains($sql, 'category_rank'));
     expect($ranking)->not->toBeNull();
 
-    // `description` and `image_url` still read inside the score expression, so the fingerprint
-    // is the projection list the window layers carry, not the mention of a column anywhere.
+    // `title`, `description` and `image_url` still read inside the score expression, so they
+    // cannot fingerprint the projection; `url` and `icon` are read nowhere but the payload
+    // select list, which sits after the subquery. Word boundaries keep `image_url` out of
+    // the `url` match.
     $bare = str_replace(['"', '`'], '', (string) $ranking);
-    expect($bare)->toContain('select id, category, visibility, owner_id, weight, popularity, source_updated_at,')
-        ->and($bare)->not->toContain('select id, category, title, description, url, icon, image_url,');
+    // Sliced from the first subquery, because the outer select list legitimately names
+    // every payload column it joins back.
+    $start = (int) strpos($bare, 'from (select');
+    $matching = substr($bare, $start, (int) strpos($bare, 'as matching') - $start);
+    expect($matching)->not->toMatch('/\burl\b/')
+        ->and($matching)->not->toMatch('/\bicon\b/');
 });
 
 /**
@@ -70,12 +78,11 @@ it('derives the per-category head values from a grouped subquery, not a window o
 
     $this->getJson('/api/search?q=kimyo')->assertOk();
 
+    // As above, the grouped subquery is embedded in the outer ranking statement.
     $ranking = collect($statements)->first(fn (string $sql): bool => str_contains($sql, 'category_head'));
     expect($ranking)->not->toBeNull();
 
     $bare = str_replace(['"', '`'], '', (string) $ranking);
     expect($bare)->toContain('group by category')
-        ->and($bare)->not->toContain('OVER (PARTITION BY category) AS category_head')
-        ->and($bare)->not->toContain('OVER (PARTITION BY category) AS category_top')
-        ->and($bare)->not->toContain('OVER (PARTITION BY category) AS category_weight');
+        ->and($bare)->not->toMatch('/over\s*\(\s*partition\s+by\s+category\s*\)\s+as\s+category_(head|top|weight)/i');
 });
