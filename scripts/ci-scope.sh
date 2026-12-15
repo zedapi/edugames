@@ -89,14 +89,15 @@ EOF
 
 [ -n "$class" ] || full "the diff names no file"
 
-# A locale diff may skip the suites only while no key moves: a key added,
-# removed or renamed is a runtime failure that only the suites catch.
+# A locale diff may skip the suites only while no key moves and no changed value
+# is asserted anywhere: a key added, removed or renamed is a runtime failure, and
+# a value this repository's tests assert as a literal is a red test, and the
+# suites being skipped are what would have caught either.
 if [ "$class" = locale ]; then
     command -v php >/dev/null 2>&1 || full "no php on PATH to compare locale key sets"
     TMP="$(mktemp -d "${TMPDIR:-/tmp}/ci-scope.XXXXXX")" || full "cannot create a temporary directory"
 
     keys_of() {
-        git show "$1:$2" > "$TMP/file.php" 2>/dev/null || return 1
         php -d error_reporting=0 -d display_errors=0 -r '
 $data = require $argv[1];
 if (! is_array($data)) { exit(1); }
@@ -111,17 +112,110 @@ $walk = function ($node, $prefix) use (&$walk, &$keys) {
 $walk($data, "");
 sort($keys);
 echo implode("\n", $keys), "\n";
-' "$TMP/file.php" 2>/dev/null || return 1
+' "$1" 2>/dev/null
     }
 
+    # Both sides of every key whose value moved, base64 per line so a value
+    # holding a newline or a quote survives the hand-off.
+    changed_values_of() {
+        php -d error_reporting=0 -d display_errors=0 -r '
+$flatten = function ($node, $prefix, &$out) use (&$flatten) {
+    foreach ($node as $key => $value) {
+        $flat = $prefix === "" ? (string) $key : $prefix . "." . $key;
+        if (is_array($value)) { $flatten($value, $flat, $out); continue; }
+        if (! is_string($value)) { exit(1); }
+        $out[$flat] = $value;
+    }
+};
+$before = require $argv[1];
+$after = require $argv[2];
+if (! is_array($before) || ! is_array($after)) { exit(1); }
+$old = [];
+$new = [];
+$flatten($before, "", $old);
+$flatten($after, "", $new);
+foreach ($new as $key => $value) {
+    if (! array_key_exists($key, $old)) { echo base64_encode($value), "\n"; continue; }
+    if ($old[$key] === $value) { continue; }
+    echo base64_encode($value), "\n", base64_encode($old[$key]), "\n";
+}
+foreach ($old as $key => $value) {
+    if (! array_key_exists($key, $new)) { echo base64_encode($value), "\n"; }
+}
+' "$1" "$2" 2>/dev/null
+    }
+
+    : > "$TMP/values"
     while IFS= read -r path; do
         [ -n "$path" ] || continue
-        before="$(keys_of "$merge_base" "$path")" || full "$path cannot be read or parsed at $merge_base"
-        after="$(keys_of "$head" "$path")" || full "$path cannot be read or parsed at $head"
+        git show "$merge_base:$path" > "$TMP/before.php" 2>/dev/null || full "$path is not readable at $merge_base"
+        git show "$head:$path" > "$TMP/after.php" 2>/dev/null || full "$path is not readable at $head"
+        before="$(keys_of "$TMP/before.php")" || full "$path cannot be parsed at $merge_base"
+        after="$(keys_of "$TMP/after.php")" || full "$path cannot be parsed at $head"
         [ "$before" = "$after" ] || full "$path changes its translation key set"
+        changed_values_of "$TMP/before.php" "$TMP/after.php" >> "$TMP/values" \
+            || full "$path holds a value this classifier cannot compare"
     done <<EOF
 $locale_files
 EOF
+
+    if [ -s "$TMP/values" ]; then
+        [ -d tests ] || full "no tests/ tree to prove the changed values are unasserted"
+        verdict="$(php -d error_reporting=0 -d display_errors=0 -r '
+$values = [];
+while (($line = fgets(STDIN)) !== false) {
+    $line = trim($line);
+    if ($line === "") { continue; }
+    $value = base64_decode($line, true);
+    if ($value === false || $value === "") { echo "a changed translation value is empty or unreadable"; exit(1); }
+    $values[] = $value;
+}
+if ($values === []) { exit(0); }
+$snippet = function ($text) {
+    $text = preg_replace("/\s+/u", " ", $text);
+    return mb_strlen($text) > 48 ? mb_substr($text, 0, 48) . "..." : $text;
+};
+$literalDirs = ["tests/Feature", "tests/Unit", "tests/browser"];
+$assertions = "/\b(?:assertSee|assertSeeText|assertDontSee|toContainText|getByText|toHaveText)\(\s*([\x27\"])((?:\\\\.|(?!\\1).)*)\\1/s";
+$literals = [];
+$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("tests", FilesystemIterator::SKIP_DOTS));
+foreach ($files as $file) {
+    if (! $file->isFile()) { continue; }
+    $path = $file->getPathname();
+    $body = @file_get_contents($path);
+    if ($body === false) { echo "tests/ holds a file this classifier cannot read: " . $path; exit(1); }
+    foreach ($values as $value) {
+        if (str_contains($body, $value)) {
+            echo "the changed translation value \"" . $snippet($value) . "\" occurs in " . $path;
+            exit(1);
+        }
+    }
+    $inLiteralDir = false;
+    foreach ($literalDirs as $dir) {
+        if (str_starts_with($path, $dir . "/")) { $inLiteralDir = true; break; }
+    }
+    if (! $inLiteralDir) { continue; }
+    if (preg_match_all($assertions, $body, $matches, PREG_SET_ORDER) === false) {
+        echo "the assertion scan failed on " . $path;
+        exit(1);
+    }
+    foreach ($matches as $match) {
+        $literal = stripcslashes($match[2]);
+        if (mb_strlen($literal) < 4) { continue; }
+        if (preg_match("/\pL/u", $literal) !== 1) { continue; }
+        $literals[$literal][] = $path;
+    }
+}
+foreach ($literals as $literal => $paths) {
+    foreach ($values as $value) {
+        if (str_contains($value, $literal)) {
+            echo "the asserted literal \"" . $snippet((string) $literal) . "\" from " . $paths[0] . " is part of a changed translation value";
+            exit(1);
+        }
+    }
+}
+' < "$TMP/values" 2>/dev/null)" || full "${verdict:-a changed translation value is asserted by a test}"
+    fi
 fi
 
 emit "$class"

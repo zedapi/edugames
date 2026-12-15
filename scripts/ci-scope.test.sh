@@ -35,23 +35,58 @@ cd "$tmp" || exit 1
 git init -q .
 git config user.email ci-scope@example.test
 git config user.name 'ci scope'
-mkdir -p public/images/games app/Services lang/uz deploy scripts .github/workflows .github/ISSUE_TEMPLATE docs
+mkdir -p public/images/games app/Services lang/uz lang/ru deploy scripts \
+    .github/workflows .github/ISSUE_TEMPLATE docs tests/Feature tests/Unit tests/browser
 printf 'seed\n' > public/images/games/.gitkeep
 printf 'seed\n' > README.md
 printf 'seed\n' > LICENSE
 printf 'seed\n' > .github/workflows/ci.yml
 printf 'seed\n' > deploy/release.sh
 printf 'seed\n' > scripts/thing.sh
-cat > lang/uz/copy.php <<'PHP'
+# The value proof reads the working tree's tests/, so the fixture carries the two
+# shapes it must catch: a fragment asserted by a test call, and a whole value a
+# test holds outside one.
+cat > tests/Feature/CopyTest.php <<'PHP'
+<?php
+
+it('shows the guest counter', function () {
+    $this->get('/')->assertSee('Mehmonlar');
+    $this->get('/ru')->assertSee('Gosti');
+});
+PHP
+cat > tests/Unit/FixtureTest.php <<'PHP'
+<?php
+
+const SAMPLE = 'Toliq qiymat matni';
+PHP
+
+locale_uz() {
+    cat > lang/uz/copy.php <<PHP
 <?php
 
 return [
-    'title' => 'Sarlavha',
+    'title' => '$1',
     'nested' => [
-        'one' => 'Bir',
+        'one' => '$2',
     ],
+    'guests' => '$3',
+    'whole' => '$4',
 ];
 PHP
+}
+
+locale_ru() {
+    cat > lang/ru/copy.php <<PHP
+<?php
+
+return [
+    'guests' => '$1',
+];
+PHP
+}
+
+locale_uz 'Sarlavha' 'Bir' 'Mehmonlar soni' 'Toliq qiymat matni'
+locale_ru 'Gosti onlayn'
 git add -A && git commit -q -m seed
 base="$(git rev-parse HEAD)"
 
@@ -144,49 +179,46 @@ printf 'step\n' >> scripts/thing.sh
 git add -A && git commit -q -m 'docs beside infra'
 check 'two non-full classes in one diff' full "$(class "$base" HEAD)"
 
-locale_file() {
-    cat > lang/uz/copy.php <<PHP
-<?php
-
-return [
-$1];
-PHP
-}
-
 reset_to_base
-locale_file "    'title' => 'Boshqa sarlavha',
-    'nested' => [
-        'one' => 'Bir',
-    ],
-"
+locale_uz 'Boshqa sarlavha' 'Bir' 'Mehmonlar soni' 'Toliq qiymat matni'
 git add -A && git commit -q -m 'locale wording'
-check 'a locale value change' locale "$(class "$base" HEAD)"
+check 'a value no test mentions' locale "$(class "$base" HEAD)"
 check 'the locale class skips the suites only' 'suites:true analysis:false' "$(contract "$base" HEAD)"
 
 reset_to_base
-locale_file "    'title' => 'Sarlavha',
-    'subtitle' => 'Qo\'shimcha',
-    'nested' => [
-        'one' => 'Bir',
-    ],
-"
+locale_uz 'Sarlavha' 'Bir' 'Mehmonlar royxati' 'Toliq qiymat matni'
+git add -A && git commit -q -m 'locale wording an assertion reads a fragment of'
+check 'a changed value an assertion names a fragment of' full "$(class "$base" HEAD)"
+
+reset_to_base
+locale_uz 'Sarlavha' 'Bir' 'Mehmonlar soni' 'Butunlay boshqa matn'
+git add -A && git commit -q -m 'locale wording a test holds whole'
+check 'a changed value whose old text a test holds whole' full "$(class "$base" HEAD)"
+
+reset_to_base
+locale_ru 'Gosti sejchas'
+git add -A && git commit -q -m 'russian locale wording an assertion reads'
+check 'a non-uz locale value an assertion names' full "$(class "$base" HEAD)"
+
+reset_to_base
+sed -i "s/'one' => 'Bir'/'one' => 42/" lang/uz/copy.php
+git add -A && git commit -q -m 'locale value that is not a string'
+check 'a value that is not a string' full "$(class "$base" HEAD)"
+
+reset_to_base
+locale_uz 'Sarlavha' 'Bir' 'Mehmonlar soni' 'Toliq qiymat matni'
+sed -i "s/    'whole' =>/    'subtitle' => 'Qoshimcha',\n    'whole' =>/" lang/uz/copy.php
 git add -A && git commit -q -m 'locale key added'
 check 'an added translation key' full "$(class "$base" HEAD)"
 
 reset_to_base
-locale_file "    'nested' => [
-        'one' => 'Bir',
-    ],
-"
+sed -i "/'title' =>/d" lang/uz/copy.php
 git add -A && git commit -q -m 'locale key removed'
 check 'a removed translation key' full "$(class "$base" HEAD)"
 
 reset_to_base
-locale_file "    'title' => 'Sarlavha',
-    'nested' => [
-        'two' => 'Bir',
-    ],
-"
+locale_uz 'Sarlavha' 'Bir' 'Mehmonlar soni' 'Toliq qiymat matni'
+sed -i "s/'one' =>/'two' =>/" lang/uz/copy.php
 git add -A && git commit -q -m 'nested locale key renamed'
 check 'a renamed nested translation key' full "$(class "$base" HEAD)"
 
@@ -205,11 +237,7 @@ git add -A && git commit -q -m 'locale file no longer parses'
 check 'a locale file that does not parse' full "$(class "$base" HEAD)"
 
 reset_to_base
-locale_file "    'title' => 'Yana bir sarlavha',
-    'nested' => [
-        'one' => 'Bir',
-    ],
-"
+locale_uz 'Yana bir sarlavha' 'Bir' 'Mehmonlar soni' 'Toliq qiymat matni'
 git add -A && git commit -q -m 'locale wording for the php-less case'
 stubs="$tmp/no-php"
 mkdir -p "$stubs"
