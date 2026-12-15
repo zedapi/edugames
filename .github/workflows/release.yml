@@ -4,20 +4,32 @@ on:
   push:
     tags:
       - 'v*'
-  # A dispatch builds the ref it was started on: the reusable CI gate runs on `github.ref`
-  # and cannot take a different one, so a separate `ref` input would package a commit the
-  # gate never saw. Pick the branch or tag in the dispatch dialog instead.
+  # A dispatch builds the ref it was started on: the gate verifies the check-runs CI
+  # already produced for `github.sha`, so a separate `ref` input would package a commit
+  # no CI run covers. Pick the branch or tag in the dispatch dialog instead.
   workflow_dispatch:
 
 jobs:
+  # Verifies rather than re-runs: calling ci.yml here made every released sha pay for a
+  # second full CI run beside the one its push already produced. The script fails closed,
+  # and deploy/release.sh runs the same check again on the host before it activates.
   gate:
-    # A called workflow can never hold more than the caller grants it, and every CI job
-    # asks for `actions: write`. Without this the whole run is refused before a single
-    # job is scheduled, which reads as "a workflow file issue" with no logs to show.
     permissions:
       contents: read
-      actions: write
-    uses: ./.github/workflows/ci.yml
+      checks: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # Unauthenticated the check-runs API is rate-limited per runner IP, so an
+      # exhausted shared quota would read as a missing CI run.
+      - name: Verify the CI check-runs for this commit
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/verify-check-runs.sh "$GITHUB_SHA"
 
   artifact:
     needs: gate

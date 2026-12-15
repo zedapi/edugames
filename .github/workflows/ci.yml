@@ -67,6 +67,9 @@ jobs:
       - name: Release config verifier cases
         run: bash scripts/verify-release-config.test.sh
 
+      - name: Check-run verifier cases
+        run: bash scripts/verify-check-runs.test.sh
+
       - name: Unit verifier cases
         run: bash scripts/verify-units.test.sh
 
