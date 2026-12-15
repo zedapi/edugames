@@ -53,7 +53,7 @@ merge_base="$(git merge-base "$base" "$head" 2>/dev/null)" || full "no merge bas
 
 # A deletion or a rename is never a scope class: the file a test or a gate reads is
 # gone, and only the suites can say which one noticed.
-status="$(git diff --name-status --no-renames "$merge_base" "$head" 2>/dev/null)" || full "cannot diff $merge_base..$head"
+status="$(git diff --name-status "$merge_base" "$head" 2>/dev/null)" || full "cannot diff $merge_base..$head"
 printf '%s\n' "$status" | grep -qE '^[DR]' && full "the diff deletes or renames a path"
 
 changed="$(git diff --name-only "$merge_base" "$head" 2>/dev/null)" || full "cannot diff $merge_base..$head"
@@ -190,8 +190,10 @@ foreach ($files as $file) {
     $path = $file->getPathname();
     $body = @file_get_contents($path);
     if ($body === false) { echo "tests/ holds a file this classifier cannot read: " . $path; exit(1); }
+    $unescaped = preg_replace("/\\\\(.)/s", "$1", $body);
+    if ($unescaped === null) { echo "tests/ holds a file this classifier cannot normalise: " . $path; exit(1); }
     foreach ($values as $value) {
-        if (str_contains($body, $value)) {
+        if (str_contains($body, $value) || str_contains($unescaped, $value)) {
             echo "the changed translation value \"" . $snippet($value) . "\" occurs in " . $path;
             exit(1);
         }

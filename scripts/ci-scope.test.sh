@@ -64,6 +64,11 @@ cat > tests/Unit/FixtureTest.php <<'PHP'
 
 const SAMPLE = 'Toliq qiymat matni';
 PHP
+cat > tests/Unit/QuotedTest.php <<'PHP'
+<?php
+
+const QUOTED = 'Men o\'qiyman';
+PHP
 
 locale_uz() {
     cat > lang/uz/copy.php <<PHP
@@ -258,6 +263,16 @@ reset_to_base
 printf '<?php\n\nreturn [ broken\n' > lang/uz/copy.php
 git add -A && git commit -q -m 'locale file no longer parses'
 check 'a locale file that does not parse' full "$(class "$base" HEAD)"
+
+reset_to_base
+locale_uz "Men o\\'qiyman" 'Bir' 'Mehmonlar soni' 'Toliq qiymat matni'
+git add -A && git commit -q -m 'locale value with an apostrophe a test holds escaped'
+check 'an apostrophe value a test holds PHP-escaped' full "$(class "$base" HEAD)"
+
+reset_to_base
+locale_uz "Sen o\\'qiysan" 'Bir' 'Mehmonlar soni' 'Toliq qiymat matni'
+git add -A && git commit -q -m 'locale value with an apostrophe no test holds'
+check 'an apostrophe value no test mentions' locale "$(class "$base" HEAD)"
 
 reset_to_base
 locale_uz 'Yana bir sarlavha' 'Bir' 'Mehmonlar soni' 'Toliq qiymat matni'
