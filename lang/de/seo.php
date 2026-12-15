@@ -67,6 +67,10 @@ return [
             'title' => 'Spiel „Richtig / Falsch“ - EduGames.uz',
             'description' => 'Richtig / Falsch: ein schnelles kostenloses Spiel, bei dem Lernende Aussagen bewerten und die Karte wischen. Fertige Fragensets für die Kontrolle in der Klasse.',
         ],
+        'games_speed-reading_hub' => [
+            'title' => "Lesemarathon - EduGames.uz",
+            'description' => "Lesemarathon: Das Kind liest einen Text vor, die Lehrkraft markiert die Wörter, und das Ergebnis ist die Zahl der korrekt gelesenen Wörter pro Minute. Fertige Texte nutzen oder eigene schreiben.",
+        ],
         'games_online' => [
             'title' => 'Online-Tauziehen - EduGames.uz',
             'description' => 'Online-Tauziehen: Zwei Spielende messen sich auf verschiedenen Geräten in einem Raum, Beitritt per Code, Link oder QR-Code. Kostenloses Fragespiel.',
