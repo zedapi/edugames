@@ -21,6 +21,9 @@ jobs:
     timeout-minutes: 5
     outputs:
       assets_only: ${{ steps.classify.outputs.assets_only }}
+      scope_class: ${{ steps.classify.outputs.scope_class }}
+      skip_suites: ${{ steps.classify.outputs.skip_suites }}
+      skip_analysis: ${{ steps.classify.outputs.skip_analysis }}
 
     steps:
       - name: Checkout
@@ -28,10 +31,19 @@ jobs:
         with:
           fetch-depth: 0
 
-      # `browser` and `tests` keep running whatever this says, because
-      # deploy/release.sh refuses a sha whose check-runs are not all
-      # completed/success and a skipped job concludes completed/skipped; only
-      # their expensive steps are gated. scripts/ci-scope.sh fails closed.
+      # The locale class compares the translation key set of each changed lang
+      # file at the merge base against the head, which needs a PHP to evaluate
+      # them with; without one the classifier falls back to a full run.
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      # Every job keeps running whatever this says, because deploy/release.sh and
+      # scripts/verify-check-runs.sh refuse a sha whose check-runs are not all
+      # completed/success and a skipped job concludes completed/skipped; only the
+      # expensive steps are gated. scripts/ci-scope.sh fails closed.
       - name: Classify the diff
         id: classify
         run: |
@@ -194,6 +206,7 @@ jobs:
   # Each job now carries about twice its own normal duration, and the three
   # run in parallel, so a slow runner no longer cancels the release build.
   checks:
+    needs: scope
     permissions:
       contents: read
       actions: write
@@ -214,12 +227,14 @@ jobs:
           extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, redis, sqlite3
 
       - name: Setup Node.js
+        if: needs.scope.outputs.skip_analysis != 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
 
       - name: Install Composer dependencies
+        if: needs.scope.outputs.skip_analysis != 'true'
         uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # v3
         # package:discover runs here, before "Prepare environment" copies the .env, and
         # it boots the app: without these the APP_ENV fallback is "production" and the
@@ -233,9 +248,11 @@ jobs:
           dependency-versions: locked
 
       - name: Install Node dependencies
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: npm ci
 
       - name: Prepare environment
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: |
           cp .env.example .env
           php artisan key:generate
@@ -245,14 +262,20 @@ jobs:
       # missing file rather than on the behaviour they assert. It reads VITE_* from the
       # .env written above, so it cannot move any earlier than this.
       - name: Build frontend assets
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: npm run build
 
       - name: Check hashed media
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: php scripts/check-hashed-media.php
 
       - name: Check entry chunk graph
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: php scripts/check-entry-chunks.php
 
+      # Ungated on purpose: a secret reaches a commit through any diff shape, and a
+      # duplicate global helper is a fatal error the suites cannot report once they
+      # are skipped. Everything else here is skipped for the docs class only.
       - name: Check for duplicate global test helpers
         run: php scripts/check-test-helpers.php
 
@@ -266,38 +289,48 @@ jobs:
           fi
 
       - name: Check code style
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: vendor/bin/pint --test
 
       - name: Run PHPStan
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
       - name: Run PHPStan null-safety gate
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: vendor/bin/phpstan analyse -c phpstan-strict.neon --no-progress --memory-limit=1G
 
       - name: Check realtime server syntax
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: |
           node --check realtime/online-game-server.cjs
           node --check realtime/online-quiz-server.cjs
 
       - name: Run JavaScript tests
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: npm run test:js
 
       - name: Run realtime tests
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: npm run test:realtime
 
       # The Postfix pipe handler decides which account a delivery report suppresses, and
       # its forged-report cases are the only coverage that a hand-made DSN cannot drop a
       # named account. Standard library only, and it never reaches the real webhook.
       - name: Run mail feedback handler tests
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: python3 scripts/mail-feedback-to-webhook.test.py
 
       - name: Run npm audit gate tests
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: python3 scripts/npm-audit-gate.test.py
 
       - name: Audit PHP dependencies
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: composer audit --locked --no-interaction
 
       - name: Audit JavaScript dependencies
+        if: needs.scope.outputs.skip_analysis != 'true'
         run: python3 scripts/npm-audit-gate.py
 
   browser:
@@ -315,7 +348,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup PHP
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.3'
@@ -323,14 +356,14 @@ jobs:
           extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, redis, sqlite3
 
       - name: Setup Node.js
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
 
       - name: Install Composer dependencies
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # v3
         # package:discover runs here, before "Prepare environment" copies the .env, and
         # it boots the app: without these the APP_ENV fallback is "production" and the
@@ -344,11 +377,11 @@ jobs:
           dependency-versions: locked
 
       - name: Install Node dependencies
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         run: npm ci
 
       - name: Prepare environment
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         run: |
           cp .env.example .env
           php artisan key:generate
@@ -358,16 +391,16 @@ jobs:
       # missing file rather than on the behaviour they assert. It reads VITE_* from the
       # .env written above, so it cannot move any earlier than this.
       - name: Build frontend assets
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         run: npm run build
 
       - name: Install Playwright browser
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         timeout-minutes: 10
         run: npx playwright install --with-deps chromium
 
       - name: Run browser tests
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         run: npm run test:browser
 
   tests:
@@ -399,7 +432,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup PHP
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.3'
@@ -407,14 +440,14 @@ jobs:
           extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, redis, sqlite3
 
       - name: Setup Node.js
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
 
       - name: Install Composer dependencies
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # v3
         # package:discover runs here, before "Prepare environment" copies the .env, and
         # it boots the app: without these the APP_ENV fallback is "production" and the
@@ -428,11 +461,11 @@ jobs:
           dependency-versions: locked
 
       - name: Install Node dependencies
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         run: npm ci
 
       - name: Prepare environment
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         run: |
           cp .env.example .env
           php artisan key:generate
@@ -442,9 +475,9 @@ jobs:
       # missing file rather than on the behaviour they assert. It reads VITE_* from the
       # .env written above, so it cannot move any earlier than this.
       - name: Build frontend assets
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         run: npm run build
 
       - name: Run tests
-        if: needs.scope.outputs.assets_only != 'true'
+        if: needs.scope.outputs.skip_suites != 'true'
         run: php artisan test --parallel
