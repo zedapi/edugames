@@ -16,6 +16,32 @@ permissions:
   contents: read
 
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      assets_only: ${{ steps.classify.outputs.assets_only }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      # `browser` and `tests` keep running whatever this says, because
+      # deploy/release.sh refuses a sha whose check-runs are not all
+      # completed/success and a skipped job concludes completed/skipped; only
+      # their expensive steps are gated. scripts/ci-scope.sh fails closed.
+      - name: Classify the diff
+        id: classify
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base='${{ github.event.pull_request.base.sha }}'
+          else
+            base='${{ github.event.before }}'
+          fi
+          bash scripts/ci-scope.sh "$base" '${{ github.sha }}' >> "$GITHUB_OUTPUT"
+
   deploy-artefacts:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -31,6 +57,9 @@ jobs:
 
       - name: Release script cases
         run: bash deploy/release.test.sh
+
+      - name: CI scope classifier cases
+        run: bash scripts/ci-scope.test.sh
 
       - name: Origin verifier cases
         run: bash scripts/verify-origin-default.test.sh
@@ -269,6 +298,7 @@ jobs:
         run: python3 scripts/npm-audit-gate.py
 
   browser:
+    needs: scope
     permissions:
       contents: read
       actions: write
@@ -282,6 +312,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup PHP
+        if: needs.scope.outputs.assets_only != 'true'
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.3'
@@ -289,12 +320,14 @@ jobs:
           extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, redis, sqlite3
 
       - name: Setup Node.js
+        if: needs.scope.outputs.assets_only != 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
 
       - name: Install Composer dependencies
+        if: needs.scope.outputs.assets_only != 'true'
         uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # v3
         # package:discover runs here, before "Prepare environment" copies the .env, and
         # it boots the app: without these the APP_ENV fallback is "production" and the
@@ -308,9 +341,11 @@ jobs:
           dependency-versions: locked
 
       - name: Install Node dependencies
+        if: needs.scope.outputs.assets_only != 'true'
         run: npm ci
 
       - name: Prepare environment
+        if: needs.scope.outputs.assets_only != 'true'
         run: |
           cp .env.example .env
           php artisan key:generate
@@ -320,16 +355,20 @@ jobs:
       # missing file rather than on the behaviour they assert. It reads VITE_* from the
       # .env written above, so it cannot move any earlier than this.
       - name: Build frontend assets
+        if: needs.scope.outputs.assets_only != 'true'
         run: npm run build
 
       - name: Install Playwright browser
+        if: needs.scope.outputs.assets_only != 'true'
         timeout-minutes: 10
         run: npx playwright install --with-deps chromium
 
       - name: Run browser tests
+        if: needs.scope.outputs.assets_only != 'true'
         run: npm run test:browser
 
   tests:
+    needs: scope
     permissions:
       contents: read
       actions: write
@@ -357,6 +396,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup PHP
+        if: needs.scope.outputs.assets_only != 'true'
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.3'
@@ -364,12 +404,14 @@ jobs:
           extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, redis, sqlite3
 
       - name: Setup Node.js
+        if: needs.scope.outputs.assets_only != 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
 
       - name: Install Composer dependencies
+        if: needs.scope.outputs.assets_only != 'true'
         uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # v3
         # package:discover runs here, before "Prepare environment" copies the .env, and
         # it boots the app: without these the APP_ENV fallback is "production" and the
@@ -383,9 +425,11 @@ jobs:
           dependency-versions: locked
 
       - name: Install Node dependencies
+        if: needs.scope.outputs.assets_only != 'true'
         run: npm ci
 
       - name: Prepare environment
+        if: needs.scope.outputs.assets_only != 'true'
         run: |
           cp .env.example .env
           php artisan key:generate
@@ -395,7 +439,9 @@ jobs:
       # missing file rather than on the behaviour they assert. It reads VITE_* from the
       # .env written above, so it cannot move any earlier than this.
       - name: Build frontend assets
+        if: needs.scope.outputs.assets_only != 'true'
         run: npm run build
 
       - name: Run tests
+        if: needs.scope.outputs.assets_only != 'true'
         run: php artisan test --parallel
