@@ -17,7 +17,11 @@ check() {
 }
 
 run() {
-    bash "$script" "$@" 2>/dev/null | sed -n 's/^assets_only=//p'
+    if [ "$(bash "$script" "$@" 2>/dev/null | sed -n 's/^scope_class=//p')" = assets ]; then
+        printf 'true\n'
+    else
+        printf 'false\n'
+    fi
 }
 
 class() {
@@ -38,6 +42,7 @@ git config user.name 'ci scope'
 mkdir -p public/images/games app/Services lang/uz lang/ru deploy scripts \
     .github/workflows .github/ISSUE_TEMPLATE docs tests/Feature tests/Unit tests/browser
 printf 'seed\n' > public/images/games/.gitkeep
+printf 'seed\n' > public/images/games/seed.webp
 printf 'seed\n' > README.md
 printf 'seed\n' > LICENSE
 printf 'seed\n' > .github/workflows/ci.yml
@@ -97,6 +102,24 @@ git add -A && git commit -q -m image
 check 'a single catalogue image' true "$(run "$base" HEAD)"
 check 'a single catalogue image: class' assets "$(class "$base" HEAD)"
 check 'the assets class skips the suites only' 'suites:true analysis:false' "$(contract "$base" HEAD)"
+
+reset_to_base
+git rm -q public/images/games/seed.webp
+git commit -q -m 'delete an image'
+check 'a deleted catalogue image' full "$(class "$base" HEAD)"
+
+reset_to_base
+git mv public/images/games/seed.webp public/images/games/renamed.webp
+git commit -q -m 'rename an image'
+check 'a renamed catalogue image' full "$(class "$base" HEAD)"
+
+reset_to_base
+printf 'changed\n' > README.md
+git rm -q "$(git ls-files 'lang/**' | head -1)"
+git commit -q -am 'delete a locale file beside a doc'
+check 'a deletion beside a docs-class path' full "$(class "$base" HEAD)"
+
+reset_to_base
 
 printf 'two\n' > public/images/games/two.png
 printf 'three\n' > public/images/games/three.svg

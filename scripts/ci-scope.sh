@@ -7,7 +7,7 @@
 # check-runs are not all completed/success and a skipped job concludes skipped.
 #
 # usage: scripts/ci-scope.sh <base-ref> <head-ref>
-# prints: assets_only=, scope_class=, skip_suites=, skip_analysis=
+# prints: scope_class=, skip_suites=, skip_analysis=
 set -u
 
 ASSET_PATTERN='^public/images/.*\.(webp|png|jpe?g|svg|avif|gif|ico)$'
@@ -20,11 +20,9 @@ cleanup() { [ -z "$TMP" ] || rm -rf -- "$TMP"; }
 trap cleanup EXIT
 
 emit() {
-    local class="$1" assets=false suites=true analysis=false
-    [ "$class" = assets ] && assets=true
+    local class="$1" suites=true analysis=false
     [ "$class" = docs ] && analysis=true
     [ "$class" = full ] && suites=false
-    printf 'assets_only=%s\n' "$assets"
     printf 'scope_class=%s\n' "$class"
     printf 'skip_suites=%s\n' "$suites"
     printf 'skip_analysis=%s\n' "$analysis"
@@ -52,6 +50,11 @@ git rev-parse --verify --quiet "$head^{commit}" >/dev/null || full "head ref $he
 # gained beside it; a two-dot diff against a moved base reports unrelated files.
 merge_base="$(git merge-base "$base" "$head" 2>/dev/null)" || full "no merge base for $base and $head"
 [ -n "$merge_base" ] || full "no merge base for $base and $head"
+
+# A deletion or a rename is never a scope class: the file a test or a gate reads is
+# gone, and only the suites can say which one noticed.
+status="$(git diff --name-status --no-renames "$merge_base" "$head" 2>/dev/null)" || full "cannot diff $merge_base..$head"
+printf '%s\n' "$status" | grep -qE '^[DR]' && full "the diff deletes or renames a path"
 
 changed="$(git diff --name-only "$merge_base" "$head" 2>/dev/null)" || full "cannot diff $merge_base..$head"
 
@@ -98,7 +101,8 @@ if [ "$class" = locale ]; then
     TMP="$(mktemp -d "${TMPDIR:-/tmp}/ci-scope.XXXXXX")" || full "cannot create a temporary directory"
 
     keys_of() {
-        php -d error_reporting=0 -d display_errors=0 -r '
+        env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_STATE -u GITHUB_PATH -u GITHUB_STEP_SUMMARY \
+            php -d error_reporting=0 -d display_errors=0 -r '
 $data = require $argv[1];
 if (! is_array($data)) { exit(1); }
 $keys = [];
@@ -118,7 +122,8 @@ echo implode("\n", $keys), "\n";
     # Both sides of every key whose value moved, base64 per line so a value
     # holding a newline or a quote survives the hand-off.
     changed_values_of() {
-        php -d error_reporting=0 -d display_errors=0 -r '
+        env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_STATE -u GITHUB_PATH -u GITHUB_STEP_SUMMARY \
+            php -d error_reporting=0 -d display_errors=0 -r '
 $flatten = function ($node, $prefix, &$out) use (&$flatten) {
     foreach ($node as $key => $value) {
         $flat = $prefix === "" ? (string) $key : $prefix . "." . $key;
@@ -161,7 +166,8 @@ EOF
 
     if [ -s "$TMP/values" ]; then
         [ -d tests ] || full "no tests/ tree to prove the changed values are unasserted"
-        verdict="$(php -d error_reporting=0 -d display_errors=0 -r '
+        verdict="$(env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_STATE -u GITHUB_PATH -u GITHUB_STEP_SUMMARY \
+            php -d error_reporting=0 -d display_errors=0 -r '
 $values = [];
 while (($line = fgets(STDIN)) !== false) {
     $line = trim($line);
