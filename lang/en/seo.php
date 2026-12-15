@@ -67,6 +67,10 @@ return [
             'title' => 'True / False Game - EduGames.uz',
             'description' => 'True / False: a quick free game where learners judge statements and swipe the card. Ready question sets for class checks, or build your own.',
         ],
+        'games_speed-reading_hub' => [
+            'title' => 'Reading marathon - EduGames.uz',
+            'description' => 'Reading marathon: the pupil reads a passage aloud, the teacher marks the words, and the result is the number of words read correctly per minute. Use the ready passages or write your own.',
+        ],
         'games_online' => [
             'title' => 'Online Tug of War Game - EduGames.uz',
             'description' => 'Online Tug of War: two players on different devices compete in one room, joining by code, link or QR code. A free question game for the classroom.',

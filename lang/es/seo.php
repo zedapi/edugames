@@ -67,6 +67,10 @@ return [
             'title' => 'Juego Verdadero / Falso - EduGames.uz',
             'description' => 'Verdadero / Falso: juego rápido y gratis en el que los alumnos valoran afirmaciones y deslizan la tarjeta. Conjuntos de preguntas listos para la clase.',
         ],
+        'games_speed-reading_hub' => [
+            'title' => 'Maratón de lectura - EduGames.uz',
+            'description' => 'Maratón de lectura: el alumno lee un texto en voz alta, el docente marca las palabras y el resultado son las palabras leídas correctamente por minuto. Use los textos listos o escriba el suyo.',
+        ],
         'games_online' => [
             'title' => 'Juego Tira y afloja online - EduGames.uz',
             'description' => 'Tira y afloja online: dos jugadores compiten en una sala desde dispositivos distintos y entran con código, enlace o QR. Juego de preguntas gratis para la clase.',

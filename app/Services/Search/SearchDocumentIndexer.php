@@ -485,6 +485,11 @@ class SearchDocumentIndexer
             ->all();
     }
 
+    /**
+     * A hand-written map, so a catalogue entry whose route is missing here is indexed
+     * at the games hub instead of at itself; `GamesHubSearchPathTest` keeps every
+     * listed game in it.
+     */
     private function gamePath(string $routeName, array $routeParams, string $key): string
     {
         return match ($routeName) {
@@ -496,6 +501,8 @@ class SearchDocumentIndexer
             'games.true-false.hub' => '/games/true-false',
             'games.online' => '/games/online',
             'games.online-quiz.hub' => '/games/online-quiz',
+            'games.grouping.hub' => '/games/grouping',
+            'games.speed-reading.hub' => '/games/speed-reading',
             'games.free.show' => '/games/'.((string) ($routeParams['game'] ?? $key)),
             default => '/games',
         };
