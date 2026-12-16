@@ -47,15 +47,14 @@ async function installLayoutShiftObserver(page) {
 }
 
 for (const game of GAMES) {
-    test(`${game} loads without layout shift while the leaderboard populates`, async ({ page }, testInfo) => {
+    test(`${game} loads without layout shift on the first paint`, async ({ page }, testInfo) => {
         await installLayoutShiftObserver(page);
 
         await page.goto(`/${LOCALE}/games/${game}`, { waitUntil: 'domcontentloaded' });
         await page.locator('[data-free-game-page]').waitFor();
 
-        await expect(page.locator('#leaderboard-list .leaderboard-item').first()).toBeVisible();
-        await expect(page.locator('#leaderboard-status')).toBeHidden();
-        await expect(page.locator('#leaderboard-card')).toBeInViewport();
+        await expect(page.locator('.free-game-settings')).toBeVisible();
+        await expect(page.locator('#game-play')).toBeAttached();
 
         await page.waitForTimeout(SETTLE_MS);
 

@@ -38,7 +38,7 @@ async function openPage(page, { theme = 'light', dismissConsent = true, settings
     }, { settingsKey: SETTINGS_KEY, settings, nameKey: PLAYER_NAME_KEY, theme });
 
     await page.goto(PATH, { waitUntil: 'domcontentloaded' });
-    await page.locator('.ma-app').waitFor();
+    await page.locator('.free-game-app').waitFor();
 
     if (!dismissConsent) return;
 

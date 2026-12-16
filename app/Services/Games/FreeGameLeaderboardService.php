@@ -11,13 +11,19 @@ use App\Support\UserPublicId;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 
 class FreeGameLeaderboardService
 {
     private const LEADERBOARD_LIMIT = 10;
+
+    public const RATINGS_DEPTH = 50;
+
+    private const TOP_RANKINGS_CACHE_SECONDS = 60;
 
     private const ROUND_TTL_SECONDS = 7200;
 
@@ -116,6 +122,141 @@ class FreeGameLeaderboardService
             'rankings' => $this->leaderboard($slug),
             'personal_best' => $this->personalBest($slug, $user, $username, $session),
         ];
+    }
+
+    public function topRankings(string $slug, int $limit, ?User $user = null, ?string $username = null, ?Session $session = null): array
+    {
+        $limit = min(max(1, $limit), self::RATINGS_DEPTH);
+        $cacheKey = $this->topRankingsCacheKey($slug, $limit);
+
+        $rows = $this->cachedTopRows($cacheKey);
+
+        if ($rows === null) {
+            $rows = $this->rebuildTopRows($slug, $limit, $cacheKey);
+        }
+
+        $personalBest = $this->personalBest($slug, $user, $username, $session);
+        $ownKey = $rows === null ? null : $this->ownIdentityKey($user, $username, $session);
+
+        return [
+            'rows' => array_map(
+                static fn (array $row): array => [
+                    'username' => $row['username'],
+                    'level' => $row['level'],
+                    'score' => $row['score'],
+                    'time' => $row['time'],
+                    'rank' => $row['rank'],
+                    'own' => $ownKey !== null && ($row['identity_key'] ?? null) === $ownKey,
+                ],
+                $rows ?? [],
+            ),
+            'failed' => $rows === null,
+            'personal_best' => $personalBest,
+        ];
+    }
+
+    private function topRankingsCacheKey(string $slug, int $limit): string
+    {
+        return sprintf('free-games:%s:top:%d', $slug, $limit);
+    }
+
+    private function cachedTopRows(string $cacheKey): ?array
+    {
+        try {
+            $cached = Cache::get($cacheKey);
+
+            return is_array($cached) ? $cached : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function rebuildTopRows(string $slug, int $limit, string $cacheKey): ?array
+    {
+        try {
+            $lock = Cache::lock($cacheKey.':lock', 10);
+        } catch (\Throwable) {
+            return $this->queryTopRows($slug, $limit, $cacheKey);
+        }
+
+        try {
+            if (! $lock->get()) {
+                return $this->cachedTopRows($cacheKey.':stale') ?? $this->queryTopRows($slug, $limit, $cacheKey);
+            }
+        } catch (\Throwable) {
+            return $this->queryTopRows($slug, $limit, $cacheKey);
+        }
+
+        try {
+            return $this->cachedTopRows($cacheKey) ?? $this->queryTopRows($slug, $limit, $cacheKey);
+        } finally {
+            try {
+                $lock->release();
+            } catch (\Throwable) {
+                // The lock expires on its own.
+            }
+        }
+    }
+
+    private function queryTopRows(string $slug, int $limit, string $cacheKey): ?array
+    {
+        try {
+            $rows = $this->withRanks(
+                FreeGameRanking::query()
+                    ->select(['username', 'level', 'score', 'duration_seconds', 'identity_key'])
+                    ->where('game_slug', $slug)
+                    ->whereNotExists(fn (Builder $query): Builder => $query->selectRaw('1')
+                        ->from('users')
+                        ->whereColumn('users.id', 'free_game_rankings.user_id')
+                        ->whereNotNull('users.deleted_at'))
+                    ->orderByDesc('score')
+                    ->orderBy('duration_seconds')
+                    ->orderBy('updated_at')
+                    ->limit($limit)
+                    ->get()
+                    ->map(fn (FreeGameRanking $row): array => [
+                        'username' => (string) $row->username,
+                        'level' => (int) $row->level,
+                        'score' => (int) $row->score,
+                        'time' => (int) $row->duration_seconds,
+                        'identity_key' => (string) $row->identity_key,
+                    ])
+                    ->all(),
+            );
+        } catch (\Throwable $exception) {
+            Log::warning('Free game ratings read failed', [
+                'slug' => $slug,
+                'exception' => $exception::class,
+            ]);
+
+            return null;
+        }
+
+        try {
+            Cache::put($cacheKey, $rows, self::TOP_RANKINGS_CACHE_SECONDS);
+            Cache::put($cacheKey.':stale', $rows, self::TOP_RANKINGS_CACHE_SECONDS * 10);
+        } catch (\Throwable) {
+            // A missed write only costs another query.
+        }
+
+        return $rows;
+    }
+
+    private function ownIdentityKey(?User $user, ?string $username, ?Session $session): ?string
+    {
+        $resolved = $this->resolveUsername($user, (string) $username);
+
+        if ($resolved === '') {
+            return null;
+        }
+
+        if ($user) {
+            return $this->identityKey($user, $resolved, $session);
+        }
+
+        $bindingHash = $session === null ? null : GuestBinding::existingHash($session);
+
+        return $bindingHash === null ? null : $this->guestIdentityKey($resolved, $bindingHash);
     }
 
     public function startRound(
@@ -1091,6 +1232,14 @@ class FreeGameLeaderboardService
             Redis::del($this->entryKey($slug, $identityKey));
         } catch (\Throwable) {
             // Redis is an accelerator only.
+        }
+
+        try {
+            $cacheKey = $this->topRankingsCacheKey($slug, self::RATINGS_DEPTH);
+            Cache::forget($cacheKey);
+            Cache::forget($cacheKey.':stale');
+        } catch (\Throwable) {
+            // The assembled list expires on its own within a minute.
         }
     }
 

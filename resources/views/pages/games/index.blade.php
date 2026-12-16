@@ -35,6 +35,20 @@
                 </div>
             @endif
 
+            <div class="px-5 pt-5 sm:px-6">
+                <a
+                    href="{{ \App\Support\Localization::path('/games/ratings') }}"
+                    class="flex items-center justify-between gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-800 transition hover:border-brand-200 hover:bg-brand-50/70 dark:border-gray-800 dark:bg-transparent dark:text-gray-100 dark:hover:border-brand-500/30"
+                    data-rankings-link
+                >
+                    <span class="inline-flex min-w-0 items-center gap-2">
+                        <x-menu.icon name="trophy" class="h-5 w-5 shrink-0 text-brand-500" aria-hidden="true" />
+                        <span class="min-w-0 break-words">{{ __('games.free_games.rankings.page_title') }}</span>
+                    </span>
+                    <x-menu.icon name="arrow-right" class="h-4 w-4 shrink-0 text-brand-500" aria-hidden="true" />
+                </a>
+            </div>
+
             <div class="dashboard-surface-body">
                 <div class="grid w-full gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))]">
                     @foreach ($games as $game)

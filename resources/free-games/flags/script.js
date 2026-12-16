@@ -1,4 +1,5 @@
 import { initFreeGamePage } from '../shared/page-ui';
+import { initViewControls } from '../shared/view-controls';
 import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, persistSharedPlayerName as persistPlayerName } from '../shared/player-name';
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
@@ -108,6 +109,7 @@ let pendingAutoStart = false;
 const countButtons = Array.from(document.querySelectorAll('[data-question-count]'));
 const introScreen = document.getElementById('intro-screen');
 const gameScreen = document.getElementById('game-screen');
+const appRoot = document.querySelector('.free-game-app');
 const introNotice = document.getElementById('flags-empty-state');
 const qNumber = document.getElementById('q-number');
 const timerDisplay = document.getElementById('timer-display');
@@ -511,7 +513,7 @@ function setIntroNotice(message = '') {
 
     const next = String(message || '').trim();
     introNotice.textContent = next;
-    introNotice.classList.toggle('hidden', next === '');
+    introNotice.hidden = next === '';
 }
 
 function syncNameModalDraft() {
@@ -649,7 +651,7 @@ function leaderboardMeta(entry) {
         count: entry.level || 0,
     });
 
-    return `${entry.score}/${entry.level} \u2022 ${totalText} \u2022 ${entry.time}s`;
+    return `${entry.score}/${entry.level} \u2022 ${totalText} \u2022 ${formatText(tr('secondsFormat', ':count s'), { count: entry.time })}`;
 }
 
 function renderLeaderboard(items) {
@@ -683,7 +685,7 @@ function renderLeaderboard(items) {
             </div>
             <div class="leaderboard-score">
                 <div class="count">${entry.score}/${entry.level}</div>
-                <div class="time">${entry.time || 0}s</div>
+                <div class="time">${formatText(tr('secondsFormat', ':count s'), { count: entry.time || 0 })}</div>
             </div>
         `;
         const rankEl = row.querySelector('.leaderboard-rank');
@@ -1038,6 +1040,19 @@ function handleAnswer(button, isCorrect) {
 function setGameVisibility(active) {
     introScreen?.classList.toggle('hidden', active);
     gameScreen?.classList.toggle('hidden', !active);
+    if (appRoot) {
+        appRoot.dataset.screen = active ? 'play' : 'settings';
+    }
+}
+
+function setCountButtonBusy(busy) {
+    countButtons.forEach((button) => {
+        if (busy && Number(button.dataset.questionCount) === selectedCount) {
+            button.setAttribute('aria-busy', 'true');
+        } else {
+            button.removeAttribute('aria-busy');
+        }
+    });
 }
 
 function setCountButtonsDisabled(disabled) {
@@ -1196,7 +1211,7 @@ function finishGame() {
 
     finalScore.textContent = String(result.score);
     finalTotal.textContent = String(result.level);
-    finalTime.textContent = `${result.time}s`;
+    finalTime.textContent = formatText(tr('secondsFormat', ':count s'), { count: result.time });
     finalBest.textContent = bestLabel(bestEntry());
     finalStreak.textContent = String(result.streak);
     newRecordText.textContent = '';
@@ -1268,6 +1283,7 @@ async function startGame() {
 
     startInFlight = true;
     setCountButtonsDisabled(true);
+    setCountButtonBusy(true);
 
     showResultFor('');
 
@@ -1276,6 +1292,7 @@ async function startGame() {
     } catch (error) {
         startInFlight = false;
         setCountButtonsDisabled(false);
+        setCountButtonBusy(false);
 
         if (error?.nameRefused) {
 
@@ -1306,6 +1323,7 @@ async function startGame() {
     gameActive = true;
     answerLocked = false;
     startInFlight = false;
+    setCountButtonBusy(false);
 
     setGameVisibility(true);
     pendingAutoStart = false;
@@ -1467,6 +1485,35 @@ function init() {
         modalSelector: '#name-modal',
         lockBody: true,
         onCloseRequest: () => closeNameModal(),
+    });
+    const leaderboardModal = document.getElementById('leaderboard-modal');
+    const leaderboardModalUi = initFreeGamePage({
+        rootSelector: null,
+        modalSelector: '#leaderboard-modal',
+        lockBody: true,
+        onCloseRequest: () => leaderboardModalUi.closeModal(),
+    });
+    document.getElementById('flags-leaderboard-btn')?.addEventListener('click', () => {
+        if (!leaderboardModal) return;
+        leaderboardModalUi.openModal();
+        loadLeaderboard();
+    });
+    document.getElementById('result-leaderboard-btn')?.addEventListener('click', () => {
+        if (!leaderboardModal) return;
+        closeResultModal();
+        leaderboardModalUi.openModal();
+        loadLeaderboard();
+    });
+    initViewControls({
+        controls: document.getElementById('flags-view-controls'),
+        toggle: document.getElementById('flags-view-settings'),
+        panel: document.getElementById('flags-view-panel'),
+        fullscreenButton: document.getElementById('flags-fullscreen'),
+        fullscreenTarget: appRoot,
+        labels: {
+            enter: tr('fullscreenEnter', 'Full screen'),
+            exit: tr('fullscreenExit', 'Exit full screen'),
+        },
     });
 
     restoreSoundPreference();

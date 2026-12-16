@@ -175,6 +175,17 @@ class AdminSettings extends Page implements HasForms
                                             ->maxLength(33),
                                     ]),
                             ]),
+                        Tab::make(__('admin.settings.tabs.games'))
+                            ->icon('heroicon-o-puzzle-piece')
+                            ->schema([
+                                Section::make(__('admin.settings.tabs.games'))
+                                    ->icon('heroicon-o-puzzle-piece')
+                                    ->schema([
+                                        Toggle::make('games.multiplayer_plus_only')
+                                            ->label(__('admin.settings.games.multiplayer_plus_only'))
+                                            ->inline(false),
+                                    ]),
+                            ]),
                         Tab::make(__('admin.settings.tabs.telegram'))
                             ->icon('heroicon-o-paper-airplane')
                             ->schema([

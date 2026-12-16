@@ -1,8 +1,12 @@
 import { initFreeGamePage } from '../shared/page-ui';
+import { initViewControls } from '../shared/view-controls';
 import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, persistSharedPlayerName as persistPlayerName } from '../shared/player-name';
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
+import { getGridSize, rand, buildColors, MAX_LEVEL } from './core';
+import { initMultiplayerSettings } from './multiplayer-settings';
+import { startMultiplayerSession } from './multiplayer';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
 (() => {
@@ -13,6 +17,12 @@ const FREE_GAME_CONFIG = window.__FREE_GAME_CONFIG__ || {};
 let level = 1;
 let score = 0;
 let canClick = false;
+let mpSettings = null;
+let mpSession = null;
+let mpLastSelection = null;
+let mpStarting = false;
+let mpStopUi = null;
+let mpResultUi = null;
 let roundTimer = null;
 let timeLeft = 20;
 let gameStartAt = 0;
@@ -45,7 +55,6 @@ const LEVEL_MIN_ANSWER_STEP_MS = 10;
 const MAX_MIN_ANSWER_MS = 850;
 
 const STORAGE_KEY = 'edugames:free-games:colors:high-score';
-const MAX_LEVEL = 30;
 const START_TIME = 20;
 const MAX_TIME = 20;
 const LEADERBOARD_ENDPOINT = typeof LEADERBOARD_API !== 'undefined' && LEADERBOARD_API ? LEADERBOARD_API : String(FREE_GAME_CONFIG.leaderboardUrl || '');
@@ -94,6 +103,7 @@ let submitInFlight = false;
 const serverRefusedNames = new Map();
 let resultRoundOnScreen = '';
 let roundStartInFlight = false;
+let pendingAutoStart = false;
 let pendingResultSubmit = null;
 let serverBest = null;
 const BAD_WORDS_ENDPOINT = String(FREE_GAME_CONFIG.badWordsUrl || '/api/free-games/bad-words');
@@ -122,7 +132,7 @@ const modal = document.getElementById('modal');
 const modalCard = modal?.querySelector('.modal-card');
 const resultIcon = document.getElementById('result-icon');
 const highScoreDisplay = document.getElementById('high-score-val');
-const identityCard = document.querySelector('.identity-card');
+const identityCard = document.getElementById('identity-card');
 const playerDisplayName = document.getElementById('player-display-name');
 const editNameBtn = document.getElementById('edit-name-btn');
 const nameInput = document.getElementById('player-name');
@@ -153,6 +163,7 @@ function iconNode(name) {
 }
 
 const gameContainer = document.querySelector('.game-container');
+const appRoot = document.querySelector('.free-game-app');
 
 function setRestartBusy(busy) {
     [resultRestartBtn, restartInlineBtn].forEach((button) => {
@@ -665,71 +676,6 @@ function updateHighScoreDisplay() {
     }
 }
 
-function getGridSize(lvl) {
-    return Math.min(Math.floor(lvl / 2) + 2, 9);
-}
-
-function rand(min, max) {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function srgbToLinear(v) {
-    const srgb = v / 255;
-    if (srgb <= 0.04045) return srgb / 12.92;
-    return Math.pow((srgb + 0.055) / 1.055, 2.4);
-}
-
-function relativeLuminance(rgb) {
-    const r = srgbToLinear(rgb.r);
-    const g = srgbToLinear(rgb.g);
-    const b = srgbToLinear(rgb.b);
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrastRatio(a, b) {
-    const l1 = relativeLuminance(a);
-    const l2 = relativeLuminance(b);
-    const lighter = Math.max(l1, l2);
-    const darker = Math.min(l1, l2);
-    return (lighter + 0.05) / (darker + 0.05);
-}
-
-function buildColors() {
-    let r = rand(0, 200);
-    let g = rand(0, 200);
-    let b = rand(0, 200);
-    let diff = Math.max(45 - (level * 2), 4);
-
-    let tr = Math.min(r + diff, 255);
-    let tg = Math.min(g + diff, 255);
-    let tb = Math.min(b + diff, 255);
-
-    const minRatio = Math.max(1.12, 1.28 - level * 0.01);
-    let tries = 0;
-    while (tries < 8 && contrastRatio({ r, g, b }, { r: tr, g: tg, b: tb }) < minRatio) {
-        diff = Math.min(diff + 4, 80);
-        tr = Math.min(r + diff, 255);
-        tg = Math.min(g + diff, 255);
-        tb = Math.min(b + diff, 255);
-        tries += 1;
-    }
-
-    if (contrastRatio({ r, g, b }, { r: tr, g: tg, b: tb }) < minRatio) {
-        r = rand(0, 200);
-        g = rand(0, 200);
-        b = rand(0, 200);
-        diff = Math.max(45 - (level * 2), 4);
-        tr = Math.min(r + diff, 255);
-        tg = Math.min(g + diff, 255);
-        tb = Math.min(b + diff, 255);
-    }
-
-    return {
-        base: `rgb(${r}, ${g}, ${b})`,
-        odd: `rgb(${tr}, ${tg}, ${tb})`
-    };
-}
-
 function buildBoard() {
     if (!board) return;
     integritySuspended = true;
@@ -740,7 +686,7 @@ function buildBoard() {
     const size = getGridSize(level);
     const total = size * size;
     const oddIndex = rand(0, total - 1);
-    const colors = buildColors();
+    const colors = buildColors(level);
     oddTile = null;
 
     board.style.setProperty('--grid-size', String(size));
@@ -957,6 +903,7 @@ function hideNameSection() {
 }
 
 function canStartGame() {
+    if (mpSettings && mpSettings.read().count >= 2) return true;
     return isNameAllowed(getPlayerName());
 }
 
@@ -987,13 +934,17 @@ function openNameModal({ focusInput = true } = {}) {
     }
 }
 
-function closeNameModal({ restoreFocus = true } = {}) {
+function closeNameModal({ restoreFocus = true, clearPending = true } = {}) {
     if (!nameModal) {
         return;
     }
 
     nameModalUi?.closeModal({ restoreFocus });
     syncNameModalDraft();
+
+    if (clearPending) {
+        pendingAutoStart = false;
+    }
 }
 
 function savePlayerName() {
@@ -1012,7 +963,7 @@ function savePlayerName() {
 
     const changed = nextName !== playerNameValue;
     setPlayerName(nextName);
-    closeNameModal();
+    closeNameModal({ clearPending: false });
 
     if (readyBtn) {
         readyBtn.disabled = !canStartGame();
@@ -1020,6 +971,11 @@ function savePlayerName() {
 
     if (changed) {
         loadLeaderboard();
+    }
+
+    if (pendingAutoStart) {
+        pendingAutoStart = false;
+        startGame();
     }
 
     return true;
@@ -1041,6 +997,9 @@ function showStartState() {
     if (gameContainer) {
         gameContainer.classList.add('is-start');
     }
+    if (appRoot) {
+        appRoot.dataset.screen = 'settings';
+    }
     buildPreviewBoard();
     if (modalCard) {
         modalCard.dataset.result = 'neutral';
@@ -1052,6 +1011,10 @@ function showStartState() {
 }
 
 async function startGame() {
+    if (mpSettings && mpSettings.read().count >= 2) {
+        startMultiplayer();
+        return;
+    }
     if (roundStartInFlight) {
         return;
     }
@@ -1059,11 +1022,13 @@ async function startGame() {
     const name = getPlayerName();
     if (!name) {
         showNameRequired();
+        pendingAutoStart = true;
         openNameModal();
         return;
     }
     if (!isNameAllowed(name)) {
         showNameForbidden(name);
+        pendingAutoStart = true;
         openNameModal();
         return;
     }
@@ -1087,6 +1052,7 @@ async function startGame() {
         if (error?.nameRefused) {
             serverRefusedNames.set(name, error.nameRefused);
             showNameForbidden(name);
+            pendingAutoStart = true;
             openNameModal();
         } else if (!error?.guestGate) {
             setStartNotice(tr('roundBlocked', 'Secure game start failed. Please reload and try again.'));
@@ -1104,7 +1070,6 @@ async function startGame() {
     closeResultModal();
 
     gameRunId += 1;
-    pageUi?.setPanel('play');
     hideNameSection();
     playSound(sounds.intro);
     if (gamePlay) gamePlay.classList.remove('hidden');
@@ -1115,6 +1080,9 @@ async function startGame() {
     }
     if (gameContainer) {
         gameContainer.classList.remove('is-start');
+    }
+    if (appRoot) {
+        appRoot.dataset.screen = 'play';
     }
     gameOver = false;
     level = 1;
@@ -1129,6 +1097,85 @@ async function startGame() {
     updateHighScoreDisplay();
     startRound();
     startTimer();
+}
+
+const colorsSettingsRoot = document.getElementById('colors-settings');
+const mpStage = document.getElementById('mp-stage');
+
+async function startMultiplayer() {
+    if (mpStarting || !mpStage) return;
+    mpStarting = true;
+    try {
+        await loadBadWords();
+        const selection = mpSettings.read();
+        if (reportBlockedMpNames(selection)) return;
+        launchMultiplayer(selection);
+    } finally {
+        mpStarting = false;
+    }
+}
+
+function mpNameInputs() {
+    return Array.from(document.querySelectorAll('[data-mp-name]'));
+}
+
+function setMpNameError(input, message) {
+    const error = input.closest('[data-mp-name-row]')?.querySelector('[data-mp-name-error]');
+    if (error) {
+        error.textContent = message;
+        error.hidden = message === '';
+    }
+    if (message === '') input.removeAttribute('aria-invalid');
+    else input.setAttribute('aria-invalid', 'true');
+}
+
+function reportBlockedMpNames(selection) {
+    let first = null;
+
+    mpNameInputs().forEach((input, index) => {
+        const typed = String(selection.names[index] || '').trim();
+        const blocked = index < selection.count && typed !== '' && !isNameAllowed(typed);
+        setMpNameError(input, blocked ? tr('nameForbidden', 'This name contains blocked words. Please choose another one.') : '');
+        if (blocked && !first) first = input;
+    });
+    first?.focus();
+
+    return first !== null;
+}
+
+function launchMultiplayer(selection) {
+    mpSession?.destroy();
+    mpLastSelection = selection;
+    setStartNotice('');
+    mpStage.hidden = false;
+    if (appRoot) appRoot.dataset.screen = 'multiplayer';
+    mpSession = startMultiplayerSession({
+        stage: mpStage,
+        countdownPill: document.getElementById('mp-countdown'),
+        resultUi: mpResultUi,
+        stopUi: mpStopUi,
+        result: {
+            title: document.getElementById('mp-result-title'),
+            list: document.getElementById('mp-ranking'),
+        },
+        selection,
+        i18n: TEXT,
+        defaultNames: Array.from(document.querySelectorAll('[data-mp-name]')).map((input) => input.placeholder),
+        isNameBlocked: (name) => !isNameAllowed(name),
+        analytics: { endpoint: String(FREE_GAME_CONFIG.analyticsUrl || ''), playTokens },
+        lockIcon: iconNode('mp-lock'),
+        checkIcon: iconNode('mp-check'),
+    });
+}
+
+function exitMultiplayer() {
+    mpSession?.destroy();
+    mpSession = null;
+    mpStopUi?.closeModal({ restoreFocus: false });
+    mpResultUi?.closeModal({ restoreFocus: false });
+    if (mpStage) mpStage.hidden = true;
+    showStartState();
+    readyBtn?.focus();
 }
 
 function updateScore() {
@@ -1251,7 +1298,7 @@ function showResult(reason, options = {}) {
         const finalLevelEl = document.getElementById('final-level');
         const finalTimeEl = document.getElementById('final-time');
         if (finalLevelEl) finalLevelEl.innerText = finalLevel;
-        if (finalTimeEl) finalTimeEl.innerText = `${lastDuration}s`;
+        if (finalTimeEl) finalTimeEl.innerText = formatText(tr('secondsFormat', ':count s'), { count: lastDuration });
 
         const newRecordText = document.getElementById('new-record-text');
         if (newRecordText) newRecordText.style.display = 'none';
@@ -1386,7 +1433,7 @@ function renderLeaderboard(items) {
         countEl.textContent = scoreVal;
         const timeEl = document.createElement('div');
         timeEl.className = 'time';
-        timeEl.textContent = `${item.time || 0}s`;
+        timeEl.textContent = formatText(tr('secondsFormat', ':count s'), { count: item.time || 0 });
         scoreWrap.appendChild(countEl);
         scoreWrap.appendChild(timeEl);
 
@@ -1649,6 +1696,74 @@ nameModalUi = initFreeGamePage({
     modalSelector: '#name-modal',
     lockBody: true,
     onCloseRequest: () => closeNameModal(),
+});
+
+mpStopUi = initFreeGamePage({
+    rootSelector: null,
+    modalSelector: '#mp-stop-modal',
+    lockBody: true,
+    onCloseRequest: () => {
+        mpStopUi.closeModal();
+        mpSession?.resume();
+    },
+});
+mpResultUi = initFreeGamePage({
+    rootSelector: null,
+    modalSelector: '#mp-result-modal',
+    lockBody: true,
+    onCloseRequest: () => exitMultiplayer(),
+});
+document.getElementById('mp-stop')?.addEventListener('click', () => {
+    mpSession?.pause();
+    mpStopUi.openModal();
+});
+document.getElementById('mp-stop-confirm')?.addEventListener('click', () => exitMultiplayer());
+document.getElementById('mp-result-again')?.addEventListener('click', () => {
+    mpResultUi.closeModal({ restoreFocus: false });
+    launchMultiplayer(mpLastSelection);
+});
+document.getElementById('mp-result-setup')?.addEventListener('click', () => exitMultiplayer());
+if (colorsSettingsRoot) {
+    colorsSettingsRoot.addEventListener('input', (event) => {
+        if (event.target instanceof HTMLInputElement && event.target.hasAttribute('data-mp-name')) setMpNameError(event.target, '');
+    });
+    mpSettings = initMultiplayerSettings({
+        root: colorsSettingsRoot,
+        onChange: () => {
+            if (readyBtn) readyBtn.disabled = !canStartGame();
+        },
+    });
+}
+
+const leaderboardModal = document.getElementById('leaderboard-modal');
+const leaderboardOpenBtn = document.getElementById('colors-leaderboard-btn');
+const leaderboardModalUi = initFreeGamePage({
+    rootSelector: null,
+    modalSelector: '#leaderboard-modal',
+    lockBody: true,
+    onCloseRequest: () => leaderboardModalUi.closeModal(),
+});
+leaderboardOpenBtn?.addEventListener('click', () => {
+    if (!leaderboardModal) return;
+    leaderboardModalUi.openModal();
+    loadLeaderboard();
+});
+document.getElementById('result-leaderboard-btn')?.addEventListener('click', () => {
+    if (!leaderboardModal) return;
+    closeResultModal();
+    leaderboardModalUi.openModal();
+    loadLeaderboard();
+});
+initViewControls({
+    controls: document.getElementById('colors-view-controls'),
+    toggle: document.getElementById('colors-view-settings'),
+    panel: document.getElementById('colors-view-panel'),
+    fullscreenButton: document.getElementById('colors-fullscreen'),
+    fullscreenTarget: document.querySelector('.free-game-app'),
+    labels: {
+        enter: tr('fullscreenEnter', 'Full screen'),
+        exit: tr('fullscreenExit', 'Exit full screen'),
+    },
 });
 
 window.closeResultModal = closeResultModal;
