@@ -154,6 +154,7 @@ function iconNode(name) {
 }
 
 const gameContainer = document.querySelector('.game-container');
+const appRoot = document.querySelector('.free-game-app');
 
 function setRestartBusy(busy) {
     [resultRestartBtn, restartInlineBtn].forEach((button) => {
@@ -1042,6 +1043,9 @@ function showStartState() {
     if (gameContainer) {
         gameContainer.classList.add('is-start');
     }
+    if (appRoot) {
+        appRoot.dataset.screen = 'settings';
+    }
     buildPreviewBoard();
     if (modalCard) {
         modalCard.dataset.result = 'neutral';
@@ -1116,6 +1120,9 @@ async function startGame() {
     }
     if (gameContainer) {
         gameContainer.classList.remove('is-start');
+    }
+    if (appRoot) {
+        appRoot.dataset.screen = 'play';
     }
     gameOver = false;
     level = 1;

@@ -1737,3 +1737,14 @@
     align-items: center;
     gap: var(--ma-gap);
 }
+
+/* Name editing belongs to the pre-game screen only. */
+.free-game-app[data-screen="play"] .free-game-identity {
+    visibility: hidden;
+}
+
+.free-game-about {
+    width: min(100% - 2rem, 48rem);
+    margin-inline: auto;
+    margin-bottom: 2rem;
+}

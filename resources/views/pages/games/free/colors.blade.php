@@ -73,7 +73,7 @@
 @endpush
 
 @section('content')
-    <div class="free-game-app free-game-page free-game-fullscreen" data-free-game-page data-game="colors" data-guest-gate-seal>
+    <div class="free-game-app free-game-page free-game-fullscreen" data-free-game-page data-game="colors" data-screen="settings" data-guest-gate-seal>
         <h1 class="sr-only">{{ $title }}</h1>
 
         <template data-icon-template="rank-top"><x-menu.icon name="ranking-star" aria-hidden="true" /></template>
@@ -96,10 +96,10 @@
                 </x-games.play-topbar-pill>
             </x-slot:start>
             <x-slot:end>
-                <x-games.play-topbar-pill icon="bolt" :label="__('games.free_games.common.score')">
+                <x-games.play-topbar-pill class="colors-stat colors-stat--score" icon="bolt" :label="__('games.free_games.common.score')">
                     <strong id="score-val">0</strong>
                 </x-games.play-topbar-pill>
-                <x-games.play-topbar-pill icon="trophy" :label="__('games.free_games.common.record')">
+                <x-games.play-topbar-pill class="colors-stat colors-stat--record" icon="trophy" :label="__('games.free_games.common.record')">
                     <strong id="high-score-val">0</strong>
                 </x-games.play-topbar-pill>
                 <button type="button" class="free-game-identity" id="edit-name-btn" aria-haspopup="dialog" aria-controls="name-modal"
@@ -304,7 +304,7 @@
         </div>
     </div>
 
-    <section class="mt-8 rounded-2xl border border-gray-100 bg-gray-50/70 p-4 dark:border-gray-800 dark:bg-white/[0.02]">
+    <section class="free-game-about mt-8 rounded-2xl border border-gray-100 bg-gray-50/70 p-4 dark:border-gray-800 dark:bg-white/[0.02]">
         <div class="flex items-start gap-2">
             <x-menu.icon name="info" class="mt-0.5 h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400" aria-hidden="true" />
             <h2 class="min-w-0 text-base font-semibold text-gray-900 dark:text-white/90">{{ __('games.free_game_about.colors.title') }}</h2>

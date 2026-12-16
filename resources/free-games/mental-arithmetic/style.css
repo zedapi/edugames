@@ -86,11 +86,6 @@
     height: 15px;
 }
 
-/* Name editing belongs to the pre-game screen only. */
-.free-game-app[data-screen="play"] .free-game-identity {
-    visibility: hidden;
-}
-
 .free-game-app[data-screen="settings"] .ma-stat--score,
 .free-game-app[data-screen="settings"] .ma-stat--record,
 .free-game-app[data-screen="play"][data-method="group"] .ma-stat {

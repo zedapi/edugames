@@ -744,6 +744,7 @@
     display: none;
 }
 
-.free-game-page[data-game="colors"]:has(.game-container:not(.is-start)) .free-game-identity {
-    visibility: hidden;
+.free-game-app[data-screen="settings"] .colors-stat--score,
+.free-game-app[data-screen="settings"] .colors-stat--record {
+    display: none;
 }
