@@ -570,6 +570,7 @@ class DailyAnalyticsService
                     GuestPlayExperiment::COUNTER_MODAL_MARKED,
                     GuestPlayExperiment::COUNTER_MODAL_DELIVERED,
                     GuestPlayExperiment::COUNTER_REGISTRATIONS,
+                    GuestPlayExperiment::COUNTER_REGISTRATIONS_EXPOSED,
                     GuestPlayExperiment::COUNTER_UNBOUND_STARTS,
                     GuestPlayExperiment::COUNTER_EXEMPT_STARTS,
                 ] as $counter) {

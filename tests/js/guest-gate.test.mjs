@@ -236,6 +236,27 @@ describe('the hard arm', () => {
     });
 });
 
+describe('the continue links', () => {
+    it('join the page path with the separator the url calls for', () => {
+        const plain = build();
+
+        assert.equal(
+            plain.register.getAttribute('href'),
+            'http://localhost/uz/games/continue/register?path=%2Fuz%2Fgames%2Fflags'
+        );
+
+        const tagged = build({
+            ...STATE,
+            register_url: 'http://localhost/uz/games/continue/register?source=library',
+        });
+
+        assert.equal(
+            tagged.register.getAttribute('href'),
+            'http://localhost/uz/games/continue/register?source=library&path=%2Fuz%2Fgames%2Fflags'
+        );
+    });
+});
+
 describe('the soft arm', () => {
     it('opens dismissible, closes on Escape and restores focus to the opener', () => {
         const { gate, root, dismiss, doc, opener, title } = build({ ...STATE, variant: 'soft', blocked: false });

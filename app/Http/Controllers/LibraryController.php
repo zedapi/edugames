@@ -159,9 +159,9 @@ class LibraryController extends Controller
                 'blocked' => false,
                 'show_modal' => false,
                 'resets_at' => null,
-                'google_url' => route('games.guest-gate.google', ['locale' => $pageLocale]),
-                'register_url' => route('games.guest-gate.register', ['locale' => $pageLocale]),
-                'login_url' => route('games.guest-gate.login', ['locale' => $pageLocale]),
+                'google_url' => route('games.guest-gate.google', ['locale' => $pageLocale, 'source' => 'library']),
+                'register_url' => route('games.guest-gate.register', ['locale' => $pageLocale, 'source' => 'library']),
+                'login_url' => route('games.guest-gate.login', ['locale' => $pageLocale, 'source' => 'library']),
             ],
         ]);
     }

@@ -123,3 +123,32 @@ it('fills yesterday\'s return rate from the two days the same guests appear in',
     expect($row->guests_count)->toBe(2)
         ->and($row->returned_next_day)->toBe(1);
 });
+
+it('folds the exposed registrations and keeps the larger value on a re-fold', function (): void {
+    $experiment = app(GuestPlayExperiment::class);
+    $analytics = app(DailyAnalyticsService::class);
+    $date = CarbonImmutable::today();
+
+    $experiment->record(GuestPlayExperiment::SOFT, GuestPlayExperiment::COUNTER_REGISTRATIONS, 5);
+    $experiment->record(GuestPlayExperiment::SOFT, GuestPlayExperiment::COUNTER_REGISTRATIONS_EXPOSED, 3);
+
+    $analytics->flush($date);
+
+    $soft = fn (): DailyGuestExperimentStat => DailyGuestExperimentStat::query()
+        ->where('stat_date', $date)
+        ->where('variant', GuestPlayExperiment::SOFT)
+        ->firstOrFail();
+
+    expect($soft()->registrations)->toBe(5)
+        ->and($soft()->registrations_exposed)->toBe(3);
+
+    Redis::hSet($experiment->counterKey($date), 'metrics-test|soft|registrations_exposed', 1);
+    $analytics->flush($date);
+
+    expect($soft()->registrations_exposed)->toBe(3);
+
+    Redis::hSet($experiment->counterKey($date), 'metrics-test|soft|registrations_exposed', 4);
+    $analytics->flush($date);
+
+    expect($soft()->registrations_exposed)->toBe(4);
+});
