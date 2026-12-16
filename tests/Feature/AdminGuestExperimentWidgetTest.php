@@ -3,6 +3,7 @@
 use App\Filament\Widgets\Dashboard\GuestExperimentWidget;
 use App\Models\DailyGuestExperimentStat;
 use App\Models\User;
+use App\Services\Games\GuestPlayExperiment;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -89,6 +90,7 @@ it('sums the exposed registrations per arm and renders them without a derived ra
     foreach ([
         ['stat_date' => '2026-12-01', 'guests_count' => 80, 'cumulative_guests_count' => 80, 'cumulative_exposed_count' => 10, 'registrations' => 2000, 'registrations_exposed' => 1234],
         ['stat_date' => '2026-12-02', 'guests_count' => 60, 'cumulative_guests_count' => 100, 'cumulative_exposed_count' => 20, 'registrations' => 12, 'registrations_exposed' => 11],
+        ['stat_date' => '2026-12-17', 'guests_count' => 40, 'cumulative_guests_count' => 140, 'cumulative_exposed_count' => 30, 'registrations' => 5, 'registrations_exposed' => 3],
     ] as $values) {
         DailyGuestExperimentStat::query()->create($values + ['experiment' => 'widget-exposed', 'variant' => 'soft']);
     }
@@ -96,16 +98,50 @@ it('sums the exposed registrations per arm and renders them without a derived ra
     $widget = Livewire::test(GuestExperimentWidget::class)
         ->assertOk()
         ->assertSee(__('admin.dashboard.guest_experiment.registrations_exposed'))
-        ->assertSee(__('admin.dashboard.guest_experiment.cumulative'))
+        ->assertSee(__('admin.dashboard.guest_experiment.cumulative', ['date' => GuestPlayExperiment::COUNTING_RULE_FROM]))
+        ->assertDontSee(':date')
+        ->assertSee('2026-12-17')
         ->assertSeeHtml('<caption class="admin-dash-table__caption">')
-        ->assertSee('1 234')
-        ->assertSee('1 245')
+        ->assertSee(__('admin.dashboard.guest_experiment.hint_before_cutover', ['date' => '2026-12-17']))
+        ->assertDontSee('1 234')
+        ->assertDontSee('1 245')
         ->assertDontSee(__('admin.dashboard.guest_experiment.registrations_per_exposed'))
         ->assertDontSee('admin.dashboard.');
 
     $soft = collect($widget->instance()->getStats()['cumulative'])->firstWhere('variant', 'soft');
 
-    expect($soft['registrations_exposed'])->toBe(1245)
-        ->and($soft['registrations'])->toBe(2012)
+    expect($soft['registrations_exposed'])->toBe(3)
+        ->and($soft['registrations'])->toBe(2017)
         ->and($soft)->not->toHaveKey('registrations_per_exposed');
+});
+
+it('names the series own first day and drops the marker once no earlier day is shown', function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole(config('admin.roles.superadmin'));
+    $this->actingAs($admin, 'admin');
+    config()->set('edugames.guest_round_quota.experiment.id', 'widget-rotated');
+
+    DailyGuestExperimentStat::query()->create([
+        'experiment' => 'widget-rotated',
+        'variant' => 'soft',
+        'stat_date' => '2026-12-20',
+        'guests_count' => 40,
+        'cumulative_guests_count' => 40,
+        'cumulative_exposed_count' => 30,
+        'registrations' => 5,
+        'registrations_exposed' => 3,
+    ]);
+
+    $widget = Livewire::test(GuestExperimentWidget::class)
+        ->assertOk()
+        ->assertSee(__('admin.dashboard.guest_experiment.cumulative', ['date' => '2026-12-20']))
+        ->assertDontSee(__('admin.dashboard.guest_experiment.hint_before_cutover', ['date' => '2026-12-20']))
+        ->assertDontSee('2026-12-17');
+
+    $stats = $widget->instance()->getStats();
+
+    expect($stats['countingFrom'])->toBe('2026-12-20')
+        ->and($stats['cutoverPending'])->toBeFalse()
+        ->and(collect($stats['cumulative'])->firstWhere('variant', 'soft')['registrations_exposed'])->toBe(3);
 });
