@@ -76,7 +76,6 @@ class GuestRoundQuota
         $atLimit = (bool) $state['at_limit'];
 
         if ($atLimit && $gated && $variant === GuestPlayExperiment::HARD) {
-            $this->experiment->addVisitor($variant, GuestPlayExperiment::SKETCH_EXPOSED, $hash);
             $this->experiment->record($variant, GuestPlayExperiment::COUNTER_REFUSALS);
             $this->experiment->record($variant, GuestPlayExperiment::COUNTER_MODAL_DELIVERED);
 
@@ -86,7 +85,6 @@ class GuestRoundQuota
         $showModal = false;
 
         if ($atLimit && $gated) {
-            $this->experiment->addVisitor($variant, GuestPlayExperiment::SKETCH_EXPOSED, $hash);
             $showModal = $this->markSoftShow($hash, $variant, $attempts);
         }
 
@@ -170,6 +168,39 @@ class GuestRoundQuota
             false,
             $attempts >= $limit && $variant === GuestPlayExperiment::HARD,
         );
+    }
+
+    /**
+     * Attributes a completed registration to the arm of a browser that started a counted
+     * round today. The binding is read directly: by the time an auth writer calls this the
+     * visitor is already signed in, so `applies()` and `quotaIdentity()` would classify the
+     * request as a signed-in one and lose the attribution.
+     */
+    public function recordRegistration(Request $request): void
+    {
+        if (! $this->experiment->enabled()) {
+            return;
+        }
+
+        $hash = GuestBinding::existingHash($request->hasSession() ? $request->session() : null);
+
+        if ($hash === null) {
+            return;
+        }
+
+        $attempts = $this->attempts($hash);
+
+        if ($attempts === null || $attempts < 1) {
+            return;
+        }
+
+        $variant = $this->experiment->variantFor($hash);
+
+        $this->experiment->record($variant, GuestPlayExperiment::COUNTER_REGISTRATIONS);
+
+        if ($attempts >= $this->limit()) {
+            $this->experiment->record($variant, GuestPlayExperiment::COUNTER_REGISTRATIONS_EXPOSED);
+        }
     }
 
     public function limit(): int
@@ -286,6 +317,10 @@ class GuestRoundQuota
 
         if ($attempts + 1 === $limit) {
             $this->experiment->record($variant, GuestPlayExperiment::COUNTER_LIMIT_REACHED);
+            // Written where the allowance is consumed, not on the next attempt: a gated guest's
+            // next click is cancelled in the browser, so a write on that request would exist for
+            // the never-gated arms alone and the arms' denominators would not be comparable.
+            $this->experiment->addVisitor($variant, GuestPlayExperiment::SKETCH_EXPOSED, $hash);
         }
 
         $this->experiment->record($variant, GuestPlayExperiment::COUNTER_ROUND_STARTS);
