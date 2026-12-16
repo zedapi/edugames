@@ -71,7 +71,7 @@
         'leaderboardLoading' => __('games.free_games.common.leaderboard_loading'),
         'leaderboardFailed' => __('games.free_games.common.leaderboard_failed'),
         'leaderboardAnonymous' => __('games.free_games.common.leaderboard_anonymous'),
-        'leaderboardLevel' => __('games.free_games.common.leaderboard_level', ['level' => ':level']),
+        'leaderboardLevel' => __($ma.'.difficulty_of', ['level' => ':level']),
         'newRecord' => __('games.free_games.common.new_record'),
         'devtoolsPaused' => __('games.free_games.common.devtools_paused'),
         'go' => __($ma.'.go'),
@@ -86,12 +86,22 @@
         'sessionSummaryPair' => __($ma.'.session_summary_pair', ['examples' => ':examples', 'digits' => ':digits', 'pause' => ':pause']),
         'correctTitle' => __($ma.'.correct_title'),
         'wrongTitle' => __($ma.'.wrong_title'),
-        'wrongDetail' => __($ma.'.wrong_detail', ['given' => ':given', 'answer' => ':answer']),
-        'chainLabel' => __($ma.'.chain_label', ['chain' => ':chain']),
+        'abacusLabel' => __($ma.'.abacus_label', ['value' => ':value']),
+        'minusSpoken' => __($ma.'.minus_spoken', ['n' => ':n']),
+        'stageClearedTitle' => __($ma.'.stage_cleared_title', ['n' => ':n']),
+        'stageFailedTitle' => __($ma.'.stage_failed_title', ['n' => ':n']),
+        'stageNext' => __($ma.'.stage_next', ['name' => ':name']),
+        'stagePassRule' => __($ma.'.stage_pass_rule', ['n' => ':n']),
+        'stageNumbers' => __($ma.'.stage_numbers', ['n' => ':n']),
+        'summaryTitle' => __($ma.'.summary_title'),
+        'reviewYours' => __($ma.'.review_yours', ['answer' => ':answer']),
+        'nextExample' => __($ma.'.next_example'),
+        'finish' => __($ma.'.finish'),
+        'lawSimple' => __($ma.'.law_simple'),
+        'lawFive' => __($ma.'.law_five'),
+        'lawTen' => __($ma.'.law_ten'),
+        'lawMix' => __($ma.'.law_mix'),
         'comboUnavailable' => __($ma.'.combo_unavailable'),
-        'summaryCorrect' => __($ma.'.summary_correct'),
-        'summaryErrors' => __($ma.'.summary_errors'),
-        'yourAnswer' => __($ma.'.your_answer'),
         'zoomIn' => __($ma.'.zoom_in'),
         'zoomOut' => __($ma.'.zoom_out'),
         'zoomReset' => __($ma.'.zoom_reset'),
@@ -131,20 +141,22 @@
                      link it was announced as a route to the hub, and a middle
                      click left the round instead of stopping it. --}}
                 <button type="button" class="game-play-topbar__action" id="ma-back-abort" hidden
-                    aria-label="{{ __($ma.'.to_settings') }}" title="{{ __($ma.'.to_settings') }}">
+                    aria-label="{{ __($ma.'.to_stages') }}" title="{{ __($ma.'.to_stages') }}">
                     <x-menu.icon name="x" aria-hidden="true" />
                 </button>
 
-                <x-games.play-topbar-pill class="ma-stat ma-stat--level" icon="layer-group" :label="__('games.free_games.common.level')">
-                    <strong id="level-val">1</strong><span aria-hidden="true">/10</span>
+                <x-games.play-topbar-pill class="ma-stat ma-stat--record" id="ma-record" icon="trophy" :label="__('games.free_games.common.record')" hidden>
+                    <strong id="high-score-val">0</strong>
+                </x-games.play-topbar-pill>
+
+                <x-games.play-topbar-pill class="ma-stat ma-stat--count" id="ma-progress" role="status" icon="layer-group" label="" hidden>
+                    <span class="sr-only" id="ma-progress-label"></span>
+                    <strong id="ma-progress-value" aria-hidden="true"></strong>
                 </x-games.play-topbar-pill>
             </x-slot:start>
             <x-slot:end>
                 <x-games.play-topbar-pill class="ma-stat ma-stat--score" icon="bolt" :label="__('games.free_games.common.score')">
                     <strong id="score-val">0</strong>
-                </x-games.play-topbar-pill>
-                <x-games.play-topbar-pill class="ma-stat ma-stat--record" icon="trophy" :label="__('games.free_games.common.record')">
-                    <strong id="high-score-val">0</strong>
                 </x-games.play-topbar-pill>
                 <button type="button" class="free-game-identity" id="edit-name-btn" aria-haspopup="dialog" aria-controls="name-modal"
                     title="{{ __('games.free_games.common.edit_name') }}">
@@ -165,11 +177,6 @@
         {{-- The shell never scales: it owns the pinned chrome and measures the space
              the stage may occupy. Only .ma-stage carries --game-scale. --}}
         <div class="free-game-shell" id="ma-shell" tabindex="-1">
-            <div class="ma-progress" id="ma-progress" role="status" hidden>
-                <span class="sr-only" id="ma-progress-label"></span>
-                <span aria-hidden="true" id="ma-progress-value"></span>
-            </div>
-
             {{-- ============ SETTINGS PANEL ============ --}}
             <div class="free-game-settings ma-start" id="ma-settings">
                 <div class="free-game-settings__head">
@@ -357,37 +364,74 @@
                     </div>
 
                     <div class="ma-flash" id="ma-flash" hidden>
-                        <span class="ma-term" id="ma-term"></span>
+                        <div class="ma-flash__row">
+                            <div class="ma-flash__abacus" id="ma-flash-abacus" aria-hidden="true" hidden></div>
+                            <span class="ma-term" id="ma-term" aria-hidden="true"></span>
+                        </div>
                         <div class="ma-dots" id="ma-dots" aria-hidden="true"></div>
+                        <p class="sr-only" id="ma-term-spoken" aria-live="assertive"></p>
                     </div>
 
                     <div class="ma-answer" id="ma-answer" hidden>
                         <p class="ma-answer__prompt" id="ma-answer-prompt">{{ __($ma.'.answer_prompt') }}</p>
                         <div class="ma-answer__input-row">
-                            <input type="text" class="ma-answer__input" id="ma-answer-input" inputmode="numeric" autocomplete="off" aria-label="{{ __($ma.'.answer_prompt') }}">
+                            <input type="text" class="ma-answer__input" id="ma-answer-input" inputmode="none" autocomplete="off" aria-label="{{ __($ma.'.answer_prompt') }}">
                         </div>
                         <div class="ma-keypad" id="ma-keypad">
-                            <button type="button" class="ma-key" data-key="1">1</button>
-                            <button type="button" class="ma-key" data-key="2">2</button>
-                            <button type="button" class="ma-key" data-key="3">3</button>
-                            <button type="button" class="ma-key" data-key="4">4</button>
-                            <button type="button" class="ma-key" data-key="5">5</button>
-                            <button type="button" class="ma-key" data-key="6">6</button>
-                            <button type="button" class="ma-key" data-key="7">7</button>
-                            <button type="button" class="ma-key" data-key="8">8</button>
-                            <button type="button" class="ma-key" data-key="9">9</button>
-                            <button type="button" class="ma-key ma-key--sign" data-key="-">&#8722;</button>
-                            <button type="button" class="ma-key" data-key="0">0</button>
+                            @foreach (range(1, 9) as $digit)
+                                <button type="button" class="ma-key" data-key="{{ $digit }}">{{ $digit }}</button>
+                            @endforeach
                             <button type="button" class="ma-key ma-key--del" data-key="del" aria-label="{{ __($ma.'.backspace') }}"><x-menu.icon name="delete-left" aria-hidden="true" /></button>
-                            <button type="button" class="ma-key ma-key--ok" data-key="ok">{{ __($ma.'.ok') }}</button>
+                            <button type="button" class="ma-key" data-key="0">0</button>
+                            <button type="button" class="ma-key ma-key--ok" data-key="ok" aria-label="{{ __($ma.'.submit_answer') }}" title="{{ __($ma.'.submit_answer') }}"><x-menu.icon name="check" aria-hidden="true" /></button>
                         </div>
                     </div>
 
-                    <div class="ma-feedback" id="ma-feedback" hidden aria-live="assertive">
-                        <div class="ma-feedback__icon" id="ma-feedback-icon" aria-hidden="true"></div>
-                        <div class="ma-feedback__title" id="ma-feedback-title"></div>
-                        <div class="ma-feedback__detail" id="ma-feedback-detail"></div>
-                        <div class="ma-feedback__chain" id="ma-feedback-chain"></div>
+                    <div class="ma-feedback" id="ma-feedback" hidden>
+                        <div class="ma-feedback__live" aria-live="assertive">
+                            <div class="ma-feedback__head">
+                                <span class="ma-feedback__icon" id="ma-feedback-icon" aria-hidden="true"></span>
+                                <span class="ma-feedback__title" id="ma-feedback-title"></span>
+                            </div>
+                            <div class="ma-feedback__tiles" id="ma-feedback-tiles">
+                                <div class="ma-answer-tile ma-answer-tile--given">
+                                    <span class="ma-answer-tile__label">{{ __($ma.'.your_answer') }}</span>
+                                    <strong class="ma-answer-tile__value" id="ma-feedback-given"></strong>
+                                </div>
+                                <div class="ma-answer-tile ma-answer-tile--correct">
+                                    <span class="ma-answer-tile__label">{{ __($ma.'.correct_answer') }}</span>
+                                    <strong class="ma-answer-tile__value" id="ma-feedback-answer"></strong>
+                                </div>
+                            </div>
+                            <div class="ma-answer-abacus" id="ma-feedback-abacus"></div>
+                            <div class="ma-feedback__chain" id="ma-feedback-chain"></div>
+                        </div>
+                        <button type="button" class="ready-btn ma-play-btn" id="ma-feedback-next" aria-describedby="ma-feedback-title ma-feedback-tiles ma-feedback-chain">
+                            <span id="ma-feedback-next-label">{{ __($ma.'.continue') }}</span>
+                            <x-menu.icon name="arrow-right" aria-hidden="true" />
+                        </button>
+                    </div>
+
+                    <div class="ma-ask" id="ma-ask" hidden>
+                        <span class="ma-ask__mark" aria-hidden="true">?</span>
+                        <button type="button" class="ready-btn ma-play-btn" id="ma-ask-btn">
+                            <x-menu.icon name="eye" aria-hidden="true" />
+                            <span>{{ __($ma.'.show_answer') }}</span>
+                        </button>
+                    </div>
+
+                    <div class="ma-reveal" id="ma-reveal" hidden>
+                        <div class="ma-reveal__live" aria-live="assertive">
+                            <div class="ma-reveal__row">
+                                <div class="ma-answer-abacus" id="ma-reveal-abacus"></div>
+                                <strong class="ma-reveal__value" id="ma-reveal-value"></strong>
+                            </div>
+                            <div class="ma-feedback__chain" id="ma-reveal-chain"></div>
+                        </div>
+                        <button type="button" class="ready-btn ma-play-btn" id="ma-reveal-next" aria-describedby="ma-reveal-value ma-reveal-chain">
+                            <span id="ma-reveal-next-label">{{ __($ma.'.next_example') }}</span>
+                            <x-menu.icon name="arrow-right" aria-hidden="true" />
+                        </button>
                     </div>
                 </div>
             </div>
@@ -480,83 +524,71 @@
                 </button>
 
                 <div class="ma-summary-scroll">
-                <div class="modal-icon ma-result-icon" id="result-icon">
-                    <x-menu.icon name="check" data-result-icon="pass" aria-hidden="true" />
-                    <x-menu.icon name="trending-up" data-result-icon="partial" aria-hidden="true" />
-                    <x-menu.icon name="layer-group" data-result-icon="neutral" aria-hidden="true" />
-                    <x-menu.icon name="warning" data-result-icon="fail" aria-hidden="true" />
-                </div>
+                    <div class="modal-icon ma-result-icon" id="result-icon">
+                        <x-menu.icon name="check" data-result-icon="pass" aria-hidden="true" />
+                        <x-menu.icon name="trending-up" data-result-icon="partial" aria-hidden="true" />
+                        <x-menu.icon name="layer-group" data-result-icon="neutral" aria-hidden="true" />
+                        <x-menu.icon name="warning" data-result-icon="fail" aria-hidden="true" />
+                    </div>
 
-                <h2 class="modal-title" id="result-title">{{ __($ma.'.summary_title') }}</h2>
-                <div class="modal-score" id="result-percent" aria-live="polite">0%</div>
+                    <h2 class="modal-title" id="result-title" tabindex="-1" data-modal-initial>{{ __($ma.'.summary_title') }}</h2>
+                    <div class="modal-score" id="result-percent" aria-live="polite">0 / 0</div>
+                    <p class="ma-summary-note" id="ma-summary-note" hidden></p>
 
-                <div class="ma-progressbar" id="ma-progressbar" aria-hidden="true"><span class="ma-progressbar__fill" id="ma-summary-bar"></span></div>
+                    <div class="ma-summary-cols">
+                        <div class="ma-tiles">
+                            <div class="ma-tile ma-answer-only">
+                                <span class="ma-tile__label">{{ __($ma.'.summary_score') }}</span>
+                                <strong class="ma-tile__value" id="ma-sum-score">0</strong>
+                            </div>
+                            <div class="ma-tile">
+                                <span class="ma-tile__label">{{ __($ma.'.summary_duration') }}</span>
+                                <strong class="ma-tile__value" id="ma-sum-duration">0:00</strong>
+                            </div>
+                            <button class="ma-tile ma-tile--action ma-answer-only" id="ma-summary-leaderboard-btn" type="button" aria-haspopup="dialog">
+                                <span class="ma-tile__label">
+                                    <x-menu.icon name="trophy" aria-hidden="true" />
+                                    {{ __('games.free_games.common.record') }}
+                                </span>
+                                <span class="ma-tile__value">
+                                    <strong id="ma-sum-record">0</strong>
+                                    <span class="ma-tile__more">{{ __($ma.'.leaderboard_button') }}</span>
+                                </span>
+                            </button>
+                            <div class="ma-tile" id="ma-sum-tier-tile" hidden>
+                                <span class="ma-tile__label">{{ __($ma.'.summary_tier') }}</span>
+                                <strong class="ma-tile__value" id="ma-sum-tier">1</strong>
+                            </div>
+                        </div>
 
-                <div class="ma-summary-cols">
-                <div class="ma-summary-table" role="table" aria-label="{{ __($ma.'.summary_title') }}">
-                    <div class="ma-summary-row ma-answer-only" role="row">
-                        <span class="ma-summary-row__label" role="rowheader">{{ __($ma.'.summary_correct') }}</span>
-                        <span class="ma-summary-row__value" role="cell" id="ma-sum-correct">0</span>
+                        <div class="ma-review" id="ma-review" hidden>
+                            <div class="ma-review__title">{{ __($ma.'.review_title') }}</div>
+                            <div class="ma-review__list" id="ma-review-list"></div>
+                        </div>
                     </div>
-                    <div class="ma-summary-row ma-answer-only" role="row">
-                        <span class="ma-summary-row__label" role="rowheader">{{ __($ma.'.summary_errors') }}</span>
-                        <span class="ma-summary-row__value" role="cell" id="ma-sum-errors">0</span>
-                    </div>
-                    <div class="ma-summary-row" role="row">
-                        <span class="ma-summary-row__label" role="rowheader">{{ __($ma.'.summary_examples') }}</span>
-                        <span class="ma-summary-row__value" role="cell" id="ma-sum-examples">0/0</span>
-                    </div>
-                    <div class="ma-summary-row" role="row">
-                        <span class="ma-summary-row__label" role="rowheader">{{ __($ma.'.summary_duration') }}</span>
-                        <span class="ma-summary-row__value" role="cell" id="ma-sum-duration">0s</span>
-                    </div>
-                    <div class="ma-summary-row" role="row">
-                        <span class="ma-summary-row__label" role="rowheader">{{ __($ma.'.summary_pause') }}</span>
-                        <span class="ma-summary-row__value" role="cell" id="ma-sum-pause">1.0s</span>
-                    </div>
-                    <div class="ma-summary-row ma-indiv-only" role="row">
-                        <span class="ma-summary-row__label" role="rowheader">{{ __($ma.'.summary_tier') }}</span>
-                        <span class="ma-summary-row__value" role="cell" id="ma-sum-tier">1</span>
-                    </div>
-                    <div class="ma-summary-row ma-indiv-only" role="row">
-                        <span class="ma-summary-row__label" role="rowheader">{{ __($ma.'.summary_score') }}</span>
-                        <span class="ma-summary-row__value ma-summary-row__value--gold" role="cell" id="ma-sum-score">0</span>
-                    </div>
-                </div>
 
-                <div class="ma-review" id="ma-review" hidden>
-                    <div class="ma-review__title">{{ __($ma.'.review_title') }}</div>
-                    <div class="ma-review__list" id="ma-review-list"></div>
-                </div>
-                </div>
-
-                <p class="new-record-text" id="new-record-text"></p>
-                <div class="ma-alert ma-alert--summary">
-                    <span class="ma-alert__icon" aria-hidden="true">
-                        <x-menu.icon name="warning" aria-hidden="true" />
-                    </span>
-                    <p class="ma-alert__text" id="ma-submit-error" role="alert" hidden></p>
-                </div>
-                <div class="ma-timestamp" id="ma-timestamp"></div>
+                    <p class="new-record-text" id="new-record-text"></p>
+                    <div class="ma-alert ma-alert--summary">
+                        <span class="ma-alert__icon" aria-hidden="true">
+                            <x-menu.icon name="warning" aria-hidden="true" />
+                        </span>
+                        <p class="ma-alert__text" id="ma-submit-error" role="alert" hidden></p>
+                    </div>
                 </div>
 
                 <div class="modal-buttons ma-summary-buttons">
-                    <button class="restart-btn" id="ma-again-btn" type="button">
+                    <button class="restart-btn" id="ma-next-stage-btn" type="button" hidden>
+                        <span>{{ __($ma.'.next_stage') }}</span>
+                        <x-menu.icon name="arrow-right" aria-hidden="true" />
+                    </button>
+                    <button class="home-btn" id="ma-again-btn" type="button">
                         <x-menu.icon name="refresh" aria-hidden="true" />
                         {{ __($ma.'.play_again') }}
                     </button>
-                    <button class="home-btn ma-summary-leaderboard-btn" id="ma-summary-leaderboard-btn" type="button">
-                        <x-menu.icon name="trophy" aria-hidden="true" />
-                        {{ __($ma.'.leaderboard_button') }}
-                    </button>
                     <button class="home-btn" id="ma-to-settings-btn" type="button">
-                        <x-menu.icon name="settings" aria-hidden="true" />
-                        {{ __($ma.'.to_settings') }}
+                        <x-menu.icon name="list" aria-hidden="true" />
+                        {{ __($ma.'.to_stages') }}
                     </button>
-                    <a href="{{ $gamesUrl }}" class="home-btn">
-                        <x-menu.icon name="home" aria-hidden="true" />
-                        {{ __('games.free_games.common.home') }}
-                    </a>
                 </div>
             </div>
         </div>

@@ -5,8 +5,8 @@ import { createPlayTokenStore, isRefusedPlayToken, usernameRefusal } from '../sh
 import { sendFreeGameRequest } from '../shared/round-request';
 import { initViewControls } from '../shared/view-controls';
 import { generateSession, LIMITS } from './generator.js';
-import { createInteractiveAbacus, fitValue } from './abacus.js';
-import { isStageNumber, matchesLegacyDefaults, matchesStage, readPassedStages, resumeStage, stageSettings } from './stages.js';
+import { createAbacus, createInteractiveAbacus, fitValue } from './abacus.js';
+import { STAGES, isStageNumber, matchesLegacyDefaults, matchesStage, nextStage, readPassedStages, resumeStage, stageSettings } from './stages.js';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
 const FREE_GAME_CONFIG = window.__FREE_GAME_CONFIG__ || {};
@@ -30,6 +30,8 @@ const SETTINGS_KEY = 'edugames:free-games:mental-arithmetic:settings';
 const STAGES_KEY = 'edugames:free-games:mental-arithmetic:stages';
 const ABACUS_WIDE_QUERY = '(min-width: 768px)';
 const ABACUS_RODS = Object.freeze({ narrow: 5, wide: 9 });
+const ADVANCE_GUARD_MS = 250;
+const CORRECT_HOLD_MS = 950;
 const LOCALE_TAG = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US', de: 'de-DE', es: 'es-ES' }[LOCALE] || 'en-US';
 
 const TEXT = Object.freeze({
@@ -41,13 +43,13 @@ const TEXT = Object.freeze({
     leaderboardLoading: 'Loading...',
     leaderboardFailed: 'Could not load the leaderboard.',
     leaderboardAnonymous: 'Anonymous',
-    leaderboardLevel: 'Level :level',
+    leaderboardLevel: 'Difficulty :level/10',
     newRecord: 'You set a new record!',
     devtoolsPaused: 'Developer tools detected. Game paused.',
     go: 'Go',
     exampleProgress: 'Example :current of :total',
     shownProgress: 'Shown :current of :total',
-    answerPrompt: 'Enter the answer:',
+    answerPrompt: 'What is the result?',
     stageName: 'Stage :n',
     modeAbacus: 'Abacus',
     rodLabel: 'Place value :place',
@@ -56,12 +58,22 @@ const TEXT = Object.freeze({
     sessionSummaryPair: 'Examples: :examples · :digits · :pause',
     correctTitle: 'Correct',
     wrongTitle: 'Incorrect',
-    wrongDetail: ':given ≠ :answer',
-    chainLabel: 'Correct solution: :chain',
+    abacusLabel: ':value on the abacus',
+    minusSpoken: 'minus :n',
+    stageClearedTitle: 'Stage :n passed',
+    stageFailedTitle: 'Stage :n not passed yet',
+    stageNext: 'Next: :name',
+    stagePassRule: 'You need at least :n correct answers to pass.',
+    stageNumbers: ':n numbers',
+    summaryTitle: 'Session results',
+    reviewYours: 'You: :answer',
+    nextExample: 'Next example',
+    finish: 'Finish',
+    lawSimple: 'Simple',
+    lawFive: 'Brothers',
+    lawTen: 'Friends',
+    lawMix: 'Mixed',
     comboUnavailable: 'This combination is too long or unsupported — pick another value.',
-    summaryCorrect: 'Correct',
-    summaryErrors: 'Errors',
-    yourAnswer: 'Your answer',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
     zoomReset: 'Reset zoom',
@@ -311,7 +323,9 @@ const abortControl = $('ma-back-abort');
 const countdownEl = $('ma-countdown');
 const countdownNum = $('ma-countdown-num');
 const flashEl = $('ma-flash');
+const flashAbacus = $('ma-flash-abacus');
 const termEl = $('ma-term');
+const termSpoken = $('ma-term-spoken');
 const dotsEl = $('ma-dots');
 const progressEl = $('ma-progress');
 const answerEl = $('ma-answer');
@@ -321,12 +335,24 @@ const keypad = $('ma-keypad');
 const feedbackEl = $('ma-feedback');
 const feedbackIcon = $('ma-feedback-icon');
 const feedbackTitle = $('ma-feedback-title');
-const feedbackDetail = $('ma-feedback-detail');
+const feedbackTiles = $('ma-feedback-tiles');
+const feedbackGiven = $('ma-feedback-given');
+const feedbackAnswer = $('ma-feedback-answer');
+const feedbackAbacus = $('ma-feedback-abacus');
 const feedbackChain = $('ma-feedback-chain');
+const feedbackNext = $('ma-feedback-next');
+const askEl = $('ma-ask');
+const askBtn = $('ma-ask-btn');
+const revealEl = $('ma-reveal');
+const revealAbacus = $('ma-reveal-abacus');
+const revealValue = $('ma-reveal-value');
+const revealChain = $('ma-reveal-chain');
+const revealNext = $('ma-reveal-next');
+const revealNextLabel = $('ma-reveal-next-label');
 
 const scoreVal = $('score-val');
-const levelVal = $('level-val');
 const highScoreDisplay = $('high-score-val');
+const recordPill = $('ma-record');
 
 const volDownBtn = $('ma-vol-down');
 const volUpBtn = $('ma-vol-up');
@@ -353,10 +379,6 @@ const nameInput = $('player-name');
 const playerNameHint = $('player-name-hint');
 const nameSaveBtn = $('name-modal-save-btn');
 const nameModalCloseButtons = Array.from(document.querySelectorAll('[data-name-modal-close]'));
-
-// One palette paints the term on both the white and the near-black board, so
-// every hue has to clear 3:1 against BOTH — the light-500 tints do not.
-const VIVID = ['#e11d48', '#ea580c', '#b45309', '#059669', '#0891b2', '#3b82f6', '#8b5cf6', '#ec4899'];
 
 // Preset chip values. The backend accepts any in-range int; the chips expose a
 // curated subset, so persisted slider-era values snap to the nearest preset on
@@ -711,7 +733,6 @@ function applySettingsToUi() {
     applyStageToUi();
     updateStartSummary();
     updateVolumeControls();
-    updateLevelPill();
     fitStage();
     syncSoundButton();
 }
@@ -820,10 +841,6 @@ function updateStartSummary() {
         : text;
 }
 
-function updateLevelPill() {
-    if (levelVal) levelVal.textContent = String(tierFor(submissionSettings()));
-}
-
 function readSettingsFromUi() {
     const method = document.querySelector('input[name="ma-method"]:checked');
     if (method && method.value !== 'abacus') settings.method = method.value === 'group' ? 'group' : 'individual';
@@ -842,7 +859,6 @@ function readSettingsFromUi() {
 
     syncSoundButton();
     refreshComboFeasibility();
-    updateLevelPill();
     updateStartSummary();
     saveSettings();
 }
@@ -1014,16 +1030,17 @@ function updateBackControl(inSession) {
 }
 
 function hideAllStageScreens() {
-    [countdownEl, flashEl, answerEl, feedbackEl].forEach((el) => {
+    [countdownEl, flashEl, answerEl, feedbackEl, askEl, revealEl].forEach((el) => {
         if (el) el.hidden = true;
     });
 }
 
 function showScreen(name) {
     hideAllStageScreens();
-    const map = { countdown: countdownEl, flash: flashEl, answer: answerEl, feedback: feedbackEl };
+    const map = { countdown: countdownEl, flash: flashEl, answer: answerEl, feedback: feedbackEl, ask: askEl, reveal: revealEl };
     const el = map[name];
     if (el) el.hidden = false;
+    scheduleFit();
 }
 
 // ---------------------------------------------------------------------------
@@ -1050,16 +1067,30 @@ function chainString(example) {
 
 function renderTerm(part) {
     termEl.textContent = part.text;
-    // Colorful numbers are always on; negatives stay danger-red.
-    const color = part.negative ? 'var(--game-danger)' : VIVID[Math.floor(Math.random() * VIVID.length)];
-    termEl.style.color = color;
-    // Multiply/divide flashes render a whole expression ("36 × 5"), which is much
-    // wider than a single term — mark them so CSS clamps them a notch smaller and
-    // they never overflow at narrow widths / high zoom.
+    termEl.classList.toggle('is-negative', part.negative);
     termEl.classList.toggle('is-expr', /[×÷]/.test(part.text));
     termEl.classList.remove('is-pop');
     void termEl.offsetWidth;
     termEl.classList.add('is-pop');
+}
+
+function spokenTerm(example, index, part) {
+    if (example.op === 'multiply' || example.op === 'divide') return part.text;
+    const size = Math.abs(example.terms[index]);
+
+    return part.negative ? formatText(tr('minusSpoken', 'minus :n'), { n: size }) : String(size);
+}
+
+function showAbacusImage(host, value, { decorative = false, showDigits = true } = {}) {
+    if (!host) return;
+    const whole = Math.abs(Math.trunc(Number(value))) || 0;
+    host.replaceChildren(createAbacus({
+        value: whole,
+        rods: String(whole).length,
+        label: formatText(tr('abacusLabel', ':value on the abacus'), { value: whole }),
+        decorative,
+        showDigits,
+    }));
 }
 
 function buildDots(count) {
@@ -1126,6 +1157,8 @@ async function flashExample(my, example, index, total) {
     showScreen('flash');
     updateProgress(index, total);
     const parts = termParts(example);
+    const withAbacus = session?.stage === 1 && Array.isArray(example.terms);
+    if (flashAbacus) flashAbacus.hidden = !withAbacus;
     buildDots(parts.length);
     const gap = Math.min(80, settings.pause_ms * 0.1);
 
@@ -1133,23 +1166,15 @@ async function flashExample(my, example, index, total) {
         if (my !== runId) return;
         setActiveDot(i);
         renderTerm(parts[i]);
+        if (termSpoken) termSpoken.textContent = spokenTerm(example, i, parts[i]);
+        if (withAbacus) showAbacusImage(flashAbacus, example.terms[i], { decorative: true, showDigits: false });
         await sleep(settings.pause_ms);
         if (my !== runId) return;
         termEl.textContent = '';
+        if (termSpoken) termSpoken.textContent = '';
+        if (flashAbacus) flashAbacus.replaceChildren();
         await sleep(gap);
     }
-}
-
-async function revealGroupAnswer(my, example) {
-    if (my !== runId) return;
-    termEl.textContent = `= ${example.answer}`;
-    termEl.style.color = 'var(--game-success)';
-    // "= 180" carries a prefix and can be wide — use the compact expression size.
-    termEl.classList.add('is-expr');
-    termEl.classList.remove('is-pop');
-    void termEl.offsetWidth;
-    termEl.classList.add('is-pop');
-    await sleep(Math.max(900, settings.pause_ms));
 }
 
 function askAnswer(my) {
@@ -1175,8 +1200,65 @@ function resolveAnswer(value) {
 function submitTypedAnswer() {
     if (!pendingAnswerResolve) return;
     const raw = String(answerInput.value || '').trim();
-    if (raw === '' || raw === '-' || raw === '−') return;
+    if (raw === '') return;
     resolveAnswer(raw);
+}
+
+let pendingAdvance = null;
+let heldRepeat = false;
+
+function waitForAdvance(button) {
+    return new Promise((resolve) => {
+        pendingAdvance = { resolve, button, readyAt: performance.now() + ADVANCE_GUARD_MS };
+        button.focus({ preventScroll: true });
+    });
+}
+
+function advance(button = null) {
+    if (!pendingAdvance || heldRepeat) return;
+    if (button && pendingAdvance.button !== button) return;
+    if (performance.now() < pendingAdvance.readyAt) return;
+    const { resolve } = pendingAdvance;
+    pendingAdvance = null;
+    resolve(true);
+}
+
+function releasePendingAdvance() {
+    if (!pendingAdvance) return;
+    const { resolve } = pendingAdvance;
+    pendingAdvance = null;
+    resolve(false);
+}
+
+function overlayOpen() {
+    return [modal, nameModal, leaderboardModal].some((el) => el?.classList.contains('is-open'))
+        || !!(zoomGroup && !zoomGroup.hidden);
+}
+
+function wireAdvanceControls() {
+    [askBtn, feedbackNext, revealNext].forEach((button) => {
+        if (!button) return;
+        button.addEventListener('click', () => advance(button));
+        button.addEventListener('keydown', (event) => {
+            if (!event.repeat) return;
+            heldRepeat = true;
+            event.preventDefault();
+        });
+        button.addEventListener('keyup', () => {
+            setTimeout(() => {
+                heldRepeat = false;
+            }, 0);
+        });
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (!pendingAdvance || session?.method !== 'group') return;
+        if (event.key !== 'ArrowRight' && event.key !== 'PageDown') return;
+        if (event.repeat || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (overlayOpen()) return;
+        event.preventDefault();
+        advance();
+    });
 }
 
 async function showFeedback(my, example, userAnswer, correct) {
@@ -1184,16 +1266,36 @@ async function showFeedback(my, example, userAnswer, correct) {
     feedbackEl.dataset.state = correct ? 'correct' : 'wrong';
     setIcon(feedbackIcon, correct ? 'correct' : 'wrong');
     feedbackTitle.textContent = correct ? tr('correctTitle', 'Correct') : tr('wrongTitle', 'Incorrect');
+    showAbacusImage(feedbackAbacus, example.answer);
+    feedbackTiles.hidden = correct;
+    feedbackChain.hidden = correct;
+    feedbackNext.hidden = correct;
     if (correct) {
         playSound(sounds.correct);
-        feedbackDetail.textContent = '';
+        feedbackGiven.textContent = '';
+        feedbackAnswer.textContent = '';
         feedbackChain.textContent = '';
-    } else {
-        playSound(sounds.wrong);
-        feedbackDetail.textContent = formatText(tr('wrongDetail', ':given ≠ :answer'), { given: userAnswer, answer: example.answer });
-        feedbackChain.textContent = formatText(tr('chainLabel', 'Correct solution: :chain'), { chain: chainString(example) });
+        await sleep(CORRECT_HOLD_MS);
+        return;
     }
-    await sleep(correct ? 950 : 2100);
+    playSound(sounds.wrong);
+    feedbackGiven.textContent = String(userAnswer);
+    feedbackAnswer.textContent = String(example.answer);
+    feedbackChain.textContent = chainString(example);
+    await waitForAdvance(feedbackNext);
+}
+
+async function revealGroupAnswer(my, example, last) {
+    showScreen('ask');
+    await waitForAdvance(askBtn);
+    if (my !== runId) return;
+    showScreen('reveal');
+    revealValue.textContent = String(example.answer);
+    revealValue.classList.toggle('is-long', String(example.answer).length >= 4);
+    showAbacusImage(revealAbacus, example.answer);
+    revealChain.textContent = chainString(example);
+    if (revealNextLabel) revealNextLabel.textContent = last ? tr('finish', 'Finish') : tr('nextExample', 'Next example');
+    await waitForAdvance(revealNext);
 }
 
 async function runSession(my) {
@@ -1214,7 +1316,7 @@ async function runSession(my) {
         if (my !== runId) return;
 
         if (session.method === 'group') {
-            await revealGroupAnswer(my, example);
+            await revealGroupAnswer(my, example, i === total - 1);
             if (my !== runId) return;
             session.results.push({ example, userAnswer: null, correct: null, timeMs: 0 });
         } else {
@@ -1241,7 +1343,6 @@ function updateLiveStats() {
     if (!session) return;
     if (session.method === 'individual') {
         if (scoreVal) scoreVal.textContent = String(session.correctCount * pointsPerHit(submissionSettings()));
-        updateLevelPill();
     }
 }
 
@@ -1272,7 +1373,10 @@ function bestKnownScore() {
 }
 
 function updateHighScoreDisplay() {
-    if (highScoreDisplay) highScoreDisplay.textContent = String(bestKnownScore());
+    const best = bestKnownScore();
+    if (highScoreDisplay) highScoreDisplay.textContent = String(best);
+    if (recordPill) recordPill.hidden = best <= 0;
+    setText('ma-sum-record', best);
 }
 
 function launchConfetti() {
@@ -1294,7 +1398,7 @@ function renderReview(individual) {
     const wrap = $('ma-review');
     const list = $('ma-review-list');
     if (!wrap || !list) return;
-    list.innerHTML = '';
+    list.replaceChildren();
     session.results.forEach((res) => {
         const row = document.createElement('div');
         row.className = 'ma-review__row';
@@ -1306,10 +1410,12 @@ function renderReview(individual) {
         row.appendChild(expr);
 
         if (individual) {
-            const ans = document.createElement('span');
-            ans.className = 'ma-review__answer';
-            ans.textContent = res.userAnswer == null || res.userAnswer === '' ? '—' : res.userAnswer;
-            row.appendChild(ans);
+            if (!res.correct) {
+                const ans = document.createElement('span');
+                ans.className = 'ma-review__answer';
+                ans.textContent = formatText(tr('reviewYours', 'You: :answer'), { answer: res.userAnswer == null || res.userAnswer === '' ? '—' : res.userAnswer });
+                row.appendChild(ans);
+            }
             const mark = document.createElement('span');
             mark.className = 'ma-review__mark';
             setIcon(mark, res.correct ? 'correct' : 'wrong');
@@ -1320,12 +1426,29 @@ function renderReview(individual) {
     wrap.hidden = false;
 }
 
+function stagePassMark(total) {
+    return Math.ceil((total * RESULT_BANDS.pass) / 100);
+}
+
+function stageLabel(n) {
+    const def = STAGES[n - 1];
+    const technique = tr({ simple: 'lawSimple', five: 'lawFive', ten: 'lawTen', mix: 'lawMix' }[def.law], '');
+    const variant = def.variant === 'digits'
+        ? formatText(tr('digitChip', ':n-digit'), { n: def.digits })
+        : formatText(tr('stageNumbers', ':n numbers'), { n: def.numbers });
+
+    return `${technique}, ${variant}`;
+}
+
+function formatClock(seconds) {
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 function finishSession(my) {
     if (my !== runId) return;
     const individual = session.method === 'individual';
     const total = session.examples.length;
     const correct = session.correctCount;
-    const errors = individual ? total - correct : 0;
     const duration = Math.max(1, Math.round((performance.now() - session.startAt) / 1000));
     session.duration = duration;
 
@@ -1335,52 +1458,50 @@ function finishSession(my) {
     session.tier = tier;
     session.score = score;
 
-    const percent = individual && total > 0 ? Math.round((correct / total) * 100) : 0;
-    if (individual && session.stage && correct * 100 >= total * RESULT_BANDS.pass) markStagePassed(session.stage);
+    const stagePlay = individual && !!session.stage;
+    const passed = stagePlay && correct >= stagePassMark(total);
+    if (passed) markStagePassed(session.stage);
+    const upcoming = passed ? nextStage(session.stage) : null;
+    session.nextStage = upcoming;
 
+    const percent = individual && total > 0 ? Math.round((correct / total) * 100) : 0;
     const band = percent >= RESULT_BANDS.pass ? 'victory' : (percent >= RESULT_BANDS.partial ? 'partial' : 'wrong');
 
     const modalCard = modal?.querySelector('.modal-card');
     if (modalCard) modalCard.dataset.result = individual ? band : 'neutral';
 
-    document.querySelectorAll('.ma-indiv-only').forEach((el) => {
-        el.style.display = individual ? '' : 'none';
-    });
-
-    const percentEl = $('result-percent');
-    if (percentEl) {
-        percentEl.textContent = individual
-            ? `${percent}%`
-            : formatText(tr('shownProgress', 'Shown: :current/:total'), { current: total, total });
-    }
-    // Group mode: no answers → neutral header, hide the percent bar and the
-    // correct/error tiles. Individual keeps the coloured progress bar + stats.
-    const barWrap = $('ma-progressbar');
-    if (barWrap) barWrap.hidden = !individual;
-    const bar = $('ma-summary-bar');
-    if (bar && individual) {
-        bar.style.width = `${percent}%`;
-        bar.dataset.tone = band === 'victory' ? 'good' : (band === 'partial' ? 'fair' : 'bad');
-    }
     document.querySelectorAll('.ma-answer-only').forEach((el) => {
-        el.style.display = individual ? '' : 'none';
+        el.hidden = !individual;
     });
+    const tierTile = $('ma-sum-tier-tile');
+    if (tierTile) tierTile.hidden = !individual || stagePlay;
 
-    setText('ma-sum-correct', correct);
-    setText('ma-sum-errors', errors);
-    setText('ma-sum-examples', `${total}/${total}`);
-    setText('ma-sum-duration', `${duration}${tr('secondsShort', 's')}`);
-    setText('ma-sum-pause', `${(settings.pause_ms / 1000).toFixed(1)}${tr('secondsShort', 's')}`);
-    setText('ma-sum-tier', tier);
+    setText('result-title', stagePlay
+        ? formatText(tr(passed ? 'stageClearedTitle' : 'stageFailedTitle', ''), { n: session.stage })
+        : tr('summaryTitle', ''));
+    setText('result-percent', individual
+        ? `${correct} / ${total}`
+        : formatText(tr('shownProgress', 'Shown: :current/:total'), { current: total, total }));
+
+    const note = $('ma-summary-note');
+    if (note) {
+        let noteText = '';
+        if (stagePlay && !passed) noteText = formatText(tr('stagePassRule', ''), { n: stagePassMark(total) });
+        else if (upcoming) noteText = formatText(tr('stageNext', ''), { name: stageLabel(upcoming) });
+        note.textContent = noteText;
+        note.hidden = noteText === '';
+    }
+
+    setText('ma-sum-duration', formatClock(duration));
+    setText('ma-sum-tier', `${tier} / 10`);
     setText('ma-sum-score', score);
 
-    const ts = $('ma-timestamp');
-    if (ts) {
-        try {
-            ts.textContent = new Date().toLocaleString(LOCALE_TAG);
-        } catch (e) {
-            ts.textContent = new Date().toLocaleString();
-        }
+    const nextBtn = $('ma-next-stage-btn');
+    if (nextBtn) nextBtn.hidden = !upcoming;
+    const againBtn = $('ma-again-btn');
+    if (againBtn) {
+        againBtn.classList.toggle('restart-btn', !upcoming);
+        againBtn.classList.toggle('home-btn', !!upcoming);
     }
 
     renderReview(individual);
@@ -1431,8 +1552,8 @@ function openSummaryModal() {
     else if (modal) modal.classList.add('is-open');
 }
 
-function closeSummaryModal() {
-    if (pageUi) pageUi.closeModal();
+function closeSummaryModal({ restoreFocus = true } = {}) {
+    if (pageUi) pageUi.closeModal({ restoreFocus });
     else if (modal) modal.classList.remove('is-open');
 }
 
@@ -1454,7 +1575,7 @@ function closeLeaderboardModal({ restoreFocus = true } = {}) {
 // Summary footer "Reyting" button: hand off from the summary modal to the
 // leaderboard modal (never both open at once).
 function openLeaderboardFromSummary() {
-    closeSummaryModal();
+    backToSettings();
     openLeaderboardModal();
 }
 
@@ -1464,6 +1585,7 @@ function openLeaderboardFromSummary() {
 function abortRun() {
     runId += 1;
     stopMusic();
+    releasePendingAdvance();
     if (pendingAnswerResolve) {
         const resolve = pendingAnswerResolve;
         pendingAnswerResolve = null;
@@ -1479,12 +1601,14 @@ async function startGame() {
     if (settings.method === 'individual') {
         const name = getPlayerName();
         if (!name) {
+            showSettings();
             showNameRequired();
             pendingAutoStart = true;
             openNameModal();
             return;
         }
         if (!isNameAllowed(name)) {
+            showSettings();
             showNameForbidden(name);
             pendingAutoStart = true;
             openNameModal();
@@ -1519,6 +1643,7 @@ async function startGame() {
         // The generator's message is an untranslated technical string; a player
         // who picked an edge-case chain length gets the same hint the probe shows.
         comboFeasibility.set(comboSignature(), false);
+        showSettings();
         if (startBtn) startBtn.disabled = true;
         stopMusic();
         setStartHint(tr('comboUnavailable', 'This combination is too long or unsupported — pick another value.'));
@@ -1530,6 +1655,7 @@ async function startGame() {
             await startServerRound(submissionSettings());
         } catch (error) {
             startBtn.disabled = false;
+            showSettings();
             if (error?.nameRefused) {
                 serverRefusedNames.set(getPlayerName(), error.nameRefused);
                 stopMusic();
@@ -1562,7 +1688,6 @@ async function startGame() {
     };
 
     if (scoreVal) scoreVal.textContent = '0';
-    updateLevelPill();
 
     runSession(my);
 }
@@ -1574,7 +1699,7 @@ function showStartError() {
 
 function backToSettings() {
     abortRun();
-    closeSummaryModal();
+    closeSummaryModal({ restoreFocus: false });
     if (document.fullscreenElement) {
         try {
             document.exitFullscreen();
@@ -1582,10 +1707,19 @@ function backToSettings() {
     }
     showSettings();
     updateHighScoreDisplay();
+    startBtn?.focus({ preventScroll: true });
 }
 
 function playAgain() {
     closeSummaryModal();
+    startGame();
+}
+
+function playNextStage() {
+    const upcoming = session?.nextStage;
+    if (!isStageNumber(upcoming)) return;
+    closeSummaryModal();
+    selectStage(upcoming);
     startGame();
 }
 
@@ -1951,11 +2085,7 @@ function wireViewControls() {
 // Answer input wiring.
 // ---------------------------------------------------------------------------
 function sanitizeAnswerInput() {
-    let value = String(answerInput.value || '');
-    const negative = value.trim().startsWith('-') || value.trim().startsWith('−');
-    value = value.replace(/[^0-9]/g, '');
-    if (negative && isChainOp(settings.operation)) value = `-${value}`;
-    answerInput.value = value;
+    answerInput.value = String(answerInput.value || '').replace(/[^0-9]/g, '');
 }
 
 function pressKey(key) {
@@ -1966,12 +2096,6 @@ function pressKey(key) {
     }
     if (key === 'del') {
         answerInput.value = String(answerInput.value || '').slice(0, -1);
-        return;
-    }
-    if (key === '-') {
-        if (!isChainOp(settings.operation)) return;
-        const current = String(answerInput.value || '');
-        answerInput.value = current.startsWith('-') ? current.slice(1) : `-${current}`;
         return;
     }
     answerInput.value = String(answerInput.value || '') + key;
@@ -1986,7 +2110,7 @@ function wireAnswerControls() {
     answerInput?.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') {
             event.preventDefault();
-            submitTypedAnswer();
+            if (!event.repeat) submitTypedAnswer();
         }
     });
 }
@@ -2374,7 +2498,7 @@ function init() {
         rootSelector: '[data-free-game-page]',
         modalSelector: '#modal',
         lockBody: true,
-        onCloseRequest: () => closeSummaryModal(),
+        onCloseRequest: () => backToSettings(),
     });
     nameModalUi = initFreeGamePage({
         rootSelector: null,
@@ -2393,10 +2517,12 @@ function init() {
     setCustomOpen(settings.stage === null);
     wireSettingsControls();
     wireAnswerControls();
+    wireAdvanceControls();
     wireViewControls();
 
     startBtn?.addEventListener('click', startGame);
     $('ma-again-btn')?.addEventListener('click', playAgain);
+    $('ma-next-stage-btn')?.addEventListener('click', playNextStage);
     $('ma-to-settings-btn')?.addEventListener('click', backToSettings);
 
     trophyBtn?.addEventListener('click', openLeaderboardModal);
