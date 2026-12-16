@@ -8,7 +8,8 @@ const READER = readFileSync(path.resolve(HERE, '../../resources/js/library-reade
 const READER_CSS = readFileSync(path.resolve(HERE, '../../resources/css/library-reader.css'), 'utf8')
     .replace("@import '@openpageflip/core/styles.css';", '');
 const TURN_MODULE = readFileSync(path.resolve(HERE, '../../resources/js/library-page-turn.js'), 'utf8')
-    .replace("'@openpageflip/core'", "'/openpageflip.js'");
+    .replace("'@openpageflip/core'", "'/openpageflip.js'")
+    .concat('\nwindow.__foldEngineInstalled = true;\n');
 const FLIP_ENGINE = readFileSync(path.resolve(HERE, '../../node_modules/@openpageflip/core/dist/index.js'), 'utf8');
 const FLIP_CSS = readFileSync(path.resolve(HERE, '../../node_modules/@openpageflip/core/dist/styles.css'), 'utf8');
 // The reader is inlined here as a raw module, so its two bundler-resolved imports have to
@@ -87,14 +88,8 @@ const FLIP_SOUND = readFileSync(path.resolve(HERE, '../../public/assets/library/
 
 const PAGE_IMAGE = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="825" height="1200"><rect width="825" height="1200" fill="white"/><text x="80" y="150" font-size="55">Textbook page</text><path d="M80 240h650M80 300h650M80 360h650" stroke="#333" stroke-width="8"/></svg>');
 
-let foldModuleServed = false;
-
 test.beforeEach(async ({ page }) => {
-    foldModuleServed = false;
-    await page.route(`${ORIGIN}/library-page-turn.js`, async (route) => {
-        await route.fulfill({ contentType: 'text/javascript', body: TURN_MODULE });
-        foldModuleServed = true;
-    });
+    await page.route(`${ORIGIN}/library-page-turn.js`, (route) => route.fulfill({ contentType: 'text/javascript', body: TURN_MODULE }));
     await page.route(`${ORIGIN}/openpageflip.js`, (route) => route.fulfill({ contentType: 'text/javascript', body: FLIP_ENGINE }));
     await page.route(`${ORIGIN}/lib/guest-gate.js`, (route) => route.fulfill({ contentType: 'text/javascript', body: GATE_MODULE }));
     await page.route(`${ORIGIN}/css/guest-gate.css`, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
@@ -321,11 +316,8 @@ for (const width of [1440, 1024, 768, 390]) {
 test('turning a page uses the fold engine and releases it after the animation', async ({ page }) => {
     await page.addStyleTag({ content: FLIP_CSS + READER_CSS });
 
-    // The fold engine is imported lazily, and the reader turns the page without it until
-    // that import resolves. Under a full suite the import lands after the click, so the
-    // case waits for the module rather than racing it.
-    await expect.poll(() => foldModuleServed).toBe(true);
-    await page.waitForTimeout(250);
+    // The reader turns without the lazily imported fold engine until it evaluates; click only after it has.
+    await page.waitForFunction(() => window.__foldEngineInstalled === true);
 
     await page.locator('.lr-control[data-reader-next]').click();
     await expect(page.locator('.lr-turn-book')).toBeVisible();
