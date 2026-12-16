@@ -17,8 +17,6 @@ class FreeGameController extends Controller
 {
     use EnsuresTrustedBrowserRequest;
 
-    private const RATINGS_DEPTH = 50;
-
     public function __construct(
         private readonly FreeGameLeaderboardService $freeGames,
         private readonly FlagGameDatasetService $flags,
@@ -62,7 +60,7 @@ class FreeGameController extends Controller
             ->map(fn (string $slug): array => [
                 'slug' => $slug,
                 'config' => $this->freeGames->config($slug),
-                ...$this->freeGames->topRankings($slug, self::RATINGS_DEPTH, $user, $username, $request->session()),
+                ...$this->freeGames->topRankings($slug, FreeGameLeaderboardService::RATINGS_DEPTH, $user, $username, $request->session()),
             ])
             ->all();
 

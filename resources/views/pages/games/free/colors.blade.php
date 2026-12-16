@@ -37,6 +37,7 @@
     ];
 
     $i18n = [
+        'secondsFormat' => __('games.free_games.rankings.seconds', ['count' => ':count']),
         'namePlaceholder' => __('games.free_games.common.name_placeholder'),
         'nameHint' => __('games.free_games.common.name_hint'),
         'nameForbidden' => __('games.free_games.common.name_forbidden'),
@@ -338,7 +339,7 @@
                         <span class="modal-stat-label">{{ __('games.free_games.common.level') }}</span>
                     </div>
                     <div class="modal-stat">
-                        <span class="modal-stat-value" id="final-time">0s</span>
+                        <span class="modal-stat-value" id="final-time">{{ __('games.free_games.rankings.seconds', ['count' => 0]) }}</span>
                         <span class="modal-stat-label">{{ __('games.free_games.common.time') }}</span>
                     </div>
                 </div>
@@ -432,7 +433,7 @@
                         <span class="free-game-empty__text">{{ __('games.free_games.common.leaderboard_empty') }}</span>
                     </div>
                 </div>
-                <a href="{{ Localization::path('/games/ratings') }}" class="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5" data-rankings-link>
+                <a href="{{ Localization::path('/games/ratings') }}?tab={{ $gameKey }}" class="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5" data-rankings-link>
                     <x-menu.icon name="trophy" class="h-4 w-4" aria-hidden="true" />
                     {{ __('games.free_games.rankings.see_all') }}
                 </a>

@@ -337,11 +337,15 @@ return [
         'rankings' => [
             'page_title' => 'Game ratings',
             'page_description' => 'The best results across the free games, updated as people play.',
-            'about' => 'The rating shows each player\'s best round: the highest score first, and a faster round ahead at an equal score.',
             'rank' => 'Place',
             'player' => 'Player',
             'you' => 'You',
             'see_all' => 'Full rating',
+            'seconds' => ':count s',
+            'about_colors' => 'The score grows by 10 points for every tile found.',
+            'about_memory' => 'The score grows by 5 points for every card tapped in the right order.',
+            'about_flags' => 'The score is the number of flags answered correctly in one round.',
+            'about_mental_arithmetic' => 'The score counts correct answers, weighted by how hard the exercise was set.',
         ],
         'common' => [
             'view_settings' => 'View settings',

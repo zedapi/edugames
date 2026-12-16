@@ -699,6 +699,7 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
     });
 
     Route::get('/games/ratings', [FreeGameController::class, 'rankings'])
+        ->middleware('throttle:free-games.rankings')
         ->name('games.free.rankings.page');
 
     Route::get('/games/{game}', [FreeGameController::class, 'show'])

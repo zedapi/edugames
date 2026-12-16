@@ -1268,7 +1268,7 @@ function showResult(reason, options = {}) {
         const finalLevelEl = document.getElementById('final-level');
         const finalTimeEl = document.getElementById('final-time');
         if (finalLevelEl) finalLevelEl.innerText = finalLevel;
-        if (finalTimeEl) finalTimeEl.innerText = `${lastDuration}s`;
+        if (finalTimeEl) finalTimeEl.innerText = formatText(tr('secondsFormat', ':count s'), { count: lastDuration });
 
         const newRecordText = document.getElementById('new-record-text');
         if (newRecordText) newRecordText.style.display = 'none';
@@ -1403,7 +1403,7 @@ function renderLeaderboard(items) {
         countEl.textContent = scoreVal;
         const timeEl = document.createElement('div');
         timeEl.className = 'time';
-        timeEl.textContent = `${item.time || 0}s`;
+        timeEl.textContent = formatText(tr('secondsFormat', ':count s'), { count: item.time || 0 });
         scoreWrap.appendChild(countEl);
         scoreWrap.appendChild(timeEl);
 

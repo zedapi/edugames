@@ -337,11 +337,15 @@ return [
         'rankings' => [
             'page_title' => 'O\'yin reytinglari',
             'page_description' => 'Bepul o\'yinlardagi eng yaxshi natijalar — o\'yin davomida yangilanib boradi.',
-            'about' => 'Reyting har bir o\'yinchining eng yaxshi natijasini ko\'rsatadi: avval yuqori ball, ball teng bo\'lsa tezroq o\'yin oldinda.',
             'rank' => 'O\'rin',
             'player' => 'O\'yinchi',
             'you' => 'Siz',
             'see_all' => 'To\'liq reyting',
+            'seconds' => ':count s',
+            'about_colors' => 'Har bir topilgan katak uchun 10 ball qo\'shiladi.',
+            'about_memory' => 'To\'g\'ri tartibda bosilgan har bir karta uchun 5 ball qo\'shiladi.',
+            'about_flags' => 'Ball — bir o\'yinda to\'g\'ri topilgan bayroqlar soni.',
+            'about_mental_arithmetic' => 'Ball to\'g\'ri javoblar soniga qarab, mashq qanchalik qiyin sozlanganiga ko\'ra hisoblanadi.',
         ],
         'common' => [
             'view_settings' => 'Ko\'rinish sozlamalari',

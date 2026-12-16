@@ -364,11 +364,15 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'rankings' => [
             'page_title' => 'Clasificaciones de juegos',
             'page_description' => 'Los mejores resultados de los juegos gratuitos, actualizados a medida que se juega.',
-            'about' => 'La clasificación muestra la mejor ronda de cada jugador: primero la puntuación más alta y, en caso de empate, la ronda más rápida.',
             'rank' => 'Puesto',
             'player' => 'Jugador',
             'you' => 'Usted',
             'see_all' => 'Clasificación completa',
+            'seconds' => ':count s',
+            'about_colors' => 'Cada casilla encontrada suma 10 puntos.',
+            'about_memory' => 'Cada carta pulsada en el orden correcto suma 5 puntos.',
+            'about_flags' => 'La puntuación es el número de banderas acertadas en una ronda.',
+            'about_mental_arithmetic' => 'La puntuación cuenta las respuestas correctas, ponderadas por la dificultad configurada.',
         ],
         'common' => [
             'view_settings' => 'Ajustes de vista',

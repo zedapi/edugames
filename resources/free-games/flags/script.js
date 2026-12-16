@@ -651,7 +651,7 @@ function leaderboardMeta(entry) {
         count: entry.level || 0,
     });
 
-    return `${entry.score}/${entry.level} \u2022 ${totalText} \u2022 ${entry.time}s`;
+    return `${entry.score}/${entry.level} \u2022 ${totalText} \u2022 ${formatText(tr('secondsFormat', ':count s'), { count: entry.time })}`;
 }
 
 function renderLeaderboard(items) {
@@ -685,7 +685,7 @@ function renderLeaderboard(items) {
             </div>
             <div class="leaderboard-score">
                 <div class="count">${entry.score}/${entry.level}</div>
-                <div class="time">${entry.time || 0}s</div>
+                <div class="time">${formatText(tr('secondsFormat', ':count s'), { count: entry.time || 0 })}</div>
             </div>
         `;
         const rankEl = row.querySelector('.leaderboard-rank');
@@ -1211,7 +1211,7 @@ function finishGame() {
 
     finalScore.textContent = String(result.score);
     finalTotal.textContent = String(result.level);
-    finalTime.textContent = `${result.time}s`;
+    finalTime.textContent = formatText(tr('secondsFormat', ':count s'), { count: result.time });
     finalBest.textContent = bestLabel(bestEntry());
     finalStreak.textContent = String(result.streak);
     newRecordText.textContent = '';

@@ -2042,7 +2042,7 @@ function renderLeaderboard(items) {
         countEl.textContent = item.score ?? item.count ?? 0;
         const timeEl = document.createElement('div');
         timeEl.className = 'time';
-        timeEl.textContent = `${item.time || 0}s`;
+        timeEl.textContent = formatText(tr('secondsFormat', ':count s'), { count: item.time || 0 });
         scoreWrap.appendChild(countEl);
         scoreWrap.appendChild(timeEl);
 

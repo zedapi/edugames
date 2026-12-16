@@ -364,11 +364,15 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'rankings' => [
             'page_title' => 'Spiel-Bestenlisten',
             'page_description' => 'Die besten Ergebnisse der kostenlosen Spiele, laufend aktualisiert.',
-            'about' => 'Die Bestenliste zeigt die beste Runde jedes Spielers: zuerst die höchste Punktzahl, bei Gleichstand die schnellere Runde.',
             'rank' => 'Platz',
             'player' => 'Spieler',
             'you' => 'Sie',
             'see_all' => 'Ganze Bestenliste',
+            'seconds' => ':count s',
+            'about_colors' => 'Jedes gefundene Feld bringt 10 Punkte.',
+            'about_memory' => 'Jede in der richtigen Reihenfolge angetippte Karte bringt 5 Punkte.',
+            'about_flags' => 'Die Punktzahl ist die Zahl der in einer Runde richtig erkannten Flaggen.',
+            'about_mental_arithmetic' => 'Die Punktzahl zählt richtige Antworten, gewichtet nach der eingestellten Schwierigkeit.',
         ],
         'common' => [
             'view_settings' => 'Ansichtseinstellungen',
