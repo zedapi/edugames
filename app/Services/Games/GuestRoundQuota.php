@@ -315,7 +315,12 @@ class GuestRoundQuota
             $this->experiment->addVisitor($variant, GuestPlayExperiment::SKETCH_BUCKETED, $hash);
         }
 
-        $consumed = $attempts + 1;
+        $this->experiment->record($variant, GuestPlayExperiment::COUNTER_ROUND_STARTS);
+
+        // The crossing is read from the counter the start itself moved, never from the
+        // attempts this request read earlier: two concurrent starts both see the stale
+        // value and neither would recognise the allowance being consumed.
+        $consumed = $this->increment($hash) ?? $attempts + 1;
 
         if ($consumed === $limit) {
             $this->experiment->record($variant, GuestPlayExperiment::COUNTER_LIMIT_REACHED);
@@ -324,14 +329,10 @@ class GuestRoundQuota
         // Written where the allowance is consumed, not on the next attempt: a gated guest's
         // next click is cancelled in the browser, so a write on that request would exist for
         // the never-gated arms alone and the arms' denominators would not be comparable. The
-        // test is `>=` because the sketch dedups, while a concurrent pair of starts can leave
-        // the counter on the allowance with neither start seeing the exact crossing.
+        // sketch dedups, so a start past the allowance re-adds rather than double-counts.
         if ($consumed >= $limit) {
             $this->experiment->addVisitor($variant, GuestPlayExperiment::SKETCH_EXPOSED, $hash);
         }
-
-        $this->experiment->record($variant, GuestPlayExperiment::COUNTER_ROUND_STARTS);
-        $this->increment($hash);
     }
 
     private function markSoftShow(string $hash, string $variant, int $attempts): bool
@@ -382,12 +383,14 @@ class GuestRoundQuota
         }
     }
 
-    private function increment(string $hash): void
+    private function increment(string $hash): ?int
     {
         try {
-            RateLimiter::increment($this->quotaKey($hash), $this->decaySeconds());
+            return (int) RateLimiter::increment($this->quotaKey($hash), $this->decaySeconds());
         } catch (Throwable $exception) {
             $this->reportUnavailable($exception);
+
+            return null;
         }
     }
 

@@ -698,6 +698,31 @@ it('adds a control guest to the exposed sketch at the start that consumes the al
         ->twice();
 });
 
+it('reads the crossing from the counter the start moved, not from the attempts it read', function () {
+    guestQuotaConfig([
+        'edugames.guest_round_quota.gate_enabled' => false,
+        'edugames.guest_round_quota.experiment.shares' => ['soft' => 0, 'hard' => 0],
+    ]);
+
+    $binding = str_repeat('cd', 24);
+    $browser = guestQuotaBrowser($binding);
+
+    RateLimiter::shouldReceive('attempts')->andReturn(1);
+    RateLimiter::shouldReceive('increment')->andReturn(3);
+
+    Illuminate\Support\Facades\Redis::spy();
+
+    expect(app(App\Services\Games\GuestRoundQuota::class)->enforce(null, $browser))->toBeNull();
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
+        ->with(guestQuotaExposedSketchKey(GuestPlayExperiment::CONTROL), ['g:'.sha1($binding)])
+        ->once();
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('hIncrBy', [
+        'guest-exp:'.now()->format('Ymd'), 'test-exp|control|limit_reached', 1,
+    ]);
+});
+
 it('adds a guest to the exposed sketch on a start that arrives past the allowance', function () {
     guestQuotaConfig([
         'edugames.guest_round_quota.gate_enabled' => false,
