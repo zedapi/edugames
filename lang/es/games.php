@@ -230,6 +230,27 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
                 ],
             ],
         ],
+        'odd_one_out' => [
+            'title' => '¿Cómo se juega a El intruso?',
+            'what' => 'El intruso es un juego rápido de razonamiento. Cada pregunta muestra cuatro elementos y uno de ellos no encaja con los demás; el jugador lo pulsa. Una ronda tiene hasta diez preguntas en orden aleatorio, y cada pregunta tiene un intento: tras una pulsación errónea se muestra el elemento correcto y el juego sigue. El tiempo, el progreso y la puntuación se ven en pantalla.',
+            'steps' => [
+                'Elige un conjunto y abre el juego.',
+                'Lee la consigna y mira los cuatro elementos.',
+                'Pulsa el elemento que no encaja con los demás.',
+                'Al final, mira la puntuación y el tiempo y comenta las preguntas que resultaron difíciles.',
+            ],
+            'fit' => 'Sirve para un calentamiento rápido o para repasar un tema: agrupar, encontrar una regla común, detectar lo que no encaja. Las preguntas las escribes tú: cuatro elementos, uno que no encaja y una consigna breve como «¿Cuál no es una fruta?». Un alumno también puede jugarlo solo en el móvil. Puedes jugarlo con cualquier conjunto público o con uno que hayas creado tú.',
+            'faq' => [
+                [
+                    'question' => '¿Cómo escribo las preguntas?',
+                    'answer' => 'Al crear un conjunto escribes una consigna breve y cuatro elementos, y luego marcas el que no encaja.',
+                ],
+                [
+                    'question' => '¿Se puede responder una pregunta dos veces?',
+                    'answer' => 'No. Cada pregunta tiene un intento: tras pulsar se muestra el elemento correcto y sigue la siguiente pregunta.',
+                ],
+            ],
+        ],
     ],
     'start_game' => 'Iniciar',
     'create_title' => 'Crear conjunto de preguntas',
@@ -671,6 +692,9 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     ],
     'validation' => [
         'true_false_boolean_only' => 'Un conjunto de verdadero/falso solo puede contener afirmaciones booleanas.',
+        'odd_one_out_test_only' => 'Un conjunto de «El intruso» solo puede contener preguntas de opción múltiple.',
+        'odd_one_out_four_items' => 'Cada pregunta de «El intruso» necesita exactamente cuatro elementos.',
+        'odd_one_out_distinct_items' => 'Los cuatro elementos de una pregunta deben ser distintos.',
         'test_options' => 'Las preguntas de test deben tener al menos dos opciones.',
         'correct_option' => 'Seleccione la respuesta correcta de la pregunta de test.',
         'correct_bool' => 'Seleccione Verdadero o Falso como respuesta correcta.',

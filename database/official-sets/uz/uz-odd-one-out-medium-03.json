@@ -1,0 +1,215 @@
+{
+  "source": "uz-odd-one-out-medium-03",
+  "game_key": "odd_one_out",
+  "title": "Kimyoviy elementlar va Energiya turlari",
+  "description": "Kimyoviy elementlar va Energiya turlari mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    5,
+    6
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kislorod",
+        "Vodorod",
+        "Mis",
+        "Fe'l"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Sifat",
+        "Kislorod",
+        "Vodorod",
+        "Kumush"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kislorod",
+        "Ravish",
+        "Temir",
+        "Oltin"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kislorod",
+        "Mis",
+        "Oltin",
+        "Olmosh"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kislorod",
+        "Oltin",
+        "Kumush",
+        "Son"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ot",
+        "Vodorod",
+        "Temir",
+        "Oltin"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Vodorod",
+        "Mis",
+        "Oltin",
+        "Fe'l"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Sifat",
+        "Vodorod",
+        "Oltin",
+        "Kumush"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Temir",
+        "Mis",
+        "Ravish",
+        "Kumush"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Olmosh",
+        "Mis",
+        "Oltin",
+        "Kumush"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Mars",
+        "Quyosh energiyasi",
+        "Issiqlik energiyasi",
+        "Kimyoviy energiya"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Quyosh energiyasi",
+        "Yupiter",
+        "Kimyoviy energiya",
+        "Yorug'lik energiyasi"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Shamol energiyasi",
+        "Elektr energiyasi",
+        "Saturn",
+        "Kimyoviy energiya"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Shamol energiyasi",
+        "Merkuriy",
+        "Issiqlik energiyasi",
+        "Kimyoviy energiya"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Shamol energiyasi",
+        "Venera",
+        "Kimyoviy energiya",
+        "Yorug'lik energiyasi"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Elektr energiyasi",
+        "Issiqlik energiyasi",
+        "Yer",
+        "Yorug'lik energiyasi"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Issiqlik energiyasi",
+        "Kimyoviy energiya",
+        "Mars",
+        "Yorug'lik energiyasi"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Quyosh energiyasi",
+        "Shamol energiyasi",
+        "Yupiter",
+        "Issiqlik energiyasi"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Quyosh energiyasi",
+        "Shamol energiyasi",
+        "Yorug'lik energiyasi",
+        "Saturn"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Quyosh energiyasi",
+        "Merkuriy",
+        "Elektr energiyasi",
+        "Kimyoviy energiya"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

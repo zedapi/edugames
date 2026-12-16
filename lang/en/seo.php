@@ -67,6 +67,11 @@ return [
             'title' => 'True / False Game - EduGames.uz',
             'description' => 'True / False: a quick free game where learners judge statements and swipe the card. Ready question sets for class checks, or build your own.',
         ],
+        'games_odd-one-out_hub' => [
+            'title' => 'Odd One Out Game - EduGames.uz',
+            'description' => 'Odd One Out: a free game where learners find the item that does not belong among four. Ready question sets for class warm-ups, or build your own.',
+            'keywords' => 'odd one out game, find the odd one out, classification game, classroom games, free educational games, quiz game',
+        ],
         'games_speed-reading_hub' => [
             'title' => 'Reading marathon - EduGames.uz',
             'description' => 'Reading marathon: the pupil reads a passage aloud, the teacher marks the words, and the result is the number of words read correctly per minute. Use the ready passages or write your own.',

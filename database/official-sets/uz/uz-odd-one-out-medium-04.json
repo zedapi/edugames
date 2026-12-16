@@ -1,0 +1,214 @@
+{
+  "source": "uz-odd-one-out-medium-04",
+  "game_key": "odd_one_out",
+  "title": "Qit'alar va Kasblar",
+  "description": "Qit'alar va Kasblar mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "geografiya",
+  "grades": [
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Afrika",
+        "Ninachi",
+        "Antarktida",
+        "Shimoliy Amerika"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Asalari",
+        "Yevropa",
+        "Avstraliya",
+        "Shimoliy Amerika"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Avstraliya",
+        "Antarktida",
+        "Shimoliy Amerika",
+        "Chumoli"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Osiyo",
+        "Afrika",
+        "Kapalak",
+        "Avstraliya"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Osiyo",
+        "Chivin",
+        "Afrika",
+        "Shimoliy Amerika"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Osiyo",
+        "Yevropa",
+        "Antarktida",
+        "Qo'ng'iz"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Osiyo",
+        "Avstraliya",
+        "Ninachi",
+        "Antarktida"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Osiyo",
+        "Antarktida",
+        "Shimoliy Amerika",
+        "Asalari"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Chumoli",
+        "Afrika",
+        "Yevropa",
+        "Antarktida"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Afrika",
+        "Avstraliya",
+        "Antarktida",
+        "Kapalak"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Shifokor",
+        "Duradgor",
+        "She'r",
+        "Oshpaz"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "O'qituvchi",
+        "Muhandis",
+        "Qissa",
+        "Duradgor"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Doston",
+        "O'qituvchi",
+        "Dehqon",
+        "Duradgor"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Roman",
+        "O'qituvchi",
+        "Duradgor",
+        "Oshpaz"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Hikoya",
+        "Muhandis",
+        "Dehqon",
+        "Oshpaz"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Dehqon",
+        "Ertak",
+        "Duradgor",
+        "Oshpaz"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Shifokor",
+        "She'r",
+        "O'qituvchi",
+        "Dehqon"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Shifokor",
+        "O'qituvchi",
+        "Qissa",
+        "Oshpaz"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Shifokor",
+        "Doston",
+        "Muhandis",
+        "Duradgor"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Shifokor",
+        "Dehqon",
+        "Duradgor",
+        "Roman"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

@@ -112,6 +112,7 @@ it('keeps the fullscreen play page fixtures equal to the rendered pages', functi
     $pages = [
         'grouping' => ['/uz/games/grouping/%s', GameContentService::GAME_GROUPING],
         'tickets' => ['/uz/games/tickets/%s', GameContentService::GAME_TICKETS],
+        'odd-one-out' => ['/uz/games/odd-one-out/%s', GameContentService::GAME_ODD_ONE_OUT],
         'mental-arithmetic' => ['/uz/games/mental-arithmetic', null],
         'colors' => ['/uz/games/colors', null],
         'memory' => ['/uz/games/memory', null],

@@ -1,0 +1,217 @@
+{
+  "source": "uz-odd-one-out-easy-02",
+  "game_key": "odd_one_out",
+  "title": "Transport va Maktab jihozlari",
+  "description": "Transport va Maktab jihozlari mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Avtobus",
+        "Daftar",
+        "Poyezd",
+        "Tramvay"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Avtobus",
+        "Chizg'ich",
+        "Samolyot",
+        "Tramvay"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Taksi",
+        "Poyezd",
+        "O'chirg'ich",
+        "Samolyot"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Bo'r",
+        "Taksi",
+        "Poyezd",
+        "Tramvay"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Taksi",
+        "Samolyot",
+        "Tramvay",
+        "Qalam"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Poyezd",
+        "Ruchka",
+        "Samolyot",
+        "Velosiped"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Daftar",
+        "Poyezd",
+        "Velosiped",
+        "Tramvay"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Chizg'ich",
+        "Avtobus",
+        "Taksi",
+        "Poyezd"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "O'chirg'ich",
+        "Avtobus",
+        "Taksi",
+        "Velosiped"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Avtobus",
+        "Poyezd",
+        "Samolyot",
+        "Bo'r"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Qalam",
+        "O'chirg'ich",
+        "Bo'r",
+        "Karavot"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ruchka",
+        "Daftar",
+        "Javon",
+        "O'chirg'ich"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ruchka",
+        "Chizg'ich",
+        "Tokcha",
+        "O'chirg'ich"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ruchka",
+        "Stul",
+        "O'chirg'ich",
+        "Bo'r"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Stol",
+        "Daftar",
+        "Chizg'ich",
+        "Bo'r"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Chizg'ich",
+        "O'chirg'ich",
+        "Divan",
+        "Bo'r"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Qalam",
+        "Ruchka",
+        "Karavot",
+        "Chizg'ich"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Qalam",
+        "Javon",
+        "Ruchka",
+        "Bo'r"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Qalam",
+        "Daftar",
+        "O'chirg'ich",
+        "Tokcha"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Qalam",
+        "Chizg'ich",
+        "O'chirg'ich",
+        "Stul"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

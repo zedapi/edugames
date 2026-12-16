@@ -1,0 +1,217 @@
+{
+  "source": "en-odd-one-out-easy-01",
+  "game_key": "odd_one_out",
+  "title": "Fruit and Animals",
+  "description": "20 questions on Fruit and Animals: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Apple",
+        "Pear",
+        "Lion",
+        "Banana"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Apple",
+        "Tiger",
+        "Pear",
+        "Peach"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Apple",
+        "Banana",
+        "Bear",
+        "Grapes"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Apple",
+        "Banana",
+        "Apricot",
+        "Wolf"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Fox",
+        "Apple",
+        "Grapes",
+        "Apricot"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Pear",
+        "Banana",
+        "Grapes",
+        "Elephant"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Pear",
+        "Lion",
+        "Banana",
+        "Apricot"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Pear",
+        "Grapes",
+        "Tiger",
+        "Apricot"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Banana",
+        "Grapes",
+        "Peach",
+        "Bear"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Wolf",
+        "Banana",
+        "Peach",
+        "Apricot"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Lion",
+        "Tiger",
+        "Elephant",
+        "Taxi"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Lion",
+        "Train",
+        "Bear",
+        "Fox"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Lion",
+        "Wolf",
+        "Airplane",
+        "Fox"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Bicycle",
+        "Lion",
+        "Fox",
+        "Elephant"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Tram",
+        "Tiger",
+        "Bear",
+        "Fox"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Bus",
+        "Tiger",
+        "Wolf",
+        "Fox"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Tiger",
+        "Fox",
+        "Taxi",
+        "Elephant"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Bear",
+        "Wolf",
+        "Elephant",
+        "Train"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Wolf",
+        "Airplane",
+        "Fox",
+        "Elephant"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Lion",
+        "Bicycle",
+        "Tiger",
+        "Wolf"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

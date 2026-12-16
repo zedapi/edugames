@@ -1,0 +1,217 @@
+{
+  "source": "uz-odd-one-out-easy-01",
+  "game_key": "odd_one_out",
+  "title": "Mevalar va Hayvonlar",
+  "description": "Mevalar va Hayvonlar mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Olma",
+        "Nok",
+        "Sher",
+        "Banan"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Olma",
+        "Yo'lbars",
+        "Nok",
+        "Shaftoli"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Olma",
+        "Banan",
+        "Ayiq",
+        "Uzum"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Olma",
+        "Banan",
+        "O'rik",
+        "Bo'ri"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tulki",
+        "Olma",
+        "Uzum",
+        "O'rik"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Nok",
+        "Banan",
+        "Uzum",
+        "Fil"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Nok",
+        "Sher",
+        "Banan",
+        "O'rik"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Nok",
+        "Uzum",
+        "Yo'lbars",
+        "O'rik"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Banan",
+        "Uzum",
+        "Shaftoli",
+        "Ayiq"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Bo'ri",
+        "Banan",
+        "Shaftoli",
+        "O'rik"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Sher",
+        "Yo'lbars",
+        "Fil",
+        "Taksi"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Sher",
+        "Poyezd",
+        "Ayiq",
+        "Tulki"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Sher",
+        "Bo'ri",
+        "Samolyot",
+        "Tulki"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Velosiped",
+        "Sher",
+        "Tulki",
+        "Fil"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tramvay",
+        "Yo'lbars",
+        "Ayiq",
+        "Tulki"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Avtobus",
+        "Yo'lbars",
+        "Bo'ri",
+        "Tulki"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Yo'lbars",
+        "Tulki",
+        "Taksi",
+        "Fil"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ayiq",
+        "Bo'ri",
+        "Fil",
+        "Poyezd"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Bo'ri",
+        "Samolyot",
+        "Tulki",
+        "Fil"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Sher",
+        "Velosiped",
+        "Yo'lbars",
+        "Bo'ri"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

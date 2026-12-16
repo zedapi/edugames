@@ -31,7 +31,8 @@
         "tug_of_war",
         "true_false",
         "match_pairs",
-        "jeopardy"
+        "jeopardy",
+        "odd_one_out"
       ]
     },
     "title": {
@@ -48,6 +49,7 @@
       "enum": [
         "en",
         "ru",
+        "uz",
         "de",
         "es"
       ]
@@ -116,6 +118,24 @@
         "properties": {
           "game_key": {
             "const": "tug_of_war"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "questions": {
+            "items": {
+              "$ref": "#/$defs/test"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "game_key": {
+            "const": "odd_one_out"
           }
         }
       },
