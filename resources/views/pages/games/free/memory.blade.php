@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.fullscreen-layout')
 
 @php
     use App\Support\Localization;
@@ -7,6 +7,7 @@
     $title = __('games.memory_title');
     $gameImage = asset((string) ($gameConfig['image'] ?? 'images/games/d622881f-09d9-5ce2-ae0d-9b575a7bf957.webp'));
     $gamesUrl = Localization::path('/games');
+    $homeUrl = Localization::path('/');
     $seo = [
         'title' => $title.' - EduGames.uz',
         'description' => __('games.memory_description'),
@@ -66,15 +67,18 @@
         'feedbackGreat' => __('games.free_games.memory.feedback_great'),
         'feedbackPerfect' => __('games.free_games.memory.feedback_perfect'),
         'roundBlocked' => __('games.free_games.flags.start_failed'),
+        'fullscreenEnter' => __('games.free_games.common.fullscreen_enter'),
+        'fullscreenExit' => __('games.free_games.common.fullscreen_exit'),
     ];
 @endphp
 
 @push('head')
     @vite('resources/free-games/memory/entry.js')
+    @include('partials.game-background')
 @endpush
 
 @section('content')
-    <div class="free-game-page" data-free-game-page data-game="memory" data-active-panel="play">
+    <div class="free-game-app free-game-page free-game-fullscreen" data-free-game-page data-game="memory" data-screen="settings" data-guest-gate-seal>
         <h1 class="sr-only">{{ $title }}</h1>
 
         <template data-icon-template="rank-top"><x-menu.icon name="ranking-star" aria-hidden="true" /></template>
@@ -85,216 +89,242 @@
         <template data-icon-template="result-retry"><x-menu.icon name="refresh" aria-hidden="true" /></template>
         <template data-icon-template="result-neutral"><x-menu.icon name="clock" aria-hidden="true" /></template>
 
-        <div class="free-game-switcher" role="tablist" aria-label="{{ $title }}">
-            <button type="button" data-panel-target="play" aria-controls="memory-play-panel" aria-selected="true">
-                {{ __('games.play_tug_of_war') }}
-            </button>
-            <button type="button" data-panel-target="leaderboard" aria-controls="memory-leaderboard-panel" aria-selected="false">
-                {{ __('games.free_games.common.leaderboard_title') }}
-            </button>
-        </div>
+        <x-games.play-topbar :brand-href="$homeUrl">
+            <x-slot:start>
+                <a href="{{ $gamesUrl }}" class="game-play-topbar__action"
+                    aria-label="{{ __('games.back_to_games') }}" title="{{ __('games.back_to_games') }}">
+                    <x-menu.icon name="chevron-left" aria-hidden="true" />
+                </a>
 
-        <div class="free-game-workspace">
-            <div class="free-game-main" data-panel="play" id="memory-play-panel">
-                <section class="game-surface" data-guest-gate-seal>
-                    <div class="game-topbar">
-                        <a href="{{ $gamesUrl }}" class="free-game-back" aria-label="{{ __('games.back_to_games') }}" title="{{ __('games.back_to_games') }}">
-                            <x-menu.icon name="chevron-left" aria-hidden="true" />
-                            <span class="free-game-back__label">{{ __('games.back_to_games') }}</span>
-                        </a>
+                <x-games.play-topbar-pill icon="layer-group" :label="__('games.free_games.common.level')">
+                    <strong id="level-val">1</strong>
+                </x-games.play-topbar-pill>
+            </x-slot:start>
+            <x-slot:end>
+                <x-games.play-topbar-pill class="memory-stat memory-stat--score" icon="bolt" :label="__('games.free_games.common.score')">
+                    <strong id="score-val">0</strong>
+                </x-games.play-topbar-pill>
+                <x-games.play-topbar-pill class="memory-stat memory-stat--record" icon="trophy" :label="__('games.free_games.common.record')">
+                    <strong id="high-score-val">0</strong>
+                </x-games.play-topbar-pill>
+                <button type="button" class="free-game-identity" id="edit-name-btn" aria-haspopup="dialog" aria-controls="name-modal"
+                    title="{{ __('games.free_games.common.edit_name') }}">
+                    <span class="free-game-identity__leading" aria-hidden="true">
+                        <x-menu.icon name="user-profile" aria-hidden="true" />
+                    </span>
+                    <span class="free-game-identity__content">
+                        <span class="free-game-identity__label">{{ __('games.free_games.common.name') }}</span>
+                        <span class="free-game-identity__name" id="player-display-name">{{ $currentUsername ?: __('games.free_games.common.name_placeholder') }}</span>
+                    </span>
+                    <span class="free-game-identity__edit" aria-hidden="true">
+                        <x-menu.icon name="edit" aria-hidden="true" />
+                    </span>
+                </button>
+            </x-slot:end>
+        </x-games.play-topbar>
 
-                        <div class="stats-bar" role="group" aria-label="{{ __('games.free_games.common.score') }}">
-                            <div class="stat-item">
-                                <span class="stat-label">{{ __('games.free_games.common.level') }}</span>
-                                <div class="stat-value-wrap">
-                                    <span class="stat-value" id="level-val">1</span>
-                                    <span class="stat-max">/ 10</span>
-                                </div>
-                            </div>
-                            <div class="stat-item">
-                                <span class="stat-label">{{ __('games.free_games.common.score') }}</span>
-                                <div class="stat-value-wrap">
-                                    <span class="stat-value" id="score-val">0</span>
-                                </div>
-                            </div>
-                            <div class="stat-item">
-                                <span class="stat-label">{{ __('games.free_games.common.record') }}</span>
-                                <div class="stat-value-wrap">
-                                    <span class="stat-value stat-value-gold" id="high-score-val">0</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="identity-card">
-                            <div class="identity-card__controls">
-                                <button type="button" class="player-identity-btn" id="edit-name-btn" aria-haspopup="dialog" aria-controls="name-modal">
-                                    <span class="player-identity-btn__leading">
-                                        <x-menu.icon name="user-profile" aria-hidden="true" />
-                                    </span>
-                                    <span class="player-identity-btn__content">
-                                        <span class="player-identity-btn__label">{{ __('games.free_games.common.name') }}</span>
-                                        <span class="player-identity-btn__name" id="player-display-name">{{ $currentUsername ?: __('games.free_games.common.name_placeholder') }}</span>
-                                    </span>
-                                    <span class="player-identity-btn__edit" aria-hidden="true">
-                                        <x-menu.icon name="edit" aria-hidden="true" />
-                                    </span>
-                                </button>
-
-                                <button id="ready-btn" class="ready-btn" type="button" data-guest-gate-play>
-                                    <x-menu.icon name="check" aria-hidden="true" />
-                                    {{ __('games.free_games.common.start') }}
-                                </button>
-                            </div>
-
-                            <div class="ma-alert free-game-start-notice">
-                                <span class="ma-alert__icon" aria-hidden="true">
-                                    <x-menu.icon name="warning" aria-hidden="true" />
-                                </span>
-                                <p class="ma-alert__text" id="start-notice" role="alert" hidden></p>
-                            </div>
-                        </div>
+        <div class="free-game-shell" id="memory-shell" tabindex="-1">
+            <div class="free-game-settings" id="memory-settings">
+                <div class="free-game-settings__head">
+                    <span class="free-game-settings__icon" aria-hidden="true">
+                        <x-menu.icon name="layer-group" aria-hidden="true" />
+                    </span>
+                    <div class="free-game-settings__heading">
+                        <h2 class="free-game-settings__title">{{ __('games.memory_title') }}</h2>
+                        <p class="free-game-settings__subtitle">{{ __('games.memory_description') }}</p>
                     </div>
+                </div>
 
-                    <div class="game-container is-start">
-                        <div class="game-play" id="game-play">
-                            <div class="timer-section hidden">
-                                <div class="timer-info">
-                                    <span id="status-text">{{ __('games.free_games.memory.status_memorize') }}</span>
-                                    <div class="timer-controls">
-                                        <span class="timer-badge" id="timer-display">10</span>
-                                        <button type="button" class="restart-inline-btn hidden" id="restart-inline-btn">
-                                            <x-menu.icon name="refresh" aria-hidden="true" />
-                                            <span>{{ __('games.free_games.common.restart_inline') }}</span>
-                                        </button>
-                                    </div>
-                                </div>
-                                <div class="timer-bar-wrapper">
-                                    <div class="timer-bar" id="timer-bar"></div>
-                                </div>
-                            </div>
-
-                            <div class="board-shell">
-                                <div class="game-board" id="grid"></div>
-                            </div>
-                        </div>
+                <div class="free-game-settings__identity" id="identity-card">
+                    <div class="ma-alert free-game-start-notice">
+                        <span class="ma-alert__icon" aria-hidden="true">
+                            <x-menu.icon name="warning" aria-hidden="true" />
+                        </span>
+                        <p class="ma-alert__text" id="start-notice" role="alert" hidden></p>
                     </div>
+                </div>
 
-                    <div id="name-modal" class="modal-overlay modal-overlay--secondary" role="dialog" aria-modal="true" aria-labelledby="name-modal-title" aria-hidden="true" tabindex="-1" inert>
-                        <div class="modal-card name-modal-card">
-                            <button type="button" class="modal-close" data-name-modal-close aria-label="{{ __('games.free_games.common.close_name_modal') }}">
-                                <x-menu.icon name="x" aria-hidden="true" />
-                            </button>
-
-                            <div class="modal-icon">
-                                <x-menu.icon name="edit" aria-hidden="true" />
-                            </div>
-
-                            <h2 class="modal-title" id="name-modal-title">{{ __('games.free_games.common.edit_name') }}</h2>
-                            <p class="name-modal-copy">{{ __('games.free_games.common.name_modal_copy') }}</p>
-
-                            <label class="player-name-label" for="player-name">{{ __('games.free_games.common.name') }}</label>
-                            <div class="leaderboard-input">
-                                <x-menu.icon name="user-profile" aria-hidden="true" />
-                                <input type="text" id="player-name" aria-describedby="player-name-hint" value="{{ $currentUsername }}" placeholder="{{ __('games.free_games.common.name_placeholder') }}" maxlength="64" autocomplete="nickname">
-                            </div>
-                            <div class="leaderboard-hint" id="player-name-hint" aria-live="polite">{{ __('games.free_games.common.name_hint') }}</div>
-
-                            <div class="modal-buttons">
-                                <button type="button" class="home-btn" data-name-modal-close>{{ __('games.delete_cancel_btn') }}</button>
-                                <button type="button" class="ready-btn" id="name-modal-save-btn">{{ __('games.free_games.common.save_name') }}</button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div id="modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="result-title" tabindex="-1">
-                        <div class="modal-card">
-                            <button type="button" class="modal-close" data-modal-close aria-label="{{ __('games.free_games.common.close_modal') }}">
-                                <x-menu.icon name="x" aria-hidden="true" />
-                            </button>
-
-                            <div class="modal-icon" id="result-icon">
-                                <x-menu.icon name="clock" aria-hidden="true" />
-                            </div>
-
-                            <h2 class="modal-title" id="result-title">{{ __('games.free_games.common.result') }}</h2>
-                            <div class="modal-score" id="result-percent">0%</div>
-                            <p class="modal-message" id="result-motivation"></p>
-
-                            <div class="modal-stats">
-                                <div class="modal-stat">
-                                    <span class="modal-stat-value" id="final-level">1</span>
-                                    <span class="modal-stat-label">{{ __('games.free_games.common.level') }}</span>
-                                </div>
-                                <div class="modal-stat">
-                                    <span class="modal-stat-value" id="final-score">0</span>
-                                    <span class="modal-stat-label">{{ __('games.free_games.common.score') }}</span>
-                                </div>
-                                <div class="modal-stat">
-                                    <span class="modal-stat-value modal-stat-value-gold" id="final-high-score">0</span>
-                                    <span class="modal-stat-label">{{ __('games.free_games.common.record') }}</span>
-                                </div>
-                            </div>
-
-                            <div class="result-feedback-slot">
-
-                                <p class="new-record-text" id="new-record-text"></p>
-
-                                <div class="ma-alert result-save-alert">
-
-                                    <span class="ma-alert__icon" aria-hidden="true">
-
-                                        <x-menu.icon name="warning" aria-hidden="true" />
-
-                                    </span>
-
-                                    <p class="ma-alert__text" id="score-save-notice" role="alert" hidden></p>
-
-                                </div>
-
-                            </div>
-
-                            <div class="modal-buttons">
-                                <button class="restart-btn" id="result-restart-btn" type="button">
-                                    <x-menu.icon name="refresh" aria-hidden="true" />
-                                    {{ __('games.free_games.common.restart') }}
-                                </button>
-                                <a href="{{ $gamesUrl }}" class="home-btn">
-                                    <x-menu.icon name="home" aria-hidden="true" />
-                                    {{ __('games.free_games.common.home') }}
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </section>
+                <div class="free-game-settings__foot">
+                    <button id="ready-btn" class="ready-btn" type="button" data-guest-gate-play>
+                        <x-menu.icon name="check" aria-hidden="true" />
+                        {{ __('games.free_games.common.start') }}
+                    </button>
+                </div>
             </div>
 
-            <aside class="free-game-sidebar" data-panel="leaderboard" id="memory-leaderboard-panel">
-                <section class="leaderboard-card" id="leaderboard-card">
-                    <div class="leaderboard-head">
-                        <div>
-                            <div class="leaderboard-title">
-                                <x-menu.icon name="trophy" aria-hidden="true" />
-                                {{ __('games.free_games.common.leaderboard_title') }}
+            <div class="game-container is-start">
+                <div class="game-play" id="game-play">
+                    <div class="timer-section hidden">
+                        <div class="timer-info">
+                            <span id="status-text">{{ __('games.free_games.memory.status_memorize') }}</span>
+                            <div class="timer-controls">
+                                <span class="timer-badge" id="timer-display">10</span>
+                                <button type="button" class="restart-inline-btn prep-skip-btn hidden" id="prep-skip-btn">
+                                    <x-menu.icon name="check" aria-hidden="true" />
+                                    <span>{{ __('games.free_games.memory.ready') }}</span>
+                                </button>
+                                <button type="button" class="restart-inline-btn hidden" id="restart-inline-btn">
+                                    <x-menu.icon name="refresh" aria-hidden="true" />
+                                    <span>{{ __('games.free_games.common.restart_inline') }}</span>
+                                </button>
                             </div>
-                            <div class="leaderboard-subtitle">{{ __('games.free_games.memory.leaderboard_subtitle') }}</div>
                         </div>
-                        <div class="leaderboard-pill">
-                            <x-menu.icon name="ranking-star" aria-hidden="true" />
-                            {{ __('games.free_games.common.leaderboard_top') }}
+                        <div class="timer-bar-wrapper">
+                            <div class="timer-bar" id="timer-bar"></div>
                         </div>
                     </div>
 
-                    <div class="leaderboard-status-slot"><div class="leaderboard-status" id="leaderboard-status" role="status">{{ __('games.free_games.common.leaderboard_loading') }}</div></div>
-                    <div class="leaderboard-scroll" style="--lb-rows: {{ count($leaderboardSnapshot['rankings'] ?? []) }}">
-                        <div class="leaderboard-list" id="leaderboard-list"></div>
-                        <div @class(['leaderboard-empty', 'hidden' => count($leaderboardSnapshot['rankings'] ?? []) > 0]) id="leaderboard-empty">{{ __('games.free_games.common.leaderboard_empty') }}</div>
+                    <div class="board-shell">
+                        <div class="game-board" id="grid"></div>
                     </div>
-                </section>
-            </aside>
+                </div>
+            </div>
+        </div>
+
+        <div class="view-controls is-collapsed" id="memory-view-controls">
+            <div class="view-group view-group--primary">
+                <a class="view-home-btn" href="{{ $gamesUrl }}" aria-label="{{ __('games.free_games.common.home') }}" title="{{ __('games.free_games.common.home') }}">
+                    <x-menu.icon name="home-solid" aria-hidden="true" />
+                </a>
+                <button type="button" class="view-settings-btn" id="memory-view-settings" aria-expanded="false" aria-controls="memory-view-panel" aria-label="{{ __('games.free_games.common.view_settings') }}" title="{{ __('games.free_games.common.view_settings') }}">
+                    <x-menu.icon name="settings" aria-hidden="true" />
+                </button>
+            </div>
+
+            <div class="view-controls-panel" id="memory-view-panel" role="group" aria-label="{{ __('games.free_games.common.view_settings') }}" aria-hidden="true" hidden>
+                <div class="view-group">
+                    <button type="button" class="view-btn" id="memory-leaderboard-btn" aria-haspopup="dialog" aria-controls="leaderboard-modal" aria-label="{{ __('games.free_games.common.leaderboard_open') }}" title="{{ __('games.free_games.common.leaderboard_open') }}">
+                        <x-menu.icon name="trophy" aria-hidden="true" />
+                    </button>
+                </div>
+
+                <div class="view-group">
+                    <button type="button" class="view-btn" id="memory-fullscreen" data-fullscreen-state="enter" aria-label="{{ __('games.free_games.common.fullscreen_enter') }}" title="{{ __('games.free_games.common.fullscreen_enter') }}">
+                        <x-menu.icon name="fullscreen-enter" class="fullscreen-icon fullscreen-icon--enter" aria-hidden="true" />
+                        <x-menu.icon name="fullscreen-exit" class="fullscreen-icon fullscreen-icon--exit" aria-hidden="true" />
+                    </button>
+                </div>
+
+                <div class="view-group view-group--background">
+                    @include('partials.game-background-picker', ['tailwind' => true, 'direction' => 'up'])
+                </div>
+            </div>
+        </div>
+
+        <div id="name-modal" class="modal-overlay modal-overlay--secondary" role="dialog" aria-modal="true" aria-labelledby="name-modal-title" aria-hidden="true" tabindex="-1" inert>
+            <div class="modal-card name-modal-card">
+                <button type="button" class="modal-close" data-name-modal-close aria-label="{{ __('games.free_games.common.close_name_modal') }}">
+                    <x-menu.icon name="x" aria-hidden="true" />
+                </button>
+
+                <div class="modal-icon">
+                    <x-menu.icon name="edit" aria-hidden="true" />
+                </div>
+
+                <h2 class="modal-title" id="name-modal-title">{{ __('games.free_games.common.edit_name') }}</h2>
+                <p class="name-modal-copy">{{ __('games.free_games.common.name_modal_copy') }}</p>
+
+                <label class="player-name-label" for="player-name">{{ __('games.free_games.common.name') }}</label>
+                <div class="leaderboard-input">
+                    <x-menu.icon name="user-profile" aria-hidden="true" />
+                    <input type="text" id="player-name" aria-describedby="player-name-hint" value="{{ $currentUsername }}" placeholder="{{ __('games.free_games.common.name_placeholder') }}" maxlength="64" autocomplete="nickname">
+                </div>
+                <div class="leaderboard-hint" id="player-name-hint" aria-live="polite">{{ __('games.free_games.common.name_hint') }}</div>
+
+                <div class="modal-buttons">
+                    <button type="button" class="home-btn" data-name-modal-close>{{ __('games.delete_cancel_btn') }}</button>
+                    <button type="button" class="ready-btn" id="name-modal-save-btn">{{ __('games.free_games.common.save_name') }}</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="result-title" tabindex="-1">
+            <div class="modal-card">
+                <button type="button" class="modal-close" data-modal-close aria-label="{{ __('games.free_games.common.close_modal') }}">
+                    <x-menu.icon name="x" aria-hidden="true" />
+                </button>
+
+                <div class="modal-icon" id="result-icon">
+                    <x-menu.icon name="clock" aria-hidden="true" />
+                </div>
+
+                <h2 class="modal-title" id="result-title">{{ __('games.free_games.common.result') }}</h2>
+                <div class="modal-score" id="result-percent">0%</div>
+                <p class="modal-message" id="result-motivation"></p>
+
+                <div class="modal-stats">
+                    <div class="modal-stat">
+                        <span class="modal-stat-value" id="final-level">1</span>
+                        <span class="modal-stat-label">{{ __('games.free_games.common.level') }}</span>
+                    </div>
+                    <div class="modal-stat">
+                        <span class="modal-stat-value" id="final-score">0</span>
+                        <span class="modal-stat-label">{{ __('games.free_games.common.score') }}</span>
+                    </div>
+                    <div class="modal-stat">
+                        <span class="modal-stat-value modal-stat-value-gold" id="final-high-score">0</span>
+                        <span class="modal-stat-label">{{ __('games.free_games.common.record') }}</span>
+                    </div>
+                </div>
+
+                <div class="result-feedback-slot">
+
+                    <p class="new-record-text" id="new-record-text"></p>
+
+                    <div class="ma-alert result-save-alert">
+
+                        <span class="ma-alert__icon" aria-hidden="true">
+
+                            <x-menu.icon name="warning" aria-hidden="true" />
+
+                        </span>
+
+                        <p class="ma-alert__text" id="score-save-notice" role="alert" hidden></p>
+
+                    </div>
+
+                </div>
+
+                <div class="modal-buttons">
+                    <button class="restart-btn" id="result-restart-btn" type="button">
+                        <x-menu.icon name="refresh" aria-hidden="true" />
+                        {{ __('games.free_games.common.restart') }}
+                    </button>
+                    <a href="{{ $gamesUrl }}" class="home-btn">
+                        <x-menu.icon name="home" aria-hidden="true" />
+                        {{ __('games.free_games.common.home') }}
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div id="leaderboard-modal" class="modal-overlay modal-overlay--secondary" role="dialog" aria-modal="true" aria-labelledby="leaderboard-modal-title" aria-hidden="true" tabindex="-1" inert>
+            <div class="modal-card free-game-leaderboard-card">
+                <button type="button" class="modal-close" data-modal-close aria-label="{{ __('games.free_games.common.close_modal') }}">
+                    <x-menu.icon name="x" aria-hidden="true" />
+                </button>
+                <div class="free-game-leaderboard-modal__head">
+                    <div class="leaderboard-title" id="leaderboard-modal-title">
+                        <x-menu.icon name="trophy" aria-hidden="true" />
+                        {{ __('games.free_games.common.leaderboard_title') }}
+                    </div>
+                    <div class="leaderboard-subtitle">{{ __('games.free_games.memory.leaderboard_subtitle') }}</div>
+                </div>
+                <div class="leaderboard-status-slot"><div class="leaderboard-status" id="leaderboard-status" role="status">{{ __('games.free_games.common.leaderboard_loading') }}</div></div>
+                <div class="leaderboard-scroll free-game-leaderboard-scroll" style="--lb-rows: {{ count($leaderboardSnapshot['rankings'] ?? []) }}">
+                    <div class="leaderboard-list" id="leaderboard-list"></div>
+                    <div @class(['leaderboard-empty', 'free-game-empty', 'hidden' => count($leaderboardSnapshot['rankings'] ?? []) > 0]) id="leaderboard-empty">
+                        <span class="free-game-empty__icon" aria-hidden="true">
+                            <x-menu.icon name="trophy" aria-hidden="true" />
+                        </span>
+                        <span class="free-game-empty__text">{{ __('games.free_games.common.leaderboard_empty') }}</span>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
-    <section class="mt-8 rounded-2xl border border-gray-100 bg-gray-50/70 p-4 dark:border-gray-800 dark:bg-white/[0.02]">
+    <section class="free-game-about mt-8 rounded-2xl border border-gray-100 bg-gray-50/70 p-4 dark:border-gray-800 dark:bg-white/[0.02]">
         <div class="flex items-start gap-2">
             <x-menu.icon name="info" class="mt-0.5 h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400" aria-hidden="true" />
             <h2 class="min-w-0 text-base font-semibold text-gray-900 dark:text-white/90">{{ __('games.free_game_about.memory.title') }}</h2>

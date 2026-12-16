@@ -1,4 +1,5 @@
 import { initFreeGamePage } from '../shared/page-ui';
+import { initViewControls } from '../shared/view-controls';
 import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, persistSharedPlayerName as persistPlayerName } from '../shared/player-name';
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
@@ -96,6 +97,7 @@ const timerDisplay = document.getElementById('timer-display');
 const timerBar = document.getElementById('timer-bar');
 const timerSection = document.querySelector('.timer-section');
 const readyBtn = document.getElementById('ready-btn');
+const prepSkipBtn = document.getElementById('prep-skip-btn');
 const statusText = document.getElementById('status-text');
 const startNotice = document.getElementById('start-notice');
 const gamePlay = document.getElementById('game-play');
@@ -103,8 +105,9 @@ const modal = document.getElementById('modal');
 const modalCard = modal?.querySelector('.modal-card');
 const resultIcon = document.getElementById('result-icon');
 const gameContainer = document.querySelector('.game-container');
+const appRoot = document.querySelector('.free-game-app');
 const highScoreDisplay = document.getElementById('high-score-val');
-const identityCard = document.querySelector('.identity-card');
+const identityCard = document.getElementById('identity-card');
 const playerDisplayName = document.getElementById('player-display-name');
 const editNameBtn = document.getElementById('edit-name-btn');
 const nameInput = document.getElementById('player-name');
@@ -500,15 +503,7 @@ function buildPreviewGrid() {
 }
 
 function setStartButton(mode) {
-    if (!readyBtn) return;
-    readyBtn.dataset.mode = mode;
-    readyBtn.innerHTML = mode === 'ready'
-        ? `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M5 12l5 5L20 7" />
-           </svg> ${tr('readyLabel', 'I am ready!')}`
-        : `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M5 12l5 5L20 7" />
-           </svg> ${tr('startLabel', 'Start')}`;
+    prepSkipBtn?.classList.toggle('hidden', mode !== 'ready');
 }
 
 function getPlayerName() {
@@ -991,6 +986,9 @@ function showStartState() {
     if (gameContainer) {
         gameContainer.classList.add('is-start');
     }
+    if (appRoot) {
+        appRoot.dataset.screen = 'settings';
+    }
     buildGrid(false);
 }
 
@@ -1061,6 +1059,9 @@ async function startGame() {
     }
     if (gameContainer) {
         gameContainer.classList.remove('is-start');
+    }
+    if (appRoot) {
+        appRoot.dataset.screen = 'play';
     }
     clearPendingFlow();
     setBoardInteraction(false);
@@ -1141,18 +1142,15 @@ function startPrepCountdown() {
 
 readyBtn.onclick = () => {
     if (readyBtn.disabled) return;
-    const isStartMode = readyBtn.dataset.mode === 'start' || gameContainer?.classList.contains('is-start');
-    if (isStartMode) {
-        startGame();
-        return;
-    }
-    hideNumbers();
+    startGame();
 };
+
+prepSkipBtn?.addEventListener('click', hideNumbers);
 
 function hideNumbers() {
     if (readyBtn.disabled || gameOver) return;
     clearInterval(prepTimer);
-    readyBtn.style.display = 'none';
+    setStartButton('start');
     setBoardPhase('play');
 
     document.querySelectorAll('.card').forEach(card => {
@@ -1439,6 +1437,31 @@ nameModalUi = initFreeGamePage({
     modalSelector: '#name-modal',
     lockBody: true,
     onCloseRequest: () => closeNameModal(),
+});
+
+const leaderboardModal = document.getElementById('leaderboard-modal');
+const leaderboardOpenBtn = document.getElementById('memory-leaderboard-btn');
+const leaderboardModalUi = initFreeGamePage({
+    rootSelector: null,
+    modalSelector: '#leaderboard-modal',
+    lockBody: true,
+    onCloseRequest: () => leaderboardModalUi.closeModal(),
+});
+leaderboardOpenBtn?.addEventListener('click', () => {
+    if (!leaderboardModal) return;
+    leaderboardModalUi.openModal();
+    loadLeaderboard();
+});
+initViewControls({
+    controls: document.getElementById('memory-view-controls'),
+    toggle: document.getElementById('memory-view-settings'),
+    panel: document.getElementById('memory-view-panel'),
+    fullscreenButton: document.getElementById('memory-fullscreen'),
+    fullscreenTarget: appRoot,
+    labels: {
+        enter: tr('fullscreenEnter', 'Full screen'),
+        exit: tr('fullscreenExit', 'Exit full screen'),
+    },
 });
 
 window.closeResultModal = closeResultModal;
