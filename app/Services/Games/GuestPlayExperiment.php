@@ -38,6 +38,12 @@ class GuestPlayExperiment
 
     public const COUNTER_REGISTRATIONS_EXPOSED = 'registrations_exposed';
 
+    /**
+     * The first Tashkent day counted under the rule the exposed columns describe: the
+     * release of 2026-12-16 ran both rules, so that day is excluded by name (O-421).
+     */
+    public const COUNTING_RULE_FROM = '2026-12-17';
+
     public const COUNTER_UNBOUND_STARTS = 'unbound_starts';
 
     public const COUNTER_EXEMPT_STARTS = 'exempt_starts';
