@@ -339,12 +339,19 @@ check_legacy() {
 manifest="$ROOT/public/build/manifest.json"
 
 if [ -f "$manifest" ]; then
-    hashed="$(tr ',' '\n' <"$manifest" | grep -o '"file": *"[^"]*\.js"' | head -n 1 | sed 's/.*"\(assets\/[^"]*\)"/\1/')"
+    # The asset must be one the origin compresses (>= gzip_min_length), or the check measures the edge's compression instead of nginx's.
+    hashed=""
+    while IFS= read -r candidate; do
+        if [ "$(wc -c <"$ROOT/public/build/$candidate" 2>/dev/null || echo 0)" -ge 1024 ]; then
+            hashed="$candidate"
+            break
+        fi
+    done < <(tr ',' '\n' <"$manifest" | grep -o '"file": *"[^"]*\.js"' | sed 's/.*"\(assets\/[^"]*\)"/\1/')
 
     if [ -n "$hashed" ]; then
         check "/build/$hashed" "public, max-age=31536000, immutable"
     else
-        echo "SKIP  /build/ — no hashed .js entry found in public/build/manifest.json" >&2
+        echo "SKIP  /build/ — no hashed .js entry of at least 1024 bytes (gzip_min_length) in public/build/manifest.json, so the origin compresses none of them" >&2
     fi
 else
     echo "SKIP  /build/ — public/build/manifest.json missing; run npm run build" >&2
@@ -387,7 +394,7 @@ check "/bimi/logo.svg" "public, max-age=86400, s-maxage=604800"
 if [ -n "${hashed:-}" ]; then
     check_gzip "/build/$hashed" "compressed"
 else
-    echo "SKIP  gzip /build/ — no hashed .js entry found in public/build/manifest.json" >&2
+    echo "SKIP  gzip /build/ — no hashed .js entry of at least 1024 bytes (gzip_min_length) in public/build/manifest.json, so the origin compresses none of them" >&2
 fi
 
 check_gzip "/" "compressed"
