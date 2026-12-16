@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\EnsuresTrustedBrowserRequest;
+use App\Models\User;
 use App\Services\Analytics\DailyAnalyticsService;
+use App\Services\Billing\FreeSubscriptionService;
 use App\Services\Games\FlagGameDatasetService;
 use App\Services\Games\FreeGameLeaderboardService;
 use App\Services\Games\GuestRoundQuota;
@@ -44,7 +46,41 @@ class FreeGameController extends Controller
             'flagDataset' => $flagDataset,
             'questionCounts' => $questionCounts,
             'leaderboardSnapshot' => $leaderboardSnapshot,
+            'multiplayerEnabled' => $this->multiplayerEnabledFor($user),
         ]);
+    }
+
+    public function rankings(Request $request, string $locale): View
+    {
+        $user = $request->user();
+        $user?->loadMissing('profile');
+        $username = trim((string) ($user?->name ?: $user?->profile?->display_name ?: $user?->username ?: ''));
+
+        $games = collect(array_keys((array) config('games.free_games', [])))
+            ->map(fn (string $slug): array => [
+                'slug' => $slug,
+                'config' => $this->freeGames->config($slug),
+                ...$this->freeGames->topRankings($slug, FreeGameLeaderboardService::RATINGS_DEPTH, $user, $username, $request->session()),
+            ])
+            ->all();
+
+        return view('pages.games.rankings', ['games' => $games]);
+    }
+
+    private function multiplayerEnabledFor(?User $user): bool
+    {
+        if (! (bool) config('games.free_games_multiplayer.plus_only')) {
+            return true;
+        }
+
+        if ($user === null) {
+            return false;
+        }
+
+        $active = $user->activeSubscription()->with('plan:id,code')->first();
+
+        return $active !== null
+            && strtolower((string) $active->plan?->code) !== FreeSubscriptionService::PLAN_CODE;
     }
 
     public function analytics(Request $request, string $locale, string $game): JsonResponse

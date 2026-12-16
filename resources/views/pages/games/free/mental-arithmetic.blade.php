@@ -39,6 +39,7 @@
 
     $ma = 'games.free_games.mental_arithmetic';
     $i18n = [
+        'secondsFormat' => __('games.free_games.rankings.seconds', ['count' => ':count']),
         'namePlaceholder' => __('games.free_games.common.name_placeholder'),
         'nameHint' => __('games.free_games.common.name_hint'),
         'nameForbidden' => __('games.free_games.common.name_forbidden'),
@@ -85,7 +86,7 @@
 @endpush
 
 @section('content')
-    <div class="ma-app free-game-page ma-page" data-free-game-page data-game="mental-arithmetic" data-screen="settings" data-guest-gate-seal>
+    <div class="free-game-app free-game-page free-game-fullscreen" data-free-game-page data-game="mental-arithmetic" data-screen="settings" data-guest-gate-seal>
         <h1 class="sr-only">{{ $title }}</h1>
 
         <template data-icon-template="correct"><x-menu.icon name="check" aria-hidden="true" /></template>
@@ -119,16 +120,16 @@
                 <x-games.play-topbar-pill class="ma-stat ma-stat--record" icon="trophy" :label="__('games.free_games.common.record')">
                     <strong id="high-score-val">0</strong>
                 </x-games.play-topbar-pill>
-                <button type="button" class="ma-identity" id="edit-name-btn" aria-haspopup="dialog" aria-controls="name-modal"
+                <button type="button" class="free-game-identity" id="edit-name-btn" aria-haspopup="dialog" aria-controls="name-modal"
                     title="{{ __('games.free_games.common.edit_name') }}">
-                    <span class="ma-identity__leading" aria-hidden="true">
+                    <span class="free-game-identity__leading" aria-hidden="true">
                         <x-menu.icon name="user-profile" aria-hidden="true" />
                     </span>
-                    <span class="ma-identity__content">
-                        <span class="ma-identity__label">{{ __('games.free_games.common.name') }}</span>
-                        <span class="ma-identity__name" id="player-display-name">{{ $currentUsername ?: __('games.free_games.common.name_placeholder') }}</span>
+                    <span class="free-game-identity__content">
+                        <span class="free-game-identity__label">{{ __('games.free_games.common.name') }}</span>
+                        <span class="free-game-identity__name" id="player-display-name">{{ $currentUsername ?: __('games.free_games.common.name_placeholder') }}</span>
                     </span>
-                    <span class="ma-identity__edit" aria-hidden="true">
+                    <span class="free-game-identity__edit" aria-hidden="true">
                         <x-menu.icon name="edit" aria-hidden="true" />
                     </span>
                 </button>
@@ -137,25 +138,25 @@
 
         {{-- The shell never scales: it owns the pinned chrome and measures the space
              the stage may occupy. Only .ma-stage carries --game-scale. --}}
-        <div class="ma-shell" id="ma-shell" tabindex="-1">
+        <div class="free-game-shell" id="ma-shell" tabindex="-1">
             <div class="ma-progress" id="ma-progress" role="status" hidden>
                 <span class="sr-only" id="ma-progress-label"></span>
                 <span aria-hidden="true" id="ma-progress-value"></span>
             </div>
 
             {{-- ============ SETTINGS PANEL ============ --}}
-            <div class="ma-settings" id="ma-settings">
-                    <div class="ma-settings__head">
-                        <span class="ma-settings__icon" aria-hidden="true">
+            <div class="free-game-settings" id="ma-settings">
+                    <div class="free-game-settings__head">
+                        <span class="free-game-settings__icon" aria-hidden="true">
                             <x-menu.icon name="settings" aria-hidden="true" />
                         </span>
-                        <div class="ma-settings__heading">
-                            <h2 class="ma-settings__title">{{ __($ma.'.settings_title') }}</h2>
-                            <p class="ma-settings__subtitle">{{ __($ma.'.settings_subtitle') }}</p>
+                        <div class="free-game-settings__heading">
+                            <h2 class="free-game-settings__title">{{ __($ma.'.settings_title') }}</h2>
+                            <p class="free-game-settings__subtitle">{{ __($ma.'.settings_subtitle') }}</p>
                         </div>
                     </div>
 
-                    <div class="ma-settings__grid">
+                    <div class="free-game-settings__grid">
                         {{-- Mode (Rejim) — first section --}}
                         <section class="ma-section ma-section--wide" data-accent="brand">
                             <div class="ma-section__head">
@@ -277,7 +278,7 @@
 
                     </div>
 
-                    <div class="ma-settings__foot">
+                    <div class="free-game-settings__foot">
                         <div class="ma-alert">
                             <span class="ma-alert__icon" aria-hidden="true">
                                 <x-menu.icon name="warning" aria-hidden="true" />
@@ -505,11 +506,11 @@
 
         {{-- ============ LEADERBOARD MODAL ============ --}}
         <div id="leaderboard-modal" class="modal-overlay modal-overlay--secondary" role="dialog" aria-modal="true" aria-labelledby="leaderboard-modal-title" aria-hidden="true" tabindex="-1" inert>
-            <div class="modal-card ma-leaderboard-card">
+            <div class="modal-card free-game-leaderboard-card">
                 <button type="button" class="modal-close" data-modal-close aria-label="{{ __('games.free_games.common.close_modal') }}">
                     <x-menu.icon name="x" aria-hidden="true" />
                 </button>
-                <div class="ma-leaderboard-modal__head">
+                <div class="free-game-leaderboard-modal__head">
                     <div class="leaderboard-title" id="leaderboard-modal-title">
                         <x-menu.icon name="trophy" aria-hidden="true" />
                         {{ __('games.free_games.common.leaderboard_title') }}
@@ -517,20 +518,24 @@
                     <div class="leaderboard-subtitle">{{ __($ma.'.leaderboard_tagline') }}</div>
                 </div>
                 <div class="leaderboard-status-slot"><div class="leaderboard-status" id="leaderboard-status" role="status">{{ __('games.free_games.common.leaderboard_loading') }}</div></div>
-                <div class="leaderboard-scroll ma-leaderboard-scroll">
+                <div class="leaderboard-scroll free-game-leaderboard-scroll">
                     <div class="leaderboard-list" id="leaderboard-list"></div>
-                    <div class="leaderboard-empty ma-empty" id="leaderboard-empty">
-                        <span class="ma-empty__icon" aria-hidden="true">
+                    <div class="leaderboard-empty free-game-empty" id="leaderboard-empty">
+                        <span class="free-game-empty__icon" aria-hidden="true">
                             <x-menu.icon name="trophy" aria-hidden="true" />
                         </span>
-                        <span class="ma-empty__text">{{ __('games.free_games.common.leaderboard_empty') }}</span>
+                        <span class="free-game-empty__text">{{ __('games.free_games.common.leaderboard_empty') }}</span>
                     </div>
                 </div>
+                <a href="{{ Localization::path('/games/ratings') }}?tab={{ $gameKey }}" class="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5" data-rankings-link>
+                    <x-menu.icon name="trophy" class="h-4 w-4" aria-hidden="true" />
+                    {{ __('games.free_games.rankings.see_all') }}
+                </a>
             </div>
         </div>
     </div>
 
-    <section class="mt-8 rounded-2xl border border-gray-100 bg-gray-50/70 p-4 dark:border-gray-800 dark:bg-white/[0.02]">
+    <section class="free-game-about mt-8 rounded-2xl border border-gray-100 bg-gray-50/70 p-4 dark:border-gray-800 dark:bg-white/[0.02]">
         <div class="flex items-start gap-2">
             <x-menu.icon name="info" class="mt-0.5 h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400" aria-hidden="true" />
             <h2 class="min-w-0 text-base font-semibold text-gray-900 dark:text-white/90">{{ __('games.free_game_about.mental_arithmetic.title') }}</h2>

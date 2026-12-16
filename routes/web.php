@@ -701,6 +701,10 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
             ->name('games.online-quiz.subjects.destroy');
     });
 
+    Route::get('/games/ratings', [FreeGameController::class, 'rankings'])
+        ->middleware('throttle:free-games.rankings')
+        ->name('games.free.rankings.page');
+
     Route::get('/games/{game}', [FreeGameController::class, 'show'])
         ->whereIn('game', ['colors', 'flags', 'memory', 'mental-arithmetic'])
         ->name('games.free.show');

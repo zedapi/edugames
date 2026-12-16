@@ -3,6 +3,7 @@ import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, pers
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, isRefusedPlayToken, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
+import { initViewControls } from '../shared/view-controls';
 import { generateSession, LIMITS } from './generator.js';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
@@ -278,7 +279,7 @@ function playIntroThenMusic() {
 // ---------------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
 
-const appRoot = document.querySelector('.ma-app');
+const appRoot = document.querySelector('.free-game-app');
 const settingsPanel = $('ma-settings');
 const shellEl = $('ma-shell');
 const stage = $('ma-stage');
@@ -1378,7 +1379,6 @@ async function startGame() {
     if (scoreVal) scoreVal.textContent = '0';
     updateLevelPill();
 
-    pageUi?.setPanel('play');
     runSession(my);
 }
 
@@ -1697,29 +1697,6 @@ function setVolume(percent) {
     saveSettings();
 }
 
-function updateFullscreenIcon() {
-    if (!fullscreenBtn) return;
-    const isFs = !!document.fullscreenElement;
-    fullscreenBtn.setAttribute('data-fullscreen-state', isFs ? 'exit' : 'enter');
-    const label = isFs ? tr('fullscreenExit', 'Exit full screen') : tr('fullscreenEnter', 'Full screen');
-    fullscreenBtn.setAttribute('aria-label', label);
-    fullscreenBtn.setAttribute('title', label);
-}
-
-// Fullscreen targets the page shell (.ma-app). Every modal lives inside it, so
-// they stay visible while fullscreen is active. State is synced only from the
-// fullscreenchange event (no optimistic updates).
-async function toggleFullscreen() {
-    const target = fullscreenTarget || document.documentElement;
-    try {
-        if (!document.fullscreenElement) {
-            if (target.requestFullscreen) await target.requestFullscreen();
-        } else {
-            await document.exitFullscreen();
-        }
-    } catch (e) { /* ignore */ }
-}
-
 // Auto-enter card fullscreen on Boshlash. Must run inside the click gesture
 // (before any await), and is fully guarded: if the browser denies it the game
 // still starts normally.
@@ -1760,50 +1737,10 @@ function setSoundEnabled(enabled) {
     saveSettings();
 }
 
-// ---- Expandable view-controls panel (gear toggle, shared game-view-controls) ----
-let zoomGroupOpen = false;
-let zoomHideTimer = null;
-
-function applyZoomGroupState() {
-    if (!viewControls || !zoomGroup || !viewSettingsBtn) return;
-    window.clearTimeout(zoomHideTimer);
-    zoomHideTimer = null;
-    zoomGroup.hidden = false;
-    viewSettingsBtn.setAttribute('aria-expanded', zoomGroupOpen ? 'true' : 'false');
-    zoomGroup.setAttribute('aria-hidden', zoomGroupOpen ? 'false' : 'true');
-
-    if (zoomGroupOpen) {
-        // Two frames: the first lets the browser latch the collapsed styles the
-        // panel was just unhidden with, so the reveal animates instead of snapping.
-        window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => {
-                if (!zoomGroupOpen) return;
-                viewControls.classList.add('is-open');
-                viewControls.classList.remove('is-collapsed');
-            });
-        });
-        return;
-    }
-
-    viewControls.classList.remove('is-open');
-    viewControls.classList.add('is-collapsed');
-    zoomHideTimer = window.setTimeout(() => {
-        if (!zoomGroupOpen) zoomGroup.hidden = true;
-    }, 300);
-}
-
-function setZoomGroupOpen(open) {
-    zoomGroupOpen = !!open;
-    applyZoomGroupState();
-}
-
 function wireViewControls() {
     // Sound quick-toggle
     soundToggleBtn?.addEventListener('click', () => setSoundEnabled(!settings.soundEnabled));
     syncSoundButton();
-
-    // Gear toggles the zoom group
-    viewSettingsBtn?.addEventListener('click', () => setZoomGroupOpen(!zoomGroupOpen));
 
     // Volume stepper (shares the gear group with zoom)
     volDownBtn?.addEventListener('click', () => setVolume(settings.volumePercent - 10));
@@ -1814,28 +1751,14 @@ function wireViewControls() {
     zoomInBtn?.addEventListener('click', () => setZoom(effectiveZoomPercent() + 10));
     zoomLabel?.addEventListener('dblclick', () => resetZoom());
 
-    // Fullscreen is always visible/clickable and never inside the group
-    fullscreenBtn?.addEventListener('click', toggleFullscreen);
-    document.addEventListener('fullscreenchange', () => {
-        updateFullscreenIcon();
-        // The ceiling differs between windowed and fullscreen, so the fit has to
-        // be redone before the user's stored zoom is re-clamped against it.
-        fitStage();
-    });
-
-    // Single document listeners (no per-toggle add/remove, no leaks): outside
-    // click and Escape close the panel. Clicks inside .view-controls (gear, zoom
-    // buttons, sound, fullscreen) never close it.
-    document.addEventListener('click', (event) => {
-        if (zoomGroupOpen && viewControls && !viewControls.contains(event.target)) {
-            setZoomGroupOpen(false);
-        }
-    });
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && zoomGroupOpen) {
-            setZoomGroupOpen(false);
-            viewSettingsBtn?.focus();
-        }
+    initViewControls({
+        controls: viewControls,
+        toggle: viewSettingsBtn,
+        panel: zoomGroup,
+        fullscreenButton: fullscreenBtn,
+        fullscreenTarget,
+        labels: { enter: tr('fullscreenEnter', 'Full screen'), exit: tr('fullscreenExit', 'Exit full screen') },
+        onFullscreenChange: fitStage,
     });
 }
 
@@ -2119,7 +2042,7 @@ function renderLeaderboard(items) {
         countEl.textContent = item.score ?? item.count ?? 0;
         const timeEl = document.createElement('div');
         timeEl.className = 'time';
-        timeEl.textContent = `${item.time || 0}s`;
+        timeEl.textContent = formatText(tr('secondsFormat', ':count s'), { count: item.time || 0 });
         scoreWrap.appendChild(countEl);
         scoreWrap.appendChild(timeEl);
 

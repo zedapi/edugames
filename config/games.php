@@ -336,6 +336,10 @@ return [
         ],
     ],
 
+    'free_games_multiplayer' => [
+        'plus_only' => (bool) env('FREE_GAMES_MULTIPLAYER_PLUS_ONLY', false),
+    ],
+
     // Upload ceilings below follow the admin-managed image limit
     // (Settings → Limits → edugames.media.photo_max_kb).
     'cover' => [

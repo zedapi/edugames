@@ -112,7 +112,7 @@ it('renders locale head tags from every enabled locale on the hub and a game hub
     foreach (array_keys(config('localization.enabled')) as $alternate) {
         expect($html)->toContain('<link rel="alternate" hreflang="'.$alternate.'" href="http://localhost/'.$alternate.$path.'">');
     }
-})->with(['uz', 'ru', 'en', 'de', 'es'])->with(['/games', '/games/tug-of-war']);
+})->with(['uz', 'ru', 'en', 'de', 'es'])->with(['/games', '/games/tug-of-war', '/games/colors']);
 
 it('builds every JSON-LD URL on the canonical origin, not the request host', function (string $path): void {
     config(['app.public_url' => 'https://edugames.example']);

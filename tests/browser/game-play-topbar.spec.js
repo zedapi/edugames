@@ -25,6 +25,9 @@ const LONG_COUNTERS = {
     'odd-one-out': { '#timerValue': '12:45', '#currentRound': '118', '#totalRounds': '120', '#scoreValueMini': '12500' },
     tickets: { '.game-play-topbar strong': '120' },
     'mental-arithmetic': { '#level-val': '10', '#score-val': '12500', '#high-score-val': '98000' },
+    colors: { '#level-val': '10', '#score-val': '12500', '#high-score-val': '98000' },
+    memory: { '#level-val': '10', '#score-val': '12500', '#high-score-val': '98000' },
+    flags: { '#correct-val': '200', '#total-val': '200', '#high-score-val': '200/200' },
     'online-quiz': {},
     'speed-reading': { '[x-text="remainingLabel"]': '12:45', '[x-text="markedCount"]': '128', '[x-text="errorCount"]': '112' },
 };

@@ -114,6 +114,9 @@ it('keeps the fullscreen play page fixtures equal to the rendered pages', functi
         'tickets' => ['/uz/games/tickets/%s', GameContentService::GAME_TICKETS],
         'odd-one-out' => ['/uz/games/odd-one-out/%s', GameContentService::GAME_ODD_ONE_OUT],
         'mental-arithmetic' => ['/uz/games/mental-arithmetic', null],
+        'colors' => ['/uz/games/colors', null],
+        'memory' => ['/uz/games/memory', null],
+        'flags' => ['/uz/games/flags', null],
         // O-397: the bare host page returns a signed-in host to the question sets,
         // so the fixture renders the page a host in a room actually sees.
         'online-quiz' => ['/uz/games/online-quiz/live?room=123456', null],
@@ -128,7 +131,7 @@ it('keeps the fullscreen play page fixtures equal to the rendered pages', functi
             $game === 'speed-reading' => sprintf($path, playTopbarReadingPassage($owner)->public_id),
             default => sprintf($path, GameSetFactory::create($owner, $game)->uuid),
         };
-        $request = $name === 'mental-arithmetic' ? $this : $this->actingAs($owner);
+        $request = in_array($name, ['mental-arithmetic', 'colors', 'memory', 'flags'], true) ? $this : $this->actingAs($owner);
         $rendered[$name] = playTopbarPageFixture($request->get($url)->assertOk()->getContent());
     }
 

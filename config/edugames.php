@@ -59,6 +59,7 @@ return [
             '/privacy',
             '/terms',
             '/cookies',
+            '/games/ratings',
         ],
         'noindex_routes' => [
             'dashboard',

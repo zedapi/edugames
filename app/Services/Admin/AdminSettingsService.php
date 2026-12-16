@@ -239,6 +239,12 @@ class AdminSettingsService
             'config' => 'edugames.payments.defaults.country_priced_pricing_page_enabled',
             'type' => 'bool',
         ],
+        'games.multiplayer_plus_only' => [
+            'group' => 'games',
+            'key' => 'multiplayer_plus_only',
+            'config' => 'games.free_games_multiplayer.plus_only',
+            'type' => 'bool',
+        ],
         'telegram.enabled' => [
             'group' => 'telegram',
             'key' => 'enabled',
@@ -573,6 +579,9 @@ class AdminSettingsService
                 'rail_order_by_country_enabled' => (bool) $this->resolvedValue('payments.rail_order_by_country_enabled'),
                 'country_priced_pricing_page_enabled' => (bool) $this->resolvedValue('payments.country_priced_pricing_page_enabled'),
             ],
+            'games' => [
+                'multiplayer_plus_only' => (bool) $this->resolvedValue('games.multiplayer_plus_only'),
+            ],
             'telegram' => [
                 'enabled' => (bool) $this->resolvedValue('telegram.enabled'),
                 'bot_username' => $this->stringValue('telegram.bot_username'),
@@ -805,6 +814,7 @@ class AdminSettingsService
                 'admin.settings.ai.openai_model',
             ) ?? 'gpt-4o-mini',
             'ai.admin_translation_enabled' => (bool) data_get($data, 'ai.admin_translation_enabled', false),
+            'games.multiplayer_plus_only' => (bool) data_get($data, 'games.multiplayer_plus_only', false),
             'payments.default_plan_code' => $this->normalizeString(data_get($data, 'payments.default_plan_code'), 64) ?? 'vip',
             'payments.default_provider' => $this->normalizeOption(
                 data_get($data, 'payments.default_provider'),

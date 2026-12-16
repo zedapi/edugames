@@ -6,66 +6,7 @@ export function initFreeGamePage({
 } = {}) {
     const root = typeof rootSelector === 'string' ? document.querySelector(rootSelector) : rootSelector;
     const modal = typeof modalSelector === 'string' ? document.querySelector(modalSelector) : modalSelector;
-    const triggers = root ? Array.from(root.querySelectorAll('[data-panel-target]')) : [];
-    const defaultPanel = root?.dataset.activePanel || 'play';
-    const stackedLayoutQuery = typeof window !== 'undefined'
-        ? window.matchMedia('(max-width: 1023px)')
-        : null;
     let lastFocused = null;
-
-    function getPanels() {
-        if (!root) {
-            return [];
-        }
-
-        return Array.from(root.querySelectorAll('[data-panel]'));
-    }
-
-    function applyPanelState(panel) {
-        if (!root) {
-            return;
-        }
-
-        if (stackedLayoutQuery?.matches) {
-            root.dataset.activePanel = 'all';
-
-            triggers.forEach((trigger) => {
-                trigger.classList.remove('is-active');
-                trigger.setAttribute('aria-selected', 'false');
-                trigger.setAttribute('tabindex', '-1');
-            });
-
-            getPanels().forEach((element) => {
-                element.setAttribute('aria-hidden', 'false');
-            });
-
-            return;
-        }
-
-        const next = panel === 'leaderboard' ? 'leaderboard' : 'play';
-        root.dataset.activePanel = next;
-
-        triggers.forEach((trigger) => {
-            const active = trigger.dataset.panelTarget === next;
-            trigger.classList.toggle('is-active', active);
-            trigger.setAttribute('aria-selected', active ? 'true' : 'false');
-            trigger.setAttribute('tabindex', active ? '0' : '-1');
-        });
-
-        getPanels().forEach((element) => {
-            const active = element.dataset.panel === next;
-            element.setAttribute('aria-hidden', active ? 'false' : 'true');
-        });
-    }
-
-    function setPanel(panel) {
-        if (!root) {
-            return;
-        }
-
-        const next = panel === 'leaderboard' ? 'leaderboard' : 'play';
-        applyPanelState(next);
-    }
 
     function isModalOpen() {
         return Boolean(modal?.classList.contains('is-open'));
@@ -133,23 +74,6 @@ export function initFreeGamePage({
         }
     }
 
-    if (root) {
-        setPanel(defaultPanel);
-
-        triggers.forEach((trigger) => {
-            trigger.addEventListener('click', () => {
-                setPanel(trigger.dataset.panelTarget || 'play');
-            });
-        });
-
-        if (stackedLayoutQuery) {
-            stackedLayoutQuery.addEventListener('change', () => {
-                const current = root.dataset.activePanel === 'leaderboard' ? 'leaderboard' : defaultPanel;
-                applyPanelState(current);
-            });
-        }
-    }
-
     if (modal) {
         modal.setAttribute('inert', '');
         modal.setAttribute('aria-hidden', 'true');
@@ -201,6 +125,5 @@ export function initFreeGamePage({
         closeModal,
         isModalOpen,
         openModal,
-        setPanel,
     };
 }

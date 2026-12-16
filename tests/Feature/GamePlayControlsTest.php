@@ -108,7 +108,7 @@ it('renders the mental-arithmetic play screen outside the dashboard shell', func
         ->and($html)->not->toContain('mobile-bottom-nav')
         ->and($html)->not->toContain('class="app-sidebar')
         ->and($html)->toContain('class="game-play-topbar"')
-        ->and($html)->toContain('class="ma-shell"');
+        ->and($html)->toContain('class="free-game-shell"');
 });
 
 it('keeps the third party recaptcha script off the mental-arithmetic screen', function (): void {

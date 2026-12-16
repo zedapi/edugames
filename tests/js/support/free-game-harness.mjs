@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 import { generateSession, LIMITS } from '../../../resources/free-games/mental-arithmetic/generator.js';
+import { rankPanels } from '../../../resources/free-games/shared/game-core.js';
 import { normalizePlayerName } from '../../../resources/free-games/shared/player-name.js';
 import { createPlayTokenStore, isRefusedPlayToken, isRefusedUsername, usernameRefusal } from '../../../resources/free-games/shared/play-token.js';
 import { sendFreeGameRequest } from '../../../resources/free-games/shared/round-request.js';
@@ -190,6 +191,12 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
     // concatenated into the same realm instead.
     const gate = `${strip('resources/js/lib/guest-gate.js')}\n${strip('resources/free-games/shared/guest-gate-rail.js')}`;
 
+    const core = ['core', 'multiplayer-settings', 'multiplayer']
+        .map((name) => `resources/free-games/${game}/${name}.js`)
+        .filter((path) => existsSync(new URL(`../../../${path}`, import.meta.url)))
+        .map(strip)
+        .join('\n');
+
     const script = readFileSync(new URL(`../../../resources/free-games/${game}/script.js`, import.meta.url), 'utf8')
         .replace(/^import[\s\S]*?;\s*$/gm, '')
         .replace(/^\(\(\) => \{\n\s*'use strict';\n/m, '')
@@ -265,6 +272,11 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
 
             return new Proxy(ui, { get: (target, key) => (key in target ? target[key] : stub()) });
         },
+        initViewControls: () => {
+            const controls = { setOpen: () => {}, isOpen: () => false, updateFullscreenIcon: () => {} };
+
+            return new Proxy(controls, { get: (target, key) => (key in target ? target[key] : stub()) });
+        },
         readStoredPlayerName: () => playerName,
         persistPlayerName: () => {},
         createRoundProgressReporter: () => ({
@@ -280,6 +292,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         isRefusedUsername,
         usernameRefusal,
         normalizePlayerName,
+        rankPanels,
         sendFreeGameRequest: (options) => sendFreeGameRequest({ ...options, delay: async () => {} }),
         generateSession,
         LIMITS,
@@ -289,7 +302,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
     window.document = document;
     vm.createContext(context);
     globalThis.fetch = fetch;
-    vm.runInContext(`${gate}\n${script}`, context);
+    vm.runInContext(`${gate}\n${core}\n${script}`, context);
 
     return {
         context,
