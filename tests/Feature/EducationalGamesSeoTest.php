@@ -17,6 +17,7 @@ const GAME_HUB_PAGES = [
     'jeopardy' => ['/games/jeopardy', 'games_jeopardy_hub'],
     'tickets' => ['/games/tickets', 'games_tickets_hub'],
     'true_false' => ['/games/true-false', 'games_true-false_hub'],
+    'odd_one_out' => ['/games/odd-one-out', 'games_odd-one-out_hub'],
 ];
 
 function educationalJsonLd(string $html): array
@@ -213,7 +214,7 @@ it('writes no digit into any new copy and translates every new key in every loca
             'seo.pages.games_index.title' => $seo['pages']['games_index']['title'] ?? null,
         ];
 
-        foreach (['games_match-pairs_hub', 'games_grouping_hub', 'games_jeopardy_hub', 'games_tickets_hub', 'games_true-false_hub', 'games_online', 'games_online-quiz_live'] as $pageKey) {
+        foreach (['games_match-pairs_hub', 'games_grouping_hub', 'games_jeopardy_hub', 'games_tickets_hub', 'games_true-false_hub', 'games_odd-one-out_hub', 'games_online', 'games_online-quiz_live'] as $pageKey) {
             $values["seo.pages.{$pageKey}"] = $seo['pages'][$pageKey] ?? null;
         }
 

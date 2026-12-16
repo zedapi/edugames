@@ -10654,8 +10654,15 @@ window.gameContentBuilder = (config = {}) => ({
     booleanOnly() {
         return String(this.form.game_key || '') === 'true_false';
     },
+    testOnly() {
+        return String(this.form.game_key || '') === 'odd_one_out';
+    },
     builderType(type) {
-        return this.booleanOnly() ? 'yes_no' : normalizeBuilderType(type);
+        if (this.booleanOnly()) {
+            return 'yes_no';
+        }
+
+        return this.testOnly() ? 'test' : normalizeBuilderType(type);
     },
     legacyTestQuestions() {
         if (!this.booleanOnly()) {

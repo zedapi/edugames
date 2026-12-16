@@ -103,6 +103,7 @@ function playPayloadResponse(string $gameKey, ContentSet $set): TestResponse
         GameContentService::GAME_JEOPARDY => "/uz/games/jeopardy/{$uuid}/board",
         GameContentService::GAME_TICKETS => "/uz/games/tickets/{$uuid}",
         GameContentService::GAME_TRUE_FALSE => "/uz/games/true-false/{$uuid}",
+        GameContentService::GAME_ODD_ONE_OUT => "/uz/games/odd-one-out/{$uuid}",
     };
 
     return test()->get($path);

@@ -114,6 +114,11 @@ class GameHubController extends Controller
         return $this->renderSimpleHub($request, GameContentService::GAME_TRUE_FALSE, 'pages.games.true-false-hub', __('true_false.hub_title'));
     }
 
+    public function oddOneOutHub(Request $request): RedirectResponse|View
+    {
+        return $this->renderSimpleHub($request, GameContentService::GAME_ODD_ONE_OUT, 'pages.games.odd-one-out-hub', __('odd_one_out.hub_title'));
+    }
+
     public function groupingHub(Request $request): RedirectResponse|View
     {
         return $this->renderSimpleHub($request, GameContentService::GAME_GROUPING, 'pages.games.grouping-hub', __('grouping.title'));

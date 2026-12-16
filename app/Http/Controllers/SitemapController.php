@@ -37,6 +37,7 @@ class SitemapController extends Controller
         GameContentService::GAME_JEOPARDY => '/games/jeopardy',
         GameContentService::GAME_TICKETS => '/games/tickets',
         GameContentService::GAME_TRUE_FALSE => '/games/true-false',
+        GameContentService::GAME_ODD_ONE_OUT => '/games/odd-one-out',
     ];
 
     public function __construct(private readonly GameContentService $games) {}
@@ -79,6 +80,7 @@ class SitemapController extends Controller
                 '/games/grouping',
                 '/games/tug-of-war',
                 '/games/true-false',
+                '/games/odd-one-out',
                 '/games/jeopardy',
                 '/games/tickets',
                 '/games/online',

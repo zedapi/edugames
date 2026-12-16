@@ -19,6 +19,7 @@ class Localization
         'games.jeopardy.play',
         'games.tickets.play',
         'games.true-false.play',
+        'games.odd-one-out.play',
     ];
 
     public static function enabled(): array

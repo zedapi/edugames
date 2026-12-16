@@ -44,6 +44,8 @@ class GameContentService
 
     public const GAME_TRUE_FALSE = 'true_false';
 
+    public const GAME_ODD_ONE_OUT = 'odd_one_out';
+
     public const ITEM_TEST = 'test';
 
     public const ITEM_TRUE_FALSE = 'true_false';
@@ -668,6 +670,142 @@ class GameContentService
     }
 
     /**
+     * @return list<array<string, mixed>>
+     */
+    public function oddOneOutQuestions(ContentSet $set, ?string $locale = null): array
+    {
+        $set->loadMissing([
+            'items.options' => fn ($query) => $query->orderBy('sort_order'),
+            'items.media',
+        ]);
+
+        return $set->items
+            ->filter(fn (ContentItem $item): bool => $this->oddOneOutItemIsPlayable($item))
+            ->shuffle()
+            ->take((int) config('games.odd_one_out.round_questions'))
+            ->map(fn (ContentItem $item): array => $this->presentOddOneOutQuestion($item, $set, $locale))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  list<int>  $servedQuestionIds
+     */
+    public function resetOddOneOutPass(ContentSet $set, Session $session, array $servedQuestionIds = []): void
+    {
+        $key = $this->oddOneOutAttemptKey($set);
+
+        if ($servedQuestionIds === []) {
+            $this->sessionState->forget($session, $key);
+
+            return;
+        }
+
+        $this->sessionState->put($session, $key, [
+            'served' => array_map('intval', $servedQuestionIds),
+            'opened_at' => time(),
+            'answers' => [],
+        ], $this->sessionState->sessionLifetimeSeconds());
+    }
+
+    /**
+     * @return array{correct: bool, correct_option_id: int}|null
+     */
+    public function gradeOddOneOutAttempt(ContentSet $set, Session $session, int $questionId, int $optionId): ?array
+    {
+        $key = $this->oddOneOutAttemptKey($set);
+
+        return $this->sessionState->exclusively($session, $key, function () use ($set, $session, $key, $questionId, $optionId): ?array {
+            $pass = (array) ($this->sessionState->get($session, $key) ?? []);
+            $served = array_map('intval', (array) ($pass['served'] ?? []));
+            $answers = (array) ($pass['answers'] ?? []);
+
+            $item = in_array($questionId, $served, true)
+                ? $set->items()->with('options')->whereKey($questionId)->first()
+                : null;
+
+            if (! $item instanceof ContentItem || ! $this->oddOneOutItemIsPlayable($item)) {
+                throw ValidationException::withMessages([
+                    'question_id' => __('validation.exists', ['attribute' => 'question id']),
+                ]);
+            }
+
+            $chosen = $item->options->firstWhere('id', $optionId);
+
+            if (! $chosen instanceof ContentItemOption) {
+                throw ValidationException::withMessages([
+                    'option_id' => __('validation.exists', ['attribute' => 'option id']),
+                ]);
+            }
+
+            if (array_key_exists($questionId, $answers)) {
+                return null;
+            }
+
+            $correctOptionId = (int) $item->options->firstWhere('is_correct', true)->getKey();
+            $correct = (int) $chosen->getKey() === $correctOptionId;
+
+            $answers[$questionId] = [
+                'option_id' => $optionId,
+                'correct' => $correct,
+                'at' => time(),
+            ];
+
+            $pass['answers'] = $answers;
+            $this->sessionState->put($session, $key, $pass, $this->sessionState->sessionLifetimeSeconds());
+
+            return ['correct' => $correct, 'correct_option_id' => $correctOptionId];
+        });
+    }
+
+    private function oddOneOutAttemptKey(ContentSet $set): string
+    {
+        return 'odd-one-out:'.$set->getKey().':pass';
+    }
+
+    private function oddOneOutItemIsPlayable(ContentItem $item): bool
+    {
+        if ($this->normalizeQuestionType((string) $item->type) !== self::ITEM_TEST) {
+            return false;
+        }
+
+        $options = $item->options->filter(fn (ContentItemOption $option): bool => trim((string) $option->text) !== '');
+
+        return $options->count() === 4
+            && $item->options->count() === 4
+            && $options->where('is_correct', true)->count() === 1;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function presentOddOneOutQuestion(ContentItem $item, ContentSet $set, ?string $locale): array
+    {
+        $question = [
+            'id' => (int) $item->getKey(),
+            'prompt' => (string) $item->prompt,
+            'options' => $item->options
+                ->map(fn (ContentItemOption $option): array => [
+                    'id' => (int) $option->getKey(),
+                    'text' => trim((string) $option->text),
+                ])
+                ->shuffle()
+                ->values()
+                ->all(),
+        ];
+
+        $imageUrl = $this->questionImageUrl($item->media, $set, $locale);
+
+        if ($imageUrl) {
+            $question['imageUrl'] = $imageUrl;
+        } elseif ($this->mediaIsUnusable($item->media)) {
+            $question['imageUnavailable'] = true;
+        }
+
+        return $question;
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     private function presentTrueFalseQuestion(ContentItem $item, ?ContentSet $set = null, ?string $locale = null): ?array
@@ -1114,6 +1252,7 @@ class GameContentService
             'quiz', 'zakovat', 'viktorina', self::GAME_JEOPARDY => self::GAME_JEOPARDY,
             'ticket', 'bilet', 'biletlar', self::GAME_TICKETS => self::GAME_TICKETS,
             'truefalse', 'yesno', 'yes_no', 'togri_notogri', self::GAME_TRUE_FALSE => self::GAME_TRUE_FALSE,
+            'oddoneout', 'odd-one-out', 'ortiqchasini_top', self::GAME_ODD_ONE_OUT => self::GAME_ODD_ONE_OUT,
             default => self::GAME_TUG_OF_WAR,
         };
     }

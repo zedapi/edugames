@@ -34,6 +34,7 @@ class GamePlayController extends Controller
         GameContentService::GAME_JEOPARDY,
         GameContentService::GAME_TICKETS,
         GameContentService::GAME_TRUE_FALSE,
+        GameContentService::GAME_ODD_ONE_OUT,
         GameContentService::GAME_MATCH_PAIRS,
         GameContentService::GAME_GROUPING,
         GameContentService::GAME_BARABAN,
@@ -141,7 +142,9 @@ class GamePlayController extends Controller
                 ? __('games.play_match_pairs')
                 : ($gameKey === GameContentService::GAME_TRUE_FALSE
                     ? __('true_false.play_button')
-                    : __('games.play_tug_of_war')));
+                    : ($gameKey === GameContentService::GAME_ODD_ONE_OUT
+                        ? __('odd_one_out.play_button')
+                        : __('games.play_tug_of_war'))));
 
         // Without this every set page fell back to one platform-wide sentence,
         // so the description was byte-identical across the whole indexable set.
@@ -410,6 +413,82 @@ class GamePlayController extends Controller
 
         return response()
             ->json(['data' => ['correct' => $correct]])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function playOddOneOut(Request $request, string $locale, ContentSet $contentSet): View
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_ODD_ONE_OUT);
+
+        $questions = $this->games->oddOneOutQuestions($contentSet, $locale);
+
+        $this->games->resetOddOneOutPass($contentSet, $request->session(), array_column($questions, 'id'));
+
+        $playRecord = null;
+
+        if ($questions !== []) {
+            $playRecord = $this->playRecordBoot($request, $contentSet, GameContentService::GAME_ODD_ONE_OUT);
+            $this->analytics->recordUserEvent(
+                DailyAnalyticsService::EVENT_GAMEPLAY_START,
+                $request->user(),
+                GameContentService::GAME_ODD_ONE_OUT,
+            );
+        }
+
+        return view('pages.games.odd-one-out', [
+            'seo' => $this->setSeo($contentSet),
+            'playRecord' => $playRecord,
+            'title' => __('odd_one_out.play_title', ['title' => $contentSet->title]),
+            'contentSet' => $contentSet,
+            'questions' => $questions,
+            'checkUrl' => route('games.odd-one-out.check', [
+                'locale' => $locale,
+                'contentSet' => $contentSet,
+            ]),
+            'restartUrl' => route('games.odd-one-out.restart', [
+                'locale' => $locale,
+                'contentSet' => $contentSet,
+            ]),
+        ]);
+    }
+
+    /**
+     * Replaying without a page load has to start a fresh pass, otherwise the
+     * one-attempt-per-question guard freezes the board on the first question
+     * the player already answered. The page serves the next round and opens
+     * the pass for it, so this only clears.
+     */
+    public function restartOddOneOutPass(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_ODD_ONE_OUT);
+
+        $this->games->resetOddOneOutPass($contentSet, $request->session());
+
+        return response()
+            ->json(['data' => ['restarted' => true]])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function checkOddOneOutAnswer(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_ODD_ONE_OUT);
+
+        $validated = $request->validate([
+            'question_id' => ['required', 'integer'],
+            'option_id' => ['required', 'integer'],
+        ]);
+
+        $result = $this->games->gradeOddOneOutAttempt(
+            $contentSet,
+            $request->session(),
+            (int) $validated['question_id'],
+            (int) $validated['option_id'],
+        );
+
+        abort_if($result === null, 409);
+
+        return response()
+            ->json(['data' => ['correct' => $result['correct'], 'correct_option_id' => $result['correct_option_id']]])
             ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
