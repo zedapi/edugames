@@ -279,7 +279,7 @@ return [
             'description' => 'Qo‘llar bo‘yicha kunlik va jamlangan ro‘yxatdan o‘tish natijalari',
             'empty' => 'Mehmon eksperimenti bo‘yicha hali fold qilingan ma’lumot yo‘q.',
             'hint' => 'S4 sahifa ochilishi page view, S1–S3 birliklari raund startidir. Mehmonlar soni taxminiy unique hisobdir. Ertangi qaytish keyingi fold\'dan so\'ng chiqadi; realtime xonalar eksperimentdan tashqarida. Ro\'yxatdan o\'tish qo\'lga faqat shu brauzer o\'sha kuni kamida bitta hisoblangan raund boshlagan bo\'lsa yoziladi, exposed mehmonlar ko\'rsatkichi esa u o\'sha kuni butun limitini ham ishlatgan bo\'lsa. Exposed ko\'rsatkichi o\'sha kuni butun limitini ishlatgan mehmonlarni har bir qo\'l uchun, gate yoqilgan yoki yoqilmaganidan qat\'i nazar, sanaydi. Kutubxonaning namuna o\'qish sahifasidagi gate bosishlari bu yerda hisoblanmaydi.',
-            'hint_before_cutover' => ':date sanasidan oldingi kunlar avvalgi qoida bo\'yicha hisoblangan va keyingi kunlar bilan taqqoslanmaydi; kunlik ustunda ular «—» bilan ko\'rsatiladi.',
+            'hint_before_cutover' => ':date sanasidan oldingi kunlar avvalgi qoida bo\'yicha hisoblangan va keyingi kunlar bilan taqqoslanmaydi.',
             'cumulative' => 'Exposed jamlangan taxminiy unique mehmonlar sonidir; yonidagi ro\'yxatdan o\'tishlar esa :date sanasidan boshlab hisoblangan aniq yig\'indidir.',
             'table_label' => 'Mehmon raund eksperimenti statistikasi',
             'date' => 'Sana',
