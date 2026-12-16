@@ -1209,6 +1209,7 @@ let heldRepeat = false;
 
 function waitForAdvance(button) {
     return new Promise((resolve) => {
+        heldRepeat = false;
         pendingAdvance = { resolve, button, readyAt: performance.now() + ADVANCE_GUARD_MS };
         button.focus({ preventScroll: true });
     });
@@ -1286,6 +1287,8 @@ async function showFeedback(my, example, userAnswer, correct) {
 }
 
 async function revealGroupAnswer(my, example, last) {
+    revealValue.textContent = '';
+    revealChain.textContent = '';
     showScreen('ask');
     await waitForAdvance(askBtn);
     if (my !== runId) return;

@@ -113,6 +113,14 @@ test.describe('mental arithmetic play screens', () => {
         await expect(page.locator('#ma-reveal-value')).toHaveText(String(total));
         await expect(page.locator('#ma-reveal-chain')).toContainText(`= ${total}`);
         expect(writes.filter((path) => !path.endsWith('/analytics')), 'a class session wrote a score').toEqual([]);
+
+        await page.clock.runFor(300);
+        await page.locator('#ma-reveal-next').click();
+        await runUntil(page, '#ma-ask');
+        await expect(page.locator('#ma-reveal')).toBeHidden();
+        await expect(page.locator('#ma-reveal-value'), 'the first answer survives into the second example').toHaveText('');
+        await expect(page.locator('#ma-reveal-chain')).toHaveText('');
+        expect(await page.locator('#ma-board').innerText(), 'the answer is on screen before the second ask').not.toContain(String(await flashedTotal(page)));
     });
 
     test('the example counter lives in the bar and keeps the brand centred', async ({ page }) => {

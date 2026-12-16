@@ -119,6 +119,63 @@ describe('free game quota refusal', () => {
     }
 });
 
+const startScreenState = (harness) => ({
+    stageHidden: harness.document.getElementById('ma-stage').hidden,
+    settingsHidden: harness.document.getElementById('ma-settings').hidden,
+    screen: harness.realm('appRoot.dataset.screen'),
+});
+
+async function refusedFromBoard({ fetch, playerName = 'Player', before = '' }) {
+    const harness = loadFreeGame('mental-arithmetic', { fetch, i18n: { roundBlocked: MESSAGE, startFailed: MESSAGE }, playerName });
+
+    for (let pass = 0; pass < 5; pass += 1) await settle();
+
+    harness.realm(`${before}; showStage();`);
+    harness.click('ma-start-btn');
+
+    for (let pass = 0; pass < 10; pass += 1) await settle();
+
+    return { harness, ...startScreenState(harness) };
+}
+
+const quotaFetch = async (url) => (String(url).startsWith('/round')
+    ? { ok: false, status: 403, text: async () => JSON.stringify(QUOTA_BODY), json: async () => QUOTA_BODY, clone() { return this; } }
+    : { ok: true, status: 200, text: async () => '{"ok":true,"words":[]}', json: async () => ({ ok: true, words: [] }) });
+const okFetch = async () => ({ ok: true, status: 200, text: async () => '{"ok":true,"words":[]}', json: async () => ({ ok: true, words: [] }) });
+
+function assertStartScreen(state, label) {
+    assert.equal(state.stageHidden, true, `${label}: the board is still showing`);
+    assert.equal(state.settingsHidden, false, `${label}: the start screen is hidden`);
+    assert.equal(state.screen, 'settings', `${label}: the screen marker is not the start screen`);
+}
+
+describe('mental arithmetic start refusals land on the start screen', () => {
+    it('after a guest quota refusal', async () => {
+        assertStartScreen(await refusedFromBoard({ fetch: quotaFetch }), 'quota');
+    });
+
+    it('after the generator throws', async () => {
+        const state = await refusedFromBoard({ fetch: okFetch, before: "generateSession = () => { throw new Error('unsupported chain'); }" });
+
+        assertStartScreen(state, 'generator');
+        assert.equal(state.harness.realm('comboFeasibility.get(comboSignature())'), false, 'the combination was not marked unavailable');
+    });
+
+    it('for a missing name, with the name dialog opened', async () => {
+        const state = await refusedFromBoard({ fetch: okFetch, playerName: '' });
+
+        assertStartScreen(state, 'missing name');
+        assert.equal(state.harness.document.getElementById('name-modal').classList.contains('is-open'), true, 'the name dialog did not open');
+    });
+
+    it('for a refused name, with the name dialog opened', async () => {
+        const state = await refusedFromBoard({ fetch: okFetch, before: "serverRefusedNames.set('Player', 'forbidden')" });
+
+        assertStartScreen(state, 'refused name');
+        assert.equal(state.harness.document.getElementById('name-modal').classList.contains('is-open'), true, 'the name dialog did not open');
+    });
+});
+
 async function refusedFromResult(trigger, { stageBefore = null } = {}) {
     const fetch = async (url) => {
         if (String(url).startsWith('/round')) {

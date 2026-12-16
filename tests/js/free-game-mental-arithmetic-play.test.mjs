@@ -67,12 +67,50 @@ describe('mental arithmetic advance guard', () => {
         assert.equal(harness.realm('advanced'), true, 'a fresh press after the key was released did not advance');
     });
 
+    it('does not carry a held key over an abort into the next screen', async () => {
+        const harness = await boot();
+        harness.context.performance.now = () => 1000;
+        harness.realm("waitForAdvance(document.getElementById('ma-reveal-next'))");
+        press(harness, 'ma-reveal-next', { repeat: true });
+        harness.realm('abortRun()');
+        await settle();
+
+        harness.realm("advanced = false; waitForAdvance(document.getElementById('ma-feedback-next')).then((value) => { advanced = value; })");
+        harness.context.performance.now = () => 2000;
+        harness.click('ma-feedback-next');
+        await settle();
+        assert.equal(harness.realm('advanced'), true, 'a key held before the abort froze the next screen');
+    });
+
     it('releases a pending screen when the run is aborted', async () => {
         const harness = await boot();
         harness.realm("settled = null; waitForAdvance(document.getElementById('ma-ask-btn')).then((value) => { settled = value; }); abortRun();");
         await settle();
 
         assert.equal(harness.realm('settled'), false, 'the pending promise survived the abort');
+    });
+});
+
+describe('mental arithmetic class reveal', () => {
+    it('blanks the previous answer before the next example asks', async () => {
+        const harness = await boot();
+        const reveal = harness.document.getElementById('ma-reveal-value');
+        const chain = harness.document.getElementById('ma-reveal-chain');
+        const example = (answer) => `{ op: 'addsub', terms: [${answer}], answer: ${answer} }`;
+        harness.context.performance.now = () => 1000;
+
+        harness.realm(`revealGroupAnswer(runId, ${example(41)}, false)`);
+        harness.context.performance.now = () => 2000;
+        harness.click('ma-ask-btn');
+        await settle();
+        assert.equal(reveal.textContent, '41');
+
+        harness.click('ma-reveal-next');
+        await settle();
+        harness.realm(`revealGroupAnswer(runId, ${example(7)}, true)`);
+
+        assert.equal(reveal.textContent, '', 'the previous answer is still in the hidden reveal value');
+        assert.equal(chain.textContent, '', 'the previous chain is still in the hidden reveal chain');
     });
 });
 
