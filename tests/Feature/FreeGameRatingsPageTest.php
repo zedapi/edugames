@@ -42,7 +42,7 @@ it('answers 200 with the localized title in every locale', function (string $loc
         ->assertOk()
         ->assertSee($title, false);
 })->with([
-    ['en', 'Game ratings'],
+    ['en', 'Game leaderboards'],
     ['uz', 'O&#039;yin reytinglari'],
     ['ru', 'Рейтинги игр'],
     ['de', 'Spiel-Bestenlisten'],
