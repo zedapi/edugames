@@ -182,15 +182,6 @@ it('refuses a question that was not served in the open pass', function (): void 
     oddOneOutCheck($this, $set, $notServed->getKey(), (int) $notServed->options()->value('id'))->assertStatus(422);
 });
 
-it('clears the pass on restart so the same question is refused until a round is served again', function (): void {
-    $set = oddOneOutSet();
-    $question = oddOneOutOpenRound($set, $this->sessionId)[0];
-
-    $this->postJson('/uz/games/odd-one-out/'.$set->uuid.'/restart')->assertOk();
-
-    oddOneOutCheck($this, $set, $question['id'], $question['options'][0]['id'])->assertStatus(422);
-});
-
 it('leaves a malformed question out of the payload', function (): void {
     $set = oddOneOutSet(12);
     $items = $set->items()->orderBy('sort_order')->get();
@@ -276,4 +267,12 @@ it('stores a well-formed four-item odd-one-out question', function (): void {
     expect(data_get($set->config, 'game_key'))->toBe(GameContentService::GAME_ODD_ONE_OUT)
         ->and($set->items)->toHaveCount(5)
         ->and($set->items->first()->options)->toHaveCount(4);
+});
+
+it('opens the hub for a guest and lists a public set of this game', function (): void {
+    $set = oddOneOutSet(10);
+
+    $this->get('/uz/games/odd-one-out')
+        ->assertOk()
+        ->assertSee($set->title);
 });

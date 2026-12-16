@@ -230,6 +230,27 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
                 ],
             ],
         ],
+        'odd_one_out' => [
+            'title' => 'Wie wird „Was passt nicht?“ gespielt?',
+            'what' => '„Was passt nicht?“ ist ein schnelles Denkspiel. Jede Frage zeigt vier Elemente, und eines davon passt nicht zu den anderen; wer spielt, tippt es an. Eine Runde hat bis zu zehn Fragen in gemischter Reihenfolge, und jede Frage hat einen Versuch: Nach einem falschen Tipp wird das richtige Element gezeigt, und das Spiel geht weiter. Zeit, Fortschritt und Punktzahl stehen auf dem Bildschirm.',
+            'steps' => [
+                'Wählen Sie ein Set und öffnen Sie das Spiel.',
+                'Lesen Sie die Aufgabe und sehen Sie sich die vier Elemente an.',
+                'Tippen Sie das Element an, das nicht zu den anderen passt.',
+                'Sehen Sie sich am Ende Punktzahl und Zeit an und besprechen Sie die Fragen, die schwierig waren.',
+            ],
+            'fit' => 'Es eignet sich für ein schnelles Aufwärmen oder die Wiederholung eines Themas: Gruppieren, eine gemeinsame Regel finden, erkennen, was nicht passt. Die Fragen formulieren Sie selbst: vier Elemente, eines davon passt nicht, dazu eine kurze Aufgabe wie „Was ist kein Obst?“. Lernende können es auch allein auf dem Handy spielen. Sie können es mit jedem öffentlichen Set oder mit einem selbst erstellten Set spielen.',
+            'faq' => [
+                [
+                    'question' => 'Wie erstelle ich die Fragen?',
+                    'answer' => 'Beim Erstellen eines Sets schreiben Sie eine kurze Aufgabe und vier Elemente und markieren dann das, das nicht passt.',
+                ],
+                [
+                    'question' => 'Kann man eine Frage zweimal beantworten?',
+                    'answer' => 'Nein. Jede Frage hat einen Versuch: Nach dem Tippen wird das richtige Element gezeigt, und die nächste Frage folgt.',
+                ],
+            ],
+        ],
     ],
     'start_game' => 'Starten',
     'create_title' => 'Fragenset erstellen',
@@ -612,6 +633,9 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     ],
     'validation' => [
         'true_false_boolean_only' => 'Ein Wahr/Falsch-Set darf nur boolesche Aussagen enthalten.',
+        'odd_one_out_test_only' => 'Ein Set „Was passt nicht?“ darf nur Multiple-Choice-Fragen enthalten.',
+        'odd_one_out_four_items' => 'Jede Frage bei „Was passt nicht?“ braucht genau vier Elemente.',
+        'odd_one_out_distinct_items' => 'Die vier Elemente einer Frage müssen alle verschieden sein.',
         'test_options' => 'Testfragen müssen mindestens zwei Antwortoptionen haben.',
         'correct_option' => 'Wählen Sie die richtige Antwort für die Testfrage.',
         'correct_bool' => 'Wählen Sie Richtig oder Falsch als richtige Antwort.',

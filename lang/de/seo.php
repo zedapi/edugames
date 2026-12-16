@@ -67,6 +67,11 @@ return [
             'title' => 'Spiel „Richtig / Falsch“ - EduGames.uz',
             'description' => 'Richtig / Falsch: ein schnelles kostenloses Spiel, bei dem Lernende Aussagen bewerten und die Karte wischen. Fertige Fragensets für die Kontrolle in der Klasse.',
         ],
+        'games_odd-one-out_hub' => [
+            'title' => 'Spiel „Was passt nicht?“ - EduGames.uz',
+            'description' => 'Was passt nicht?: ein kostenloses Spiel, bei dem Lernende unter vier Elementen das finden, das nicht dazugehört. Fertige Fragensets zum Aufwärmen in der Klasse.',
+            'keywords' => 'Spiel was passt nicht, Außenseiter finden, Zuordnungsspiel, Unterrichtsspiele, kostenlose Lernspiele, Quizspiel',
+        ],
         'games_speed-reading_hub' => [
             'title' => 'Lesemarathon - EduGames.uz',
             'description' => 'Lesemarathon: Das Kind liest einen Text vor, die Lehrkraft markiert die Wörter, und das Ergebnis ist die Zahl der korrekt gelesenen Wörter pro Minute. Fertige Texte nutzen oder eigene schreiben.',

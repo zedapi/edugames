@@ -445,28 +445,7 @@ class GamePlayController extends Controller
                 'locale' => $locale,
                 'contentSet' => $contentSet,
             ]),
-            'restartUrl' => route('games.odd-one-out.restart', [
-                'locale' => $locale,
-                'contentSet' => $contentSet,
-            ]),
         ]);
-    }
-
-    /**
-     * Replaying without a page load has to start a fresh pass, otherwise the
-     * one-attempt-per-question guard freezes the board on the first question
-     * the player already answered. The page serves the next round and opens
-     * the pass for it, so this only clears.
-     */
-    public function restartOddOneOutPass(Request $request, string $locale, ContentSet $contentSet): JsonResponse
-    {
-        $this->authorizePlay($request, $contentSet, GameContentService::GAME_ODD_ONE_OUT);
-
-        $this->games->resetOddOneOutPass($contentSet, $request->session());
-
-        return response()
-            ->json(['data' => ['restarted' => true]])
-            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     public function checkOddOneOutAnswer(Request $request, string $locale, ContentSet $contentSet): JsonResponse

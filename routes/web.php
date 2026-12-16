@@ -973,11 +973,6 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->whereUuid('contentSet')
         ->name('games.odd-one-out.check');
 
-    Route::post('/games/odd-one-out/{contentSet}/restart', [GamePlayController::class, 'restartOddOneOutPass'])
-        ->middleware('throttle:games.play')
-        ->whereUuid('contentSet')
-        ->name('games.odd-one-out.restart');
-
     foreach ([
         'tug-of-war' => 'games.tug-of-war.play',
         'baraban' => 'games.baraban.play',
