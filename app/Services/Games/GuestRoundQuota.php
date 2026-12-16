@@ -315,11 +315,18 @@ class GuestRoundQuota
             $this->experiment->addVisitor($variant, GuestPlayExperiment::SKETCH_BUCKETED, $hash);
         }
 
-        if ($attempts + 1 === $limit) {
+        $consumed = $attempts + 1;
+
+        if ($consumed === $limit) {
             $this->experiment->record($variant, GuestPlayExperiment::COUNTER_LIMIT_REACHED);
-            // Written where the allowance is consumed, not on the next attempt: a gated guest's
-            // next click is cancelled in the browser, so a write on that request would exist for
-            // the never-gated arms alone and the arms' denominators would not be comparable.
+        }
+
+        // Written where the allowance is consumed, not on the next attempt: a gated guest's
+        // next click is cancelled in the browser, so a write on that request would exist for
+        // the never-gated arms alone and the arms' denominators would not be comparable. The
+        // test is `>=` because the sketch dedups, while a concurrent pair of starts can leave
+        // the counter on the allowance with neither start seeing the exact crossing.
+        if ($consumed >= $limit) {
             $this->experiment->addVisitor($variant, GuestPlayExperiment::SKETCH_EXPOSED, $hash);
         }
 

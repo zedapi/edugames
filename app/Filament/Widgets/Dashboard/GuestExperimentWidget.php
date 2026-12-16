@@ -43,6 +43,11 @@ class GuestExperimentWidget extends Widget
         return static::canViewUserMetrics();
     }
 
+    public function countingRuleFrom(): string
+    {
+        return GuestPlayExperiment::COUNTING_RULE_FROM;
+    }
+
     /**
      * @return array{experiment:string,days:array<int,array<string,mixed>>,cumulative:array<int,array<string,mixed>>}|null
      */

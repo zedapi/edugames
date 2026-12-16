@@ -695,6 +695,33 @@ it('adds a control guest to the exposed sketch at the start that consumes the al
 
     Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
         ->with($key, ['g:'.sha1(str_repeat('e', 48))])
+        ->twice();
+});
+
+it('adds a guest to the exposed sketch on the start after a concurrent pair consumed the allowance', function () {
+    guestQuotaConfig([
+        'edugames.guest_round_quota.gate_enabled' => false,
+        'edugames.guest_round_quota.experiment.shares' => ['soft' => 0, 'hard' => 0],
+    ]);
+
+    $binding = str_repeat('ab', 24);
+    $browser = guestQuotaBrowser($binding);
+    $quota = app(App\Services\Games\GuestRoundQuota::class);
+
+    expect($quota->enforce(null, $browser))->toBeNull();
+
+    $counterKey = 'guest-round-quota:test-exp:'.now()->format('Ymd').':'.sha1($binding);
+    Illuminate\Support\Facades\RateLimiter::increment($counterKey, 86400);
+    Illuminate\Support\Facades\RateLimiter::increment($counterKey, 86400);
+
+    expect(guestQuotaCounterFor(sha1($binding)))->toBe(3);
+
+    Illuminate\Support\Facades\Redis::spy();
+
+    expect($quota->enforce(null, $browser))->toBeNull();
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
+        ->with(guestQuotaExposedSketchKey(GuestPlayExperiment::CONTROL), ['g:'.sha1($binding)])
         ->once();
 });
 
@@ -725,7 +752,7 @@ it('exposes a control guest at the consuming start with the gate on and still ne
 
     Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
         ->with($key, ['g:'.sha1(str_repeat('f', 48))])
-        ->once();
+        ->times(3);
 
     Illuminate\Support\Facades\Redis::shouldNotHaveReceived('hIncrBy', [
         'guest-exp:'.now()->format('Ymd'), 'test-exp|control|modal_delivered', 1,

@@ -3,6 +3,7 @@
 use App\Filament\Widgets\Dashboard\GuestExperimentWidget;
 use App\Models\DailyGuestExperimentStat;
 use App\Models\User;
+use App\Services\Games\GuestPlayExperiment;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -96,7 +97,8 @@ it('sums the exposed registrations per arm and renders them without a derived ra
     $widget = Livewire::test(GuestExperimentWidget::class)
         ->assertOk()
         ->assertSee(__('admin.dashboard.guest_experiment.registrations_exposed'))
-        ->assertSee(__('admin.dashboard.guest_experiment.cumulative'))
+        ->assertSee(__('admin.dashboard.guest_experiment.cumulative', ['date' => GuestPlayExperiment::COUNTING_RULE_FROM]))
+        ->assertDontSee(':date')
         ->assertSeeHtml('<caption class="admin-dash-table__caption">')
         ->assertSee('1 234')
         ->assertSee('1 245')
