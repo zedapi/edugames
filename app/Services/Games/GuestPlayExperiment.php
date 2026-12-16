@@ -2,9 +2,7 @@
 
 namespace App\Services\Games;
 
-use App\Support\GuestBinding;
 use Carbon\CarbonImmutable;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
@@ -37,6 +35,8 @@ class GuestPlayExperiment
     public const COUNTER_MODAL_DELIVERED = 'modal_delivered';
 
     public const COUNTER_REGISTRATIONS = 'registrations';
+
+    public const COUNTER_REGISTRATIONS_EXPOSED = 'registrations_exposed';
 
     public const COUNTER_UNBOUND_STARTS = 'unbound_starts';
 
@@ -157,27 +157,6 @@ class GuestPlayExperiment
             Redis::pfAdd($key, ['g:'.$bindingHash]);
             Redis::expire($key, self::TTL_SECONDS);
         });
-    }
-
-    /**
-     * Attribute a completed registration to the guest arm that existed before
-     * authentication. This intentionally reads the binding directly: after the
-     * auth writer logs the user in, quotaIdentity() would classify the request
-     * as signed in and lose the experiment attribution.
-     */
-    public function recordRegistration(Request $request): void
-    {
-        if (! $this->enabled()) {
-            return;
-        }
-
-        $hash = GuestBinding::existingHash($request->hasSession() ? $request->session() : null);
-
-        if ($hash === null) {
-            return;
-        }
-
-        $this->record($this->variantFor($hash), self::COUNTER_REGISTRATIONS);
     }
 
     public function counterKey(CarbonImmutable $date): string

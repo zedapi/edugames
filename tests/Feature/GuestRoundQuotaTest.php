@@ -384,7 +384,7 @@ it('records a gate click from the continue route while counting is on', function
 
     Illuminate\Support\Facades\Redis::spy();
 
-    $this->get('/uz/games/continue/register?path=%2Fuz%2Fgames%2Fflags')->assertRedirect();
+    $this->withHeader('Sec-Fetch-Site', 'same-origin')->get('/uz/games/continue/register?path=%2Fuz%2Fgames%2Fflags')->assertRedirect();
 
     Illuminate\Support\Facades\Redis::shouldHaveReceived('hIncrBy')
         ->with('guest-exp:'.now()->format('Ymd'), 'test-exp|'.$variant.'|gate_clicks_register', 1)
@@ -660,4 +660,102 @@ it('spends no unit when the round state lock times out', function () {
     }
 
     expect(guestQuotaCounterFor($hash))->toBe(0);
+});
+
+function guestQuotaExposedSketchKey(string $variant): string
+{
+    return app(GuestPlayExperiment::class)->sketchKey(now()->toImmutable()->startOfDay(), $variant, GuestPlayExperiment::SKETCH_EXPOSED);
+}
+
+it('adds a control guest to the exposed sketch at the start that consumes the allowance while the gate is off', function () {
+    guestQuotaConfig([
+        'edugames.guest_round_quota.gate_enabled' => false,
+        'edugames.guest_round_quota.experiment.shares' => ['soft' => 0, 'hard' => 0],
+    ]);
+
+    Illuminate\Support\Facades\Redis::spy();
+
+    $quota = app(App\Services\Games\GuestRoundQuota::class);
+    $browser = guestQuotaBrowser(str_repeat('e', 48));
+    $key = guestQuotaExposedSketchKey(GuestPlayExperiment::CONTROL);
+
+    foreach (range(1, 2) as $attempt) {
+        expect($quota->enforce(null, $browser))->toBeNull();
+    }
+
+    Illuminate\Support\Facades\Redis::shouldNotHaveReceived('pfAdd', [$key, ['g:'.sha1(str_repeat('e', 48))]]);
+
+    expect($quota->enforce(null, $browser))->toBeNull();
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
+        ->with($key, ['g:'.sha1(str_repeat('e', 48))])
+        ->once();
+
+    expect($quota->enforce(null, $browser))->toBeNull();
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
+        ->with($key, ['g:'.sha1(str_repeat('e', 48))])
+        ->once();
+});
+
+it('exposes a control guest at the consuming start with the gate on and still never refuses it', function () {
+    guestQuotaConfig(['edugames.guest_round_quota.experiment.shares' => ['soft' => 0, 'hard' => 0]]);
+
+    Illuminate\Support\Facades\Redis::spy();
+
+    $quota = app(App\Services\Games\GuestRoundQuota::class);
+    $browser = guestQuotaBrowser(str_repeat('f', 48));
+    $key = guestQuotaExposedSketchKey(GuestPlayExperiment::CONTROL);
+
+    foreach (range(1, 2) as $attempt) {
+        expect($quota->enforce(null, $browser))->toBeNull();
+    }
+
+    Illuminate\Support\Facades\Redis::shouldNotHaveReceived('pfAdd', [$key, ['g:'.sha1(str_repeat('f', 48))]]);
+
+    expect($quota->enforce(null, $browser))->toBeNull();
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
+        ->with($key, ['g:'.sha1(str_repeat('f', 48))])
+        ->once();
+
+    foreach (range(1, 2) as $attempt) {
+        expect($quota->enforce(null, $browser))->toBeNull();
+    }
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
+        ->with($key, ['g:'.sha1(str_repeat('f', 48))])
+        ->once();
+
+    Illuminate\Support\Facades\Redis::shouldNotHaveReceived('hIncrBy', [
+        'guest-exp:'.now()->format('Ymd'), 'test-exp|control|modal_delivered', 1,
+    ]);
+});
+
+it('exposes a hard-arm guest at the consuming start and adds nothing on the refused attempt', function () {
+    guestQuotaConfig();
+
+    Illuminate\Support\Facades\Redis::spy();
+
+    $key = guestQuotaExposedSketchKey(GuestPlayExperiment::HARD);
+
+    foreach ([1, 2] as $attempt) {
+        guestQuotaStartArcadeRound($this)->assertOk();
+    }
+
+    Illuminate\Support\Facades\Redis::shouldNotHaveReceived('pfAdd', [$key, Mockery::type('array')]);
+
+    guestQuotaStartArcadeRound($this)->assertOk();
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
+        ->with($key, Mockery::type('array'))
+        ->once();
+
+    guestQuotaStartArcadeRound($this)
+        ->assertStatus(403)
+        ->assertJsonPath('code', 'guest_round_quota');
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
+        ->with($key, Mockery::type('array'))
+        ->once();
 });

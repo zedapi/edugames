@@ -35,6 +35,7 @@ class GuestExperimentWidget extends Widget
         'gate_clicks_register',
         'gate_clicks_login',
         'registrations',
+        'registrations_exposed',
     ];
 
     public static function canView(): bool
@@ -114,6 +115,7 @@ class GuestExperimentWidget extends Widget
             'gate_clicks_register' => (int) $row->gate_clicks_register,
             'gate_clicks_login' => (int) $row->gate_clicks_login,
             'registrations' => (int) $row->registrations,
+            'registrations_exposed' => (int) $row->registrations_exposed,
             'returned_next_day' => $row->returned_next_day === null ? null : (int) $row->returned_next_day,
             'return_rate' => $row->returned_next_day !== null && $row->guests_count > 0
                 ? $row->returned_next_day / $row->guests_count
@@ -146,6 +148,7 @@ class GuestExperimentWidget extends Widget
                 'SUM(gate_clicks_register) as gate_clicks_register',
                 'SUM(gate_clicks_login) as gate_clicks_login',
                 'SUM(registrations) as registrations',
+                'SUM(registrations_exposed) as registrations_exposed',
                 'SUM(CASE WHEN returned_next_day IS NULL THEN 0 ELSE guests_count END) as return_denominator',
                 'SUM(COALESCE(returned_next_day, 0)) as returned_total',
                 'COUNT(returned_next_day) as return_days',

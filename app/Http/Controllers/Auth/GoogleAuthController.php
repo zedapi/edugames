@@ -16,7 +16,7 @@ use App\Services\Auth\GoogleProfileAvatarService;
 use App\Services\Auth\RegistrationAvailability;
 use App\Services\Auth\UserAuthService;
 use App\Services\Auth\WelcomeMailService;
-use App\Services\Games\GuestPlayExperiment;
+use App\Services\Games\GuestRoundQuota;
 use App\Services\Legal\ConsentContext;
 use App\Services\Profile\AccountDeletionService;
 use App\Support\GoogleOneTap;
@@ -54,7 +54,7 @@ class GoogleAuthController extends Controller
         private readonly WelcomeMailService $welcomeMail,
         private readonly UserAuditLogService $audit,
         private readonly RegistrationAvailability $registration,
-        private readonly GuestPlayExperiment $guestExperiment,
+        private readonly GuestRoundQuota $guestQuota,
     ) {}
 
     public function redirect(Request $request): RedirectResponse
@@ -330,7 +330,7 @@ class GoogleAuthController extends Controller
         }
 
         if ($created) {
-            $this->guestExperiment->recordRegistration($request);
+            $this->guestQuota->recordRegistration($request);
         }
 
         return redirect()->intended($this->users->afterLoginPath());
@@ -640,7 +640,7 @@ class GoogleAuthController extends Controller
         }
 
         if ($created) {
-            $this->guestExperiment->recordRegistration($request);
+            $this->guestQuota->recordRegistration($request);
         }
 
         return redirect()->intended($this->users->afterLoginPath());

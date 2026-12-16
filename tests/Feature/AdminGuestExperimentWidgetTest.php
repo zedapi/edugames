@@ -78,3 +78,34 @@ it('reads the cumulative arms from bounded queries however long the experiment h
         ->and($soft['return_rate'])->toBe(0.4)
         ->and($hydrated)->toBeLessThanOrEqual(45);
 });
+
+it('sums the exposed registrations per arm and renders them without a derived ratio', function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole(config('admin.roles.superadmin'));
+    $this->actingAs($admin, 'admin');
+    config()->set('edugames.guest_round_quota.experiment.id', 'widget-exposed');
+
+    foreach ([
+        ['stat_date' => '2026-12-01', 'guests_count' => 80, 'cumulative_guests_count' => 80, 'cumulative_exposed_count' => 10, 'registrations' => 2000, 'registrations_exposed' => 1234],
+        ['stat_date' => '2026-12-02', 'guests_count' => 60, 'cumulative_guests_count' => 100, 'cumulative_exposed_count' => 20, 'registrations' => 12, 'registrations_exposed' => 11],
+    ] as $values) {
+        DailyGuestExperimentStat::query()->create($values + ['experiment' => 'widget-exposed', 'variant' => 'soft']);
+    }
+
+    $widget = Livewire::test(GuestExperimentWidget::class)
+        ->assertOk()
+        ->assertSee(__('admin.dashboard.guest_experiment.registrations_exposed'))
+        ->assertSee(__('admin.dashboard.guest_experiment.cumulative'))
+        ->assertSeeHtml('<caption class="admin-dash-table__caption">')
+        ->assertSee('1 234')
+        ->assertSee('1 245')
+        ->assertDontSee(__('admin.dashboard.guest_experiment.registrations_per_exposed'))
+        ->assertDontSee('admin.dashboard.');
+
+    $soft = collect($widget->instance()->getStats()['cumulative'])->firstWhere('variant', 'soft');
+
+    expect($soft['registrations_exposed'])->toBe(1245)
+        ->and($soft['registrations'])->toBe(2012)
+        ->and($soft)->not->toHaveKey('registrations_per_exposed');
+});

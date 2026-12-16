@@ -24,7 +24,7 @@ use App\Services\Auth\RegistrationAvailability;
 use App\Services\Auth\UserAuthService;
 use App\Services\Auth\WelcomeMailService;
 use App\Services\Billing\CheckoutService;
-use App\Services\Games\GuestPlayExperiment;
+use App\Services\Games\GuestRoundQuota;
 use App\Services\Legal\ConsentContext;
 use App\Support\AnalyticsGoals;
 use App\Support\Localization;
@@ -54,7 +54,7 @@ class AuthController extends Controller
         private readonly WelcomeMailService $welcomeMail,
         private readonly UserAuditLogService $audit,
         private readonly RegistrationAvailability $registration,
-        private readonly GuestPlayExperiment $guestExperiment,
+        private readonly GuestRoundQuota $guestQuota,
     ) {}
 
     public function showSignIn(Request $request, CheckoutService $checkout): View
@@ -452,7 +452,7 @@ class AuthController extends Controller
         $this->throttles->clearRegister($request, $user);
         $this->welcomeMail->send($user->refresh(), app()->getLocale());
 
-        $this->guestExperiment->recordRegistration($request);
+        $this->guestQuota->recordRegistration($request);
         AnalyticsGoals::queue(AnalyticsGoals::REGISTER_COMPLETE);
 
         return redirect()->intended($this->users->afterLoginPath())
