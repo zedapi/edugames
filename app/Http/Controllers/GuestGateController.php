@@ -76,6 +76,10 @@ class GuestGateController extends Controller
             $request->session()->put('url.intended', Localization::appAbsoluteUrl($path));
         }
 
+        if (! in_array(strtolower(trim(QueryParam::string($request, 'source'))), ['', 'game'], true)) {
+            return;
+        }
+
         $hash = GuestBinding::existingHash($request->session());
 
         if ($hash === null) {

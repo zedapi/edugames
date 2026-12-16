@@ -112,3 +112,67 @@ it('keeps the gate as the one owner of the return path when the sign-in page als
 
     expect(session('url.intended'))->toBe('http://localhost/uz/games/flags');
 });
+
+function guestGateClickField(string $variant): string
+{
+    return 'test-exp|'.$variant.'|gate_clicks_register';
+}
+
+it('still redirects and remembers the path for the library gate but records no click', function () {
+    guestQuotaConfig();
+
+    $this->withHeader('User-Agent', 'Pest Test Browser')->get('/uz/games/flags')->assertOk();
+
+    $variant = app(App\Services\Games\GuestPlayExperiment::class)->variantFor(guestQuotaBindingHash());
+
+    Illuminate\Support\Facades\Redis::spy();
+
+    $this->get('/uz/games/continue/register?source=library&path=%2Fuz%2Fgames%2Fflags')
+        ->assertRedirect('http://localhost/uz/register');
+
+    expect(session('url.intended'))->toBe('http://localhost/uz/games/flags');
+
+    Illuminate\Support\Facades\Redis::shouldNotHaveReceived(
+        'hIncrBy',
+        ['guest-exp:'.now()->format('Ymd'), guestGateClickField($variant), 1]
+    );
+});
+
+it('records no click for an unrecognised source', function () {
+    guestQuotaConfig();
+
+    $this->withHeader('User-Agent', 'Pest Test Browser')->get('/uz/games/flags')->assertOk();
+
+    $variant = app(App\Services\Games\GuestPlayExperiment::class)->variantFor(guestQuotaBindingHash());
+
+    Illuminate\Support\Facades\Redis::spy();
+
+    $this->get('/uz/games/continue/register?source=somewhere&path=%2Fuz%2Fgames%2Fflags')
+        ->assertRedirect('http://localhost/uz/register');
+
+    Illuminate\Support\Facades\Redis::shouldNotHaveReceived(
+        'hIncrBy',
+        ['guest-exp:'.now()->format('Ymd'), guestGateClickField($variant), 1]
+    );
+});
+
+it('still records the click for the quota gate with no source and with source=game', function (string $query) {
+    guestQuotaConfig();
+
+    $this->withHeader('User-Agent', 'Pest Test Browser')->get('/uz/games/flags')->assertOk();
+
+    $variant = app(App\Services\Games\GuestPlayExperiment::class)->variantFor(guestQuotaBindingHash());
+
+    Illuminate\Support\Facades\Redis::spy();
+
+    $this->get('/uz/games/continue/register?'.$query.'path=%2Fuz%2Fgames%2Fflags')
+        ->assertRedirect('http://localhost/uz/register');
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('hIncrBy')
+        ->with('guest-exp:'.now()->format('Ymd'), guestGateClickField($variant), 1)
+        ->once();
+})->with([
+    'no source' => [''],
+    'source game' => ['source=game&'],
+    'source game, upper case with spaces' => ['source=+GAME+&'],
+]);

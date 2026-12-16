@@ -99,7 +99,7 @@ export function createGuestGate({ root, doc = document, win = window } = {}) {
 
             const path = doc.location ? `${doc.location.pathname}${doc.location.search}` : '';
 
-            node.setAttribute('href', path === '' ? url : `${url}?path=${encodeURIComponent(path)}`);
+            node.setAttribute('href', path === '' ? url : `${url}${url.includes('?') ? '&' : '?'}path=${encodeURIComponent(path)}`);
         });
     }
 
