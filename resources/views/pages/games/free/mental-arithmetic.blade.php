@@ -38,6 +38,26 @@
     ];
 
     $ma = 'games.free_games.mental_arithmetic';
+    $stageRows = [
+        [1, 'simple', 1, 3, 3000],
+        [2, 'simple', 1, 5, 2000],
+        [3, 'simple', 2, 5, 1500],
+        [4, 'five', 1, 3, 3000],
+        [5, 'five', 1, 5, 2000],
+        [6, 'five', 2, 5, 1500],
+        [7, 'ten', 1, 3, 3000],
+        [8, 'ten', 1, 5, 2000],
+        [9, 'ten', 2, 5, 1500],
+        [10, 'mix', 1, 5, 2000],
+        [11, 'mix', 2, 5, 1500],
+        [12, 'mix', 2, 10, 1000],
+    ];
+    $stageGroups = [
+        ['law' => 'simple', 'formula' => '2 + 1'],
+        ['law' => 'five', 'formula' => '+4 = +5 − 1'],
+        ['law' => 'ten', 'formula' => '+9 = +10 − 1'],
+        ['law' => 'mix', 'formula' => '+6 = +10 − 5 + 1'],
+    ];
     $i18n = [
         'secondsFormat' => __('games.free_games.rankings.seconds', ['count' => ':count']),
         'namePlaceholder' => __('games.free_games.common.name_placeholder'),
@@ -58,6 +78,10 @@
         'exampleProgress' => __($ma.'.example_progress', ['current' => ':current', 'total' => ':total']),
         'shownProgress' => __($ma.'.shown_progress', ['current' => ':current', 'total' => ':total']),
         'answerPrompt' => __($ma.'.answer_prompt'),
+        'stageName' => __($ma.'.stage_name', ['n' => ':n']),
+        'digitChip' => __($ma.'.digit_chip', ['n' => ':n']),
+        'sessionSummary' => __($ma.'.session_summary', ['examples' => ':examples', 'numbers' => ':numbers', 'digits' => ':digits', 'pause' => ':pause']),
+        'sessionSummaryPair' => __($ma.'.session_summary_pair', ['examples' => ':examples', 'digits' => ':digits', 'pause' => ':pause']),
         'correctTitle' => __($ma.'.correct_title'),
         'wrongTitle' => __($ma.'.wrong_title'),
         'wrongDetail' => __($ma.'.wrong_detail', ['given' => ':given', 'answer' => ':answer']),
@@ -145,152 +169,163 @@
             </div>
 
             {{-- ============ SETTINGS PANEL ============ --}}
-            <div class="free-game-settings" id="ma-settings">
-                    <div class="free-game-settings__head">
-                        <span class="free-game-settings__icon" aria-hidden="true">
-                            <x-menu.icon name="settings" aria-hidden="true" />
-                        </span>
-                        <div class="free-game-settings__heading">
-                            <h2 class="free-game-settings__title">{{ __($ma.'.settings_title') }}</h2>
-                            <p class="free-game-settings__subtitle">{{ __($ma.'.settings_subtitle') }}</p>
-                        </div>
-                    </div>
-
-                    <div class="free-game-settings__grid">
-                        {{-- Mode (Rejim) — first section --}}
-                        <section class="ma-section ma-section--wide" data-accent="brand">
-                            <div class="ma-section__head">
-                                <span class="ma-section__icon"><x-menu.icon name="users" aria-hidden="true" /></span>
-                                <span class="ma-section__title">{{ __($ma.'.method') }}</span>
-                            </div>
-                            <div class="ma-method ma-method--segmented" role="radiogroup" aria-label="{{ __($ma.'.method') }}"
-                                data-hint-individual="{{ __($ma.'.method_individual_hint') }}"
-                                data-hint-group="{{ __($ma.'.method_group_hint') }}">
-                                <label class="ma-method__opt">
-                                    <input type="radio" name="ma-method" value="individual" checked>
-                                    <span class="ma-method__name">{{ __($ma.'.method_individual') }}</span>
-                                </label>
-                                <label class="ma-method__opt">
-                                    <input type="radio" name="ma-method" value="group">
-                                    <span class="ma-method__name">{{ __($ma.'.method_group') }}</span>
-                                </label>
-                            </div>
-                            <p class="ma-method__hint" id="ma-method-hint">{{ __($ma.'.method_individual_hint') }}</p>
-                        </section>
-
-                        {{-- Operations --}}
-                        <section class="ma-section ma-col-3" data-accent="purple">
-                            <div class="ma-section__head">
-                                <span class="ma-section__icon"><x-menu.icon name="calculator" aria-hidden="true" /></span>
-                                <span class="ma-section__title">{{ __($ma.'.operation') }}</span>
-                            </div>
-                            <div class="ma-chips ma-ops" id="ma-ops" role="group" aria-label="{{ __($ma.'.operation') }}">
-                                <button type="button" class="ma-chip is-active" data-op="add" aria-pressed="true">{{ __($ma.'.op_add') }}</button>
-                                <button type="button" class="ma-chip is-active" data-op="sub" aria-pressed="true">{{ __($ma.'.op_sub') }}</button>
-                                <button type="button" class="ma-chip" data-op="multiply" aria-pressed="false">{{ __($ma.'.op_multiply') }}</button>
-                                <button type="button" class="ma-chip" data-op="divide" aria-pressed="false">{{ __($ma.'.op_divide') }}</button>
-                            </div>
-                        </section>
-
-                        {{-- Laws / formulas (addsub only) --}}
-                        <section class="ma-section ma-addsub-only ma-col-9" data-accent="purple" id="ma-law-section">
-                            <div class="ma-section__head">
-                                <span class="ma-section__icon"><x-menu.icon name="shapes" aria-hidden="true" /></span>
-                                <span class="ma-section__title">{{ __($ma.'.law') }}</span>
-                            </div>
-                            <div class="ma-chips ma-law" role="radiogroup" aria-label="{{ __($ma.'.law') }}">
-                                <label class="ma-chip ma-chip--radio"><input type="radio" name="ma-law" value="simple" checked><span>{{ __($ma.'.law_simple') }}</span></label>
-                                <label class="ma-chip ma-chip--radio"><input type="radio" name="ma-law" value="five"><span>{{ __($ma.'.law_five') }}</span></label>
-                                <label class="ma-chip ma-chip--radio"><input type="radio" name="ma-law" value="ten"><span>{{ __($ma.'.law_ten') }}</span></label>
-                                <label class="ma-chip ma-chip--radio"><input type="radio" name="ma-law" value="mix"><span>{{ __($ma.'.law_mix') }}</span></label>
-                            </div>
-                            <div class="ma-subfield ma-addsub-only" id="ma-five-field">
-                                <span class="ma-subfield__label">{{ __($ma.'.five_formulas') }}</span>
-                                <div class="ma-chips ma-formulas" id="ma-five-chips" role="group" aria-label="{{ __($ma.'.five_formulas') }}">
-                                    <button type="button" class="ma-chip ma-chip--sm is-active" data-any="1">{{ __($ma.'.any_formula') }}</button>
-                                    @for ($n = 1; $n <= 4; $n++)
-                                        <button type="button" class="ma-chip ma-chip--sm" data-formula="{{ $n }}">{{ $n }}</button>
-                                    @endfor
-                                </div>
-                            </div>
-                            <div class="ma-subfield ma-addsub-only" id="ma-ten-field">
-                                <span class="ma-subfield__label">{{ __($ma.'.ten_formulas') }}</span>
-                                <div class="ma-chips ma-formulas" id="ma-ten-chips" role="group" aria-label="{{ __($ma.'.ten_formulas') }}">
-                                    <button type="button" class="ma-chip ma-chip--sm is-active" data-any="1">{{ __($ma.'.any_formula') }}</button>
-                                    @for ($n = 1; $n <= 9; $n++)
-                                        <button type="button" class="ma-chip ma-chip--sm" data-formula="{{ $n }}">{{ $n }}</button>
-                                    @endfor
-                                </div>
-                            </div>
-                        </section>
-
-                        {{-- Digit places --}}
-                        <section class="ma-section ma-col-3" data-accent="blue">
-                            <div class="ma-section__head">
-                                <span class="ma-section__icon"><x-menu.icon name="hashtag" aria-hidden="true" /></span>
-                                <span class="ma-section__title">{{ __($ma.'.digits') }}</span>
-                            </div>
-                            <div class="ma-chips ma-digits" id="ma-digits-chips" role="radiogroup" aria-label="{{ __($ma.'.digits') }}">
-                                <button type="button" class="ma-chip is-active" data-value="1" role="radio" aria-checked="true">{{ __($ma.'.digit_chip', ['n' => 1]) }}</button>
-                                <button type="button" class="ma-chip" data-value="2" role="radio" aria-checked="false">{{ __($ma.'.digit_chip', ['n' => 2]) }}</button>
-                                <button type="button" class="ma-chip ma-addsub-only" data-value="3" role="radio" aria-checked="false">{{ __($ma.'.digit_chip', ['n' => 3]) }}</button>
-                            </div>
-                        </section>
-
-                        {{-- Chain length (addsub only) --}}
-                        <section class="ma-section ma-addsub-only ma-col-3" data-accent="green" id="ma-numbers-section">
-                            <div class="ma-section__head">
-                                <span class="ma-section__icon"><x-menu.icon name="link" aria-hidden="true" /></span>
-                                <span class="ma-section__title">{{ __($ma.'.numbers_count') }}</span>
-                            </div>
-                            <div class="ma-chips" id="ma-numbers-chips" role="radiogroup" aria-label="{{ __($ma.'.numbers_count') }}">
-                                @foreach ([2, 3, 4, 5, 7, 10, 15, 20] as $n)
-                                    <button type="button" class="ma-chip{{ $n === 5 ? ' is-active' : '' }}" data-value="{{ $n }}" role="radio" aria-checked="{{ $n === 5 ? 'true' : 'false' }}">{{ $n }}</button>
-                                @endforeach
-                            </div>
-                        </section>
-
-                        {{-- Rounds --}}
-                        <section class="ma-section ma-col-3" data-accent="orange">
-                            <div class="ma-section__head">
-                                <span class="ma-section__icon"><x-menu.icon name="layer-group" aria-hidden="true" /></span>
-                                <span class="ma-section__title">{{ __($ma.'.examples_count') }}</span>
-                            </div>
-                            <div class="ma-chips" id="ma-examples-chips" role="radiogroup" aria-label="{{ __($ma.'.examples_count') }}">
-                                @foreach ([5, 10, 15, 20, 30, 40] as $n)
-                                    <button type="button" class="ma-chip{{ $n === 10 ? ' is-active' : '' }}" data-value="{{ $n }}" role="radio" aria-checked="{{ $n === 10 ? 'true' : 'false' }}">{{ $n }}</button>
-                                @endforeach
-                            </div>
-                        </section>
-
-                        {{-- Display speed --}}
-                        <section class="ma-section ma-col-3" data-accent="cyan">
-                            <div class="ma-section__head">
-                                <span class="ma-section__icon"><x-menu.icon name="gauge-high" aria-hidden="true" /></span>
-                                <span class="ma-section__title">{{ __($ma.'.pause') }}</span>
-                            </div>
-                            <div class="ma-chips" id="ma-pause-chips" role="radiogroup" aria-label="{{ __($ma.'.pause') }}">
-                                @foreach ([500 => '0.5', 1000 => '1', 1500 => '1.5', 2000 => '2', 3000 => '3', 4000 => '4'] as $ms => $label)
-                                    <button type="button" class="ma-chip{{ $ms === 1000 ? ' is-active' : '' }}" data-value="{{ $ms }}" role="radio" aria-checked="{{ $ms === 1000 ? 'true' : 'false' }}">{{ $label }}{{ __($ma.'.seconds_short') }}</button>
-                                @endforeach
-                            </div>
-                        </section>
-
-                    </div>
-
-                    <div class="free-game-settings__foot">
-                        <div class="ma-alert">
-                            <span class="ma-alert__icon" aria-hidden="true">
-                                <x-menu.icon name="warning" aria-hidden="true" />
-                            </span>
-                            <p class="ma-alert__text" id="ma-start-hint" role="alert" hidden></p>
-                        </div>
-                        <button type="button" class="ready-btn ma-start-btn" id="ma-start-btn" data-guest-gate-play>
-                            <x-menu.icon name="play" aria-hidden="true" />
-                            {{ __($ma.'.start') }}
-                        </button>
+            <div class="free-game-settings ma-start" id="ma-settings">
+                <div class="free-game-settings__head">
+                    <span class="free-game-settings__icon" aria-hidden="true">
+                        <x-menu.icon name="calculator" aria-hidden="true" />
+                    </span>
+                    <div class="free-game-settings__heading">
+                        <h2 class="free-game-settings__title">{{ $title }}</h2>
+                        <p class="free-game-settings__subtitle">{{ __($ma.'.start_subtitle') }}</p>
                     </div>
                 </div>
+
+                <div class="ma-mode">
+                    <div class="ma-method ma-method--segmented" role="radiogroup" aria-label="{{ __($ma.'.method') }}"
+                        data-hint-individual="{{ __($ma.'.method_individual_hint') }}"
+                        data-hint-group="{{ __($ma.'.method_group_hint') }}">
+                        <label class="ma-method__opt">
+                            <input type="radio" name="ma-method" value="individual" checked>
+                            <x-menu.icon name="user-profile" class="ma-method__icon" aria-hidden="true" />
+                            <span class="ma-method__name">{{ __($ma.'.method_individual') }}</span>
+                        </label>
+                        <label class="ma-method__opt">
+                            <input type="radio" name="ma-method" value="group">
+                            <x-menu.icon name="users" class="ma-method__icon" aria-hidden="true" />
+                            <span class="ma-method__name">{{ __($ma.'.method_group') }}</span>
+                        </label>
+                    </div>
+                    <p class="ma-method__hint" id="ma-method-hint">{{ __($ma.'.method_individual_hint') }}</p>
+                </div>
+
+                <fieldset class="ma-stages" id="ma-stages">
+                    <legend class="sr-only">{{ __($ma.'.stages') }}</legend>
+                    @foreach ($stageGroups as $group)
+                        <div class="ma-group" data-law="{{ $group['law'] }}">
+                            <div class="ma-group__head">
+                                <h3 class="ma-group__name">{{ __($ma.'.law_'.$group['law']) }}</h3>
+                                <span class="ma-group__formula">{{ $group['formula'] }}</span>
+                            </div>
+                            <p class="ma-group__rule">{{ __($ma.'.rule_'.$group['law']) }}</p>
+                            <div class="ma-group__stages">
+                                @foreach ($stageRows as [$n, $law, $digits, $numbers])
+                                    @if ($law === $group['law'])
+                                        @php($variant = $digits === 2 && $numbers === 5 ? __($ma.'.digit_chip', ['n' => 2]) : __($ma.'.stage_numbers', ['n' => $numbers]))
+                                        <label class="ma-stage-opt">
+                                            <input type="radio" name="ma-stage" value="{{ $n }}" @checked($n === 1)>
+                                            <span class="ma-stage-opt__num" aria-hidden="true">{{ $n }}</span>
+                                            <span class="ma-stage-opt__variant" aria-hidden="true">{{ $variant }}</span>
+                                            <span class="sr-only">{{ __($ma.'.stage_name', ['n' => $n]) }}, {{ __($ma.'.law_'.$law) }}, {{ $variant }}</span>
+                                            <span class="ma-stage-opt__done" hidden>
+                                                <x-menu.icon name="check" aria-hidden="true" />
+                                                <span class="sr-only">, {{ __($ma.'.stage_passed') }}</span>
+                                            </span>
+                                        </label>
+                                    @endif
+                                @endforeach
+                            </div>
+                        </div>
+                    @endforeach
+                </fieldset>
+
+                <button type="button" class="ma-custom-toggle" id="ma-custom-toggle" aria-expanded="false" aria-controls="ma-custom">
+                    <x-menu.icon name="settings" aria-hidden="true" />
+                    <span>{{ __($ma.'.custom') }}</span>
+                    <x-menu.icon name="chevron-down" class="ma-custom-toggle__chevron" aria-hidden="true" />
+                </button>
+
+                <div class="ma-custom" id="ma-custom" hidden>
+                    <div class="ma-row" id="ma-ops-row">
+                        <span class="ma-row__label"><x-menu.icon name="calculator" aria-hidden="true" />{{ __($ma.'.operation') }}</span>
+                        <div class="ma-chips ma-ops" id="ma-ops" role="group" aria-label="{{ __($ma.'.operation') }}">
+                            <button type="button" class="ma-chip is-active" data-op="add" aria-pressed="true">{{ __($ma.'.op_add') }}</button>
+                            <button type="button" class="ma-chip is-active" data-op="sub" aria-pressed="true">{{ __($ma.'.op_sub') }}</button>
+                            <button type="button" class="ma-chip" data-op="multiply" aria-pressed="false">{{ __($ma.'.op_multiply') }}</button>
+                            <button type="button" class="ma-chip" data-op="divide" aria-pressed="false">{{ __($ma.'.op_divide') }}</button>
+                        </div>
+                    </div>
+
+                    <div class="ma-row ma-addsub-only" id="ma-law-section">
+                        <span class="ma-row__label"><x-menu.icon name="shapes" aria-hidden="true" />{{ __($ma.'.law') }}</span>
+                        <div class="ma-chips ma-law" role="radiogroup" aria-label="{{ __($ma.'.law') }}">
+                            <label class="ma-chip ma-chip--radio"><input type="radio" name="ma-law" value="simple" checked><span>{{ __($ma.'.law_simple') }}</span></label>
+                            <label class="ma-chip ma-chip--radio"><input type="radio" name="ma-law" value="five"><span>{{ __($ma.'.law_five') }}</span></label>
+                            <label class="ma-chip ma-chip--radio"><input type="radio" name="ma-law" value="ten"><span>{{ __($ma.'.law_ten') }}</span></label>
+                            <label class="ma-chip ma-chip--radio"><input type="radio" name="ma-law" value="mix"><span>{{ __($ma.'.law_mix') }}</span></label>
+                        </div>
+                    </div>
+
+                    <div class="ma-row ma-addsub-only" id="ma-five-field">
+                        <span class="ma-row__label"><x-menu.icon name="shapes" aria-hidden="true" />{{ __($ma.'.five_formulas') }}</span>
+                        <div class="ma-chips ma-formulas" id="ma-five-chips" role="group" aria-label="{{ __($ma.'.five_formulas') }}">
+                            <button type="button" class="ma-chip ma-chip--sm is-active" data-any="1">{{ __($ma.'.any_formula') }}</button>
+                            @for ($n = 1; $n <= 4; $n++)
+                                <button type="button" class="ma-chip ma-chip--sm" data-formula="{{ $n }}">{{ $n }}</button>
+                            @endfor
+                        </div>
+                    </div>
+
+                    <div class="ma-row ma-addsub-only" id="ma-ten-field">
+                        <span class="ma-row__label"><x-menu.icon name="shapes" aria-hidden="true" />{{ __($ma.'.ten_formulas') }}</span>
+                        <div class="ma-chips ma-formulas" id="ma-ten-chips" role="group" aria-label="{{ __($ma.'.ten_formulas') }}">
+                            <button type="button" class="ma-chip ma-chip--sm is-active" data-any="1">{{ __($ma.'.any_formula') }}</button>
+                            @for ($n = 1; $n <= 9; $n++)
+                                <button type="button" class="ma-chip ma-chip--sm" data-formula="{{ $n }}">{{ $n }}</button>
+                            @endfor
+                        </div>
+                    </div>
+
+                    <div class="ma-row" id="ma-digits-row">
+                        <span class="ma-row__label"><x-menu.icon name="hashtag" aria-hidden="true" />{{ __($ma.'.digits') }}</span>
+                        <div class="ma-chips ma-digits" id="ma-digits-chips" role="group" aria-label="{{ __($ma.'.digits') }}">
+                            <button type="button" class="ma-chip is-active" data-value="1" aria-pressed="true">{{ __($ma.'.digit_chip', ['n' => 1]) }}</button>
+                            <button type="button" class="ma-chip" data-value="2" aria-pressed="false">{{ __($ma.'.digit_chip', ['n' => 2]) }}</button>
+                            <button type="button" class="ma-chip ma-addsub-only" data-value="3" aria-pressed="false">{{ __($ma.'.digit_chip', ['n' => 3]) }}</button>
+                        </div>
+                    </div>
+
+                    <div class="ma-row ma-addsub-only" id="ma-numbers-section">
+                        <span class="ma-row__label"><x-menu.icon name="link" aria-hidden="true" />{{ __($ma.'.numbers_count') }}</span>
+                        <div class="ma-chips" id="ma-numbers-chips" role="group" aria-label="{{ __($ma.'.numbers_count') }}">
+                            @foreach ([2, 3, 4, 5, 7, 10, 15, 20] as $n)
+                                <button type="button" class="ma-chip{{ $n === 3 ? ' is-active' : '' }}" data-value="{{ $n }}" aria-pressed="{{ $n === 3 ? 'true' : 'false' }}">{{ $n }}</button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="ma-row" id="ma-examples-row">
+                        <span class="ma-row__label"><x-menu.icon name="layer-group" aria-hidden="true" />{{ __($ma.'.examples_count') }}</span>
+                        <div class="ma-chips" id="ma-examples-chips" role="group" aria-label="{{ __($ma.'.examples_count') }}">
+                            @foreach ([5, 10, 15, 20, 30, 40] as $n)
+                                <button type="button" class="ma-chip{{ $n === 10 ? ' is-active' : '' }}" data-value="{{ $n }}" aria-pressed="{{ $n === 10 ? 'true' : 'false' }}">{{ $n }}</button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="ma-row" id="ma-pause-row">
+                        <span class="ma-row__label"><x-menu.icon name="gauge-high" aria-hidden="true" />{{ __($ma.'.pause') }}</span>
+                        <div class="ma-chips" id="ma-pause-chips" role="group" aria-label="{{ __($ma.'.pause') }}">
+                            @foreach ([500 => '0.5', 1000 => '1', 1500 => '1.5', 2000 => '2', 3000 => '3', 4000 => '4'] as $ms => $label)
+                                <button type="button" class="ma-chip{{ $ms === 3000 ? ' is-active' : '' }}" data-value="{{ $ms }}" aria-pressed="{{ $ms === 3000 ? 'true' : 'false' }}">{{ $label }}{{ __($ma.'.seconds_short') }}</button>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ma-foot" id="ma-foot">
+                    <div class="ma-alert">
+                        <span class="ma-alert__icon" aria-hidden="true">
+                            <x-menu.icon name="warning" aria-hidden="true" />
+                        </span>
+                        <p class="ma-alert__text" id="ma-start-hint" role="alert" hidden></p>
+                    </div>
+                    <p class="ma-foot__summary" id="ma-start-summary"></p>
+                    <button type="button" class="ready-btn ma-start-btn" id="ma-start-btn" data-guest-gate-play>
+                        <x-menu.icon name="play" aria-hidden="true" />
+                        {{ __($ma.'.start') }}
+                    </button>
+                </div>
+            </div>
 
             {{-- ============ STAGE (the only scaled element) ============ --}}
             <div class="ma-stage" id="ma-stage" hidden>

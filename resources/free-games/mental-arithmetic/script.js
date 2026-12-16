@@ -5,6 +5,7 @@ import { createPlayTokenStore, isRefusedPlayToken, usernameRefusal } from '../sh
 import { sendFreeGameRequest } from '../shared/round-request';
 import { initViewControls } from '../shared/view-controls';
 import { generateSession, LIMITS } from './generator.js';
+import { isStageNumber, matchesLegacyDefaults, matchesStage, readPassedStages, resumeStage, stageSettings } from './stages.js';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
 const FREE_GAME_CONFIG = window.__FREE_GAME_CONFIG__ || {};
@@ -25,6 +26,7 @@ const BAD_WORDS_ENDPOINT = String(FREE_GAME_CONFIG.badWordsUrl || '/api/free-gam
 const LOCALE = String(FREE_GAME_CONFIG.locale || 'en');
 const HIGH_SCORE_KEY = 'edugames:free-games:mental-arithmetic:high-score';
 const SETTINGS_KEY = 'edugames:free-games:mental-arithmetic:settings';
+const STAGES_KEY = 'edugames:free-games:mental-arithmetic:stages';
 const LOCALE_TAG = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US', de: 'de-DE', es: 'es-ES' }[LOCALE] || 'en-US';
 
 const TEXT = Object.freeze({
@@ -43,6 +45,10 @@ const TEXT = Object.freeze({
     exampleProgress: 'Example :current of :total',
     shownProgress: 'Shown :current of :total',
     answerPrompt: 'Enter the answer:',
+    stageName: 'Stage :n',
+    digitChip: ':n-digit',
+    sessionSummary: 'Examples: :examples · Numbers: :numbers · :digits · :pause',
+    sessionSummaryPair: 'Examples: :examples · :digits · :pause',
     correctTitle: 'Correct',
     wrongTitle: 'Incorrect',
     wrongDetail: ':given ≠ :answer',
@@ -286,6 +292,10 @@ const stage = $('ma-stage');
 const boardEl = $('ma-board');
 const startBtn = $('ma-start-btn');
 const startHint = $('ma-start-hint');
+const startSummary = $('ma-start-summary');
+const footEl = $('ma-foot');
+const customToggle = $('ma-custom-toggle');
+const customPanel = $('ma-custom');
 const backControl = $('ma-back');
 const abortControl = $('ma-back-abort');
 
@@ -378,6 +388,7 @@ const DEFAULT_SETTINGS = Object.freeze({
     volumePercent: 35,
     zoomPercent: 100,
     lastMusicIndex: -1,
+    stage: 1,
 });
 
 // Operations that use the chain/law engine (multi-term add/subtract). Multiply
@@ -386,6 +397,7 @@ const CHAIN_OPS = ['add', 'sub', 'addsub'];
 const isChainOp = (op) => CHAIN_OPS.includes(op);
 
 let settings = { ...DEFAULT_SETTINGS };
+let passedStages = [];
 let session = null;
 let runId = 0;
 let pendingAnswerResolve = null;
@@ -461,7 +473,35 @@ function loadSettings() {
         : -1;
     // digit "3" is chain-op only; multiply/divide cap at 2.
     if (!isChainOp(next.operation) && next.digits > 2) next.digits = 2;
+
+    let stage = null;
+    if (Object.keys(stored).length === 0) stage = 1;
+    else if (!('stage' in stored)) stage = matchesLegacyDefaults(next) ? 1 : null;
+    else if (isStageNumber(stored.stage)) stage = stored.stage;
+    if (stage !== null) {
+        stage = resumeStage(stage, passedStages);
+        Object.assign(next, stageSettings(stage));
+    }
+    next.stage = stage;
+
     return next;
+}
+
+function loadPassedStages() {
+    try {
+        return readPassedStages(localStorage.getItem(STAGES_KEY));
+    } catch (e) {
+        return [];
+    }
+}
+
+function markStagePassed(n) {
+    if (!isStageNumber(n) || passedStages.includes(n)) return;
+    passedStages = [...passedStages, n].sort((a, b) => a - b);
+    try {
+        localStorage.setItem(STAGES_KEY, JSON.stringify(passedStages));
+    } catch (e) {}
+    updateStageBadges();
 }
 
 function saveSettings() {
@@ -502,12 +542,14 @@ function setStartHint(message) {
     if (!startHint) return;
     startHint.textContent = String(message || '');
     startHint.hidden = !message;
+    if (footEl) footEl.dataset.alert = message ? 'true' : 'false';
 }
 
 function clearStartHint() {
     if (!startHint) return;
     startHint.textContent = '';
     startHint.hidden = true;
+    if (footEl) footEl.dataset.alert = 'false';
 }
 
 // Trial generation guard: generateSession() throws for infeasible combos (e.g.
@@ -577,7 +619,7 @@ function setChipGroupActive(container, value) {
     container.querySelectorAll('.ma-chip[data-value]').forEach((btn) => {
         const active = Number(btn.dataset.value) === Number(value);
         btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-checked', active ? 'true' : 'false');
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
 }
 
@@ -655,10 +697,79 @@ function applySettingsToUi() {
 
     updateConditionalVisibility();
     refreshComboFeasibility();
+    applyStageToUi();
+    updateStartSummary();
     updateVolumeControls();
     updateLevelPill();
     fitStage();
     syncSoundButton();
+}
+
+function stageRadios() {
+    return Array.from(document.querySelectorAll('input[name="ma-stage"]'));
+}
+
+function updateStageBadges() {
+    stageRadios().forEach((el) => {
+        const done = el.closest('.ma-stage-opt')?.querySelector('.ma-stage-opt__done');
+        if (done) done.hidden = !passedStages.includes(Number(el.value));
+    });
+}
+
+function applyStageToUi() {
+    stageRadios().forEach((el) => {
+        el.checked = Number(el.value) === settings.stage;
+    });
+    updateStageBadges();
+}
+
+function selectStage(n) {
+    if (!isStageNumber(n)) return;
+    settings.stage = n;
+    Object.assign(settings, stageSettings(n));
+    applySettingsToUi();
+    saveSettings();
+}
+
+function reconcileStage() {
+    if (settings.stage === null || matchesStage(settings, settings.stage)) return false;
+    settings.stage = null;
+    applyStageToUi();
+    updateStartSummary();
+
+    return true;
+}
+
+function commitCustomChange() {
+    readSettingsFromUi();
+    if (reconcileStage()) saveSettings();
+}
+
+function setCustomOpen(open) {
+    if (customToggle) customToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (customPanel) customPanel.hidden = !open;
+}
+
+function formatPause(ms) {
+    return `${ms / 1000}\u00a0${tr('secondsShort', 's')}`;
+}
+
+function updateStartSummary() {
+    if (!startSummary) return;
+    const sub = submissionSettings();
+    const chain = isChainOp(sub.operation);
+    const text = formatText(
+        chain ? tr('sessionSummary', '') : tr('sessionSummaryPair', ''),
+        {
+            examples: sub.examples,
+            numbers: sub.numbers,
+            digits: formatText(tr('digitChip', ':n'), { n: sub.digits }),
+            pause: formatPause(sub.pause_ms),
+        },
+    );
+    startSummary.textContent = settings.stage
+        ? `${formatText(tr('stageName', ':n'), { n: settings.stage })} · ${text}`
+        : text;
 }
 
 function updateLevelPill() {
@@ -684,6 +795,7 @@ function readSettingsFromUi() {
     syncSoundButton();
     refreshComboFeasibility();
     updateLevelPill();
+    updateStartSummary();
     saveSettings();
 }
 
@@ -700,7 +812,7 @@ function wireSettingsControls() {
         el.addEventListener('change', () => {
             settings.law = el.value;
             updateConditionalVisibility();
-            readSettingsFromUi();
+            commitCustomChange();
         });
     });
 
@@ -712,9 +824,15 @@ function wireSettingsControls() {
             if (btn.hidden) return;
             settings.digits = Number(btn.dataset.value) || 1;
             setChipGroupActive($('ma-digits-chips'), settings.digits);
-            readSettingsFromUi();
+            commitCustomChange();
         });
     });
+
+    stageRadios().forEach((el) => {
+        el.addEventListener('change', () => selectStage(Number(el.value)));
+    });
+
+    customToggle?.addEventListener('click', () => setCustomOpen(customToggle.getAttribute('aria-expanded') !== 'true'));
 
     wirePresetChips('ma-numbers-chips', 'numbers');
     wirePresetChips('ma-examples-chips', 'examples');
@@ -747,7 +865,7 @@ function onOpChipClick(op) {
     }
     setOpsActive();
     updateConditionalVisibility();
-    readSettingsFromUi();
+    commitCustomChange();
 }
 
 function wirePresetChips(containerId, key) {
@@ -759,7 +877,7 @@ function wirePresetChips(containerId, key) {
             if (!Number.isFinite(value)) return;
             settings[key] = value;
             setChipGroupActive(container, value);
-            readSettingsFromUi();
+            commitCustomChange();
         });
     });
 }
@@ -778,7 +896,7 @@ function wireFormulaChips(container) {
                 const anySelected = container.querySelector('[data-formula].is-active');
                 if (!anySelected && anyBtn) anyBtn.classList.add('is-active');
             }
-            readSettingsFromUi();
+            commitCustomChange();
         });
     });
 }
@@ -1153,6 +1271,7 @@ function finishSession(my) {
     session.score = score;
 
     const percent = individual && total > 0 ? Math.round((correct / total) * 100) : 0;
+    if (individual && session.stage && correct * 100 >= total * RESULT_BANDS.pass) markStagePassed(session.stage);
 
     const band = percent >= RESULT_BANDS.pass ? 'victory' : (percent >= RESULT_BANDS.partial ? 'partial' : 'wrong');
 
@@ -1374,6 +1493,7 @@ async function startGame() {
         results: [],
         correctCount: 0,
         method: settings.method,
+        stage: settings.stage,
     };
 
     if (scoreVal) scoreVal.textContent = '0';
@@ -2182,6 +2302,7 @@ function onDevToolsDetected(reason = 'unknown') {
 // Bootstrap.
 // ---------------------------------------------------------------------------
 function init() {
+    passedStages = loadPassedStages();
     settings = loadSettings();
 
     pageUi = initFreeGamePage({
@@ -2204,6 +2325,7 @@ function init() {
     });
 
     applySettingsToUi();
+    setCustomOpen(settings.stage === null);
     wireSettingsControls();
     wireAnswerControls();
     wireViewControls();
@@ -2241,6 +2363,12 @@ function init() {
         new ResizeObserver(scheduleFit).observe(shellEl);
     } else {
         window.addEventListener('resize', scheduleFit);
+    }
+
+    if (typeof ResizeObserver !== 'undefined' && footEl && appRoot) {
+        new ResizeObserver(() => {
+            appRoot.style.setProperty('--ma-foot-reserve', `${Math.ceil(footEl.getBoundingClientRect().height)}px`);
+        }).observe(footEl);
     }
 
     updateHighScoreDisplay();

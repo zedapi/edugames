@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import { generateSession } from '../../resources/free-games/mental-arithmetic/generator.js';
@@ -174,5 +175,16 @@ describe('resumeStage', () => {
     it('keeps the stored stage when nothing after it is open', () => {
         assert.equal(resumeStage(12, [12]), 12);
         assert.equal(resumeStage(10, [10, 11, 12]), 10);
+    });
+});
+
+describe('start screen markup', () => {
+    it('renders the same ladder rows the script applies', () => {
+        const view = readFileSync(new URL('../../resources/views/pages/games/free/mental-arithmetic.blade.php', import.meta.url), 'utf8');
+        const block = /\$stageRows = \[([\s\S]*?)\n    \];/.exec(view)[1];
+        const rows = [...block.matchAll(/\[(\d+), '(\w+)', (\d+), (\d+), (\d+)\]/g)]
+            .map(([, id, law, digits, numbers, pause]) => [Number(id), law, Number(digits), Number(numbers), Number(pause)]);
+
+        assert.deepEqual(rows, STAGES.map(({ id, law, digits, numbers, pause_ms }) => [id, law, digits, numbers, pause_ms]));
     });
 });
