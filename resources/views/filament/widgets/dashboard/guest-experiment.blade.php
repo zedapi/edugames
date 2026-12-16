@@ -23,6 +23,9 @@
             <div class="admin-dash-callout admin-dash-callout--violet">
                 <strong>{{ __('admin.dashboard.guest_experiment.experiment') }}:</strong> {{ $stats['experiment'] }}
                 <span>{{ __('admin.dashboard.guest_experiment.hint') }}</span>
+                @if ($stats['cutoverPending'])
+                    <span>{{ __('admin.dashboard.guest_experiment.hint_before_cutover', ['date' => $stats['countingFrom']]) }}</span>
+                @endif
             </div>
 
             <div class="admin-dash-experiment-summary" aria-label="{{ __('admin.dashboard.guest_experiment.summary_label') }}">
@@ -81,7 +84,7 @@
                                         <td class="admin-dash-table__num">{{ $row['rounds_per_guest'] === null ? '—' : number_format($row['rounds_per_guest'], 2, '.', '') }}</td>
                                         <td class="admin-dash-table__num">{{ $this->formatCount($row['limit_reached']) }}</td>
                                         <td class="admin-dash-table__num">{{ $this->formatCount($row['registrations']) }}</td>
-                                        <td class="admin-dash-table__num">{{ $this->formatCount($row['registrations_exposed']) }}</td>
+                                        <td class="admin-dash-table__num">{{ $row['date'] < $stats['countingFrom'] ? '—' : $this->formatCount($row['registrations_exposed']) }}</td>
                                         <td class="admin-dash-table__num">{{ $this->formatPercent($row['return_rate']) }}</td>
                                     </tr>
                                 @endforeach
@@ -96,7 +99,7 @@
                 <div class="admin-dash-details__body">
                     <div class="admin-dash-table-scroll" role="region" tabindex="0" aria-label="{{ __('admin.dashboard.guest_experiment.details_label') }}">
                         <table class="admin-dash-table">
-                            <caption class="admin-dash-table__caption">{{ __('admin.dashboard.guest_experiment.cumulative') }}</caption>
+                            <caption class="admin-dash-table__caption">{{ __('admin.dashboard.guest_experiment.cumulative', ['date' => $stats['countingFrom']]) }}</caption>
                             <thead>
                                 <tr>
                                     <th scope="col" class="admin-dash-table__th">{{ __('admin.dashboard.guest_experiment.arm') }}</th>
@@ -124,7 +127,7 @@
 
             <div class="admin-dash-callout admin-dash-callout--neutral">
                 <strong>{{ __('admin.dashboard.guest_experiment.comparison_unavailable') }}</strong>
-                <small>{{ __('admin.dashboard.guest_experiment.comparison_reason') }}</small>
+                <small>{{ __('admin.dashboard.guest_experiment.comparison_reason', ['date' => $stats['countingFrom']]) }}</small>
             </div>
         @endif
     </x-admin-dashboard.card>

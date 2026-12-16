@@ -44,7 +44,7 @@ class GuestExperimentWidget extends Widget
     }
 
     /**
-     * @return array{experiment:string,days:array<int,array<string,mixed>>,cumulative:array<int,array<string,mixed>>}|null
+     * @return array{experiment:string,days:array<int,array<string,mixed>>,cumulative:array<int,array<string,mixed>>,countingFrom:string,cutoverPending:bool}|null
      */
     public function getStats(): ?array
     {
@@ -58,7 +58,13 @@ class GuestExperimentWidget extends Widget
             $experiment = trim((string) config('edugames.guest_round_quota.experiment.id', ''));
 
             if ($experiment === '') {
-                return ['experiment' => '', 'days' => [], 'cumulative' => []];
+                return [
+                    'experiment' => '',
+                    'days' => [],
+                    'cumulative' => [],
+                    'countingFrom' => GuestPlayExperiment::COUNTING_RULE_FROM,
+                    'cutoverPending' => false,
+                ];
             }
 
             $rows = DailyGuestExperimentStat::query()
@@ -77,6 +83,9 @@ class GuestExperimentWidget extends Widget
 
             $variants = [GuestPlayExperiment::CONTROL, GuestPlayExperiment::SOFT, GuestPlayExperiment::HARD];
             $totals = $this->cumulativeTotals($experiment, $variants);
+            $firstDay = $this->firstDay($totals);
+            $countingFrom = max(GuestPlayExperiment::COUNTING_RULE_FROM, (string) $firstDay);
+            $cutoverPending = $firstDay !== null && $firstDay < GuestPlayExperiment::COUNTING_RULE_FROM;
             $cumulative = [];
 
             foreach ($variants as $variant) {
@@ -91,8 +100,21 @@ class GuestExperimentWidget extends Widget
                 }
             }
 
-            return compact('experiment', 'days', 'cumulative');
+            return compact('experiment', 'days', 'cumulative', 'countingFrom', 'cutoverPending');
         });
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $totals
+     */
+    private function firstDay(array $totals): ?string
+    {
+        $days = array_filter(array_map(
+            static fn (array $row): string => substr((string) ($row['first_day'] ?? ''), 0, 10),
+            $totals,
+        ));
+
+        return $days === [] ? null : min($days);
     }
 
     /** @return array<string,mixed> */
@@ -148,11 +170,12 @@ class GuestExperimentWidget extends Widget
                 'SUM(gate_clicks_register) as gate_clicks_register',
                 'SUM(gate_clicks_login) as gate_clicks_login',
                 'SUM(registrations) as registrations',
-                'SUM(registrations_exposed) as registrations_exposed',
+                'SUM(CASE WHEN stat_date >= ? THEN registrations_exposed ELSE 0 END) as registrations_exposed',
                 'SUM(CASE WHEN returned_next_day IS NULL THEN 0 ELSE guests_count END) as return_denominator',
                 'SUM(COALESCE(returned_next_day, 0)) as returned_total',
                 'COUNT(returned_next_day) as return_days',
-            ]))
+                'MIN(stat_date) as first_day',
+            ]), [GuestPlayExperiment::COUNTING_RULE_FROM])
             ->toBase()
             ->get()
             ->mapWithKeys(fn (object $row): array => [(string) $row->variant => (array) $row])
