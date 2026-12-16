@@ -12,22 +12,40 @@ scope=0
 scope_class=""
 skip_suites=0
 skip_analysis=0
+only=""
+from=""
+selecting=0
+list_mode="${CI_LOCAL_LIST:-0}"
+selected_labels=""
+not_selected=0
 
 for arg in "$@"; do
   case "$arg" in
     --base=*) base="${arg#--base=}" ;;
     --quick) quick=1 ;;
     --scope) scope=1 ;;
+    --only=*) only="${arg#--only=}" ;;
+    --from=*) from="${arg#--from=}" ;;
     -h|--help)
-      echo "usage: bash scripts/ci-local.sh [--base=<git-ref>] [--quick] [--scope]"
+      echo "usage: bash scripts/ci-local.sh [--base=<git-ref>] [--quick] [--scope] [--only=<gate>[,<gate>...] | --from=<gate>]"
       echo "  --base   ref the secret-scan range compares against (default origin/main)"
       echo "  --quick  skip the browser suite, the PHP suite, the build and the dependency audits"
       echo "  --scope  skip exactly what CI skips for this diff's class (scripts/ci-scope.sh)"
+      echo "  --only   run exactly these gates (case-insensitive label or unique substring)"
+      echo "  --from   run this gate and every gate after it"
+      echo "  --only and --from re-run what failed; they never substitute for the full run a push waits for"
       exit 0
       ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
+
+if [ -n "$only" ] && [ -n "$from" ]; then
+  bash "$0" --help >&2
+  echo "--only and --from are mutually exclusive" >&2
+  exit 2
+fi
+[ -n "$only$from" ] && selecting=1
 
 logs="$(mktemp -d "${TMPDIR:-/tmp}/ci-local.XXXXXX")"
 names=()
@@ -45,6 +63,12 @@ record() {
 run() {
   local name="$1"
   shift
+
+  if [ "$list_mode" = 1 ]; then echo "LABEL:$name"; return; fi
+  if [ $selecting -eq 1 ] && ! printf '%s\n' "$selected_labels" | grep -Fxq -- "${name,,}"; then
+    skip "$name" "not selected"
+    return
+  fi
   local log="$logs/$(echo "$name" | tr -c '[:alnum:]' '-').log"
 
   printf '%-34s' "$name"
@@ -63,6 +87,7 @@ run() {
 }
 
 skip() {
+  if [ "$list_mode" = 1 ]; then echo "LABEL:$1"; return; fi
   printf '%-34s' "$1"
   printf 'SKIP (%s)\n' "$2"
   record "$1" SKIP "$2"
@@ -78,6 +103,43 @@ suite() {
 analysis() {
   if [ $skip_analysis -eq 1 ]; then skip "$1" "scope: $scope_class"; else run "$@"; fi
 }
+
+resolve_gate() {
+  local want="${1,,}" label hits=() exact=""
+  for label in "${all_labels[@]}"; do
+    [ "${label,,}" = "$want" ] && exact="$label"
+    case "${label,,}" in *"$want"*) hits+=("$label") ;; esac
+  done
+  if [ -n "$exact" ]; then printf '%s\n' "$exact"; return 0; fi
+  if [ ${#hits[@]} -eq 1 ]; then printf '%s\n' "${hits[0]}"; return 0; fi
+  if [ ${#hits[@]} -eq 0 ]; then
+    echo "unknown gate: '$1'" >&2
+  else
+    echo "ambiguous gate '$1' matches: $(printf '%s; ' "${hits[@]}")" >&2
+  fi
+  echo "valid gates:" >&2
+  printf '  %s\n' "${all_labels[@]}" >&2
+  return 1
+}
+
+if [ $selecting -eq 1 ] && [ "$list_mode" != 1 ]; then
+  mapfile -t all_labels < <(CI_LOCAL_LIST=1 bash "$0" --base="$base" 2>/dev/null | sed -n 's/^LABEL://p')
+  if [ -n "$only" ]; then
+    IFS=',' read -ra wanted <<<"$only"
+    for want in "${wanted[@]}"; do
+      label="$(resolve_gate "$want")" || exit 2
+      selected_labels+="${label,,}"$'\n'
+    done
+  else
+    start="$(resolve_gate "$from")" || exit 2
+    seen=0
+    for label in "${all_labels[@]}"; do
+      [ "$label" = "$start" ] && seen=1
+      [ $seen -eq 1 ] && selected_labels+="${label,,}"$'\n'
+    done
+  fi
+  not_selected=$(( ${#all_labels[@]} - $(printf '%s' "$selected_labels" | grep -c .) ))
+fi
 
 echo "CI gates, local run"
 echo "repo:  $root"
@@ -156,6 +218,9 @@ for i in "${!names[@]}"; do
 done
 
 echo
+if [ $selecting -eq 1 ]; then
+  echo "partial run: $not_selected gate(s) not selected; this is not a release gate"
+fi
 if [ $failed -gt 0 ]; then
   echo "$failed gate(s) failed, $skipped skipped. Logs in $logs"
   exit 1
