@@ -698,7 +698,7 @@ it('adds a control guest to the exposed sketch at the start that consumes the al
         ->twice();
 });
 
-it('adds a guest to the exposed sketch on the start after a concurrent pair consumed the allowance', function () {
+it('adds a guest to the exposed sketch on a start that arrives past the allowance', function () {
     guestQuotaConfig([
         'edugames.guest_round_quota.gate_enabled' => false,
         'edugames.guest_round_quota.experiment.shares' => ['soft' => 0, 'hard' => 0],

@@ -99,6 +99,7 @@ it('sums the exposed registrations per arm and renders them without a derived ra
         ->assertSee(__('admin.dashboard.guest_experiment.registrations_exposed'))
         ->assertSee(__('admin.dashboard.guest_experiment.cumulative', ['date' => GuestPlayExperiment::COUNTING_RULE_FROM]))
         ->assertDontSee(':date')
+        ->assertSee('2026-12-17')
         ->assertSeeHtml('<caption class="admin-dash-table__caption">')
         ->assertSee('1 234')
         ->assertSee('1 245')

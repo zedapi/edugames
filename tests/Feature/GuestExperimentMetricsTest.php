@@ -62,6 +62,7 @@ it('folds guest experiment counters and sketches idempotently', function (): voi
     $experiment->addVisitor(GuestPlayExperiment::CONTROL, GuestPlayExperiment::SKETCH_BUCKETED, 'control-guest');
     $experiment->addVisitor(GuestPlayExperiment::SOFT, GuestPlayExperiment::SKETCH_BUCKETED, 'soft-guest');
     $experiment->addVisitor(GuestPlayExperiment::SOFT, GuestPlayExperiment::SKETCH_EXPOSED, 'soft-guest');
+    $experiment->addVisitor(GuestPlayExperiment::SOFT, GuestPlayExperiment::SKETCH_EXPOSED, 'soft-guest');
 
     $analytics = app(DailyAnalyticsService::class);
     $first = $analytics->flush($date);
