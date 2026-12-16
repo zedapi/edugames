@@ -104,9 +104,8 @@ class GuestGateController extends Controller
             return ! in_array($match['route'], self::LIBRARY_ROUTES, true);
         }
 
-        $source = $request->query('source');
-
-        return $source === null || (is_string($source) && in_array(strtolower(trim($source)), ['', 'game'], true));
+        return ! $request->has('source')
+            || strtolower(trim(QueryParam::string($request, 'source'))) === 'game';
     }
 
     private function sameOriginNavigation(Request $request): bool
