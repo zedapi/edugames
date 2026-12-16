@@ -396,6 +396,13 @@ return [
         // One round is ten questions whatever the set holds: the prototype's shape, and the
         // only way two players of one bank set get comparable rounds.
         'round_questions' => 10,
+
+        // Human-plausibility floors for a ranked round, not a skill judgement: a round
+        // faster than this per correct answer, or with two answers closer than this gap,
+        // is stored nowhere. They stand in for the wall-clock bounds a free game's submit
+        // path applies, which a server-scored result skips.
+        'min_seconds_per_answer' => 1.0,
+        'min_answer_gap_seconds' => 0.5,
     ],
 
     'online_quiz' => [

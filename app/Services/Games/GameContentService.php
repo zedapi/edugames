@@ -48,6 +48,12 @@ class GameContentService
 
     public const ITEM_TEST = 'test';
 
+    public const ODD_ONE_OUT_BOARDS = [
+        'easy' => ['slug' => 'odd-one-out-easy', 'level' => 1],
+        'medium' => ['slug' => 'odd-one-out-medium', 'level' => 2],
+        'hard' => ['slug' => 'odd-one-out-hard', 'level' => 3],
+    ];
+
     public const ITEM_TRUE_FALSE = 'true_false';
 
     public const ITEM_OPEN = 'open';
@@ -703,7 +709,7 @@ class GameContentService
 
         $this->sessionState->put($session, $key, [
             'served' => array_map('intval', $servedQuestionIds),
-            'opened_at' => time(),
+            'opened_at' => microtime(true),
             'answers' => [],
         ], $this->sessionState->sessionLifetimeSeconds());
     }
@@ -748,7 +754,7 @@ class GameContentService
             $answers[$questionId] = [
                 'option_id' => $optionId,
                 'correct' => $correct,
-                'at' => time(),
+                'at' => microtime(true),
             ];
 
             $pass['answers'] = $answers;
@@ -756,6 +762,83 @@ class GameContentService
 
             return ['correct' => $correct, 'correct_option_id' => $correctOptionId];
         });
+    }
+
+    /**
+     * @return array{slug: string, level: int}|null
+     */
+    public function oddOneOutBoard(ContentSet $set): ?array
+    {
+        $source = data_get($set->config, OfficialSetImporter::SOURCE_KEY);
+        $level = data_get($set->config, OfficialSetImporter::LEVEL_KEY);
+
+        if (! is_string($source) || trim($source) === '' || ! is_string($level)) {
+            return null;
+        }
+
+        return self::ODD_ONE_OUT_BOARDS[$level] ?? null;
+    }
+
+    /**
+     * Settles a finished round from the pass the server kept, never from the client. The
+     * callback records the result and runs only for a round that is ranked.
+     *
+     * @param  callable(array{slug: string, level: int}, int, int): array<string, mixed>  $record
+     * @return array{ranked: bool, reason: string|null, result: array<string, mixed>|null}
+     */
+    public function settleOddOneOutResult(ContentSet $set, Session $session, callable $record): array
+    {
+        $key = $this->oddOneOutAttemptKey($set);
+
+        return $this->sessionState->exclusively($session, $key, function () use ($set, $session, $key, $record): array {
+            $pass = (array) ($this->sessionState->get($session, $key) ?? []);
+            $served = (array) ($pass['served'] ?? []);
+            $answers = (array) ($pass['answers'] ?? []);
+
+            abort_if($served === [] || count($answers) < count($served), 422);
+            abort_if(($pass['submitted'] ?? false) === true, 409);
+
+            $score = count(array_filter($answers, fn (mixed $answer): bool => ($answer['correct'] ?? false) === true));
+            $elapsed = max(0.0, microtime(true) - (float) ($pass['opened_at'] ?? microtime(true)));
+            $duration = min(7200, max(1, (int) ceil($elapsed)));
+            $board = $this->oddOneOutBoard($set);
+
+            $reason = match (true) {
+                $board === null => 'not_official_set',
+                $score === 0 => 'no_correct_answer',
+                $elapsed < $score * (float) config('games.odd_one_out.min_seconds_per_answer') => 'too_fast',
+                $this->oddOneOutSmallestGap($answers) < (float) config('games.odd_one_out.min_answer_gap_seconds') => 'answers_too_close',
+                default => null,
+            };
+
+            $result = null;
+
+            if ($reason === null && $board !== null) {
+                $result = $record($board, $score, $duration);
+            }
+
+            $pass['submitted'] = true;
+            $this->sessionState->put($session, $key, $pass, $this->sessionState->sessionLifetimeSeconds());
+
+            return ['ranked' => $reason === null, 'reason' => $reason, 'result' => $result];
+        });
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $answers
+     */
+    private function oddOneOutSmallestGap(array $answers): float
+    {
+        $times = array_map(fn (mixed $answer): float => (float) ($answer['at'] ?? 0), array_values($answers));
+        sort($times);
+
+        $smallest = INF;
+
+        for ($i = 1; $i < count($times); $i++) {
+            $smallest = min($smallest, $times[$i] - $times[$i - 1]);
+        }
+
+        return $smallest;
     }
 
     private function oddOneOutAttemptKey(ContentSet $set): string

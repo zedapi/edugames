@@ -8,6 +8,7 @@ use App\Models\ContentSet;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Games\BarabanAnswerGrader;
 use App\Services\Games\ContentFreeze;
+use App\Services\Games\FreeGameLeaderboardService;
 use App\Services\Games\GameContentService;
 use App\Services\Games\GameHubCacheService;
 use App\Services\Games\GamePlayStatsService;
@@ -49,6 +50,7 @@ class GamePlayController extends Controller
         private readonly GuestRoundQuota $quota,
         private readonly GameProjectionService $projection,
         private readonly ContentFreeze $freeze,
+        private readonly FreeGameLeaderboardService $leaderboard,
     ) {}
 
     /**
@@ -445,7 +447,49 @@ class GamePlayController extends Controller
                 'locale' => $locale,
                 'contentSet' => $contentSet,
             ]),
+            'resultUrl' => route('games.odd-one-out.result', [
+                'locale' => $locale,
+                'contentSet' => $contentSet,
+            ]),
+            'rankable' => $this->games->oddOneOutBoard($contentSet) !== null,
         ]);
+    }
+
+    public function submitOddOneOutResult(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_ODD_ONE_OUT);
+
+        $validated = $request->validate([
+            'username' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $settled = $this->games->settleOddOneOutResult(
+            $contentSet,
+            $request->session(),
+            fn (array $board, int $score, int $duration): array => $this->leaderboard->recordServerScoredResult(
+                $board['slug'],
+                $request->user(),
+                (string) ($validated['username'] ?? ''),
+                $board['level'],
+                $score,
+                $duration,
+                $request->session(),
+            ),
+        );
+
+        $data = ['ranked' => $settled['ranked']];
+
+        if ($settled['result'] !== null) {
+            $data['updated'] = (bool) $settled['result']['updated'];
+            $data['rankings'] = $settled['result']['rankings'];
+            $data['personal_best'] = $settled['result']['personal_best'];
+        } else {
+            $data['reason'] = $settled['reason'];
+        }
+
+        return response()
+            ->json(['data' => $data])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     public function checkOddOneOutAnswer(Request $request, string $locale, ContentSet $contentSet): JsonResponse
