@@ -24,6 +24,9 @@ const LONG_COUNTERS = {
     grouping: { '[data-progress]': '100%', '[data-correct]': '128', '[data-mistakes]': '145', '[data-remaining]': '120' },
     tickets: { '.game-play-topbar strong': '120' },
     'mental-arithmetic': { '#level-val': '10', '#score-val': '12500', '#high-score-val': '98000' },
+    colors: { '#level-val': '10', '#score-val': '12500', '#high-score-val': '98000' },
+    memory: { '#level-val': '10', '#score-val': '12500', '#high-score-val': '98000' },
+    flags: { '#correct-val': '200', '#total-val': '200', '#high-score-val': '200/200' },
     'online-quiz': {},
     'speed-reading': { '[x-text="remainingLabel"]': '12:45', '[x-text="markedCount"]': '128', '[x-text="errorCount"]': '112' },
 };
