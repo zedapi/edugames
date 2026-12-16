@@ -665,13 +665,18 @@ function readFormulaChips(container) {
     return nums.length ? nums : 'any';
 }
 
+function setFormulaChip(btn, active) {
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+}
+
 function applyFormulaChips(container, value) {
     const anyBtn = container.querySelector('[data-any]');
     const isAny = value === 'any' || !Array.isArray(value) || value.length === 0;
-    if (anyBtn) anyBtn.classList.toggle('is-active', isAny);
+    if (anyBtn) setFormulaChip(anyBtn, isAny);
     container.querySelectorAll('[data-formula]').forEach((b) => {
         const n = parseInt(b.dataset.formula, 10);
-        b.classList.toggle('is-active', !isAny && Array.isArray(value) && value.includes(n));
+        setFormulaChip(b, !isAny && Array.isArray(value) && value.includes(n));
     });
 }
 
@@ -969,13 +974,13 @@ function wireFormulaChips(container) {
         btn.addEventListener('click', () => {
             const anyBtn = container.querySelector('[data-any]');
             if (btn.dataset.any) {
-                container.querySelectorAll('[data-formula]').forEach((b) => b.classList.remove('is-active'));
-                btn.classList.add('is-active');
+                container.querySelectorAll('[data-formula]').forEach((b) => setFormulaChip(b, false));
+                setFormulaChip(btn, true);
             } else {
-                btn.classList.toggle('is-active');
-                if (anyBtn) anyBtn.classList.remove('is-active');
+                setFormulaChip(btn, !btn.classList.contains('is-active'));
+                if (anyBtn) setFormulaChip(anyBtn, false);
                 const anySelected = container.querySelector('[data-formula].is-active');
-                if (!anySelected && anyBtn) anyBtn.classList.add('is-active');
+                if (!anySelected && anyBtn) setFormulaChip(anyBtn, true);
             }
             commitCustomChange();
         });

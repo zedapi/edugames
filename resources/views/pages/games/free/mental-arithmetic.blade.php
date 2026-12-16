@@ -287,9 +287,9 @@
                     <div class="ma-row ma-addsub-only" id="ma-five-field">
                         <span class="ma-row__label"><x-menu.icon name="shapes" aria-hidden="true" />{{ __($ma.'.five_formulas') }}</span>
                         <div class="ma-chips ma-formulas" id="ma-five-chips" role="group" aria-label="{{ __($ma.'.five_formulas') }}">
-                            <button type="button" class="ma-chip ma-chip--sm is-active" data-any="1">{{ __($ma.'.any_formula') }}</button>
+                            <button type="button" class="ma-chip ma-chip--sm is-active" data-any="1" aria-pressed="true">{{ __($ma.'.any_formula') }}</button>
                             @for ($n = 1; $n <= 4; $n++)
-                                <button type="button" class="ma-chip ma-chip--sm" data-formula="{{ $n }}">{{ $n }}</button>
+                                <button type="button" class="ma-chip ma-chip--sm" data-formula="{{ $n }}" aria-pressed="false">{{ $n }}</button>
                             @endfor
                         </div>
                     </div>
@@ -297,9 +297,9 @@
                     <div class="ma-row ma-addsub-only" id="ma-ten-field">
                         <span class="ma-row__label"><x-menu.icon name="shapes" aria-hidden="true" />{{ __($ma.'.ten_formulas') }}</span>
                         <div class="ma-chips ma-formulas" id="ma-ten-chips" role="group" aria-label="{{ __($ma.'.ten_formulas') }}">
-                            <button type="button" class="ma-chip ma-chip--sm is-active" data-any="1">{{ __($ma.'.any_formula') }}</button>
+                            <button type="button" class="ma-chip ma-chip--sm is-active" data-any="1" aria-pressed="true">{{ __($ma.'.any_formula') }}</button>
                             @for ($n = 1; $n <= 9; $n++)
-                                <button type="button" class="ma-chip ma-chip--sm" data-formula="{{ $n }}">{{ $n }}</button>
+                                <button type="button" class="ma-chip ma-chip--sm" data-formula="{{ $n }}" aria-pressed="false">{{ $n }}</button>
                             @endfor
                         </div>
                     </div>

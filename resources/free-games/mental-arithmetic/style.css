@@ -678,7 +678,7 @@
 }
 
 .ma-abacus-panel {
-    --ma-abacus-h: clamp(350px, calc(100dvh - 310px), 760px);
+    --ma-abacus-h: clamp(342px, calc(100dvh - 310px), 760px);
     display: grid;
     justify-items: center;
     gap: 14px;
@@ -1481,6 +1481,17 @@
     display: none;
 }
 
+@media (max-width: 767px) {
+    .ma-summary-card .ma-summary-buttons {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .ma-summary-card .ma-summary-buttons .restart-btn {
+        flex-basis: 100%;
+    }
+}
+
 .ma-summary-card .modal-close {
     width: 40px;
     height: 40px;
@@ -1708,7 +1719,7 @@
     flex-shrink: 0;
     font-size: var(--fs-review);
     font-weight: 800;
-    color: var(--game-danger);
+    color: var(--game-danger-text);
     font-variant-numeric: proportional-nums;
 }
 

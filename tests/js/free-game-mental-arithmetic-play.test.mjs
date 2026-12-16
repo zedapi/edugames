@@ -114,6 +114,64 @@ describe('mental arithmetic class reveal', () => {
     });
 });
 
+describe('mental arithmetic formula chips', () => {
+    async function wired() {
+        const harness = await boot();
+        harness.realm(`
+            var mk = (dataset) => { const button = document.createElement('button'); button.dataset = dataset; return button; };
+            var anyChip = mk({ any: '1' });
+            var numberChips = [1, 2, 3].map((n) => mk({ formula: String(n) }));
+            var allChips = [anyChip, ...numberChips];
+            var box = {
+                querySelector: (selector) => {
+                    if (selector === '[data-any]') return anyChip;
+                    if (selector === '[data-formula].is-active') return numberChips.find((chip) => chip.classList.contains('is-active')) ?? null;
+                    return null;
+                },
+                querySelectorAll: (selector) => {
+                    if (selector === 'button') return allChips;
+                    if (selector === '[data-formula]') return numberChips;
+                    if (selector === '[data-formula].is-active') return numberChips.filter((chip) => chip.classList.contains('is-active'));
+                    return [];
+                },
+            };
+            commitCustomChange = () => {};
+        `);
+
+        return {
+            harness,
+            pressed: () => harness.realm("allChips.map((chip) => chip.getAttribute('aria-pressed') + '/' + chip.classList.contains('is-active')).join(' ')"),
+        };
+    }
+
+    it('mirrors every selection into aria-pressed when the panel is rewritten', async () => {
+        const { harness, pressed } = await wired();
+
+        harness.realm('applyFormulaChips(box, [1, 3])');
+        assert.equal(pressed(), 'false/false true/true false/false true/true');
+
+        harness.realm("applyFormulaChips(box, 'any')");
+        assert.equal(pressed(), 'true/true false/false false/false false/false');
+    });
+
+    it('mirrors a click on a formula, a second click and the Any chip into aria-pressed', async () => {
+        const { harness, pressed } = await wired();
+        harness.realm('wireFormulaChips(box); applyFormulaChips(box, "any")');
+        const click = (index) => harness.realm(`allChips[${index}].listeners.click.forEach((handler) => handler({}))`);
+
+        click(2);
+        assert.equal(pressed(), 'false/false false/false true/true false/false');
+        click(3);
+        assert.equal(pressed(), 'false/false false/false true/true true/true');
+        click(2);
+        click(3);
+        assert.equal(pressed(), 'true/true false/false false/false false/false');
+        click(1);
+        click(0);
+        assert.equal(pressed(), 'true/true false/false false/false false/false');
+    });
+});
+
 async function finishWith(correct) {
     const harness = await boot();
 
