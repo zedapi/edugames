@@ -1,4 +1,3 @@
-import { isRefusedPlayToken } from '../shared/play-token';
 import { rankPanels } from '../shared/game-core.js';
 import { buildColors, fitGridSide, nextLevel, rand } from './core';
 
@@ -19,9 +18,8 @@ function fill(template, values) {
     );
 }
 
-async function postAnalytics(analytics, retried = false) {
-    const { endpoint, playTokens } = analytics;
-    const res = await fetch(endpoint, {
+async function postAnalytics({ endpoint, playTokens }) {
+    await fetch(endpoint, {
         method: 'POST',
         credentials: 'same-origin',
         headers: {
@@ -32,14 +30,6 @@ async function postAnalytics(analytics, retried = false) {
         },
         body: JSON.stringify({ play_token: playTokens.value }),
     });
-
-    if (res.ok || retried) return;
-
-    const data = await res.json().catch(() => null);
-
-    if (isRefusedPlayToken(res.status, data) && await playTokens.refresh()) {
-        await postAnalytics(analytics, true);
-    }
 }
 
 function createPanelElement(panel, i18n, lockIcon) {

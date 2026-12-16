@@ -250,7 +250,7 @@ afterEach(() => {
     });
 });
 
-function boot(count = 2) {
+function boot(count = 2, { respond = () => ({ ok: true }), refresh = async () => false } = {}) {
     const stage = new FakeElement('div');
     const countdownPill = new FakeElement('span');
     countdownPill.append(new FakeElement('strong'));
@@ -258,7 +258,7 @@ function boot(count = 2) {
     const posts = [];
     globalThis.fetch = async (url) => {
         posts.push(url);
-        return { ok: true };
+        return respond(url);
     };
     const session = startMultiplayerSession({
         stage,
@@ -270,7 +270,7 @@ function boot(count = 2) {
         i18n: { mpLevel: 'Level', mpScore: 'Score', mpWinner: ':name wins', mpDraw: 'Draw', readyLabel: 'Ready', statusMemorize: 'M', statusRepeat: 'R' },
         defaultNames: ['P1', 'P2', 'P3', 'P4'],
         isNameBlocked: () => false,
-        analytics: { endpoint: '/analytics', playTokens: { csrf: 'c', value: 'v', refresh: async () => false } },
+        analytics: { endpoint: '/analytics', playTokens: { csrf: 'c', value: 'v', refresh } },
         lockIcon: null,
         skipIcon: null,
     });
@@ -370,6 +370,17 @@ describe('memory multiplayer session', () => {
         assert.deepEqual(panels.map((item) => item.phase), ['over', 'over', 'over']);
         assert.deepEqual(posts, ['/analytics']);
         assert.ok(timers.every((timer) => timer.cleared));
+    });
+
+    it('never mints a new play token when the analytics ping is refused', async () => {
+        let refreshed = 0;
+        const refused = () => ({ ok: false, status: 403, json: async () => ({ error: 'Play token expired' }) });
+        const { posts } = boot(2, { respond: refused, refresh: async () => { refreshed += 1; return true; } });
+
+        await new Promise((resolve) => { setImmediate(resolve); });
+
+        assert.deepEqual(posts, ['/analytics']);
+        assert.equal(refreshed, 0);
     });
 
     it('ignores a second tap from a pointer that was not released', () => {
