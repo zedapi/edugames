@@ -1,0 +1,215 @@
+{
+  "source": "en-odd-one-out-hard-05",
+  "game_key": "odd_one_out",
+  "title": "Economic concepts and Historical periods",
+  "description": "20 questions on Economic concepts and Historical periods: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "iqtisodiy_bilim",
+  "grades": [
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Inflation",
+        "Middle Ages",
+        "Export",
+        "Investment"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Inflation",
+        "Export",
+        "Supply",
+        "Renaissance"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Inflation",
+        "Import",
+        "Enlightenment",
+        "Demand"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Industrial Revolution",
+        "Inflation",
+        "Investment",
+        "Demand"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Inflation",
+        "Demand",
+        "Supply",
+        "Modern era"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Export",
+        "Antiquity",
+        "Import",
+        "Demand"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Export",
+        "Investment",
+        "Demand",
+        "Middle Ages"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Export",
+        "Demand",
+        "Renaissance",
+        "Supply"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Import",
+        "Enlightenment",
+        "Investment",
+        "Supply"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Investment",
+        "Industrial Revolution",
+        "Demand",
+        "Supply"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Conjunction",
+        "Antiquity",
+        "Renaissance",
+        "Enlightenment"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Disjunction",
+        "Antiquity",
+        "Renaissance",
+        "Modern era"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Antiquity",
+        "Enlightenment",
+        "Implication",
+        "Modern era"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Middle Ages",
+        "Renaissance",
+        "Equivalence",
+        "Enlightenment"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Negation",
+        "Middle Ages",
+        "Renaissance",
+        "Modern era"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Middle Ages",
+        "Assertion",
+        "Enlightenment",
+        "Modern era"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Renaissance",
+        "Enlightenment",
+        "Industrial Revolution",
+        "Conjunction"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Disjunction",
+        "Renaissance",
+        "Industrial Revolution",
+        "Modern era"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Antiquity",
+        "Middle Ages",
+        "Implication",
+        "Renaissance"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Antiquity",
+        "Middle Ages",
+        "Industrial Revolution",
+        "Equivalence"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

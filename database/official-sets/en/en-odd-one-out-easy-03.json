@@ -1,0 +1,217 @@
+{
+  "source": "en-odd-one-out-easy-03",
+  "game_key": "odd_one_out",
+  "title": "Furniture and Clothes",
+  "description": "20 questions on Furniture and Clothes: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Table",
+        "Sofa",
+        "Socks",
+        "Shelf"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Table",
+        "Bed",
+        "Shelf",
+        "Scarf"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Sofa",
+        "Dress",
+        "Bed",
+        "Cabinet"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Sofa",
+        "Trousers",
+        "Cabinet",
+        "Shelf"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "T-shirt",
+        "Chair",
+        "Table",
+        "Sofa"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Jacket",
+        "Chair",
+        "Table",
+        "Cabinet"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Chair",
+        "Sofa",
+        "Socks",
+        "Bed"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Chair",
+        "Scarf",
+        "Sofa",
+        "Shelf"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Dress",
+        "Chair",
+        "Bed",
+        "Shelf"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Table",
+        "Sofa",
+        "Bed",
+        "Trousers"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Trousers",
+        "Socks",
+        "Finger",
+        "Scarf"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Eye",
+        "T-shirt",
+        "Jacket",
+        "Scarf"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Jacket",
+        "Socks",
+        "Ear",
+        "Scarf"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Dress",
+        "Trousers",
+        "Jacket",
+        "Nose"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Dress",
+        "Trousers",
+        "Scarf",
+        "Heart"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Dress",
+        "T-shirt",
+        "Socks",
+        "Knee"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Finger",
+        "Dress",
+        "Jacket",
+        "Socks"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Dress",
+        "Socks",
+        "Eye",
+        "Scarf"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Trousers",
+        "Ear",
+        "T-shirt",
+        "Socks"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Trousers",
+        "Nose",
+        "Jacket",
+        "Socks"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

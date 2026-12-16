@@ -47,6 +47,7 @@ class MyGamesController extends Controller
         'jeopardy' => ['play_text' => 'jeopardy.play_button'],
         'tickets' => ['play_text' => 'tickets.play_button'],
         'true_false' => ['play_text' => 'true_false.play_button'],
+        'odd_one_out' => ['play_text' => 'odd_one_out.play_button'],
     ];
 
     public function __construct(

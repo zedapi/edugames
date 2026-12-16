@@ -1,0 +1,217 @@
+{
+  "source": "uz-odd-one-out-easy-03",
+  "game_key": "odd_one_out",
+  "title": "Mebel va Kiyimlar",
+  "description": "Mebel va Kiyimlar mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Stol",
+        "Divan",
+        "Paypoq",
+        "Tokcha"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Stol",
+        "Karavot",
+        "Tokcha",
+        "Sharf"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Divan",
+        "Ko'ylak",
+        "Karavot",
+        "Javon"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Divan",
+        "Shim",
+        "Javon",
+        "Tokcha"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Futbolka",
+        "Stul",
+        "Stol",
+        "Divan"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kurtka",
+        "Stul",
+        "Stol",
+        "Javon"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Stul",
+        "Divan",
+        "Paypoq",
+        "Karavot"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Stul",
+        "Sharf",
+        "Divan",
+        "Tokcha"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ko'ylak",
+        "Stul",
+        "Karavot",
+        "Tokcha"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Stol",
+        "Divan",
+        "Karavot",
+        "Shim"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Shim",
+        "Paypoq",
+        "Barmoq",
+        "Sharf"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ko'z",
+        "Futbolka",
+        "Kurtka",
+        "Sharf"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kurtka",
+        "Paypoq",
+        "Quloq",
+        "Sharf"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ko'ylak",
+        "Shim",
+        "Kurtka",
+        "Burun"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ko'ylak",
+        "Shim",
+        "Sharf",
+        "Yurak"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ko'ylak",
+        "Futbolka",
+        "Paypoq",
+        "Tizza"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Barmoq",
+        "Ko'ylak",
+        "Kurtka",
+        "Paypoq"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ko'ylak",
+        "Paypoq",
+        "Ko'z",
+        "Sharf"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Shim",
+        "Quloq",
+        "Futbolka",
+        "Paypoq"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Shim",
+        "Burun",
+        "Kurtka",
+        "Paypoq"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

@@ -67,6 +67,7 @@ class FreeGameLeaderboardService
         private readonly DailyAnalyticsService $analytics,
         private readonly GameSessionState $state,
         private readonly GuestRoundQuota $quota,
+        private readonly GameHubCacheService $hubCache,
     ) {}
 
     public function config(string $slug): array
@@ -576,6 +577,28 @@ class FreeGameLeaderboardService
             ...$this->snapshot($slug, $user, $username, $session),
             'play_token' => $this->playToken($slug, $session),
         ];
+    }
+
+    /**
+     * The score it is given was produced by this application's own grader, one answer at a time, so the round token and the per-game score validators, which exist to make a client-claimed score forgery-resistant, have nothing left to protect here. progressCeiling() and assertProgressCoversScore() are not forgery guards: they bound a score against the wall clock, and skipping validateSubmission() drops that bound, so the caller must apply its own floor before calling this method, and a future caller that passes a client-supplied score, or calls it without that floor, defeats both halves.
+     *
+     * @return array<string, mixed>
+     */
+    public function recordServerScoredResult(
+        string $slug,
+        ?User $user,
+        string $username,
+        int $level,
+        int $score,
+        int $duration,
+        Session $session,
+    ): array {
+        $username = $this->resolveUsername($user, $username);
+        $identityKey = $this->identityKey($user, $username, $session);
+        $this->assertSubmitCooldown($slug, $session);
+        $this->assertUsernameIsValid($username);
+
+        return $this->persistResult($slug, $user, $session, $score, $level, $duration, $username, $identityKey);
     }
 
     public function analytics(string $slug): void
@@ -1240,6 +1263,14 @@ class FreeGameLeaderboardService
             Cache::forget($cacheKey.':stale');
         } catch (\Throwable) {
             // The assembled list expires on its own within a minute.
+        }
+
+        if (in_array($slug, array_column(GameContentService::ODD_ONE_OUT_BOARDS, 'slug'), true)) {
+            try {
+                $this->hubCache->forgetOddOneOutBoards();
+            } catch (\Throwable) {
+                // The hub memo expires on its own within a minute.
+            }
         }
     }
 

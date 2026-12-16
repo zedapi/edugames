@@ -4,11 +4,11 @@ Platform-authored game sets imported by `php artisan content:import-official-set
 
 ## Layout
 
-- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German and Spanish sets.
+- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German and Spanish sets, and the Uzbek `uz/` directory (the Odd One Out bank, 15 sets).
 - `en/plan.md` — the approved list of sets, by phase.
 - `<lang>/<source>.json` (`en`, `ru`, `de`, `es`) — one file per set; the file name equals its `source`.
 - `covers/<name>.webp` — repository-managed 16:9 preview images shared by every language. A set's `cover` field (`covers/<name>.webp`) names one; RU/DE/ES sets reuse the English image of the same topic, and a topic with no matching image has no `cover`. A `<lang>/covers/` directory, if present, takes precedence for that language.
-- `ru/`, `de/`, `es/` mirror the 36-set English matrix one to one (same game, level, grades, CEFR and subject), see `ru-de-es-plan.md`. Language sets use the subject of that language: `rus_tili`, `DE_LANG`, `ES_LANG` (the last one added by migration `2026_10_14_120000_add_spanish_language_subject`).
+- Within the 36-set language matrix, `ru/`, `de/`, `es/` mirror the English sets one to one (same game, level, grades, CEFR and subject), see `ru-de-es-plan.md`; the 15 `<lang>-odd-one-out-*` sets in `uz/`, `ru/` and `en/` are outside that matrix and carry no cover. Language sets use the subject of that language: `rus_tili`, `DE_LANG`, `ES_LANG` (the last one added by migration `2026_10_14_120000_add_spanish_language_subject`).
 
 ## Field mapping to the builder payload (`StoreGameContentSetRequest`)
 

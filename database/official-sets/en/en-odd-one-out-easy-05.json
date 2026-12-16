@@ -1,0 +1,217 @@
+{
+  "source": "en-odd-one-out-easy-05",
+  "game_key": "odd_one_out",
+  "title": "Musical instruments and Sports",
+  "description": "20 questions on Musical instruments and Sports: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Frame drum",
+        "Rubab",
+        "Guitar",
+        "Volleyball"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Frame drum",
+        "Tennis",
+        "Rubab",
+        "Piano"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Frame drum",
+        "Swimming",
+        "Guitar",
+        "Piano"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Boxing",
+        "Dutar",
+        "Rubab",
+        "Guitar"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Dutar",
+        "Rubab",
+        "Football",
+        "Piano"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Basketball",
+        "Dutar",
+        "Guitar",
+        "Piano"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Rubab",
+        "Guitar",
+        "Flute",
+        "Volleyball"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Tennis",
+        "Rubab",
+        "Flute",
+        "Piano"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Swimming",
+        "Frame drum",
+        "Dutar",
+        "Rubab"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Frame drum",
+        "Dutar",
+        "Boxing",
+        "Flute"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Football",
+        "Tennis",
+        "Grapes",
+        "Swimming"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Football",
+        "Swimming",
+        "Boxing",
+        "Peach"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Basketball",
+        "Volleyball",
+        "Swimming",
+        "Apricot"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Basketball",
+        "Apple",
+        "Tennis",
+        "Swimming"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Basketball",
+        "Swimming",
+        "Boxing",
+        "Pear"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Volleyball",
+        "Banana",
+        "Tennis",
+        "Boxing"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Grapes",
+        "Tennis",
+        "Swimming",
+        "Boxing"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Football",
+        "Peach",
+        "Basketball",
+        "Tennis"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Football",
+        "Basketball",
+        "Apricot",
+        "Boxing"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Football",
+        "Volleyball",
+        "Apple",
+        "Swimming"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

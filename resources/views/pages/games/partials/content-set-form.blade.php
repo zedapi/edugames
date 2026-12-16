@@ -265,9 +265,9 @@
                 </div>
             </div>
 
-            {{-- A true/false set is boolean-only, so it drops the type switch; every
-                 other game key keeps the shared tab bar unchanged. --}}
-            <div class="mt-4 flex gap-2 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-white/5" x-show="! booleanOnly()" x-cloak>
+            {{-- A true/false set is boolean-only and an odd-one-out set is test-only, so
+                 both drop the type switch; every other game key keeps the shared tab bar. --}}
+            <div class="mt-4 flex gap-2 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-white/5" x-show="! booleanOnly() && ! testOnly()" x-cloak>
                 <button type="button" @click="setActiveType('test')" class="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition" :class="activeType === 'test' ? 'bg-white text-gray-900 shadow-theme-xs dark:bg-gray-900 dark:text-white' : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'">
                     <x-menu.icon name="article" class="h-4 w-4" />
                     {{ __('games.tabs.test') }}

@@ -19,7 +19,7 @@ class GameSetQuota
 
     /**
      * Online-quiz subjects are the one creation surface that is not a game key,
-     * so they carry their own scope beside the seven in games.supported_games.
+     * so they carry their own scope beside the eight in games.supported_games.
      */
     public const SURFACE_ONLINE_QUIZ = 'online_quiz';
 
@@ -280,7 +280,7 @@ class GameSetQuota
      * The bucket key. A shared-pool plan always uses '' so every surface spends
      * the one pool. A scoped plan must name a surface this quota knows: an
      * unknown or empty one would merge every game into a single bucket and hand
-     * back the other seven allowances, so it throws rather than defaulting.
+     * back the other eight allowances, so it throws rather than defaulting.
      */
     private function scopeFor(User $user, string $surface): string
     {

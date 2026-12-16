@@ -1,0 +1,215 @@
+{
+  "source": "en-odd-one-out-medium-01",
+  "game_key": "odd_one_out",
+  "title": "Planets and Insects",
+  "description": "20 questions on Planets and Insects: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    5,
+    6
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Mercury",
+        "Venus",
+        "Earth",
+        "Triangle"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Square",
+        "Mercury",
+        "Venus",
+        "Jupiter"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Mercury",
+        "Earth",
+        "Circle",
+        "Mars"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Mercury",
+        "Rectangle",
+        "Earth",
+        "Saturn"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Rhombus",
+        "Mercury",
+        "Mars",
+        "Saturn"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Venus",
+        "Earth",
+        "Trapezoid",
+        "Mars"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Venus",
+        "Earth",
+        "Saturn",
+        "Triangle"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Venus",
+        "Square",
+        "Mars",
+        "Saturn"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Earth",
+        "Mars",
+        "Jupiter",
+        "Circle"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Earth",
+        "Jupiter",
+        "Rectangle",
+        "Saturn"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Butterfly",
+        "Beetle",
+        "Oxygen",
+        "Dragonfly"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Hydrogen",
+        "Bee",
+        "Ant",
+        "Butterfly"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Bee",
+        "Ant",
+        "Iron",
+        "Beetle"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Bee",
+        "Copper",
+        "Butterfly",
+        "Mosquito"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Bee",
+        "Gold",
+        "Butterfly",
+        "Dragonfly"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Bee",
+        "Mosquito",
+        "Dragonfly",
+        "Silver"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Oxygen",
+        "Ant",
+        "Butterfly",
+        "Mosquito"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Ant",
+        "Hydrogen",
+        "Butterfly",
+        "Dragonfly"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Ant",
+        "Mosquito",
+        "Dragonfly",
+        "Iron"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Copper",
+        "Butterfly",
+        "Mosquito",
+        "Beetle"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

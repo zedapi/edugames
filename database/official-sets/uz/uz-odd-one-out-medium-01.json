@@ -1,0 +1,215 @@
+{
+  "source": "uz-odd-one-out-medium-01",
+  "game_key": "odd_one_out",
+  "title": "Sayyoralar va Hasharotlar",
+  "description": "Sayyoralar va Hasharotlar mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    5,
+    6
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Merkuriy",
+        "Venera",
+        "Yer",
+        "Uchburchak"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kvadrat",
+        "Merkuriy",
+        "Venera",
+        "Yupiter"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Merkuriy",
+        "Yer",
+        "Doira",
+        "Mars"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Merkuriy",
+        "To'g'ri to'rtburchak",
+        "Yer",
+        "Saturn"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Romb",
+        "Merkuriy",
+        "Mars",
+        "Saturn"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Venera",
+        "Yer",
+        "Trapetsiya",
+        "Mars"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Venera",
+        "Yer",
+        "Saturn",
+        "Uchburchak"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Venera",
+        "Kvadrat",
+        "Mars",
+        "Saturn"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Yer",
+        "Mars",
+        "Yupiter",
+        "Doira"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Yer",
+        "Yupiter",
+        "To'g'ri to'rtburchak",
+        "Saturn"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kapalak",
+        "Qo'ng'iz",
+        "Kislorod",
+        "Ninachi"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Vodorod",
+        "Asalari",
+        "Chumoli",
+        "Kapalak"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Asalari",
+        "Chumoli",
+        "Temir",
+        "Qo'ng'iz"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Asalari",
+        "Mis",
+        "Kapalak",
+        "Chivin"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Asalari",
+        "Oltin",
+        "Kapalak",
+        "Ninachi"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Asalari",
+        "Chivin",
+        "Ninachi",
+        "Kumush"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kislorod",
+        "Chumoli",
+        "Kapalak",
+        "Chivin"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Chumoli",
+        "Vodorod",
+        "Kapalak",
+        "Ninachi"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Chumoli",
+        "Chivin",
+        "Ninachi",
+        "Temir"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Mis",
+        "Kapalak",
+        "Chivin",
+        "Qo'ng'iz"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

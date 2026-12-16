@@ -1,0 +1,215 @@
+{
+  "source": "uz-odd-one-out-medium-05",
+  "game_key": "odd_one_out",
+  "title": "Adabiy janrlar va Til bo'laklari",
+  "description": "Adabiy janrlar va Til bo'laklari mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    5,
+    6
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Hikoya",
+        "Ertak",
+        "Doston",
+        "Antarktida"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Shimoliy Amerika",
+        "Hikoya",
+        "She'r",
+        "Doston"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ertak",
+        "She'r",
+        "Osiyo",
+        "Qissa"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ertak",
+        "Afrika",
+        "Qissa",
+        "Doston"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Roman",
+        "Hikoya",
+        "Ertak",
+        "Yevropa"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Roman",
+        "Avstraliya",
+        "Hikoya",
+        "Qissa"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Roman",
+        "Ertak",
+        "Antarktida",
+        "She'r"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Roman",
+        "Ertak",
+        "Shimoliy Amerika",
+        "Doston"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Osiyo",
+        "Roman",
+        "She'r",
+        "Doston"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Hikoya",
+        "Ertak",
+        "She'r",
+        "Afrika"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ot",
+        "Sifat",
+        "Ravish",
+        "Elektr energiyasi"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Issiqlik energiyasi",
+        "Ot",
+        "Sifat",
+        "Son"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kimyoviy energiya",
+        "Ot",
+        "Ravish",
+        "Son"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Fe'l",
+        "Yorug'lik energiyasi",
+        "Sifat",
+        "Ravish"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Fe'l",
+        "Sifat",
+        "Son",
+        "Quyosh energiyasi"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Fe'l",
+        "Ravish",
+        "Shamol energiyasi",
+        "Son"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Sifat",
+        "Elektr energiyasi",
+        "Ravish",
+        "Olmosh"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Sifat",
+        "Olmosh",
+        "Issiqlik energiyasi",
+        "Son"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ot",
+        "Kimyoviy energiya",
+        "Fe'l",
+        "Sifat"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Yorug'lik energiyasi",
+        "Ot",
+        "Fe'l",
+        "Olmosh"
+      ],
+      "correct_option": 0
+    }
+  ]
+}
