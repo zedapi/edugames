@@ -8,15 +8,21 @@ cd "$root" || exit 1
 
 base="origin/main"
 quick=0
+scope=0
+scope_class=""
+skip_suites=0
+skip_analysis=0
 
 for arg in "$@"; do
   case "$arg" in
     --base=*) base="${arg#--base=}" ;;
     --quick) quick=1 ;;
+    --scope) scope=1 ;;
     -h|--help)
-      echo "usage: bash scripts/ci-local.sh [--base=<git-ref>] [--quick]"
+      echo "usage: bash scripts/ci-local.sh [--base=<git-ref>] [--quick] [--scope]"
       echo "  --base   ref the secret-scan range compares against (default origin/main)"
       echo "  --quick  skip the browser suite, the PHP suite, the build and the dependency audits"
+      echo "  --scope  skip exactly what CI skips for this diff's class (scripts/ci-scope.sh)"
       exit 0
       ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
@@ -63,6 +69,16 @@ skip() {
   skipped=$((skipped + 1))
 }
 
+# The two scope-aware wrappers: a skipped gate is recorded as a skip, never as a
+# pass, so the summary's "skipped and therefore unproven" line stays true.
+suite() {
+  if [ $skip_suites -eq 1 ]; then skip "$1" "scope: $scope_class"; else run "$@"; fi
+}
+
+analysis() {
+  if [ $skip_analysis -eq 1 ]; then skip "$1" "scope: $scope_class"; else run "$@"; fi
+}
+
 echo "CI gates, local run"
 echo "repo:  $root"
 echo "base:  $base"
@@ -72,6 +88,15 @@ echo
 if ! git rev-parse --verify --quiet "$base" >/dev/null; then
   echo "warning: '$base' does not resolve; the range gates will be skipped" >&2
   base=""
+fi
+
+if [ $scope -eq 1 ]; then
+  scope_out="$(bash scripts/ci-scope.sh "$base" HEAD 2>/dev/null)"
+  scope_class="$(printf '%s\n' "$scope_out" | sed -n 's/^scope_class=//p')"
+  [ -n "$scope_class" ] || scope_class="full"
+  [ "$(printf '%s\n' "$scope_out" | sed -n 's/^skip_suites=//p')" = "true" ] && skip_suites=1
+  [ "$(printf '%s\n' "$scope_out" | sed -n 's/^skip_analysis=//p')" = "true" ] && skip_analysis=1
+  echo "scope: $scope_class (--scope; $base..HEAD)"
 fi
 echo
 
@@ -89,16 +114,16 @@ else
   skip "secret scan" "gitleaks 8.30.1 not installed; set GITLEAKS_BIN"
 fi
 
-run "code style (pint)"           vendor/bin/pint --test
-run "phpstan"                     vendor/bin/phpstan analyse --no-progress --memory-limit=1G
-run "phpstan null-safety"         vendor/bin/phpstan analyse -c phpstan-strict.neon --no-progress --memory-limit=1G
-run "realtime syntax"             bash -c 'node --check realtime/online-game-server.cjs && node --check realtime/online-quiz-server.cjs'
-run "javascript tests"            npm run test:js
-run "realtime tests"              npm run test:realtime
+analysis "code style (pint)"      vendor/bin/pint --test
+analysis "phpstan"                vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+analysis "phpstan null-safety"    vendor/bin/phpstan analyse -c phpstan-strict.neon --no-progress --memory-limit=1G
+analysis "realtime syntax"        bash -c 'node --check realtime/online-game-server.cjs && node --check realtime/online-quiz-server.cjs'
+analysis "javascript tests"       npm run test:js
+analysis "realtime tests"         npm run test:realtime
 
 if python3 -c "pass" >/dev/null 2>&1; then
-  run "mail feedback handler"     python3 scripts/mail-feedback-to-webhook.test.py
-  run "npm audit gate tests"      python3 scripts/npm-audit-gate.test.py
+  analysis "mail feedback handler" python3 scripts/mail-feedback-to-webhook.test.py
+  analysis "npm audit gate tests" python3 scripts/npm-audit-gate.test.py
 else
   skip "mail feedback handler" "no working python3 on PATH"
   skip "npm audit gate tests" "no working python3 on PATH"
@@ -111,17 +136,17 @@ if [ $quick -eq 1 ]; then
   skip "composer audit" "--quick"
   skip "npm audit gate" "--quick"
 else
-  run "browser tests"             npm run test:browser
+  suite "browser tests"           npm run test:browser
   # phpunit.xml pins REDIS_DB=13/14 with force="true", so a second suite running anywhere
   # on this machine shares them and both runs report failures neither can reproduce alone.
-  echo "  (php suite: no other artisan test may be running on this machine)"
-  run "php suite"                 php artisan test
-  run "frontend build"            npm run build
+  [ $skip_suites -eq 1 ] || echo "  (php suite: no other artisan test may be running on this machine)"
+  suite "php suite"               php artisan test
+  analysis "frontend build"       npm run build
   # Both read public/build or public/assets, so they can only follow the build above.
-  run "hashed media"              php scripts/check-hashed-media.php
-  run "entry chunk graph"         php scripts/check-entry-chunks.php
-  run "composer audit"            composer audit --locked --no-interaction
-  run "npm audit gate"            python3 scripts/npm-audit-gate.py
+  analysis "hashed media"         php scripts/check-hashed-media.php
+  analysis "entry chunk graph"    php scripts/check-entry-chunks.php
+  analysis "composer audit"       composer audit --locked --no-interaction
+  analysis "npm audit gate"       python3 scripts/npm-audit-gate.py
 fi
 
 echo
