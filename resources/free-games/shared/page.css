@@ -1,3 +1,6 @@
+@import '../../css/components/game-view-controls.css';
+@import '../../css/components/game-play-topbar.css';
+
 .free-game-page,
 .free-game-page * {
     box-sizing: border-box;
@@ -1419,4 +1422,318 @@
     .modal-overlay {
         display: none !important;
     }
+}
+
+.free-game-fullscreen {
+    --ma-radius: 20px;
+    --fs-leaderboard-title: clamp(0.98rem, 2.4vw, 1.05rem);
+    --fs-settings-title: clamp(1rem, 2.6vw, 1.12rem);
+    --fs-hint: clamp(0.78rem, 1.9vw, 0.82rem);
+    --fs-stat-label: clamp(0.6rem, 1.6vw, 0.62rem);
+    --ma-pad: 12px;
+    --ma-gap: 8px;
+    --ma-view-controls-gap: 12px;
+    --ma-consent-clearance: 0px;
+    --ma-controls-reserve: calc(52px + var(--ma-consent-clearance) + max(var(--ma-view-controls-gap), env(safe-area-inset-bottom)));
+}
+
+/* Standalone page shell: row 1 the header, row 2 the play surface. The page
+   itself never scrolls — the shell is the only scroller, and only while the
+   settings form is on screen. */
+.free-game-app {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0;
+    height: 100dvh;
+    color: var(--game-text);
+}
+
+/* The consent banner lifts itself by --app-bottom-nav-height even though this
+   layout has no bottom nav, so the control cluster has to clear both bands. */
+#cookieConsentBanner:not([hidden]) ~ .free-game-app {
+    --ma-consent-clearance: calc(var(--app-bottom-nav-height, 0px) + var(--app-cookie-consent-reserve, 0px));
+}
+
+.free-game-fullscreen .view-controls {
+    --gvc-offset-bottom: calc(var(--ma-consent-clearance) + max(var(--ma-view-controls-gap), env(safe-area-inset-bottom)));
+    /* Below 640px the background picker opens as a fixed sheet and has to clear
+       the whole cluster the offset above already lifted. */
+    --game-bg-sheet-offset: calc(var(--gvc-offset-bottom) + (var(--gvc-size) * 2) + var(--gvc-gap) + 8px);
+}
+
+.free-game-identity:focus-visible {
+    outline: 2px solid var(--game-accent);
+    outline-offset: 2px;
+}
+
+.free-game-identity {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 240px;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 12px;
+    background: var(--game-surface-muted);
+    color: var(--game-text);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.free-game-identity:hover:not(:disabled) {
+    border-color: rgba(var(--game-accent-rgb), 0.32);
+}
+
+.free-game-identity:disabled {
+    cursor: default;
+}
+
+.free-game-identity:disabled .free-game-identity__edit {
+    display: none;
+}
+
+.free-game-identity__leading,
+.free-game-identity__edit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: rgba(var(--game-accent-rgb), 0.1);
+    color: var(--game-text-muted);
+}
+
+.free-game-identity__leading svg,
+.free-game-identity__edit svg {
+    width: 15px;
+    height: 15px;
+}
+
+.free-game-identity__content {
+    display: grid;
+    min-width: 0;
+}
+
+.free-game-identity__label {
+    color: var(--game-text-muted);
+    font-size: var(--fs-stat-label);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.free-game-identity__name {
+    overflow: hidden;
+    color: var(--game-text);
+    font-size: 0.92rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.free-game-identity__name.is-placeholder {
+    color: var(--game-text-muted);
+    font-weight: 600;
+}
+
+.dark .free-game-identity {
+    border-color: rgba(148, 163, 184, 0.26);
+    background: rgba(2, 6, 23, 0.52);
+}
+
+.dark .free-game-identity__leading,
+.dark .free-game-identity__edit {
+    color: #cbd5e1;
+    background: rgba(56, 189, 248, 0.14);
+}
+
+/* ---- Leaderboard modal (opened by the topbar trophy / summary Reyting) ---- */
+.free-game-leaderboard-card {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 460px);
+    max-height: min(100%, 640px);
+    padding-top: 20px;
+    text-align: left;
+}
+
+.free-game-leaderboard-modal__head {
+    padding-right: 44px;
+    padding-bottom: 12px;
+    border-bottom: 1px dashed rgba(148, 163, 184, 0.4);
+}
+
+.free-game-leaderboard-modal__head .leaderboard-title {
+    font-size: var(--fs-leaderboard-title);
+}
+
+.free-game-leaderboard-card .leaderboard-status {
+    margin-top: 12px;
+}
+
+.free-game-leaderboard-scroll {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin-top: 12px;
+}
+
+/* Empty leaderboard: the script toggles `display: block` inline, so the state is
+   built to read as a centred stack rather than as a flex row. */
+.free-game-empty {
+    padding: 26px 12px;
+    text-align: center;
+}
+
+.free-game-empty__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    margin-bottom: 10px;
+    border-radius: 999px;
+    background: rgba(217, 119, 6, 0.12);
+    color: #b45309;
+}
+
+.free-game-empty__icon svg {
+    width: 22px;
+    height: 22px;
+}
+
+.free-game-empty__text {
+    display: block;
+    max-width: 30ch;
+    margin-inline: auto;
+    line-height: 1.5;
+}
+
+.dark .free-game-leaderboard-modal__head {
+    border-bottom-color: rgba(148, 163, 184, 0.28);
+}
+
+.dark .free-game-empty__icon {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fbbf24;
+}
+
+/* =========================================================================
+   Shell / stage — the containment contract for zoom.
+
+   .free-game-shell is the measured box. It never scales, it owns the pinned chrome
+   (the example counter) and it is the only scroller. .ma-stage is the ONLY
+   element carrying a transform: JS sets --game-scale to fit-to-shell × the
+   user's zoom and trims the leftover layout box with margin-bottom, so a
+   scaled board can never paint over the header or the control cluster.
+   ========================================================================= */
+.free-game-shell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: clamp(10px, 2vh, 22px) clamp(10px, 1.8vw, 20px) var(--ma-controls-reserve);
+    overflow: hidden;
+}
+
+.free-game-app:fullscreen {
+    background: var(--game-surface);
+}
+
+.free-game-app:fullscreen .view-controls {
+    --gvc-offset-inline: max(var(--ma-view-controls-gap), env(safe-area-inset-left));
+    --gvc-offset-bottom: max(var(--ma-view-controls-gap), env(safe-area-inset-bottom));
+}
+
+/* ---- Settings panel: a form, so it is never scaled — the shell scrolls it.
+   The block auto margins centre the panel while it fits and collapse to zero
+   once it does not, so a tall form still scrolls from its first row. ---- */
+.free-game-settings {
+    display: grid;
+    gap: var(--ma-gap);
+    width: min(1180px, 100%);
+    margin-inline: auto;
+    margin-block: auto;
+    padding: var(--ma-pad);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: var(--ma-radius);
+    background: var(--game-surface);
+    box-shadow: var(--game-shadow);
+}
+
+.dark .free-game-settings {
+    background: var(--game-surface);
+    border-color: rgba(148, 163, 184, 0.2);
+}
+
+.free-game-settings__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: var(--ma-gap);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.free-game-settings__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: rgba(var(--game-accent-rgb), 0.12);
+    color: var(--game-accent-strong);
+}
+
+.free-game-settings__icon svg {
+    width: 19px;
+    height: 19px;
+}
+
+.free-game-settings__heading {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+}
+
+.free-game-settings__title {
+    margin: 0;
+    font-size: var(--fs-settings-title);
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--game-text);
+}
+
+.free-game-settings__subtitle {
+    margin: 0;
+    font-size: var(--fs-hint);
+    line-height: 1.35;
+    color: var(--game-text-muted);
+}
+
+.dark .free-game-settings__head {
+    border-bottom-color: rgba(148, 163, 184, 0.2);
+}
+
+.dark .free-game-settings__icon {
+    color: #93c5fd;
+    background: rgba(56, 189, 248, 0.14);
+}
+
+.free-game-settings__foot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--ma-gap);
 }

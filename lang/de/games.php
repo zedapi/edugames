@@ -362,6 +362,10 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     ],
     'free_games' => [
         'common' => [
+            'view_settings' => 'Ansichtseinstellungen',
+            'leaderboard_open' => 'Bestenliste',
+            'fullscreen_enter' => 'Vollbild',
+            'fullscreen_exit' => 'Vollbild beenden',
             'score' => 'Punkte',
             'record' => 'Rekord',
             'time' => 'Zeit',

@@ -1,4 +1,5 @@
 import { initFreeGamePage } from '../shared/page-ui';
+import { initViewControls } from '../shared/view-controls';
 import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, persistSharedPlayerName as persistPlayerName } from '../shared/player-name';
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
@@ -122,7 +123,7 @@ const modal = document.getElementById('modal');
 const modalCard = modal?.querySelector('.modal-card');
 const resultIcon = document.getElementById('result-icon');
 const highScoreDisplay = document.getElementById('high-score-val');
-const identityCard = document.querySelector('.identity-card');
+const identityCard = document.getElementById('identity-card');
 const playerDisplayName = document.getElementById('player-display-name');
 const editNameBtn = document.getElementById('edit-name-btn');
 const nameInput = document.getElementById('player-name');
@@ -1649,6 +1650,31 @@ nameModalUi = initFreeGamePage({
     modalSelector: '#name-modal',
     lockBody: true,
     onCloseRequest: () => closeNameModal(),
+});
+
+const leaderboardModal = document.getElementById('leaderboard-modal');
+const leaderboardOpenBtn = document.getElementById('colors-leaderboard-btn');
+const leaderboardModalUi = initFreeGamePage({
+    rootSelector: null,
+    modalSelector: '#leaderboard-modal',
+    lockBody: true,
+    onCloseRequest: () => leaderboardModalUi.closeModal(),
+});
+leaderboardOpenBtn?.addEventListener('click', () => {
+    if (!leaderboardModal) return;
+    leaderboardModalUi.openModal();
+    loadLeaderboard();
+});
+initViewControls({
+    controls: document.getElementById('colors-view-controls'),
+    toggle: document.getElementById('colors-view-settings'),
+    panel: document.getElementById('colors-view-panel'),
+    fullscreenButton: document.getElementById('colors-fullscreen'),
+    fullscreenTarget: document.querySelector('.free-game-app'),
+    labels: {
+        enter: tr('fullscreenEnter', 'Full screen'),
+        exit: tr('fullscreenExit', 'Exit full screen'),
+    },
 });
 
 window.closeResultModal = closeResultModal;

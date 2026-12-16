@@ -496,6 +496,10 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     ],
     'free_games' => [
         'common' => [
+            'view_settings' => 'Настройки вида',
+            'leaderboard_open' => 'Рейтинг',
+            'fullscreen_enter' => 'Во весь экран',
+            'fullscreen_exit' => 'Выйти из полноэкранного режима',
             'home' => 'Назад к играм',
             'level' => 'Уровень',
             'score' => 'Очки',

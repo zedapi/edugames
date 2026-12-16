@@ -279,7 +279,7 @@ function playIntroThenMusic() {
 // ---------------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
 
-const appRoot = document.querySelector('.ma-app');
+const appRoot = document.querySelector('.free-game-app');
 const settingsPanel = $('ma-settings');
 const shellEl = $('ma-shell');
 const stage = $('ma-stage');

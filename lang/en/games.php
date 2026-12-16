@@ -335,6 +335,10 @@ return [
 
     'free_games' => [
         'common' => [
+            'view_settings' => 'View settings',
+            'leaderboard_open' => 'Leaderboard',
+            'fullscreen_enter' => 'Full screen',
+            'fullscreen_exit' => 'Exit full screen',
             'level' => 'Level',
             'score' => 'Score',
             'record' => 'Record',

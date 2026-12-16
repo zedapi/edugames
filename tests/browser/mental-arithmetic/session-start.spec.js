@@ -60,7 +60,7 @@ async function seed(page, { settings = SETTINGS, playerName = 'QA Browser' } = {
 
 async function visit(page) {
     await page.goto(PATH, { waitUntil: 'domcontentloaded' });
-    await page.locator('.ma-app').waitFor();
+    await page.locator('.free-game-app').waitFor();
     await dismissConsent(page);
 }
 
@@ -174,7 +174,7 @@ test.describe('mental arithmetic session start', () => {
         // the run, which is what keeps the fullscreen request a user gesture.
         await expect(dialog).toBeHidden();
         await expect(page.locator('#ma-stage')).toBeVisible();
-        await expect(page.locator('.ma-app')).toHaveAttribute('data-screen', 'play');
+        await expect(page.locator('.free-game-app')).toHaveAttribute('data-screen', 'play');
         await expect(page.locator('#ma-countdown')).toBeVisible();
     });
 
@@ -198,7 +198,7 @@ test.describe('mental arithmetic session start', () => {
         await expect(page.locator('#ma-stage')).toBeVisible();
 
         await page.locator('#ma-back-abort').click();
-        await expect(page.locator('.ma-app')).toHaveAttribute('data-screen', 'settings');
+        await expect(page.locator('.free-game-app')).toHaveAttribute('data-screen', 'settings');
 
         await page.locator('#edit-name-btn').click();
         await expect(dialog).toBeVisible();
@@ -216,7 +216,7 @@ test.describe('mental arithmetic session start', () => {
         });
 
         const dialog = page.locator('#name-modal');
-        const app = page.locator('.ma-app');
+        const app = page.locator('.free-game-app');
         const stage = page.locator('#ma-stage');
 
         for (const [path, cancel] of CANCEL_PATHS) {
@@ -280,7 +280,7 @@ test.describe('mental arithmetic session start', () => {
 
         // The countdown is transient and the race above already consumed it, so the
         // durable screen state is what proves a class session actually started.
-        await expect(page.locator('.ma-app')).toHaveAttribute('data-screen', 'play');
+        await expect(page.locator('.free-game-app')).toHaveAttribute('data-screen', 'play');
         await expect(page.locator('#name-modal')).toBeHidden();
 
         await expect(page.locator('#modal')).toBeVisible({ timeout: 60_000 });

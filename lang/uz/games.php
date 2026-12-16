@@ -335,6 +335,10 @@ return [
 
     'free_games' => [
         'common' => [
+            'view_settings' => 'Ko\'rinish sozlamalari',
+            'leaderboard_open' => 'Reyting',
+            'fullscreen_enter' => 'To\'liq ekran',
+            'fullscreen_exit' => 'To\'liq ekrandan chiqish',
             'level' => 'Daraja',
             'score' => 'Ball',
             'record' => 'Rekord',
