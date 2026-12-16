@@ -64,7 +64,12 @@
         'roundBlocked' => __('games.free_games.flags.start_failed'),
         'fullscreenEnter' => __('games.free_games.common.fullscreen_enter'),
         'fullscreenExit' => __('games.free_games.common.fullscreen_exit'),
+        'mpLevel' => __('games.free_games.common.level'),
+        'mpScore' => __('games.free_games.common.score'),
+        'mpWinner' => __('games.free_games.multiplayer.winner', ['name' => ':name']),
+        'mpDraw' => __('games.free_games.multiplayer.draw'),
     ];
+    $mp = 'games.free_games.multiplayer.';
 @endphp
 
 @push('head')
@@ -84,6 +89,7 @@
         <template data-icon-template="result-map"><x-menu.icon name="map" aria-hidden="true" /></template>
         <template data-icon-template="result-retry"><x-menu.icon name="refresh" aria-hidden="true" /></template>
         <template data-icon-template="result-neutral"><x-menu.icon name="clock" aria-hidden="true" /></template>
+        <template data-icon-template="mp-lock"><x-menu.icon name="lock" aria-hidden="true" /></template>
 
         <x-games.play-topbar :brand-href="$homeUrl">
             <x-slot:start>
@@ -92,11 +98,19 @@
                     <x-menu.icon name="chevron-left" aria-hidden="true" />
                 </a>
 
+                <button type="button" class="game-play-topbar__action" id="mp-stop" aria-haspopup="dialog" aria-controls="mp-stop-modal"
+                    aria-label="{{ __($mp.'stop') }}" title="{{ __($mp.'stop') }}">
+                    <x-menu.icon name="x" aria-hidden="true" />
+                </button>
+
                 <x-games.play-topbar-pill icon="layer-group" :label="__('games.free_games.common.level')">
                     <strong id="level-val">1</strong>
                 </x-games.play-topbar-pill>
             </x-slot:start>
             <x-slot:end>
+                <x-games.play-topbar-pill id="mp-countdown" icon="clock" :label="__($mp.'time_left')">
+                    <strong>0:00</strong>
+                </x-games.play-topbar-pill>
                 <x-games.play-topbar-pill class="colors-stat colors-stat--score" icon="bolt" :label="__('games.free_games.common.score')">
                     <strong id="score-val">0</strong>
                 </x-games.play-topbar-pill>
@@ -140,6 +154,63 @@
                     </div>
                 </div>
 
+                <div class="mp-setup">
+                    <div class="mp-section">
+                        <div class="mp-section__head" id="mp-count-label">
+                            <x-menu.icon name="users" aria-hidden="true" />
+                            <span>{{ __($mp.'players_label') }}</span>
+                        </div>
+                        <div class="mp-chips" role="radiogroup" aria-labelledby="mp-count-label">
+                            @foreach ([1, 2, 3, 4] as $n)
+                                <label class="mp-chip">
+                                    <input type="radio" name="mp-count" value="{{ $n }}" @checked($n === 1)>
+                                    <span>{{ $n === 1 ? __($mp.'players_single') : __($mp.'players_count', ['count' => $n]) }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                        <p class="mp-note" data-mp-small hidden>
+                            <x-menu.icon name="warning" aria-hidden="true" />
+                            <span>{{ __($mp.'small_screen') }}</span>
+                        </p>
+                    </div>
+
+                    <div class="mp-section" data-mp-duration hidden>
+                        <div class="mp-section__head" id="mp-minutes-label">
+                            <x-menu.icon name="clock" aria-hidden="true" />
+                            <span>{{ __($mp.'duration_label') }}</span>
+                        </div>
+                        <div class="mp-chips" role="radiogroup" aria-labelledby="mp-minutes-label">
+                            @foreach ([1, 2, 3, 5] as $m)
+                                <label class="mp-chip">
+                                    <input type="radio" name="mp-minutes" value="{{ $m }}" @checked($m === 2)>
+                                    <span>{{ __($mp.'minutes', ['count' => $m]) }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="mp-section" data-mp-names hidden>
+                        <div class="mp-section__head">
+                            <x-menu.icon name="user-profile" aria-hidden="true" />
+                            <span>{{ __($mp.'names_label') }}</span>
+                        </div>
+                        <div class="mp-names">
+                            @foreach ([1, 2, 3, 4] as $n)
+                                <div class="mp-name" data-mp-name-row @if ($n > 2) hidden @endif>
+                                    <label for="mp-name-{{ $n }}">{{ __($mp.'player_n', ['number' => $n]) }}</label>
+                                    <input type="text" id="mp-name-{{ $n }}" data-mp-name maxlength="20" autocomplete="off"
+                                        placeholder="{{ __($mp.'player_n', ['number' => $n]) }}">
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <p class="mp-note" data-mp-hint hidden>
+                        <x-menu.icon name="info" aria-hidden="true" />
+                        <span>{{ __($mp.'touch_hint') }}</span>
+                    </p>
+                </div>
+
                 <div class="free-game-settings__foot">
                     <button id="ready-btn" class="ready-btn" type="button" data-guest-gate-play>
                         <x-menu.icon name="check" aria-hidden="true" />
@@ -147,6 +218,8 @@
                     </button>
                 </div>
             </div>
+
+            <div class="free-game-mp" id="mp-stage" hidden></div>
 
             <div class="game-container is-start">
                 <div class="game-play" id="game-play">
@@ -279,6 +352,43 @@
                         <x-menu.icon name="home" aria-hidden="true" />
                         {{ __('games.free_games.common.home') }}
                     </a>
+                </div>
+            </div>
+        </div>
+
+        <div id="mp-stop-modal" class="modal-overlay modal-overlay--secondary" role="dialog" aria-modal="true" aria-labelledby="mp-stop-title" aria-hidden="true" tabindex="-1" inert>
+            <div class="modal-card name-modal-card">
+                <div class="modal-icon">
+                    <x-menu.icon name="warning" aria-hidden="true" />
+                </div>
+                <h2 class="modal-title" id="mp-stop-title">{{ __($mp.'stop_confirm') }}</h2>
+                <div class="modal-buttons">
+                    <button type="button" class="home-btn" data-modal-close>{{ __('games.delete_cancel_btn') }}</button>
+                    <button type="button" class="ready-btn" id="mp-stop-confirm">
+                        <x-menu.icon name="x" aria-hidden="true" />
+                        {{ __($mp.'stop') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="mp-result-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="mp-result-title" aria-hidden="true" tabindex="-1" inert>
+            <div class="modal-card">
+                <div class="modal-icon">
+                    <x-menu.icon name="trophy" aria-hidden="true" />
+                </div>
+                <h2 class="modal-title" id="mp-result-title"></h2>
+                <ol class="mp-ranking" id="mp-ranking"></ol>
+                <p class="modal-message">{{ __($mp.'not_saved') }}</p>
+                <div class="modal-buttons">
+                    <button class="restart-btn" id="mp-result-again" type="button">
+                        <x-menu.icon name="refresh" aria-hidden="true" />
+                        {{ __('games.free_games.common.restart') }}
+                    </button>
+                    <button class="home-btn" id="mp-result-setup" type="button">
+                        <x-menu.icon name="settings" aria-hidden="true" />
+                        {{ __($mp.'new_setup') }}
+                    </button>
                 </div>
             </div>
         </div>

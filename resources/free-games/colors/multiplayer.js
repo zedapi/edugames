@@ -1,0 +1,326 @@
+import { isRefusedPlayToken } from '../shared/play-token';
+import { buildColors, fitGridSide, rand, rankPanels } from './core';
+
+const CORRECT_POINTS = 10;
+const WRONG_LOCK_MS = 1500;
+const TICK_MS = 200;
+
+function formatClock(totalSeconds) {
+    const seconds = Math.max(0, totalSeconds);
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function fill(template, values) {
+    return Object.entries(values).reduce(
+        (text, [key, value]) => text.replaceAll(`:${key}`, String(value)),
+        String(template || ''),
+    );
+}
+
+async function postAnalytics(analytics, retried = false) {
+    const { endpoint, playTokens } = analytics;
+    const res = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRF-TOKEN': playTokens.csrf,
+        },
+        body: JSON.stringify({ play_token: playTokens.value }),
+    });
+
+    if (res.ok || retried) return;
+
+    const data = await res.json().catch(() => null);
+
+    if (isRefusedPlayToken(res.status, data) && await playTokens.refresh()) {
+        await postAnalytics(analytics, true);
+    }
+}
+
+function createPanelElement(panel, i18n, lockIcon) {
+    const section = document.createElement('section');
+    section.className = 'mp-panel';
+    section.setAttribute('aria-label', panel.name);
+
+    const head = document.createElement('header');
+    head.className = 'mp-panel__head';
+    const title = document.createElement('h2');
+    title.className = 'mp-panel__name';
+    title.textContent = panel.name;
+    const stats = document.createElement('p');
+    stats.className = 'mp-panel__stats';
+
+    const makeStat = (label) => {
+        const wrap = document.createElement('span');
+        wrap.className = 'mp-stat';
+        const caption = document.createElement('span');
+        caption.className = 'mp-stat__label';
+        caption.textContent = label;
+        const value = document.createElement('strong');
+        wrap.append(caption, value);
+        stats.append(wrap);
+        return value;
+    };
+
+    const levelEl = makeStat(i18n.mpLevel);
+    const scoreEl = makeStat(i18n.mpScore);
+    head.append(title, stats);
+
+    const body = document.createElement('div');
+    body.className = 'mp-panel__body';
+    const boardEl = document.createElement('div');
+    boardEl.className = 'color-board mp-board';
+    const lock = document.createElement('span');
+    lock.className = 'mp-panel__lock';
+    lock.setAttribute('aria-hidden', 'true');
+    if (lockIcon) lock.append(lockIcon);
+    body.append(boardEl, lock);
+
+    section.append(head, body);
+
+    return { section, levelEl, scoreEl, boardEl, body };
+}
+
+export function startMultiplayerSession({
+    stage,
+    countdownPill,
+    resultUi,
+    stopUi,
+    result,
+    selection,
+    i18n,
+    defaultNames,
+    isNameBlocked,
+    analytics,
+    lockIcon,
+}) {
+    const durationMs = selection.minutes * 60 * 1000;
+    const panels = [];
+    const views = new Map();
+    const unlockTimers = new Map();
+    const activePointers = new Map();
+    const countdownValue = countdownPill.querySelector('strong');
+    let deadline = 0;
+    let remainingShown = -1;
+    let tickId = 0;
+    let finished = false;
+    let destroyed = false;
+    let analyticsSent = false;
+    let resizeFrame = 0;
+
+    stage.replaceChildren();
+    stage.dataset.count = String(selection.count);
+
+    for (let index = 0; index < selection.count; index += 1) {
+        const typed = String(selection.names[index] || '').trim();
+        const fallback = defaultNames[index];
+        const name = typed !== '' && !isNameBlocked(typed) ? typed : fallback;
+        const panel = {
+            id: index,
+            name,
+            level: 1,
+            score: 0,
+            wrongTaps: 0,
+            boardEl: null,
+            side: 0,
+            lockedUntil: 0,
+            oddTile: null,
+        };
+        const view = createPanelElement(panel, i18n, lockIcon ? lockIcon.cloneNode(true) : null);
+        panel.boardEl = view.boardEl;
+        views.set(panel.id, view);
+        view.section.dataset.panel = String(panel.id);
+        panels.push(panel);
+        stage.append(view.section);
+    }
+
+    function renderStats(panel) {
+        const view = views.get(panel.id);
+        view.levelEl.textContent = String(panel.level);
+        view.scoreEl.textContent = String(panel.score);
+    }
+
+    function measureBox(panel) {
+        return panel.boardEl.clientWidth;
+    }
+
+    function drawBoard(panel) {
+        const side = fitGridSide(panel.level, panel.side, measureBox(panel));
+        const total = side * side;
+        const oddIndex = rand(0, total - 1);
+        const colors = buildColors(panel.level);
+        const tiles = [];
+
+        for (let i = 0; i < total; i += 1) {
+            const tile = document.createElement('div');
+            tile.className = 'color-tile';
+            tile.style.setProperty('--tile-color', i === oddIndex ? colors.odd : colors.base, 'important');
+            if (i === oddIndex) panel.oddTile = tile;
+            tiles.push(tile);
+        }
+
+        panel.side = side;
+        panel.boardEl.style.setProperty('--grid-size', String(side));
+        panel.boardEl.replaceChildren(...tiles);
+    }
+
+    function setLocked(panel, locked) {
+        views.get(panel.id).section.toggleAttribute('data-locked', locked);
+    }
+
+    function lockPanel(panel) {
+        panel.lockedUntil = performance.now() + WRONG_LOCK_MS;
+        setLocked(panel, true);
+        clearTimeout(unlockTimers.get(panel.id));
+        unlockTimers.set(panel.id, setTimeout(() => {
+            if (!finished) setLocked(panel, false);
+        }, WRONG_LOCK_MS));
+    }
+
+    function handleTap(panel, tile) {
+        const now = performance.now();
+
+        if (finished || now >= deadline || now < panel.lockedUntil) return;
+
+        if (tile === panel.oddTile) {
+            panel.score += CORRECT_POINTS;
+            panel.level += 1;
+            renderStats(panel);
+            drawBoard(panel);
+            return;
+        }
+
+        panel.wrongTaps += 1;
+        lockPanel(panel);
+    }
+
+    function onPointerDown(event) {
+        const panel = panels[Number(event.currentTarget.dataset.panel)];
+        const tile = event.target instanceof Element ? event.target.closest('.color-tile') : null;
+
+        if (!panel || !tile || !panel.boardEl.contains(tile)) return;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        if (activePointers.has(event.pointerId)) return;
+
+        activePointers.set(event.pointerId, panel.id);
+        handleTap(panel, tile);
+    }
+
+    function releasePointer(event) {
+        activePointers.delete(event.pointerId);
+    }
+
+    panels.forEach((panel) => {
+        panel.boardEl.dataset.panel = String(panel.id);
+        panel.boardEl.addEventListener('pointerdown', onPointerDown);
+        renderStats(panel);
+        drawBoard(panel);
+    });
+
+    stage.addEventListener('pointerup', releasePointer);
+    stage.addEventListener('pointercancel', releasePointer);
+
+    function refitAll() {
+        resizeFrame = 0;
+        if (finished || destroyed) return;
+
+        panels.forEach((panel) => {
+            const next = fitGridSide(panel.level, panel.side, measureBox(panel));
+            if (next !== panel.side) drawBoard(panel);
+        });
+    }
+
+    const resizeObserver = typeof ResizeObserver === 'function'
+        ? new ResizeObserver(() => {
+            if (!resizeFrame) resizeFrame = requestAnimationFrame(refitAll);
+        })
+        : null;
+    resizeObserver?.observe(stage);
+
+    function showRemaining(seconds) {
+        if (seconds === remainingShown) return;
+        remainingShown = seconds;
+        if (countdownValue) countdownValue.textContent = formatClock(seconds);
+    }
+
+    function finish() {
+        if (finished || destroyed) return;
+        finished = true;
+        clearInterval(tickId);
+        showRemaining(0);
+
+        panels.forEach((panel) => {
+            clearTimeout(unlockTimers.get(panel.id));
+            setLocked(panel, false);
+            views.get(panel.id).section.dataset.over = '';
+        });
+
+        const { ranked, winners, draw } = rankPanels(panels);
+
+        result.title.textContent = draw ? i18n.mpDraw : fill(i18n.mpWinner, { name: winners[0].name });
+        result.list.replaceChildren(...ranked.map(({ panel, place }) => {
+            const item = document.createElement('li');
+            item.className = 'mp-ranking__item';
+            if (place === 1) item.dataset.first = '';
+
+            const placeEl = document.createElement('span');
+            placeEl.className = 'mp-ranking__place';
+            placeEl.textContent = String(place);
+            const nameEl = document.createElement('span');
+            nameEl.className = 'mp-ranking__name';
+            nameEl.textContent = panel.name;
+            const scoreEl = document.createElement('span');
+            scoreEl.className = 'mp-ranking__score';
+            scoreEl.textContent = `${i18n.mpScore}: ${panel.score}`;
+            const levelEl = document.createElement('span');
+            levelEl.className = 'mp-ranking__level';
+            levelEl.textContent = `${i18n.mpLevel}: ${panel.level}`;
+            item.append(placeEl, nameEl, scoreEl, levelEl);
+
+            return item;
+        }));
+
+        stopUi.closeModal({ restoreFocus: false });
+        resultUi.openModal();
+    }
+
+    function tick() {
+        const left = Math.ceil((deadline - performance.now()) / 1000);
+        showRemaining(left);
+        if (left <= 0) finish();
+    }
+
+    function pingAnalytics() {
+        if (analyticsSent || !analytics?.endpoint) return;
+        analyticsSent = true;
+        try {
+            postAnalytics(analytics).catch(() => {});
+        } catch (error) {
+            analyticsSent = true;
+        }
+    }
+
+    deadline = performance.now() + durationMs;
+    showRemaining(Math.ceil(durationMs / 1000));
+    tickId = setInterval(tick, TICK_MS);
+    pingAnalytics();
+
+    function destroy() {
+        if (destroyed) return;
+        destroyed = true;
+        finished = true;
+        clearInterval(tickId);
+        unlockTimers.forEach((id) => clearTimeout(id));
+        resizeObserver?.disconnect();
+        if (resizeFrame) cancelAnimationFrame(resizeFrame);
+        stage.removeEventListener('pointerup', releasePointer);
+        stage.removeEventListener('pointercancel', releasePointer);
+        stage.replaceChildren();
+        delete stage.dataset.count;
+    }
+
+    return { destroy, getPanels: () => panels };
+}

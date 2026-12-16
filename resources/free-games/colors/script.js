@@ -5,6 +5,8 @@ import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
 import { getGridSize, rand, buildColors } from './core';
+import { initMultiplayerSettings } from './multiplayer-settings';
+import { startMultiplayerSession } from './multiplayer';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
 (() => {
@@ -15,6 +17,12 @@ const FREE_GAME_CONFIG = window.__FREE_GAME_CONFIG__ || {};
 let level = 1;
 let score = 0;
 let canClick = false;
+let mpSettings = null;
+let mpSession = null;
+let mpLastSelection = null;
+let mpStarting = false;
+let mpStopUi = null;
+let mpResultUi = null;
 let roundTimer = null;
 let timeLeft = 20;
 let gameStartAt = 0;
@@ -896,6 +904,7 @@ function hideNameSection() {
 }
 
 function canStartGame() {
+    if (mpSettings && mpSettings.read().count >= 2) return true;
     return isNameAllowed(getPlayerName());
 }
 
@@ -1003,6 +1012,10 @@ function showStartState() {
 }
 
 async function startGame() {
+    if (mpSettings && mpSettings.read().count >= 2) {
+        startMultiplayer();
+        return;
+    }
     if (roundStartInFlight) {
         return;
     }
@@ -1085,6 +1098,54 @@ async function startGame() {
     updateHighScoreDisplay();
     startRound();
     startTimer();
+}
+
+const colorsSettingsRoot = document.getElementById('colors-settings');
+const mpStage = document.getElementById('mp-stage');
+
+async function startMultiplayer() {
+    if (mpStarting || !mpStage) return;
+    mpStarting = true;
+    try {
+        await loadBadWords();
+        launchMultiplayer(mpSettings.read());
+    } finally {
+        mpStarting = false;
+    }
+}
+
+function launchMultiplayer(selection) {
+    mpSession?.destroy();
+    mpLastSelection = selection;
+    setStartNotice('');
+    mpStage.hidden = false;
+    if (appRoot) appRoot.dataset.screen = 'multiplayer';
+    mpSession = startMultiplayerSession({
+        stage: mpStage,
+        countdownPill: document.getElementById('mp-countdown'),
+        resultUi: mpResultUi,
+        stopUi: mpStopUi,
+        result: {
+            title: document.getElementById('mp-result-title'),
+            list: document.getElementById('mp-ranking'),
+        },
+        selection,
+        i18n: TEXT,
+        defaultNames: Array.from(document.querySelectorAll('[data-mp-name]')).map((input) => input.placeholder),
+        isNameBlocked: (name) => !isNameAllowed(name),
+        analytics: { endpoint: String(FREE_GAME_CONFIG.analyticsUrl || ''), playTokens },
+        lockIcon: iconNode('mp-lock'),
+    });
+}
+
+function exitMultiplayer() {
+    mpSession?.destroy();
+    mpSession = null;
+    mpStopUi?.closeModal({ restoreFocus: false });
+    mpResultUi?.closeModal({ restoreFocus: false });
+    if (mpStage) mpStage.hidden = true;
+    showStartState();
+    readyBtn?.focus();
 }
 
 function updateScore() {
@@ -1606,6 +1667,34 @@ nameModalUi = initFreeGamePage({
     lockBody: true,
     onCloseRequest: () => closeNameModal(),
 });
+
+mpStopUi = initFreeGamePage({
+    rootSelector: null,
+    modalSelector: '#mp-stop-modal',
+    lockBody: true,
+    onCloseRequest: () => mpStopUi.closeModal(),
+});
+mpResultUi = initFreeGamePage({
+    rootSelector: null,
+    modalSelector: '#mp-result-modal',
+    lockBody: true,
+    onCloseRequest: () => exitMultiplayer(),
+});
+document.getElementById('mp-stop')?.addEventListener('click', () => mpStopUi.openModal());
+document.getElementById('mp-stop-confirm')?.addEventListener('click', () => exitMultiplayer());
+document.getElementById('mp-result-again')?.addEventListener('click', () => {
+    mpResultUi.closeModal({ restoreFocus: false });
+    launchMultiplayer(mpLastSelection);
+});
+document.getElementById('mp-result-setup')?.addEventListener('click', () => exitMultiplayer());
+if (colorsSettingsRoot) {
+    mpSettings = initMultiplayerSettings({
+        root: colorsSettingsRoot,
+        onChange: () => {
+            if (readyBtn) readyBtn.disabled = !canStartGame();
+        },
+    });
+}
 
 const leaderboardModal = document.getElementById('leaderboard-modal');
 const leaderboardOpenBtn = document.getElementById('colors-leaderboard-btn');
