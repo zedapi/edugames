@@ -38,7 +38,7 @@ export function initFreeGamePage({
         }
 
         queueMicrotask(() => {
-            const first = modal.querySelector('[data-modal-close]') || getFocusable()[0];
+            const first = modal.querySelector('[data-modal-initial]') || modal.querySelector('[data-modal-close]') || getFocusable()[0];
             if (first instanceof HTMLElement) {
                 first.focus();
             }
@@ -90,6 +90,10 @@ export function initFreeGamePage({
             }
 
             if (event.key === 'Escape') {
+                if (event.defaultPrevented) {
+                    return;
+                }
+
                 event.preventDefault();
                 onCloseRequest?.();
                 return;
