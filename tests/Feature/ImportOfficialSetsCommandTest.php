@@ -40,6 +40,7 @@ beforeEach(function (): void {
     });
 
     $this->owner = User::factory()->create();
+    config(['edugames.official_sets.owner_id' => $this->owner->id]);
 });
 
 afterEach(fn () => File::deleteDirectory($this->setsDir));
@@ -86,7 +87,7 @@ function officialSetsFor(User $owner)
 it('reports a dry run without writing anything', function (): void {
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
 
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id])
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir])
         ->expectsOutputToContain('Dry run')
         ->assertSuccessful();
 
@@ -96,7 +97,7 @@ it('reports a dry run without writing anything', function (): void {
 it('imports a tug of war set past the free question cap without spending the owner quota', function (): void {
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
 
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
         ->assertSuccessful();
 
     $set = officialSetsFor($this->owner)->sole();
@@ -118,7 +119,7 @@ it('imports a declared cover and reuses it when only set content changes', funct
     $cover = writeOfficialCover($this->setsDir);
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
 
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
         ->assertSuccessful();
 
     $set = officialSetsFor($this->owner)->sole();
@@ -135,7 +136,7 @@ it('imports a declared cover and reuses it when only set content changes', funct
         'title' => 'English Vocabulary: Farm Animals — Easy (A1)',
     ]));
 
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
         ->assertSuccessful();
 
     expect($set->fresh()->cover_media_id)->toBe($coverId)
@@ -148,7 +149,7 @@ it('reads a cover from the shared directory above the language directory', funct
     $cover = writeOfficialCover($this->setsDir);
     writeOfficialSet($languageDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
 
-    $this->artisan('content:import-official-sets', ['path' => $languageDir, '--owner' => $this->owner->getKey(), '--apply' => true])
+    $this->artisan('content:import-official-sets', ['path' => $languageDir, '--apply' => true])
         ->assertSuccessful();
 
     expect(ContentSet::query()->where('config->'.OfficialSetImporter::SOURCE_KEY, 'en-vocab-animals-a1')->firstOrFail()->cover_media_id)->not->toBeNull();
@@ -159,7 +160,7 @@ it('uploads a cover shared by several sets once and points every set at it', fun
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
     writeOfficialSet($this->setsDir, officialSet('en-vocab-pets-a1', ['cover' => $cover, 'title' => 'English Vocabulary: Pets — Easy (A1)']));
 
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->getKey(), '--apply' => true])
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
         ->assertSuccessful();
 
     $coverIds = ContentSet::query()->whereNotNull('config->'.OfficialSetImporter::SOURCE_KEY)->pluck('cover_media_id');
@@ -172,7 +173,7 @@ it('uploads a cover shared by several sets once and points every set at it', fun
 it('never shares a cover the builder replaced after the import', function (): void {
     $cover = writeOfficialCover($this->setsDir);
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
-    $import = fn () => $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->getKey(), '--apply' => true])->assertSuccessful();
+    $import = fn () => $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
     $import();
 
     $first = ContentSet::query()->where('config->'.OfficialSetImporter::SOURCE_KEY, 'en-vocab-animals-a1')->firstOrFail();
@@ -197,8 +198,10 @@ it('never borrows another owner\'s cover for a shared image', function (): void 
     $cover = writeOfficialCover($this->setsDir);
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
 
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $other->getKey(), '--apply' => true])->assertSuccessful();
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->getKey(), '--apply' => true])->assertSuccessful();
+    config(['edugames.official_sets.owner_id' => $other->getKey()]);
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
+    config(['edugames.official_sets.owner_id' => $this->owner->getKey()]);
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
 
     $mine = ContentSet::query()->where('owner_id', $this->owner->getKey())->firstOrFail();
 
@@ -264,7 +267,7 @@ it('rejects a cover path that escapes the official set directory', function (): 
     );
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => '../'.basename($outside)]));
 
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
         ->expectsOutputToContain('cover must stay inside the official set directory')
         ->assertFailed();
     File::delete($outside);
@@ -279,7 +282,7 @@ it('rejects a non-image cover without importing a valid sibling set', function (
     writeOfficialSet($this->setsDir, officialSet('a-valid-set'));
     writeOfficialSet($this->setsDir, officialSet('b-invalid-cover', ['cover' => 'covers/not-an-image.webp']));
 
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
         ->expectsOutputToContain('cover_image')
         ->expectsOutputToContain('nothing was written')
         ->assertFailed();
@@ -332,7 +335,7 @@ it('imports every supported game type with the builder item shapes', function ()
             ->all(),
     ]));
 
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
         ->assertSuccessful();
 
     $sets = officialSetsFor($this->owner)->keyBy(fn (ContentSet $set): string => data_get($set->config, OfficialSetImporter::SOURCE_KEY));
@@ -349,11 +352,11 @@ it('imports every supported game type with the builder item shapes', function ()
 
 it('leaves an unchanged set untouched and updates a changed one in place', function (): void {
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])->assertSuccessful();
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
     $set = officialSetsFor($this->owner)->sole();
 
     $this->travel(5)->minutes();
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
         ->expectsOutputToContain('Imported 0 set(s)')
         ->assertSuccessful();
 
@@ -361,7 +364,7 @@ it('leaves an unchanged set untouched and updates a changed one in place', funct
         ->and($set->fresh()->updated_at->equalTo($set->updated_at))->toBeTrue();
 
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['title' => 'English Vocabulary: Farm Animals — Easy (A1)']));
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])->assertSuccessful();
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
 
     expect(officialSetsFor($this->owner))->toHaveCount(1)
         ->and($set->fresh()->title)->toBe('English Vocabulary: Farm Animals — Easy (A1)')
@@ -372,7 +375,7 @@ it('writes nothing when any file in the batch is invalid', function (array $brok
     writeOfficialSet($this->setsDir, officialSet('a-valid-set'));
     writeOfficialSet($this->setsDir, officialSet('b-broken-set', $broken), 'b-broken-set');
 
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
         ->expectsOutputToContain('nothing was written')
         ->assertFailed();
 
@@ -389,10 +392,10 @@ it('writes nothing when any file in the batch is invalid', function (array $brok
 
 it('refuses to re-create a set its owner deleted', function (): void {
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])->assertSuccessful();
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
     officialSetsFor($this->owner)->sole()->delete();
 
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
         ->expectsOutputToContain('was deleted')
         ->assertFailed();
 
@@ -401,14 +404,14 @@ it('refuses to re-create a set its owner deleted', function (): void {
 
 it('keeps question ids by position when a changed set is re-imported', function (): void {
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])->assertSuccessful();
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
     $set = officialSetsFor($this->owner)->sole();
     $before = $set->items()->orderBy('sort_order')->pluck('id')->all();
 
     $changed = officialSet('en-vocab-animals-a1');
     $changed['questions'][0]['prompt'] = 'Which animal says moo?';
     writeOfficialSet($this->setsDir, $changed);
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])->assertSuccessful();
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
 
     expect($set->items()->orderBy('sort_order')->pluck('id')->all())->toBe($before)
         ->and($set->items()->orderBy('sort_order')->value('prompt'))->toBe('Which animal says moo?');
@@ -417,23 +420,25 @@ it('keeps question ids by position when a changed set is re-imported', function 
 it('never touches a set of another owner that carries the same source', function (): void {
     $other = User::factory()->create();
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $other->id, '--apply' => true])->assertSuccessful();
+    config(['edugames.official_sets.owner_id' => $other->id]);
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
+    config(['edugames.official_sets.owner_id' => $this->owner->id]);
     $foreign = officialSetsFor($other)->sole();
 
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['title' => 'English Vocabulary: Pets — Easy (A1)']));
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id, '--apply' => true])->assertSuccessful();
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
 
     expect($foreign->fresh()->title)->toBe('English Vocabulary: Animals — Easy (A1)')
         ->and(officialSetsFor($this->owner)->sole()->title)->toBe('English Vocabulary: Pets — Easy (A1)');
 });
 
 it('refuses a banned owner, a missing path and unreadable files', function (): void {
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir.'/missing', '--owner' => $this->owner->id])
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir.'/missing'])
         ->expectsOutputToContain('No set JSON files found')
         ->assertFailed();
 
     File::put($this->setsDir.'/not-json.json', '{oops');
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id])
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir])
         ->expectsOutputToContain('Invalid JSON')
         ->assertFailed();
     File::delete($this->setsDir.'/not-json.json');
@@ -442,7 +447,7 @@ it('refuses a banned owner, a missing path and unreadable files', function (): v
     $set['title'] = ['not', 'text'];
     $set['questions'][0]['options'][0] = ['nested'];
     writeOfficialSet($this->setsDir, $set);
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $this->owner->id])
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir])
         ->expectsOutputToContain('title must be a string')
         ->assertFailed();
     File::delete($this->setsDir.'/array-fields.json');
@@ -450,8 +455,41 @@ it('refuses a banned owner, a missing path and unreadable files', function (): v
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
     $banned = User::factory()->create();
     $banned->forceFill(['is_ban' => true])->save();
-    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $banned->id, '--apply' => true])
+    config(['edugames.official_sets.owner_id' => $banned->id]);
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
         ->expectsOutputToContain('banned')
+        ->assertFailed();
+
+    expect(ContentSet::withTrashed()->count())->toBe(0);
+});
+
+it('takes no author from the operator', function (): void {
+    $other = User::factory()->create();
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+
+    expect(fn () => $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--owner' => $other->id, '--apply' => true])->run())
+        ->toThrow(Symfony\Component\Console\Exception\InvalidOptionException::class, '--owner');
+
+    expect(ContentSet::withTrashed()->count())->toBe(0);
+});
+
+it('fails when the configured official account does not exist', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    config(['edugames.official_sets.owner_id' => User::query()->max('id') + 1000]);
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
+        ->expectsOutputToContain('does not exist or is banned')
+        ->assertFailed();
+
+    expect(ContentSet::withTrashed()->count())->toBe(0);
+});
+
+it('fails when the configured official account is banned', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $this->owner->forceFill(['is_ban' => true])->save();
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
+        ->expectsOutputToContain('does not exist or is banned')
         ->assertFailed();
 
     expect(ContentSet::withTrashed()->count())->toBe(0);

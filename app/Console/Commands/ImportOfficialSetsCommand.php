@@ -10,7 +10,6 @@ class ImportOfficialSetsCommand extends Command
 {
     protected $signature = 'content:import-official-sets
         {path : A set JSON file or a directory of them}
-        {--owner=2 : users.id that authors the sets}
         {--apply : Write the sets; without it the command only reports}';
 
     protected $description = 'Validate platform-authored game sets and create or update them (idempotent by source).';
@@ -28,10 +27,11 @@ class ImportOfficialSetsCommand extends Command
 
         sort($files);
 
-        $owner = User::query()->find((int) $this->option('owner'));
+        $ownerId = (int) config('edugames.official_sets.owner_id');
+        $owner = User::query()->find($ownerId);
 
         if (! $owner instanceof User || $owner->isBanned()) {
-            $this->error('The --owner account does not exist or is banned.');
+            $this->error("The official sets account #{$ownerId} (edugames.official_sets.owner_id) does not exist or is banned.");
 
             return self::FAILURE;
         }

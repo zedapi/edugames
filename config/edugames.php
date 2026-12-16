@@ -702,6 +702,12 @@ return [
         ],
     ],
 
+    'official_sets' => [
+        // A mistyped id would republish every official set under a stranger's name,
+        // so the author is a constant rather than something an operator can pass.
+        'owner_id' => 2,
+    ],
+
     'brevo' => [
         'api_url' => 'https://api.brevo.com/v3/smtp/email',
         'api_key' => env('BREVO_API_KEY'),
