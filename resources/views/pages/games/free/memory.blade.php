@@ -74,6 +74,7 @@
 
 @push('head')
     @vite('resources/free-games/memory/entry.js')
+    <meta name="color-scheme" content="light dark">
     @include('partials.game-background')
 @endpush
 

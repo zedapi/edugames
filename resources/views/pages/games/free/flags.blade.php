@@ -96,6 +96,7 @@
 
 @push('head')
     @vite('resources/free-games/flags/entry.js')
+    <meta name="color-scheme" content="light dark">
     @include('partials.game-background')
 @endpush
 
