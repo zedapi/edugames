@@ -219,6 +219,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         addEventListener: () => {},
         removeEventListener: () => {},
         matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
+        getComputedStyle: () => ({ getPropertyValue: () => '1' }),
         requestAnimationFrame: () => 0,
         cancelAnimationFrame: () => {},
         setTimeout: () => 0,

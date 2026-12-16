@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+
+import { loadFreeGame, settle } from './support/free-game-harness.mjs';
+
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+    globalThis.fetch = originalFetch;
+});
+
+const ok = async () => ({ ok: true, status: 200, text: async () => '{"ok":true}', json: async () => ({ ok: true, rankings: [] }) });
+
+async function boot() {
+    const harness = loadFreeGame('mental-arithmetic', { fetch: ok });
+
+    for (let pass = 0; pass < 5; pass += 1) await settle();
+
+    return harness;
+}
+
+function press(harness, id, { repeat = false } = {}) {
+    const element = harness.document.getElementById(id);
+    let prevented = false;
+
+    element.listeners.keydown?.forEach((handler) => handler({ repeat, preventDefault: () => { prevented = true; } }));
+
+    return prevented;
+}
+
+describe('mental arithmetic advance guard', () => {
+    it('ignores a press inside the first 250 ms and accepts the next one', async () => {
+        const harness = await boot();
+        harness.context.performance.now = () => 1000;
+        harness.realm("advanced = false; waitForAdvance(document.getElementById('ma-feedback-next')).then((value) => { advanced = value; })");
+
+        harness.context.performance.now = () => 1249;
+        harness.click('ma-feedback-next');
+        await settle();
+        assert.equal(harness.realm('advanced'), false, 'a press at 249 ms advanced');
+
+        harness.context.performance.now = () => 1250;
+        harness.click('ma-feedback-next');
+        await settle();
+        assert.equal(harness.realm('advanced'), true, 'a press at 250 ms did not advance');
+    });
+
+    it('ignores the click a held key repeats and accepts the next fresh press', async () => {
+        const harness = await boot();
+        harness.context.performance.now = () => 1000;
+        harness.realm("advanced = false; waitForAdvance(document.getElementById('ma-reveal-next')).then((value) => { advanced = value; })");
+        harness.context.performance.now = () => 2000;
+
+        assert.equal(press(harness, 'ma-reveal-next', { repeat: true }), true, 'the repeated keydown kept its default action');
+        harness.click('ma-reveal-next');
+        await settle();
+        assert.equal(harness.realm('advanced'), false, 'a held key advanced');
+
+        harness.context.setTimeout = (callback) => {
+            callback();
+
+            return 0;
+        };
+        harness.document.getElementById('ma-reveal-next').listeners.keyup.forEach((handler) => handler({}));
+        harness.click('ma-reveal-next');
+        await settle();
+        assert.equal(harness.realm('advanced'), true, 'a fresh press after the key was released did not advance');
+    });
+
+    it('releases a pending screen when the run is aborted', async () => {
+        const harness = await boot();
+        harness.realm("settled = null; waitForAdvance(document.getElementById('ma-ask-btn')).then((value) => { settled = value; }); abortRun();");
+        await settle();
+
+        assert.equal(harness.realm('settled'), false, 'the pending promise survived the abort');
+    });
+});
+
+async function finishWith(correct) {
+    const harness = await boot();
+
+    harness.realm(`showStage(); runId = 1; session = { examples: new Array(10).fill({}), results: [], correctCount: ${correct}, method: 'individual', stage: 1, startAt: 0 }; finishSession(1);`);
+    await settle();
+
+    const text = (id) => harness.document.getElementById(id).textContent;
+
+    return {
+        title: text('result-title'),
+        headline: text('result-percent'),
+        note: text('ma-summary-note'),
+        nextHidden: harness.document.getElementById('ma-next-stage-btn').hidden,
+        passed: harness.realm('passedStages.includes(1)'),
+        againPrimary: harness.document.getElementById('ma-again-btn').classList.contains('restart-btn'),
+    };
+}
+
+describe('mental arithmetic stage result', () => {
+    it('passes a stage at exactly 7 of 10 and offers the next one', async () => {
+        const result = await finishWith(7);
+
+        assert.equal(result.passed, true);
+        assert.equal(result.headline, '7 / 10');
+        assert.equal(result.title, 'Stage 1 passed');
+        assert.equal(result.nextHidden, false);
+        assert.equal(result.againPrimary, false, 'Play again is primary while a next stage exists');
+        assert.match(result.note, /^Next: /);
+    });
+
+    it('does not pass at 6 of 10 and states the pass mark', async () => {
+        const result = await finishWith(6);
+
+        assert.equal(result.passed, false);
+        assert.equal(result.title, 'Stage 1 not passed yet');
+        assert.equal(result.nextHidden, true);
+        assert.equal(result.againPrimary, true, 'Play again is primary when there is no next stage');
+        assert.equal(result.note, 'You need at least 7 correct answers to pass.');
+    });
+});

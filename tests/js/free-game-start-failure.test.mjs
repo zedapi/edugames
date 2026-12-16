@@ -118,3 +118,51 @@ describe('free game quota refusal', () => {
         });
     }
 });
+
+async function refusedFromResult(trigger, { stageBefore = null } = {}) {
+    const fetch = async (url) => {
+        if (String(url).startsWith('/round')) {
+            return { ok: false, status: 403, text: async () => '{"ok":false,"error":"Round IP mismatch"}', json: async () => ({ ok: false, error: 'Round IP mismatch' }) };
+        }
+
+        return { ok: true, status: 200, text: async () => '{"ok":true,"words":[]}', json: async () => ({ ok: true, words: [] }) };
+    };
+    const harness = loadFreeGame('mental-arithmetic', { fetch, i18n: { roundBlocked: MESSAGE } });
+
+    for (let pass = 0; pass < 5; pass += 1) await settle();
+
+    harness.realm(`showStage(); session = { examples: [], results: [], correctCount: 0, method: 'individual', stage: 1, nextStage: ${stageBefore} }; openSummaryModal();`);
+    harness.click(trigger);
+
+    for (let pass = 0; pass < 10; pass += 1) await settle();
+
+    const rendered = [...harness.elements.values()];
+    const alert = rendered.find((element) => element.textContent === MESSAGE && harness.isVisible(element));
+
+    return {
+        alertShown: Boolean(alert),
+        stageHidden: harness.document.getElementById('ma-stage').hidden,
+        settingsHidden: harness.document.getElementById('ma-settings').hidden,
+        screen: harness.realm('appRoot ? appRoot.dataset.screen : null'),
+        selectedStage: harness.realm('settings.stage'),
+    };
+}
+
+describe('mental arithmetic start refused from the result screen', () => {
+    it('lands on the start screen with a visible alert when Play again is refused', async () => {
+        const state = await refusedFromResult('ma-again-btn');
+
+        assert.equal(state.stageHidden, true, 'the finished board is still showing');
+        assert.equal(state.settingsHidden, false, 'the start screen is hidden');
+        assert.equal(state.alertShown, true, 'the refusal is not visible');
+    });
+
+    it('lands on the start screen with the next stage selected when Next stage is refused', async () => {
+        const state = await refusedFromResult('ma-next-stage-btn', { stageBefore: 2 });
+
+        assert.equal(state.stageHidden, true, 'the finished board is still showing');
+        assert.equal(state.settingsHidden, false, 'the start screen is hidden');
+        assert.equal(state.alertShown, true, 'the refusal is not visible');
+        assert.equal(state.selectedStage, 2, 'the next stage was not applied before the start');
+    });
+});

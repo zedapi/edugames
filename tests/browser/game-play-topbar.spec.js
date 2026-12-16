@@ -24,7 +24,7 @@ const LONG_COUNTERS = {
     grouping: { '[data-progress]': '100%', '[data-correct]': '128', '[data-mistakes]': '145', '[data-remaining]': '120' },
     'odd-one-out': { '#timerValue': '12:45', '#currentRound': '118', '#totalRounds': '120', '#scoreValueMini': '12500' },
     tickets: { '.game-play-topbar strong': '120' },
-    'mental-arithmetic': { '#level-val': '10', '#score-val': '12500', '#high-score-val': '98000' },
+    'mental-arithmetic': { '#score-val': '12500', '#high-score-val': '98000' },
     colors: { '#level-val': '10', '#score-val': '12500', '#high-score-val': '98000' },
     memory: { '#level-val': '10', '#score-val': '12500', '#high-score-val': '98000' },
     flags: { '#correct-val': '200', '#total-val': '200', '#high-score-val': '200/200' },
@@ -132,7 +132,7 @@ const expectContract = (result, { centred = true } = {}) => {
     }
 };
 
-for (const width of [320, 360, 768, 1024]) {
+for (const width of [320, 360, 390, 768, 1024]) {
     test.describe(`play top bar at ${width}px`, () => {
         test.use({ viewport: { width, height: 800 }, hasTouch: width < 1024, isMobile: width < 1024 });
 
@@ -145,6 +145,28 @@ for (const width of [320, 360, 768, 1024]) {
                 expectContract(await page.evaluate(contract), { centred: view.startsWith('baraban') && width <= 390 });
             });
         }
+    });
+}
+
+for (const width of [320, 360, 390, 768]) {
+    test.describe(`mental arithmetic play-screen bar at ${width}px`, () => {
+        test.use({ viewport: { width, height: 800 }, hasTouch: true, isMobile: true });
+
+        test('keeps the shared bar contract with the example counter and the score showing', async ({ page }) => {
+            await open(page, 'mental-arithmetic');
+            await page.evaluate(() => {
+                document.querySelector('.free-game-app').dataset.screen = 'play';
+                const counter = document.getElementById('ma-progress');
+                counter.hidden = false;
+                document.getElementById('ma-progress-value').textContent = '20/20';
+                document.getElementById('score-val').textContent = '12500';
+            });
+
+            await expect(page.locator('#ma-progress')).toBeVisible();
+            await expect(page.locator('#score-val')).toBeVisible();
+            await expect(page.locator('#ma-record')).toBeHidden();
+            expectContract(await page.evaluate(contract));
+        });
     });
 }
 
