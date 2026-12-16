@@ -1047,7 +1047,6 @@ async function startGame() {
     closeResultModal();
 
     gameRunId += 1;
-    pageUi?.setPanel('play');
     hideNameSection();
     playSound(sounds.intro);
     if (gamePlay) gamePlay.classList.remove('hidden');

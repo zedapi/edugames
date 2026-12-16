@@ -1379,7 +1379,6 @@ async function startGame() {
     if (scoreVal) scoreVal.textContent = '0';
     updateLevelPill();
 
-    pageUi?.setPanel('play');
     runSession(my);
 }
 
