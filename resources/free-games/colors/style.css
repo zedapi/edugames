@@ -678,44 +678,6 @@
     grid-area: auto;
 }
 
-/* Under 400px of height the action row stays in the scrollport whatever else scrolls. */
-@media (max-height: 30rem) {
-    .free-game-page[data-game="colors"] .modal-card {
-        padding-block: 14px 10px;
-    }
-
-    .free-game-page[data-game="colors"] .modal-icon {
-        display: none;
-    }
-
-    .free-game-page[data-game="colors"] .modal-score {
-        margin: 6px 0;
-        font-size: clamp(1.5rem, 7vh, 2rem);
-    }
-
-    .free-game-page[data-game="colors"] .modal-message {
-        margin-bottom: 10px;
-    }
-
-    .free-game-page[data-game="colors"] .modal-stats {
-        margin-bottom: 10px;
-        padding: 10px;
-    }
-
-    .free-game-page[data-game="colors"] .modal-buttons {
-        flex-direction: row;
-        position: sticky;
-        bottom: -10px;
-        margin-top: 10px;
-        padding-block: 8px;
-        background: #ffffff;
-    }
-
-    .dark .free-game-page[data-game="colors"] .modal-buttons {
-        background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(17, 24, 39, 0.82));
-    }
-}
-
 .free-game-page[data-game="colors"] .free-game-shell {
     align-items: flex-start;
     overflow: hidden auto;

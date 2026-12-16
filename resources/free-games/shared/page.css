@@ -1104,9 +1104,15 @@
 }
 
 .modal-buttons {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
     display: flex;
     gap: 10px;
     margin-top: 18px;
+    padding-top: 8px;
+    background: var(--game-surface);
+    box-shadow: 0 40px 0 0 var(--game-surface);
 }
 
 .restart-btn {
@@ -1254,6 +1260,39 @@
 
     .modal-buttons {
         flex-direction: column;
+    }
+}
+
+@media (max-height: 30rem) {
+    .free-game-page[data-game] .modal-overlay .modal-card {
+        padding-block: 14px 10px;
+    }
+
+    .free-game-page[data-game] .modal-overlay .modal-icon {
+        display: none;
+    }
+
+    .free-game-page[data-game] .modal-overlay .modal-score {
+        margin: 6px 0;
+        font-size: clamp(1.5rem, 7vh, 2rem);
+    }
+
+    .free-game-page[data-game] .modal-overlay .modal-message {
+        margin-bottom: 10px;
+    }
+
+    .free-game-page[data-game] .modal-overlay .modal-stats {
+        margin-bottom: 10px;
+        padding: 10px;
+    }
+
+    .free-game-page[data-game] .modal-overlay .modal-buttons {
+        flex-flow: row wrap;
+        margin-top: 10px;
+    }
+
+    .free-game-page[data-game] .modal-overlay .modal-buttons > * {
+        flex: 1 1 8rem;
     }
 }
 
