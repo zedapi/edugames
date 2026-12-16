@@ -1,0 +1,216 @@
+{
+  "source": "en-odd-one-out-medium-02",
+  "game_key": "odd_one_out",
+  "title": "Geometric shapes and Units of measurement",
+  "description": "20 questions on Geometric shapes and Units of measurement: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Triangle",
+        "Centimeter",
+        "Square",
+        "Trapezoid"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Triangle",
+        "Circle",
+        "Meter",
+        "Rhombus"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Kilometer",
+        "Triangle",
+        "Rectangle",
+        "Rhombus"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Triangle",
+        "Rhombus",
+        "Trapezoid",
+        "Decimeter"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Square",
+        "Circle",
+        "Rhombus",
+        "Micrometer"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Square",
+        "Rectangle",
+        "Rhombus",
+        "Millimeter"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Square",
+        "Rhombus",
+        "Centimeter",
+        "Trapezoid"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Circle",
+        "Meter",
+        "Rectangle",
+        "Trapezoid"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Rectangle",
+        "Rhombus",
+        "Kilometer",
+        "Trapezoid"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Triangle",
+        "Decimeter",
+        "Square",
+        "Rectangle"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Engineer",
+        "Millimeter",
+        "Meter",
+        "Micrometer"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Farmer",
+        "Millimeter",
+        "Kilometer",
+        "Micrometer"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Centimeter",
+        "Meter",
+        "Carpenter",
+        "Kilometer"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Centimeter",
+        "Meter",
+        "Micrometer",
+        "Cook"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Doctor",
+        "Centimeter",
+        "Kilometer",
+        "Micrometer"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Meter",
+        "Teacher",
+        "Kilometer",
+        "Decimeter"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Meter",
+        "Decimeter",
+        "Micrometer",
+        "Engineer"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Millimeter",
+        "Farmer",
+        "Centimeter",
+        "Meter"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Millimeter",
+        "Centimeter",
+        "Carpenter",
+        "Decimeter"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Cook",
+        "Millimeter",
+        "Meter",
+        "Kilometer"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

@@ -41,6 +41,7 @@ dataset('page counted games', [
     'jeopardy' => [GameContentService::GAME_JEOPARDY, 'jeopardy'],
     'tickets' => [GameContentService::GAME_TICKETS, 'tickets'],
     'true-false' => [GameContentService::GAME_TRUE_FALSE, 'true-false'],
+    'odd-one-out' => [GameContentService::GAME_ODD_ONE_OUT, 'odd-one-out'],
     'match-pairs' => [GameContentService::GAME_MATCH_PAIRS, 'match-pairs'],
     'grouping' => [GameContentService::GAME_GROUPING, 'grouping'],
 ]);

@@ -195,6 +195,27 @@ return [
                 ],
             ],
         ],
+        'odd_one_out' => [
+            'title' => 'How is Odd One Out played?',
+            'what' => 'Odd One Out is a quick game of reasoning. Each question shows four items and one of them does not belong with the others; the player taps it. A round is up to ten questions in a shuffled order, and every question gets one attempt: a wrong tap shows the right item and the game moves on. Time, progress and score are shown on screen.',
+            'steps' => [
+                'Choose a set and open the game.',
+                'Read the prompt and look at the four items.',
+                'Tap the item that does not belong with the others.',
+                'At the end, look at the score and time and talk through the questions that were hard.',
+            ],
+            'fit' => 'It suits a quick warm-up or a revision of a topic: sorting into groups, finding a shared rule, spotting what does not fit. You write the questions yourself: four items, one that does not belong, and a short prompt such as "Which one is not a fruit?". A learner can also play it alone on a phone. You can play it with any public set or with a set you made yourself.',
+            'faq' => [
+                [
+                    'question' => 'How do I write the questions?',
+                    'answer' => 'When you create a set, you type a short prompt and four items, then mark the one that does not belong.',
+                ],
+                [
+                    'question' => 'Can a question be answered twice?',
+                    'answer' => 'No. Each question gets one attempt: after a tap the right item is shown and the next question follows.',
+                ],
+            ],
+        ],
     ],
     'create_title' => 'Create question set',
     'create_subtitle' => 'Questions are saved as one content set and can be reused in games.',
@@ -753,6 +774,9 @@ return [
         'test_options' => 'Test questions must have at least two options.',
         'correct_option' => 'Select the correct answer for the test question.',
         'true_false_boolean_only' => 'A true/false set can only contain boolean statements.',
+        'odd_one_out_test_only' => 'An Odd One Out set can only contain multiple-choice questions.',
+        'odd_one_out_four_items' => 'Each Odd One Out question needs exactly four items.',
+        'odd_one_out_distinct_items' => 'The four items of a question must all be different.',
         'correct_bool' => 'Select True or False as the correct answer.',
         'multi_options' => 'Multiple answer questions must have at least two options.',
         'multi_correct' => 'Select at least two correct answers.',

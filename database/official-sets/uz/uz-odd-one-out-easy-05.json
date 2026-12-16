@@ -1,0 +1,217 @@
+{
+  "source": "uz-odd-one-out-easy-05",
+  "game_key": "odd_one_out",
+  "title": "Musiqa asboblari va Sport turlari",
+  "description": "Musiqa asboblari va Sport turlari mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Doira",
+        "Rubob",
+        "Gitara",
+        "Voleybol"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Doira",
+        "Tennis",
+        "Rubob",
+        "Pianino"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Doira",
+        "Suzish",
+        "Gitara",
+        "Pianino"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Boks",
+        "Dutor",
+        "Rubob",
+        "Gitara"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Dutor",
+        "Rubob",
+        "Futbol",
+        "Pianino"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Basketbol",
+        "Dutor",
+        "Gitara",
+        "Pianino"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Rubob",
+        "Gitara",
+        "Nay",
+        "Voleybol"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tennis",
+        "Rubob",
+        "Nay",
+        "Pianino"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Suzish",
+        "Doira",
+        "Dutor",
+        "Rubob"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Doira",
+        "Dutor",
+        "Boks",
+        "Nay"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Futbol",
+        "Tennis",
+        "Uzum",
+        "Suzish"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Futbol",
+        "Suzish",
+        "Boks",
+        "Shaftoli"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Basketbol",
+        "Voleybol",
+        "Suzish",
+        "O'rik"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Basketbol",
+        "Olma",
+        "Tennis",
+        "Suzish"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Basketbol",
+        "Suzish",
+        "Boks",
+        "Nok"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Voleybol",
+        "Banan",
+        "Tennis",
+        "Boks"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Uzum",
+        "Tennis",
+        "Suzish",
+        "Boks"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Futbol",
+        "Shaftoli",
+        "Basketbol",
+        "Tennis"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Futbol",
+        "Basketbol",
+        "O'rik",
+        "Boks"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Futbol",
+        "Voleybol",
+        "Olma",
+        "Suzish"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

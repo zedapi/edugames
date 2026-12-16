@@ -30,6 +30,7 @@ class GuestGateController extends Controller
         'games.jeopardy.play',
         'games.tickets.play',
         'games.true-false.play',
+        'games.odd-one-out.play',
         // The library reader's preview boundary shows the same gate, so a guest who
         // signs in from it must land back on the page they were reading. A path not in
         // this list is dropped silently.

@@ -308,6 +308,7 @@ it('advertises the same ceiling to every builder that the form request enforces'
         GameContentService::GAME_TUG_OF_WAR => 'max: 10',
         GameContentService::GAME_BARABAN => 'max: 10',
         GameContentService::GAME_TRUE_FALSE => 'max: 10',
+        GameContentService::GAME_ODD_ONE_OUT => 'max: 10',
         GameContentService::GAME_MATCH_PAIRS => 'max: 10',
         GameContentService::GAME_GROUPING => '\u0022max_elements\u0022:10',
         GameContentService::GAME_JEOPARDY => '\u0022maxCells\u0022:12',

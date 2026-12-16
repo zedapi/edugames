@@ -1,0 +1,217 @@
+{
+  "source": "en-odd-one-out-easy-02",
+  "game_key": "odd_one_out",
+  "title": "Transport and School supplies",
+  "description": "20 questions on Transport and School supplies: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Bus",
+        "Notebook",
+        "Train",
+        "Tram"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Bus",
+        "Ruler",
+        "Airplane",
+        "Tram"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Taxi",
+        "Train",
+        "Eraser",
+        "Airplane"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Chalk",
+        "Taxi",
+        "Train",
+        "Tram"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Taxi",
+        "Airplane",
+        "Tram",
+        "Pencil"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Train",
+        "Pen",
+        "Airplane",
+        "Bicycle"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Notebook",
+        "Train",
+        "Bicycle",
+        "Tram"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Ruler",
+        "Bus",
+        "Taxi",
+        "Train"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Eraser",
+        "Bus",
+        "Taxi",
+        "Bicycle"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Bus",
+        "Train",
+        "Airplane",
+        "Chalk"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Pencil",
+        "Eraser",
+        "Chalk",
+        "Bed"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Pen",
+        "Notebook",
+        "Cabinet",
+        "Eraser"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Pen",
+        "Ruler",
+        "Shelf",
+        "Eraser"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Pen",
+        "Chair",
+        "Eraser",
+        "Chalk"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Table",
+        "Notebook",
+        "Ruler",
+        "Chalk"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Ruler",
+        "Eraser",
+        "Sofa",
+        "Chalk"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Pencil",
+        "Pen",
+        "Bed",
+        "Ruler"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Pencil",
+        "Cabinet",
+        "Pen",
+        "Chalk"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Pencil",
+        "Notebook",
+        "Eraser",
+        "Shelf"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Pencil",
+        "Ruler",
+        "Eraser",
+        "Chair"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

@@ -67,6 +67,11 @@ return [
             'title' => "To'g'ri / Noto'g'ri o'yini - EduGames.uz",
             'description' => "To'g'ri / Noto'g'ri: bayonotni baholab kartani suradigan tezkor bepul o'yin. Sinfda tekshiruv uchun tayyor savol to'plamlari yoki o'zingiz tuzgan to'plam.",
         ],
+        'games_odd-one-out_hub' => [
+            'title' => "Ortiqchasini top o'yini - EduGames.uz",
+            'description' => "Ortiqchasini top: to'rttadan mos kelmaydigan narsani topadigan bepul o'yin. Sinfda isinish uchun tayyor savol to'plamlari yoki o'zingiz tuzgan to'plam.",
+            'keywords' => "ortiqchasini top o'yini, ortiqchasini top, tasniflash o'yini, sinf o'yinlari, bepul ta'limiy o'yinlar, viktorina",
+        ],
         'games_speed-reading_hub' => [
             'title' => "O'qish marafoni - EduGames.uz",
             'description' => "O'qish marafoni: o'quvchi matnni ovoz chiqarib o'qiydi, o'qituvchi so'zlarni belgilaydi va daqiqasiga to'g'ri o'qilgan so'z soni chiqadi. Tayyor matnlar bepul yoki o'zingiznikini yozing.",

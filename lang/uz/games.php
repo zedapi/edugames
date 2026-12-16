@@ -195,6 +195,27 @@ return [
                 ],
             ],
         ],
+        'odd_one_out' => [
+            'title' => "Ortiqchasini top o'yini qanday o'ynaladi?",
+            'what' => "Ortiqchasini top — mantiqiy fikrlashga oid tezkor o'yin. Har bir savolda to'rtta narsa ko'rsatiladi va ulardan biri qolganlariga mos kelmaydi; o'yinchi shuni bosadi. Bir bosqich aralashtirilgan tartibdagi o'ntagacha savoldan iborat va har bir savolga bitta urinish beriladi: noto'g'ri bosilsa, to'g'ri javob ko'rsatiladi va o'yin davom etadi. Vaqt, jarayon va ball ekranda ko'rinib turadi.",
+            'steps' => [
+                "To'plamni tanlang va o'yinni oching.",
+                "Savolni o'qing va to'rtta narsaga qarang.",
+                'Qolganlariga mos kelmaydigan narsani bosing.',
+                "Oxirida ball va vaqtni ko'rib, qiyin bo'lgan savollarni muhokama qiling.",
+            ],
+            'fit' => "U mavzuni tezkor boshlash yoki takrorlash uchun mos: guruhlarga ajratish, umumiy qoidani topish, nima mos kelmasligini payqash. Savollarni o'zingiz yozasiz: to'rtta narsa, ulardan biri mos kelmaydi va \"Qaysi biri meva emas?\" kabi qisqa savol. O'quvchi uni telefonda yolg'iz ham o'ynay oladi. Uni istalgan ommaviy to'plam yoki o'zingiz tuzgan to'plam bilan o'ynash mumkin.",
+            'faq' => [
+                [
+                    'question' => 'Savollarni qanday tuzaman?',
+                    'answer' => "To'plam yaratishda qisqa savol va to'rtta narsani yozasiz, so'ng mos kelmaydiganini belgilaysiz.",
+                ],
+                [
+                    'question' => 'Savolga ikki marta javob berish mumkinmi?',
+                    'answer' => "Yo'q. Har bir savolga bitta urinish beriladi: bosilgandan keyin to'g'ri narsa ko'rsatiladi va keyingi savol keladi.",
+                ],
+            ],
+        ],
     ],
     'create_title' => "Savol to'plami yaratish",
     'create_subtitle' => "Savol to'plamini bir marta yarating va uni istalgan o'yinda qayta ishlating.",
@@ -753,6 +774,9 @@ return [
         'test_options' => "Test savolda kamida 2 ta variant bo'lishi kerak.",
         'correct_option' => "Test savol uchun to'g'ri javobni tanlang.",
         'true_false_boolean_only' => 'To\'g\'ri/Noto\'g\'ri to\'plamida faqat mantiqiy savollar bo\'lishi mumkin.',
+        'odd_one_out_test_only' => "Ortiqchasini top to'plamida faqat test savollari bo'lishi mumkin.",
+        'odd_one_out_four_items' => "Ortiqchasini top o'yinida har bir savolda aynan to'rtta element bo'lishi kerak.",
+        'odd_one_out_distinct_items' => "Savolning to'rtta elementi bir-biridan farq qilishi kerak.",
         'correct_bool' => "To'g'ri yoki noto'g'ri javobni belgilang.",
         'multi_options' => "Ko'p javobli savolda kamida ikkita variant bo'lishi kerak.",
         'multi_correct' => "Kamida ikkita to'g'ri javobni belgilang.",

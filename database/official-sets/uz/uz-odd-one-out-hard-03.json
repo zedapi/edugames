@@ -1,0 +1,217 @@
+{
+  "source": "uz-odd-one-out-hard-03",
+  "game_key": "odd_one_out",
+  "title": "Astronomiya va Geografik obyektlar",
+  "description": "Astronomiya va Geografik obyektlar mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "astronomiya",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tumanlik",
+        "Asteroid",
+        "Plato",
+        "Sayyora"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Vodiy",
+        "Tumanlik",
+        "Kometa",
+        "Sayyora"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Asteroid",
+        "Kometa",
+        "Yulduz",
+        "Yarimorol"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Asteroid",
+        "Yulduz",
+        "Arxipelag",
+        "Sayyora"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Galaktika",
+        "Bo'g'oz",
+        "Tumanlik",
+        "Asteroid"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Galaktika",
+        "Qo'ltiq",
+        "Tumanlik",
+        "Yulduz"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Plato",
+        "Galaktika",
+        "Asteroid",
+        "Kometa"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Vodiy",
+        "Galaktika",
+        "Asteroid",
+        "Sayyora"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Yarimorol",
+        "Galaktika",
+        "Kometa",
+        "Sayyora"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tumanlik",
+        "Asteroid",
+        "Arxipelag",
+        "Kometa"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Arxipelag",
+        "Plato",
+        "Vodiy",
+        "Interfeys"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Bo'g'oz",
+        "Algoritm",
+        "Qo'ltiq",
+        "Vodiy"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Qo'ltiq",
+        "Ma'lumotlar bazasi",
+        "Plato",
+        "Vodiy"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Yarimorol",
+        "Arxipelag",
+        "Qo'ltiq",
+        "Shifrlash"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Yarimorol",
+        "Arxipelag",
+        "Vodiy",
+        "Operatsion tizim"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Yarimorol",
+        "Bo'g'oz",
+        "Plato",
+        "Protokol"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Yarimorol",
+        "Qo'ltiq",
+        "Interfeys",
+        "Plato"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Yarimorol",
+        "Plato",
+        "Algoritm",
+        "Vodiy"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ma'lumotlar bazasi",
+        "Arxipelag",
+        "Bo'g'oz",
+        "Plato"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Arxipelag",
+        "Shifrlash",
+        "Qo'ltiq",
+        "Plato"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

@@ -1,0 +1,217 @@
+{
+  "source": "en-odd-one-out-hard-03",
+  "game_key": "odd_one_out",
+  "title": "Astronomy and Geographic objects",
+  "description": "20 questions on Astronomy and Geographic objects: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "astronomiya",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Nebula",
+        "Asteroid",
+        "Plateau",
+        "Planet"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Valley",
+        "Nebula",
+        "Comet",
+        "Planet"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Asteroid",
+        "Comet",
+        "Star",
+        "Peninsula"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Asteroid",
+        "Star",
+        "Archipelago",
+        "Planet"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Galaxy",
+        "Strait",
+        "Nebula",
+        "Asteroid"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Galaxy",
+        "Bay",
+        "Nebula",
+        "Star"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Plateau",
+        "Galaxy",
+        "Asteroid",
+        "Comet"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Valley",
+        "Galaxy",
+        "Asteroid",
+        "Planet"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Peninsula",
+        "Galaxy",
+        "Comet",
+        "Planet"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Nebula",
+        "Asteroid",
+        "Archipelago",
+        "Comet"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Archipelago",
+        "Plateau",
+        "Valley",
+        "Interface"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Strait",
+        "Algorithm",
+        "Bay",
+        "Valley"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Bay",
+        "Database",
+        "Plateau",
+        "Valley"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Peninsula",
+        "Archipelago",
+        "Bay",
+        "Encryption"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Peninsula",
+        "Archipelago",
+        "Valley",
+        "Operating system"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Peninsula",
+        "Strait",
+        "Plateau",
+        "Protocol"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Peninsula",
+        "Bay",
+        "Interface",
+        "Plateau"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Peninsula",
+        "Plateau",
+        "Algorithm",
+        "Valley"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Database",
+        "Archipelago",
+        "Strait",
+        "Plateau"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Archipelago",
+        "Encryption",
+        "Bay",
+        "Plateau"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

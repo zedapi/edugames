@@ -1,0 +1,217 @@
+{
+  "source": "uz-odd-one-out-hard-02",
+  "game_key": "odd_one_out",
+  "title": "Kimyoviy tushunchalar va Biologik tushunchalar",
+  "description": "Kimyoviy tushunchalar va Biologik tushunchalar mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "biologiya",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Atom",
+        "Organ",
+        "Element",
+        "Izotop"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Organizm",
+        "Atom",
+        "Birika",
+        "Izotop"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Molekula",
+        "Gen",
+        "Element",
+        "Birika"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Xromosoma",
+        "Molekula",
+        "Element",
+        "Izotop"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Molekula",
+        "Birika",
+        "Izotop",
+        "Hujayra"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "To'qima",
+        "Element",
+        "Birika",
+        "Reaksiya"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Element",
+        "Reaksiya",
+        "Izotop",
+        "Organ"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Atom",
+        "Molekula",
+        "Organizm",
+        "Element"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Atom",
+        "Molekula",
+        "Gen",
+        "Reaksiya"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Atom",
+        "Element",
+        "Xromosoma",
+        "Birika"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kometa",
+        "Hujayra",
+        "Gen",
+        "Xromosoma"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "To'qima",
+        "Organ",
+        "Gen",
+        "Yulduz"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "To'qima",
+        "Organizm",
+        "Gen",
+        "Sayyora"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "To'qima",
+        "Gen",
+        "Galaktika",
+        "Xromosoma"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Organ",
+        "Organizm",
+        "Xromosoma",
+        "Tumanlik"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Organizm",
+        "Asteroid",
+        "Gen",
+        "Xromosoma"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Hujayra",
+        "Kometa",
+        "To'qima",
+        "Organizm"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Yulduz",
+        "Hujayra",
+        "To'qima",
+        "Xromosoma"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Hujayra",
+        "Organ",
+        "Sayyora",
+        "Gen"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Hujayra",
+        "Galaktika",
+        "Organizm",
+        "Gen"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

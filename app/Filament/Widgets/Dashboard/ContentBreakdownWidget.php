@@ -17,6 +17,7 @@ class ContentBreakdownWidget extends Widget
         'jeopardy' => '#ec4899',
         'tickets' => '#0891b2',
         'true_false' => '#64748b',
+        'odd_one_out' => '#84cc16',
     ];
 
     protected static bool $isLazy = false;

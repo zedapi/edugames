@@ -249,6 +249,7 @@ class UpdateGameContentSetRequest extends FormRequest
             }
 
             $isTrueFalse = (string) $this->input('game_key') === GameContentService::GAME_TRUE_FALSE;
+            $isOddOneOut = (string) $this->input('game_key') === GameContentService::GAME_ODD_ONE_OUT;
 
             foreach (array_values((array) $this->input('questions', [])) as $index => $question) {
                 if (! \is_array($question)) {
@@ -273,6 +274,29 @@ class UpdateGameContentSetRequest extends FormRequest
                     );
 
                     continue;
+                }
+
+                if ($isOddOneOut && $type !== GameContentService::ITEM_TEST) {
+                    $validator->errors()->add(
+                        "questions.$index.type",
+                        __('games.validation.odd_one_out_test_only'),
+                    );
+
+                    continue;
+                }
+
+                if ($isOddOneOut) {
+                    if ($filledOptions->count() !== 4) {
+                        $validator->errors()->add(
+                            "questions.$index.options",
+                            __('games.validation.odd_one_out_four_items'),
+                        );
+                    } elseif ($filledOptions->map(fn (array $option): string => mb_strtolower(trim((string) $option['text'])))->unique()->count() !== 4) {
+                        $validator->errors()->add(
+                            "questions.$index.options",
+                            __('games.validation.odd_one_out_distinct_items'),
+                        );
+                    }
                 }
 
                 if ($type === GameContentService::ITEM_TEST) {
