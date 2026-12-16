@@ -65,6 +65,7 @@
                                 <th scope="col" class="admin-dash-table__th admin-dash-table__th--num">{{ __('admin.dashboard.guest_experiment.rounds_per_guest') }}</th>
                                 <th scope="col" class="admin-dash-table__th admin-dash-table__th--num">{{ __('admin.dashboard.guest_experiment.limit_reached') }}</th>
                                 <th scope="col" class="admin-dash-table__th admin-dash-table__th--num">{{ __('admin.dashboard.guest_experiment.registrations') }}</th>
+                                <th scope="col" class="admin-dash-table__th admin-dash-table__th--num">{{ __('admin.dashboard.guest_experiment.registrations_exposed') }}</th>
                                 <th scope="col" class="admin-dash-table__th admin-dash-table__th--num">{{ __('admin.dashboard.guest_experiment.return_rate') }}</th>
                             </tr>
                         </thead>
@@ -80,6 +81,7 @@
                                         <td class="admin-dash-table__num">{{ $row['rounds_per_guest'] === null ? '—' : number_format($row['rounds_per_guest'], 2, '.', '') }}</td>
                                         <td class="admin-dash-table__num">{{ $this->formatCount($row['limit_reached']) }}</td>
                                         <td class="admin-dash-table__num">{{ $this->formatCount($row['registrations']) }}</td>
+                                        <td class="admin-dash-table__num">{{ $this->formatCount($row['registrations_exposed']) }}</td>
                                         <td class="admin-dash-table__num">{{ $this->formatPercent($row['return_rate']) }}</td>
                                     </tr>
                                 @endforeach
@@ -94,6 +96,7 @@
                 <div class="admin-dash-details__body">
                     <div class="admin-dash-table-scroll" role="region" tabindex="0" aria-label="{{ __('admin.dashboard.guest_experiment.details_label') }}">
                         <table class="admin-dash-table">
+                            <caption class="admin-dash-table__caption">{{ __('admin.dashboard.guest_experiment.cumulative') }}</caption>
                             <thead>
                                 <tr>
                                     <th scope="col" class="admin-dash-table__th">{{ __('admin.dashboard.guest_experiment.arm') }}</th>

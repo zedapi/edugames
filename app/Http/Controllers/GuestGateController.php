@@ -37,6 +37,8 @@ class GuestGateController extends Controller
         'library.show',
     ];
 
+    private const LIBRARY_ROUTES = ['library.read', 'library.show'];
+
     public function __construct(
         private readonly GuestPlayExperiment $experiment,
     ) {}
@@ -68,15 +70,16 @@ class GuestGateController extends Controller
             return;
         }
 
-        $path = $this->returnablePath(QueryParam::string($request, 'path'));
+        $match = $this->returnableMatch(QueryParam::string($request, 'path'));
+        $sameOrigin = $this->sameOriginNavigation($request);
 
         // A `GET` writing the post-authentication destination is reachable cross-site, so
         // only a navigation this site started may set it; the redirect itself still runs.
-        if ($path !== null && $this->sameOriginNavigation($request)) {
-            $request->session()->put('url.intended', Localization::appAbsoluteUrl($path));
+        if ($match !== null && $sameOrigin) {
+            $request->session()->put('url.intended', Localization::appAbsoluteUrl($match['path']));
         }
 
-        if (! in_array(strtolower(trim(QueryParam::string($request, 'source'))), ['', 'game'], true)) {
+        if (! $sameOrigin || ! $this->countsAsQuotaClick($request, $match)) {
             return;
         }
 
@@ -92,6 +95,20 @@ class GuestGateController extends Controller
         );
     }
 
+    /**
+     * @param  array{path: string, route: string}|null  $match
+     */
+    private function countsAsQuotaClick(Request $request, ?array $match): bool
+    {
+        if ($match !== null) {
+            return ! in_array($match['route'], self::LIBRARY_ROUTES, true);
+        }
+
+        $source = $request->query('source');
+
+        return $source === null || (is_string($source) && in_array(strtolower(trim($source)), ['', 'game'], true));
+    }
+
     private function sameOriginNavigation(Request $request): bool
     {
         $site = strtolower(trim((string) $request->headers->get('Sec-Fetch-Site')));
@@ -102,7 +119,10 @@ class GuestGateController extends Controller
         return $site === 'same-origin' || $site === 'none';
     }
 
-    private function returnablePath(string $candidate): ?string
+    /**
+     * @return array{path: string, route: string}|null
+     */
+    private function returnableMatch(string $candidate): ?array
     {
         $path = trim($candidate);
 
@@ -127,6 +147,8 @@ class GuestGateController extends Controller
             return null;
         }
 
-        return in_array((string) $route->getName(), self::RETURNABLE_ROUTES, true) ? $path : null;
+        $name = (string) $route->getName();
+
+        return in_array($name, self::RETURNABLE_ROUTES, true) ? ['path' => $path, 'route' => $name] : null;
     }
 }

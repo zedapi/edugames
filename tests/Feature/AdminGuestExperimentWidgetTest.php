@@ -96,6 +96,9 @@ it('sums the exposed registrations per arm and renders them without a derived ra
     $widget = Livewire::test(GuestExperimentWidget::class)
         ->assertOk()
         ->assertSee(__('admin.dashboard.guest_experiment.registrations_exposed'))
+        ->assertSee(__('admin.dashboard.guest_experiment.cumulative'))
+        ->assertSeeHtml('<caption class="admin-dash-table__caption">')
+        ->assertSee('1 234')
         ->assertSee('1 245')
         ->assertDontSee(__('admin.dashboard.guest_experiment.registrations_per_exposed'))
         ->assertDontSee('admin.dashboard.');

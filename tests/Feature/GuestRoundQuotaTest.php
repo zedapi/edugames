@@ -384,7 +384,7 @@ it('records a gate click from the continue route while counting is on', function
 
     Illuminate\Support\Facades\Redis::spy();
 
-    $this->get('/uz/games/continue/register?path=%2Fuz%2Fgames%2Fflags')->assertRedirect();
+    $this->withHeader('Sec-Fetch-Site', 'same-origin')->get('/uz/games/continue/register?path=%2Fuz%2Fgames%2Fflags')->assertRedirect();
 
     Illuminate\Support\Facades\Redis::shouldHaveReceived('hIncrBy')
         ->with('guest-exp:'.now()->format('Ymd'), 'test-exp|'.$variant.'|gate_clicks_register', 1)
