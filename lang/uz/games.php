@@ -334,6 +334,15 @@ return [
     ],
 
     'free_games' => [
+        'rankings' => [
+            'page_title' => 'O\'yin reytinglari',
+            'page_description' => 'Bepul o\'yinlardagi eng yaxshi natijalar — o\'yin davomida yangilanib boradi.',
+            'about' => 'Reyting har bir o\'yinchining eng yaxshi natijasini ko\'rsatadi: avval yuqori ball, ball teng bo\'lsa tezroq o\'yin oldinda.',
+            'rank' => 'O\'rin',
+            'player' => 'O\'yinchi',
+            'you' => 'Siz',
+            'see_all' => 'To\'liq reyting',
+        ],
         'common' => [
             'view_settings' => 'Ko\'rinish sozlamalari',
             'leaderboard_open' => 'Reyting',

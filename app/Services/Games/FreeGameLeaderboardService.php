@@ -11,6 +11,7 @@ use App\Support\UserPublicId;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Redis;
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\Redis;
 class FreeGameLeaderboardService
 {
     private const LEADERBOARD_LIMIT = 10;
+
+    private const TOP_RANKINGS_CACHE_SECONDS = 60;
 
     private const ROUND_TTL_SECONDS = 7200;
 
@@ -114,6 +117,61 @@ class FreeGameLeaderboardService
     {
         return [
             'rankings' => $this->leaderboard($slug),
+            'personal_best' => $this->personalBest($slug, $user, $username, $session),
+        ];
+    }
+
+    public function topRankings(string $slug, int $limit, ?User $user = null, ?string $username = null, ?Session $session = null): array
+    {
+        $limit = max(1, $limit);
+        $cacheKey = sprintf('free-games:%s:top:%d', $slug, $limit);
+
+        $rows = null;
+
+        try {
+            $cached = Cache::get($cacheKey);
+            $rows = is_array($cached) ? $cached : null;
+        } catch (\Throwable) {
+            // The cache only spares the database.
+        }
+
+        if ($rows === null) {
+            try {
+                $rows = $this->withRanks(
+                    FreeGameRanking::query()
+                        ->where('game_slug', $slug)
+                        ->whereNotExists(fn (Builder $query): Builder => $query->selectRaw('1')
+                            ->from('users')
+                            ->whereColumn('users.id', 'free_game_rankings.user_id')
+                            ->whereNotNull('users.deleted_at'))
+                        ->orderByDesc('score')
+                        ->orderBy('duration_seconds')
+                        ->orderBy('updated_at')
+                        ->limit($limit)
+                        ->get()
+                        ->map(fn (FreeGameRanking $row): array => [
+                            'username' => (string) $row->username,
+                            'level' => (int) $row->level,
+                            'score' => (int) $row->score,
+                            'time' => (int) $row->duration_seconds,
+                        ])
+                        ->all(),
+                );
+            } catch (\Throwable) {
+                $rows = [];
+            }
+
+            if ($rows !== []) {
+                try {
+                    Cache::put($cacheKey, $rows, self::TOP_RANKINGS_CACHE_SECONDS);
+                } catch (\Throwable) {
+                    // A missed write only costs another query.
+                }
+            }
+        }
+
+        return [
+            'rows' => $rows,
             'personal_best' => $this->personalBest($slug, $user, $username, $session),
         ];
     }

@@ -361,6 +361,15 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'partial_items_close' => 'Cerrar',
     ],
     'free_games' => [
+        'rankings' => [
+            'page_title' => 'Clasificaciones de juegos',
+            'page_description' => 'Los mejores resultados de los juegos gratuitos, actualizados a medida que se juega.',
+            'about' => 'La clasificación muestra la mejor ronda de cada jugador: primero la puntuación más alta y, en caso de empate, la ronda más rápida.',
+            'rank' => 'Puesto',
+            'player' => 'Jugador',
+            'you' => 'Usted',
+            'see_all' => 'Clasificación completa',
+        ],
         'common' => [
             'view_settings' => 'Ajustes de vista',
             'leaderboard_open' => 'Clasificación',

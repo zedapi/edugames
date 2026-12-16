@@ -334,6 +334,15 @@ return [
     ],
 
     'free_games' => [
+        'rankings' => [
+            'page_title' => 'Game ratings',
+            'page_description' => 'The best results across the free games, updated as people play.',
+            'about' => 'The rating shows each player\'s best round: the highest score first, and a faster round ahead at an equal score.',
+            'rank' => 'Place',
+            'player' => 'Player',
+            'you' => 'You',
+            'see_all' => 'Full rating',
+        ],
         'common' => [
             'view_settings' => 'View settings',
             'leaderboard_open' => 'Leaderboard',

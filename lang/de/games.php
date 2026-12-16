@@ -361,6 +361,15 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'partial_items_close' => 'Schließen',
     ],
     'free_games' => [
+        'rankings' => [
+            'page_title' => 'Spiel-Bestenlisten',
+            'page_description' => 'Die besten Ergebnisse der kostenlosen Spiele, laufend aktualisiert.',
+            'about' => 'Die Bestenliste zeigt die beste Runde jedes Spielers: zuerst die höchste Punktzahl, bei Gleichstand die schnellere Runde.',
+            'rank' => 'Platz',
+            'player' => 'Spieler',
+            'you' => 'Sie',
+            'see_all' => 'Ganze Bestenliste',
+        ],
         'common' => [
             'view_settings' => 'Ansichtseinstellungen',
             'leaderboard_open' => 'Bestenliste',

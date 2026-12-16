@@ -526,6 +526,10 @@
                         <span class="free-game-empty__text">{{ __('games.free_games.common.leaderboard_empty') }}</span>
                     </div>
                 </div>
+                <a href="{{ Localization::path('/games/ratings') }}" class="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5" data-rankings-link>
+                    <x-menu.icon name="trophy" class="h-4 w-4" aria-hidden="true" />
+                    {{ __('games.free_games.rankings.see_all') }}
+                </a>
             </div>
         </div>
     </div>

@@ -17,6 +17,8 @@ class FreeGameController extends Controller
 {
     use EnsuresTrustedBrowserRequest;
 
+    private const RATINGS_DEPTH = 50;
+
     public function __construct(
         private readonly FreeGameLeaderboardService $freeGames,
         private readonly FlagGameDatasetService $flags,
@@ -48,6 +50,23 @@ class FreeGameController extends Controller
             'leaderboardSnapshot' => $leaderboardSnapshot,
             'multiplayerEnabled' => $this->multiplayerEnabledFor($user),
         ]);
+    }
+
+    public function rankings(Request $request, string $locale): View
+    {
+        $user = $request->user();
+        $user?->loadMissing('profile');
+        $username = trim((string) ($user?->name ?: $user?->profile?->display_name ?: $user?->username ?: ''));
+
+        $games = collect(array_keys((array) config('games.free_games', [])))
+            ->map(fn (string $slug): array => [
+                'slug' => $slug,
+                'config' => $this->freeGames->config($slug),
+                ...$this->freeGames->topRankings($slug, self::RATINGS_DEPTH, $user, $username, $request->session()),
+            ])
+            ->all();
+
+        return view('pages.games.rankings', ['games' => $games]);
     }
 
     private function multiplayerEnabledFor(?User $user): bool

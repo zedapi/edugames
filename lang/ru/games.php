@@ -495,6 +495,15 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'partial_items_close' => 'Закрыть',
     ],
     'free_games' => [
+        'rankings' => [
+            'page_title' => 'Рейтинги игр',
+            'page_description' => 'Лучшие результаты в бесплатных играх — обновляются по мере игры.',
+            'about' => 'Рейтинг показывает лучший результат каждого игрока: сначала высокий балл, при равном балле выше тот, кто прошёл быстрее.',
+            'rank' => 'Место',
+            'player' => 'Игрок',
+            'you' => 'Вы',
+            'see_all' => 'Весь рейтинг',
+        ],
         'common' => [
             'view_settings' => 'Настройки вида',
             'leaderboard_open' => 'Рейтинг',
