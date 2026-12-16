@@ -661,3 +661,55 @@ it('spends no unit when the round state lock times out', function () {
 
     expect(guestQuotaCounterFor($hash))->toBe(0);
 });
+
+function guestQuotaExposedSketchKey(string $variant): string
+{
+    return app(GuestPlayExperiment::class)->sketchKey(now()->toImmutable()->startOfDay(), $variant, GuestPlayExperiment::SKETCH_EXPOSED);
+}
+
+it('adds a control guest past the allowance to the exposed sketch while the gate is off', function () {
+    guestQuotaConfig([
+        'edugames.guest_round_quota.gate_enabled' => false,
+        'edugames.guest_round_quota.experiment.shares' => ['soft' => 0, 'hard' => 0],
+    ]);
+
+    Illuminate\Support\Facades\Redis::spy();
+
+    $quota = app(App\Services\Games\GuestRoundQuota::class);
+    $browser = guestQuotaBrowser(str_repeat('e', 48));
+    $key = guestQuotaExposedSketchKey(GuestPlayExperiment::CONTROL);
+
+    foreach (range(1, 3) as $attempt) {
+        expect($quota->enforce(null, $browser))->toBeNull();
+    }
+
+    Illuminate\Support\Facades\Redis::shouldNotHaveReceived('pfAdd', [$key, ['g:'.sha1(str_repeat('e', 48))]]);
+
+    expect($quota->enforce(null, $browser))->toBeNull();
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
+        ->with($key, ['g:'.sha1(str_repeat('e', 48))])
+        ->once();
+});
+
+it('exposes a control guest at the allowance with the gate on and still never refuses it', function () {
+    guestQuotaConfig(['edugames.guest_round_quota.experiment.shares' => ['soft' => 0, 'hard' => 0]]);
+
+    Illuminate\Support\Facades\Redis::spy();
+
+    $quota = app(App\Services\Games\GuestRoundQuota::class);
+    $browser = guestQuotaBrowser(str_repeat('f', 48));
+    $key = guestQuotaExposedSketchKey(GuestPlayExperiment::CONTROL);
+
+    foreach (range(1, 5) as $attempt) {
+        expect($quota->enforce(null, $browser))->toBeNull();
+    }
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
+        ->with($key, ['g:'.sha1(str_repeat('f', 48))])
+        ->times(2);
+
+    Illuminate\Support\Facades\Redis::shouldNotHaveReceived('hIncrBy', [
+        'guest-exp:'.now()->format('Ymd'), 'test-exp|control|modal_delivered', 1,
+    ]);
+});
