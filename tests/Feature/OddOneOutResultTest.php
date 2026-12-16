@@ -13,6 +13,7 @@ use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\GameSetFactory;
@@ -23,6 +24,10 @@ beforeEach(function (): void {
     $this->seed(EducationSeeder::class);
     Storage::fake('local');
     Cache::flush();
+    // The boards are read from Redis first and that database outlives each case, so drop the three keys.
+    foreach (['easy', 'medium', 'hard'] as $level) {
+        rescue(fn () => Redis::del('free-games:odd-one-out-'.$level.':leaders'), null, false);
+    }
     $this->sessionId = Str::random(40);
     keepBrowserSession($this, $this->sessionId);
 });
