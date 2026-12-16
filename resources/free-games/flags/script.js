@@ -1,4 +1,5 @@
 import { initFreeGamePage } from '../shared/page-ui';
+import { initViewControls } from '../shared/view-controls';
 import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, persistSharedPlayerName as persistPlayerName } from '../shared/player-name';
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
@@ -108,6 +109,7 @@ let pendingAutoStart = false;
 const countButtons = Array.from(document.querySelectorAll('[data-question-count]'));
 const introScreen = document.getElementById('intro-screen');
 const gameScreen = document.getElementById('game-screen');
+const appRoot = document.querySelector('.free-game-app');
 const introNotice = document.getElementById('flags-empty-state');
 const qNumber = document.getElementById('q-number');
 const timerDisplay = document.getElementById('timer-display');
@@ -1038,6 +1040,9 @@ function handleAnswer(button, isCorrect) {
 function setGameVisibility(active) {
     introScreen?.classList.toggle('hidden', active);
     gameScreen?.classList.toggle('hidden', !active);
+    if (appRoot) {
+        appRoot.dataset.screen = active ? 'play' : 'settings';
+    }
 }
 
 function setCountButtonsDisabled(disabled) {
@@ -1467,6 +1472,29 @@ function init() {
         modalSelector: '#name-modal',
         lockBody: true,
         onCloseRequest: () => closeNameModal(),
+    });
+    const leaderboardModal = document.getElementById('leaderboard-modal');
+    const leaderboardModalUi = initFreeGamePage({
+        rootSelector: null,
+        modalSelector: '#leaderboard-modal',
+        lockBody: true,
+        onCloseRequest: () => leaderboardModalUi.closeModal(),
+    });
+    document.getElementById('flags-leaderboard-btn')?.addEventListener('click', () => {
+        if (!leaderboardModal) return;
+        leaderboardModalUi.openModal();
+        loadLeaderboard();
+    });
+    initViewControls({
+        controls: document.getElementById('flags-view-controls'),
+        toggle: document.getElementById('flags-view-settings'),
+        panel: document.getElementById('flags-view-panel'),
+        fullscreenButton: document.getElementById('flags-fullscreen'),
+        fullscreenTarget: appRoot,
+        labels: {
+            enter: tr('fullscreenEnter', 'Full screen'),
+            exit: tr('fullscreenExit', 'Exit full screen'),
+        },
     });
 
     restoreSoundPreference();
