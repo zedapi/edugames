@@ -1,9 +1,10 @@
 import { isRefusedPlayToken } from '../shared/play-token';
 import { rankPanels } from '../shared/game-core.js';
-import { buildColors, fitGridSide, rand } from './core';
+import { buildColors, fitGridSide, nextLevel, rand } from './core';
 
 const CORRECT_POINTS = 10;
 const WRONG_LOCK_MS = 1500;
+const CORRECT_BEAT_MS = 250;
 const TICK_MS = 200;
 
 function formatClock(totalSeconds) {
@@ -97,6 +98,7 @@ export function startMultiplayerSession({
     isNameBlocked,
     analytics,
     lockIcon,
+    checkIcon,
 }) {
     const durationMs = selection.minutes * 60 * 1000;
     const panels = [];
@@ -111,6 +113,7 @@ export function startMultiplayerSession({
     let destroyed = false;
     let analyticsSent = false;
     let resizeFrame = 0;
+    let pausedAt = 0;
 
     stage.replaceChildren();
     stage.dataset.count = String(selection.count);
@@ -128,6 +131,11 @@ export function startMultiplayerSession({
             boardEl: null,
             side: 0,
             lockedUntil: 0,
+            lockLeft: 0,
+            beating: false,
+            beatTimer: 0,
+            beatDue: 0,
+            beatLeft: 0,
             oddTile: null,
         };
         const view = createPanelElement(panel, i18n, lockIcon ? lockIcon.cloneNode(true) : null);
@@ -187,30 +195,46 @@ export function startMultiplayerSession({
         views.get(panel.id).section.toggleAttribute('data-locked', locked);
     }
 
-    function lockPanel(panel) {
-        panel.lockedUntil = performance.now() + WRONG_LOCK_MS;
+    function armLock(panel, ms) {
+        panel.lockedUntil = performance.now() + ms;
         setLocked(panel, true);
         clearTimeout(unlockTimers.get(panel.id));
         unlockTimers.set(panel.id, setTimeout(() => {
             if (!finished) setLocked(panel, false);
-        }, WRONG_LOCK_MS));
+        }, ms));
+    }
+
+    function armBeat(panel, ms) {
+        panel.beatDue = performance.now() + ms;
+        panel.beatTimer = setTimeout(() => {
+            panel.beatTimer = 0;
+            panel.beating = false;
+            if (!finished) drawBoard(panel);
+        }, ms);
+    }
+
+    function confirmTile(panel, tile) {
+        tile.classList.add('is-confirmed');
+        if (checkIcon) tile.append(checkIcon.cloneNode(true));
+        panel.beating = true;
+        armBeat(panel, CORRECT_BEAT_MS);
     }
 
     function handleTap(panel, tile) {
         const now = performance.now();
 
-        if (finished || now >= deadline || now < panel.lockedUntil) return;
+        if (finished || pausedAt || now >= deadline || now < panel.lockedUntil || panel.beating) return;
 
         if (tile === panel.oddTile) {
             panel.score += CORRECT_POINTS;
-            panel.level += 1;
+            panel.level = nextLevel(panel.level);
             renderStats(panel);
-            drawBoard(panel);
+            confirmTile(panel, tile);
             return;
         }
 
         panel.wrongTaps += 1;
-        lockPanel(panel);
+        armLock(panel, WRONG_LOCK_MS);
     }
 
     function onPointerDown(event) {
@@ -245,7 +269,7 @@ export function startMultiplayerSession({
 
         panels.forEach((panel) => {
             const next = fitSide(panel);
-            if (next !== panel.side) drawBoard(panel);
+            if (!panel.beating && next !== panel.side) drawBoard(panel);
         });
     }
 
@@ -270,6 +294,7 @@ export function startMultiplayerSession({
 
         panels.forEach((panel) => {
             clearTimeout(unlockTimers.get(panel.id));
+            clearTimeout(panel.beatTimer);
             setLocked(panel, false);
             views.get(panel.id).section.dataset.over = '';
         });
@@ -291,10 +316,10 @@ export function startMultiplayerSession({
             const scoreEl = document.createElement('span');
             scoreEl.className = 'mp-ranking__score';
             scoreEl.textContent = `${i18n.mpScore}: ${panel.score}`;
-            const levelEl = document.createElement('span');
-            levelEl.className = 'mp-ranking__level';
-            levelEl.textContent = `${i18n.mpLevel}: ${panel.level}`;
-            item.append(placeEl, nameEl, scoreEl, levelEl);
+            const mistakesEl = document.createElement('span');
+            mistakesEl.className = 'mp-ranking__level';
+            mistakesEl.textContent = `${i18n.mpMistakes}: ${panel.wrongTaps}`;
+            item.append(placeEl, nameEl, scoreEl, mistakesEl);
 
             return item;
         }));
@@ -304,6 +329,7 @@ export function startMultiplayerSession({
     }
 
     function tick() {
+        if (pausedAt) return;
         const left = Math.ceil((deadline - performance.now()) / 1000);
         showRemaining(left);
         if (left <= 0) finish();
@@ -324,12 +350,45 @@ export function startMultiplayerSession({
     tickId = setInterval(tick, TICK_MS);
     pingAnalytics();
 
+    function pause() {
+        if (finished || destroyed || pausedAt) return;
+        const now = performance.now();
+        pausedAt = now;
+
+        panels.forEach((panel) => {
+            if (now < panel.lockedUntil) {
+                panel.lockLeft = panel.lockedUntil - now;
+                clearTimeout(unlockTimers.get(panel.id));
+            }
+            if (panel.beatTimer) {
+                panel.beatLeft = panel.beatDue - now;
+                clearTimeout(panel.beatTimer);
+                panel.beatTimer = 0;
+            }
+        });
+    }
+
+    function resume() {
+        if (!pausedAt) return;
+        const gap = performance.now() - pausedAt;
+        pausedAt = 0;
+        deadline += gap;
+
+        panels.forEach((panel) => {
+            if (panel.lockLeft > 0) armLock(panel, panel.lockLeft);
+            if (panel.beatLeft > 0 && panel.beating) armBeat(panel, panel.beatLeft);
+            panel.lockLeft = 0;
+            panel.beatLeft = 0;
+        });
+    }
+
     function destroy() {
         if (destroyed) return;
         destroyed = true;
         finished = true;
         clearInterval(tickId);
         unlockTimers.forEach((id) => clearTimeout(id));
+        panels.forEach((panel) => clearTimeout(panel.beatTimer));
         resizeObserver?.disconnect();
         if (resizeFrame) cancelAnimationFrame(resizeFrame);
         stage.removeEventListener('pointerup', releasePointer);
@@ -338,5 +397,5 @@ export function startMultiplayerSession({
         delete stage.dataset.count;
     }
 
-    return { destroy, getPanels: () => panels };
+    return { destroy, pause, resume, getPanels: () => panels };
 }

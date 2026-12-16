@@ -909,8 +909,20 @@
     font: inherit;
 }
 
+.mp-name__error {
+    margin: 0;
+    color: var(--error);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.mp-name input[aria-invalid="true"] {
+    border-color: var(--error);
+}
+
 .mp-name input:focus-visible {
-    border-color: rgba(42, 171, 238, 0.45);
+    border-color: rgba(var(--game-accent-rgb), 0.45);
     outline: 2px solid var(--game-accent);
     outline-offset: 1px;
 }
@@ -1102,7 +1114,7 @@
     padding: 0 12px;
     border: 0;
     border-radius: 11px;
-    background: #2aabee;
+    background: var(--game-accent);
     color: #fff;
     font: inherit;
     font-size: 0.8rem;

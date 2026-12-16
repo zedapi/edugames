@@ -883,6 +883,18 @@
     font: inherit;
 }
 
+.mp-name__error {
+    margin: 0;
+    color: var(--error);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.mp-name input[aria-invalid="true"] {
+    border-color: var(--error);
+}
+
 .mp-name input:focus-visible {
     border-color: rgba(42, 171, 238, 0.45);
     outline: 2px solid var(--game-accent);
@@ -1025,6 +1037,23 @@
 .free-game-page[data-game="colors"] .mp-panel .color-tile:hover {
     transform: none;
     box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+
+.free-game-page[data-game="colors"] .mp-panel .color-tile.is-confirmed {
+    display: grid;
+    place-items: center;
+    outline: 4px solid var(--success);
+    outline-offset: 2px;
+    transform: scale(1.05);
+}
+
+.free-game-page[data-game="colors"] .mp-panel .color-tile.is-confirmed svg {
+    width: 62%;
+    height: 62%;
+    padding: 12%;
+    border-radius: 50%;
+    background: var(--success);
+    color: #fff;
 }
 
 .mp-panel__lock {

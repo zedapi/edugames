@@ -50,6 +50,7 @@ function createPanelElement(panel, i18n, lockIcon, skipIcon) {
     head.className = 'mp-panel__head';
     const title = document.createElement('h2');
     title.className = 'mp-panel__name';
+    title.id = `mp-panel-${panel.id}-name`;
     title.textContent = panel.name;
     const stats = document.createElement('p');
     stats.className = 'mp-panel__stats';
@@ -82,6 +83,8 @@ function createPanelElement(panel, i18n, lockIcon, skipIcon) {
     skipEl.hidden = true;
     if (skipIcon) skipEl.append(skipIcon);
     const skipLabel = document.createElement('span');
+    skipLabel.id = `mp-panel-${panel.id}-ready`;
+    skipEl.setAttribute('aria-labelledby', `${skipLabel.id} ${title.id}`);
     skipLabel.textContent = i18n.readyLabel;
     skipEl.append(skipLabel);
     phase.append(statusEl, timerEl, skipEl);
@@ -126,6 +129,7 @@ export function startMultiplayerSession({
     let finished = false;
     let destroyed = false;
     let analyticsSent = false;
+    let pausedAt = 0;
 
     stage.replaceChildren();
     stage.dataset.count = String(selection.count);
@@ -146,6 +150,7 @@ export function startMultiplayerSession({
             phaseDeadline: 0,
             phaseTicker: 0,
             beatTimer: 0,
+            beatDue: 0,
             boardEl: null,
         };
         const view = createPanelElement(
@@ -172,6 +177,12 @@ export function startMultiplayerSession({
         clearTimeout(panel.beatTimer);
         panel.phaseTicker = 0;
         panel.beatTimer = 0;
+        panel.beatDue = 0;
+    }
+
+    function armBeat(panel, ms) {
+        panel.beatDue = performance.now() + ms;
+        panel.beatTimer = setTimeout(() => startLevel(panel), ms);
     }
 
     function buildCards(panel, showSequence) {
@@ -224,7 +235,7 @@ export function startMultiplayerSession({
         panel.phaseDeadline = performance.now() + seconds * 1000;
         showPhaseClock(panel);
         panel.phaseTicker = setInterval(() => {
-            if (finished || destroyed) return;
+            if (finished || destroyed || pausedAt) return;
             if (showPhaseClock(panel) <= 0) onElapsed(panel);
         }, TICK_MS);
     }
@@ -258,7 +269,7 @@ export function startMultiplayerSession({
         panel.phase = 'beat';
         revealSequence(panel);
         setBeat(panel, true);
-        panel.beatTimer = setTimeout(() => startLevel(panel), WRONG_BEAT_MS);
+        armBeat(panel, WRONG_BEAT_MS);
     }
 
     function advanceLevel(panel) {
@@ -266,11 +277,11 @@ export function startMultiplayerSession({
         panel.phase = 'beat';
         panel.level = nextPanelLevel(panel.level);
         renderStats(panel);
-        panel.beatTimer = setTimeout(() => startLevel(panel), ADVANCE_BEAT_MS);
+        armBeat(panel, ADVANCE_BEAT_MS);
     }
 
     function handleTap(panel, card) {
-        if (finished || performance.now() >= deadline || panel.phase !== 'play') return;
+        if (finished || pausedAt || performance.now() >= deadline || panel.phase !== 'play') return;
         if (card.classList.contains('correct')) return;
 
         const value = Number(card.dataset.val);
@@ -309,7 +320,7 @@ export function startMultiplayerSession({
 
     function onSkip(event) {
         const panel = panels[Number(event.currentTarget.dataset.panel)];
-        if (panel && panel.phase === 'preview') startTapPhase(panel);
+        if (panel && !pausedAt && panel.phase === 'preview') startTapPhase(panel);
     }
 
     function showRemaining(seconds) {
@@ -363,6 +374,7 @@ export function startMultiplayerSession({
     }
 
     function tick() {
+        if (pausedAt) return;
         const left = Math.ceil((deadline - performance.now()) / 1000);
         showRemaining(left);
         if (left <= 0) finish();
@@ -395,6 +407,34 @@ export function startMultiplayerSession({
     panels.forEach(startLevel);
     pingAnalytics();
 
+    function pause() {
+        if (finished || destroyed || pausedAt) return;
+        const now = performance.now();
+        pausedAt = now;
+
+        panels.forEach((panel) => {
+            if (!panel.beatTimer) return;
+            clearTimeout(panel.beatTimer);
+            panel.beatTimer = 0;
+            panel.beatDue -= now;
+        });
+    }
+
+    function resume() {
+        if (!pausedAt) return;
+        const gap = performance.now() - pausedAt;
+        pausedAt = 0;
+        deadline += gap;
+
+        panels.forEach((panel) => {
+            if (panel.phase === 'beat' && panel.beatDue > 0) {
+                armBeat(panel, panel.beatDue);
+                return;
+            }
+            if (panel.phaseTicker) panel.phaseDeadline += gap;
+        });
+    }
+
     function destroy() {
         if (destroyed) return;
         destroyed = true;
@@ -407,5 +447,5 @@ export function startMultiplayerSession({
         delete stage.dataset.count;
     }
 
-    return { destroy, getPanels: () => panels };
+    return { destroy, pause, resume, getPanels: () => panels };
 }

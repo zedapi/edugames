@@ -4,7 +4,7 @@ import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, pers
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
-import { getGridSize, rand, buildColors } from './core';
+import { getGridSize, rand, buildColors, MAX_LEVEL } from './core';
 import { initMultiplayerSettings } from './multiplayer-settings';
 import { startMultiplayerSession } from './multiplayer';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
@@ -55,7 +55,6 @@ const LEVEL_MIN_ANSWER_STEP_MS = 10;
 const MAX_MIN_ANSWER_MS = 850;
 
 const STORAGE_KEY = 'edugames:free-games:colors:high-score';
-const MAX_LEVEL = 30;
 const START_TIME = 20;
 const MAX_TIME = 20;
 const LEADERBOARD_ENDPOINT = typeof LEADERBOARD_API !== 'undefined' && LEADERBOARD_API ? LEADERBOARD_API : String(FREE_GAME_CONFIG.leaderboardUrl || '');
@@ -1108,10 +1107,40 @@ async function startMultiplayer() {
     mpStarting = true;
     try {
         await loadBadWords();
-        launchMultiplayer(mpSettings.read());
+        const selection = mpSettings.read();
+        if (reportBlockedMpNames(selection)) return;
+        launchMultiplayer(selection);
     } finally {
         mpStarting = false;
     }
+}
+
+function mpNameInputs() {
+    return Array.from(document.querySelectorAll('[data-mp-name]'));
+}
+
+function setMpNameError(input, message) {
+    const error = input.closest('[data-mp-name-row]')?.querySelector('[data-mp-name-error]');
+    if (error) {
+        error.textContent = message;
+        error.hidden = message === '';
+    }
+    if (message === '') input.removeAttribute('aria-invalid');
+    else input.setAttribute('aria-invalid', 'true');
+}
+
+function reportBlockedMpNames(selection) {
+    let first = null;
+
+    mpNameInputs().forEach((input, index) => {
+        const typed = String(selection.names[index] || '').trim();
+        const blocked = index < selection.count && typed !== '' && !isNameAllowed(typed);
+        setMpNameError(input, blocked ? tr('nameForbidden', 'This name contains blocked words. Please choose another one.') : '');
+        if (blocked && !first) first = input;
+    });
+    first?.focus();
+
+    return first !== null;
 }
 
 function launchMultiplayer(selection) {
@@ -1135,6 +1164,7 @@ function launchMultiplayer(selection) {
         isNameBlocked: (name) => !isNameAllowed(name),
         analytics: { endpoint: String(FREE_GAME_CONFIG.analyticsUrl || ''), playTokens },
         lockIcon: iconNode('mp-lock'),
+        checkIcon: iconNode('mp-check'),
     });
 }
 
@@ -1672,7 +1702,10 @@ mpStopUi = initFreeGamePage({
     rootSelector: null,
     modalSelector: '#mp-stop-modal',
     lockBody: true,
-    onCloseRequest: () => mpStopUi.closeModal(),
+    onCloseRequest: () => {
+        mpStopUi.closeModal();
+        mpSession?.resume();
+    },
 });
 mpResultUi = initFreeGamePage({
     rootSelector: null,
@@ -1680,7 +1713,10 @@ mpResultUi = initFreeGamePage({
     lockBody: true,
     onCloseRequest: () => exitMultiplayer(),
 });
-document.getElementById('mp-stop')?.addEventListener('click', () => mpStopUi.openModal());
+document.getElementById('mp-stop')?.addEventListener('click', () => {
+    mpSession?.pause();
+    mpStopUi.openModal();
+});
 document.getElementById('mp-stop-confirm')?.addEventListener('click', () => exitMultiplayer());
 document.getElementById('mp-result-again')?.addEventListener('click', () => {
     mpResultUi.closeModal({ restoreFocus: false });
@@ -1688,6 +1724,9 @@ document.getElementById('mp-result-again')?.addEventListener('click', () => {
 });
 document.getElementById('mp-result-setup')?.addEventListener('click', () => exitMultiplayer());
 if (colorsSettingsRoot) {
+    colorsSettingsRoot.addEventListener('input', (event) => {
+        if (event.target instanceof HTMLInputElement && event.target.hasAttribute('data-mp-name')) setMpNameError(event.target, '');
+    });
     mpSettings = initMultiplayerSettings({
         root: colorsSettingsRoot,
         onChange: () => {

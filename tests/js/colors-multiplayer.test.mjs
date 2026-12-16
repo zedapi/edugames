@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { fitGridSide } from '../../resources/free-games/colors/core.js';
+import { MAX_LEVEL, fitGridSide, nextLevel } from '../../resources/free-games/colors/core.js';
 import { rankPanels } from '../../resources/free-games/shared/game-core.js';
 import { isSmallScreen, normalizeSelection } from '../../resources/free-games/colors/multiplayer-settings.js';
 
@@ -99,5 +99,19 @@ describe('colors multiplayer settings', () => {
             minutes: 5,
             names: ['A', 'B', '', ''],
         });
+    });
+});
+
+describe('colors multiplayer level cap', () => {
+    it('raises the level by one below the cap', () => {
+        assert.equal(nextLevel(1), 2);
+        assert.equal(nextLevel(28), 29);
+    });
+
+    it('stops at level 30 and never shows a higher one', () => {
+        assert.equal(MAX_LEVEL, 30);
+        assert.equal(nextLevel(29), 30);
+        assert.equal(nextLevel(30), 30);
+        assert.equal(nextLevel(47), 30);
     });
 });

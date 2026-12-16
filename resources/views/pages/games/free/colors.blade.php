@@ -67,6 +67,7 @@
         'fullscreenExit' => __('games.free_games.common.fullscreen_exit'),
         'mpLevel' => __('games.free_games.common.level'),
         'mpScore' => __('games.free_games.common.score'),
+        'mpMistakes' => __('games.free_games.multiplayer.mistakes'),
         'mpWinner' => __('games.free_games.multiplayer.winner', ['name' => ':name']),
         'mpDraw' => __('games.free_games.multiplayer.draw'),
     ];
@@ -92,6 +93,7 @@
         <template data-icon-template="result-neutral"><x-menu.icon name="clock" aria-hidden="true" /></template>
         @if ($multiplayerEnabled)
             <template data-icon-template="mp-lock"><x-menu.icon name="lock" aria-hidden="true" /></template>
+            <template data-icon-template="mp-check"><x-menu.icon name="check" aria-hidden="true" /></template>
         @endif
 
         <x-games.play-topbar :brand-href="$homeUrl">
@@ -207,7 +209,9 @@
                                 <div class="mp-name" data-mp-name-row @if ($n > 2) hidden @endif>
                                     <label for="mp-name-{{ $n }}">{{ __($mp.'player_n', ['number' => $n]) }}</label>
                                     <input type="text" id="mp-name-{{ $n }}" data-mp-name maxlength="20" autocomplete="off"
-                                        placeholder="{{ __($mp.'player_n', ['number' => $n]) }}">
+                                        placeholder="{{ __($mp.'player_n', ['number' => $n]) }}"
+                                        aria-describedby="mp-name-error-{{ $n }}">
+                                    <p class="mp-name__error" id="mp-name-error-{{ $n }}" data-mp-name-error role="alert" hidden></p>
                                 </div>
                             @endforeach
                         </div>
@@ -219,9 +223,12 @@
                     </p>
                 </div>
                 @else
+                @php
+                    $plusLink = '<a href="'.e(Localization::path('/pricing')).'">'.e(__($mp.'plus_action')).'</a>';
+                @endphp
                 <p class="mp-note">
                     <x-menu.icon name="lock" aria-hidden="true" />
-                    <span>{{ __($mp.'plus_only') }} <a href="{{ Localization::path('/pricing') }}">{{ __($mp.'plus_action') }}</a></span>
+                    <span>{!! __($mp.'plus_only', ['link' => $plusLink]) !!}</span>
                 </p>
                 @endif
 
@@ -379,6 +386,7 @@
                     <x-menu.icon name="warning" aria-hidden="true" />
                 </div>
                 <h2 class="modal-title" id="mp-stop-title">{{ __($mp.'stop_confirm') }}</h2>
+                <p class="modal-message">{{ __($mp.'stop_note') }}</p>
                 <div class="modal-buttons">
                     <button type="button" class="home-btn" data-modal-close>{{ __('games.delete_cancel_btn') }}</button>
                     <button type="button" class="ready-btn" id="mp-stop-confirm">

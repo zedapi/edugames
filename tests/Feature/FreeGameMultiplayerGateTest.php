@@ -77,9 +77,9 @@ function expectNoMultiplayerMarkup(string $html): void
         expect($html)->not->toContain($marker);
     }
 
-    expect($html)
-        ->toContain('href="/uz/pricing"')
-        ->toContain(e(__('games.free_games.multiplayer.plus_only', [], 'uz')));
+    $link = '<a href="/uz/pricing">'.e(__('games.free_games.multiplayer.plus_action', [], 'uz')).'</a>';
+
+    expect($html)->toContain(__('games.free_games.multiplayer.plus_only', ['link' => $link], 'uz'));
 }
 
 it('serves multi-player markup to a guest while the key is off', function (): void {

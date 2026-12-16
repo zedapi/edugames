@@ -1,3 +1,9 @@
+export const MAX_LEVEL = 30;
+
+export function nextLevel(level) {
+    return Math.min(level + 1, MAX_LEVEL);
+}
+
 export function getGridSize(lvl) {
     return Math.min(Math.floor(lvl / 2) + 2, 9);
 }
