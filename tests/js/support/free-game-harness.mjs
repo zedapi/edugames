@@ -265,6 +265,11 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
 
             return new Proxy(ui, { get: (target, key) => (key in target ? target[key] : stub()) });
         },
+        initViewControls: () => {
+            const controls = { setOpen: () => {}, isOpen: () => false, updateFullscreenIcon: () => {} };
+
+            return new Proxy(controls, { get: (target, key) => (key in target ? target[key] : stub()) });
+        },
         readStoredPlayerName: () => playerName,
         persistPlayerName: () => {},
         createRoundProgressReporter: () => ({
