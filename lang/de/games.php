@@ -411,6 +411,9 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'draw' => 'Unentschieden',
             'not_saved' => 'Dieses Ergebnis kommt nicht in die Bestenliste.',
             'new_setup' => 'Einstellungen ändern',
+            'plus_only' => 'Der Mehrspieler-Modus gehört zu Plus.',
+            'plus_action' => 'Tarife ansehen',
+            'too_small' => 'Der Mehrspieler-Modus braucht einen größeren Bildschirm.',
         ],
         'colors' => [
             'status_find' => 'Finde die andere Farbe',

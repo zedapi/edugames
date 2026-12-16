@@ -13,7 +13,7 @@ import {
     panelBoardPx,
 } from '../../resources/free-games/memory/core.js';
 import { startMultiplayerSession } from '../../resources/free-games/memory/multiplayer.js';
-import { isSmallScreen, normalizeSelection } from '../../resources/free-games/memory/multiplayer-settings.js';
+import { initMultiplayerSettings, isSmallScreen, normalizeSelection } from '../../resources/free-games/memory/multiplayer-settings.js';
 import { rankPanels } from '../../resources/free-games/shared/game-core.js';
 
 const panel = (name, score, level, wrongTaps) => ({ name, score, level, wrongTaps });
@@ -72,6 +72,54 @@ describe('memory multiplayer settings', () => {
         });
         assert.equal(isSmallScreen(639, 900), true);
         assert.equal(isSmallScreen(640, 480), false);
+    });
+});
+
+describe('memory multiplayer settings notes', () => {
+    const originalWindow = globalThis.window;
+
+    afterEach(() => {
+        globalThis.window = originalWindow;
+    });
+
+    function mountSettings(width, height) {
+        globalThis.window = { innerWidth: width, innerHeight: height, addEventListener() {} };
+        const inputs = [1, 2, 3, 4].map((value) => ({ name: 'mp-count', value: String(value), checked: value === 1, disabled: false, closest: () => null }));
+        const small = { hidden: true };
+        const tooSmall = { hidden: true };
+        const nodes = { '[data-mp-small]': small, '[data-mp-too-small]': tooSmall };
+        const root = {
+            querySelectorAll: (selector) => (selector === 'input[name="mp-count"]' ? inputs : []),
+            querySelector: (selector) => nodes[selector] ?? null,
+            addEventListener() {},
+        };
+        const storage = { getItem: () => null, setItem() {} };
+        initMultiplayerSettings({ root, storage });
+
+        return { inputs, small, tooSmall };
+    }
+
+    it('explains a screen that offers no multi-player count', () => {
+        const { inputs, small, tooSmall } = mountSettings(320, 568);
+
+        assert.deepEqual(inputs.map((input) => input.disabled), [false, true, true, true]);
+        assert.equal(tooSmall.hidden, false);
+        assert.equal(small.hidden, true);
+    });
+
+    it('keeps the two-player note where exactly two players fit', () => {
+        const { inputs, small, tooSmall } = mountSettings(390, 844);
+
+        assert.deepEqual(inputs.map((input) => input.disabled), [false, false, true, true]);
+        assert.equal(tooSmall.hidden, true);
+        assert.equal(small.hidden, false);
+    });
+
+    it('shows no note when every count is offered', () => {
+        const { small, tooSmall } = mountSettings(1366, 768);
+
+        assert.equal(tooSmall.hidden, true);
+        assert.equal(small.hidden, true);
     });
 });
 

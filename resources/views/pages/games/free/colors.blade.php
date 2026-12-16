@@ -89,7 +89,9 @@
         <template data-icon-template="result-map"><x-menu.icon name="map" aria-hidden="true" /></template>
         <template data-icon-template="result-retry"><x-menu.icon name="refresh" aria-hidden="true" /></template>
         <template data-icon-template="result-neutral"><x-menu.icon name="clock" aria-hidden="true" /></template>
-        <template data-icon-template="mp-lock"><x-menu.icon name="lock" aria-hidden="true" /></template>
+        @if ($multiplayerEnabled)
+            <template data-icon-template="mp-lock"><x-menu.icon name="lock" aria-hidden="true" /></template>
+        @endif
 
         <x-games.play-topbar :brand-href="$homeUrl">
             <x-slot:start>
@@ -98,19 +100,23 @@
                     <x-menu.icon name="chevron-left" aria-hidden="true" />
                 </a>
 
+                @if ($multiplayerEnabled)
                 <button type="button" class="game-play-topbar__action" id="mp-stop" aria-haspopup="dialog" aria-controls="mp-stop-modal"
                     aria-label="{{ __($mp.'stop') }}" title="{{ __($mp.'stop') }}">
                     <x-menu.icon name="x" aria-hidden="true" />
                 </button>
+                @endif
 
                 <x-games.play-topbar-pill icon="layer-group" :label="__('games.free_games.common.level')">
                     <strong id="level-val">1</strong>
                 </x-games.play-topbar-pill>
             </x-slot:start>
             <x-slot:end>
+                @if ($multiplayerEnabled)
                 <x-games.play-topbar-pill id="mp-countdown" icon="clock" :label="__($mp.'time_left')">
                     <strong>0:00</strong>
                 </x-games.play-topbar-pill>
+                @endif
                 <x-games.play-topbar-pill class="colors-stat colors-stat--score" icon="bolt" :label="__('games.free_games.common.score')">
                     <strong id="score-val">0</strong>
                 </x-games.play-topbar-pill>
@@ -154,6 +160,7 @@
                     </div>
                 </div>
 
+                @if ($multiplayerEnabled)
                 <div class="mp-setup">
                     <div class="mp-section">
                         <div class="mp-section__head" id="mp-count-label">
@@ -210,6 +217,12 @@
                         <span>{{ __($mp.'touch_hint') }}</span>
                     </p>
                 </div>
+                @else
+                <p class="mp-note">
+                    <x-menu.icon name="lock" aria-hidden="true" />
+                    <span>{{ __($mp.'plus_only') }} <a href="{{ Localization::path('/pricing') }}">{{ __($mp.'plus_action') }}</a></span>
+                </p>
+                @endif
 
                 <div class="free-game-settings__foot">
                     <button id="ready-btn" class="ready-btn" type="button" data-guest-gate-play>
@@ -219,7 +232,9 @@
                 </div>
             </div>
 
+            @if ($multiplayerEnabled)
             <div class="free-game-mp" id="mp-stage" hidden></div>
+            @endif
 
             <div class="game-container is-start">
                 <div class="game-play" id="game-play">
@@ -356,6 +371,7 @@
             </div>
         </div>
 
+        @if ($multiplayerEnabled)
         <div id="mp-stop-modal" class="modal-overlay modal-overlay--secondary" role="dialog" aria-modal="true" aria-labelledby="mp-stop-title" aria-hidden="true" tabindex="-1" inert>
             <div class="modal-card name-modal-card">
                 <div class="modal-icon">
@@ -392,6 +408,7 @@
                 </div>
             </div>
         </div>
+        @endif
 
         <div id="leaderboard-modal" class="modal-overlay modal-overlay--secondary" role="dialog" aria-modal="true" aria-labelledby="leaderboard-modal-title" aria-hidden="true" tabindex="-1" inert>
             <div class="modal-card free-game-leaderboard-card">

@@ -414,6 +414,9 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'draw' => 'Empate',
             'not_saved' => 'Este resultado no se guarda en la clasificación.',
             'new_setup' => 'Cambiar ajustes',
+            'plus_only' => 'El modo multijugador forma parte de Plus.',
+            'plus_action' => 'Ver planes',
+            'too_small' => 'El modo multijugador necesita una pantalla más grande.',
         ],
         'colors' => [
             'status_find' => 'Encuentra el color diferente',

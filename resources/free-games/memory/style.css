@@ -941,6 +941,12 @@
     margin-top: 1px;
 }
 
+.mp-note a {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
 .free-game-mp {
     display: none;
     align-self: stretch;

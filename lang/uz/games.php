@@ -388,6 +388,9 @@ return [
             'draw' => 'Durang',
             'not_saved' => 'Bu natija reytingga yozilmaydi.',
             'new_setup' => 'Sozlamalarni o\'zgartirish',
+            'plus_only' => 'Ko\'p kishilik rejim Plus tarkibida.',
+            'plus_action' => 'Tariflarni ko\'rish',
+            'too_small' => 'Ko\'p kishilik rejim uchun kattaroq ekran kerak.',
         ],
         'colors' => [
             'status_find' => 'Farqli rangni toping',

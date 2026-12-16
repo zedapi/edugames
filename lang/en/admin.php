@@ -1548,6 +1548,7 @@ return [
             'limits' => 'Limits',
             'ai' => 'AI',
             'payments' => 'Payments',
+            'games' => 'Games',
             'telegram' => 'Telegram bot',
         ],
         'saved_title' => 'Settings saved',
@@ -1628,6 +1629,9 @@ return [
             'rail_order_by_country_enabled_help' => 'Outside Uzbekistan, the international card rail is listed first and pre-selected. Inside Uzbekistan, or when the country cannot be resolved, the shipped order and default rail stay. Every rail remains selectable. Turning this off takes effect immediately.',
             'country_priced_pricing_page_enabled' => 'Show one price per visitor on the pricing page',
             'country_priced_pricing_page_enabled_help' => 'With this on, a visitor whose address resolves outside Uzbekistan sees the dollar ladder and no soum figure, while a visitor inside Uzbekistan, or one whose country cannot be resolved, sees the soum ladder. The dollar ladder appears only while the rail the checkout pre-selects for that visitor is the international card one — the setting above decides that, unless the visitor already chose a rail on an earlier attempt — and only once every paid plan carries a dollar price with the team panel hidden. Until then the card shows both figures, or the soum figure alone when the pre-selected rail charges soum. It changes the page only: the amount charged is whatever the rail the visitor picks at checkout charges. Off, the page shows both prices on one card. Turning this off takes effect immediately.',
+        ],
+        'games' => [
+            'multiplayer_plus_only' => 'Multi-player only for Plus subscribers',
         ],
         'telegram' => [
             'description' => 'Connects the notification bot that delivers billing alerts to subscribed users.',

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\EnsuresTrustedBrowserRequest;
+use App\Models\User;
 use App\Services\Analytics\DailyAnalyticsService;
+use App\Services\Billing\FreeSubscriptionService;
 use App\Services\Games\FlagGameDatasetService;
 use App\Services\Games\FreeGameLeaderboardService;
 use App\Services\Games\GuestRoundQuota;
@@ -44,7 +46,24 @@ class FreeGameController extends Controller
             'flagDataset' => $flagDataset,
             'questionCounts' => $questionCounts,
             'leaderboardSnapshot' => $leaderboardSnapshot,
+            'multiplayerEnabled' => $this->multiplayerEnabledFor($user),
         ]);
+    }
+
+    private function multiplayerEnabledFor(?User $user): bool
+    {
+        if (! (bool) config('games.free_games_multiplayer.plus_only')) {
+            return true;
+        }
+
+        if ($user === null) {
+            return false;
+        }
+
+        $active = $user->activeSubscription()->with('plan:id,code')->first();
+
+        return $active !== null
+            && strtolower((string) $active->plan?->code) !== FreeSubscriptionService::PLAN_CODE;
     }
 
     public function analytics(Request $request, string $locale, string $game): JsonResponse

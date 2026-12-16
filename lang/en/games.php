@@ -388,6 +388,9 @@ return [
             'draw' => 'Draw',
             'not_saved' => 'This result is not saved to the rating.',
             'new_setup' => 'Change settings',
+            'plus_only' => 'Multi-player is part of Plus.',
+            'plus_action' => 'See plans',
+            'too_small' => 'Multi-player needs a larger screen.',
         ],
         'colors' => [
             'status_find' => 'Find the different color',

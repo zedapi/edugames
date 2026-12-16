@@ -1548,6 +1548,7 @@ return [
             'limits' => 'Limitlar',
             'ai' => 'AI',
             'payments' => 'To\'lovlar',
+            'games' => 'O\'yinlar',
             'telegram' => 'Telegram bot',
         ],
         'saved_title' => 'Sozlamalar saqlandi',
@@ -1628,6 +1629,9 @@ return [
             'rail_order_by_country_enabled_help' => "Faqat manzili O'zbekistondan tashqarida aniqlangan mehmon uchun birinchi ko'rsatiladigan usulni o'zgartiradi. O'zbekistondagi yoki davlati aniqlanmagan mehmon uchun odatdagi usul qoladi. O'chirilsa, darhol kuchga kiradi.",
             'country_priced_pricing_page_enabled' => "Narxlar sahifasida har bir mehmonga bitta narx ko'rsatish",
             'country_priced_pricing_page_enabled_help' => "Yoqilganda manzili O'zbekistondan tashqarida aniqlangan mehmon dollardagi narxni ko'radi, so'mdagi raqam ko'rinmaydi; O'zbekistondagi yoki davlati aniqlanmagan mehmon so'mdagi narxni ko'radi. Dollardagi narx faqat to'lovda shu mehmonga oldindan tanlanadigan usul xalqaro karta bo'lsa — buni yuqoridagi sozlama belgilaydi, agar mehmon avval o'zi usul tanlamagan bo'lsa — hamda barcha pullik tariflarda dollar narxi bo'lsa va jamoa paneli yopiq bo'lsa ko'rinadi. Shunga qadar karta ikkala narxni ko'rsatadi, oldindan tanlangan usul so'm oladigan holatda esa faqat so'mdagi raqamni. Faqat sahifa o'zgaradi: to'lovda mehmon tanlagan usul qancha olsa, shuncha olinadi. O'chirilganda sahifa ikkala narxni bitta kartada ko'rsatadi. O'chirilsa, darhol kuchga kiradi.",
+        ],
+        'games' => [
+            'multiplayer_plus_only' => 'Ko\'p kishilik rejim faqat Plus obunachilariga',
         ],
         'telegram' => [
             'description' => "Obunachilarga to'lov bildirishnomalarini yetkazadigan botni ulaydi.",

@@ -40,6 +40,7 @@ export function initMultiplayerSettings({ root, storage = window.localStorage, o
     const namesSection = root.querySelector('[data-mp-names]');
     const hintNode = root.querySelector('[data-mp-hint]');
     const smallNode = root.querySelector('[data-mp-small]');
+    const tooSmallNode = root.querySelector('[data-mp-too-small]');
     const saved = readStored(storage);
     let small = false;
     let viewport = { width: window.innerWidth, height: window.innerHeight };
@@ -100,7 +101,10 @@ export function initMultiplayerSettings({ root, storage = window.localStorage, o
         if (durationSection) durationSection.hidden = !multi;
         if (namesSection) namesSection.hidden = !multi;
         if (hintNode) hintNode.hidden = !multi;
-        if (smallNode) smallNode.hidden = !countInputs.some((input) => input.disabled) || clampPlayers(2, viewport.width, viewport.height) < 2;
+        const offersMulti = countInputs.some((input) => Number(input.value) > 1 && !input.disabled);
+        const tooSmall = countInputs.length > 0 && !offersMulti;
+        if (tooSmallNode) tooSmallNode.hidden = !tooSmall;
+        if (smallNode) smallNode.hidden = tooSmall || !countInputs.some((input) => input.disabled);
 
         nameInputs.forEach((input, index) => {
             const row = input.closest('[data-mp-name-row]');
