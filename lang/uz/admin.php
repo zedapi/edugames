@@ -278,7 +278,7 @@ return [
             'title' => 'Mehmon raund eksperimenti',
             'description' => 'Qo‘llar bo‘yicha kunlik va jamlangan ro‘yxatdan o‘tish natijalari',
             'empty' => 'Mehmon eksperimenti bo‘yicha hali fold qilingan ma’lumot yo‘q.',
-            'hint' => 'S4 sahifa ochilishi page view, S1–S3 birliklari raund startidir. Mehmonlar soni taxminiy unique hisobdir. Ertangi qaytish keyingi fold’dan so‘ng chiqadi; realtime xonalar eksperimentdan tashqarida. Ro\'yxatdan o\'tish qo\'lga faqat shu brauzer o\'sha kuni kamida bitta hisoblangan raund boshlagan bo\'lsa yoziladi, exposed mehmonlar ko\'rsatkichi esa u o\'sha kuni butun limitini ham ishlatgan bo\'lsa. Exposed ko\'rsatkichi limitdan tashqari o\'ynashga uringan mehmonlarni har bir qo\'l uchun, gate yoqilgan yoki yoqilmaganidan qat\'i nazar, sanaydi. Kutubxona o\'quvchisidagi preview gate bosishlari bu yerda hisoblanmaydi.',
+            'hint' => 'S4 sahifa ochilishi page view, S1–S3 birliklari raund startidir. Mehmonlar soni taxminiy unique hisobdir. Ertangi qaytish keyingi fold\'dan so\'ng chiqadi; realtime xonalar eksperimentdan tashqarida. Ro\'yxatdan o\'tish qo\'lga faqat shu brauzer o\'sha kuni kamida bitta hisoblangan raund boshlagan bo\'lsa yoziladi, exposed mehmonlar ko\'rsatkichi esa u o\'sha kuni butun limitini ham ishlatgan bo\'lsa. Exposed ko\'rsatkichi limitdan tashqari o\'ynashga uringan mehmonlarni har bir qo\'l uchun, gate yoqilgan yoki yoqilmaganidan qat\'i nazar, sanaydi. Kutubxona o\'quvchisidagi preview gate bosishlari bu yerda hisoblanmaydi.',
             'cumulative' => 'Jamlangan bucket mehmonlar va exposed mehmon boshiga ro‘yxatdan o‘tish',
             'table_label' => 'Mehmon raund eksperimenti statistikasi',
             'date' => 'Sana',
