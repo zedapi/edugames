@@ -412,7 +412,7 @@ return [
         'memory' => [
             'status_memorize' => 'Memorize the numbers',
             'status_repeat' => 'Press in order',
-            'ready' => 'I am ready!',
+            'ready' => 'Ready',
             'leaderboard_subtitle' => 'Players with the highest scores and fastest finishes.',
             'timeout_title' => 'Time is up!',
             'wrong_title' => 'Wrong move!',

@@ -1046,6 +1046,7 @@
 }
 
 #ready-btn[aria-busy='true'],
+.question-count-btn[aria-busy='true'],
 .restart-btn[aria-busy='true'],
 .restart-inline-btn[aria-busy='true'] {
     cursor: progress;
@@ -1584,5 +1585,5 @@
 .free-game-about {
     width: min(100% - 2rem, 48rem);
     margin-inline: auto;
-    margin-bottom: 2rem;
+    margin-bottom: calc(2rem + var(--app-cookie-consent-reserve, 0px));
 }

@@ -160,10 +160,12 @@
                     </div>
                 </div>
 
+                <p class="free-game-settings__subtitle">{{ __('games.free_games.flags.ready_text') }}</p>
+
                 <div class="question-count-picker" role="group" aria-label="{{ __('games.free_games.flags.picker_label') }}">
                     <div class="question-count-grid">
                         @foreach ($questionCounts as $count)
-                            <button type="button" class="question-count-btn{{ $count === $initialQuestionCount ? ' is-active' : '' }}" data-question-count="{{ $count }}" aria-pressed="{{ $count === $initialQuestionCount ? 'true' : 'false' }}">
+                            <button type="button" class="question-count-btn{{ $count === $initialQuestionCount ? ' is-active' : '' }}" data-question-count="{{ $count }}" data-guest-gate-play aria-pressed="{{ $count === $initialQuestionCount ? 'true' : 'false' }}">
                                 <span class="question-count-btn__count">{{ $count }}</span>
                                 <span class="question-count-btn__label">{{ $questionCountLabels[$count] ?? __('games.free_games.flags.count_marathon') }}</span>
                             </button>
@@ -171,7 +173,12 @@
                     </div>
                 </div>
 
-                <p class="flags-empty-state hidden" id="flags-empty-state">{{ __('games.free_games.flags.empty_dataset') }}</p>
+                <div class="ma-alert free-game-start-notice">
+                    <span class="ma-alert__icon" aria-hidden="true">
+                        <x-menu.icon name="warning" aria-hidden="true" />
+                    </span>
+                    <p class="ma-alert__text" id="flags-empty-state" role="alert" hidden>{{ __('games.free_games.flags.empty_dataset') }}</p>
+                </div>
             </div>
 
             <div class="flags-game hidden" id="game-screen">
@@ -335,6 +342,10 @@
                     <button class="restart-btn" id="result-restart-btn" type="button">
                         <x-menu.icon name="refresh" aria-hidden="true" />
                         {{ __('games.free_games.common.restart') }}
+                    </button>
+                    <button class="home-btn" id="result-leaderboard-btn" type="button" aria-haspopup="dialog" aria-controls="leaderboard-modal">
+                        <x-menu.icon name="trophy" aria-hidden="true" />
+                        {{ __('games.free_games.common.leaderboard_open') }}
                     </button>
                     <a href="{{ $gamesUrl }}" class="home-btn">
                         <x-menu.icon name="home" aria-hidden="true" />

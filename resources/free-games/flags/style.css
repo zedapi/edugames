@@ -88,13 +88,6 @@
     font-weight: 700;
 }
 
-.flags-empty-state {
-    margin: 0;
-    color: var(--game-danger);
-    font-size: 0.9rem;
-    font-weight: 700;
-}
-
 .dark .question-count-picker {
     background: transparent;
     box-shadow: none;

@@ -70,13 +70,17 @@ export function initViewControls({
         updateFullscreenIcon();
         if (typeof onFullscreenChange === 'function') onFullscreenChange();
     });
+    const modalIsOpen = () => Boolean(document.querySelector('.modal-overlay.is-open'));
     document.addEventListener('click', (event) => {
+        if (modalIsOpen() || (event.target instanceof Element && event.target.closest('.modal-overlay'))) {
+            return;
+        }
         if (open && controls && !controls.contains(event.target)) {
             setOpen(false);
         }
     });
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && open) {
+        if (event.key === 'Escape' && open && !event.defaultPrevented && !modalIsOpen()) {
             setOpen(false);
             toggle?.focus();
         }

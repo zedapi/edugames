@@ -513,7 +513,7 @@ function setIntroNotice(message = '') {
 
     const next = String(message || '').trim();
     introNotice.textContent = next;
-    introNotice.classList.toggle('hidden', next === '');
+    introNotice.hidden = next === '';
 }
 
 function syncNameModalDraft() {
@@ -1045,6 +1045,16 @@ function setGameVisibility(active) {
     }
 }
 
+function setCountButtonBusy(busy) {
+    countButtons.forEach((button) => {
+        if (busy && Number(button.dataset.questionCount) === selectedCount) {
+            button.setAttribute('aria-busy', 'true');
+        } else {
+            button.removeAttribute('aria-busy');
+        }
+    });
+}
+
 function setCountButtonsDisabled(disabled) {
     countButtons.forEach((button) => {
         button.disabled = disabled;
@@ -1273,6 +1283,7 @@ async function startGame() {
 
     startInFlight = true;
     setCountButtonsDisabled(true);
+    setCountButtonBusy(true);
 
     showResultFor('');
 
@@ -1281,6 +1292,7 @@ async function startGame() {
     } catch (error) {
         startInFlight = false;
         setCountButtonsDisabled(false);
+        setCountButtonBusy(false);
 
         if (error?.nameRefused) {
 
@@ -1311,6 +1323,7 @@ async function startGame() {
     gameActive = true;
     answerLocked = false;
     startInFlight = false;
+    setCountButtonBusy(false);
 
     setGameVisibility(true);
     pendingAutoStart = false;
@@ -1482,6 +1495,12 @@ function init() {
     });
     document.getElementById('flags-leaderboard-btn')?.addEventListener('click', () => {
         if (!leaderboardModal) return;
+        leaderboardModalUi.openModal();
+        loadLeaderboard();
+    });
+    document.getElementById('result-leaderboard-btn')?.addEventListener('click', () => {
+        if (!leaderboardModal) return;
+        closeResultModal();
         leaderboardModalUi.openModal();
         loadLeaderboard();
     });

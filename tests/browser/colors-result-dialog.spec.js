@@ -187,12 +187,12 @@ test.describe('colors result dialog', () => {
         expect(boxes.alertTop).toBeGreaterThan(boxes.recordTop);
     });
 
-    test('stacks its two actions on a narrow phone instead of cramming them', async ({ page }) => {
+    test('stacks its three actions on a narrow phone instead of cramming them', async ({ page }) => {
         await open(page, { width: 360, height: 760 });
 
         const result = await state(page);
 
-        expect(result.actionRows).toBe(2);
+        expect(result.actionRows).toBe(3);
         expect(result.actionsVisible).toBe(true);
     });
 });

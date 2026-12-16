@@ -44,6 +44,7 @@ it('seals the arcade page and carries the dialog for a guest whose day is spent'
         ->and($html)->toContain('aria-modal="true"')
         ->and($html)->toContain('data-guest-gate-seal')
         ->and($html)->toContain('data-guest-gate-dismiss')
+        ->and($html)->toContain('data-guest-gate-play')
         // The four standalone play surfaces load their own stylesheet, never Tailwind, so
         // the dialog's own sheet has to reach the page it is rendered on.
         ->and($html)->toMatch('/<link[^>]+guest-gate[^>]+\.css/');

@@ -412,7 +412,7 @@ return [
         'memory' => [
             'status_memorize' => 'Raqamlarni eslab qoling',
             'status_repeat' => 'Tartib bilan bosing',
-            'ready' => 'Tayyorman!',
+            'ready' => 'Tayyor',
             'leaderboard_subtitle' => "Eng yuqori ball olgan va eng tez yakunlagan o'yinchilar.",
             'timeout_title' => 'Vaqt tugadi!',
             'wrong_title' => 'Xato bosdingiz!',

@@ -291,6 +291,10 @@
                         <x-menu.icon name="refresh" aria-hidden="true" />
                         {{ __('games.free_games.common.restart') }}
                     </button>
+                    <button class="home-btn" id="result-leaderboard-btn" type="button" aria-haspopup="dialog" aria-controls="leaderboard-modal">
+                        <x-menu.icon name="trophy" aria-hidden="true" />
+                        {{ __('games.free_games.common.leaderboard_open') }}
+                    </button>
                     <a href="{{ $gamesUrl }}" class="home-btn">
                         <x-menu.icon name="home" aria-hidden="true" />
                         {{ __('games.free_games.common.home') }}

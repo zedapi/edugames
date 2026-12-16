@@ -438,7 +438,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'memory' => [
             'status_memorize' => 'Memoriza los números',
             'status_repeat' => 'Pulsa en orden',
-            'ready' => '¡Estoy listo!',
+            'ready' => 'Listo',
             'leaderboard_subtitle' => 'Jugadores con las puntuaciones más altas y los finales más rápidos.',
             'timeout_title' => '¡Se acabó el tiempo!',
             'wrong_title' => '¡Movimiento incorrecto!',

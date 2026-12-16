@@ -95,6 +95,7 @@ let submitInFlight = false;
 const serverRefusedNames = new Map();
 let resultRoundOnScreen = '';
 let roundStartInFlight = false;
+let pendingAutoStart = false;
 let pendingResultSubmit = null;
 let serverBest = null;
 const BAD_WORDS_ENDPOINT = String(FREE_GAME_CONFIG.badWordsUrl || '/api/free-games/bad-words');
@@ -989,13 +990,17 @@ function openNameModal({ focusInput = true } = {}) {
     }
 }
 
-function closeNameModal({ restoreFocus = true } = {}) {
+function closeNameModal({ restoreFocus = true, clearPending = true } = {}) {
     if (!nameModal) {
         return;
     }
 
     nameModalUi?.closeModal({ restoreFocus });
     syncNameModalDraft();
+
+    if (clearPending) {
+        pendingAutoStart = false;
+    }
 }
 
 function savePlayerName() {
@@ -1014,7 +1019,7 @@ function savePlayerName() {
 
     const changed = nextName !== playerNameValue;
     setPlayerName(nextName);
-    closeNameModal();
+    closeNameModal({ clearPending: false });
 
     if (readyBtn) {
         readyBtn.disabled = !canStartGame();
@@ -1022,6 +1027,11 @@ function savePlayerName() {
 
     if (changed) {
         loadLeaderboard();
+    }
+
+    if (pendingAutoStart) {
+        pendingAutoStart = false;
+        startGame();
     }
 
     return true;
@@ -1064,11 +1074,13 @@ async function startGame() {
     const name = getPlayerName();
     if (!name) {
         showNameRequired();
+        pendingAutoStart = true;
         openNameModal();
         return;
     }
     if (!isNameAllowed(name)) {
         showNameForbidden(name);
+        pendingAutoStart = true;
         openNameModal();
         return;
     }
@@ -1092,6 +1104,7 @@ async function startGame() {
         if (error?.nameRefused) {
             serverRefusedNames.set(name, error.nameRefused);
             showNameForbidden(name);
+            pendingAutoStart = true;
             openNameModal();
         } else if (!error?.guestGate) {
             setStartNotice(tr('roundBlocked', 'Secure game start failed. Please reload and try again.'));
@@ -1668,6 +1681,12 @@ const leaderboardModalUi = initFreeGamePage({
 });
 leaderboardOpenBtn?.addEventListener('click', () => {
     if (!leaderboardModal) return;
+    leaderboardModalUi.openModal();
+    loadLeaderboard();
+});
+document.getElementById('result-leaderboard-btn')?.addEventListener('click', () => {
+    if (!leaderboardModal) return;
+    closeResultModal();
     leaderboardModalUi.openModal();
     loadLeaderboard();
 });

@@ -435,7 +435,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'memory' => [
             'status_memorize' => 'Merke dir die Zahlen',
             'status_repeat' => 'Drücke der Reihe nach',
-            'ready' => 'Ich bin bereit!',
+            'ready' => 'Bereit',
             'leaderboard_subtitle' => 'Spieler mit den höchsten Punktzahlen und den schnellsten Abschlüssen.',
             'timeout_title' => 'Zeit ist um!',
             'wrong_title' => 'Falscher Zug!',
