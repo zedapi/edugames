@@ -1740,7 +1740,7 @@
 
 /* Name editing belongs to the pre-game screen only. */
 .free-game-app[data-screen="play"] .free-game-identity {
-    visibility: hidden;
+    display: none;
 }
 
 .free-game-about {
