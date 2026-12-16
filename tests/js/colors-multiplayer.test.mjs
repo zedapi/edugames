@@ -46,26 +46,37 @@ describe('colors multiplayer ranking', () => {
     });
 });
 
+const FLOOR = 40;
+const tileOf = (box, inset, gap, side) => (box - inset - (side - 1) * gap) / side;
+
 describe('colors multiplayer tile floor', () => {
-    it('takes the level side while a tile stays at 40px or more', () => {
-        assert.equal(fitGridSide(1, 0, 300), 2);
-        assert.equal(fitGridSide(14, 8, 360), 9);
+    it('takes the level side while a rendered tile stays at 40px or more', () => {
+        assert.equal(fitGridSide(1, 0, 300, { inset: 12, gap: 4 }), 2);
+        assert.equal(fitGridSide(14, 8, 460, { inset: 12, gap: 4 }), 9);
     });
 
-    it('keeps the previous side when the next one would push a tile under 40px', () => {
-        assert.equal(fitGridSide(14, 5, 200), 5);
-        assert.equal(fitGridSide(10, 6, 240), 6);
-        assert.equal(fitGridSide(10, 6, 280), 7);
+    it('chooses a side whose rendered tile is at least 40px for a 200px board with 6px padding and 4px gap', () => {
+        const side = fitGridSide(6, 4, 200, { inset: 12, gap: 4 });
+
+        assert.equal(side, 4);
+        assert.ok(tileOf(200, 12, 4, side) >= FLOOR);
+        assert.ok(tileOf(200, 12, 4, 5) < FLOOR);
+    });
+
+    it('keeps the previous side when the next one would push a rendered tile under 40px', () => {
+        assert.equal(fitGridSide(14, 4, 200, { inset: 12, gap: 4 }), 4);
+        assert.equal(fitGridSide(10, 5, 232, { inset: 12, gap: 4 }), 5);
+        assert.equal(fitGridSide(10, 5, 276, { inset: 12, gap: 4 }), 5);
+        assert.equal(fitGridSide(10, 6, 276, { inset: 12, gap: 4 }), 6);
     });
 
     it('never grows past what the box allows after it shrinks', () => {
-        assert.equal(fitGridSide(14, 9, 200), 5);
-        assert.equal(fitGridSide(10, 6, 239), 5);
-        assert.equal(fitGridSide(14, 9, 60), 2);
+        assert.equal(fitGridSide(14, 9, 200, { inset: 12, gap: 4 }), 4);
+        assert.equal(fitGridSide(14, 9, 60, { inset: 12, gap: 4 }), 2);
     });
 
     it('draws the level side when the box is not measurable yet', () => {
-        assert.equal(fitGridSide(6, 0, 0), 5);
+        assert.equal(fitGridSide(6, 0, 0, { inset: 12, gap: 4 }), 5);
     });
 });
 

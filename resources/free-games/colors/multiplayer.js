@@ -143,12 +143,27 @@ export function startMultiplayerSession({
         view.scoreEl.textContent = String(panel.score);
     }
 
-    function measureBox(panel) {
-        return panel.boardEl.clientWidth;
+    function measureBoard(panel) {
+        const style = getComputedStyle(panel.boardEl);
+        const number = (value) => Number.parseFloat(value) || 0;
+
+        return {
+            box: panel.boardEl.clientWidth,
+            options: {
+                inset: number(style.paddingLeft) + number(style.paddingRight),
+                gap: number(style.columnGap),
+            },
+        };
+    }
+
+    function fitSide(panel) {
+        const { box, options } = measureBoard(panel);
+
+        return fitGridSide(panel.level, panel.side, box, options);
     }
 
     function drawBoard(panel) {
-        const side = fitGridSide(panel.level, panel.side, measureBox(panel));
+        const side = fitSide(panel);
         const total = side * side;
         const oddIndex = rand(0, total - 1);
         const colors = buildColors(panel.level);
@@ -228,7 +243,7 @@ export function startMultiplayerSession({
         if (finished || destroyed) return;
 
         panels.forEach((panel) => {
-            const next = fitGridSide(panel.level, panel.side, measureBox(panel));
+            const next = fitSide(panel);
             if (next !== panel.side) drawBoard(panel);
         });
     }

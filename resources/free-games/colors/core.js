@@ -65,12 +65,13 @@ export function buildColors(level) {
 
 export const MIN_TILE_PX = 40;
 
-export function fitGridSide(level, previousSide, boxPx, floorPx = MIN_TILE_PX) {
+export function fitGridSide(level, previousSide, boxPx, { inset = 0, gap = 0, floor = MIN_TILE_PX } = {}) {
     const wanted = getGridSize(level);
+    const tile = (side) => (boxPx - inset - (side - 1) * gap) / side;
 
-    if (!(boxPx > 0) || boxPx / wanted >= floorPx) return wanted;
+    if (!(boxPx > 0) || tile(wanted) >= floor) return wanted;
 
-    const ceiling = Math.max(2, Math.floor(boxPx / floorPx));
+    const ceiling = Math.max(2, Math.floor((boxPx - inset + gap) / (floor + gap)));
 
     return Math.min(previousSide > 0 ? previousSide : wanted, ceiling);
 }
