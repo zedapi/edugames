@@ -1,0 +1,217 @@
+{
+  "source": "en-odd-one-out-hard-01",
+  "game_key": "odd_one_out",
+  "title": "Physical quantities and Mathematical concepts",
+  "description": "20 questions on Physical quantities and Mathematical concepts: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "fizika",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Speed",
+        "Fraction",
+        "Mass",
+        "Force"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Speed",
+        "Mass",
+        "Pressure",
+        "Equation"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Speed",
+        "Force",
+        "Temperature",
+        "Percentage"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Power",
+        "Speed",
+        "Force",
+        "Density"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Speed",
+        "Temperature",
+        "Root",
+        "Density"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Mass",
+        "Force",
+        "Temperature",
+        "Product"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Mass",
+        "Fraction",
+        "Force",
+        "Density"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Mass",
+        "Temperature",
+        "Equation",
+        "Density"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Percentage",
+        "Force",
+        "Temperature",
+        "Pressure"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Force",
+        "Power",
+        "Pressure",
+        "Density"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Molecule",
+        "Fraction",
+        "Equation",
+        "Product"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Element",
+        "Fraction",
+        "Percentage",
+        "Root"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Compound",
+        "Fraction",
+        "Power",
+        "Root"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Fraction",
+        "Root",
+        "Reaction",
+        "Product"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Equation",
+        "Percentage",
+        "Root",
+        "Isotope"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Equation",
+        "Atom",
+        "Power",
+        "Root"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Equation",
+        "Root",
+        "Molecule",
+        "Product"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Percentage",
+        "Power",
+        "Product",
+        "Element"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Power",
+        "Compound",
+        "Root",
+        "Product"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Fraction",
+        "Equation",
+        "Reaction",
+        "Power"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

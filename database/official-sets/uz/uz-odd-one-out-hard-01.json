@@ -1,0 +1,217 @@
+{
+  "source": "uz-odd-one-out-hard-01",
+  "game_key": "odd_one_out",
+  "title": "Fizik kattaliklar va Matematik tushunchalar",
+  "description": "Fizik kattaliklar va Matematik tushunchalar mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "fizika",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tezlik",
+        "Kasr",
+        "Massa",
+        "Kuch"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tezlik",
+        "Massa",
+        "Bosim",
+        "Tenglama"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tezlik",
+        "Kuch",
+        "Harorat",
+        "Foiz"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Daraja",
+        "Tezlik",
+        "Kuch",
+        "Zichlik"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tezlik",
+        "Harorat",
+        "Ildiz",
+        "Zichlik"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Massa",
+        "Kuch",
+        "Harorat",
+        "Ko'paytma"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Massa",
+        "Kasr",
+        "Kuch",
+        "Zichlik"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Massa",
+        "Harorat",
+        "Tenglama",
+        "Zichlik"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Foiz",
+        "Kuch",
+        "Harorat",
+        "Bosim"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kuch",
+        "Daraja",
+        "Bosim",
+        "Zichlik"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Molekula",
+        "Kasr",
+        "Tenglama",
+        "Ko'paytma"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Element",
+        "Kasr",
+        "Foiz",
+        "Ildiz"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Birika",
+        "Kasr",
+        "Daraja",
+        "Ildiz"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kasr",
+        "Ildiz",
+        "Reaksiya",
+        "Ko'paytma"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tenglama",
+        "Foiz",
+        "Ildiz",
+        "Izotop"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tenglama",
+        "Atom",
+        "Daraja",
+        "Ildiz"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tenglama",
+        "Ildiz",
+        "Molekula",
+        "Ko'paytma"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Foiz",
+        "Daraja",
+        "Ko'paytma",
+        "Element"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Daraja",
+        "Birika",
+        "Ildiz",
+        "Ko'paytma"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kasr",
+        "Tenglama",
+        "Reaksiya",
+        "Daraja"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Official RU / DE / ES sets — plan
 
-The owner ordered these on 2026-10-14. Each language mirrors the 36-set English matrix in `en/plan.md` one to one. The game, level, grades, CEFR and subject are the same, with these differences:
+The owner ordered these on 2026-10-14. Each of ru, de and es mirrors the 36-set English language matrix in `en/plan.md` one to one; the `<lang>-odd-one-out-*` sets are outside that matrix. The game, level, grades, CEFR and subject are the same, with these differences:
 - Language sets use that language's own subject: `rus_tili`, `DE_LANG` or `ES_LANG`. The last one is added by migration `2026_10_14_120000_add_spanish_language_subject`.
 - Grammar topics are chosen per language for the same CEFR slot.
 - Questions are written natively for each language, not translated.

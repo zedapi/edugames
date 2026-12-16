@@ -1,0 +1,216 @@
+{
+  "source": "uz-odd-one-out-medium-02",
+  "game_key": "odd_one_out",
+  "title": "Geometrik shakllar va O'lchov birliklari",
+  "description": "Geometrik shakllar va O'lchov birliklari mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Uchburchak",
+        "Santimetr",
+        "Kvadrat",
+        "Trapetsiya"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Uchburchak",
+        "Doira",
+        "Metr",
+        "Romb"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kilometr",
+        "Uchburchak",
+        "To'g'ri to'rtburchak",
+        "Romb"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Uchburchak",
+        "Romb",
+        "Trapetsiya",
+        "Detsimetr"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kvadrat",
+        "Doira",
+        "Romb",
+        "Mikrometr"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kvadrat",
+        "To'g'ri to'rtburchak",
+        "Romb",
+        "Millimetr"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Kvadrat",
+        "Romb",
+        "Santimetr",
+        "Trapetsiya"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Doira",
+        "Metr",
+        "To'g'ri to'rtburchak",
+        "Trapetsiya"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "To'g'ri to'rtburchak",
+        "Romb",
+        "Kilometr",
+        "Trapetsiya"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Uchburchak",
+        "Detsimetr",
+        "Kvadrat",
+        "To'g'ri to'rtburchak"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Muhandis",
+        "Millimetr",
+        "Metr",
+        "Mikrometr"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Dehqon",
+        "Millimetr",
+        "Kilometr",
+        "Mikrometr"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Santimetr",
+        "Metr",
+        "Duradgor",
+        "Kilometr"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Santimetr",
+        "Metr",
+        "Mikrometr",
+        "Oshpaz"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Shifokor",
+        "Santimetr",
+        "Kilometr",
+        "Mikrometr"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Metr",
+        "O'qituvchi",
+        "Kilometr",
+        "Detsimetr"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Metr",
+        "Detsimetr",
+        "Mikrometr",
+        "Muhandis"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Millimetr",
+        "Dehqon",
+        "Santimetr",
+        "Metr"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Millimetr",
+        "Santimetr",
+        "Duradgor",
+        "Detsimetr"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Oshpaz",
+        "Millimetr",
+        "Metr",
+        "Kilometr"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

@@ -1,0 +1,217 @@
+{
+  "source": "en-odd-one-out-hard-02",
+  "game_key": "odd_one_out",
+  "title": "Chemical concepts and Biological concepts",
+  "description": "20 questions on Chemical concepts and Biological concepts: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "biologiya",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Atom",
+        "Organ",
+        "Element",
+        "Isotope"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Organism",
+        "Atom",
+        "Compound",
+        "Isotope"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Molecule",
+        "Gene",
+        "Element",
+        "Compound"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Chromosome",
+        "Molecule",
+        "Element",
+        "Isotope"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Molecule",
+        "Compound",
+        "Isotope",
+        "Cell"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Tissue",
+        "Element",
+        "Compound",
+        "Reaction"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Element",
+        "Reaction",
+        "Isotope",
+        "Organ"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Atom",
+        "Molecule",
+        "Organism",
+        "Element"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Atom",
+        "Molecule",
+        "Gene",
+        "Reaction"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Atom",
+        "Element",
+        "Chromosome",
+        "Compound"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Comet",
+        "Cell",
+        "Gene",
+        "Chromosome"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Tissue",
+        "Organ",
+        "Gene",
+        "Star"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Tissue",
+        "Organism",
+        "Gene",
+        "Planet"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Tissue",
+        "Gene",
+        "Galaxy",
+        "Chromosome"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Organ",
+        "Organism",
+        "Chromosome",
+        "Nebula"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Organism",
+        "Asteroid",
+        "Gene",
+        "Chromosome"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Cell",
+        "Comet",
+        "Tissue",
+        "Organism"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Star",
+        "Cell",
+        "Tissue",
+        "Chromosome"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Cell",
+        "Organ",
+        "Planet",
+        "Gene"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Cell",
+        "Galaxy",
+        "Organism",
+        "Gene"
+      ],
+      "correct_option": 1
+    }
+  ]
+}
