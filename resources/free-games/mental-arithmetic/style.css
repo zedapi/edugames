@@ -611,13 +611,13 @@
 .ma-foot {
     position: fixed;
     inset-inline: 0;
-    bottom: var(--ma-consent-clearance);
+    bottom: 0;
     z-index: 8;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "notice" "start";
     gap: 8px;
-    padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+    padding: 10px 12px calc(var(--ma-consent-clearance) + max(12px, env(safe-area-inset-bottom)));
     border-top: 1px solid var(--game-border);
     background: var(--game-surface);
 }
@@ -652,7 +652,7 @@
 }
 
 .free-game-app[data-screen="settings"] .free-game-shell {
-    padding-bottom: max(var(--ma-controls-reserve), calc(var(--ma-foot-reserve, 0px) + var(--ma-consent-clearance) + 12px));
+    padding-bottom: max(var(--ma-controls-reserve), calc(var(--ma-foot-reserve, 0px) + 12px));
 }
 
 .free-game-app:fullscreen,
@@ -672,7 +672,7 @@
 }
 
 .ma-abacus-panel {
-    --ma-abacus-h: clamp(260px, calc(100dvh - 310px), 760px);
+    --ma-abacus-h: clamp(350px, calc(100dvh - 310px), 760px);
     display: grid;
     justify-items: center;
     gap: 14px;
@@ -869,7 +869,8 @@
 }
 
 @media (min-width: 768px) {
-    .ma-abacus--interactive {
+    .ma-abacus--interactive,
+    .ma-abacus-panel__foot {
         width: min(100%, calc(var(--ma-abacus-h) * var(--ma-abacus-ratio, 1)));
     }
 

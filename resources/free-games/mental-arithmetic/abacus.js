@@ -189,7 +189,6 @@ export function createInteractiveAbacus({ rods, onChange = null, labels = {} } =
         role: 'group',
         'aria-label': labels.group || '',
     });
-    svg.setAttribute('style', `--ma-abacus-ratio: ${(g.width / (g.height + 34)).toFixed(4)}`);
 
     svg.append(buildFrame(g));
     for (let index = 0; index < count; index += 1) {
@@ -282,6 +281,7 @@ export function createInteractiveAbacus({ rods, onChange = null, labels = {} } =
     return {
         element: svg,
         rods: count,
+        ratio: g.width / (g.height + 34),
         getValue: () => valueOf(digits),
         setValue,
         clear() {

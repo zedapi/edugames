@@ -780,6 +780,7 @@ function mountAbacus() {
     });
     next.setValue(carried);
     abacusBoard.replaceChildren(next.element);
+    abacusPanel?.style.setProperty('--ma-abacus-ratio', next.ratio.toFixed(4));
     abacus = next;
     renderAbacusTotal(carried);
 }
