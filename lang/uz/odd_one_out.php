@@ -39,6 +39,7 @@ return [
         'kept_best' => 'Bu darajadagi yaxshiroq natijangiz reytingda qoladi.',
         'best_line' => 'Eng yaxshi natijangiz: :score, :time',
         'save_failed' => "Natijani saqlab bo'lmadi. Qayta urinib ko'ring.",
+        'name_refused' => 'Bu ism ruxsat etilmagan. Boshqa ism tanlang.',
         'save_wait' => "Biroz kuting, so'ng qayta saqlang.",
         'already_saved' => 'Bu natija allaqachon saqlangan.',
         'not_ranked' => "Faqat tayyor to'plamlardagi bosqichlar reytingga kiradi, bu to'plam ulardan biri emas. Tayyor to'plamni :link sahifasidan tanlang.",

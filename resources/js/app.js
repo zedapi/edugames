@@ -10649,8 +10649,8 @@ window.gameContentBuilder = (config = {}) => ({
         this.syncSubjectSelectElement();
         this.persistDraft();
     },
-    // A true/false set is boolean-only: the shared builder keeps its test tab for
-    // every other game key, and only this key is pinned to yes/no.
+    // True/false is pinned to yes/no and odd-one-out to test; every other game key
+    // keeps the shared builder's type tabs.
     booleanOnly() {
         return String(this.form.game_key || '') === 'true_false';
     },

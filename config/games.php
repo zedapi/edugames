@@ -354,7 +354,7 @@ return [
         'min' => 5,
         'max' => 100,
         // How many questions one set may hold on the free plan, across every
-        // creation surface: the seven games and online-quiz subjects. The
+        // creation surface: the eight games and online-quiz subjects. The
         // `game_set` plan feature carries the *set* allowance, not a question
         // count, so the per-set ceiling lives here. GameSetQuota raises it to
         // the smallest shape a surface can publish, which only jeopardy needs.

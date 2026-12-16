@@ -4,6 +4,7 @@ use App\Models\ContentItem;
 use App\Models\ContentSet;
 use App\Models\FreeGameRanking;
 use App\Models\User;
+use App\Services\Games\FreeGameLeaderboardService;
 use App\Services\Games\GameContentService;
 use App\Services\Games\GameSessionState;
 use Database\Seeders\EducationSeeder;
@@ -134,6 +135,47 @@ function ooorSubmit(object $test, ContentSet $set, array $body = ['username' => 
     return $test->postJson('/uz/games/odd-one-out/'.$set->uuid.'/result', $body);
 }
 
+function ooorRevealedReplay(object $test, ContentSet $set, string $sessionId): void
+{
+    $uuid = $set->uuid;
+
+    $test->get('/uz/games/odd-one-out/'.$uuid)->assertOk();
+
+    $revealed = [];
+
+    foreach ($set->items as $item) {
+        $revealed[$item->getKey()] = ooorCorrectOptionId($item->getKey());
+    }
+
+    $test->get('/uz/games/odd-one-out/'.$uuid)->assertOk();
+
+    $state = app(GameSessionState::class);
+    $served = $state->get(ooorSession($sessionId), ooorPassKey($set))['served'];
+
+    foreach ($served as $questionId) {
+        $test->postJson('/uz/games/odd-one-out/'.$uuid.'/check', [
+            'question_id' => $questionId,
+            'option_id' => ContentItem::query()->findOrFail($questionId)->options()->where('is_correct', false)->value('id'),
+        ])->assertOk();
+    }
+
+    $test->get('/uz/games/odd-one-out/'.$uuid)->assertOk();
+
+    $served = $state->get(ooorSession($sessionId), ooorPassKey($set))['served'];
+
+    foreach ($served as $questionId) {
+        $test->postJson('/uz/games/odd-one-out/'.$uuid.'/check', [
+            'question_id' => $questionId,
+            'option_id' => $revealed[$questionId],
+        ])->assertOk()->assertJsonPath('data.correct', true);
+    }
+}
+
+function ooorServed(ContentSet $set, string $sessionId): array
+{
+    return app(GameSessionState::class)->get(ooorSession($sessionId), ooorPassKey($set))['served'];
+}
+
 it('writes one row with the score the server counted and answers the board of that level', function (): void {
     $set = ooorSet('medium');
     ooorHumanRound($this, $set, $this->sessionId, 7);
@@ -211,7 +253,7 @@ it('refuses the result of an unfinished round', function (): void {
     expect(FreeGameRanking::query()->count())->toBe(0);
 });
 
-it('refuses a banned username with the shared message and writes nothing', function (): void {
+it('refuses a banned username with the shared message, writes nothing and ships the localized dialog line', function (): void {
     $set = ooorSet();
     ooorHumanRound($this, $set, $this->sessionId, 6);
 
@@ -222,6 +264,10 @@ it('refuses a banned username with the shared message and writes nothing', funct
     expect(FreeGameRanking::query()->count())->toBe(0);
 
     ooorSubmit($this, $set)->assertOk()->assertJsonPath('data.ranked', true);
+
+    $this->get('/uz/games/odd-one-out/'.$set->uuid)
+        ->assertOk()
+        ->assertSee(__('odd_one_out.play.name_refused', [], 'uz'), false);
 });
 
 it('keeps one board per level for one identity', function (): void {
@@ -300,40 +346,9 @@ it('does not rank a round with two answers inside the minimum gap', function ():
     expect(FreeGameRanking::query()->count())->toBe(0);
 });
 
-it('does not rank a replay that reuses the answers revealed by a wrong pass', function (): void {
+it('refuses a revealed-answer replay played at machine speed on the rate floor', function (): void {
     $set = ooorSet();
-    $uuid = $set->uuid;
-
-    $this->get('/uz/games/odd-one-out/'.$uuid)->assertOk();
-
-    $revealed = [];
-
-    foreach ($set->items as $item) {
-        $revealed[$item->getKey()] = ooorCorrectOptionId($item->getKey());
-    }
-
-    $this->get('/uz/games/odd-one-out/'.$uuid)->assertOk();
-
-    $state = app(GameSessionState::class);
-    $served = $state->get(ooorSession($this->sessionId), ooorPassKey($set))['served'];
-
-    foreach ($served as $questionId) {
-        $this->postJson('/uz/games/odd-one-out/'.$uuid.'/check', [
-            'question_id' => $questionId,
-            'option_id' => ContentItem::query()->findOrFail($questionId)->options()->where('is_correct', false)->value('id'),
-        ])->assertOk();
-    }
-
-    $this->get('/uz/games/odd-one-out/'.$uuid)->assertOk();
-
-    $served = $state->get(ooorSession($this->sessionId), ooorPassKey($set))['served'];
-
-    foreach ($served as $questionId) {
-        $this->postJson('/uz/games/odd-one-out/'.$uuid.'/check', [
-            'question_id' => $questionId,
-            'option_id' => $revealed[$questionId],
-        ])->assertOk()->assertJsonPath('data.correct', true);
-    }
+    ooorRevealedReplay($this, $set, $this->sessionId);
 
     ooorSubmit($this, $set)
         ->assertOk()
@@ -341,6 +356,82 @@ it('does not rank a replay that reuses the answers revealed by a wrong pass', fu
         ->assertJsonPath('data.reason', 'too_fast');
 
     expect(FreeGameRanking::query()->count())->toBe(0);
+});
+
+it('ranks a revealed-answer replay paced above both floors because the floors bound rate and not knowledge', function (): void {
+    $set = ooorSet();
+    ooorRevealedReplay($this, $set, $this->sessionId);
+    ooorRetime($set, $this->sessionId, 12.0, fn (int $i): float => 1.1);
+
+    ooorSubmit($this, $set)
+        ->assertOk()
+        ->assertJsonPath('data.ranked', true)
+        ->assertJsonPath('data.rankings.0.score', 10);
+
+    expect((int) FreeGameRanking::query()->sole()->score)->toBe(10);
+});
+
+it('keeps an answered round open across a second load of the play page', function (): void {
+    $set = ooorSet();
+    $this->get('/uz/games/odd-one-out/'.$set->uuid)->assertOk();
+
+    $state = app(GameSessionState::class);
+    $questions = array_slice(ooorServed($set, $this->sessionId), 0, 3);
+
+    foreach ($questions as $questionId) {
+        $this->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', [
+            'question_id' => $questionId,
+            'option_id' => ooorCorrectOptionId($questionId),
+        ])->assertOk();
+    }
+
+    $before = $state->get(ooorSession($this->sessionId), ooorPassKey($set));
+
+    $this->get('/uz/games/odd-one-out/'.$set->uuid)->assertOk();
+
+    $after = $state->get(ooorSession($this->sessionId), ooorPassKey($set));
+
+    expect($after['served'])->toBe($before['served'])
+        ->and(array_keys($after['answers']))->toBe($questions)
+        ->and($after['opened_at'])->toBe($before['opened_at']);
+});
+
+it('redraws the round on a second load of the play page when nothing was answered', function (): void {
+    $set = ooorSet();
+    $this->get('/uz/games/odd-one-out/'.$set->uuid)->assertOk();
+
+    $state = app(GameSessionState::class);
+    $before = $state->get(ooorSession($this->sessionId), ooorPassKey($set));
+
+    $this->get('/uz/games/odd-one-out/'.$set->uuid)->assertOk();
+
+    $after = $state->get(ooorSession($this->sessionId), ooorPassKey($set));
+
+    expect($after['answers'])->toBe([])
+        ->and($after['opened_at'])->toBeGreaterThan($before['opened_at']);
+});
+
+it('replaces a finished pass on the next load so a replay is possible', function (): void {
+    $set = ooorSet();
+    ooorPlay($this, $set, ooorOpen($set, $this->sessionId), 10);
+
+    $this->get('/uz/games/odd-one-out/'.$set->uuid)->assertOk();
+
+    expect(app(GameSessionState::class)->get(ooorSession($this->sessionId), ooorPassKey($set))['answers'])->toBe([]);
+});
+
+it('drops an erased board row from the hub inside the memo window', function (): void {
+    $set = ooorSet();
+    ooorHumanRound($this, $set, $this->sessionId, 8);
+    ooorSubmit($this, $set, ['username' => 'Zebra Quokka'])->assertOk();
+
+    $this->get('/uz/games/odd-one-out')->assertOk()->assertSee('Zebra Quokka');
+
+    $row = FreeGameRanking::query()->sole();
+    $row->delete();
+    app(FreeGameLeaderboardService::class)->forgetLeaderboardEntry($row->game_slug, $row->identity_key);
+
+    $this->get('/uz/games/odd-one-out')->assertOk()->assertDontSee('Zebra Quokka');
 });
 
 it('keeps the pass after the last answer so the result of a finished round is read, not refused', function (): void {

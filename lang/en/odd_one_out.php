@@ -39,6 +39,7 @@ return [
         'kept_best' => 'Your better result on this level stays on the leaderboard.',
         'best_line' => 'Your best result: :score in :time',
         'save_failed' => 'Could not save the result. Try again.',
+        'name_refused' => 'This name is not allowed. Choose another one.',
         'save_wait' => 'Wait a moment, then save again.',
         'already_saved' => 'This result is already saved.',
         'not_ranked' => 'Only rounds of the ready-made sets are ranked, and this set is not one of them. Choose a ready-made set on the :link.',

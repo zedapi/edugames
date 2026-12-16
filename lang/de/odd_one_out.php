@@ -39,6 +39,7 @@ return [
         'kept_best' => 'Dein besseres Ergebnis auf diesem Level bleibt in der Bestenliste.',
         'best_line' => 'Dein bestes Ergebnis: :score in :time',
         'save_failed' => 'Das Ergebnis konnte nicht gespeichert werden. Versuche es erneut.',
+        'name_refused' => 'Dieser Name ist nicht erlaubt. Wähle einen anderen.',
         'save_wait' => 'Warte einen Moment und speichere dann erneut.',
         'already_saved' => 'Dieses Ergebnis ist bereits gespeichert.',
         'not_ranked' => 'Nur Runden aus den fertigen Sets kommen in die Bestenliste, und dieses Set gehört nicht dazu. Wähle ein fertiges Set auf der :link.',

@@ -71,6 +71,7 @@
                 reviewOdd: @json(__('odd_one_out.play.review_odd'), \App\Support\Json::SCRIPT),
                 nameRequired: @json(__('odd_one_out.play.name_required'), \App\Support\Json::SCRIPT),
                 saveFailed: @json(__('odd_one_out.play.save_failed'), \App\Support\Json::SCRIPT),
+                nameRefused: @json(__('odd_one_out.play.name_refused'), \App\Support\Json::SCRIPT),
                 saveWait: @json(__('odd_one_out.play.save_wait'), \App\Support\Json::SCRIPT),
                 alreadySaved: @json(__('odd_one_out.play.already_saved'), \App\Support\Json::SCRIPT),
                 saved: @json(__('odd_one_out.play.saved'), \App\Support\Json::SCRIPT),

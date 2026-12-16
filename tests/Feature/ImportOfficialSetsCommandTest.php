@@ -690,7 +690,7 @@ it('keeps official sources, titles and prompts unique', function (): void {
             expect($prompts)->toBe(array_unique($prompts), basename($file).' repeats a prompt');
         }
 
-        if ($set['game_key'] === 'tug_of_war') {
+        if (in_array($set['game_key'], ['tug_of_war', 'odd_one_out'], true)) {
             $positions = array_count_values(array_column($set['questions'], 'correct_option'));
             ksort($positions);
 

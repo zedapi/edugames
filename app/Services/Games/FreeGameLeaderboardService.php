@@ -67,6 +67,7 @@ class FreeGameLeaderboardService
         private readonly DailyAnalyticsService $analytics,
         private readonly GameSessionState $state,
         private readonly GuestRoundQuota $quota,
+        private readonly GameHubCacheService $hubCache,
     ) {}
 
     public function config(string $slug): array
@@ -1262,6 +1263,14 @@ class FreeGameLeaderboardService
             Cache::forget($cacheKey.':stale');
         } catch (\Throwable) {
             // The assembled list expires on its own within a minute.
+        }
+
+        if (in_array($slug, array_column(GameContentService::ODD_ONE_OUT_BOARDS, 'slug'), true)) {
+            try {
+                $this->hubCache->forgetOddOneOutBoards();
+            } catch (\Throwable) {
+                // The hub memo expires on its own within a minute.
+            }
         }
     }
 

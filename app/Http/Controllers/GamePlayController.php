@@ -422,9 +422,13 @@ class GamePlayController extends Controller
     {
         $this->authorizePlay($request, $contentSet, GameContentService::GAME_ODD_ONE_OUT);
 
-        $questions = $this->games->oddOneOutQuestions($contentSet, $locale);
+        $keptIds = $this->games->openOddOneOutPassIds($contentSet, $request->session());
+        $questions = $keptIds === null ? [] : $this->games->oddOneOutQuestions($contentSet, $locale, $keptIds);
 
-        $this->games->resetOddOneOutPass($contentSet, $request->session(), array_column($questions, 'id'));
+        if ($keptIds === null || count($questions) !== count($keptIds)) {
+            $questions = $this->games->oddOneOutQuestions($contentSet, $locale);
+            $this->games->resetOddOneOutPass($contentSet, $request->session(), array_column($questions, 'id'));
+        }
 
         $playRecord = null;
 

@@ -316,6 +316,8 @@ class OddOneOutGame {
                 body: JSON.stringify({ question_id: questionId, option_id: optionId }),
             });
 
+            if (response.status === 409) return { alreadyGraded: true };
+
             if (!response.ok) return null;
 
             const payload = await response.json();
@@ -365,21 +367,25 @@ class OddOneOutGame {
             return;
         }
 
-        this.markItem(verdict.correctOptionId, true);
-
-        if (!verdict.correct) {
-            this.markItem(option.id, false);
-            this.misses.push({
-                prompt: question.prompt,
-                picked: option.text,
-                odd: question.options.find((candidate) => candidate.id === verdict.correctOptionId)?.text ?? "",
-            });
+        if (verdict.alreadyGraded) {
+            byId("verdictStatus").textContent = "";
         } else {
-            this.score += 1;
-            byId("scoreValueMini").textContent = String(this.score);
-        }
+            this.markItem(verdict.correctOptionId, true);
 
-        byId("verdictStatus").textContent = verdict.correct ? this.labels.correct || "" : this.labels.wrong || "";
+            if (!verdict.correct) {
+                this.markItem(option.id, false);
+                this.misses.push({
+                    prompt: question.prompt,
+                    picked: option.text,
+                    odd: question.options.find((candidate) => candidate.id === verdict.correctOptionId)?.text ?? "",
+                });
+            } else {
+                this.score += 1;
+                byId("scoreValueMini").textContent = String(this.score);
+            }
+
+            byId("verdictStatus").textContent = verdict.correct ? this.labels.correct || "" : this.labels.wrong || "";
+        }
 
         const isLast = this.index >= this.questions.length - 1;
 
@@ -513,7 +519,7 @@ class OddOneOutGame {
         }
 
         if (status === 429) return this.labels.saveWait || "";
-        if (status === 422 && typeof payload?.error === "string" && payload.error !== "") return payload.error;
+        if (status === 422 && typeof payload?.error === "string" && payload.error !== "") return this.labels.nameRefused || this.labels.saveFailed || "";
 
         return this.labels.saveFailed || "";
     }

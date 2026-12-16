@@ -676,22 +676,47 @@ class GameContentService
     }
 
     /**
+     * @param  list<int>|null  $onlyIds
      * @return list<array<string, mixed>>
      */
-    public function oddOneOutQuestions(ContentSet $set, ?string $locale = null): array
+    public function oddOneOutQuestions(ContentSet $set, ?string $locale = null, ?array $onlyIds = null): array
     {
         $set->loadMissing([
             'items.options' => fn ($query) => $query->orderBy('sort_order'),
             'items.media',
         ]);
 
-        return $set->items
-            ->filter(fn (ContentItem $item): bool => $this->oddOneOutItemIsPlayable($item))
-            ->shuffle()
-            ->take((int) config('games.odd_one_out.round_questions'))
+        $items = $set->items->filter(fn (ContentItem $item): bool => $this->oddOneOutItemIsPlayable($item));
+
+        if ($onlyIds !== null) {
+            $items = $items
+                ->filter(fn (ContentItem $item): bool => in_array((int) $item->getKey(), $onlyIds, true))
+                ->sortBy(fn (ContentItem $item): int => (int) array_search((int) $item->getKey(), $onlyIds, true));
+        } else {
+            $items = $items->shuffle()->take((int) config('games.odd_one_out.round_questions'));
+        }
+
+        return $items
             ->map(fn (ContentItem $item): array => $this->presentOddOneOutQuestion($item, $set, $locale))
             ->values()
             ->all();
+    }
+
+    /**
+     * @return list<int>|null
+     */
+    public function openOddOneOutPassIds(ContentSet $set, Session $session): ?array
+    {
+        $pass = (array) ($this->sessionState->get($session, $this->oddOneOutAttemptKey($set)) ?? []);
+
+        $served = array_map('intval', (array) ($pass['served'] ?? []));
+        $answered = count((array) ($pass['answers'] ?? []));
+
+        if ($answered === 0 || $answered >= count($served) || ($pass['submitted'] ?? false) === true) {
+            return null;
+        }
+
+        return $served;
     }
 
     /**

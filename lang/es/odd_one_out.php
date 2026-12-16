@@ -39,6 +39,7 @@ return [
         'kept_best' => 'Tu mejor resultado en este nivel se mantiene en la clasificación.',
         'best_line' => 'Tu mejor resultado: :score en :time',
         'save_failed' => 'No se pudo guardar el resultado. Inténtalo de nuevo.',
+        'name_refused' => 'Este nombre no está permitido. Elige otro.',
         'save_wait' => 'Espera un momento y vuelve a guardar.',
         'already_saved' => 'Este resultado ya está guardado.',
         'not_ranked' => 'Solo las rondas de los conjuntos prediseñados entran en la clasificación, y este conjunto no es uno de ellos. Elige un conjunto prediseñado en la :link.',

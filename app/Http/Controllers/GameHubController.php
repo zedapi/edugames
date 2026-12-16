@@ -17,7 +17,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 class GameHubController extends Controller
@@ -133,9 +132,7 @@ class GameHubController extends Controller
      */
     private function oddOneOutBoards(): array
     {
-        $store = Cache::store((string) config('games.hub_cache.store', config('cache.default')));
-
-        return $store->remember('games:odd-one-out:hub-boards', 60, function (): array {
+        return $this->hubCache->rememberOddOneOutBoards(function (): array {
             $boards = [];
 
             foreach (GameContentService::ODD_ONE_OUT_BOARDS as $level => $board) {
