@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { fitGridSide, rankPanels } from '../../resources/free-games/colors/core.js';
+import { fitGridSide } from '../../resources/free-games/colors/core.js';
+import { rankPanels } from '../../resources/free-games/shared/game-core.js';
 import { isSmallScreen, normalizeSelection } from '../../resources/free-games/colors/multiplayer-settings.js';
 
 const panel = (name, score, level, wrongTaps) => ({ name, score, level, wrongTaps });

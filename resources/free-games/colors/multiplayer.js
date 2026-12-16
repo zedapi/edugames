@@ -1,5 +1,6 @@
 import { isRefusedPlayToken } from '../shared/play-token';
-import { buildColors, fitGridSide, rand, rankPanels } from './core';
+import { rankPanels } from '../shared/game-core.js';
+import { buildColors, fitGridSide, rand } from './core';
 
 const CORRECT_POINTS = 10;
 const WRONG_LOCK_MS = 1500;

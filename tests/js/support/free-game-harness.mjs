@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 import { generateSession, LIMITS } from '../../../resources/free-games/mental-arithmetic/generator.js';
+import { rankPanels } from '../../../resources/free-games/shared/game-core.js';
 import { normalizePlayerName } from '../../../resources/free-games/shared/player-name.js';
 import { createPlayTokenStore, isRefusedPlayToken, isRefusedUsername, usernameRefusal } from '../../../resources/free-games/shared/play-token.js';
 import { sendFreeGameRequest } from '../../../resources/free-games/shared/round-request.js';
@@ -291,6 +292,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         isRefusedUsername,
         usernameRefusal,
         normalizePlayerName,
+        rankPanels,
         sendFreeGameRequest: (options) => sendFreeGameRequest({ ...options, delay: async () => {} }),
         generateSession,
         LIMITS,
