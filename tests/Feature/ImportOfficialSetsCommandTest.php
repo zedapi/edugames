@@ -523,7 +523,7 @@ function linkOfficialSubjects(): void
         'fizika' => range(7, 11),
         'astronomiya' => [11],
         'biologiya' => range(7, 11),
-        'iqtisodiy_bilim' => range(10, 11),
+        'iqtisodiy_bilim' => range(8, 9),
         'rus_tili' => range(1, 11),
         'DE_LANG' => range(1, 11),
         'ES_LANG' => range(1, 11),
