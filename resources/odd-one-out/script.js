@@ -169,12 +169,19 @@ class OddOneOutGame {
         this.elapsed = 0;
         this.timerInterval = null;
         this.statusTimer = null;
+        this.misses = [];
+        this.saving = false;
+        this.saved = false;
         this.iconTemplates = new Map(
             [...document.querySelectorAll("[data-icon-template]")]
                 .map((template) => [template.dataset.iconTemplate, template]),
         );
 
         byId("replayBtn")?.addEventListener("click", () => window.location.reload());
+        document.querySelector("[data-rank-form]")?.addEventListener("submit", (event) => {
+            event.preventDefault();
+            this.saveResult();
+        });
 
         if (this.questions.length === 0) {
             this.renderEmpty();
@@ -362,6 +369,11 @@ class OddOneOutGame {
 
         if (!verdict.correct) {
             this.markItem(option.id, false);
+            this.misses.push({
+                prompt: question.prompt,
+                picked: option.text,
+                odd: question.options.find((candidate) => candidate.id === verdict.correctOptionId)?.text ?? "",
+            });
         } else {
             this.score += 1;
             byId("scoreValueMini").textContent = String(this.score);
@@ -388,6 +400,217 @@ class OddOneOutGame {
         }, ADVANCE_DELAY_MS);
     }
 
+    renderReview() {
+        const list = document.querySelector("[data-review-list]");
+        const empty = document.querySelector("[data-review-empty]");
+        if (!list || !empty) return;
+
+        const rows = this.misses.map((miss) => {
+            const item = document.createElement("li");
+            item.className = "oo-review__item";
+
+            const prompt = document.createElement("p");
+            prompt.className = "oo-review__prompt";
+            prompt.textContent = miss.prompt;
+
+            const picked = document.createElement("p");
+            picked.className = "oo-review__line oo-review__line--picked";
+            picked.append(this.labelled(this.labels.reviewPicked, miss.picked));
+
+            const odd = document.createElement("p");
+            odd.className = "oo-review__line oo-review__line--odd";
+            odd.append(this.labelled(this.labels.reviewOdd, miss.odd));
+
+            item.append(prompt, picked, odd);
+
+            return item;
+        });
+
+        list.replaceChildren(...rows);
+        list.hidden = rows.length === 0;
+        empty.hidden = rows.length !== 0;
+    }
+
+    labelled(label, value) {
+        const fragment = document.createDocumentFragment();
+        const name = document.createElement("span");
+        name.className = "oo-review__label";
+        name.textContent = `${label}: `;
+        const text = document.createElement("strong");
+        text.textContent = value;
+        fragment.append(name, text);
+
+        return fragment;
+    }
+
+    setRankStatus(message) {
+        const status = document.querySelector("[data-rank-status]");
+        if (status) status.textContent = message;
+    }
+
+    closeForm() {
+        const form = document.querySelector("[data-rank-form]");
+        if (!form) return;
+
+        form.hidden = true;
+        document.querySelector("[data-rank-status]")?.focus({ preventScroll: true });
+    }
+
+    async saveResult() {
+        if (this.saving || this.saved) return;
+
+        const input = document.querySelector("[data-rank-form] input[name='username']");
+        const submit = document.querySelector("[data-rank-submit]");
+        const username = (input?.value ?? "").trim();
+
+        if (!this.boot.signedIn && username === "") {
+            this.setRankStatus(this.labels.nameRequired || "");
+            input?.focus();
+
+            return;
+        }
+
+        this.saving = true;
+        if (submit) submit.disabled = true;
+        this.setRankStatus("");
+
+        try {
+            const response = await fetch(this.boot.resultUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                    "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]')?.content ?? "",
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+                credentials: "same-origin",
+                cache: "no-store",
+                body: JSON.stringify({ username }),
+            });
+            const payload = await response.json().catch(() => null);
+
+            if (response.ok && payload?.data) {
+                this.applySaved(payload.data);
+
+                return;
+            }
+
+            this.setRankStatus(this.failureMessage(response.status, payload));
+        } catch {
+            this.setRankStatus(this.labels.saveFailed || "");
+        }
+
+        this.saving = false;
+        if (submit) submit.disabled = false;
+    }
+
+    failureMessage(status, payload) {
+        if (status === 409) {
+            this.saved = true;
+            this.closeForm();
+
+            return this.labels.alreadySaved || "";
+        }
+
+        if (status === 429) return this.labels.saveWait || "";
+        if (status === 422 && typeof payload?.error === "string" && payload.error !== "") return payload.error;
+
+        return this.labels.saveFailed || "";
+    }
+
+    applySaved(data) {
+        this.saved = true;
+        this.saving = false;
+        this.closeForm();
+
+        if (data.ranked !== true) {
+            this.setRankStatus(this.unrankedMessage(data.reason));
+
+            return;
+        }
+
+        this.setRankStatus(data.updated ? this.labels.saved || "" : this.labels.keptBest || "");
+        this.renderBoard(Array.isArray(data.rankings) ? data.rankings : [], data.personal_best ?? null);
+    }
+
+    unrankedMessage(reason) {
+        if (reason === "no_correct_answer") return this.labels.reasonNoCorrect || "";
+        if (reason === "too_fast" || reason === "answers_too_close") return this.labels.reasonTooFast || "";
+
+        return this.labels.reasonNotRanked || "";
+    }
+
+    displayName(name) {
+        return /^user-\d+$/i.test(name) ? this.labels.anonymous || "" : name;
+    }
+
+    renderBoard(rows, best) {
+        const host = document.querySelector("[data-rank-board]");
+        const bestNote = document.querySelector("[data-rank-best]");
+        if (!host) return;
+
+        const isOwn = (row) => best !== null && row.username === best.username && row.score === best.score && row.time === best.time;
+        const table = document.createElement("table");
+        table.className = "oo-table";
+
+        const head = table.createTHead().insertRow();
+        [this.labels.rank, this.labels.player, this.labels.scoreLabel, this.labels.timeLabel].forEach((label, column) => {
+            const cell = document.createElement("th");
+            cell.scope = "col";
+            cell.className = column >= 2 ? "oo-table__num" : "";
+            cell.textContent = label || "";
+            head.appendChild(cell);
+        });
+
+        const body = table.createTBody();
+
+        rows.forEach((row) => {
+            const tr = body.insertRow();
+            const own = isOwn(row);
+
+            if (own) {
+                tr.className = "is-own";
+                tr.setAttribute("aria-current", "true");
+            }
+
+            const rank = tr.insertCell();
+            rank.className = "oo-table__rank";
+            rank.textContent = String(row.rank);
+
+            const player = tr.insertCell();
+            const name = document.createElement("span");
+            name.className = "oo-table__name";
+            name.textContent = this.displayName(String(row.username));
+            player.appendChild(name);
+
+            if (own) {
+                const badge = document.createElement("span");
+                badge.className = "oo-table__badge";
+                badge.textContent = this.labels.you || "";
+                player.appendChild(badge);
+            }
+
+            const score = tr.insertCell();
+            score.className = "oo-table__num";
+            score.textContent = String(row.score);
+
+            const time = tr.insertCell();
+            time.className = "oo-table__num";
+            time.textContent = formatTime(Number(row.time) || 0);
+        });
+
+        host.replaceChildren(table);
+        host.hidden = rows.length === 0;
+
+        if (bestNote && best !== null) {
+            const text = (this.labels.bestLine || "")
+                .replace(":score", String(best.score))
+                .replace(":time", formatTime(Number(best.time) || 0));
+            bestNote.querySelector("span").textContent = text;
+            bestNote.hidden = false;
+        }
+    }
+
     showResult() {
         const layer = byId("resultLayer");
         const dialog = byId("resultDialog");
@@ -395,6 +618,7 @@ class OddOneOutGame {
 
         byId("finalScore").textContent = `${this.score}/${this.questions.length}`;
         byId("finalTime").textContent = formatTime(this.elapsed);
+        this.renderReview();
 
         document.querySelectorAll(".game-play-topbar, #stageWrapper, #viewCluster").forEach((node) => {
             node.inert = true;

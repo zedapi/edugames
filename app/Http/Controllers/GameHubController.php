@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\GameControllerHelpers;
 use App\Http\Controllers\Concerns\RedirectsPastLastPage;
 use App\Models\ContentSet;
 use App\Models\User;
+use App\Services\Games\FreeGameLeaderboardService;
 use App\Services\Games\GameContentService;
 use App\Services\Games\GameHubCacheService;
 use App\Services\Games\GamePlayStatsService;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 class GameHubController extends Controller
@@ -33,6 +35,7 @@ class GameHubController extends Controller
         private readonly GameContentService $games,
         private readonly GamePlayStatsService $stats,
         private readonly GameHubCacheService $hubCache,
+        private readonly FreeGameLeaderboardService $leaderboards,
     ) {}
 
     public function tugOfWarHub(Request $request): RedirectResponse|View
@@ -116,7 +119,31 @@ class GameHubController extends Controller
 
     public function oddOneOutHub(Request $request): RedirectResponse|View
     {
-        return $this->renderSimpleHub($request, GameContentService::GAME_ODD_ONE_OUT, 'pages.games.odd-one-out-hub', __('odd_one_out.hub_title'));
+        return $this->renderSimpleHub(
+            $request,
+            GameContentService::GAME_ODD_ONE_OUT,
+            'pages.games.odd-one-out-hub',
+            __('odd_one_out.hub_title'),
+            ['boards' => $this->oddOneOutBoards()],
+        );
+    }
+
+    /**
+     * @return array<string, list<array{rank: int, username: string, score: int, time: int}>>
+     */
+    private function oddOneOutBoards(): array
+    {
+        $store = Cache::store((string) config('games.hub_cache.store', config('cache.default')));
+
+        return $store->remember('games:odd-one-out:hub-boards', 60, function (): array {
+            $boards = [];
+
+            foreach (GameContentService::ODD_ONE_OUT_BOARDS as $level => $board) {
+                $boards[$level] = array_slice($this->leaderboards->leaderboard($board['slug']), 0, 5);
+            }
+
+            return $boards;
+        });
     }
 
     public function groupingHub(Request $request): RedirectResponse|View
@@ -124,7 +151,7 @@ class GameHubController extends Controller
         return $this->renderSimpleHub($request, GameContentService::GAME_GROUPING, 'pages.games.grouping-hub', __('grouping.title'));
     }
 
-    private function renderSimpleHub(Request $request, string $gameKey, string $view, string $title): RedirectResponse|View
+    private function renderSimpleHub(Request $request, string $gameKey, string $view, string $title, array $extra = []): RedirectResponse|View
     {
         $user = $request->user();
         $tab = $this->resolveHubTab($request);
@@ -140,6 +167,7 @@ class GameHubController extends Controller
         }
 
         return view($view, [
+            ...$extra,
             'title' => $title,
             'seo' => $this->hubSeo($gameKey, $title, $activeSets),
             'sets' => $activeSets,

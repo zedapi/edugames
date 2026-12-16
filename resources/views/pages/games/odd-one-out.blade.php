@@ -7,7 +7,18 @@
     $questionCount = count($questions);
     $seoTitle = $title.' - EduGames.uz';
     $seoDescription = $seo['description'];
-    $resultTitleId = 'oddOneOutResultTitle-'.Str::lower(Str::random(8));
+    $suffix = Str::lower(Str::random(8));
+    $resultTitleId = 'oddOneOutResultTitle-'.$suffix;
+    $reviewTitleId = 'oddOneOutReviewTitle-'.$suffix;
+    $boardTitleId = 'oddOneOutBoardTitle-'.$suffix;
+    $nameInputId = 'oddOneOutName-'.$suffix;
+    $signedInName = auth()->user() ? (string) (auth()->user()->username ?: __('games.free_games.common.leaderboard_anonymous')) : null;
+    $hubPath = route('games.odd-one-out.hub', ['locale' => $locale]);
+    $notRankedSentence = str_replace(
+        ':link',
+        '<a class="oo-link" href="'.e($hubPath).'">'.e(__('odd_one_out.play.not_ranked_link')).'</a>',
+        e(__('odd_one_out.play.not_ranked')),
+    );
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', $locale) }}" dir="{{ in_array($locale, config('localization.rtl', []), true) ? 'rtl' : 'ltr' }}">
@@ -46,6 +57,9 @@
             questionCount: @json($questionCount),
             questions: @json($questions, \App\Support\Json::SCRIPT),
             checkUrl: @json($checkUrl, \App\Support\Json::SCRIPT),
+            resultUrl: @json($resultUrl, \App\Support\Json::SCRIPT),
+            rankable: @json($rankable),
+            signedIn: @json($signedInName !== null),
             i18n: {
                 questionAlt: @json(__('odd_one_out.play.question_alt'), \App\Support\Json::SCRIPT),
                 imageUnavailable: @json(__('uploads.image_unavailable'), \App\Support\Json::SCRIPT),
@@ -53,6 +67,24 @@
                 wrong: @json(__('odd_one_out.play.wrong'), \App\Support\Json::SCRIPT),
                 empty: @json(__('odd_one_out.play.empty'), \App\Support\Json::SCRIPT),
                 checkFailed: @json(__('odd_one_out.play.check_failed'), \App\Support\Json::SCRIPT),
+                reviewPicked: @json(__('odd_one_out.play.review_picked'), \App\Support\Json::SCRIPT),
+                reviewOdd: @json(__('odd_one_out.play.review_odd'), \App\Support\Json::SCRIPT),
+                nameRequired: @json(__('odd_one_out.play.name_required'), \App\Support\Json::SCRIPT),
+                saveFailed: @json(__('odd_one_out.play.save_failed'), \App\Support\Json::SCRIPT),
+                saveWait: @json(__('odd_one_out.play.save_wait'), \App\Support\Json::SCRIPT),
+                alreadySaved: @json(__('odd_one_out.play.already_saved'), \App\Support\Json::SCRIPT),
+                saved: @json(__('odd_one_out.play.saved'), \App\Support\Json::SCRIPT),
+                keptBest: @json(__('odd_one_out.play.kept_best'), \App\Support\Json::SCRIPT),
+                bestLine: @json(__('odd_one_out.play.best_line'), \App\Support\Json::SCRIPT),
+                reasonNoCorrect: @json(__('odd_one_out.play.reason_no_correct'), \App\Support\Json::SCRIPT),
+                reasonTooFast: @json(__('odd_one_out.play.reason_too_fast'), \App\Support\Json::SCRIPT),
+                reasonNotRanked: @json(__('odd_one_out.play.reason_not_ranked'), \App\Support\Json::SCRIPT),
+                rank: @json(__('games.free_games.rankings.rank'), \App\Support\Json::SCRIPT),
+                player: @json(__('games.free_games.rankings.player'), \App\Support\Json::SCRIPT),
+                you: @json(__('games.free_games.rankings.you'), \App\Support\Json::SCRIPT),
+                scoreLabel: @json(__('games.free_games.common.score'), \App\Support\Json::SCRIPT),
+                timeLabel: @json(__('games.free_games.common.time'), \App\Support\Json::SCRIPT),
+                anonymous: @json(__('games.free_games.common.leaderboard_anonymous'), \App\Support\Json::SCRIPT),
             },
             homeUrl: @json(Localization::path('/', $locale), \App\Support\Json::SCRIPT),
             hubUrl: @json(route('games.odd-one-out.hub', ['locale' => $locale]), \App\Support\Json::SCRIPT),
@@ -150,6 +182,47 @@
                     </div>
                 </div>
             </div>
+            <section class="oo-section" aria-labelledby="{{ $reviewTitleId }}">
+                <h3 class="oo-section__title" id="{{ $reviewTitleId }}">
+                    <x-menu.icon name="list" aria-hidden="true" />
+                    {{ __('odd_one_out.play.review_title') }}
+                </h3>
+                <ol class="oo-review" data-review-list hidden></ol>
+                <p class="oo-note oo-note--ok" data-review-empty hidden>
+                    <x-menu.icon name="check" aria-hidden="true" />
+                    <span>{{ __('odd_one_out.play.review_none') }}</span>
+                </p>
+            </section>
+            @if ($rankable)
+                <section class="oo-section" data-rank aria-labelledby="{{ $boardTitleId }}">
+                    <h3 class="oo-section__title" id="{{ $boardTitleId }}">
+                        <x-menu.icon name="bar-chart" aria-hidden="true" />
+                        {{ __('odd_one_out.play.board_title') }}
+                    </h3>
+                    <p class="oo-note">{{ __('odd_one_out.play.board_hint') }}</p>
+                    <form class="oo-form" data-rank-form novalidate>
+                        <label class="oo-form__label" for="{{ $nameInputId }}">{{ __('odd_one_out.play.name_label') }}</label>
+                        <div class="oo-form__row">
+                            <input class="oo-input" id="{{ $nameInputId }}" name="username" type="text" maxlength="64" autocomplete="nickname" value="{{ $signedInName }}" placeholder="{{ __('odd_one_out.play.name_placeholder') }}" @readonly($signedInName !== null)>
+                            <button class="oo-btn oo-btn--primary" type="submit" data-rank-submit>
+                                <x-menu.icon name="check" aria-hidden="true" />
+                                {{ __('odd_one_out.play.save') }}
+                            </button>
+                        </div>
+                    </form>
+                    <p class="oo-note" role="status" aria-live="polite" tabindex="-1" data-rank-status></p>
+                    <div class="oo-board" data-rank-board hidden></div>
+                    <p class="oo-note oo-note--best" data-rank-best hidden>
+                        <x-menu.icon name="trophy" aria-hidden="true" />
+                        <span></span>
+                    </p>
+                </section>
+            @else
+                <p class="oo-note oo-note--info" data-unranked>
+                    <x-menu.icon name="info" aria-hidden="true" />
+                    <span>{!! $notRankedSentence !!}</span>
+                </p>
+            @endif
             <div class="oo-result__actions">
                 <button class="oo-btn oo-btn--primary" id="replayBtn" type="button" data-initial-focus>
                     <x-menu.icon name="refresh" aria-hidden="true" />
