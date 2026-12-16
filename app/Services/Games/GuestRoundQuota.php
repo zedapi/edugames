@@ -177,6 +177,39 @@ class GuestRoundQuota
         );
     }
 
+    /**
+     * Attributes a completed registration to the arm of a browser that started a counted
+     * round today. The binding is read directly: by the time an auth writer calls this the
+     * visitor is already signed in, so `applies()` and `quotaIdentity()` would classify the
+     * request as a signed-in one and lose the attribution.
+     */
+    public function recordRegistration(Request $request): void
+    {
+        if (! $this->experiment->enabled()) {
+            return;
+        }
+
+        $hash = GuestBinding::existingHash($request->hasSession() ? $request->session() : null);
+
+        if ($hash === null) {
+            return;
+        }
+
+        $attempts = $this->attempts($hash);
+
+        if ($attempts === null || $attempts < 1) {
+            return;
+        }
+
+        $variant = $this->experiment->variantFor($hash);
+
+        $this->experiment->record($variant, GuestPlayExperiment::COUNTER_REGISTRATIONS);
+
+        if ($attempts >= $this->limit()) {
+            $this->experiment->record($variant, GuestPlayExperiment::COUNTER_REGISTRATIONS_EXPOSED);
+        }
+    }
+
     public function limit(): int
     {
         return max(1, (int) config('edugames.guest_round_quota.limit', 3));

@@ -98,6 +98,7 @@
                                 <tr>
                                     <th scope="col" class="admin-dash-table__th">{{ __('admin.dashboard.guest_experiment.arm') }}</th>
                                     <th scope="col" class="admin-dash-table__th admin-dash-table__th--num">{{ __('admin.dashboard.guest_experiment.exposed') }}</th>
+                                    <th scope="col" class="admin-dash-table__th admin-dash-table__th--num">{{ __('admin.dashboard.guest_experiment.registrations_exposed') }}</th>
                                     <th scope="col" class="admin-dash-table__th admin-dash-table__th--num">{{ __('admin.dashboard.guest_experiment.modal_delivered') }}</th>
                                     <th scope="col" class="admin-dash-table__th admin-dash-table__th--num">{{ __('admin.dashboard.guest_experiment.gate_clicks') }}</th>
                                 </tr>
@@ -107,6 +108,7 @@
                                     <tr>
                                         <th scope="row" class="admin-dash-table__label">{{ $variantLabels[$row['variant']] ?? $row['variant'] }}</th>
                                         <td class="admin-dash-table__num">{{ $this->formatCount($row['cumulative_exposed']) }}</td>
+                                        <td class="admin-dash-table__num">{{ $this->formatCount($row['registrations_exposed']) }}</td>
                                         <td class="admin-dash-table__num">{{ $this->formatCount($row['modal_delivered']) }}</td>
                                         <td class="admin-dash-table__num">{{ $this->formatCount($row['gate_clicks_google']) }}/{{ $this->formatCount($row['gate_clicks_register']) }}/{{ $this->formatCount($row['gate_clicks_login']) }}</td>
                                     </tr>
