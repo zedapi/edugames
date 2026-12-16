@@ -75,13 +75,6 @@ class GuestRoundQuota
         $gated = (bool) $state['gated'];
         $atLimit = (bool) $state['at_limit'];
 
-        // The exposed sketch is the primary metric's denominator, so it is written for every
-        // arm and whether or not the gate is on: control is never gated and would otherwise
-        // have no denominator for a treatment arm to be compared against.
-        if ($atLimit) {
-            $this->experiment->addVisitor($variant, GuestPlayExperiment::SKETCH_EXPOSED, $hash);
-        }
-
         if ($atLimit && $gated && $variant === GuestPlayExperiment::HARD) {
             $this->experiment->record($variant, GuestPlayExperiment::COUNTER_REFUSALS);
             $this->experiment->record($variant, GuestPlayExperiment::COUNTER_MODAL_DELIVERED);
@@ -324,6 +317,10 @@ class GuestRoundQuota
 
         if ($attempts + 1 === $limit) {
             $this->experiment->record($variant, GuestPlayExperiment::COUNTER_LIMIT_REACHED);
+            // Written where the allowance is consumed, not on the next attempt: a gated guest's
+            // next click is cancelled in the browser, so a write on that request would exist for
+            // the never-gated arms alone and the arms' denominators would not be comparable.
+            $this->experiment->addVisitor($variant, GuestPlayExperiment::SKETCH_EXPOSED, $hash);
         }
 
         $this->experiment->record($variant, GuestPlayExperiment::COUNTER_ROUND_STARTS);

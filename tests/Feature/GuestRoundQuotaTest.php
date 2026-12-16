@@ -667,7 +667,7 @@ function guestQuotaExposedSketchKey(string $variant): string
     return app(GuestPlayExperiment::class)->sketchKey(now()->toImmutable()->startOfDay(), $variant, GuestPlayExperiment::SKETCH_EXPOSED);
 }
 
-it('adds a control guest past the allowance to the exposed sketch while the gate is off', function () {
+it('adds a control guest to the exposed sketch at the start that consumes the allowance while the gate is off', function () {
     guestQuotaConfig([
         'edugames.guest_round_quota.gate_enabled' => false,
         'edugames.guest_round_quota.experiment.shares' => ['soft' => 0, 'hard' => 0],
@@ -679,7 +679,7 @@ it('adds a control guest past the allowance to the exposed sketch while the gate
     $browser = guestQuotaBrowser(str_repeat('e', 48));
     $key = guestQuotaExposedSketchKey(GuestPlayExperiment::CONTROL);
 
-    foreach (range(1, 3) as $attempt) {
+    foreach (range(1, 2) as $attempt) {
         expect($quota->enforce(null, $browser))->toBeNull();
     }
 
@@ -690,9 +690,15 @@ it('adds a control guest past the allowance to the exposed sketch while the gate
     Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
         ->with($key, ['g:'.sha1(str_repeat('e', 48))])
         ->once();
+
+    expect($quota->enforce(null, $browser))->toBeNull();
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
+        ->with($key, ['g:'.sha1(str_repeat('e', 48))])
+        ->once();
 });
 
-it('exposes a control guest at the allowance with the gate on and still never refuses it', function () {
+it('exposes a control guest at the consuming start with the gate on and still never refuses it', function () {
     guestQuotaConfig(['edugames.guest_round_quota.experiment.shares' => ['soft' => 0, 'hard' => 0]]);
 
     Illuminate\Support\Facades\Redis::spy();
@@ -701,15 +707,55 @@ it('exposes a control guest at the allowance with the gate on and still never re
     $browser = guestQuotaBrowser(str_repeat('f', 48));
     $key = guestQuotaExposedSketchKey(GuestPlayExperiment::CONTROL);
 
-    foreach (range(1, 5) as $attempt) {
+    foreach (range(1, 2) as $attempt) {
+        expect($quota->enforce(null, $browser))->toBeNull();
+    }
+
+    Illuminate\Support\Facades\Redis::shouldNotHaveReceived('pfAdd', [$key, ['g:'.sha1(str_repeat('f', 48))]]);
+
+    expect($quota->enforce(null, $browser))->toBeNull();
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
+        ->with($key, ['g:'.sha1(str_repeat('f', 48))])
+        ->once();
+
+    foreach (range(1, 2) as $attempt) {
         expect($quota->enforce(null, $browser))->toBeNull();
     }
 
     Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
         ->with($key, ['g:'.sha1(str_repeat('f', 48))])
-        ->times(2);
+        ->once();
 
     Illuminate\Support\Facades\Redis::shouldNotHaveReceived('hIncrBy', [
         'guest-exp:'.now()->format('Ymd'), 'test-exp|control|modal_delivered', 1,
     ]);
+});
+
+it('exposes a hard-arm guest at the consuming start and adds nothing on the refused attempt', function () {
+    guestQuotaConfig();
+
+    Illuminate\Support\Facades\Redis::spy();
+
+    $key = guestQuotaExposedSketchKey(GuestPlayExperiment::HARD);
+
+    foreach ([1, 2] as $attempt) {
+        guestQuotaStartArcadeRound($this)->assertOk();
+    }
+
+    Illuminate\Support\Facades\Redis::shouldNotHaveReceived('pfAdd', [$key, Mockery::type('array')]);
+
+    guestQuotaStartArcadeRound($this)->assertOk();
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
+        ->with($key, Mockery::type('array'))
+        ->once();
+
+    guestQuotaStartArcadeRound($this)
+        ->assertStatus(403)
+        ->assertJsonPath('code', 'guest_round_quota');
+
+    Illuminate\Support\Facades\Redis::shouldHaveReceived('pfAdd')
+        ->with($key, Mockery::type('array'))
+        ->once();
 });
