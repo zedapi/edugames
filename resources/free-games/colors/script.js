@@ -4,6 +4,7 @@ import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, pers
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
+import { getGridSize, rand, buildColors } from './core';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
 (() => {
@@ -668,71 +669,6 @@ function updateHighScoreDisplay() {
     }
 }
 
-function getGridSize(lvl) {
-    return Math.min(Math.floor(lvl / 2) + 2, 9);
-}
-
-function rand(min, max) {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function srgbToLinear(v) {
-    const srgb = v / 255;
-    if (srgb <= 0.04045) return srgb / 12.92;
-    return Math.pow((srgb + 0.055) / 1.055, 2.4);
-}
-
-function relativeLuminance(rgb) {
-    const r = srgbToLinear(rgb.r);
-    const g = srgbToLinear(rgb.g);
-    const b = srgbToLinear(rgb.b);
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrastRatio(a, b) {
-    const l1 = relativeLuminance(a);
-    const l2 = relativeLuminance(b);
-    const lighter = Math.max(l1, l2);
-    const darker = Math.min(l1, l2);
-    return (lighter + 0.05) / (darker + 0.05);
-}
-
-function buildColors() {
-    let r = rand(0, 200);
-    let g = rand(0, 200);
-    let b = rand(0, 200);
-    let diff = Math.max(45 - (level * 2), 4);
-
-    let tr = Math.min(r + diff, 255);
-    let tg = Math.min(g + diff, 255);
-    let tb = Math.min(b + diff, 255);
-
-    const minRatio = Math.max(1.12, 1.28 - level * 0.01);
-    let tries = 0;
-    while (tries < 8 && contrastRatio({ r, g, b }, { r: tr, g: tg, b: tb }) < minRatio) {
-        diff = Math.min(diff + 4, 80);
-        tr = Math.min(r + diff, 255);
-        tg = Math.min(g + diff, 255);
-        tb = Math.min(b + diff, 255);
-        tries += 1;
-    }
-
-    if (contrastRatio({ r, g, b }, { r: tr, g: tg, b: tb }) < minRatio) {
-        r = rand(0, 200);
-        g = rand(0, 200);
-        b = rand(0, 200);
-        diff = Math.max(45 - (level * 2), 4);
-        tr = Math.min(r + diff, 255);
-        tg = Math.min(g + diff, 255);
-        tb = Math.min(b + diff, 255);
-    }
-
-    return {
-        base: `rgb(${r}, ${g}, ${b})`,
-        odd: `rgb(${tr}, ${tg}, ${tb})`
-    };
-}
-
 function buildBoard() {
     if (!board) return;
     integritySuspended = true;
@@ -743,7 +679,7 @@ function buildBoard() {
     const size = getGridSize(level);
     const total = size * size;
     const oddIndex = rand(0, total - 1);
-    const colors = buildColors();
+    const colors = buildColors(level);
     oddTile = null;
 
     board.style.setProperty('--grid-size', String(size));

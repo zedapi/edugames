@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 import { generateSession, LIMITS } from '../../../resources/free-games/mental-arithmetic/generator.js';
@@ -190,6 +190,9 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
     // concatenated into the same realm instead.
     const gate = `${strip('resources/js/lib/guest-gate.js')}\n${strip('resources/free-games/shared/guest-gate-rail.js')}`;
 
+    const corePath = `resources/free-games/${game}/core.js`;
+    const core = existsSync(new URL(`../../../${corePath}`, import.meta.url)) ? strip(corePath) : '';
+
     const script = readFileSync(new URL(`../../../resources/free-games/${game}/script.js`, import.meta.url), 'utf8')
         .replace(/^import[\s\S]*?;\s*$/gm, '')
         .replace(/^\(\(\) => \{\n\s*'use strict';\n/m, '')
@@ -294,7 +297,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
     window.document = document;
     vm.createContext(context);
     globalThis.fetch = fetch;
-    vm.runInContext(`${gate}\n${script}`, context);
+    vm.runInContext(`${gate}\n${core}\n${script}`, context);
 
     return {
         context,

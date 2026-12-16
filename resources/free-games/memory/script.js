@@ -4,6 +4,7 @@ import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, pers
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
+import { GAME_TIME_SECONDS, PREP_TIME_SECONDS, buildSequence } from './core';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
 let level = 1;
@@ -1093,8 +1094,8 @@ function initLevel() {
     clearPendingFlow();
     canClick = false;
     userStep = 1;
-    gameTimeLeft = 30;
-    prepTimeLeft = 10;
+    gameTimeLeft = GAME_TIME_SECONDS;
+    prepTimeLeft = PREP_TIME_SECONDS;
     readyBtn.style.display = 'flex';
     timerBar.style.width = '100%';
     setBoardInteraction(false);
@@ -1116,9 +1117,7 @@ function initLevel() {
     setStartButton('ready');
     clearNameHint();
 
-    const count = level + 3;
-    const positions = Array.from({ length: 16 }, (_, i) => i).sort(() => Math.random() - 0.5);
-    sequence = positions.slice(0, count);
+    sequence = buildSequence(level);
 
     buildGrid(true);
     startPrepCountdown();
