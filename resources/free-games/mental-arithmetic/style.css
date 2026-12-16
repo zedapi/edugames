@@ -31,6 +31,23 @@
     --ma-canvas-w: 1000px;
     --ma-canvas-h: 600px;
 
+    --ma-abacus-wood: #d99a55;
+    --ma-abacus-wood-edge: #a8682a;
+    --ma-abacus-field: #fffaf0;
+    --ma-abacus-rod: #b9a48a;
+    --ma-abacus-bar: #a8682a;
+    --ma-abacus-dot: #ffffff;
+    --ma-abacus-upper: #3b82f6;
+    --ma-abacus-upper-edge: #1d4ed8;
+    --ma-abacus-l1: #22c55e;
+    --ma-abacus-l1-edge: #15803d;
+    --ma-abacus-l2: #facc15;
+    --ma-abacus-l2-edge: #a16207;
+    --ma-abacus-l3: #fb923c;
+    --ma-abacus-l3-edge: #c2410c;
+    --ma-abacus-l4: #f43f5e;
+    --ma-abacus-l4-edge: #be123c;
+
     --fs-flash: 16rem;
     --fs-flash-expr: 9rem;
     --fs-countdown: 12rem;
@@ -235,7 +252,7 @@
 }
 
 /* Rejim — compact segmented control (single row) with one shared hint line
-   below for the selected mode. Selected segment uses the single brand accent. */
+   for the selected mode. Selected segment uses the single brand accent. */
 .ma-method--segmented {
     display: grid;
     grid-auto-flow: column;
@@ -641,6 +658,230 @@
 .free-game-app:fullscreen,
 #cookieConsentBanner:not([hidden]) ~ .free-game-app:fullscreen {
     --ma-consent-clearance: 0px;
+}
+
+.ma-start[data-mode="abacus"] {
+    width: min(1180px, 100%);
+}
+
+.ma-start[data-mode="abacus"] .ma-stages,
+.ma-start[data-mode="abacus"] .ma-custom-toggle,
+.ma-start[data-mode="abacus"] .ma-custom,
+.ma-start[data-mode="abacus"] .ma-foot {
+    display: none;
+}
+
+.ma-abacus-panel {
+    --ma-abacus-h: clamp(260px, calc(100dvh - 310px), 760px);
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+}
+
+.ma-abacus-panel[hidden] {
+    display: none;
+}
+
+.ma-abacus-panel__board {
+    display: grid;
+    justify-items: center;
+    width: 100%;
+}
+
+.ma-abacus {
+    display: block;
+    width: 100%;
+    height: auto;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.ma-abacus--interactive {
+    touch-action: manipulation;
+}
+
+.ma-abacus__wood {
+    fill: var(--ma-abacus-wood);
+}
+
+.ma-abacus__wood-edge {
+    fill: none;
+    stroke: var(--ma-abacus-wood-edge);
+    stroke-width: 3;
+}
+
+.ma-abacus__field {
+    fill: var(--ma-abacus-field);
+}
+
+.ma-abacus__rod-line {
+    fill: none;
+    stroke: var(--ma-abacus-rod);
+    stroke-width: 4;
+}
+
+.ma-abacus__bar {
+    fill: var(--ma-abacus-bar);
+}
+
+.ma-abacus__dot {
+    fill: var(--ma-abacus-dot);
+}
+
+.ma-abacus__digit {
+    fill: var(--game-text-soft);
+    font-size: 24px;
+    font-weight: 800;
+}
+
+.ma-abacus__bead {
+    --bead: var(--ma-abacus-upper);
+    --bead-edge: var(--ma-abacus-upper-edge);
+}
+
+.ma-abacus__bead--lower-1 {
+    --bead: var(--ma-abacus-l1);
+    --bead-edge: var(--ma-abacus-l1-edge);
+}
+
+.ma-abacus__bead--lower-2 {
+    --bead: var(--ma-abacus-l2);
+    --bead-edge: var(--ma-abacus-l2-edge);
+}
+
+.ma-abacus__bead--lower-3 {
+    --bead: var(--ma-abacus-l3);
+    --bead-edge: var(--ma-abacus-l3-edge);
+}
+
+.ma-abacus__bead--lower-4 {
+    --bead: var(--ma-abacus-l4);
+    --bead-edge: var(--ma-abacus-l4-edge);
+}
+
+.ma-abacus__body {
+    fill: var(--bead);
+    stroke: var(--bead-edge);
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+}
+
+.ma-abacus__shine {
+    fill: #ffffff;
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+.ma-abacus__hit {
+    fill: transparent;
+    pointer-events: all;
+}
+
+.ma-abacus--interactive .ma-abacus__bead {
+    cursor: pointer;
+    transition: transform 0.12s ease-out;
+}
+
+.ma-abacus__rod {
+    outline: none;
+}
+
+.ma-abacus__focus {
+    fill: none;
+    stroke: none;
+    pointer-events: none;
+}
+
+.ma-abacus__rod:focus-visible .ma-abacus__focus {
+    stroke: var(--game-accent);
+    stroke-width: 3px;
+    vector-effect: non-scaling-stroke;
+}
+
+.ma-abacus-panel__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    width: 100%;
+}
+
+.ma-abacus-panel__total {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ma-abacus-panel__label {
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--game-text-muted);
+}
+
+.ma-abacus-panel__value {
+    font-size: 2.1rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--game-text);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.ma-abacus-clear {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--game-border-strong);
+    border-radius: 14px;
+    background: var(--game-surface-muted);
+    color: var(--game-text);
+    font-size: 0.92rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.ma-abacus-clear svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+}
+
+.ma-abacus-clear:hover:not([aria-disabled="true"]) {
+    border-color: rgba(var(--game-accent-rgb), 0.5);
+    background: rgba(var(--game-accent-rgb), 0.06);
+}
+
+.ma-abacus-clear[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.ma-abacus-clear:focus-visible {
+    outline: 2px solid var(--game-accent);
+    outline-offset: 2px;
+}
+
+@media (min-width: 768px) {
+    .ma-abacus--interactive {
+        width: min(100%, calc(var(--ma-abacus-h) * var(--ma-abacus-ratio, 1)));
+    }
+
+    .ma-abacus-panel__total {
+        grid-auto-flow: column;
+        align-items: baseline;
+        gap: 14px;
+    }
+
+    .ma-abacus-panel__value {
+        font-size: 2.1rem;
+    }
 }
 
 @media (min-width: 768px) {
@@ -1594,7 +1835,8 @@
     .ma-chip,
     .ma-key,
     .free-game-identity,
-    .ma-method__opt {
+    .ma-method__opt,
+    .ma-abacus--interactive .ma-abacus__bead {
         transition: none;
     }
 

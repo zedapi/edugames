@@ -79,6 +79,8 @@
         'shownProgress' => __($ma.'.shown_progress', ['current' => ':current', 'total' => ':total']),
         'answerPrompt' => __($ma.'.answer_prompt'),
         'stageName' => __($ma.'.stage_name', ['n' => ':n']),
+        'modeAbacus' => __($ma.'.mode_abacus'),
+        'rodLabel' => __($ma.'.rod_label', ['place' => ':place']),
         'digitChip' => __($ma.'.digit_chip', ['n' => ':n']),
         'sessionSummary' => __($ma.'.session_summary', ['examples' => ':examples', 'numbers' => ':numbers', 'digits' => ':digits', 'pause' => ':pause']),
         'sessionSummaryPair' => __($ma.'.session_summary_pair', ['examples' => ':examples', 'digits' => ':digits', 'pause' => ':pause']),
@@ -183,7 +185,8 @@
                 <div class="ma-mode">
                     <div class="ma-method ma-method--segmented" role="radiogroup" aria-label="{{ __($ma.'.method') }}"
                         data-hint-individual="{{ __($ma.'.method_individual_hint') }}"
-                        data-hint-group="{{ __($ma.'.method_group_hint') }}">
+                        data-hint-group="{{ __($ma.'.method_group_hint') }}"
+                        data-hint-abacus="{{ __($ma.'.mode_abacus_hint') }}">
                         <label class="ma-method__opt">
                             <input type="radio" name="ma-method" value="individual" checked>
                             <x-menu.icon name="user-profile" class="ma-method__icon" aria-hidden="true" />
@@ -194,8 +197,27 @@
                             <x-menu.icon name="users" class="ma-method__icon" aria-hidden="true" />
                             <span class="ma-method__name">{{ __($ma.'.method_group') }}</span>
                         </label>
+                        <label class="ma-method__opt">
+                            <input type="radio" name="ma-method" value="abacus">
+                            <x-menu.icon name="abacus" class="ma-method__icon" aria-hidden="true" />
+                            <span class="ma-method__name">{{ __($ma.'.mode_abacus') }}</span>
+                        </label>
                     </div>
                     <p class="ma-method__hint" id="ma-method-hint">{{ __($ma.'.method_individual_hint') }}</p>
+                </div>
+
+                <div class="ma-abacus-panel" id="ma-abacus-panel" hidden>
+                    <div class="ma-abacus-panel__board" id="ma-abacus-board"></div>
+                    <div class="ma-abacus-panel__foot">
+                        <div class="ma-abacus-panel__total">
+                            <span class="ma-abacus-panel__label">{{ __($ma.'.abacus_total') }}</span>
+                            <strong class="ma-abacus-panel__value" id="ma-abacus-total" aria-live="polite" aria-atomic="true">0</strong>
+                        </div>
+                        <button type="button" class="ma-abacus-clear" id="ma-abacus-clear" aria-disabled="true">
+                            <x-menu.icon name="refresh" aria-hidden="true" />
+                            {{ __($ma.'.abacus_clear') }}
+                        </button>
+                    </div>
                 </div>
 
                 <fieldset class="ma-stages" id="ma-stages">

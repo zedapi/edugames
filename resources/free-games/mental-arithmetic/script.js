@@ -5,6 +5,7 @@ import { createPlayTokenStore, isRefusedPlayToken, usernameRefusal } from '../sh
 import { sendFreeGameRequest } from '../shared/round-request';
 import { initViewControls } from '../shared/view-controls';
 import { generateSession, LIMITS } from './generator.js';
+import { createInteractiveAbacus, fitValue } from './abacus.js';
 import { isStageNumber, matchesLegacyDefaults, matchesStage, readPassedStages, resumeStage, stageSettings } from './stages.js';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
@@ -27,6 +28,8 @@ const LOCALE = String(FREE_GAME_CONFIG.locale || 'en');
 const HIGH_SCORE_KEY = 'edugames:free-games:mental-arithmetic:high-score';
 const SETTINGS_KEY = 'edugames:free-games:mental-arithmetic:settings';
 const STAGES_KEY = 'edugames:free-games:mental-arithmetic:stages';
+const ABACUS_WIDE_QUERY = '(min-width: 768px)';
+const ABACUS_RODS = Object.freeze({ narrow: 5, wide: 9 });
 const LOCALE_TAG = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US', de: 'de-DE', es: 'es-ES' }[LOCALE] || 'en-US';
 
 const TEXT = Object.freeze({
@@ -46,6 +49,8 @@ const TEXT = Object.freeze({
     shownProgress: 'Shown :current of :total',
     answerPrompt: 'Enter the answer:',
     stageName: 'Stage :n',
+    modeAbacus: 'Abacus',
+    rodLabel: 'Place value :place',
     digitChip: ':n-digit',
     sessionSummary: 'Examples: :examples · Numbers: :numbers · :digits · :pause',
     sessionSummaryPair: 'Examples: :examples · :digits · :pause',
@@ -296,6 +301,10 @@ const startSummary = $('ma-start-summary');
 const footEl = $('ma-foot');
 const customToggle = $('ma-custom-toggle');
 const customPanel = $('ma-custom');
+const abacusPanel = $('ma-abacus-panel');
+const abacusBoard = $('ma-abacus-board');
+const abacusTotal = $('ma-abacus-total');
+const abacusClearBtn = $('ma-abacus-clear');
 const backControl = $('ma-back');
 const abortControl = $('ma-back-abort');
 
@@ -398,6 +407,8 @@ const isChainOp = (op) => CHAIN_OPS.includes(op);
 
 let settings = { ...DEFAULT_SETTINGS };
 let passedStages = [];
+let abacus = null;
+let abacusActive = false;
 let session = null;
 let runId = 0;
 let pendingAnswerResolve = null;
@@ -667,20 +678,20 @@ function updateConditionalVisibility() {
 }
 
 // Segmented Rejim control: one shared hint line shows the copy for the selected
-// mode (the two hint strings ride on data-attributes of the control container).
+// mode (the hint strings ride on data-attributes of the control container).
 function updateMethodHint() {
     const group = document.querySelector('.ma-method');
     const hintEl = $('ma-method-hint');
     if (!group || !hintEl) return;
-    const hint = settings.method === 'group'
-        ? (group.dataset.hintGroup || '')
-        : (group.dataset.hintIndividual || '');
+    let hint = group.dataset.hintIndividual || '';
+    if (abacusActive) hint = group.dataset.hintAbacus || '';
+    else if (settings.method === 'group') hint = group.dataset.hintGroup || '';
     hintEl.textContent = hint;
 }
 
 function applySettingsToUi() {
     document.querySelectorAll('input[name="ma-method"]').forEach((el) => {
-        el.checked = el.value === settings.method;
+        el.checked = el.value === (abacusActive ? 'abacus' : settings.method);
     });
     updateMethodHint();
     setOpsActive();
@@ -745,6 +756,42 @@ function commitCustomChange() {
     if (reconcileStage()) saveSettings();
 }
 
+function abacusRods() {
+    return window.matchMedia?.(ABACUS_WIDE_QUERY).matches ? ABACUS_RODS.wide : ABACUS_RODS.narrow;
+}
+
+function renderAbacusTotal(value) {
+    if (abacusTotal) abacusTotal.textContent = String(value);
+    if (abacusClearBtn) abacusClearBtn.setAttribute('aria-disabled', value === 0 ? 'true' : 'false');
+}
+
+function mountAbacus() {
+    if (!abacusBoard) return;
+    const rods = abacusRods();
+    if (abacus && abacus.rods === rods) return;
+    const carried = abacus ? fitValue(abacus.getValue(), rods) : 0;
+    const next = createInteractiveAbacus({
+        rods,
+        onChange: renderAbacusTotal,
+        labels: {
+            group: tr('modeAbacus', 'Abacus'),
+            rod: (place) => formatText(tr('rodLabel', 'Place value :place'), { place }),
+        },
+    });
+    next.setValue(carried);
+    abacusBoard.replaceChildren(next.element);
+    abacus = next;
+    renderAbacusTotal(carried);
+}
+
+function setAbacusMode(on) {
+    abacusActive = on;
+    if (settingsPanel) settingsPanel.dataset.mode = on ? 'abacus' : 'drill';
+    if (abacusPanel) abacusPanel.hidden = !on;
+    if (on) mountAbacus();
+    updateMethodHint();
+}
+
 function setCustomOpen(open) {
     if (customToggle) customToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (customPanel) customPanel.hidden = !open;
@@ -778,7 +825,7 @@ function updateLevelPill() {
 
 function readSettingsFromUi() {
     const method = document.querySelector('input[name="ma-method"]:checked');
-    settings.method = method && method.value === 'group' ? 'group' : 'individual';
+    if (method && method.value !== 'abacus') settings.method = method.value === 'group' ? 'group' : 'individual';
     updateMethodHint();
 
     const law = document.querySelector('input[name="ma-law"]:checked');
@@ -801,7 +848,24 @@ function readSettingsFromUi() {
 
 function wireSettingsControls() {
     document.querySelectorAll('input[name="ma-method"]').forEach((el) => {
-        el.addEventListener('change', readSettingsFromUi);
+        el.addEventListener('change', () => {
+            if (el.value === 'abacus') {
+                setAbacusMode(true);
+                return;
+            }
+            setAbacusMode(false);
+            readSettingsFromUi();
+        });
+    });
+
+    abacusClearBtn?.addEventListener('click', () => {
+        if (abacusClearBtn.getAttribute('aria-disabled') === 'true') return;
+        abacus?.clear();
+    });
+
+    const wideQuery = window.matchMedia?.(ABACUS_WIDE_QUERY);
+    wideQuery?.addEventListener?.('change', () => {
+        if (abacusActive) mountAbacus();
     });
 
     document.querySelectorAll('#ma-ops .ma-chip').forEach((btn) => {
