@@ -356,12 +356,12 @@ return [
 
     'free_games' => [
         'rankings' => [
-            'page_title' => 'Game ratings',
+            'page_title' => 'Game leaderboards',
             'page_description' => 'The best results across the free games, updated as people play.',
             'rank' => 'Place',
             'player' => 'Player',
             'you' => 'You',
-            'see_all' => 'Full rating',
+            'see_all' => 'Full leaderboard',
             'seconds' => ':count s',
             'about_colors' => 'The score grows by 10 points for every tile found.',
             'about_memory' => 'The score grows by 5 points for every card tapped in the right order.',
@@ -422,7 +422,7 @@ return [
             'mistakes' => 'Mistakes',
             'winner' => ':name wins',
             'draw' => 'Draw',
-            'not_saved' => 'This result is not saved to the rating.',
+            'not_saved' => 'This result is not saved to the leaderboard.',
             'new_setup' => 'Change settings',
             'plus_only' => 'Up to four players on one screen is part of :link.',
             'plus_action' => 'Plus',
