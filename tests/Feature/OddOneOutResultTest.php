@@ -208,7 +208,18 @@ it('writes one row with the score the server counted and answers the board of th
     expect($row->game_slug)->toBe('odd-one-out-medium')
         ->and((int) $row->level)->toBe(2)
         ->and((int) $row->score)->toBe(7)
-        ->and((int) $row->duration_seconds)->toBeGreaterThanOrEqual(299);
+        ->and((int) $row->duration_seconds)->toBe(80);
+});
+
+it('stores the time of the last answer, not the time the result is sent', function (): void {
+    $set = ooorSet();
+    $questions = ooorOpen($set, $this->sessionId);
+    ooorPlay($this, $set, $questions, 10);
+    ooorRetime($set, $this->sessionId, 300.0, fn (int $i): float => 8.0);
+
+    ooorSubmit($this, $set)->assertOk()->assertJsonPath('data.ranked', true);
+
+    expect((int) FreeGameRanking::query()->sole()->duration_seconds)->toBe(80);
 });
 
 it('refuses a result request that is not from the game page and writes nothing', function (): void {

@@ -825,7 +825,10 @@ class GameContentService
 
             $score = count(array_filter($answers, fn (mixed $answer): bool => ($answer['correct'] ?? false) === true));
             $elapsed = max(0.0, microtime(true) - (float) ($pass['opened_at'] ?? microtime(true)));
-            $duration = min(7200, max(1, (int) ceil($elapsed)));
+            $openedAt = (float) ($pass['opened_at'] ?? microtime(true));
+            $lastAnswerAt = max(array_map(fn (mixed $answer): float => (float) ($answer['at'] ?? 0), array_values($answers)));
+            $played = $lastAnswerAt > 0.0 ? max(0.0, $lastAnswerAt - $openedAt) : $elapsed;
+            $duration = min(7200, max(1, (int) ceil($played)));
             $board = $this->oddOneOutBoard($set);
 
             $reason = match (true) {
