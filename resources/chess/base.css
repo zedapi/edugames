@@ -825,6 +825,10 @@ html.dark {
         align-self: center;
     }
 
+    :root:has(#cookieConsentBanner:not([hidden])) .chess-play__board {
+        align-self: start;
+    }
+
     .chess-play__head {
         min-height: 2.75rem;
         border-bottom: 0;
