@@ -417,6 +417,7 @@ return [
             'small_screen' => 'This screen fits two players. Open the game on a larger screen for three or four.',
             'time_left' => 'Time left',
             'time_up' => 'Time is up',
+            'your_time' => 'Your time',
             'stop' => 'Stop',
             'stop_confirm' => 'Stop the game?',
             'stop_note' => 'The round ends now and no result is shown.',

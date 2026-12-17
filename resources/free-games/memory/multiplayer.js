@@ -44,8 +44,10 @@ function labelled(tag, className, label, visibleLabel = false) {
 }
 
 function createScoreboard(panels, i18n, title) {
-    const bar = document.createElement('header');
+    const bar = document.createElement('div');
     bar.className = 'mp-scoreboard';
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', title);
 
     const time = document.createElement('div');
     time.className = 'mp-scoreboard__time';
@@ -168,7 +170,6 @@ export function startMultiplayerSession({
     let pausedAt = 0;
 
     stage.replaceChildren();
-    stage.dataset.count = String(selection.count);
 
     const grid = document.createElement('div');
     grid.className = 'mp-grid';
@@ -495,7 +496,6 @@ export function startMultiplayerSession({
         stage.removeEventListener('pointerup', releasePointer);
         stage.removeEventListener('pointercancel', releasePointer);
         stage.replaceChildren();
-        delete stage.dataset.count;
     }
 
     return { destroy, pause, resume, getPanels: () => panels };

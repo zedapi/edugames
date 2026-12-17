@@ -248,7 +248,6 @@
 }
 
 .free-game-page[data-game="colors"] .modal-card {
-    width: min(92vw, clamp(420px, 34vw, 680px));
     padding: clamp(28px, 4vw, 36px) clamp(20px, 4vw, 28px) clamp(20px, 3vw, 28px);
     border: 0;
     border-radius: 16px;
@@ -717,10 +716,6 @@
     display: none;
 }
 
-.free-game-app[data-screen="multiplayer"] #mp-countdown {
-    display: inline-flex;
-}
-
 .free-game-app[data-screen="multiplayer"] #mp-stop {
     display: inline-flex;
 }
@@ -979,14 +974,12 @@
 }
 
 .mp-scoreboard__name {
-    max-width: 10ch;
+    max-width: 12ch;
     overflow: hidden;
     color: var(--game-text-muted);
-    font-size: var(--fs-stat-label);
+    font-size: clamp(0.68rem, 0.9vw, 0.95rem);
     font-weight: 700;
-    letter-spacing: 0.04em;
     text-overflow: ellipsis;
-    text-transform: uppercase;
     white-space: nowrap;
 }
 
@@ -1034,6 +1027,12 @@
 @media (min-width: 640px) {
     .mp-grid[data-count="2"] {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 640px) and (min-aspect-ratio: 1 / 1) {
+    .mp-grid[data-count="3"] {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
@@ -1153,18 +1152,10 @@
 }
 
 .mp-panel[data-time="danger"] .mp-panel__clock {
-    color: var(--error);
+    color: var(--game-danger-text);
 }
 
-.mp-panel__over {
-    flex: none;
-    color: var(--error);
-    font-size: 0.74rem;
-    font-weight: 800;
-}
-
-.mp-panel[data-over] .mp-panel__clock,
-.mp-panel[data-over] .mp-panel__bar {
+.mp-panel[data-over] .mp-panel__time {
     display: none;
 }
 
@@ -1236,6 +1227,29 @@
     display: grid;
 }
 
+.mp-panel__spent {
+    position: absolute;
+    inset: 0;
+    display: none;
+    place-content: center;
+    justify-items: center;
+    gap: 8px;
+    color: var(--game-danger-text);
+    font-size: clamp(0.8rem, 1vw, 1rem);
+    font-weight: 800;
+    text-align: center;
+    pointer-events: none;
+}
+
+.mp-panel__spent svg {
+    width: clamp(32px, 4vw, 48px);
+    height: clamp(32px, 4vw, 48px);
+}
+
+.mp-panel[data-over] .mp-panel__spent {
+    display: grid;
+}
+
 .mp-panel[data-locked] .color-board {
     outline: 4px dashed var(--error);
     outline-offset: -4px;
@@ -1243,7 +1257,7 @@
 }
 
 .mp-panel[data-over] .color-board {
-    opacity: 0.5;
+    opacity: 0.35;
 }
 
 .mp-ranking {

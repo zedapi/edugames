@@ -311,7 +311,6 @@
 }
 
 .free-game-page[data-game="memory"] .modal-card {
-    width: min(90vw, clamp(420px, 34vw, 680px));
     padding: clamp(44px, 7vw, 56px) clamp(20px, 4vw, 28px) clamp(24px, 5vw, 36px);
     border: 0;
     border-radius: 16px;
@@ -781,10 +780,6 @@
     display: none;
 }
 
-.free-game-app[data-screen="multiplayer"] #mp-countdown {
-    display: inline-flex;
-}
-
 .free-game-app[data-screen="multiplayer"] #mp-stop {
     display: inline-flex;
 }
@@ -1043,14 +1038,12 @@
 }
 
 .mp-scoreboard__name {
-    max-width: 10ch;
+    max-width: 12ch;
     overflow: hidden;
     color: var(--game-text-muted);
-    font-size: var(--fs-stat-label);
+    font-size: clamp(0.68rem, 0.9vw, 0.95rem);
     font-weight: 700;
-    letter-spacing: 0.04em;
     text-overflow: ellipsis;
-    text-transform: uppercase;
     white-space: nowrap;
 }
 
@@ -1098,6 +1091,12 @@
 @media (min-width: 640px) {
     .mp-grid[data-count="2"] {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 640px) and (min-aspect-ratio: 1 / 1) {
+    .mp-grid[data-count="3"] {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 

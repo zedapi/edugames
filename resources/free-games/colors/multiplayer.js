@@ -46,7 +46,7 @@ function labelled(tag, className, label, visibleLabel = false) {
     return { node, value };
 }
 
-function createPanelElement(panel, i18n, lockIcon) {
+function createPanelElement(panel, i18n, lockIcon, timeIcon) {
     const section = document.createElement('section');
     section.className = 'mp-panel';
     section.setAttribute('aria-label', panel.name);
@@ -66,7 +66,7 @@ function createPanelElement(panel, i18n, lockIcon) {
 
     const time = document.createElement('div');
     time.className = 'mp-panel__time';
-    const clock = labelled('span', 'mp-panel__clock', i18n.mpTimeLeft);
+    const clock = labelled('span', 'mp-panel__clock', i18n.mpPlayerTime);
     const bar = document.createElement('span');
     bar.className = 'mp-panel__bar';
     bar.setAttribute('aria-hidden', 'true');
@@ -74,7 +74,8 @@ function createPanelElement(panel, i18n, lockIcon) {
     fill.className = 'mp-panel__bar-fill';
     bar.append(fill);
     const over = document.createElement('span');
-    over.className = 'mp-panel__over';
+    over.className = 'sr-only';
+    over.setAttribute('role', 'status');
     over.textContent = i18n.mpTimeUp;
     over.hidden = true;
     time.append(clock.node, bar, over);
@@ -87,7 +88,14 @@ function createPanelElement(panel, i18n, lockIcon) {
     lock.className = 'mp-panel__lock';
     lock.setAttribute('aria-hidden', 'true');
     if (lockIcon) lock.append(lockIcon);
-    body.append(boardEl, lock);
+    const spent = document.createElement('span');
+    spent.className = 'mp-panel__spent';
+    spent.setAttribute('aria-hidden', 'true');
+    if (timeIcon) spent.append(timeIcon);
+    const spentText = document.createElement('span');
+    spentText.textContent = i18n.mpTimeUp;
+    spent.append(spentText);
+    body.append(boardEl, lock, spent);
 
     section.append(head, time, body);
 
@@ -104,8 +112,10 @@ function createPanelElement(panel, i18n, lockIcon) {
 }
 
 function createScoreboard(panels, i18n, title) {
-    const bar = document.createElement('header');
+    const bar = document.createElement('div');
     bar.className = 'mp-scoreboard';
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', title);
 
     const time = document.createElement('div');
     time.className = 'mp-scoreboard__time';
@@ -158,6 +168,7 @@ export function startMultiplayerSession({
     analytics,
     lockIcon,
     checkIcon,
+    timeIcon,
     playSound = () => {},
 }) {
     const durationMs = selection.minutes * 60 * 1000;
@@ -176,7 +187,6 @@ export function startMultiplayerSession({
     let pausedAt = 0;
 
     stage.replaceChildren();
-    stage.dataset.count = String(selection.count);
 
     const grid = document.createElement('div');
     grid.className = 'mp-grid';
@@ -206,7 +216,12 @@ export function startMultiplayerSession({
             timeShown: -1,
             out: false,
         };
-        const view = createPanelElement(panel, i18n, lockIcon ? lockIcon.cloneNode(true) : null);
+        const view = createPanelElement(
+            panel,
+            i18n,
+            lockIcon ? lockIcon.cloneNode(true) : null,
+            timeIcon ? timeIcon.cloneNode(true) : null,
+        );
         panel.boardEl = view.boardEl;
         views.set(panel.id, view);
         view.section.dataset.panel = String(panel.id);
@@ -486,6 +501,7 @@ export function startMultiplayerSession({
         pausedAt = now;
 
         panels.forEach((panel) => {
+            if (panel.out) return;
             panel.timeLeftMs = Math.max(0, panel.timeDeadline - now);
             if (now < panel.lockedUntil) {
                 panel.lockLeft = panel.lockedUntil - now;
@@ -506,7 +522,8 @@ export function startMultiplayerSession({
         deadline += gap;
 
         panels.forEach((panel) => {
-            if (!panel.out) panel.timeDeadline = performance.now() + panel.timeLeftMs;
+            if (panel.out) return;
+            panel.timeDeadline = performance.now() + panel.timeLeftMs;
             if (panel.lockLeft > 0) armLock(panel, panel.lockLeft);
             if (panel.beatLeft > 0 && panel.beating) armBeat(panel, panel.beatLeft);
             panel.lockLeft = 0;
@@ -526,7 +543,6 @@ export function startMultiplayerSession({
         stage.removeEventListener('pointerup', releasePointer);
         stage.removeEventListener('pointercancel', releasePointer);
         stage.replaceChildren();
-        delete stage.dataset.count;
     }
 
     return { destroy, pause, resume, getPanels: () => panels };

@@ -69,6 +69,7 @@
         'mpLevel' => __('games.free_games.common.level'),
         'mpTimeLeft' => __('games.free_games.multiplayer.time_left'),
         'mpTimeUp' => __('games.free_games.multiplayer.time_up'),
+        'mpPlayerTime' => __('games.free_games.multiplayer.your_time'),
         'mpScore' => __('games.free_games.common.score'),
         'mpMistakes' => __('games.free_games.multiplayer.mistakes'),
         'mpWinner' => __('games.free_games.multiplayer.winner', ['name' => ':name']),
@@ -97,6 +98,7 @@
         @if ($multiplayerEnabled)
             <template data-icon-template="mp-lock"><x-menu.icon name="lock" aria-hidden="true" /></template>
             <template data-icon-template="mp-check"><x-menu.icon name="check" aria-hidden="true" /></template>
+            <template data-icon-template="mp-time"><x-menu.icon name="clock" aria-hidden="true" /></template>
         @endif
 
         <x-games.play-topbar :brand-href="$homeUrl">

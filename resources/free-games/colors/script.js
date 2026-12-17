@@ -1168,6 +1168,7 @@ function launchMultiplayer(selection) {
         analytics: { endpoint: String(FREE_GAME_CONFIG.analyticsUrl || ''), playTokens },
         lockIcon: iconNode('mp-lock'),
         checkIcon: iconNode('mp-check'),
+        timeIcon: iconNode('mp-time'),
     });
 }
 
