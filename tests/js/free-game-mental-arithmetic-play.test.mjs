@@ -11,8 +11,8 @@ afterEach(() => {
 
 const ok = async () => ({ ok: true, status: 200, text: async () => '{"ok":true}', json: async () => ({ ok: true, rankings: [] }) });
 
-async function boot() {
-    const harness = loadFreeGame('mental-arithmetic', { fetch: ok });
+async function boot(storage = {}) {
+    const harness = loadFreeGame('mental-arithmetic', { fetch: ok, storage });
 
     for (let pass = 0; pass < 5; pass += 1) await settle();
 
@@ -169,6 +169,58 @@ describe('mental arithmetic formula chips', () => {
         click(1);
         click(0);
         assert.equal(pressed(), 'true/true false/false false/false false/false');
+    });
+});
+
+describe('mental arithmetic abacus mode across a reload', () => {
+    const SETTINGS = 'edugames:free-games:mental-arithmetic:settings';
+    const ABACUS = 'edugames:free-games:mental-arithmetic:abacus';
+    const shown = (harness) => !harness.document.getElementById('ma-abacus-panel').hidden;
+    const radio = (value) => ({ value, listeners: {}, addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); } });
+    const choose = (harness, value) => {
+        harness.realm(`document.querySelectorAll = (selector) => (selector === 'input[name="ma-method"]' ? methodRadios : []); methodRadios.forEach((r) => { r.checked = r.value === ${JSON.stringify(value)}; })`);
+    };
+
+    async function enter(storage, value) {
+        const harness = await boot(storage);
+        harness.context.methodRadios = ['individual', 'group', 'abacus'].map(radio);
+        harness.realm(`document.querySelectorAll = (selector) => (selector === 'input[name="ma-method"]' ? methodRadios : []); wireSettingsControls();`);
+        choose(harness, value);
+        harness.context.methodRadios.find((r) => r.value === value).listeners.change.forEach((fn) => fn());
+
+        return harness;
+    }
+
+    it('opens the abacus after a reload once it was chosen', async () => {
+        const storage = {};
+        const first = await enter(storage, 'abacus');
+        assert.ok(shown(first));
+
+        const second = await boot(storage);
+        assert.ok(shown(second), 'the reload opened the drill ladder');
+    });
+
+    it('leaves the stored method untouched while entering and leaving the abacus', async () => {
+        const storage = { [SETTINGS]: JSON.stringify({ method: 'group' }) };
+        const harness = await enter(storage, 'abacus');
+        assert.equal(harness.realm('settings.method'), 'group');
+        assert.equal(JSON.parse(storage[SETTINGS]).method, 'group');
+
+        const reload = await boot(storage);
+        assert.equal(reload.realm('settings.method'), 'group');
+
+        choose(harness, 'group');
+        harness.context.methodRadios.find((r) => r.value === 'group').listeners.change.forEach((fn) => fn());
+        assert.ok(!shown(harness));
+        assert.equal(storage[ABACUS], undefined);
+        assert.equal(JSON.parse(storage[SETTINGS]).method, 'group');
+    });
+
+    it('opens the drill ladder when the stored value is not the exact flag', async () => {
+        for (const bad of ['true', '0', '', 'abacus', '{"x":1}', '11']) {
+            const harness = await boot({ [ABACUS]: bad });
+            assert.ok(!shown(harness), `stored ${JSON.stringify(bad)} opened the abacus`);
+        }
     });
 });
 

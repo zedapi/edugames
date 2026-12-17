@@ -28,6 +28,7 @@ const LOCALE = String(FREE_GAME_CONFIG.locale || 'en');
 const HIGH_SCORE_KEY = 'edugames:free-games:mental-arithmetic:high-score';
 const SETTINGS_KEY = 'edugames:free-games:mental-arithmetic:settings';
 const STAGES_KEY = 'edugames:free-games:mental-arithmetic:stages';
+const ABACUS_KEY = 'edugames:free-games:mental-arithmetic:abacus';
 const ABACUS_WIDE_QUERY = '(min-width: 768px)';
 const ABACUS_RODS = Object.freeze({ narrow: 5, wide: 9 });
 const ADVANCE_GUARD_MS = 250;
@@ -537,6 +538,21 @@ function markStagePassed(n) {
     updateStageBadges();
 }
 
+function loadAbacusActive() {
+    try {
+        return localStorage.getItem(ABACUS_KEY) === '1';
+    } catch (e) {
+        return false;
+    }
+}
+
+function saveAbacusActive(on) {
+    try {
+        if (on) localStorage.setItem(ABACUS_KEY, '1');
+        else localStorage.removeItem(ABACUS_KEY);
+    } catch (e) { /* ignore */ }
+}
+
 function saveSettings() {
     try {
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -873,9 +889,11 @@ function wireSettingsControls() {
         el.addEventListener('change', () => {
             if (el.value === 'abacus') {
                 setAbacusMode(true);
+                saveAbacusActive(true);
                 return;
             }
             setAbacusMode(false);
+            saveAbacusActive(false);
             readSettingsFromUi();
         });
     });
@@ -2524,6 +2542,10 @@ function init() {
     applySettingsToUi();
     setCustomOpen(settings.stage === null);
     wireSettingsControls();
+    if (loadAbacusActive()) {
+        setAbacusMode(true);
+        applySettingsToUi();
+    }
     wireAnswerControls();
     wireAdvanceControls();
     wireViewControls();
