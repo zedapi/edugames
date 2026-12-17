@@ -74,9 +74,19 @@ function oddOneOutCorrectOptionId(int $questionId): int
     return (int) ContentItem::query()->findOrFail($questionId)->options()->where('is_correct', true)->value('id');
 }
 
+function oddOneOutBrowserHeaders(): array
+{
+    return [
+        'X-Requested-With' => 'XMLHttpRequest',
+        'User-Agent' => 'Mozilla/5.0 Feature Test',
+        'Origin' => 'http://localhost',
+        'Sec-Fetch-Site' => 'same-origin',
+    ];
+}
+
 function oddOneOutCheck(object $test, ContentSet $set, int $questionId, int $optionId)
 {
-    return $test->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', [
+    return $test->withHeaders(oddOneOutBrowserHeaders())->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', [
         'question_id' => $questionId,
         'option_id' => $optionId,
     ]);
@@ -129,6 +139,22 @@ it('grades a correct pick and returns the correct option id', function (): void 
         ->assertJsonPath('data.correct', true)
         ->assertJsonPath('data.correct_option_id', $correctId)
         ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+});
+
+it('refuses a check request that is not from the game page and grades nothing', function (): void {
+    $set = oddOneOutSet();
+    $questions = oddOneOutOpenRound($set, $this->sessionId);
+    $question = $questions[0];
+
+    $this->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', [
+        'question_id' => $question['id'],
+        'option_id' => $question['options'][0]['id'],
+    ])->assertForbidden()->assertJsonPath('code', 'browser_context_required');
+
+    $this->withHeaders(oddOneOutBrowserHeaders())->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', [
+        'question_id' => $question['id'],
+        'option_id' => $question['options'][0]['id'],
+    ])->assertOk();
 });
 
 it('grades a wrong pick and still returns the correct option id', function (): void {
