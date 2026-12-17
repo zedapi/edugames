@@ -1036,7 +1036,12 @@ function showStage() {
     setScreen('play');
     updateBackControl(true);
     armAutoFitZoom();
+    if (stage) stage.style.transition = 'none';
     fitStage();
+    if (stage) {
+        void stage.offsetWidth;
+        stage.style.transition = '';
+    }
     shellEl?.focus({ preventScroll: true });
 }
 

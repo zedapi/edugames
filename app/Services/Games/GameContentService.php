@@ -825,14 +825,17 @@ class GameContentService
 
             $score = count(array_filter($answers, fn (mixed $answer): bool => ($answer['correct'] ?? false) === true));
             $elapsed = max(0.0, microtime(true) - (float) ($pass['opened_at'] ?? microtime(true)));
-            $duration = min(7200, max(1, (int) ceil($elapsed)));
+            $openedAt = (float) ($pass['opened_at'] ?? microtime(true));
+            $lastAnswerAt = max(array_map(fn (mixed $answer): float => (float) ($answer['at'] ?? 0), array_values($answers)));
+            $played = $lastAnswerAt > 0.0 ? max(0.0, $lastAnswerAt - $openedAt) : $elapsed;
+            $duration = min(7200, max(1, (int) ceil($played)));
             $board = $this->oddOneOutBoard($set);
 
             $reason = match (true) {
                 $board === null => 'not_official_set',
                 $score === 0 => 'no_correct_answer',
-                $elapsed < $score * (float) config('games.odd_one_out.min_seconds_per_answer') => 'too_fast',
-                $this->oddOneOutSmallestGap($answers) < (float) config('games.odd_one_out.min_answer_gap_seconds') => 'answers_too_close',
+                $elapsed < $score * (float) config('games.odd_one_out.min_seconds_per_answer', 1.0) => 'too_fast',
+                $this->oddOneOutSmallestGap($answers) < (float) config('games.odd_one_out.min_answer_gap_seconds', 0.5) => 'answers_too_close',
                 default => null,
             };
 
