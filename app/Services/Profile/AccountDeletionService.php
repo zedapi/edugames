@@ -56,6 +56,7 @@ class AccountDeletionService
 
             $this->deleteOnlineQuizData($userId);
             $this->deleteOnlineGameData($userId);
+            $this->deleteChessData($userId);
             $rankingEntries = $this->collectFreeGameRankingEntries($userId);
             $this->deleteUserScopedRows($userId, $email);
             $this->trashUnpublishedSets($userId);
@@ -298,6 +299,34 @@ class AccountDeletionService
                 ->where('host_user_id', $userId)
                 ->orWhere('guest_user_id', $userId)
                 ->delete();
+        }
+    }
+
+    private function deleteChessData(int $userId): void
+    {
+        if ($this->hasColumns('chess_games', ['white_user_id', 'black_user_id'])) {
+            DB::table('chess_games')->where('white_user_id', $userId)->update(['white_user_id' => null]);
+            DB::table('chess_games')->where('black_user_id', $userId)->update(['black_user_id' => null]);
+        }
+
+        if ($this->hasColumns('chess_reports', ['reporter_user_id', 'reported_user_id'])) {
+            DB::table('chess_reports')
+                ->where('reporter_user_id', $userId)
+                ->orWhere('reported_user_id', $userId)
+                ->delete();
+        }
+
+        if ($this->hasColumns('chess_blocks', ['user_id', 'blocked_user_id'])) {
+            DB::table('chess_blocks')
+                ->where('user_id', $userId)
+                ->orWhere('blocked_user_id', $userId)
+                ->delete();
+        }
+
+        foreach (['chess_arena_players', 'chess_ratings', 'chess_lesson_progress'] as $table) {
+            if ($this->hasColumns($table, ['user_id'])) {
+                DB::table($table)->where('user_id', $userId)->delete();
+            }
         }
     }
 

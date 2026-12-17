@@ -120,6 +120,9 @@ jobs:
           for path in \
             ./realtime/online-game-server.cjs \
             ./realtime/online-quiz-server.cjs \
+            ./realtime/chess-server.cjs \
+            ./realtime/lib/chess/protocol.cjs \
+            ./node_modules/chess.js/package.json \
             ./realtime/lib/socket-token.cjs \
             ./node_modules/socket.io/package.json \
             ./node_modules/mysql2/package.json \

@@ -525,6 +525,18 @@ class AppServiceProvider extends ServiceProvider
             return $this->apiLimit('games.online.internal|'.$route.'|'.$ip, 1, 600);
         });
 
+        foreach (['token', 'bot-games', 'lessons', 'report', 'blocks'] as $chessBucket) {
+            RateLimiter::for('chess.'.$chessBucket, function (Request $request) use ($chessBucket) {
+                $userId = (string) ($request->user()?->getAuthIdentifier() ?? '');
+
+                return $this->apiLimit(
+                    'chess.'.$chessBucket.'|'.($userId !== '' ? 'u'.$userId : 'ip'.($request->ip() ?: 'unknown')),
+                    1,
+                    30,
+                );
+            });
+        }
+
         RateLimiter::for('billing.checkout', function (Request $request) {
             $ip = $request->ip() ?: 'unknown';
             $userKey = (string) optional($request->user())->getAuthIdentifier() ?: 'guest';
@@ -1370,6 +1382,33 @@ class AppServiceProvider extends ServiceProvider
 
         if ($gameTokenSecret === $gameInternalSecret || $gameTokenSecret === $quizTokenSecret || $gameInternalSecret === $quizTokenSecret) {
             throw new \RuntimeException('Realtime secrets must be unique in production.');
+        }
+
+        if ((bool) config('chess.enabled', false)) {
+            $chessTokenSecret = trim((string) config('chess.token_secret'));
+            $chessInternalSecret = trim((string) config('chess.internal_secret'));
+
+            foreach ([
+                'CHESS_TOKEN_SECRET' => $chessTokenSecret,
+                'CHESS_INTERNAL_SECRET' => $chessInternalSecret,
+            ] as $key => $secret) {
+                $normalizedSecret = strtolower($secret);
+                $isPlaceholder = str_contains($secret, '<');
+
+                foreach (['change-me', 'change-this', 'generate-', 'placeholder', 'example-secret', 'replace-with'] as $marker) {
+                    $isPlaceholder = $isPlaceholder || str_contains($normalizedSecret, $marker);
+                }
+
+                if (strlen($secret) < 32 || $isPlaceholder) {
+                    throw new \RuntimeException($key.' must be configured with at least 32 characters in production.');
+                }
+            }
+
+            $realtimeSecrets = [$gameTokenSecret, $gameInternalSecret, $quizTokenSecret, $chessTokenSecret, $chessInternalSecret];
+
+            if (count(array_unique($realtimeSecrets)) !== count($realtimeSecrets)) {
+                throw new \RuntimeException('Realtime secrets must be unique in production.');
+            }
         }
 
         $internalHealthToken = trim((string) config('edugames.internal_health.token'));

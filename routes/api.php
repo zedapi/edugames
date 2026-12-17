@@ -4,6 +4,7 @@
 // needs $request->user() belongs in routes/web.php instead.
 
 use App\Http\Controllers\Auth\UsernameSuggestionController;
+use App\Http\Controllers\Chess\ChessInternalController;
 use App\Http\Controllers\OnlineGameController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,3 +30,13 @@ Route::get('/game-online/content-sets/{contentSetId}', [OnlineGameController::cl
 Route::post('/game-online/reports', [OnlineGameController::class, 'report'])
     ->middleware('throttle:games.online.internal')
     ->name('games.online.internal.reports');
+
+Route::middleware(['chess.enabled', 'throttle:games.online.internal'])->prefix('/chess/internal')->group(function (): void {
+    Route::get('/arenas', [ChessInternalController::class, 'arenas'])->name('chess.internal.arenas');
+
+    Route::get('/arenas/{arena}/standings', [ChessInternalController::class, 'standings'])
+        ->whereUuid('arena')
+        ->name('chess.internal.standings');
+
+    Route::post('/results', [ChessInternalController::class, 'store'])->name('chess.internal.results');
+});

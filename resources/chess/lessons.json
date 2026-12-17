@@ -1,0 +1,445 @@
+{
+  "lessons": [
+    {
+      "slug": "rook",
+      "group": "pieces",
+      "tasks": [
+        {
+          "kind": "stars",
+          "fen": "8/8/8/8/8/8/8/R7 w - - 0 1",
+          "stars": [
+            "a4",
+            "d4"
+          ],
+          "limit": 2
+        },
+        {
+          "kind": "stars",
+          "fen": "8/8/8/3R4/8/8/8/8 w - - 0 1",
+          "stars": [
+            "d8",
+            "a8",
+            "a1"
+          ],
+          "limit": 3
+        },
+        {
+          "kind": "stars",
+          "fen": "8/8/8/8/8/8/4R3/8 w - - 0 1",
+          "stars": [
+            "e6",
+            "b6",
+            "b3"
+          ],
+          "limit": 3
+        }
+      ]
+    },
+    {
+      "slug": "bishop",
+      "group": "pieces",
+      "tasks": [
+        {
+          "kind": "stars",
+          "fen": "8/8/8/8/8/8/8/2B5 w - - 0 1",
+          "stars": [
+            "f4",
+            "d6"
+          ],
+          "limit": 2
+        },
+        {
+          "kind": "stars",
+          "fen": "8/8/8/8/8/8/8/B7 w - - 0 1",
+          "stars": [
+            "d4",
+            "g7"
+          ],
+          "limit": 2
+        },
+        {
+          "kind": "stars",
+          "fen": "8/8/8/8/8/8/8/5B2 w - - 0 1",
+          "stars": [
+            "h3",
+            "e6"
+          ],
+          "limit": 2
+        }
+      ]
+    },
+    {
+      "slug": "queen",
+      "group": "pieces",
+      "tasks": [
+        {
+          "kind": "stars",
+          "fen": "8/8/8/8/8/8/8/3Q4 w - - 0 1",
+          "stars": [
+            "d5",
+            "g5",
+            "g2"
+          ],
+          "limit": 3
+        },
+        {
+          "kind": "stars",
+          "fen": "8/8/8/8/8/8/8/Q7 w - - 0 1",
+          "stars": [
+            "h8",
+            "h1",
+            "c1"
+          ],
+          "limit": 3
+        }
+      ]
+    },
+    {
+      "slug": "king",
+      "group": "pieces",
+      "tasks": [
+        {
+          "kind": "stars",
+          "fen": "8/8/8/8/8/8/8/4K3 w - - 0 1",
+          "stars": [
+            "e3",
+            "g3"
+          ],
+          "limit": 4
+        },
+        {
+          "kind": "stars",
+          "fen": "8/8/8/8/3K4/8/8/8 w - - 0 1",
+          "stars": [
+            "d6",
+            "f6",
+            "f4"
+          ],
+          "limit": 6
+        }
+      ]
+    },
+    {
+      "slug": "knight",
+      "group": "pieces",
+      "tasks": [
+        {
+          "kind": "stars",
+          "fen": "8/8/8/8/8/8/8/1N6 w - - 0 1",
+          "stars": [
+            "c3",
+            "e4",
+            "f6"
+          ],
+          "limit": 3
+        },
+        {
+          "kind": "stars",
+          "fen": "8/8/8/8/8/8/8/6N1 w - - 0 1",
+          "stars": [
+            "f3",
+            "d4",
+            "c6"
+          ],
+          "limit": 3
+        },
+        {
+          "kind": "stars",
+          "fen": "8/8/8/8/8/8/8/N7 w - - 0 1",
+          "stars": [
+            "c2",
+            "b4"
+          ],
+          "limit": 2
+        }
+      ]
+    },
+    {
+      "slug": "pawn",
+      "group": "pieces",
+      "tasks": [
+        {
+          "kind": "stars",
+          "fen": "8/8/8/8/8/8/4P3/8 w - - 0 1",
+          "stars": [
+            "e4"
+          ],
+          "limit": 1
+        },
+        {
+          "kind": "stars",
+          "fen": "8/8/8/8/8/1P6/8/8 w - - 0 1",
+          "stars": [
+            "b4",
+            "b5"
+          ],
+          "limit": 2
+        },
+        {
+          "kind": "line",
+          "fen": "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1",
+          "solution": [
+            "e4d5"
+          ],
+          "claim": "capture"
+        }
+      ]
+    },
+    {
+      "slug": "capture",
+      "group": "rules",
+      "tasks": [
+        {
+          "kind": "line",
+          "fen": "4k3/8/8/3n4/8/8/3R4/4K3 w - - 0 1",
+          "solution": [
+            "d2d5"
+          ],
+          "claim": "capture"
+        },
+        {
+          "kind": "line",
+          "fen": "4k3/8/5p2/8/8/2B5/8/4K3 w - - 0 1",
+          "solution": [
+            "c3f6"
+          ],
+          "claim": "capture"
+        },
+        {
+          "kind": "line",
+          "fen": "4k3/8/8/8/1p6/8/8/1Q2K3 w - - 0 1",
+          "solution": [
+            "b1b4"
+          ],
+          "claim": "capture"
+        }
+      ]
+    },
+    {
+      "slug": "check",
+      "group": "rules",
+      "tasks": [
+        {
+          "kind": "line",
+          "fen": "4k3/8/8/8/8/8/8/R3K3 w - - 0 1",
+          "solution": [
+            "a1a8"
+          ],
+          "claim": "check"
+        },
+        {
+          "kind": "line",
+          "fen": "7k/8/8/8/8/8/8/2B1K3 w - - 0 1",
+          "solution": [
+            "c1b2"
+          ],
+          "claim": "check"
+        },
+        {
+          "kind": "line",
+          "fen": "6k1/8/8/8/4N3/8/8/4K3 w - - 0 1",
+          "solution": [
+            "e4f6"
+          ],
+          "claim": "check"
+        }
+      ]
+    },
+    {
+      "slug": "escape-check",
+      "group": "rules",
+      "tasks": [
+        {
+          "kind": "line",
+          "fen": "4k3/8/8/8/8/8/4r3/4K3 w - - 0 1",
+          "solution": [
+            [
+              "*"
+            ]
+          ],
+          "claim": "legal"
+        },
+        {
+          "kind": "line",
+          "fen": "4k3/8/8/8/8/8/3q4/4K3 w - - 0 1",
+          "solution": [
+            "e1d2"
+          ],
+          "claim": "capture"
+        },
+        {
+          "kind": "line",
+          "fen": "6k1/8/8/3R4/8/8/8/r3K3 w - - 0 1",
+          "solution": [
+            "d5d1"
+          ],
+          "claim": "block"
+        }
+      ]
+    },
+    {
+      "slug": "checkmate",
+      "group": "rules",
+      "tasks": [
+        {
+          "kind": "mate1",
+          "fen": "7k/5K2/8/8/8/8/8/6Q1 w - - 0 1"
+        },
+        {
+          "kind": "mate1",
+          "fen": "7k/8/6K1/8/8/8/8/R7 w - - 0 1"
+        },
+        {
+          "kind": "mate1",
+          "fen": "5k2/8/5K2/8/8/8/8/7Q w - - 0 1"
+        }
+      ]
+    },
+    {
+      "slug": "stalemate",
+      "group": "rules",
+      "tasks": [
+        {
+          "kind": "mate1",
+          "fen": "7k/8/5K2/8/8/8/8/6Q1 w - - 0 1"
+        },
+        {
+          "kind": "mate1",
+          "fen": "k7/2K5/8/8/8/8/8/6Q1 w - - 0 1"
+        },
+        {
+          "kind": "line",
+          "fen": "7k/5K2/8/8/8/6Q1/8/8 w - - 0 1",
+          "solution": [
+            "g3g6"
+          ],
+          "claim": "stalemate"
+        }
+      ]
+    },
+    {
+      "slug": "castling",
+      "group": "rules",
+      "tasks": [
+        {
+          "kind": "line",
+          "fen": "4k3/8/8/8/8/8/8/4K2R w K - 0 1",
+          "solution": [
+            "e1g1"
+          ],
+          "claim": "castle"
+        },
+        {
+          "kind": "line",
+          "fen": "4k3/8/8/8/8/8/8/R3K3 w Q - 0 1",
+          "solution": [
+            "e1c1"
+          ],
+          "claim": "castle"
+        }
+      ]
+    },
+    {
+      "slug": "promotion",
+      "group": "rules",
+      "tasks": [
+        {
+          "kind": "line",
+          "fen": "7k/4P3/8/8/8/8/8/4K3 w - - 0 1",
+          "solution": [
+            "e7e8q"
+          ],
+          "claim": "promotion"
+        },
+        {
+          "kind": "line",
+          "fen": "8/P7/8/8/8/8/7k/4K3 w - - 0 1",
+          "solution": [
+            "a7a8q"
+          ],
+          "claim": "promotion"
+        },
+        {
+          "kind": "line",
+          "fen": "1r5k/P7/8/8/8/8/8/4K3 w - - 0 1",
+          "solution": [
+            "a7b8q"
+          ],
+          "claim": "promotion"
+        }
+      ]
+    },
+    {
+      "slug": "en-passant",
+      "group": "rules",
+      "tasks": [
+        {
+          "kind": "line",
+          "fen": "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
+          "solution": [
+            "e5d6"
+          ],
+          "claim": "en_passant"
+        },
+        {
+          "kind": "line",
+          "fen": "4k3/5p2/8/4P3/8/8/8/4K3 w - - 0 1",
+          "solution": [
+            [
+              "e1d1",
+              "e1d2",
+              "e1e2",
+              "e1f1",
+              "e1f2"
+            ],
+            "f7f5",
+            "e5f6"
+          ],
+          "claim": "en_passant"
+        }
+      ]
+    },
+    {
+      "slug": "two-rooks",
+      "group": "first-mates",
+      "tasks": [
+        {
+          "kind": "mate1",
+          "fen": "7k/R7/8/8/8/8/8/1R2K3 w - - 0 1"
+        },
+        {
+          "kind": "line",
+          "fen": "6k1/8/8/8/8/8/R7/1R2K3 w - - 0 1",
+          "solution": [
+            "a2a7",
+            "g8h8",
+            "b1b8"
+          ],
+          "claim": "mate"
+        },
+        {
+          "kind": "mate1",
+          "fen": "4k3/8/4K3/8/8/8/8/R7 w - - 0 1"
+        }
+      ]
+    },
+    {
+      "slug": "back-rank",
+      "group": "first-mates",
+      "tasks": [
+        {
+          "kind": "mate1",
+          "fen": "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1"
+        },
+        {
+          "kind": "mate1",
+          "fen": "6k1/5ppp/8/8/8/8/5PPP/Q5K1 w - - 0 1"
+        },
+        {
+          "kind": "mate1",
+          "fen": "2r3k1/5ppp/8/8/8/8/5PPP/2R3K1 w - - 0 1"
+        }
+      ]
+    }
+  ]
+}

@@ -304,10 +304,18 @@ jobs:
         run: |
           node --check realtime/online-game-server.cjs
           node --check realtime/online-quiz-server.cjs
+          node --check realtime/chess-server.cjs
 
       - name: Run JavaScript tests
         if: needs.scope.outputs.skip_analysis != 'true'
         run: npm run test:js
+
+      # The chess suite starts its own redis-server, so a service container would not
+      # serve it; without the binary every chess integration file reports itself skipped
+      # and the green run would prove nothing.
+      - name: Install redis-server for the chess realtime tests
+        if: needs.scope.outputs.skip_analysis != 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server
 
       - name: Run realtime tests
         if: needs.scope.outputs.skip_analysis != 'true'

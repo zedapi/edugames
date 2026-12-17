@@ -1,4 +1,4 @@
-# Realtime reverse proxy: Reverb and the two Socket.IO servers.
+# Realtime reverse proxy: Reverb and the three Socket.IO servers.
 #
 # A TEMPLATE, not an includable file. `scripts/install-realtime-nginx.sh`
 # renders the placeholders from a host's `shared/.env` and installs the result;
@@ -29,7 +29,8 @@
 #
 #     REVERB_APP_KEY, REVERB_PUBLISH_PORT, REVERB_SERVER_PATH,
 #     GAME_ONLINE_PORT, GAME_ONLINE_SOCKET_PATH,
-#     ONLINE_QUIZ_PORT, ONLINE_QUIZ_SOCKET_PATH
+#     ONLINE_QUIZ_PORT, ONLINE_QUIZ_SOCKET_PATH,
+#     CHESS_PORT, CHESS_SOCKET_PATH
 #
 # The matching endpoint keys — without them the pages render and only the
 # browser console shows the failure, because SetSecurityHeaders drops a loopback
@@ -37,6 +38,7 @@
 #
 #     GAME_ONLINE_SOCKET_URL=https://<host>
 #     ONLINE_QUIZ_SOCKET_URL=https://<host>
+#     CHESS_SOCKET_URL=https://<host>
 #     REVERB_HOST=<host>
 #     REVERB_PORT=443
 #     REVERB_SCHEME=https
@@ -46,7 +48,7 @@
 # Deliberately NOT proxied: Reverb's /apps/ HTTP API, which publishes events and
 # is authenticated by REVERB_APP_SECRET alone. Laravel reaches it over loopback
 # through the REVERB_PUBLISH_* keys. Exposing it would let anyone holding the
-# secret — or finding it — broadcast to every channel. The two Socket.IO
+# secret — or finding it — broadcast to every channel. The three Socket.IO
 # /healthz endpoints are loopback probes for the same reason: a public one
 # advertises the process topology.
 
@@ -147,6 +149,23 @@ location ^~ __GAME_ONLINE_SOCKET_PATH__/ {
 # Online quiz (npm run online-quiz:ws). ONLINE_QUIZ_SOCKET_PATH.
 location ^~ __ONLINE_QUIZ_SOCKET_PATH__/ {
     proxy_pass http://127.0.0.1:__ONLINE_QUIZ_PORT__;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_buffering off;
+}
+
+# Chess (npm run chess:ws). CHESS_SOCKET_PATH. CHESS_PORT is 3300 on production
+# and 3310 on staging: both sites share one host, so a staging environment that
+# lacks the key renders production's port.
+location ^~ __CHESS_SOCKET_PATH__/ {
+    proxy_pass http://127.0.0.1:__CHESS_PORT__;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;

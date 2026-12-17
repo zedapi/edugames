@@ -331,6 +331,41 @@
         </svg>
         @break
 
+    @case('pawn')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="7.25" r="2.75" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></circle>
+            <path d="M10.5 11.25H13.5M10.5 11.25C10.5 14.25 8.75 15.25 8 19.75H16C15.25 15.25 13.5 14.25 13.5 11.25M6.75 19.75H17.25" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        @break
+
+    @case('lightbulb')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 3.75C8.9 3.75 6.75 6 6.75 8.75C6.75 10.6 7.65 11.9 8.75 12.95C9.3 13.5 9.75 14.2 9.75 15V15.25H14.25V15C14.25 14.2 14.7 13.5 15.25 12.95C16.35 11.9 17.25 10.6 17.25 8.75C17.25 6 15.1 3.75 12 3.75Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M10 18H14M10.75 20.25H13.25" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        @break
+
+    @case('undo')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M9.5 6.5L5 11L9.5 15.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M5 11H14.25C16.8 11 19 13.1 19 15.75C19 18.35 16.9 19.5 14.5 19.5H11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        @break
+
+    @case('flag')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M6 20.25V4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M6 4.75H17.5L15 8.75L17.5 12.75H6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        @break
+
+    @case('shuffle')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M4 7.25H6.5C8 7.25 9 8 10 9.5L13 14.5C14 16 15 16.75 16.5 16.75H20M4 16.75H6.5C8 16.75 9 16 10 14.5M13 9.5C14 8 15 7.25 16.5 7.25H20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M17.75 4.75L20.25 7.25L17.75 9.75M17.75 14.25L20.25 16.75L17.75 19.25" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        @break
+
     @case('sparkles')
         <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M12 3.75L13.55 8.45L18.25 10L13.55 11.55L12 16.25L10.45 11.55L5.75 10L10.45 8.45L12 3.75Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>

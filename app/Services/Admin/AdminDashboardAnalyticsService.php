@@ -69,6 +69,8 @@ class AdminDashboardAnalyticsService
 
     public const FREE_GAME_TUG_OF_WAR = 'tug_of_war';
 
+    public const FREE_GAME_CHESS = 'chess';
+
     public const TUG_OF_WAR_CONTEXTS = [
         DailyAnalyticsService::CONTEXT_FREE_GAME,
         DailyAnalyticsService::CONTEXT_DEMO,
@@ -2390,6 +2392,7 @@ class AdminDashboardAnalyticsService
             ])
             ->values()
             ->push(['key' => self::FREE_GAME_TUG_OF_WAR, 'label' => __('games.tug_of_war_hub_title')])
+            ->when((bool) config('chess.enabled'), fn ($games) => $games->push(['key' => self::FREE_GAME_CHESS, 'label' => __('chess.meta.title')]))
             ->all();
     }
 
@@ -2552,7 +2555,13 @@ class AdminDashboardAnalyticsService
      */
     private function configuredFreeGameKeys(): array
     {
-        return array_map('strval', array_keys(config('games.free_games', [])));
+        $keys = array_map('strval', array_keys(config('games.free_games', [])));
+
+        if ((bool) config('chess.enabled')) {
+            $keys[] = self::FREE_GAME_CHESS;
+        }
+
+        return $keys;
     }
 
     /**

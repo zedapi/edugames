@@ -159,6 +159,11 @@ return Application::configure(basePath: dirname(__DIR__))
             ->withoutOverlapping(5);
 
         $schedule
+            ->command('chess:finalize-arenas')
+            ->everyMinute()
+            ->withoutOverlapping(5);
+
+        $schedule
             ->command('ai-materials:sweep')
             ->everyMinute()
             ->withoutOverlapping(5);
@@ -320,6 +325,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'browser.api' => \App\Http\Middleware\EnsureTrustedBrowserApiRequest::class,
             'games.refusals' => \App\Http\Middleware\LogGameRoundRefusals::class,
             'organizations.enabled' => \App\Http\Middleware\EnsureOrganizationsEnabled::class,
+            'chess.enabled' => \App\Http\Middleware\EnsureChessEnabled::class,
             'library.enabled' => \App\Http\Middleware\EnsureLibraryEnabled::class,
             'library.preview' => \App\Http\Middleware\EnsureLibraryPreviewViewer::class,
             'registration.open' => \App\Http\Middleware\EnsureRegistrationIsOpen::class,
@@ -356,6 +362,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(
             \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
             \App\Http\Middleware\EnsureLibraryEnabled::class,
+        );
+        $middleware->prependToPriorityList(
+            \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
+            \App\Http\Middleware\EnsureChessEnabled::class,
         );
         // Where `auth` sat on the reader route and the open endpoint. Anywhere later —
         // including the controller — runs after `ThrottleRequests`, `SubstituteBindings`

@@ -1,0 +1,415 @@
+{
+    "controls": {
+        "5+3": {
+            "initial": 300,
+            "increment": 3,
+            "class": "blitz"
+        },
+        "10+0": {
+            "initial": 600,
+            "increment": 0,
+            "class": "rapid"
+        },
+        "3+2": {
+            "initial": 180,
+            "increment": 2,
+            "class": "blitz"
+        },
+        "15+10": {
+            "initial": 900,
+            "increment": 10,
+            "class": "rapid"
+        },
+        "none": {
+            "initial": null,
+            "increment": null,
+            "class": null
+        }
+    },
+    "queue_controls": [
+        "5+3",
+        "10+0"
+    ],
+    "arena_controls": [
+        "5+3",
+        "10+0",
+        "3+2"
+    ],
+    "modes": [
+        "quick",
+        "challenge",
+        "friend",
+        "arena"
+    ],
+    "rated_modes": [
+        "quick",
+        "arena"
+    ],
+    "results": [
+        "white",
+        "black",
+        "draw",
+        "aborted"
+    ],
+    "reasons": [
+        "checkmate",
+        "resign",
+        "timeout",
+        "stalemate",
+        "agreement",
+        "insufficient",
+        "threefold",
+        "fifty_moves",
+        "timeout_insufficient",
+        "abandoned",
+        "no_start",
+        "aborted"
+    ],
+    "rating_notes": [
+        "pair_limit",
+        "too_short",
+        "opponent_deleted"
+    ],
+    "phrases": [
+        "hello",
+        "good_luck",
+        "good_move",
+        "thanks",
+        "well_played",
+        "sorry",
+        "oops",
+        "good_game"
+    ],
+    "report_reasons": [
+        "cheating",
+        "bad_name",
+        "stalling",
+        "other"
+    ],
+    "leagues": [
+        {
+            "key": "pawn",
+            "min": null
+        },
+        {
+            "key": "knight",
+            "min": 800
+        },
+        {
+            "key": "bishop",
+            "min": 1000
+        },
+        {
+            "key": "rook",
+            "min": 1200
+        },
+        {
+            "key": "queen",
+            "min": 1400
+        },
+        {
+            "key": "king",
+            "min": 1600
+        }
+    ],
+    "provisional_games": 10,
+    "min_rated_plies": 10,
+    "pair_limit": 5,
+    "arena_min_draw_plies": 20,
+    "lesson_slugs": [
+        "rook",
+        "bishop",
+        "queen",
+        "king",
+        "knight",
+        "pawn",
+        "capture",
+        "check",
+        "escape-check",
+        "checkmate",
+        "stalemate",
+        "castling",
+        "promotion",
+        "en-passant",
+        "two-rooks",
+        "back-rank"
+    ],
+    "token_claims": {
+        "pid": "100011",
+        "handle": "malika.sh",
+        "ratings": {
+            "blitz": [
+                1000,
+                0
+            ],
+            "rapid": [
+                1121,
+                14
+            ]
+        },
+        "blocked": [
+            "100044"
+        ]
+    },
+    "result_request": {
+        "id": "0b0f9a52-6c1e-4b52-9d4e-1f2a3b4c5d6e",
+        "mode": "arena",
+        "control": "5+3",
+        "rated": true,
+        "rating_class": "blitz",
+        "white_user_id": 11,
+        "black_user_id": 12,
+        "result": "white",
+        "reason": "resign",
+        "moves": [
+            "e2e4",
+            "e7e5",
+            "g1f3",
+            "b8c6",
+            "f1c4",
+            "f8c5",
+            "b1c3",
+            "g8f6",
+            "e1g1",
+            "d7d6"
+        ],
+        "ply_count": 10,
+        "arena_id": "5e8f6f0c-3b1a-4c1d-8a77-9a8b7c6d5e4f",
+        "started_at": 1797434000000,
+        "ended_at": 1797434300000
+    },
+    "result_response": {
+        "ok": true,
+        "duplicate": false,
+        "note": null,
+        "ratings": {
+            "white": {
+                "before": 1000,
+                "after": 1162,
+                "delta": 162,
+                "games": 1
+            },
+            "black": {
+                "before": 1000,
+                "after": 838,
+                "delta": -162,
+                "games": 1
+            }
+        },
+        "arena": {
+            "white": {
+                "user_id": 11,
+                "pid": "100011",
+                "handle": "malika.sh",
+                "rank": 1,
+                "points": 2,
+                "games": 1,
+                "wins": 1,
+                "draws": 0,
+                "losses": 0,
+                "streak": 1,
+                "performance": 1400,
+                "last": [
+                    1
+                ]
+            },
+            "black": {
+                "user_id": 12,
+                "pid": "100012",
+                "handle": "jasur_07",
+                "rank": 2,
+                "points": 0,
+                "games": 1,
+                "wins": 0,
+                "draws": 0,
+                "losses": 1,
+                "streak": 0,
+                "performance": 600,
+                "last": [
+                    0
+                ]
+            }
+        }
+    },
+    "arenas_response": {
+        "ok": true,
+        "arenas": [
+            {
+                "id": "5e8f6f0c-3b1a-4c1d-8a77-9a8b7c6d5e4f",
+                "title": "Juma arenasi",
+                "time_control": "5+3",
+                "starts_at": 1797433200000,
+                "ends_at": 1797436800000
+            }
+        ]
+    },
+    "standings_response": {
+        "ok": true,
+        "rows": [
+            {
+                "user_id": 11,
+                "pid": "100011",
+                "handle": "malika.sh",
+                "rank": 1,
+                "points": 2,
+                "games": 1,
+                "wins": 1,
+                "draws": 0,
+                "losses": 0,
+                "streak": 1,
+                "performance": 1400,
+                "last": [
+                    1
+                ]
+            },
+            {
+                "user_id": 12,
+                "pid": "100012",
+                "handle": "jasur_07",
+                "rank": 2,
+                "points": 0,
+                "games": 1,
+                "wins": 0,
+                "draws": 0,
+                "losses": 1,
+                "streak": 0,
+                "performance": 600,
+                "last": [
+                    0
+                ]
+            }
+        ]
+    },
+    "boot_data": {
+        "hub": {
+            "nextLesson": {
+                "slug": "queen",
+                "index": 3,
+                "done": 2,
+                "total": 16
+            },
+            "arenas": [
+                {
+                    "id": "5e8f6f0c-3b1a-4c1d-8a77-9a8b7c6d5e4f",
+                    "title": "Juma arenasi",
+                    "control": "5+3",
+                    "status": "running",
+                    "startsAt": 1797433200000,
+                    "endsAt": 1797436800000,
+                    "players": 2
+                }
+            ],
+            "top": [
+                {
+                    "rank": 1,
+                    "handle": "malika.sh",
+                    "rating": 1121
+                }
+            ]
+        },
+        "bot": {},
+        "learn": {
+            "completed": [
+                "rook",
+                "bishop"
+            ]
+        },
+        "lesson": {
+            "slug": "queen",
+            "completed": false,
+            "next": "king"
+        },
+        "arenas": {
+            "running": [
+                {
+                    "id": "5e8f6f0c-3b1a-4c1d-8a77-9a8b7c6d5e4f",
+                    "title": "Juma arenasi",
+                    "control": "5+3",
+                    "status": "running",
+                    "startsAt": 1797433200000,
+                    "endsAt": 1797436800000,
+                    "players": 2
+                }
+            ],
+            "upcoming": [],
+            "past": []
+        },
+        "arena": {
+            "arena": {
+                "id": "5e8f6f0c-3b1a-4c1d-8a77-9a8b7c6d5e4f",
+                "title": "Juma arenasi",
+                "control": "5+3",
+                "status": "running",
+                "startsAt": 1797433200000,
+                "endsAt": 1797436800000,
+                "players": 2
+            },
+            "rows": [
+                {
+                    "pid": "100011",
+                    "handle": "malika.sh",
+                    "rank": 1,
+                    "points": 2,
+                    "games": 1,
+                    "wins": 1,
+                    "draws": 0,
+                    "losses": 0,
+                    "streak": 1,
+                    "performance": 1400,
+                    "last": [
+                        1
+                    ]
+                },
+                {
+                    "pid": "100012",
+                    "handle": "jasur_07",
+                    "rank": 2,
+                    "points": 0,
+                    "games": 1,
+                    "wins": 0,
+                    "draws": 0,
+                    "losses": 1,
+                    "streak": 0,
+                    "performance": 600,
+                    "last": [
+                        0
+                    ]
+                }
+            ]
+        },
+        "game": {
+            "id": "0b0f9a52-6c1e-4b52-9d4e-1f2a3b4c5d6e",
+            "stored": {
+                "id": "0b0f9a52-6c1e-4b52-9d4e-1f2a3b4c5d6e",
+                "mode": "arena",
+                "rated": true,
+                "control": "5+3",
+                "ratingClass": "blitz",
+                "result": "white",
+                "reason": "resign",
+                "note": null,
+                "moves": [
+                    "e2e4",
+                    "e7e5"
+                ],
+                "white": {
+                    "pid": "100011",
+                    "handle": "malika.sh",
+                    "before": 1000,
+                    "after": 1162
+                },
+                "black": {
+                    "pid": "100012",
+                    "handle": "jasur_07",
+                    "before": 1000,
+                    "after": 838
+                },
+                "you": "white",
+                "arenaId": "5e8f6f0c-3b1a-4c1d-8a77-9a8b7c6d5e4f",
+                "endedAt": 1797434300000
+            }
+        },
+        "ratings": {},
+        "history": {}
+    }
+}

@@ -360,6 +360,10 @@ class SetSecurityHeaders
                 'host' => strtolower(trim((string) config('edugames.online_quiz.host', ''))),
                 'port' => (int) config('edugames.online_quiz.port', 0),
             ],
+            ...($this->chessEnabled() ? [[
+                'host' => strtolower(trim((string) config('chess.host', ''))),
+                'port' => (int) config('chess.port', 0),
+            ]] : []),
         ];
 
         $sources = [];
@@ -426,6 +430,12 @@ class SetSecurityHeaders
                 'port' => (int) config('edugames.online_quiz.port', 0),
                 'scheme' => (string) config('edugames.online_quiz.socket_scheme', ''),
             ],
+            ...($this->chessEnabled() ? [[
+                'url' => (string) config('chess.socket_url', ''),
+                'host' => (string) config('chess.host', ''),
+                'port' => (int) config('chess.port', 0),
+                'scheme' => (string) config('chess.socket_scheme', ''),
+            ]] : []),
         ];
 
         $sources = [];
@@ -437,6 +447,11 @@ class SetSecurityHeaders
         }
 
         return array_values(array_unique($sources));
+    }
+
+    private function chessEnabled(): bool
+    {
+        return (bool) config('chess.enabled', false);
     }
 
     /**

@@ -1,0 +1,1044 @@
+import './base.css';
+import './online.css';
+import {Chess} from 'chess.js';
+import {createBoard, START_FEN} from './board.js';
+import {explainRefusal} from './coach.js';
+import {isSoundEnabled, playSound, setSoundEnabled, soundForMove} from './sound.js';
+import {createMoveList, createPlayShell, strip} from './play-shell.js';
+import {bootData, closeDialog, fillTemplate, h, learningStrings, openDialog, postJson, translator} from './dom.js';
+import {getConnection} from './socket.js';
+import {createMoveRows, createStatusBanner, glyph, initialLetter, onlineTranslator, readStored, refusalText, writeStored} from './online-kit.js';
+import {LOW_CLOCK_MS, PHRASES, REPORT_REASONS, classifyPacket, createClockModel, formatClock, outcomeFor, ratingExpected, ratingSummary, ratingText, readRating, reasonKey, remainingFrom, signed} from './online-logic.js';
+
+const boot = bootData();
+const t = onlineTranslator();
+const learningStringsData = learningStrings();
+const learningT = translator(learningStringsData);
+const MUTE_PREFIX = 'chess-muted-';
+const MOVES_ROW_MIN_FREE = 60;
+
+const mount = document.querySelector('[data-chess-page="game"]');
+
+function colorWord(letter) {
+    return letter === 'w' ? 'white' : 'black';
+}
+
+function toMove(uci) {
+    return {from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4, 5) || undefined};
+}
+
+function replay(uciList) {
+    const chess = new Chess();
+    const moves = [];
+    uciList.forEach((uci) => {
+        const made = chess.move(toMove(uci));
+        moves.push({uci: made.lan, san: made.san});
+    });
+    return {chess, moves};
+}
+
+function storedState(stored) {
+    const {moves} = replay(stored.moves);
+    const side = (entry) => ({pid: entry.pid, handle: entry.handle || t('game.deleted_player'), ratings: null, before: entry.before, after: entry.after});
+    return {
+        id: stored.id,
+        mode: stored.mode,
+        rated: stored.rated,
+        control: stored.control,
+        ratingClass: stored.ratingClass,
+        white: side(stored.white),
+        black: side(stored.black),
+        moves,
+        status: 'over',
+        result: stored.result,
+        reason: stored.reason,
+        clock: null,
+        you: stored.you,
+        arenaId: stored.arenaId,
+        drawOfferBy: null,
+        presence: {white: true, black: true},
+        firstMoveMs: null,
+    };
+}
+
+function mountGame() {
+    const data = boot.data;
+    const stored = data.stored;
+    const live = !stored;
+    const connection = live ? getConnection(boot) : null;
+    const backUrl = boot.urls.hub;
+
+    let g = null;
+    let chess = new Chess();
+
+    const shell = createPlayShell({
+        mount,
+        t: learningT,
+        title: t('game.connecting_title'),
+        backUrl,
+        backLabel: t('game.back'),
+        menuItems: [
+            {
+                state: () => (isSoundEnabled() ? {icon: 'volume-high', label: learningT('shell.sound_off')} : {icon: 'volume-off', label: learningT('shell.sound_on')}),
+                run: () => setSoundEnabled(!isSoundEnabled()),
+            },
+            ...(live
+                ? [{
+                    state: () => (isMuted() ? {icon: 'volume-high', label: t('game.unmute_phrases')} : {icon: 'volume-off', label: t('game.mute_phrases')}),
+                    run: () => setMuted(!isMuted()),
+                }]
+                : []),
+        ],
+    });
+    shell.root.classList.add('chess-play--online');
+
+    const notes = h('div', {class: 'chess-notes'});
+    shell.coachBox.append(notes);
+    const listHolder = h('div', {class: 'chess-online-moves'});
+    const toggleNode = (extra) => h('button', {type: 'button', class: `chess-icon-btn chess-bordered chess-phrase-toggle ${extra}`, 'aria-expanded': 'false', 'aria-controls': 'chess-phrases', 'aria-label': t('game.phrases'), title: t('game.phrases')}, glyph('smile'));
+    const phraseToggle = toggleNode('chess-phrase-toggle--moves');
+    const phraseToggleHead = toggleNode('chess-phrase-toggle--head');
+    shell.head.insertBefore(phraseToggleHead, shell.head.querySelector('.chess-wide-enter'));
+    const moveList = createMoveList(listHolder, learningT);
+    const rowsHolder = h('div', {class: 'chess-online-rows'});
+    shell.moves.append(listHolder, rowsHolder, phraseToggle);
+    const moveRows = createMoveRows(rowsHolder, learningT);
+
+    function renderMoves(sans, last) {
+        moveList.render(sans, last);
+        moveRows.render(sans, last);
+    }
+
+    let board = null;
+    let opponentStrip = null;
+    let youStrip = null;
+    let clockNodes = {white: null, black: null};
+    const clocks = createClockModel();
+    let lowAnnounced = {white: false, black: false};
+    let pendingMove = false;
+    let ratingMessage = null;
+    let ratingReceived = !live;
+    let result = null;
+    let resultDialog = null;
+    let resultView = 'main';
+    let rematch = null;
+    let blocked = false;
+    let reportState = {status: 'idle', reason: 'cheating'};
+    let refusalTimer = null;
+    let refusal = null;
+    let away = null;
+    let firstMoveAt = 0;
+    let phraseTimers = {};
+    let ended = false;
+    let unavailable = false;
+    let drawNotice = null;
+
+    const drawButton = h('button', {type: 'button', class: 'chess-btn'}, t('game.draw'));
+    const resignButton = h('button', {type: 'button', class: 'chess-btn chess-btn--danger'}, glyph('flag'), t('game.resign'));
+    const resultButton = h('button', {type: 'button', class: 'chess-btn'}, glyph('trophy'), t('game.result'));
+    const newGameLink = h('a', {class: 'chess-btn chess-btn--primary', href: backUrl}, glyph('play-circle'), t('game.new_game'));
+    const phrases = h('div', {class: 'chess-phrases', id: 'chess-phrases', role: 'group', 'aria-label': t('game.phrases')});
+    PHRASES.forEach((code) => {
+        phrases.append(h('button', {type: 'button', class: 'chess-btn chess-btn--phrase', 'data-phrase': code, onClick: () => sendPhrase(code)}, t(`phrases.${code}`)));
+    });
+
+    function mutedKey() {
+        return `${MUTE_PREFIX}${opponentOf() ? opponentOf().pid : ''}`;
+    }
+    function isMuted() {
+        return readStored(mutedKey(), '0') === '1';
+    }
+    function setMuted(value) {
+        writeStored(mutedKey(), value ? '1' : '0');
+    }
+
+    function you() {
+        return g ? g.you : 'white';
+    }
+    function opponentColor() {
+        return you() === 'white' ? 'black' : 'white';
+    }
+    function opponentOf() {
+        return g ? g[opponentColor()] : null;
+    }
+    function myTurn() {
+        return Boolean(g) && g.status === 'active' && colorWord(chess.turn()) === you();
+    }
+    function active() {
+        return Boolean(g) && g.status === 'active';
+    }
+
+    let titleParts = null;
+
+    function fitMoves() {
+        shell.root.classList.remove('chess-play--moves-fit');
+        if (!window.matchMedia('(orientation: landscape) and (max-height: 419.98px)').matches) {
+            return;
+        }
+        const free = shell.bottom.getBoundingClientRect().top - shell.top.getBoundingClientRect().bottom;
+        if (free >= MOVES_ROW_MIN_FREE) {
+            shell.root.classList.add('chess-play--moves-fit');
+        }
+    }
+
+    function fitTitle() {
+        fitMoves();
+        if (!titleParts) {
+            return;
+        }
+        const node = shell.titleNode;
+        node.classList.remove('chess-title--short');
+        if (node.scrollWidth > node.clientWidth + 1) {
+            node.classList.add('chess-title--short');
+        }
+    }
+
+    function paintTitle(state) {
+        const control = state.control === 'none' ? t('controls.none') : state.control;
+        titleParts = {
+            full: h('span', {class: 'chess-title__full'}, titleFor(state)),
+            short: h('span', {class: 'chess-title__short', 'aria-hidden': 'true'}, control),
+        };
+        shell.titleNode.replaceChildren(titleParts.full, titleParts.short);
+        fitTitle();
+    }
+
+    window.addEventListener('resize', fitTitle);
+
+    function titleFor(state) {
+        const key = state.mode === 'arena' ? 'title_arena' : state.mode === 'friend' ? 'title_friend' : state.mode === 'challenge' ? 'title_challenge' : state.rated ? 'title_rated' : 'title_casual';
+        return t(`game.${key}`, {control: state.control === 'none' ? t('controls.none') : state.control});
+    }
+
+    function playerMeta(color) {
+        const player = g[color];
+        if (player.ratings) {
+            const entry = readRating(player.ratings, g.ratingClass);
+            return entry.rating === null ? '' : t('game.rating_meta', {rating: ratingText(entry)});
+        }
+        return player.before ? t('game.rating_meta', {rating: String(player.before)}) : '';
+    }
+
+    function opponentMeta() {
+        return active() && !myTurn() ? t('game.their_turn') : playerMeta(opponentColor());
+    }
+
+    function buildStrips() {
+        const mine = you();
+        const other = opponentColor();
+        opponentStrip = strip({name: g[other].handle, meta: playerMeta(other), initial: initialLetter(g[other].handle)});
+        youStrip = strip({name: g[mine].handle, meta: '', you: true, initial: initialLetter(g[mine].handle)});
+        const clockNode = (extra, label) => h('span', {class: `chess-clock${extra}`, role: 'timer', 'aria-label': label}, h('span', {class: 'chess-clock__text'}, '0:00'), glyph('warning', 'chess-clock__warn'));
+        clockNodes = {
+            [other]: clockNode('', t('game.clock_opponent')),
+            [mine]: clockNode(' chess-clock--you', t('game.clock_you')),
+        };
+        const hasClock = Boolean(g.clock);
+        if (hasClock) {
+            opponentStrip.node.append(clockNodes[other]);
+            youStrip.node.append(clockNodes[mine]);
+        }
+        shell.top.replaceChildren(opponentStrip.node);
+        shell.bottom.replaceChildren(youStrip.node);
+    }
+
+    function markState(from, to) {
+        board.markLast(from, to);
+        if (chess.isCheck()) {
+            board.markCheck(chess.findPiece({type: 'k', color: chess.turn()})[0]);
+        } else {
+            board.markCheck(null);
+        }
+    }
+
+    function legalTargets(square) {
+        if (!myTurn() || pendingMove) {
+            return [];
+        }
+        return chess.moves({square, verbose: true}).reduce((list, move) => {
+            const existing = list.find((entry) => entry.to === move.to);
+            if (existing) {
+                existing.promotion = existing.promotion || Boolean(move.promotion);
+                return list;
+            }
+            list.push({to: move.to, capture: Boolean(move.captured), promotion: Boolean(move.promotion)});
+            return list;
+        }, []);
+    }
+
+    function syncBoardInput() {
+        if (!board || !g) {
+            return;
+        }
+        const connected = !live || connection.isConnected();
+        board.setMovable(g.status === 'active' ? {color: you(), targets: legalTargets} : null);
+        board.lock(!connected || !active() || pendingMove);
+    }
+
+    function showRefusal(text) {
+        refusal = text;
+        clearTimeout(refusalTimer);
+        refusalTimer = setTimeout(() => {
+            refusal = null;
+            paintNotes();
+        }, 6000);
+        shell.announce(text);
+        paintNotes();
+    }
+
+    function firstMoveLeft() {
+        if (!g || g.firstMoveMs === null || g.firstMoveMs === undefined || g.moves.length >= 2 || !active()) {
+            return null;
+        }
+        return remainingFrom(g.firstMoveMs, firstMoveAt, performance.now());
+    }
+
+    function awayLeft() {
+        return away ? remainingFrom(away.awayMs, away.at, performance.now()) : 0;
+    }
+
+    function noteCard(kind, children) {
+        return h('div', {class: `chess-note chess-note--${kind}`}, ...children);
+    }
+
+    function paintNotes() {
+        notes.replaceChildren();
+        if (!g) {
+            return;
+        }
+        if (unavailable) {
+            notes.append(noteCard('warn', [glyph('warning'), h('div', {}, h('p', {class: 'chess-note__title'}, t('game.gone_title')), h('p', {class: 'chess-note__text'}, t('game.gone_text')), h('a', {class: 'chess-btn', href: boot.urls.history}, t('game.to_history')))]));
+        }
+        if (active() && g.drawOfferBy === opponentColor()) {
+            notes.append(noteCard('info', [
+                glyph('info'),
+                h('div', {}, h('p', {class: 'chess-note__title'}, t('game.draw_offered_title')), h('p', {class: 'chess-note__text'}, t('game.draw_offered_text')), h('div', {class: 'chess-note__buttons'}, h('button', {type: 'button', class: 'chess-btn chess-btn--soft', onClick: () => answerDraw('accept')}, glyph('check'), t('game.draw_accept')), h('button', {type: 'button', class: 'chess-btn', onClick: () => answerDraw('decline')}, glyph('x'), t('game.draw_decline')))),
+            ]));
+        }
+        if (active() && away && !g.presence[opponentColor()]) {
+            notes.append(noteCard('warn', [glyph('clock'), h('p', {class: 'chess-note__text', role: 'status', 'data-away': ''}, t('game.away', {time: formatClock(awayLeft())}))]));
+        }
+        const first = firstMoveLeft();
+        if (first !== null && myTurn()) {
+            notes.append(noteCard('info', [glyph('clock'), h('p', {class: 'chess-note__text', 'data-first': ''}, t('game.first_move', {time: formatClock(first)}))]));
+        }
+        if (drawNotice) {
+            notes.append(noteCard('info', [glyph('info'), h('p', {class: 'chess-note__text', role: 'status'}, drawNotice)]));
+        }
+        if (refusal) {
+            notes.append(noteCard('warn', [glyph('info'), h('p', {class: 'chess-note__text', role: 'alert'}, refusal)]));
+        }
+        if (ended && result && result.result === 'aborted') {
+            notes.append(noteCard('info', [glyph('info'), h('div', {}, h('p', {class: 'chess-note__title'}, t('game.aborted_title')), h('p', {class: 'chess-note__text'}, t('game.aborted_text')))]));
+        }
+    }
+
+    function paintTurn() {
+        if (!g || !youStrip) {
+            return;
+        }
+        const mine = myTurn();
+        youStrip.showTurn(mine);
+        youStrip.setMeta(mine ? t('game.your_turn') : '');
+        opponentStrip.setMeta(opponentMeta());
+        ['white', 'black'].forEach((color) => {
+            const node = clockNodes[color];
+            if (!node) {
+                return;
+            }
+            const running = clocks.isRunning() && active() && colorWord(chess.turn()) === color && g.moves.length >= 2;
+            node.classList.toggle('chess-clock--running', running);
+        });
+    }
+
+    function paintActions() {
+        shell.actions.replaceChildren();
+        if (!g) {
+            shell.actions.hidden = true;
+            return;
+        }
+        shell.actions.hidden = false;
+        if (g.status === 'over') {
+            const rematchLink = g.mode === 'arena' && g.arenaId ? h('a', {class: 'chess-btn chess-btn--primary', href: fillTemplate(boot.urls.arena, g.arenaId)}, glyph('trophy'), t('game.to_arena')) : newGameLink;
+            shell.actions.append(resultButton, rematchLink);
+            return;
+        }
+        const offered = g.drawOfferBy === you();
+        const connected = !live || connection.isConnected();
+        drawButton.disabled = !live || !connected || offered || g.moves.length < 2;
+        drawButton.lastChild.textContent = offered ? t('game.draw_sent') : t('game.draw');
+        const abortMode = g.moves.length < 2 && g.mode !== 'arena';
+        resignButton.disabled = !connected;
+        resignButton.lastChild.textContent = abortMode ? t('game.abort') : t('game.resign');
+        phrases.querySelectorAll('button[data-phrase]').forEach((button) => {
+            button.disabled = !connected;
+        });
+        resignButton.dataset.mode = abortMode ? 'abort' : 'resign';
+        shell.actions.append(drawButton, resignButton, phrases);
+    }
+
+    function paintClocks() {
+        if (!g || !g.clock) {
+            return;
+        }
+        const now = performance.now();
+        ['white', 'black'].forEach((color) => {
+            const left = clocks.read(color, now);
+            const node = clockNodes[color];
+            if (left === null || !node) {
+                return;
+            }
+            const text = formatClock(left);
+            const textNode = node.firstChild;
+            if (textNode.textContent !== text) {
+                textNode.textContent = text;
+            }
+            const low = left < LOW_CLOCK_MS && active();
+            node.classList.toggle('chess-clock--low', low);
+            if (low && !lowAnnounced[color]) {
+                lowAnnounced[color] = true;
+                if (color === you()) {
+                    showRefusal(t('game.low_you'));
+                } else {
+                    shell.announce(t('game.low_opponent'));
+                }
+            }
+            if (!low) {
+                lowAnnounced[color] = false;
+            }
+        });
+        const away$ = notes.querySelector('[data-away]');
+        if (away$) {
+            away$.textContent = t('game.away', {time: formatClock(awayLeft())});
+        }
+        const first = firstMoveLeft();
+        const first$ = notes.querySelector('[data-first]');
+        if (first$ && first !== null) {
+            first$.textContent = t('game.first_move', {time: formatClock(first)});
+        }
+    }
+
+    function paintAll() {
+        if (g) {
+            shell.root.dataset.you = g.you;
+            shell.root.dataset.status = g.status;
+            shell.root.dataset.ply = String(g.moves.length);
+        }
+        paintTurn();
+        paintActions();
+        paintNotes();
+        syncBoardInput();
+        paintClocks();
+        fitMoves();
+    }
+
+    function setClock(clock) {
+        clocks.set(clock || null, colorWord(chess.turn()), performance.now());
+        lowAnnounced = {white: false, black: false};
+    }
+
+    function applyState(state) {
+        const first = !g;
+        const before = g;
+        g = state;
+        const replayed = replay(state.moves.map((move) => move.uci));
+        chess = replayed.chess;
+        g.moves = replayed.moves;
+        if (first || !before || before.you !== state.you) {
+            buildStrips();
+            if (board) {
+                board.setOrientation(state.you);
+            }
+        }
+        paintTitle(state);
+        if (!board) {
+            board = createBoard({
+                element: shell.boardHost,
+                orientation: state.you,
+                fen: chess.fen(),
+                strings: learningStringsData.board,
+                onMove: onPlayerMove,
+                onRefuse: onRefuse,
+            });
+        } else {
+            board.setPosition(chess.fen(), false);
+        }
+        const last = chess.history({verbose: true}).slice(-1)[0];
+        markState(last ? last.from : null, last ? last.to : null);
+        renderMoves(g.moves.map((move) => move.san), g.moves.length - 1);
+        setClock(state.clock);
+        firstMoveAt = performance.now();
+        const away$ = state.presence ? state.presence[opponentColor()] === false : false;
+        if (!away$) {
+            away = null;
+        }
+        pendingMove = false;
+        if (state.status === 'over') {
+            finishGame(state.result, state.reason, false);
+        } else {
+            ended = false;
+        }
+        paintAll();
+    }
+
+    async function resync() {
+        const answer = await connection.emit('game:sync', {id: data.id});
+        if (answer.ok) {
+            unavailable = false;
+            applyState(answer.data);
+        } else if (answer.code === 'not_found') {
+            unavailable = true;
+            if (!g) {
+                g = {
+                    id: data.id,
+                    mode: 'quick',
+                    rated: false,
+                    control: 'none',
+                    white: {pid: '', handle: '…', ratings: null},
+                    black: {pid: '', handle: '…', ratings: null},
+                    moves: [],
+                    status: 'over',
+                    result: 'aborted',
+                    reason: 'aborted',
+                    clock: null,
+                    you: 'white',
+                    drawOfferBy: null,
+                    presence: {white: true, black: true},
+                };
+                buildStrips();
+                shell.setTitle(t('game.gone_title'));
+                board = createBoard({element: shell.boardHost, orientation: 'white', fen: START_FEN, strings: learningStringsData.board});
+                board.lock(true);
+                shell.actions.hidden = true;
+            }
+            paintNotes();
+        } else if (answer.code !== 'offline') {
+            showRefusal(refusalText(t, answer.code));
+        }
+    }
+
+    function applyOwnOrOpponentMove(packet) {
+        const decision = classifyPacket(g.moves.length, packet.ply);
+        const lastKnown = g.moves[g.moves.length - 1];
+        if (packet.ply === g.moves.length && lastKnown && lastKnown.uci === packet.uci) {
+            setClock(packet.clock);
+            firstMoveAt = performance.now();
+            if (packet.firstMoveMs !== undefined) {
+                g.firstMoveMs = packet.firstMoveMs;
+            }
+            paintAll();
+            return;
+        }
+        if (decision === 'ignore') {
+            return;
+        }
+        if (decision === 'resync') {
+            resync();
+            return;
+        }
+        let made;
+        try {
+            made = chess.move(toMove(packet.uci));
+        } catch (error) {
+            resync();
+            return;
+        }
+        g.moves.push({uci: made.lan, san: made.san});
+        if (g.drawOfferBy && g.drawOfferBy !== colorWord(made.color)) {
+            g.drawOfferBy = null;
+        }
+        board.setPosition(chess.fen(), true);
+        markState(made.from, made.to);
+        renderMoves(g.moves.map((move) => move.san), g.moves.length - 1);
+        setClock(packet.clock);
+        g.firstMoveMs = packet.firstMoveMs === undefined ? null : packet.firstMoveMs;
+        firstMoveAt = performance.now();
+        playSound(soundForMove({captured: Boolean(made.captured), check: chess.isCheck(), over: chess.isGameOver()}));
+        shell.announce(`${t('game.opponent_played', {move: made.san})}${chess.isCheck() ? ` ${t('game.check')}` : ''}`);
+        paintAll();
+    }
+
+    async function onPlayerMove(move) {
+        if (!myTurn() || pendingMove || !live) {
+            return false;
+        }
+        const ply = g.moves.length;
+        let made;
+        try {
+            made = chess.move({from: move.from, to: move.to, promotion: move.promotion || undefined});
+        } catch (error) {
+            return false;
+        }
+        const uci = made.lan;
+        g.moves.push({uci, san: made.san});
+        pendingMove = true;
+        board.setPosition(chess.fen(), true);
+        markState(made.from, made.to);
+        renderMoves(g.moves.map((entry) => entry.san), g.moves.length - 1);
+        playSound(soundForMove({captured: Boolean(made.captured), check: chess.isCheck(), over: chess.isGameOver()}));
+        shell.announce(`${t('game.you_played', {move: made.san})}${chess.isCheck() ? ` ${t('game.check')}` : ''}`);
+        paintAll();
+        const answer = await connection.emit('game:move', {id: data.id, ply, uci});
+        pendingMove = false;
+        if (!answer.ok) {
+            showRefusal(answer.code === 'stale_ply' || answer.code === 'illegal' || answer.code === 'not_your_turn' ? t(`errors.${answer.code}`) : refusalText(t, answer.code));
+            await resync();
+        } else {
+            syncBoardInput();
+            paintTurn();
+        }
+        return true;
+    }
+
+    function onRefuse({from, to}) {
+        if (!g || g.status !== 'active') {
+            return;
+        }
+        if (!myTurn()) {
+            showRefusal(t('game.not_your_turn'));
+            return;
+        }
+        const code = explainRefusal(chess.fen(), from, to);
+        showRefusal(learningT(`bot.refusal.${code}`));
+    }
+
+    async function simple(event, payload) {
+        const answer = await connection.emit(event, {id: data.id, ...payload});
+        if (!answer.ok) {
+            showRefusal(refusalText(t, answer.code));
+        }
+        return answer;
+    }
+
+    async function answerDraw(action) {
+        await simple('game:draw', {action});
+    }
+
+    function confirmDialog({title, text, confirmLabel, onConfirm}) {
+        const dialog = h(
+            'dialog',
+            {class: 'chess-dialog', 'aria-labelledby': 'chess-confirm-title'},
+            h('h2', {class: 'chess-dialog__title', id: 'chess-confirm-title'}, title),
+            h('p', {class: 'chess-dialog__text'}, text),
+            h('div', {class: 'chess-dialog__buttons'}, h('button', {type: 'button', class: 'chess-btn chess-btn--danger', 'data-confirm': '', onClick: () => {
+                closeDialog(dialog);
+                onConfirm();
+            }}, confirmLabel), h('button', {type: 'button', class: 'chess-btn', 'data-cancel': '', onClick: () => closeDialog(dialog)}, t('game.cancel'))),
+        );
+        dialog.addEventListener('close', () => dialog.remove());
+        document.body.append(dialog);
+        openDialog(dialog);
+        dialog.querySelector('[data-cancel]').focus();
+    }
+
+    drawButton.addEventListener('click', () => simple('game:draw', {action: 'offer'}));
+    resignButton.addEventListener('click', () => {
+        if (resignButton.dataset.mode === 'abort') {
+            confirmDialog({title: t('game.abort_title'), text: t('game.abort_text'), confirmLabel: t('game.abort'), onConfirm: () => simple('game:abort', {})});
+            return;
+        }
+        confirmDialog({title: t('game.resign_title'), text: t('game.resign_text'), confirmLabel: t('game.resign'), onConfirm: () => simple('game:resign', {})});
+    });
+    resultButton.addEventListener('click', () => openResult());
+
+    function setPhrases(open, focusTarget) {
+        phrases.classList.toggle('is-open', open);
+        [phraseToggle, phraseToggleHead].forEach((node) => node.setAttribute('aria-expanded', String(open)));
+        if (open) {
+            const first = phrases.querySelector('button');
+            if (first) {
+                first.focus();
+            }
+        } else if (focusTarget) {
+            focusTarget.focus();
+        }
+    }
+    [phraseToggle, phraseToggleHead].forEach((node) => node.addEventListener('click', () => setPhrases(!phrases.classList.contains('is-open'))));
+    shell.root.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && phrases.classList.contains('is-open')) {
+            setPhrases(false, getComputedStyle(phraseToggleHead).display === 'none' ? phraseToggle : phraseToggleHead);
+        }
+    });
+    if (!live) {
+        phraseToggle.hidden = true;
+        phraseToggleHead.hidden = true;
+    }
+
+    async function sendPhrase(code) {
+        const answer = await simple('game:phrase', {code});
+        if (answer.ok) {
+            setPhrases(false, null);
+        }
+    }
+
+    function showPhrase(by, code) {
+        const mine = by === you();
+        if (!mine && isMuted()) {
+            return;
+        }
+        const target = mine ? youStrip : opponentStrip;
+        target.setMeta(`“${t(`phrases.${code}`)}”`);
+        clearTimeout(phraseTimers[by]);
+        phraseTimers[by] = setTimeout(() => {
+            target.setMeta(mine ? (myTurn() ? t('game.your_turn') : '') : opponentMeta());
+        }, 5000);
+        if (!mine) {
+            shell.announce(t('game.phrase_heard', {handle: g[by].handle, phrase: t(`phrases.${code}`)}));
+        }
+    }
+
+    function finishGame(resultValue, reason, announce = true) {
+        const wasOver = ended;
+        ended = true;
+        g.status = 'over';
+        g.result = resultValue;
+        g.reason = reason;
+        result = {result: resultValue, reason};
+        clocks.set(g.clock ? {white: clocks.read('white', performance.now()), black: clocks.read('black', performance.now()), running: false} : null, 'white', performance.now());
+        syncBoardInput();
+        if (wasOver) {
+            return;
+        }
+        if (announce) {
+            playSound('end');
+            const outcome = outcomeFor(resultValue, you());
+            shell.announce(`${t(`result.${outcome}`)}. ${t(reasonKey(outcome, reason))}`);
+        }
+        window.setTimeout(() => openResult(), announce ? 500 : 0);
+    }
+
+    function ratingBlock() {
+        const mineSide = ratingMessage ? ratingMessage[you()] : null;
+        const outcome = outcomeFor(g.result, you());
+        if (outcome === 'aborted') {
+            return h('p', {class: 'chess-result__rating-note'}, t('result.rating_none_aborted'));
+        }
+        if (!g.rated && live) {
+            return h('p', {class: 'chess-result__rating-note'}, t(g.mode === 'friend' || g.mode === 'challenge' ? 'result.rating_casual' : 'result.rating_none'));
+        }
+        if (!g.rated) {
+            return h('p', {class: 'chess-result__rating-note'}, t('result.rating_casual'));
+        }
+        if (!ratingReceived && ratingExpected(g)) {
+            return h('p', {class: 'chess-result__rating-note', role: 'status'}, glyph('hourglass'), t('result.rating_counting'));
+        }
+        const summary = ratingSummary(ratingMessage ? ratingMessage.note : null, mineSide);
+        if (summary.kind === 'moved') {
+            return h('div', {class: 'chess-result__rating', role: 'status'}, h('span', {class: 'chess-result__rating-new'}, String(summary.after)), h('span', {class: `chess-result__rating-delta chess-result__rating-delta--${summary.delta > 0 ? 'up' : summary.delta < 0 ? 'down' : 'flat'}`}, signed(summary.delta)), h('span', {class: 'chess-result__rating-old'}, t('result.rating_was', {rating: summary.before})));
+        }
+        if (summary.kind === 'note') {
+            return h('p', {class: 'chess-result__rating-note', role: 'status'}, t(`result.note_${summary.note}`));
+        }
+        return h('p', {class: 'chess-result__rating-note', role: 'status'}, t('result.rating_none'));
+    }
+
+    async function submitReport() {
+        reportState.status = 'sending';
+        paintResult();
+        const url = fillTemplate(boot.urls.report, data.id);
+        let status = 0;
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+            try {
+                const response = await postJson(url, {reason: reportState.reason});
+                status = response.status;
+            } catch (error) {
+                status = 0;
+            }
+            if (status === 200 || status === 201) {
+                break;
+            }
+            if (status !== 404) {
+                break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+        }
+        reportState.status = status === 200 || status === 201 ? 'sent' : status === 404 ? 'not_saved' : status === 429 ? 'limited' : 'failed';
+        paintResult();
+    }
+
+    async function blockOpponent() {
+        const other = opponentOf();
+        if (!other || !other.pid) {
+            return;
+        }
+        let ok = false;
+        try {
+            const response = await postJson(`${boot.urls.blocks}/${encodeURIComponent(other.pid)}`, {});
+            ok = response.ok;
+        } catch (error) {
+            ok = false;
+        }
+        blockStatus = ok ? 'done' : 'failed';
+        if (ok) {
+            blocked = true;
+            if (rematch && rematch.by === opponentColor()) {
+                rematchAction('decline');
+            }
+            if (connection) {
+                await connection.refreshNow();
+            }
+        }
+        paintResult();
+    }
+    let blockStatus = 'idle';
+
+    async function openReviewFlow() {
+        const [reviewModule, engineModule] = await Promise.all([import('./review.js'), import('./engine.js')]);
+        if (resultDialog) {
+            closeDialog(resultDialog);
+        }
+        reviewModule.openReview({
+            moves: g.moves.map((move) => move.uci),
+            color: you(),
+            t: learningT,
+            board,
+            host: document.body,
+            createEngine: () => engineModule.createEngine(),
+        });
+    }
+
+    async function rematchAction(action) {
+        const answer = await connection.emit('game:rematch', {id: data.id, action});
+        if (!answer.ok) {
+            rematchNotice = refusalText(t, answer.code);
+            paintResult();
+        }
+    }
+
+    function resultButtons() {
+        const other = opponentOf();
+        const buttons = [];
+        const connected = live && connection.isConnected();
+        const canRematch = live && g.mode !== 'arena' && g.result !== 'aborted' && other && other.pid && !blocked;
+        if (g.mode === 'arena' && g.arenaId) {
+            buttons.push(h('a', {class: 'chess-btn chess-btn--primary', href: fillTemplate(boot.urls.arena, g.arenaId), 'data-focus': 'primary'}, glyph('trophy'), t('game.to_arena')));
+        } else {
+            buttons.push(h('a', {class: 'chess-btn chess-btn--primary', href: backUrl, 'data-focus': 'primary'}, glyph('play-circle'), t('game.new_game')));
+        }
+        if (canRematch) {
+            if (rematch && rematch.by === opponentColor()) {
+                buttons.push(h('button', {type: 'button', class: 'chess-btn chess-btn--soft', disabled: !connected, onClick: () => rematchAction('accept')}, glyph('check'), t('result.rematch_accept')), h('button', {type: 'button', class: 'chess-btn', disabled: !connected, onClick: () => rematchAction('decline')}, glyph('x'), t('result.rematch_decline')));
+            } else if (rematch && rematch.by === you()) {
+                buttons.push(h('button', {type: 'button', class: 'chess-btn', disabled: true}, glyph('hourglass'), t('result.rematch_waiting')));
+            } else {
+                buttons.push(h('button', {type: 'button', class: 'chess-btn', disabled: !connected, onClick: () => rematchAction('offer')}, glyph('refresh'), t('result.rematch')));
+            }
+        }
+        if (g.moves.length >= 4) {
+            buttons.push(h('button', {type: 'button', class: 'chess-btn', onClick: openReviewFlow}, glyph('ranking-star'), t('result.review')));
+        }
+        if (g.result !== 'aborted' && other && other.pid) {
+            buttons.push(h('button', {type: 'button', class: 'chess-btn', disabled: !ratingReceived, title: ratingReceived ? '' : t('result.report_wait'), onClick: () => {
+                resultView = 'report';
+                reportState = {status: 'idle', reason: reportState.reason};
+                paintResult();
+            }}, glyph('flag'), t('result.report')));
+            buttons.push(h('button', {type: 'button', class: 'chess-btn', disabled: blocked, onClick: blockOpponent}, glyph('user-minus'), blocked ? t('result.blocked') : t('result.block')));
+        }
+        buttons.push(h('button', {type: 'button', class: 'chess-btn', onClick: () => closeDialog(resultDialog)}, glyph('x'), t('game.close')));
+        return buttons;
+    }
+
+    function reportView() {
+        const choices = h('div', {class: 'chess-report-reasons', role: 'radiogroup', 'aria-label': t('result.report_reason')});
+        REPORT_REASONS.forEach((reason) => {
+            const input = h('input', {type: 'radio', name: 'chess-report', value: reason, class: 'chess-choice__input', checked: reportState.reason === reason});
+            input.addEventListener('change', () => {
+                reportState.reason = reason;
+            });
+            choices.append(h('label', {class: 'chess-choice chess-choice--line'}, input, h('span', {class: 'chess-choice__face'}, t(`result.report_${reason}`))));
+        });
+        const status = {
+            sent: t('result.report_sent'),
+            not_saved: t('result.report_not_saved'),
+            failed: t('result.report_failed'),
+            limited: t('result.report_limited'),
+        }[reportState.status];
+        return [
+            h('h2', {class: 'chess-dialog__title', id: 'chess-result-title'}, t('result.report_title', {handle: opponentOf().handle})),
+            choices,
+            status ? h('p', {class: `chess-dialog__text chess-dialog__text--${reportState.status === 'sent' ? 'ok' : 'warn'}`, role: 'status'}, status) : null,
+            h('div', {class: 'chess-dialog__buttons'}, reportState.status === 'sent' ? null : h('button', {type: 'button', class: 'chess-btn chess-btn--primary', 'data-focus': 'primary', disabled: reportState.status === 'sending', onClick: submitReport}, glyph('flag'), reportState.status === 'sending' ? t('result.report_sending') : reportState.status === 'idle' ? t('result.report_send') : t('result.report_retry')), h('button', {type: 'button', class: 'chess-btn', onClick: () => {
+                resultView = 'main';
+                paintResult();
+            }}, glyph('arrow-left'), t('result.back'))),
+        ];
+    }
+
+    function mainView() {
+        const outcome = outcomeFor(g.result, you());
+        const other = opponentOf();
+        const notes$ = [];
+        if (blockStatus === 'done') {
+            notes$.push(h('p', {class: 'chess-dialog__text chess-dialog__text--ok', role: 'status'}, t('result.block_done', {handle: other.handle})));
+        } else if (blockStatus === 'failed') {
+            notes$.push(h('p', {class: 'chess-dialog__text chess-dialog__text--warn', role: 'status'}, t('result.block_failed')));
+        }
+        if (rematchNotice) {
+            notes$.push(h('p', {class: 'chess-dialog__text', role: 'status'}, rematchNotice));
+        }
+        return [
+            h('h2', {class: 'chess-dialog__title', id: 'chess-result-title'}, t(`result.${outcome}`)),
+            h('p', {class: 'chess-dialog__text'}, t(reasonKey(outcome, g.reason))),
+            ratingBlock(),
+            ...notes$,
+            h('div', {class: 'chess-dialog__buttons'}, ...resultButtons()),
+        ];
+    }
+    let rematchNotice = '';
+
+    function paintResult() {
+        if (!resultDialog || !g) {
+            return;
+        }
+        const focused = document.activeElement && resultDialog.contains(document.activeElement) ? document.activeElement.textContent : null;
+        resultDialog.replaceChildren(...(resultView === 'report' ? reportView() : mainView()).filter(Boolean));
+        const target = focused ? Array.from(resultDialog.querySelectorAll('button, a')).find((node) => node.textContent === focused && !node.disabled) : null;
+        const primary = target || resultDialog.querySelector('[data-focus="primary"]');
+        if (primary) {
+            primary.focus();
+        }
+    }
+
+    function openResult() {
+        if (!g || g.status !== 'over') {
+            return;
+        }
+        if (resultDialog && resultDialog.open) {
+            paintResult();
+            return;
+        }
+        resultView = 'main';
+        resultDialog = h('dialog', {class: 'chess-dialog chess-result', 'aria-labelledby': 'chess-result-title'});
+        resultDialog.addEventListener('close', () => {
+            resultDialog.remove();
+            resultDialog = null;
+            paintAll();
+        });
+        document.body.append(resultDialog);
+        openDialog(resultDialog);
+        paintResult();
+        paintActions();
+    }
+
+    if (live) {
+        createStatusBanner({t, boot, connection});
+        connection.onStatus(() => {
+            syncBoardInput();
+            paintActions();
+            if (resultDialog && resultDialog.open) {
+                paintResult();
+            }
+        });
+        connection.on('session:state', () => resync());
+        connection.on('game:state', (state) => {
+            if (state.id === data.id) {
+                applyState(state);
+            }
+        });
+        connection.on('game:move', (packet) => {
+            if (g && packet.id === data.id && g.status === 'active') {
+                applyOwnOrOpponentMove(packet);
+            }
+        });
+        connection.on('game:presence', (packet) => {
+            if (!g || packet.id !== data.id) {
+                return;
+            }
+            g.presence[packet.color] = packet.online;
+            if (packet.color === opponentColor()) {
+                away = packet.online ? null : {awayMs: Number(packet.awayMs) || 0, at: performance.now()};
+                if (!packet.online) {
+                    shell.announce(t('game.away_announce'));
+                }
+            }
+            paintNotes();
+        });
+        connection.on('game:draw', (packet) => {
+            if (!g || packet.id !== data.id) {
+                return;
+            }
+            if (packet.action === 'offer') {
+                g.drawOfferBy = packet.by;
+                drawNotice = null;
+                if (packet.by === opponentColor()) {
+                    shell.announce(t('game.draw_offered_title'));
+                }
+            } else {
+                g.drawOfferBy = null;
+                const declinedByOpponent = packet.action === 'decline' && packet.by === opponentColor();
+                const expiredOwn = packet.action === 'expire' && packet.by === you();
+                if (declinedByOpponent || expiredOwn) {
+                    drawNotice = declinedByOpponent ? t('game.draw_declined') : t('game.draw_expired');
+                    shell.announce(drawNotice);
+                    setTimeout(() => {
+                        drawNotice = null;
+                        paintNotes();
+                    }, 6000);
+                }
+            }
+            paintAll();
+        });
+        connection.on('game:phrase', (packet) => {
+            if (g && packet.id === data.id && PHRASES.includes(packet.code)) {
+                showPhrase(packet.by, packet.code);
+            }
+        });
+        connection.on('game:over', (packet) => {
+            if (g && packet.id === data.id && g.status === 'active') {
+                finishGame(packet.result, packet.reason, true);
+                paintAll();
+            }
+        });
+        connection.on('game:rating', (packet) => {
+            if (!g || packet.id !== data.id) {
+                return;
+            }
+            ratingMessage = packet;
+            ratingReceived = true;
+            paintResult();
+        });
+        connection.on('game:rematch', (packet) => {
+            if (!g || packet.id !== data.id) {
+                return;
+            }
+            if (packet.action === 'offer') {
+                rematch = {by: packet.by};
+                rematchNotice = '';
+                if (packet.by === opponentColor()) {
+                    shell.announce(t('result.rematch_offered', {handle: opponentOf().handle}));
+                }
+            } else {
+                rematch = null;
+                rematchNotice = packet.action === 'decline' ? (packet.by === opponentColor() ? t('result.rematch_declined') : '') : t('result.rematch_expired');
+            }
+            paintResult();
+        });
+        connection.on('game:start', (packet) => {
+            window.location.assign(fillTemplate(boot.urls.game, packet.id));
+        });
+    } else {
+        const state = storedState(stored);
+        ratingMessage = {
+            note: stored.note,
+            white: stored.white.before !== null && stored.white.after !== null ? {before: stored.white.before, after: stored.white.after} : null,
+            black: stored.black.before !== null && stored.black.after !== null ? {before: stored.black.before, after: stored.black.after} : null,
+        };
+        applyState(state);
+    }
+
+    window.setInterval(() => {
+        paintClocks();
+        if (g && live && g.status === 'active' && away && awayLeft() <= 0) {
+            away = null;
+        }
+    }, 250);
+
+    window.addEventListener('pagehide', () => {
+        shell.destroy();
+    });
+}
+
+if (mount) {
+    mountGame();
+}
