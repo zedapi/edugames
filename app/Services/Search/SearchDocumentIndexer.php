@@ -503,6 +503,7 @@ class SearchDocumentIndexer
             'games.online-quiz.hub' => '/games/online-quiz',
             'games.grouping.hub' => '/games/grouping',
             'games.speed-reading.hub' => '/games/speed-reading',
+            'games.chess.hub' => '/games/chess',
             'games.free.show' => '/games/'.((string) ($routeParams['game'] ?? $key)),
             default => '/games',
         };

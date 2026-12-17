@@ -51,6 +51,7 @@ use App\Http\Controllers\PricingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\Chess\ChessPageController;
 use App\Http\Controllers\SpeedReadingController;
 use App\Http\Controllers\SupportController;
 use App\Http\Controllers\SupportRefundRequestController;
@@ -937,6 +938,28 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->middleware(['games.refusals:speed-reading,result', 'throttle:games.play'])
         ->whereUuid('passage')
         ->name('games.speed-reading.probes.store');
+
+    Route::middleware('chess.enabled')->prefix('/games/chess')->group(function (): void {
+        Route::get('/', [ChessPageController::class, 'hub'])->name('games.chess.hub');
+        Route::get('/ratings', [ChessPageController::class, 'ratings'])->name('games.chess.ratings');
+
+        Route::middleware('auth')->group(function (): void {
+            Route::get('/bot', [ChessPageController::class, 'bot'])->name('games.chess.bot');
+            Route::get('/play', [ChessPageController::class, 'play'])->name('games.chess.play');
+            Route::get('/game/{game}', [ChessPageController::class, 'game'])
+                ->whereUuid('game')
+                ->name('games.chess.game');
+            Route::get('/learn', [ChessPageController::class, 'learn'])->name('games.chess.learn');
+            Route::get('/learn/{lesson}', [ChessPageController::class, 'lesson'])
+                ->where('lesson', '[a-z0-9-]+')
+                ->name('games.chess.lesson');
+            Route::get('/arena', [ChessPageController::class, 'arenas'])->name('games.chess.arenas');
+            Route::get('/arena/{arena}', [ChessPageController::class, 'arena'])
+                ->whereUuid('arena')
+                ->name('games.chess.arena');
+            Route::get('/history', [ChessPageController::class, 'history'])->name('games.chess.history');
+        });
+    });
 
     Route::get('/games/jeopardy/{contentSet}', [GamePlayController::class, 'playJeopardy'])
         ->whereUuid('contentSet')

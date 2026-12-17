@@ -144,6 +144,8 @@ class AppStartCommand extends Command
         $gamePort = (int) config('edugames.game_online.port', 3100);
         $quizHost = (string) config('edugames.online_quiz.host', '127.0.0.1');
         $quizPort = (int) config('edugames.online_quiz.port', 3200);
+        $chessHost = (string) config('chess.host', '127.0.0.1');
+        $chessPort = (int) config('chess.port', 3300);
 
         $services = [
             [
@@ -197,6 +199,18 @@ class AppStartCommand extends Command
                 'port' => $quizPort,
             ],
         ];
+
+        if ((bool) config('chess.enabled')) {
+            $services[] = [
+                'label' => 'chess',
+                'command' => [$this->nodeBinary(), base_path('realtime/chess-server.cjs')],
+                'health' => sprintf('http://%s:%d/healthz', $this->localhostAlias($chessHost), $chessPort),
+                'health_mode' => 'http',
+                'match' => ['realtime/chess-server.cjs'],
+                'host' => $chessHost,
+                'port' => $chessPort,
+            ];
+        }
 
         if (! (bool) $this->option('no-vite')) {
             $services[] = [

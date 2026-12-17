@@ -88,6 +88,7 @@ class SitemapController extends Controller
                 // guest. The live page is what the old site had indexed here and answers a guest.
                 '/games/online-quiz/live',
             ])
+            ->when((bool) config('chess.enabled'), fn ($paths) => $paths->merge(['/games/chess', '/games/chess/ratings']))
             ->unique()
             ->values();
 

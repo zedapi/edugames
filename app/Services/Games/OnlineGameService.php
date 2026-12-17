@@ -31,7 +31,10 @@ class OnlineGameService
     ) {}
 
     /**
-     * @param  array<string, int|string|bool>  $claims
+     * Extra claims are added after the standard ones and never replace them; a claim may
+     * be a list or a nested array, because the payload is serialised with json_encode.
+     *
+     * @param  array<string, mixed>  $claims
      */
     public function buildSocketToken(
         Request $request,

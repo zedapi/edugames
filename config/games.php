@@ -273,6 +273,15 @@ return [
             'image' => 'images/games/speed-reading.webp',
             'route_name' => 'games.speed-reading.hub',
         ],
+        ...(filter_var(env('CHESS_ENABLED', false), FILTER_VALIDATE_BOOL) ? [
+            'chess' => [
+                'guest_playable' => false,
+                'label' => 'chess.meta.title',
+                'description' => 'chess.meta.description',
+                'image' => 'images/games/chess.webp',
+                'route_name' => 'games.chess.hub',
+            ],
+        ] : []),
         'online_quiz' => [
             'guest_playable' => false,
             'label' => 'games.online_quiz_title',
