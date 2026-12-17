@@ -222,6 +222,31 @@ it('stores the time of the last answer, not the time the result is sent', functi
     expect((int) FreeGameRanking::query()->sole()->duration_seconds)->toBe(80);
 });
 
+it('answers the last check with the play time, and the result and the board carry that same number', function (): void {
+    $set = ooorSet('medium');
+    $questions = ooorOpen($set, $this->sessionId);
+
+    foreach (array_slice($questions, 0, 9) as $question) {
+        ooorAnswer($this, $set, $question, true)->assertOk();
+    }
+
+    ooorRetime($set, $this->sessionId, 300.0, fn (int $i): float => 8.0);
+
+    $shown = (int) ooorAnswer($this, $set, $questions[9], true)->assertOk()->json('data.duration');
+    $saved = ooorSubmit($this, $set)->assertOk()->assertJsonPath('data.ranked', true);
+
+    expect($shown)->toBeGreaterThanOrEqual(299)
+        ->and((int) $saved->json('data.duration'))->toBe($shown)
+        ->and((int) FreeGameRanking::query()->sole()->duration_seconds)->toBe($shown);
+});
+
+it('answers a check that is not the last one without a play time', function (): void {
+    $set = ooorSet();
+    $questions = ooorOpen($set, $this->sessionId);
+
+    ooorAnswer($this, $set, $questions[0], true)->assertOk()->assertJsonMissingPath('data.duration');
+});
+
 it('refuses a result request that is not from the game page and writes nothing', function (): void {
     $set = ooorSet();
     ooorHumanRound($this, $set, $this->sessionId, 7);
