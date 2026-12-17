@@ -112,7 +112,7 @@ export function trapDialogFocus(dialog, { onEscape = null, initialFocus = null, 
 
     const focusable = focusableElementsWithin(dialog);
     const configured = typeof initialFocus === 'string' && initialFocus !== ''
-        ? focusable.find((element) => element.matches(initialFocus))
+        ? (focusable.find((element) => element.matches(initialFocus)) ?? dialog.querySelector(initialFocus))
         : null;
 
     (configured || focusable[0] || dialog).focus({ preventScroll: true });

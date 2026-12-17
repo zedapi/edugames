@@ -166,7 +166,7 @@
             <div class="oo-result__icon">
                 <x-menu.icon name="trophy" aria-hidden="true" />
             </div>
-            <h2 id="{{ $resultTitleId }}">{{ __('odd_one_out.play.result_title') }}</h2>
+            <h2 id="{{ $resultTitleId }}" tabindex="-1" data-initial-focus>{{ __('odd_one_out.play.result_title') }}</h2>
             <div class="oo-result__rows" data-result-rows>
                 <div class="oo-stat">
                     <x-menu.icon name="sparkles" aria-hidden="true" />
@@ -225,7 +225,7 @@
                 </p>
             @endif
             <div class="oo-result__actions">
-                <button class="oo-btn oo-btn--primary" id="replayBtn" type="button" data-initial-focus>
+                <button class="oo-btn oo-btn--primary" id="replayBtn" type="button">
                     <x-menu.icon name="refresh" aria-hidden="true" />
                     {{ __('odd_one_out.play.replay') }}
                 </button>

@@ -411,23 +411,26 @@ class OddOneOutGame {
         const empty = document.querySelector("[data-review-empty]");
         if (!list || !empty) return;
 
-        const rows = this.misses.map((miss) => {
+        const rows = this.misses.map((miss, position) => {
             const item = document.createElement("li");
             item.className = "oo-review__item";
-
-            const prompt = document.createElement("p");
-            prompt.className = "oo-review__prompt";
-            prompt.textContent = miss.prompt;
-
-            const picked = document.createElement("p");
-            picked.className = "oo-review__line oo-review__line--picked";
-            picked.append(this.labelled(this.labels.reviewPicked, miss.picked));
 
             const odd = document.createElement("p");
             odd.className = "oo-review__line oo-review__line--odd";
             odd.append(this.labelled(this.labels.reviewOdd, miss.odd));
 
-            item.append(prompt, picked, odd);
+            const picked = document.createElement("p");
+            picked.className = "oo-review__line oo-review__line--picked";
+            picked.append(this.labelled(this.labels.reviewPicked, miss.picked));
+
+            if (position === 0 || this.misses[position - 1].prompt !== miss.prompt) {
+                const prompt = document.createElement("p");
+                prompt.className = "oo-review__prompt";
+                prompt.textContent = miss.prompt;
+                item.append(prompt);
+            }
+
+            item.append(odd, picked);
 
             return item;
         });
