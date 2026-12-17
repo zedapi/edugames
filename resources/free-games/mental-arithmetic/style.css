@@ -31,6 +31,23 @@
     --ma-canvas-w: 1000px;
     --ma-canvas-h: 600px;
 
+    --ma-abacus-wood: #d99a55;
+    --ma-abacus-wood-edge: #a8682a;
+    --ma-abacus-field: #fffaf0;
+    --ma-abacus-rod: #b9a48a;
+    --ma-abacus-bar: #a8682a;
+    --ma-abacus-dot: #ffffff;
+    --ma-abacus-upper: #3b82f6;
+    --ma-abacus-upper-edge: #1d4ed8;
+    --ma-abacus-l1: #22c55e;
+    --ma-abacus-l1-edge: #15803d;
+    --ma-abacus-l2: #facc15;
+    --ma-abacus-l2-edge: #a16207;
+    --ma-abacus-l3: #fb923c;
+    --ma-abacus-l3-edge: #c2410c;
+    --ma-abacus-l4: #f43f5e;
+    --ma-abacus-l4-edge: #be123c;
+
     --fs-flash: 16rem;
     --fs-flash-expr: 9rem;
     --fs-countdown: 12rem;
@@ -39,11 +56,14 @@
     --fs-answer-input: 2.8rem;
     --fs-answer-prompt: 1.15rem;
     --fs-key: 2rem;
-    --fs-feedback-icon: 6rem;
-    --fs-feedback-title: 2.6rem;
-    --fs-feedback-detail: 2rem;
+    --ma-ink: var(--game-accent-strong);
+    --fs-feedback-icon: 3rem;
+    --fs-feedback-title: 2.2rem;
+    --fs-answer-tile: 2.6rem;
+    --fs-reveal: 9rem;
+    --ma-abacus-h-flash: 300px;
+    --ma-abacus-h-answer: 170px;
     --fs-feedback-chain: 1.3rem;
-    --fs-progress: 1rem;
 
     --fs-percent: clamp(1.9rem, 5vw, 2.55rem);
     --fs-percent-neutral: clamp(1.3rem, 3.6vw, 1.65rem);
@@ -54,19 +74,14 @@
     --fs-review-title: clamp(0.8rem, 1.9vw, 0.86rem);
     --fs-timestamp: clamp(0.76rem, 1.8vw, 0.8rem);
 
-    --fs-section-title: clamp(0.86rem, 2vw, 0.92rem);
-    --fs-section-icon: clamp(0.82rem, 1.9vw, 0.86rem);
     --fs-chip: clamp(0.86rem, 2vw, 0.9rem);
     --fs-chip-sm: clamp(0.82rem, 1.9vw, 0.86rem);
     --fs-method-name: clamp(0.88rem, 2vw, 0.92rem);
     --fs-start-btn: clamp(0.98rem, 2.4vw, 1.02rem);
 
-    /* Settings density steps with the viewport height, not its width: the panel
-       has to clear a 768px-tall laptop and still breathe on a 1080p screen. */
-    --ma-sec-pad: 10px 12px;
-    --ma-sec-gap: 7px;
-    --ma-chip-h: 38px;
-    --ma-chip-h-sm: 34px;
+    /* Chip height steps with the viewport height, not its width. */
+    --ma-chip-h: 40px;
+    --ma-chip-h-sm: 40px;
 
 }
 
@@ -74,6 +89,7 @@
     --game-success: #34d399;
     --game-success-rgb: 52, 211, 153;
     --ma-gold: #fbbf24;
+    --ma-ink: var(--color-brand-300);
 }
 
 /* Leaderboard status/empty toggling reuses the .hidden utility (Tailwind). */
@@ -87,8 +103,10 @@
 }
 
 .free-game-app[data-screen="settings"] .ma-stat--score,
-.free-game-app[data-screen="settings"] .ma-stat--record,
-.free-game-app[data-screen="play"][data-method="group"] .ma-stat {
+.free-game-app[data-screen="settings"] .ma-stat--count,
+.free-game-app[data-screen="play"] .ma-stat--record,
+.free-game-app[data-screen="play"][data-method="group"] .ma-stat--score,
+.free-game-app[data-screen="play"] .free-game-identity {
     display: none;
 }
 
@@ -127,95 +145,6 @@
 
 .dark .ma-board {
     border-color: rgba(148, 163, 184, 0.22);
-}
-
-/* Sectioned settings grid — flat cards, per-group accent chips.
-   Base = 2 columns (tablet/compact shell). The desktop 12-column composition
-   lives in the min-width:1280px block further down. */
-/* Cards stretch to their row so a group that wraps its chips onto a second line
-   does not leave its neighbour floating with a ragged bottom edge. */
-.free-game-settings__grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--ma-gap);
-    align-items: stretch;
-}
-
-.ma-section {
-    --sec: var(--game-accent-strong);
-    --sec-ink: var(--game-accent-strong);
-    --sec-rgb: var(--game-accent-rgb);
-    display: grid;
-    gap: var(--ma-sec-gap);
-    align-content: start;
-    padding: var(--ma-sec-pad);
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: 14px;
-    background: var(--game-surface);
-    box-shadow: none;
-}
-
-.ma-section[hidden] {
-    display: none;
-}
-
-/* Rejim is the one choice that changes what the whole session is, so it leads
-   the form on its own row and carries the brand tint the groups below do not. */
-.ma-section--wide {
-    grid-column: 1 / -1;
-    border-color: rgba(var(--game-accent-rgb), 0.24);
-    background:
-        linear-gradient(135deg, rgba(var(--game-accent-rgb), 0.08), rgba(var(--game-accent-rgb), 0.02) 62%),
-        var(--game-surface);
-}
-
-.ma-section[data-accent="purple"] { --sec: #7c3aed; --sec-ink: #7c3aed; --sec-rgb: 124, 58, 237; }
-.ma-section[data-accent="blue"] { --sec: #2563eb; --sec-ink: #2563eb; --sec-rgb: 37, 99, 235; }
-.ma-section[data-accent="green"] { --sec: #16a34a; --sec-ink: #16a34a; --sec-rgb: 22, 163, 74; }
-.ma-section[data-accent="orange"] { --sec: #ea580c; --sec-ink: #ea580c; --sec-rgb: 234, 88, 12; }
-.ma-section[data-accent="cyan"] { --sec: #0e7490; --sec-ink: #0e7490; --sec-rgb: 14, 116, 144; }
-
-.dark .ma-section {
-    border-color: rgba(148, 163, 184, 0.2);
-    background: rgba(2, 6, 23, 0.34);
-}
-
-.dark .ma-section[data-accent="purple"] { --sec-ink: #a78bfa; }
-.dark .ma-section[data-accent="blue"] { --sec-ink: #60a5fa; }
-.dark .ma-section[data-accent="green"] { --sec-ink: #4ade80; }
-.dark .ma-section[data-accent="orange"] { --sec-ink: #fb923c; }
-.dark .ma-section[data-accent="cyan"] { --sec-ink: #22d3ee; }
-.dark .ma-section[data-accent="brand"] { --sec-ink: var(--game-accent); }
-
-.ma-section__head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.ma-section__icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 27px;
-    height: 27px;
-    flex-shrink: 0;
-    border-radius: 9px;
-    background: rgba(var(--sec-rgb), 0.14);
-    color: var(--sec-ink);
-    font-size: var(--fs-section-icon);
-}
-
-.ma-section__icon svg {
-    width: 1.2em;
-    height: 1.2em;
-}
-
-.ma-section__title {
-    font-size: var(--fs-section-title);
-    font-weight: 800;
-    line-height: 1.2;
-    color: var(--game-text);
 }
 
 /* Chip presets (operations / digits / chain / rounds / speed / formulas) */
@@ -282,7 +211,7 @@
 
 .ma-chip--sm {
     min-height: var(--ma-chip-h-sm);
-    min-width: 38px;
+    min-width: 40px;
     padding: 0 10px;
     font-size: var(--fs-chip-sm);
 }
@@ -328,28 +257,12 @@
     color: #bfdbfe;
 }
 
-/* Law sub-groups (5 / 10 formula chips) */
-.ma-subfield {
-    display: grid;
-    gap: 8px;
-    padding-top: 4px;
-}
-
-.ma-subfield[hidden] {
-    display: none;
-}
-
-.ma-subfield__label {
-    font-size: var(--fs-hint);
-    font-weight: 700;
-    color: var(--game-text-muted);
-}
-
 /* Rejim — compact segmented control (single row) with one shared hint line
-   below for the selected mode. Selected segment uses the single brand accent. */
+   for the selected mode. Selected segment uses the single brand accent. */
 .ma-method--segmented {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 5px;
     padding: 5px;
     border: 1px solid rgba(148, 163, 184, 0.24);
@@ -361,7 +274,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: var(--ma-chip-h);
+    gap: 7px;
+    min-height: 40px;
     padding: 0 12px;
     border-radius: 10px;
     cursor: pointer;
@@ -397,6 +311,17 @@
     outline-offset: 2px;
 }
 
+.ma-method__icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--game-text-muted);
+}
+
+.ma-method__opt:has(input:checked) .ma-method__icon {
+    color: #fff;
+}
+
 .ma-method__name {
     font-size: var(--fs-method-name);
     font-weight: 800;
@@ -409,7 +334,7 @@
 }
 
 .ma-method__hint {
-    margin: 6px 0 0;
+    margin: 0;
     font-size: var(--fs-hint);
     line-height: 1.4;
     color: var(--game-text-muted);
@@ -433,42 +358,633 @@
     margin-top: 10px;
 }
 
+.ma-start {
+    width: min(760px, 100%);
+    gap: 14px;
+}
+
+.ma-mode {
+    display: grid;
+    gap: 8px;
+}
+
+.ma-stages {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.ma-group {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--game-border);
+    border-radius: 16px;
+    background: var(--game-surface);
+}
+
+.ma-group:has(input:checked) {
+    border-color: rgba(var(--game-accent-rgb), 0.45);
+}
+
+.ma-group__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 8px;
+}
+
+.ma-group__name {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--game-text);
+}
+
+.ma-group__formula {
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: rgba(var(--game-accent-rgb), 0.09);
+    color: var(--game-accent-strong);
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.dark .ma-group__formula {
+    background: rgba(96, 165, 250, 0.16);
+    color: #bfdbfe;
+}
+
+.ma-group__rule {
+    margin: -2px 0 0;
+    font-size: var(--fs-hint);
+    line-height: 1.35;
+    color: var(--game-text-muted);
+}
+
+.ma-group__stages {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.ma-stage-opt {
+    position: relative;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 2px;
+    min-height: 52px;
+    padding: 6px 4px;
+    border: 1.5px solid rgba(148, 163, 184, 0.3);
+    border-radius: 12px;
+    background: var(--game-surface-muted);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.ma-stage-opt input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.ma-stage-opt__num {
+    font-size: 1.1rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--game-text);
+}
+
+.ma-stage-opt__variant {
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--game-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.ma-stage-opt:hover:not(:has(input:checked)) {
+    border-color: rgba(var(--game-accent-rgb), 0.5);
+    background: rgba(var(--game-accent-rgb), 0.06);
+}
+
+.ma-stage-opt:has(input:checked) {
+    border-color: var(--game-accent);
+    background: var(--game-accent);
+    box-shadow: 0 10px 20px -14px rgba(var(--game-accent-rgb), 0.95);
+}
+
+.ma-stage-opt:has(input:checked) .ma-stage-opt__num,
+.ma-stage-opt:has(input:checked) .ma-stage-opt__variant {
+    color: #fff;
+}
+
+.ma-stage-opt:has(input:focus-visible) {
+    outline: 2px solid var(--game-accent);
+    outline-offset: 2px;
+}
+
+.ma-stage-opt__done {
+    position: absolute;
+    top: -7px;
+    right: -5px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--game-success);
+    color: var(--game-surface);
+}
+
+.ma-stage-opt__done[hidden] {
+    display: none;
+}
+
+.ma-stage-opt__done svg {
+    width: 13px;
+    height: 13px;
+}
+
+.dark .ma-stage-opt:not(:has(input:checked)) {
+    border-color: rgba(148, 163, 184, 0.3);
+    background: rgba(148, 163, 184, 0.08);
+}
+
+.dark .ma-stage-opt:hover:not(:has(input:checked)) {
+    border-color: rgba(96, 165, 250, 0.65);
+    background: rgba(96, 165, 250, 0.14);
+}
+
+.ma-custom-toggle {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 46px;
+    padding: 0 14px;
+    border: 1px dashed var(--game-border-strong);
+    border-radius: 12px;
+    background: none;
+    color: var(--game-text-soft);
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.ma-custom-toggle svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+}
+
+.ma-custom-toggle__chevron {
+    margin-left: auto;
+    transition: transform 0.16s ease;
+}
+
+.ma-custom-toggle[aria-expanded="true"] .ma-custom-toggle__chevron {
+    transform: rotate(180deg);
+}
+
+.ma-custom-toggle:hover {
+    border-color: rgba(var(--game-accent-rgb), 0.5);
+    color: var(--game-accent-strong);
+}
+
+.dark .ma-custom-toggle:hover {
+    color: #bfdbfe;
+}
+
+.ma-custom-toggle:focus-visible {
+    outline: 2px solid var(--game-accent);
+    outline-offset: 2px;
+}
+
+.ma-custom {
+    border: 1px solid var(--game-border);
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.ma-custom[hidden],
+.ma-row[hidden] {
+    display: none;
+}
+
+.ma-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    padding: 9px 14px;
+}
+
+.ma-row + .ma-row {
+    border-top: 1px solid var(--game-border);
+}
+
+.ma-row__label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--game-text);
+}
+
+.ma-row__label svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--game-text-muted);
+}
+
+.ma-foot {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 8;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "notice" "start";
+    gap: 8px;
+    padding: 10px 12px calc(var(--ma-consent-clearance) + max(12px, env(safe-area-inset-bottom)));
+    border-top: 1px solid var(--game-border);
+    background: var(--game-surface);
+}
+
+.ma-foot .ma-alert {
+    grid-area: notice;
+    max-width: none;
+}
+
+.ma-foot__summary {
+    grid-area: notice;
+    margin: 0;
+    font-size: var(--fs-hint);
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+    text-wrap: balance;
+    color: var(--game-text-muted);
+}
+
+.ma-foot[data-alert="true"] .ma-foot__summary {
+    display: none;
+}
+
 .ma-start-btn {
-    width: 100%;
-    max-width: 300px;
+    grid-area: start;
+    width: auto;
+    max-width: none;
     min-height: 48px;
+    margin-inline-start: 108px;
     font-size: var(--fs-start-btn);
+}
+
+.free-game-app[data-screen="settings"] .free-game-shell {
+    padding-bottom: max(var(--ma-controls-reserve), calc(var(--ma-foot-reserve, 0px) + 12px));
+}
+
+.free-game-app:fullscreen,
+#cookieConsentBanner:not([hidden]) ~ .free-game-app:fullscreen {
+    --ma-consent-clearance: 0px;
+    --ma-abacus-lift: 0px;
+}
+
+.ma-start[data-mode="abacus"] {
+    width: min(1180px, 100%);
+}
+
+.ma-start[data-mode="abacus"] .ma-stages,
+.ma-start[data-mode="abacus"] .ma-custom-toggle,
+.ma-start[data-mode="abacus"] .ma-custom,
+.ma-start[data-mode="abacus"] .ma-foot {
+    display: none;
+}
+
+.ma-abacus-panel {
+    --ma-abacus-h: clamp(342px, calc(100dvh - 310px - var(--ma-consent-clearance) - var(--ma-abacus-lift, 0px)), 760px);
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+}
+
+.ma-abacus-panel[hidden] {
+    display: none;
+}
+
+.ma-abacus-panel__board {
+    display: grid;
+    justify-items: center;
+    width: 100%;
+}
+
+.ma-abacus {
+    display: block;
+    width: 100%;
+    height: auto;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.ma-abacus--interactive {
+    touch-action: manipulation;
+}
+
+.ma-abacus__wood {
+    fill: var(--ma-abacus-wood);
+}
+
+.ma-abacus__wood-edge {
+    fill: none;
+    stroke: var(--ma-abacus-wood-edge);
+    stroke-width: 3;
+}
+
+.ma-abacus__field {
+    fill: var(--ma-abacus-field);
+}
+
+.ma-abacus__rod-line {
+    fill: none;
+    stroke: var(--ma-abacus-rod);
+    stroke-width: 4;
+}
+
+.ma-abacus__bar {
+    fill: var(--ma-abacus-bar);
+}
+
+.ma-abacus__dot {
+    fill: var(--ma-abacus-dot);
+}
+
+.ma-abacus__digit {
+    fill: var(--game-text-soft);
+    font-size: 24px;
+    font-weight: 800;
+}
+
+.ma-abacus__bead {
+    --bead: var(--ma-abacus-upper);
+    --bead-edge: var(--ma-abacus-upper-edge);
+}
+
+.ma-abacus__bead--lower-1 {
+    --bead: var(--ma-abacus-l1);
+    --bead-edge: var(--ma-abacus-l1-edge);
+}
+
+.ma-abacus__bead--lower-2 {
+    --bead: var(--ma-abacus-l2);
+    --bead-edge: var(--ma-abacus-l2-edge);
+}
+
+.ma-abacus__bead--lower-3 {
+    --bead: var(--ma-abacus-l3);
+    --bead-edge: var(--ma-abacus-l3-edge);
+}
+
+.ma-abacus__bead--lower-4 {
+    --bead: var(--ma-abacus-l4);
+    --bead-edge: var(--ma-abacus-l4-edge);
+}
+
+.ma-abacus__body {
+    fill: var(--bead);
+    stroke: var(--bead-edge);
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+}
+
+.ma-abacus__shine {
+    fill: #ffffff;
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+.ma-abacus__hit {
+    fill: transparent;
+    pointer-events: all;
+}
+
+.ma-abacus--interactive .ma-abacus__bead {
+    cursor: pointer;
+    transition: transform 0.12s ease-out;
+}
+
+.ma-abacus__rod {
+    outline: none;
+}
+
+.ma-abacus__focus {
+    fill: none;
+    stroke: none;
+    pointer-events: none;
+}
+
+.ma-abacus__rod:focus-visible .ma-abacus__focus {
+    stroke: var(--game-accent);
+    stroke-width: 3px;
+    vector-effect: non-scaling-stroke;
+}
+
+.ma-abacus-panel__foot {
+    width: 100%;
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    background: var(--game-surface);
+    box-shadow: 0 -8px 0 var(--game-surface);
+}
+
+.ma-abacus-panel__total {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ma-abacus-panel__label {
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--game-text-muted);
+}
+
+.ma-abacus-panel__value {
+    font-size: 2.1rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--game-text);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.ma-abacus-clear {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--game-border-strong);
+    border-radius: 14px;
+    background: var(--game-surface-muted);
+    color: var(--game-text);
+    font-size: 0.92rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.ma-abacus-clear svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+}
+
+.ma-abacus-clear:hover:not([aria-disabled="true"]) {
+    border-color: rgba(var(--game-accent-rgb), 0.5);
+    background: rgba(var(--game-accent-rgb), 0.06);
+}
+
+.ma-abacus-clear[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.ma-abacus-clear:focus-visible {
+    outline: 2px solid var(--game-accent);
+    outline-offset: 2px;
+}
+
+#cookieConsentBanner:not([hidden]) ~ .free-game-app {
+    --ma-abacus-lift: 52px;
+}
+
+@media (max-width: 767px) and (max-height: 605px) {
+    #cookieConsentBanner:not([hidden]) ~ .free-game-app .ma-abacus-panel__foot {
+        position: static;
+        box-shadow: none;
+    }
+}
+
+@media (min-width: 1280px) {
+    #cookieConsentBanner:not([hidden]) ~ .free-game-app {
+        --ma-abacus-lift: 0px;
+    }
+
+    .ma-abacus-panel__foot {
+        bottom: -52px;
+    }
+}
+
+@media (min-width: 768px) {
+    .ma-abacus--interactive,
+    .ma-abacus-panel__foot {
+        width: min(100%, calc(var(--ma-abacus-h) * var(--ma-abacus-ratio, 1)));
+    }
+
+    .ma-abacus-panel__total {
+        grid-auto-flow: column;
+        align-items: baseline;
+        gap: 14px;
+    }
+
+    .ma-abacus-panel__value {
+        font-size: 2.1rem;
+    }
+}
+
+@media (min-width: 768px) {
+    .ma-start {
+        padding: 18px;
+    }
+
+    .ma-stages {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ma-row {
+        grid-template-columns: 150px minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .ma-foot {
+        grid-template-columns: auto auto;
+        grid-template-areas: "notice notice" "summary start";
+        justify-content: center;
+        align-items: center;
+        gap: 8px 18px;
+        padding-inline: 120px;
+    }
+
+    .ma-foot .ma-alert {
+        justify-self: center;
+        max-width: 560px;
+    }
+
+    .ma-foot__summary {
+        grid-area: summary;
+    }
+
+    .ma-foot[data-alert="true"] .ma-foot__summary {
+        display: block;
+    }
+
+    .ma-start-btn {
+        min-width: 240px;
+        margin-inline-start: 0;
+    }
+}
+
+@media (min-width: 768px) {
+    .ma-reveal .ma-answer-abacus {
+        height: var(--ma-abacus-h-flash);
+    }
+}
+
+@media (min-width: 1024px) {
+    .ma-mode {
+        grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+        align-items: center;
+        column-gap: 14px;
+    }
+}
+
+@media (max-width: 399.98px) {
+    .ma-method__opt {
+        flex-direction: column;
+        gap: 2px;
+        min-height: 52px;
+    }
 }
 
 /* =========================================================================
    Stage screens (countdown / flash / answer / feedback)
    ========================================================================= */
-/* Pinned to the shell, not to the scaled stage: at 70% zoom a stage child would
-   drift a third of the way into the board instead of holding its corner. */
-.ma-progress {
-    position: absolute;
-    top: clamp(8px, 1.4vh, 16px);
-    right: clamp(10px, 1.4vw, 20px);
-    z-index: 3;
-    padding: 6px 14px;
-    border: 1px solid transparent;
-    border-radius: 999px;
-    background: rgba(15, 23, 42, 0.78);
-    color: #fff;
-    font-size: var(--fs-progress);
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.02em;
-}
-
-/* The slate pill is the page background in dark mode, so the counter needs its
-   own surface there instead of vanishing into the board. */
-.dark .ma-progress {
-    border-color: rgba(148, 163, 184, 0.28);
-    background: rgba(148, 163, 184, 0.16);
-    color: var(--game-text);
-}
-
 /* Countdown */
 .ma-countdown {
     position: absolute;
@@ -532,7 +1048,35 @@
     line-height: 1;
     letter-spacing: -0.02em;
     white-space: nowrap;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: proportional-nums;
+    color: var(--ma-ink);
+}
+
+.ma-term.is-negative {
+    color: var(--game-danger);
+}
+
+.ma-flash__row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 40px;
+    max-width: 100%;
+}
+
+.ma-flash__abacus {
+    flex: none;
+    height: var(--ma-abacus-h-flash);
+}
+
+.ma-flash__abacus[hidden] {
+    display: none;
+}
+
+.ma-flash__abacus .ma-abacus,
+.ma-answer-abacus .ma-abacus {
+    width: auto;
+    height: 100%;
 }
 
 /* Expression flashes ("36 × 5", "999 ÷ 9", the "= 180" reveal) are far wider than
@@ -622,7 +1166,7 @@
     font-weight: 800;
     letter-spacing: 0.01em;
     text-align: center;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: proportional-nums;
 }
 
 .ma-answer__input:focus {
@@ -654,7 +1198,7 @@
     background: var(--game-surface);
     color: var(--game-text);
     font-size: var(--fs-key);
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1;
     cursor: pointer;
     transition: transform 0.1s ease, background-color 0.16s ease, border-color 0.16s ease;
@@ -676,7 +1220,6 @@
     outline-offset: 2px;
 }
 
-.ma-key--sign,
 .ma-key--del {
     color: var(--game-accent-strong);
     background: rgba(var(--game-accent-rgb), 0.08);
@@ -689,13 +1232,16 @@
     justify-content: center;
 }
 
-.ma-key--del svg {
+.ma-key--del svg,
+.ma-key--ok svg {
     width: 1em;
     height: 1em;
 }
 
 .ma-key--ok {
-    grid-column: 1 / -1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     border-color: transparent;
     background: linear-gradient(135deg, var(--game-accent), var(--game-accent-strong));
     color: #fff;
@@ -707,49 +1253,61 @@
     background: linear-gradient(135deg, var(--game-accent-strong), var(--game-accent-strong));
 }
 
-.dark .ma-key {
+.dark .ma-key:not(.ma-key--ok) {
     background: rgba(2, 6, 23, 0.5);
 }
 
-.dark .ma-key--sign,
 .dark .ma-key--del {
     color: #93c5fd;
     background: rgba(96, 165, 250, 0.14);
     border-color: rgba(96, 165, 250, 0.28);
 }
 
-.dark .ma-key:hover {
+.dark .ma-key:not(.ma-key--ok):hover {
     border-color: rgba(96, 165, 250, 0.4);
     background: rgba(96, 165, 250, 0.14);
 }
 
-/* Feedback — same panel shape as the answer screen, tinted by verdict, so the
-   two states of one turn read as one component rather than two screens. */
-.ma-feedback {
+/* Feedback, class ask and class reveal share one column: the verdict or the
+   number, its abacus, then the single primary button. */
+.ma-feedback,
+.ma-ask,
+.ma-reveal {
     display: grid;
-    place-items: center;
-    gap: 16px;
+    justify-items: center;
+    align-content: center;
+    gap: 18px;
     width: min(100%, 720px);
-    padding: 36px 40px;
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: var(--ma-radius);
-    background: var(--game-surface-muted);
     text-align: center;
 }
 
-.ma-feedback[hidden] {
+.ma-feedback[hidden],
+.ma-ask[hidden],
+.ma-reveal[hidden],
+.ma-feedback [hidden] {
     display: none;
 }
 
-.ma-feedback[data-state="correct"] {
-    border-color: rgba(var(--game-success-rgb), 0.34);
-    background: rgba(var(--game-success-rgb), 0.09);
+.ma-feedback__live,
+.ma-reveal__live {
+    display: grid;
+    justify-items: center;
+    gap: 18px;
+    width: 100%;
+}
+
+.ma-feedback__head {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+}
+
+.ma-feedback[data-state="correct"] .ma-feedback__head {
     animation: ma-flash-good 0.5s ease;
 }
 
-.ma-feedback[data-state="wrong"] {
-    border-color: rgba(var(--game-danger-rgb), 0.34);
-    background: rgba(var(--game-danger-rgb), 0.08);
+.ma-feedback[data-state="wrong"] .ma-feedback__head {
     animation: ma-shake 0.5s ease;
 }
 
@@ -769,6 +1327,7 @@
 .ma-feedback__icon {
     display: grid;
     place-items: center;
+    flex: none;
     width: var(--fs-feedback-icon);
     height: var(--fs-feedback-icon);
     border-radius: 999px;
@@ -777,8 +1336,8 @@
 }
 
 .ma-feedback__icon svg {
-    width: 60%;
-    height: 60%;
+    width: 56%;
+    height: 56%;
 }
 
 .ma-feedback[data-state="correct"] .ma-feedback__icon {
@@ -795,11 +1354,62 @@
     color: var(--game-text);
 }
 
-.ma-feedback__detail {
-    font-size: var(--fs-feedback-detail);
+.ma-feedback__tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    width: min(100%, 460px);
+}
+
+.ma-answer-tile {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    padding: 10px 14px;
+    border: 1px solid var(--game-border);
+    border-radius: 14px;
+    background: var(--game-surface);
+}
+
+.dark .ma-answer-tile--given {
+    background: rgba(2, 6, 23, 0.4);
+}
+
+.ma-answer-tile--correct {
+    border-color: rgba(var(--game-success-rgb), 0.4);
+    background: rgba(var(--game-success-rgb), 0.09);
+}
+
+.ma-answer-tile__label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--game-text-muted);
+}
+
+.ma-answer-tile__value {
+    font-size: var(--fs-answer-tile);
     font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: proportional-nums;
+    overflow-wrap: anywhere;
+}
+
+.ma-answer-tile--given .ma-answer-tile__value {
     color: var(--game-danger);
-    font-variant-numeric: tabular-nums;
+}
+
+.ma-answer-tile--correct .ma-answer-tile__value {
+    color: var(--game-success);
+}
+
+.ma-answer-abacus {
+    display: flex;
+    justify-content: center;
+    height: var(--ma-abacus-h-answer);
+}
+
+.ma-answer-abacus:empty {
+    display: none;
 }
 
 .ma-feedback__chain {
@@ -808,23 +1418,43 @@
     font-weight: 700;
     line-height: 1.45;
     color: var(--game-text-soft);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: proportional-nums;
     overflow-wrap: anywhere;
 }
 
-.dark .ma-feedback {
-    border-color: rgba(148, 163, 184, 0.2);
-    background: rgba(2, 6, 23, 0.34);
+.ma-play-btn {
+    width: min(300px, 100%);
+    min-height: 50px;
+    border-radius: 12px;
+    font-size: 1rem;
 }
 
-.dark .ma-feedback[data-state="correct"] {
-    border-color: rgba(var(--game-success-rgb), 0.4);
-    background: rgba(var(--game-success-rgb), 0.12);
+.ma-ask__mark {
+    font-size: var(--fs-flash);
+    font-weight: 800;
+    line-height: 1;
+    color: var(--ma-ink);
 }
 
-.dark .ma-feedback[data-state="wrong"] {
-    border-color: rgba(var(--game-danger-rgb), 0.4);
-    background: rgba(var(--game-danger-rgb), 0.12);
+.ma-reveal__row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 40px;
+    max-width: 100%;
+}
+
+.ma-reveal__value {
+    font-size: var(--fs-flash);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--game-success);
+    font-variant-numeric: proportional-nums;
+}
+
+.ma-reveal__value.is-long {
+    font-size: var(--fs-flash-expr);
 }
 
 /* =========================================================================
@@ -874,17 +1504,28 @@
     white-space: nowrap;
 }
 
-/* Reyting stays a small secondary action (does not grow with the others). */
-.ma-summary-buttons .ma-summary-leaderboard-btn {
-    flex: 0 1 auto;
+.ma-summary-buttons [hidden] {
+    display: none;
 }
 
-.ma-summary-leaderboard-btn svg {
-    color: var(--ma-gold);
+@media (max-width: 767px) {
+    .ma-summary-card .ma-summary-buttons {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .ma-summary-card .ma-summary-buttons .restart-btn {
+        flex-basis: 100%;
+    }
 }
 
-.dark .ma-summary-leaderboard-btn svg {
-    color: #fbbf24;
+.ma-summary-card .modal-title[data-modal-initial]:focus {
+    outline: none;
+}
+
+.ma-summary-card .modal-close {
+    width: 40px;
+    height: 40px;
 }
 
 /* The result tile follows the verdict the card already carries, so a run below
@@ -945,95 +1586,109 @@
     font-size: var(--fs-percent);
 }
 
-/* Group (demonstration) summary: neutral header, no percent bar/tiles. */
+/* Class summary: neutral header, no score or record tiles. */
 .modal-card[data-result="neutral"] .modal-score {
     color: var(--game-text);
     font-size: var(--fs-percent-neutral);
     letter-spacing: -0.01em;
 }
 
-.ma-progressbar {
-    height: 12px;
-    margin-top: 14px;
-    border-radius: 999px;
-    overflow: hidden;
-    background: rgba(148, 163, 184, 0.3);
+.ma-summary-note {
+    margin: 6px 0 0;
+    font-size: var(--fs-review);
+    font-weight: 600;
+    color: var(--game-text-muted);
+    text-wrap: balance;
 }
 
-.ma-progressbar[hidden] {
+.ma-summary-note[hidden] {
     display: none;
 }
 
-.ma-progressbar__fill {
-    display: block;
-    height: 100%;
-    width: 0;
-    border-radius: inherit;
-    background: linear-gradient(90deg, rgb(var(--game-success-rgb)), var(--game-success));
-    transition: width 0.6s ease;
-}
 
-.ma-progressbar__fill[data-tone="fair"] {
-    background: var(--game-warning);
-}
-
-.ma-progressbar__fill[data-tone="bad"] {
-    background: linear-gradient(90deg, #f97316, #ef4444);
-}
-
-/* Summary body columns. Stacked (single column) below 1024px; a 2-column grid
-   (stats table | review list) from 1024px up so wide monitors fill the extra
-   width instead of forcing a long scroll. The wrapper owns the top gap so the
-   children keep flush edges in both layouts. */
 .ma-summary-cols {
     display: grid;
     gap: 16px;
     margin-top: 16px;
 }
 
-.ma-summary-cols > .ma-summary-table,
 .ma-summary-cols > .ma-review {
     margin-top: 0;
 }
 
-/* Summary — compact table-like grid rows (label | value). Self-contained rows
-   stay tidy when class mode hides the answer/score rows (grid gap collapses). */
-.ma-summary-table {
+.ma-tiles {
     display: grid;
-    gap: 6px;
-    margin-top: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-content: start;
     text-align: left;
 }
 
-.ma-summary-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 9px 13px;
-    border: 1px solid rgba(148, 163, 184, 0.16);
+.ma-tile {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    min-height: 62px;
+    padding: 10px 13px;
+    border: 1px solid var(--game-border);
     border-radius: 12px;
     background: var(--game-surface-muted);
+    color: var(--game-text);
+    font: inherit;
+    text-align: left;
 }
 
-.ma-summary-row__label {
-    color: var(--game-text-muted);
+.ma-tile[hidden] {
+    display: none;
+}
+
+.ma-tile__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-size: var(--fs-row-label);
     font-weight: 700;
+    color: var(--game-text-muted);
 }
 
-.ma-summary-row__value {
-    color: var(--game-text);
-    font-size: var(--fs-row);
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-}
-
-.ma-summary-row__value--gold {
+.ma-tile__label svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
     color: var(--ma-gold);
 }
 
-.dark .ma-summary-row {
+.ma-tile__value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    font-size: var(--fs-row);
+    font-weight: 800;
+    font-variant-numeric: proportional-nums;
+}
+
+.ma-tile__more {
+    font-size: var(--fs-row-label);
+    font-weight: 700;
+    color: var(--game-text-muted);
+}
+
+.ma-tile--action {
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.ma-tile--action:hover {
+    border-color: rgba(var(--game-accent-rgb), 0.4);
+}
+
+.ma-tile--action:focus-visible {
+    outline: 2px solid var(--game-accent);
+    outline-offset: 2px;
+}
+
+.dark .ma-tile {
     border-color: rgba(148, 163, 184, 0.2);
     background: rgba(2, 6, 23, 0.4);
 }
@@ -1087,7 +1742,7 @@
     font-size: var(--fs-review);
     font-weight: 700;
     color: var(--game-text);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: proportional-nums;
     overflow-wrap: anywhere;
 }
 
@@ -1095,8 +1750,8 @@
     flex-shrink: 0;
     font-size: var(--fs-review);
     font-weight: 800;
-    color: var(--game-text-soft);
-    font-variant-numeric: tabular-nums;
+    color: var(--game-danger-text);
+    font-variant-numeric: proportional-nums;
 }
 
 .ma-review__mark {
@@ -1137,12 +1792,6 @@
     background: rgba(var(--game-danger-rgb), 0.14);
 }
 
-.ma-timestamp {
-    margin-top: 10px;
-    font-size: var(--fs-timestamp);
-    color: var(--game-text-muted);
-}
-
 /* Confetti */
 .ma-confetti {
     position: absolute;
@@ -1169,58 +1818,8 @@
     .free-game-fullscreen {
         --ma-pad: 18px;
         --ma-gap: 12px;
-        --ma-sec-pad: 14px 16px;
-        --ma-sec-gap: 9px;
         --ma-chip-h: 42px;
-        --ma-chip-h-sm: 38px;
-    }
-}
-
-/* From lg the Rejim card puts its hint beside the segmented control instead of
-   under it, which is the row that otherwise costs the form the most height. */
-@media (min-width: 1024px) {
-    .ma-section--wide {
-        grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
-        align-items: center;
-        column-gap: 16px;
-    }
-
-    .ma-section--wide .ma-section__head {
-        grid-column: 1 / -1;
-    }
-
-    .ma-method__hint {
-        margin: 0;
-    }
-}
-
-/* Desktop / notebook (xl and up): 12-column compact composition so the topbar,
-   every default settings group and the Boshlash CTA fit without a page scroll on
-   1366×768+ screens. Rejim spans the row; Amallar + Mashq turi share the next
-   row; the four numeric groups sit four-across on the last row. With the
-   addsub-only groups hidden the remaining four sit four-across on one row. */
-@media (min-width: 1280px) {
-    .free-game-settings__grid {
-        grid-template-columns: repeat(12, minmax(0, 1fr));
-    }
-
-    .ma-col-3 { grid-column: span 3; }
-    .ma-col-9 { grid-column: span 9; }
-
-    /* The 5- and 10-formula groups share the wide law card instead of stacking:
-       that stacked row is the only thing that pushed Aralash past one screen. */
-    .ma-section:has(> .ma-subfield) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        column-gap: 16px;
-    }
-
-    .ma-section:has(> .ma-subfield) > .ma-section__head,
-    .ma-section:has(> .ma-subfield) > .ma-chips {
-        grid-column: 1 / -1;
-    }
-
-    .ma-section:has(> .ma-subfield[hidden]) > .ma-subfield {
-        grid-column: 1 / -1;
+        --ma-chip-h-sm: 40px;
     }
 }
 
@@ -1235,6 +1834,10 @@
     .ma-summary-cols {
         grid-template-columns: 1fr 1.2fr;
         align-items: start;
+    }
+
+    .ma-tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     /* Review column scrolls on its own only when very long, keeping the modal
@@ -1264,15 +1867,12 @@
         --fs-answer-input: clamp(1.9rem, 6.5vw, 2.4rem);
         --fs-answer-prompt: clamp(0.92rem, 3.6vw, 1.05rem);
         --fs-key: clamp(1.4rem, 5vw, 1.75rem);
-        --fs-feedback-icon: clamp(3rem, 12vmin, 5rem);
+        --fs-feedback-icon: clamp(2.4rem, 8vmin, 3rem);
         --fs-feedback-title: clamp(1.4rem, 6vmin, 2.2rem);
-        --fs-feedback-detail: clamp(1.2rem, 5vmin, 1.8rem);
         --fs-feedback-chain: clamp(0.95rem, 3.5vmin, 1.25rem);
         --fs-method-name: clamp(0.8rem, 3.4vw, 0.92rem);
         --ma-pad: 14px;
         --ma-gap: 6px;
-        --ma-sec-pad: 8px 10px;
-        --ma-sec-gap: 6px;
     }
 
     .free-game-shell {
@@ -1282,17 +1882,29 @@
     }
 
     .ma-stage {
+        display: grid;
+        align-self: stretch;
         width: 100%;
     }
 
     .ma-board {
         width: 100%;
-        min-height: min(78dvh, 560px);
+        min-height: 100%;
         padding: 12px;
     }
 
-    /* Two segments now share a phone row, so the inline padding gives way
-       before the longest label clips at 320px. */
+    .free-game-fullscreen {
+        --ma-abacus-h-flash: clamp(100px, 24dvh, 200px);
+        --ma-abacus-h-answer: clamp(110px, 20dvh, 170px);
+        --fs-answer-tile: 2rem;
+    }
+
+    .ma-flash__row,
+    .ma-reveal__row {
+        flex-direction: column;
+        gap: 14px;
+    }
+
     .ma-method__opt {
         padding: 0 6px;
     }
@@ -1310,14 +1922,10 @@
         min-height: 58px;
     }
 
-    .ma-feedback {
-        padding: 18px 16px;
-    }
-}
-
-@media (max-width: 424.98px) {
-    .free-game-settings__grid {
-        grid-template-columns: minmax(0, 1fr);
+    .ma-feedback,
+    .ma-ask,
+    .ma-reveal {
+        gap: 12px;
     }
 }
 
@@ -1354,7 +1962,7 @@
     .free-game-fullscreen {
         --fs-key: 1.95rem;
         --ma-chip-h: 46px;
-        --ma-chip-h-sm: 42px;
+        --ma-chip-h-sm: 44px;
     }
 
     .ma-key {
@@ -1381,19 +1989,19 @@
 @media (prefers-reduced-motion: reduce) {
     .ma-term.is-pop,
     .ma-countdown__num.is-pop,
-    .ma-feedback[data-state="correct"],
-    .ma-feedback[data-state="wrong"],
+    .ma-feedback[data-state="correct"] .ma-feedback__head,
+    .ma-feedback[data-state="wrong"] .ma-feedback__head,
     .ma-confetti {
         animation: none;
     }
 
-    .ma-progressbar__fill,
     .ma-stage,
     .ma-dot,
     .ma-chip,
     .ma-key,
     .free-game-identity,
-    .ma-method__opt {
+    .ma-method__opt,
+    .ma-abacus--interactive .ma-abacus__bead {
         transition: none;
     }
 

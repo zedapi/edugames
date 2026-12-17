@@ -116,6 +116,20 @@ function expectOpenedAtSnappedCeiling({ atStart, atCeiling }, where) {
     expect(atStart.scale, where + ': the board opened at its unscaled design size').toBeGreaterThan(1);
 }
 
+/** A class session waits for the presenter: ask, reveal, next, as the real buttons do. */
+async function presentUntilResult(page) {
+    const deadline = Date.now() + 60_000;
+    const modal = page.locator('#modal');
+    const buttons = [page.locator('#ma-ask-btn'), page.locator('#ma-reveal-next')];
+
+    while (Date.now() < deadline && !(await modal.isVisible())) {
+        for (const button of buttons) {
+            if (await button.isVisible()) await button.click({ timeout: 2000 }).catch(() => {});
+        }
+        await page.waitForTimeout(350);
+    }
+}
+
 const CANCEL_PATHS = [
     ['escape', (page) => page.keyboard.press('Escape')],
     ['backdrop', (page) => page.locator('#name-modal').click({ position: { x: 4, y: 4 } })],
@@ -283,6 +297,7 @@ test.describe('mental arithmetic session start', () => {
         await expect(page.locator('.free-game-app')).toHaveAttribute('data-screen', 'play');
         await expect(page.locator('#name-modal')).toBeHidden();
 
+        await presentUntilResult(page);
         await expect(page.locator('#modal')).toBeVisible({ timeout: 60_000 });
         await expect(page.locator('#name-modal')).toBeHidden();
 

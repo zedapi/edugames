@@ -158,6 +158,7 @@ export function createDom(nodes) {
         querySelector: select,
         querySelectorAll: () => [],
         createElement: () => makeElement(null),
+        createElementNS: () => makeElement(null),
         createDocumentFragment: () => makeElement(null),
         addEventListener: () => {},
         removeEventListener: () => {},
@@ -180,7 +181,7 @@ export function createDom(nodes) {
 
 export const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName = 'Player' }) {
+export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName = 'Player', storage = {} }) {
     const view = readFileSync(new URL(`../../../resources/views/pages/games/free/${game}.blade.php`, import.meta.url), 'utf8');
     const strip = (relative) => readFileSync(new URL(`../../../${relative}`, import.meta.url), 'utf8')
         .replace(/^import .*?;$/gm, '')
@@ -191,7 +192,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
     // concatenated into the same realm instead.
     const gate = `${strip('resources/js/lib/guest-gate.js')}\n${strip('resources/free-games/shared/guest-gate-rail.js')}`;
 
-    const core = ['core', 'multiplayer-settings', 'multiplayer']
+    const core = ['core', 'multiplayer-settings', 'multiplayer', 'stages', 'abacus']
         .map((name) => `resources/free-games/${game}/${name}.js`)
         .filter((path) => existsSync(new URL(`../../../${path}`, import.meta.url)))
         .map(strip)
@@ -218,6 +219,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         addEventListener: () => {},
         removeEventListener: () => {},
         matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
+        getComputedStyle: () => ({ getPropertyValue: () => '1' }),
         requestAnimationFrame: () => 0,
         cancelAnimationFrame: () => {},
         setTimeout: () => 0,
@@ -228,7 +230,11 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         innerHeight: 740,
         devicePixelRatio: 1,
         location: { href: 'https://edugames.uz/uz/games/' + game, pathname: '/uz/games/' + game, origin: 'https://edugames.uz' },
-        localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+        localStorage: {
+            getItem: (key) => (key in storage ? storage[key] : null),
+            setItem: (key, value) => { storage[key] = String(value); },
+            removeItem: (key) => { delete storage[key]; },
+        },
         sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
     };
     const progress = { flushed: [] };

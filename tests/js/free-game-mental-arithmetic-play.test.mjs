@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+
+import { loadFreeGame, settle } from './support/free-game-harness.mjs';
+
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+    globalThis.fetch = originalFetch;
+});
+
+const ok = async () => ({ ok: true, status: 200, text: async () => '{"ok":true}', json: async () => ({ ok: true, rankings: [] }) });
+
+async function boot(storage = {}) {
+    const harness = loadFreeGame('mental-arithmetic', { fetch: ok, storage });
+
+    for (let pass = 0; pass < 5; pass += 1) await settle();
+
+    return harness;
+}
+
+function press(harness, id, { repeat = false } = {}) {
+    const element = harness.document.getElementById(id);
+    let prevented = false;
+
+    element.listeners.keydown?.forEach((handler) => handler({ repeat, preventDefault: () => { prevented = true; } }));
+
+    return prevented;
+}
+
+describe('mental arithmetic advance guard', () => {
+    it('ignores a press inside the first 250 ms and accepts the next one', async () => {
+        const harness = await boot();
+        harness.context.performance.now = () => 1000;
+        harness.realm("advanced = false; waitForAdvance(document.getElementById('ma-feedback-next')).then((value) => { advanced = value; })");
+
+        harness.context.performance.now = () => 1249;
+        harness.click('ma-feedback-next');
+        await settle();
+        assert.equal(harness.realm('advanced'), false, 'a press at 249 ms advanced');
+
+        harness.context.performance.now = () => 1250;
+        harness.click('ma-feedback-next');
+        await settle();
+        assert.equal(harness.realm('advanced'), true, 'a press at 250 ms did not advance');
+    });
+
+    it('ignores the click a held key repeats and accepts the next fresh press', async () => {
+        const harness = await boot();
+        harness.context.performance.now = () => 1000;
+        harness.realm("advanced = false; waitForAdvance(document.getElementById('ma-reveal-next')).then((value) => { advanced = value; })");
+        harness.context.performance.now = () => 2000;
+
+        assert.equal(press(harness, 'ma-reveal-next', { repeat: true }), true, 'the repeated keydown kept its default action');
+        harness.click('ma-reveal-next');
+        await settle();
+        assert.equal(harness.realm('advanced'), false, 'a held key advanced');
+
+        harness.context.setTimeout = (callback) => {
+            callback();
+
+            return 0;
+        };
+        harness.document.getElementById('ma-reveal-next').listeners.keyup.forEach((handler) => handler({}));
+        harness.click('ma-reveal-next');
+        await settle();
+        assert.equal(harness.realm('advanced'), true, 'a fresh press after the key was released did not advance');
+    });
+
+    it('does not carry a held key over an abort into the next screen', async () => {
+        const harness = await boot();
+        harness.context.performance.now = () => 1000;
+        harness.realm("waitForAdvance(document.getElementById('ma-reveal-next'))");
+        press(harness, 'ma-reveal-next', { repeat: true });
+        harness.realm('abortRun()');
+        await settle();
+
+        harness.realm("advanced = false; waitForAdvance(document.getElementById('ma-feedback-next')).then((value) => { advanced = value; })");
+        harness.context.performance.now = () => 2000;
+        harness.click('ma-feedback-next');
+        await settle();
+        assert.equal(harness.realm('advanced'), true, 'a key held before the abort froze the next screen');
+    });
+
+    it('releases a pending screen when the run is aborted', async () => {
+        const harness = await boot();
+        harness.realm("settled = null; waitForAdvance(document.getElementById('ma-ask-btn')).then((value) => { settled = value; }); abortRun();");
+        await settle();
+
+        assert.equal(harness.realm('settled'), false, 'the pending promise survived the abort');
+    });
+});
+
+describe('mental arithmetic class reveal', () => {
+    it('blanks the previous answer before the next example asks', async () => {
+        const harness = await boot();
+        const reveal = harness.document.getElementById('ma-reveal-value');
+        const chain = harness.document.getElementById('ma-reveal-chain');
+        const example = (answer) => `{ op: 'addsub', terms: [${answer}], answer: ${answer} }`;
+        harness.context.performance.now = () => 1000;
+
+        harness.realm(`revealGroupAnswer(runId, ${example(41)}, false)`);
+        harness.context.performance.now = () => 2000;
+        harness.click('ma-ask-btn');
+        await settle();
+        assert.equal(reveal.textContent, '41');
+
+        harness.click('ma-reveal-next');
+        await settle();
+        harness.realm(`revealGroupAnswer(runId, ${example(7)}, true)`);
+
+        assert.equal(reveal.textContent, '', 'the previous answer is still in the hidden reveal value');
+        assert.equal(chain.textContent, '', 'the previous chain is still in the hidden reveal chain');
+    });
+});
+
+describe('mental arithmetic formula chips', () => {
+    async function wired() {
+        const harness = await boot();
+        harness.realm(`
+            var mk = (dataset) => { const button = document.createElement('button'); button.dataset = dataset; return button; };
+            var anyChip = mk({ any: '1' });
+            var numberChips = [1, 2, 3].map((n) => mk({ formula: String(n) }));
+            var allChips = [anyChip, ...numberChips];
+            var box = {
+                querySelector: (selector) => {
+                    if (selector === '[data-any]') return anyChip;
+                    if (selector === '[data-formula].is-active') return numberChips.find((chip) => chip.classList.contains('is-active')) ?? null;
+                    return null;
+                },
+                querySelectorAll: (selector) => {
+                    if (selector === 'button') return allChips;
+                    if (selector === '[data-formula]') return numberChips;
+                    if (selector === '[data-formula].is-active') return numberChips.filter((chip) => chip.classList.contains('is-active'));
+                    return [];
+                },
+            };
+            commitCustomChange = () => {};
+        `);
+
+        return {
+            harness,
+            pressed: () => harness.realm("allChips.map((chip) => chip.getAttribute('aria-pressed') + '/' + chip.classList.contains('is-active')).join(' ')"),
+        };
+    }
+
+    it('mirrors every selection into aria-pressed when the panel is rewritten', async () => {
+        const { harness, pressed } = await wired();
+
+        harness.realm('applyFormulaChips(box, [1, 3])');
+        assert.equal(pressed(), 'false/false true/true false/false true/true');
+
+        harness.realm("applyFormulaChips(box, 'any')");
+        assert.equal(pressed(), 'true/true false/false false/false false/false');
+    });
+
+    it('mirrors a click on a formula, a second click and the Any chip into aria-pressed', async () => {
+        const { harness, pressed } = await wired();
+        harness.realm('wireFormulaChips(box); applyFormulaChips(box, "any")');
+        const click = (index) => harness.realm(`allChips[${index}].listeners.click.forEach((handler) => handler({}))`);
+
+        click(2);
+        assert.equal(pressed(), 'false/false false/false true/true false/false');
+        click(3);
+        assert.equal(pressed(), 'false/false false/false true/true true/true');
+        click(2);
+        click(3);
+        assert.equal(pressed(), 'true/true false/false false/false false/false');
+        click(1);
+        click(0);
+        assert.equal(pressed(), 'true/true false/false false/false false/false');
+    });
+});
+
+describe('mental arithmetic abacus mode across a reload', () => {
+    const SETTINGS = 'edugames:free-games:mental-arithmetic:settings';
+    const ABACUS = 'edugames:free-games:mental-arithmetic:abacus';
+    const shown = (harness) => !harness.document.getElementById('ma-abacus-panel').hidden;
+    const radio = (value) => ({ value, listeners: {}, addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); } });
+    const choose = (harness, value) => {
+        harness.realm(`document.querySelectorAll = (selector) => (selector === 'input[name="ma-method"]' ? methodRadios : []); methodRadios.forEach((r) => { r.checked = r.value === ${JSON.stringify(value)}; })`);
+    };
+
+    async function enter(storage, value) {
+        const harness = await boot(storage);
+        harness.context.methodRadios = ['individual', 'group', 'abacus'].map(radio);
+        harness.realm(`document.querySelectorAll = (selector) => (selector === 'input[name="ma-method"]' ? methodRadios : []); wireSettingsControls();`);
+        choose(harness, value);
+        harness.context.methodRadios.find((r) => r.value === value).listeners.change.forEach((fn) => fn());
+
+        return harness;
+    }
+
+    it('opens the abacus after a reload once it was chosen', async () => {
+        const storage = {};
+        const first = await enter(storage, 'abacus');
+        assert.ok(shown(first));
+
+        const second = await boot(storage);
+        assert.ok(shown(second), 'the reload opened the drill ladder');
+    });
+
+    it('leaves the stored method untouched while entering and leaving the abacus', async () => {
+        const storage = { [SETTINGS]: JSON.stringify({ method: 'group' }) };
+        const harness = await enter(storage, 'abacus');
+        assert.equal(harness.realm('settings.method'), 'group');
+        assert.equal(JSON.parse(storage[SETTINGS]).method, 'group');
+
+        const reload = await boot(storage);
+        assert.equal(reload.realm('settings.method'), 'group');
+
+        choose(harness, 'group');
+        harness.context.methodRadios.find((r) => r.value === 'group').listeners.change.forEach((fn) => fn());
+        assert.ok(!shown(harness));
+        assert.equal(storage[ABACUS], undefined);
+        assert.equal(JSON.parse(storage[SETTINGS]).method, 'group');
+    });
+
+    it('opens the drill ladder when the stored value is not the exact flag', async () => {
+        for (const bad of ['true', '0', '', 'abacus', '{"x":1}', '11']) {
+            const harness = await boot({ [ABACUS]: bad });
+            assert.ok(!shown(harness), `stored ${JSON.stringify(bad)} opened the abacus`);
+        }
+    });
+});
+
+async function finishWith(correct) {
+    const harness = await boot();
+
+    harness.realm(`showStage(); runId = 1; session = { examples: new Array(10).fill({}), results: [], correctCount: ${correct}, method: 'individual', stage: 1, startAt: 0 }; finishSession(1);`);
+    await settle();
+
+    const text = (id) => harness.document.getElementById(id).textContent;
+
+    return {
+        title: text('result-title'),
+        headline: text('result-percent'),
+        note: text('ma-summary-note'),
+        nextHidden: harness.document.getElementById('ma-next-stage-btn').hidden,
+        passed: harness.realm('passedStages.includes(1)'),
+        againPrimary: harness.document.getElementById('ma-again-btn').classList.contains('restart-btn'),
+    };
+}
+
+describe('mental arithmetic stage result', () => {
+    it('passes a stage at exactly 7 of 10 and offers the next one', async () => {
+        const result = await finishWith(7);
+
+        assert.equal(result.passed, true);
+        assert.equal(result.headline, '7 / 10');
+        assert.equal(result.title, 'Stage 1 passed');
+        assert.equal(result.nextHidden, false);
+        assert.equal(result.againPrimary, false, 'Play again is primary while a next stage exists');
+        assert.match(result.note, /^Next: /);
+    });
+
+    it('does not pass at 6 of 10 and states the pass mark', async () => {
+        const result = await finishWith(6);
+
+        assert.equal(result.passed, false);
+        assert.equal(result.title, 'Stage 1 not passed yet');
+        assert.equal(result.nextHidden, true);
+        assert.equal(result.againPrimary, true, 'Play again is primary when there is no next stage');
+        assert.equal(result.note, 'You need at least 7 correct answers to pass.');
+    });
+});
