@@ -61,7 +61,7 @@ it('answers 404 on every chess json route while the flag is off', function (): v
 });
 
 it('keeps chess out of the catalogue, the sitemap and the admin statistics while the flag is off', function (): void {
-    expect(config('games.catalog'))->toHaveCount(14)
+    expect(config('games.catalog'))->toHaveCount(15)
         ->and(array_key_exists('chess', config('games.catalog')))->toBeFalse();
 
     $sitemap = $this->get('/sitemap.xml')->assertOk()->getContent();
