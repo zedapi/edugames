@@ -266,10 +266,12 @@ function startMusicPlayback() {
 
 function stopMusic() {
     musicWanted = false;
-    try {
-        music.pause();
-        music.currentTime = 0;
-    } catch (e) { /* ignore */ }
+    for (const track of [music, sounds.intro]) {
+        try {
+            track.pause();
+            track.currentTime = 0;
+        } catch (e) { /* ignore */ }
+    }
 }
 
 // Called synchronously inside the Boshlash click gesture: play the intro jingle
@@ -1687,9 +1689,9 @@ async function startGame() {
         } catch (error) {
             startBtn.disabled = false;
             showSettings();
+            stopMusic();
             if (error?.nameRefused) {
                 serverRefusedNames.set(getPlayerName(), error.nameRefused);
-                stopMusic();
                 showNameForbidden(getPlayerName());
                 pendingAutoStart = true;
                 openNameModal();

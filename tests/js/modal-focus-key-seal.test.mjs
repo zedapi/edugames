@@ -9,6 +9,8 @@ class StubElement {
         this.parent = null;
         this.style = {};
         this.focused = false;
+        this.focusable = true;
+        this.selector = null;
     }
 
     append(child) {
@@ -26,7 +28,11 @@ class StubElement {
         return this.children.some((child) => child.contains(node));
     }
 
-    querySelectorAll() {
+    querySelectorAll(selector) {
+        if (typeof selector === 'string' && selector.includes('button:not([disabled])')) {
+            return this.children.filter((child) => child.focusable);
+        }
+
         return this.children;
     }
 
@@ -38,8 +44,12 @@ class StubElement {
         return null;
     }
 
-    matches() {
-        return false;
+    matches(selector) {
+        return this.selector === selector;
+    }
+
+    querySelector(selector) {
+        return this.children.find((child) => child.matches(selector)) ?? null;
     }
 
     focus() {
@@ -84,6 +94,30 @@ function press(key, { shiftKey = false } = {}) {
 
     return event;
 }
+
+describe('shared dialog initial focus', () => {
+    it('focuses a configured target the focusable list does not hold', async () => {
+        install();
+
+        const { trapDialogFocus } = await import(`../../resources/js/lib/modal-focus.js?initial=${Math.random()}`);
+
+        const dialog = new StubElement('dialog');
+        const heading = dialog.append(new StubElement('heading'));
+        const replay = dialog.append(new StubElement('replay'));
+
+        // The heading carries `tabindex="-1"`, so it is a real focus target that
+        // FOCUSABLE_SELECTOR deliberately excludes; the button is the first focusable.
+        heading.selector = '[data-initial-focus]';
+        heading.focusable = false;
+
+        const release = trapDialogFocus(dialog, { initialFocus: '[data-initial-focus]' });
+
+        assert.equal(documentStub.activeElement, heading, 'the configured target was skipped for the first focusable');
+        assert.notEqual(documentStub.activeElement, replay);
+
+        release();
+    });
+});
 
 describe('shared dialog key seal', () => {
     let dialog;
