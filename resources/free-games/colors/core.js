@@ -81,3 +81,10 @@ export function fitGridSide(level, previousSide, boxPx, { inset = 0, gap = 0, fl
 
     return Math.min(previousSide > 0 ? previousSide : wanted, ceiling);
 }
+
+export const PLAYER_TIME_MS = 20000;
+export const PLAYER_BONUS_MS = 2000;
+
+export function extendPlayerTime(leftMs, bonusMs = PLAYER_BONUS_MS, maxMs = PLAYER_TIME_MS) {
+    return Math.max(0, Math.min(maxMs, leftMs + bonusMs));
+}

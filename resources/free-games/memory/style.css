@@ -311,7 +311,6 @@
 }
 
 .free-game-page[data-game="memory"] .modal-card {
-    width: min(90vw, 380px);
     padding: clamp(44px, 7vw, 56px) clamp(20px, 4vw, 28px) clamp(24px, 5vw, 36px);
     border: 0;
     border-radius: 16px;
@@ -735,7 +734,7 @@
 }
 
 .free-game-page[data-game="memory"] .free-game-settings {
-    width: min(440px, 100%);
+    width: min(100%, clamp(440px, 46vw, 760px));
 }
 
 .free-game-page[data-game="memory"] .free-game-settings__identity:has(#start-notice[hidden]) {
@@ -779,10 +778,6 @@
 .free-game-app #mp-countdown,
 .free-game-app #mp-stop {
     display: none;
-}
-
-.free-game-app[data-screen="multiplayer"] #mp-countdown {
-    display: inline-flex;
 }
 
 .free-game-app[data-screen="multiplayer"] #mp-stop {
@@ -885,6 +880,12 @@
     gap: 8px;
 }
 
+@media (min-width: 1024px) {
+    .mp-names {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
 .mp-name {
     display: grid;
     gap: 4px;
@@ -961,30 +962,151 @@
 
 .free-game-mp {
     display: none;
+    flex-direction: column;
     align-self: stretch;
     width: 100%;
     height: 100%;
     min-height: 0;
-    gap: 10px;
+    gap: 8px;
     touch-action: manipulation;
+}
+
+.free-game-app[data-screen="multiplayer"] .free-game-mp:not([hidden]) {
+    display: flex;
+}
+
+.mp-scoreboard {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    flex: none;
+    padding: 6px 14px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 14px;
+    background: var(--game-surface);
+    box-shadow: var(--game-shadow);
+}
+
+.mp-scoreboard__time {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+}
+
+.mp-scoreboard__caption {
+    color: var(--game-text-muted);
+    font-size: var(--fs-stat-label);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.mp-scoreboard__clock {
+    color: var(--game-accent-strong);
+    font-size: clamp(1.1rem, 2.4vw, 1.5rem);
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+.mp-scoreboard__title {
+    margin: 0;
+    overflow: hidden;
+    color: var(--game-text);
+    font-size: clamp(0.85rem, 1.8vw, 1.05rem);
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mp-scoreboard__scores {
+    display: flex;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mp-scoreboard__score {
+    display: grid;
+    gap: 1px;
+    justify-items: center;
+    min-width: 0;
+}
+
+.mp-scoreboard__name {
+    max-width: 12ch;
+    overflow: hidden;
+    color: var(--game-text-muted);
+    font-size: clamp(0.68rem, 0.9vw, 0.95rem);
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mp-scoreboard__value {
+    color: var(--game-accent-strong);
+    font-size: clamp(0.95rem, 2vw, 1.25rem);
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+.dark .mp-scoreboard {
+    border-color: rgba(148, 163, 184, 0.2);
+}
+
+@media (max-width: 639.98px) {
+    .mp-scoreboard {
+        grid-template-columns: auto minmax(0, 1fr);
+        padding: 5px 10px;
+    }
+
+    .mp-scoreboard__title {
+        display: none;
+    }
+
+    .mp-scoreboard__scores {
+        justify-content: flex-end;
+        gap: 10px;
+    }
+}
+
+.mp-grid {
+    display: grid;
+    flex: 1;
+    gap: 10px;
+    min-height: 0;
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: minmax(0, 1fr);
 }
 
-.free-game-app[data-screen="multiplayer"] .free-game-mp:not([hidden]) {
-    display: grid;
+.mp-grid[data-count="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 @media (min-width: 640px) {
-    .free-game-mp[data-count="2"],
-    .free-game-mp[data-count="4"] {
+    .mp-grid[data-count="2"] {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
-@media (min-width: 1024px) {
-    .free-game-mp[data-count="3"] {
+@media (min-width: 640px) and (min-aspect-ratio: 1 / 1) {
+    .mp-grid[data-count="3"] {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1024px) {
+    .mp-grid[data-count="3"] {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .mp-grid[data-count="4"] {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
 
@@ -1003,42 +1125,53 @@
 
 .mp-panel__head {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 10px;
+    align-items: center;
+    gap: 8px;
     min-width: 0;
 }
 
+.mp-panel__seat {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--game-accent-soft);
+    color: var(--game-accent-strong);
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+
 .mp-panel__name {
+    flex: 1 1 auto;
     min-width: 0;
     margin: 0;
     overflow: hidden;
     color: var(--game-text);
-    font-size: 1rem;
+    font-size: clamp(0.82rem, 1.6vw, 1rem);
     font-weight: 800;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.mp-panel__stats {
-    display: flex;
+.mp-panel__level {
     flex: none;
-    gap: 12px;
-    margin: 0;
-    color: var(--game-text-muted);
-    font-size: 0.8rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--game-accent-soft);
+    color: var(--game-accent-strong);
+    font-size: 0.7rem;
+    font-weight: 700;
+    white-space: nowrap;
 }
 
-.mp-stat {
-    display: inline-flex;
-    gap: 4px;
-    align-items: baseline;
-}
-
-.mp-stat strong {
-    color: var(--game-text);
-    font-size: 1rem;
+.mp-panel__score {
+    flex: none;
+    color: var(--game-accent-strong);
+    font-size: clamp(0.95rem, 2vw, 1.2rem);
     font-variant-numeric: tabular-nums;
+    font-weight: 800;
 }
 
 .mp-panel__body {
@@ -1177,11 +1310,11 @@
     grid-template-columns: 2rem minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 10px;
-    padding: 8px 10px;
+    padding: clamp(8px, 0.7vw, 14px) clamp(10px, 0.9vw, 16px);
     border: 1px solid rgba(148, 163, 184, 0.24);
     border-radius: 12px;
     color: var(--game-text);
-    font-size: 0.85rem;
+    font-size: clamp(0.85rem, 0.9vw, 1rem);
 }
 
 .mp-ranking__item[data-first] {

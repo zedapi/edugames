@@ -439,6 +439,8 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'touch_hint' => 'Für Touchscreen oder interaktives Board: alle spielen gleichzeitig, jeder auf seinem Feld.',
             'small_screen' => 'Auf diesem Bildschirm spielen zwei. Für drei oder vier öffnen Sie das Spiel auf einem größeren Bildschirm.',
             'time_left' => 'Restzeit',
+            'time_up' => 'Zeit abgelaufen',
+            'your_time' => 'Ihre Zeit',
             'stop' => 'Beenden',
             'stop_confirm' => 'Spiel beenden?',
             'stop_note' => 'Die Runde endet jetzt und es wird kein Ergebnis gezeigt.',

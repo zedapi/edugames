@@ -4,6 +4,7 @@ import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, pers
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
+import { playClip } from '../shared/sound';
 import { GAME_TIME_SECONDS, PREP_TIME_SECONDS, buildSequence } from './core';
 import { initMultiplayerSettings } from './multiplayer-settings';
 import { startMultiplayerSession } from './multiplayer';
@@ -1225,6 +1226,8 @@ function launchMultiplayer(selection) {
         },
         selection,
         i18n: TEXT,
+        title: tr('gameTitle', ''),
+        playSound: (name) => playClip(sounds[name]),
         defaultNames: Array.from(document.querySelectorAll('[data-mp-name]')).map((input) => input.placeholder),
         isNameBlocked: (name) => !isNameAllowed(name),
         analytics: { endpoint: String(FREE_GAME_CONFIG.analyticsUrl || ''), playTokens },

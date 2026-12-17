@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { MAX_LEVEL, fitGridSide, nextLevel } from '../../resources/free-games/colors/core.js';
+import { MAX_LEVEL, PLAYER_BONUS_MS, PLAYER_TIME_MS, extendPlayerTime, fitGridSide, nextLevel } from '../../resources/free-games/colors/core.js';
 import { rankPanels } from '../../resources/free-games/shared/game-core.js';
 import { isSmallScreen, normalizeSelection } from '../../resources/free-games/colors/multiplayer-settings.js';
 
@@ -113,5 +113,20 @@ describe('colors multiplayer level cap', () => {
         assert.equal(nextLevel(29), 30);
         assert.equal(nextLevel(30), 30);
         assert.equal(nextLevel(47), 30);
+    });
+});
+
+describe('colors multiplayer player clock', () => {
+    it('adds the bonus to what is left of the player clock', () => {
+        assert.equal(extendPlayerTime(9000, PLAYER_BONUS_MS), 11000);
+    });
+
+    it('never carries a player past the round ceiling', () => {
+        assert.equal(extendPlayerTime(PLAYER_TIME_MS - 500, PLAYER_BONUS_MS), PLAYER_TIME_MS);
+        assert.equal(extendPlayerTime(PLAYER_TIME_MS, PLAYER_BONUS_MS), PLAYER_TIME_MS);
+    });
+
+    it('keeps a spent clock at zero instead of reviving it with a bonus', () => {
+        assert.equal(extendPlayerTime(-4000, PLAYER_BONUS_MS), 0);
     });
 });

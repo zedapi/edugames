@@ -442,6 +442,8 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'touch_hint' => 'Para pantalla táctil o pizarra interactiva: todos juegan a la vez, cada uno en su tablero.',
             'small_screen' => 'En esta pantalla caben dos jugadores. Para tres o cuatro, abra el juego en una pantalla más grande.',
             'time_left' => 'Tiempo restante',
+            'time_up' => 'Se acabó el tiempo',
+            'your_time' => 'Su tiempo',
             'stop' => 'Detener',
             'stop_confirm' => '¿Detener el juego?',
             'stop_note' => 'La ronda termina ahora y no se muestra ningún resultado.',

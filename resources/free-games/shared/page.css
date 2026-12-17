@@ -808,9 +808,9 @@
 
 .modal-card {
     position: relative;
-    width: min(100%, 440px);
+    width: min(100%, clamp(440px, 34vw, 680px));
     max-height: 100%;
-    padding: 24px;
+    padding: clamp(20px, 1.6vw, 34px);
     border: 1px solid rgba(255, 255, 255, 0.7);
     border-radius: 16px;
     background: var(--game-surface);
@@ -860,7 +860,7 @@
 }
 
 .name-modal-card {
-    width: min(100%, 420px);
+    width: min(100%, clamp(420px, 26vw, 540px));
 }
 
 .name-modal-copy {
@@ -922,8 +922,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 48px;
-    height: 48px;
+    width: clamp(48px, 3.4vw, 64px);
+    height: clamp(48px, 3.4vw, 64px);
     border-radius: 14px;
     background: linear-gradient(145deg, rgba(var(--game-accent-rgb), 0.16), rgba(var(--game-accent-rgb), 0.08));
     color: var(--game-accent-strong);
@@ -943,8 +943,8 @@
 }
 
 .modal-icon svg {
-    width: 24px;
-    height: 24px;
+    width: clamp(24px, 1.7vw, 32px);
+    height: clamp(24px, 1.7vw, 32px);
 }
 
 .modal-icon.wrong {
@@ -965,7 +965,7 @@
 .modal-title {
     margin: 18px 0 0;
     color: var(--game-text);
-    font-size: 1.32rem;
+    font-size: clamp(1.32rem, 1.5vw, 1.75rem);
     font-weight: 800;
     letter-spacing: -0.02em;
 }
@@ -973,7 +973,7 @@
 .modal-score {
     margin-top: 10px;
     color: var(--game-accent-strong);
-    font-size: 2.55rem;
+    font-size: clamp(2.55rem, 3.2vw, 3.4rem);
     font-weight: 800;
     line-height: 0.98;
     letter-spacing: -0.04em;
@@ -995,7 +995,7 @@
 .modal-message {
     margin-top: 12px;
     color: var(--game-text-soft);
-    font-size: 0.95rem;
+    font-size: clamp(0.95rem, 0.9vw, 1.08rem);
     line-height: 1.65;
 }
 
