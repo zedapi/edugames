@@ -740,7 +740,7 @@ class GameContentService
     }
 
     /**
-     * @return array{correct: bool, correct_option_id: int}|null
+     * @return array{correct: bool, correct_option_id: int, duration?: int}|null
      */
     public function gradeOddOneOutAttempt(ContentSet $set, Session $session, int $questionId, int $optionId): ?array
     {
@@ -785,7 +785,13 @@ class GameContentService
             $pass['answers'] = $answers;
             $this->sessionState->put($session, $key, $pass, $this->sessionState->sessionLifetimeSeconds());
 
-            return ['correct' => $correct, 'correct_option_id' => $correctOptionId];
+            $graded = ['correct' => $correct, 'correct_option_id' => $correctOptionId];
+
+            if (count($answers) >= count($served)) {
+                $graded['duration'] = $this->oddOneOutPlayedSeconds($pass);
+            }
+
+            return $graded;
         });
     }
 
@@ -809,7 +815,7 @@ class GameContentService
      * callback records the result and runs only for a round that is ranked.
      *
      * @param  callable(array{slug: string, level: int}, int, int): array<string, mixed>  $record
-     * @return array{ranked: bool, reason: string|null, result: array<string, mixed>|null}
+     * @return array{ranked: bool, reason: string|null, result: array<string, mixed>|null, duration: int}
      */
     public function settleOddOneOutResult(ContentSet $set, Session $session, callable $record): array
     {
@@ -825,10 +831,7 @@ class GameContentService
 
             $score = count(array_filter($answers, fn (mixed $answer): bool => ($answer['correct'] ?? false) === true));
             $elapsed = max(0.0, microtime(true) - (float) ($pass['opened_at'] ?? microtime(true)));
-            $openedAt = (float) ($pass['opened_at'] ?? microtime(true));
-            $lastAnswerAt = max(array_map(fn (mixed $answer): float => (float) ($answer['at'] ?? 0), array_values($answers)));
-            $played = $lastAnswerAt > 0.0 ? max(0.0, $lastAnswerAt - $openedAt) : $elapsed;
-            $duration = min(7200, max(1, (int) ceil($played)));
+            $duration = $this->oddOneOutPlayedSeconds($pass);
             $board = $this->oddOneOutBoard($set);
 
             $reason = match (true) {
@@ -848,8 +851,25 @@ class GameContentService
             $pass['submitted'] = true;
             $this->sessionState->put($session, $key, $pass, $this->sessionState->sessionLifetimeSeconds());
 
-            return ['ranked' => $reason === null, 'reason' => $reason, 'result' => $result];
+            return ['ranked' => $reason === null, 'reason' => $reason, 'result' => $result, 'duration' => $duration];
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $pass
+     */
+    private function oddOneOutPlayedSeconds(array $pass): int
+    {
+        $answers = (array) ($pass['answers'] ?? []);
+        $openedAt = (float) ($pass['opened_at'] ?? microtime(true));
+        $lastAnswerAt = $answers === []
+            ? 0.0
+            : max(array_map(fn (mixed $answer): float => (float) ($answer['at'] ?? 0), array_values($answers)));
+        $played = $lastAnswerAt > 0.0
+            ? max(0.0, $lastAnswerAt - $openedAt)
+            : max(0.0, microtime(true) - $openedAt);
+
+        return min(7200, max(1, (int) ceil($played)));
     }
 
     /**
