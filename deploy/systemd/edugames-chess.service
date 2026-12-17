@@ -1,0 +1,41 @@
+# Chess Socket.IO server for edugames.uz (docs/ai/realtime-production.md,
+# `npm run chess:ws`).
+#
+#     systemctl enable --now edugames-chess.service
+#
+# Install and start this unit BEFORE edugames-chess.service is added to UNITS and
+# REALTIME_UNITS of the host release config: a unit named there before it exists
+# fails the release after its migrations have run. Staging runs the same file as
+# lara-edugames-chess.service on CHESS_PORT=3310 and its own CHESS_ENV.
+#
+# One instance only: queues, rooms, presence and clocks live in process memory.
+# Running games are written to Redis on every move and are restored on start, so
+# a restart loses no game; a release that overlaps two instances still splits
+# the players and is not supported. The server loads the application .env itself
+# (dotenv) from CHESS_ENV, like the other two Node servers, and has no database
+# connection. It exits non-zero when Redis is unreachable at start, so
+# Restart=always with RestartSec is the bounded retry; alert on the restart count.
+# TimeoutStopSec leaves SIGTERM room to finish pending game writes.
+
+[Unit]
+Description=edugames.uz (production) chess Socket.IO server
+After=network-online.target redis-edugames.service
+Wants=network-online.target redis-edugames.service
+
+[Service]
+Type=simple
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/edugames/current
+Environment=CHESS_ENV=/www/wwwroot/edugames/current/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/local/bin/node realtime/chess-server.cjs
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=edugames-chess
+
+[Install]
+WantedBy=multi-user.target

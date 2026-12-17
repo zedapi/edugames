@@ -179,7 +179,7 @@ fi
 analysis "code style (pint)"      vendor/bin/pint --test
 analysis "phpstan"                vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 analysis "phpstan null-safety"    vendor/bin/phpstan analyse -c phpstan-strict.neon --no-progress --memory-limit=1G
-analysis "realtime syntax"        bash -c 'node --check realtime/online-game-server.cjs && node --check realtime/online-quiz-server.cjs'
+analysis "realtime syntax"        bash -c 'node --check realtime/online-game-server.cjs && node --check realtime/online-quiz-server.cjs && node --check realtime/chess-server.cjs'
 analysis "javascript tests"       npm run test:js
 analysis "realtime tests"         npm run test:realtime
 

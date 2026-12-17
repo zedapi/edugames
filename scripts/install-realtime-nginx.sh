@@ -14,7 +14,7 @@ Where the values come from — one of:
                         renderer and the application cannot disagree about it
   --key=<key>           the values given explicitly; then --env is not used.
                         Optional with it: --reverb-port, --game-online-port,
-                        --online-quiz-port, --server-path
+                        --online-quiz-port, --chess-port, --server-path
 
   --php=<bin>           PHP for the Dotenv read (default: php); needs the
                         repository's vendor/autoload.php
@@ -58,8 +58,10 @@ REVERB_PUBLISH_PORT=""
 REVERB_SERVER_PATH=""
 GAME_ONLINE_PORT=""
 ONLINE_QUIZ_PORT=""
+CHESS_PORT=""
 GAME_ONLINE_SOCKET_PATH=""
 ONLINE_QUIZ_SOCKET_PATH=""
+CHESS_SOCKET_PATH=""
 EXPLICIT=0
 
 for arg in "$@"; do
@@ -70,6 +72,7 @@ for arg in "$@"; do
         --reverb-port=*) REVERB_PUBLISH_PORT="${arg#--reverb-port=}"; EXPLICIT=1 ;;
         --game-online-port=*) GAME_ONLINE_PORT="${arg#--game-online-port=}"; EXPLICIT=1 ;;
         --online-quiz-port=*) ONLINE_QUIZ_PORT="${arg#--online-quiz-port=}"; EXPLICIT=1 ;;
+        --chess-port=*) CHESS_PORT="${arg#--chess-port=}"; EXPLICIT=1 ;;
         --server-path=*) REVERB_SERVER_PATH="${arg#--server-path=}"; EXPLICIT=1 ;;
         --template=*) TEMPLATE_OVERRIDE="${arg#--template=}" ;;
         --target=*) TARGET="${arg#--target=}" ;;
@@ -113,7 +116,7 @@ if [ -n "$ENV_FILE" ] && [ "$EXPLICIT" -eq 0 ]; then
             ->immutable()
             ->make();
         Dotenv\Dotenv::create($repository, dirname($argv[2]), basename($argv[2]))->load();
-        foreach (["REVERB_APP_KEY", "REVERB_PUBLISH_PORT", "REVERB_SERVER_PATH", "GAME_ONLINE_PORT", "ONLINE_QUIZ_PORT", "GAME_ONLINE_SOCKET_PATH", "ONLINE_QUIZ_SOCKET_PATH"] as $name) {
+        foreach (["REVERB_APP_KEY", "REVERB_PUBLISH_PORT", "REVERB_SERVER_PATH", "GAME_ONLINE_PORT", "ONLINE_QUIZ_PORT", "CHESS_PORT", "GAME_ONLINE_SOCKET_PATH", "ONLINE_QUIZ_SOCKET_PATH", "CHESS_SOCKET_PATH"] as $name) {
             $value = $repository->get($name);
             if (str_contains((string) $value, "\n")) {
                 fwrite(STDERR, $name." spans more than one line\n");
@@ -130,8 +133,10 @@ if [ -n "$ENV_FILE" ] && [ "$EXPLICIT" -eq 0 ]; then
             REVERB_SERVER_PATH) REVERB_SERVER_PATH="$value" ;;
             GAME_ONLINE_PORT) GAME_ONLINE_PORT="$value" ;;
             ONLINE_QUIZ_PORT) ONLINE_QUIZ_PORT="$value" ;;
+            CHESS_PORT) CHESS_PORT="$value" ;;
             GAME_ONLINE_SOCKET_PATH) GAME_ONLINE_SOCKET_PATH="$value" ;;
             ONLINE_QUIZ_SOCKET_PATH) ONLINE_QUIZ_SOCKET_PATH="$value" ;;
+            CHESS_SOCKET_PATH) CHESS_SOCKET_PATH="$value" ;;
         esac
     done <<< "$ENV_VALUES"
 fi
@@ -139,6 +144,7 @@ fi
 [ -n "$REVERB_PUBLISH_PORT" ] || REVERB_PUBLISH_PORT=8080
 [ -n "$GAME_ONLINE_PORT" ] || GAME_ONLINE_PORT=3100
 [ -n "$ONLINE_QUIZ_PORT" ] || ONLINE_QUIZ_PORT=3200
+[ -n "$CHESS_PORT" ] || CHESS_PORT=3300
 
 # The key lands inside an nginx `location =` prefix and inside a regex. Anything
 # outside this set could end the directive or add a second one, so a key that
@@ -149,20 +155,20 @@ printf '%s\n' "$REVERB_APP_KEY" | grep -qE '^[A-Za-z0-9._~-]{8,128}$' \
     || die "REVERB_APP_KEY is not renderable into an nginx location (allowed: 8-128 of A-Z a-z 0-9 . _ ~ -)"
 REVERB_APP_KEY_RE="$(printf '%s' "$REVERB_APP_KEY" | sed -e 's/[.]/\\./g' -e 's/[-]/\\-/g')"
 
-for pair in "REVERB_PUBLISH_PORT=$REVERB_PUBLISH_PORT" "GAME_ONLINE_PORT=$GAME_ONLINE_PORT" "ONLINE_QUIZ_PORT=$ONLINE_QUIZ_PORT"; do
+for pair in "REVERB_PUBLISH_PORT=$REVERB_PUBLISH_PORT" "GAME_ONLINE_PORT=$GAME_ONLINE_PORT" "ONLINE_QUIZ_PORT=$ONLINE_QUIZ_PORT" "CHESS_PORT=$CHESS_PORT"; do
     name="${pair%%=*}"; value="${pair#*=}"
     printf '%s\n' "$value" | grep -qE '^[1-9][0-9]{0,4}$' && [ "$value" -le 65535 ] \
         || die "$name is not a port: $value"
 done
 
 # deploy/nginx/canonical-path.conf hardcodes the trailing-slash exemption for
-# these three prefixes and is not rendered, so a host that moved one of them
+# these four prefixes and is not rendered, so a host that moved one of them
 # would get a proxy location whose Socket.IO long-polling requests are 301'd
 # away — the failure recorded as CR-02 in
 # reports/production-readiness/2026-09-21-code-review.md. Refuse rather than
 # render a prefix that file does not exempt. An empty value means "unset", which
 # is the committed default for REVERB_SERVER_PATH.
-for pair in "REVERB_SERVER_PATH=$REVERB_SERVER_PATH:" "GAME_ONLINE_SOCKET_PATH=$GAME_ONLINE_SOCKET_PATH:/socket.io" "ONLINE_QUIZ_SOCKET_PATH=$ONLINE_QUIZ_SOCKET_PATH:/socket.io-quiz"; do
+for pair in "REVERB_SERVER_PATH=$REVERB_SERVER_PATH:" "GAME_ONLINE_SOCKET_PATH=$GAME_ONLINE_SOCKET_PATH:/socket.io" "ONLINE_QUIZ_SOCKET_PATH=$ONLINE_QUIZ_SOCKET_PATH:/socket.io-quiz" "CHESS_SOCKET_PATH=$CHESS_SOCKET_PATH:/socket.io-chess"; do
     name="${pair%%=*}"; rest="${pair#*=}"; value="${rest%:*}"; allowed="${rest##*:}"
     [ "$value" = "$allowed" ] || [ "$value" = "" ] \
         || die "$name is set to '$value'; deploy/nginx/canonical-path.conf exempts only '${allowed:-/app}' from its trailing-slash 301 and is not rendered, so moving this prefix would 301 away the long-polling handshake. Render that file from the same key first"
@@ -170,6 +176,7 @@ done
 
 [ -n "$GAME_ONLINE_SOCKET_PATH" ] || GAME_ONLINE_SOCKET_PATH="/socket.io"
 [ -n "$ONLINE_QUIZ_SOCKET_PATH" ] || ONLINE_QUIZ_SOCKET_PATH="/socket.io-quiz"
+[ -n "$CHESS_SOCKET_PATH" ] || CHESS_SOCKET_PATH="/socket.io-chess"
 
 RENDERED="$(cat "$TEMPLATE")"
 RENDERED="${RENDERED//__REVERB_APP_KEY_RE__/$REVERB_APP_KEY_RE}"
@@ -180,6 +187,8 @@ RENDERED="${RENDERED//__GAME_ONLINE_PORT__/$GAME_ONLINE_PORT}"
 RENDERED="${RENDERED//__GAME_ONLINE_SOCKET_PATH__/$GAME_ONLINE_SOCKET_PATH}"
 RENDERED="${RENDERED//__ONLINE_QUIZ_PORT__/$ONLINE_QUIZ_PORT}"
 RENDERED="${RENDERED//__ONLINE_QUIZ_SOCKET_PATH__/$ONLINE_QUIZ_SOCKET_PATH}"
+RENDERED="${RENDERED//__CHESS_PORT__/$CHESS_PORT}"
+RENDERED="${RENDERED//__CHESS_SOCKET_PATH__/$CHESS_SOCKET_PATH}"
 
 # A placeholder the template gained and this script does not know would other-
 # wise install a literal `__NAME__` into a location and 404 the handshake.

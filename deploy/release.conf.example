@@ -12,6 +12,13 @@ NPM_REGISTRY="https://registry.npmjs.org"
 GIT_REMOTE="https://github.com/zedapi/edugames.git"
 
 FPM_RELOAD="systemctl reload php8.3-fpm"
+# Chess: install and start deploy/systemd/edugames-chess.service first, then append
+#   UNITS           edugames-chess.service
+#   REALTIME_UNITS  edugames-chess.service=http://127.0.0.1:3300/healthz   (staging: 3310)
+# to the HOST config. A unit named here before it exists fails the release after its
+# migrations ran. The committed deploy/release/*.conf stay as the hosts have them
+# (verify-release-config.sh compares them byte for byte). Chess reports rooms: 0
+# on /healthz, so a release does not drain for games that survive a restart.
 UNITS="edugames-queue.service edugames-reverb.service edugames-game-online.service edugames-online-quiz.service"
 REALTIME_UNITS="edugames-game-online.service=http://127.0.0.1:3100/healthz edugames-online-quiz.service=http://127.0.0.1:3200/healthz"
 REALTIME_DRAIN_SECONDS=300

@@ -89,6 +89,30 @@ else
     fail "a prefix whose long-polling handshake would be 301'd was rendered"
 fi
 
+if run "${EXPLICIT[@]}" --chess-port=3310 --dry-run \
+    && grep -q '^location \^~ /socket.io-chess/ {$' "$WORK/out" \
+    && grep -q 'proxy_pass http://127.0.0.1:3310;' "$WORK/out"; then
+    pass "the chess location renders on the port it was given"
+else
+    fail "the chess location did not render on --chess-port"
+fi
+
+if run "${EXPLICIT[@]}" --dry-run && grep -q 'proxy_pass http://127.0.0.1:3300;' "$WORK/out"; then
+    pass "the chess port defaults to production's 3300"
+else
+    fail "the chess port has no default"
+fi
+
+if ! run "${EXPLICIT[@]}" --chess-port=99999 --dry-run && grep -q 'CHESS_PORT is not a port' "$WORK/err"; then
+    pass "a chess port out of range stops the render"
+else
+    fail "an out-of-range chess port was rendered"
+fi
+
+grep -q 'socket\\.io-chess' "$REPO_DIR/deploy/nginx/canonical-path.conf" \
+    && pass "canonical-path.conf exempts the chess prefix from the trailing-slash 301" \
+    || fail "canonical-path.conf does not exempt /socket.io-chess/, so every chess handshake would be redirected"
+
 cat > "$WORK/template" <<'TPL'
 location = /app/__REVERB_APP_KEY__ { proxy_pass http://127.0.0.1:__REVERB_PUBLISH_PORT__; }
 location = /__A_NEW_PLACEHOLDER__ { return 404; }
@@ -112,6 +136,7 @@ APP_URL=https://edugames.uz
 REVERB_APP_KEY=wrongfirstvalue0001
 export GAME_ONLINE_PORT=3100
 ONLINE_QUIZ_PORT=3200 # the quiz port
+CHESS_PORT=3310
 REVERB_PUBLISH_PORT = 8080
 REVERB_SERVER_PATH=
 REVERB_APP_KEY="$KEY"
@@ -122,7 +147,8 @@ if [ -r "$REPO_DIR/vendor/autoload.php" ] && command -v "$PHP_BIN" >/dev/null 2>
         if grep -q "^location = /app/$KEY {\$" "$WORK/out" \
             && grep -q 'proxy_pass http://127.0.0.1:8080;' "$WORK/out" \
             && grep -q 'proxy_pass http://127.0.0.1:3100;' "$WORK/out" \
-            && grep -q 'proxy_pass http://127.0.0.1:3200;' "$WORK/out"; then
+            && grep -q 'proxy_pass http://127.0.0.1:3200;' "$WORK/out" \
+            && grep -q 'proxy_pass http://127.0.0.1:3310;' "$WORK/out"; then
             pass "the .env is read as the application reads it: last duplicate wins, export stripped, inline comment stripped, spaces around = tolerated, quotes stripped"
         else
             fail "the .env read disagrees with phpdotenv: $(grep -o 'location = /app/[A-Za-z0-9]*' "$WORK/out" | head -1)"

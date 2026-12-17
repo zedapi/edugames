@@ -304,6 +304,7 @@ jobs:
         run: |
           node --check realtime/online-game-server.cjs
           node --check realtime/online-quiz-server.cjs
+          node --check realtime/chess-server.cjs
 
       - name: Run JavaScript tests
         if: needs.scope.outputs.skip_analysis != 'true'
