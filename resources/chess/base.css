@@ -385,8 +385,13 @@ html.dark {
     line-height: normal;
 }
 
+:root:has(#cookieConsentBanner:not([hidden])) .chess-play {
+    --chess-consent-clearance: var(--app-cookie-consent-reserve, 0px);
+}
+
 .chess-play {
-    --chess-board-size: min(100vw, max(15rem, calc(100dvh - var(--chess-chrome, 19rem))));
+    --chess-consent-clearance: 0px;
+    --chess-board-size: min(100vw, max(15rem, calc(100dvh - var(--chess-chrome, 19rem) - var(--chess-consent-clearance))));
     display: grid;
     min-height: 100dvh;
     align-content: start;
@@ -403,7 +408,7 @@ html.dark {
     row-gap: 0.5rem;
     background: var(--chess-surface);
     color: var(--chess-text);
-    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--chess-consent-clearance) + max(0.75rem, env(safe-area-inset-bottom)));
 }
 
 .chess-play--coach {
@@ -746,7 +751,7 @@ html.dark {
 
 @media (min-width: 1024px) {
     .chess-play {
-        --chess-board-size: min(calc(100vw - 27.5rem), calc(100dvh - 6.5rem));
+        --chess-board-size: min(calc(100vw - 27.5rem), calc(100dvh - 6.5rem - var(--chess-consent-clearance)));
         grid-template-columns: var(--chess-board-size) 23.75rem;
         grid-template-areas:
             'head head'
@@ -790,13 +795,13 @@ html.dark {
 
 @media (min-width: 768px) and (max-width: 1023.98px) {
     .chess-play {
-        --chess-board-size: min(36rem, 100vw, max(15rem, calc(100dvh - var(--chess-chrome, 19rem))));
+        --chess-board-size: min(36rem, 100vw, max(15rem, calc(100dvh - var(--chess-chrome, 19rem) - var(--chess-consent-clearance))));
     }
 }
 
 @media (orientation: landscape) and (max-height: 559.98px) {
     .chess-play {
-        --chess-board-size: min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)), calc(100vw - 14.75rem - env(safe-area-inset-left) - env(safe-area-inset-right)));
+        --chess-board-size: min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--chess-consent-clearance)), calc(100vw - 14.75rem - env(safe-area-inset-left) - env(safe-area-inset-right)));
         height: 100dvh;
         min-height: 0;
         overflow: hidden;
@@ -813,7 +818,7 @@ html.dark {
         row-gap: 0.375rem;
         justify-content: stretch;
         align-content: stretch;
-        padding: env(safe-area-inset-top) max(env(safe-area-inset-right), 0.75rem) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        padding: env(safe-area-inset-top) max(env(safe-area-inset-right), 0.75rem) calc(env(safe-area-inset-bottom) + var(--chess-consent-clearance)) env(safe-area-inset-left);
     }
 
     .chess-play__board {
