@@ -693,7 +693,7 @@ class GameContentService
                 ->filter(fn (ContentItem $item): bool => in_array((int) $item->getKey(), $onlyIds, true))
                 ->sortBy(fn (ContentItem $item): int => (int) array_search((int) $item->getKey(), $onlyIds, true));
         } else {
-            $items = $items->shuffle()->take((int) config('games.odd_one_out.round_questions'));
+            $items = $items->shuffle()->take((int) config('games.odd_one_out.round_questions', 10));
         }
 
         return $items
@@ -830,14 +830,13 @@ class GameContentService
             abort_if(($pass['submitted'] ?? false) === true, 409);
 
             $score = count(array_filter($answers, fn (mixed $answer): bool => ($answer['correct'] ?? false) === true));
-            $elapsed = max(0.0, microtime(true) - (float) ($pass['opened_at'] ?? microtime(true)));
             $duration = $this->oddOneOutPlayedSeconds($pass);
             $board = $this->oddOneOutBoard($set);
 
             $reason = match (true) {
                 $board === null => 'not_official_set',
                 $score === 0 => 'no_correct_answer',
-                $elapsed < $score * (float) config('games.odd_one_out.min_seconds_per_answer', 1.0) => 'too_fast',
+                $duration < $score * (float) config('games.odd_one_out.min_seconds_per_answer', 1.0) => 'too_fast',
                 $this->oddOneOutSmallestGap($answers) < (float) config('games.odd_one_out.min_answer_gap_seconds', 0.5) => 'answers_too_close',
                 default => null,
             };
