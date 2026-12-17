@@ -182,6 +182,7 @@ export function createDom(nodes) {
 export const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName = 'Player', storage = {} }) {
+    const audio = [];
     const view = readFileSync(new URL(`../../../resources/views/pages/games/free/${game}.blade.php`, import.meta.url), 'utf8');
     const strip = (relative) => readFileSync(new URL(`../../../${relative}`, import.meta.url), 'utf8')
         .replace(/^import .*?;$/gm, '')
@@ -255,8 +256,22 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         clearInterval: window.clearInterval,
         requestAnimationFrame: window.requestAnimationFrame,
         cancelAnimationFrame: window.cancelAnimationFrame,
-        Audio: function Audio() {
-            return { play: () => Promise.resolve(), pause: () => {}, load: () => {}, addEventListener: () => {}, cloneNode() { return this; } };
+        Audio: function Audio(source) {
+            const track = {
+                src: source ?? '',
+                paused: true,
+                plays: 0,
+                currentTime: 0,
+                play() { track.paused = false; track.plays += 1; return Promise.resolve(); },
+                pause() { track.paused = true; },
+                load: () => {},
+                addEventListener: () => {},
+                cloneNode() { return this; },
+            };
+
+            audio.push(track);
+
+            return track;
         },
         MutationObserver: function MutationObserver() {
             return { observe: () => {}, disconnect: () => {}, takeRecords: () => [] };
@@ -311,6 +326,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
     vm.runInContext(`${gate}\n${core}\n${script}`, context);
 
     return {
+        audio,
         context,
         document,
         elements,

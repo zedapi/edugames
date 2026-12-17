@@ -41,6 +41,37 @@ async function failFirstStart(game, failure) {
     };
 }
 
+async function refuseFirstStartByGate(game) {
+    const fetch = async (url) => {
+        if (String(url).startsWith('/round')) {
+            const body = { ok: false, code: 'guest_round_quota', guest_gate: { mode: 'hard', remaining: 0 } };
+
+            return { ok: false, status: 403, text: async () => JSON.stringify(body), json: async () => body };
+        }
+
+        return { ok: true, status: 200, text: async () => '{"ok":true,"words":[]}', json: async () => ({ ok: true, words: [] }) };
+    };
+    const harness = loadFreeGame(game, { fetch, i18n: { roundBlocked: MESSAGE } });
+
+    for (let pass = 0; pass < 5; pass += 1) await settle();
+
+    harness.click('ma-start-btn');
+
+    for (let pass = 0; pass < 10; pass += 1) await settle();
+
+    return harness;
+}
+
+describe('mental arithmetic guest gate refusal', () => {
+    it('stops the intro music the start gesture began', async () => {
+        const harness = await refuseFirstStartByGate('mental-arithmetic');
+        const played = harness.audio.filter((track) => track.plays > 0);
+
+        assert.ok(played.length > 0, 'the start gesture began a track');
+        assert.deepEqual(played.filter((track) => !track.paused), [], 'no track is left playing over the gate');
+    });
+});
+
 describe('free game first start failure', () => {
     for (const game of ['colors', 'memory', 'mental-arithmetic']) {
         for (const failure of ['refused', 'network']) {
