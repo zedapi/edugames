@@ -1,7 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const test = require("node:test");
+const { test } = require("./support/gate.cjs");
 const { inProcess, mintToken, user, until } = require("./support/harness.cjs");
 
 function clockAt() {

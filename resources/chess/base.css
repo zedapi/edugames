@@ -24,6 +24,9 @@
     --chess-warn-soft: #fffaeb;
     --chess-warn-ink: #93370d;
     --chess-focus: #465fff;
+    --chess-brand-fill: var(--chess-brand);
+    --chess-brand-fill-hover: var(--chess-brand-hover);
+    --chess-danger-fill: var(--chess-danger);
     --chess-radius: 10px;
     --chess-last: #f6e27a;
     --chess-board-light: #f0d9b5;
@@ -52,6 +55,9 @@ html.dark {
     --chess-warn-soft: rgba(247, 144, 9, 0.14);
     --chess-warn-ink: #fec84b;
     --chess-focus: #98a8ff;
+    --chess-brand-fill: #465fff;
+    --chess-brand-fill-hover: #3641f5;
+    --chess-danger-fill: #b42318;
 }
 
 .chess-sr {
@@ -113,13 +119,13 @@ html.dark {
 }
 
 .chess-btn--primary {
-    border-color: var(--chess-brand);
-    background: var(--chess-brand);
+    border-color: var(--chess-brand-fill);
+    background: var(--chess-brand-fill);
     color: #ffffff;
 }
 
 .chess-btn--primary:hover {
-    background: var(--chess-brand-hover);
+    background: var(--chess-brand-fill-hover);
 }
 
 .chess-btn--soft {
@@ -503,13 +509,14 @@ html.dark {
 }
 
 .chess-strip__meta {
+    display: -webkit-box;
     margin: 0;
     overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     font-size: 0.875rem;
     line-height: 1.3;
     color: var(--chess-muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .chess-strip__turn {

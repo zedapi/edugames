@@ -1,7 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const test = require("node:test");
+const { test } = require("./support/gate.cjs");
 const Redis = require("ioredis");
 const { startStack, pair, playLine, sleep, until } = require("./support/harness.cjs");
 

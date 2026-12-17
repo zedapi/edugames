@@ -1918,27 +1918,6 @@ html.dark .chess-clock--running {
     }
 }
 
-:root {
-    --chess-brand-fill: var(--chess-brand);
-    --chess-brand-fill-hover: var(--chess-brand-hover);
-    --chess-danger-fill: var(--chess-danger);
-}
-
-html.dark {
-    --chess-brand-fill: #465fff;
-    --chess-brand-fill-hover: #3641f5;
-    --chess-danger-fill: #b42318;
-}
-
-.chess-btn--primary {
-    border-color: var(--chess-brand-fill);
-    background: var(--chess-brand-fill);
-}
-
-.chess-btn--primary:hover {
-    background: var(--chess-brand-fill-hover);
-}
-
 .chess-avatar--you {
     background: var(--chess-brand-fill);
 }
@@ -1970,14 +1949,6 @@ html.dark {
 
 .chess-rows-list__row:nth-child(odd) {
     background: var(--chess-surface-2);
-}
-
-.chess-play--online .chess-strip__meta {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    white-space: normal;
 }
 
 @media (min-width: 1024px) and (min-height: 560px) {

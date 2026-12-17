@@ -1,7 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const test = require("node:test");
+const { test } = require("./support/gate.cjs");
 const { startStack, pair, sleep, until, mintToken, inProcess } = require("./support/harness.cjs");
 
 async function tenGames(game) {

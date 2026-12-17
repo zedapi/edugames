@@ -1,7 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const test = require("node:test");
+const { test } = require("./support/gate.cjs");
 const { startStack, sleep, until, containsKey } = require("./support/harness.cjs");
 
 const ARENA = "5e8f6f0c-3b1a-4c1d-8a77-9a8b7c6d5e4f";

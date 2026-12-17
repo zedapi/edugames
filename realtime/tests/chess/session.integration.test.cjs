@@ -1,7 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const test = require("node:test");
+const { test } = require("./support/gate.cjs");
 const { startStack, sleep, until, mintToken } = require("./support/harness.cjs");
 
 const nowSec = () => Math.floor(Date.now() / 1000);

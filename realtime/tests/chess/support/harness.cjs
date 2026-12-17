@@ -4,12 +4,13 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const net = require("node:net");
+const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { io } = require("socket.io-client");
 
 const SERVER = path.resolve(__dirname, "../../../chess-server.cjs");
-const QA_ROOT = "/root/projects/edugames.uz/qa";
+const QA_ROOT = path.join(process.env.RUNNER_TEMP || os.tmpdir(), "chess-realtime-tests");
 const TOKEN_SECRET = "t".repeat(40);
 const INTERNAL_SECRET = "i".repeat(40);
 const SOCKET_PATH = "/socket.io-chess";
@@ -364,6 +365,7 @@ async function startStack(options = {}) {
   const redis = options.redis || (await startRedis());
   const laravel = await startLaravel(people);
   const port = await freePort();
+  fs.mkdirSync(QA_ROOT, { recursive: true });
   const cwd = fs.mkdtempSync(path.join(QA_ROOT, "chess-cwd-"));
   const clients = [];
   let server = startServer({ port, redisPort: redis.port, laravelUrl: laravel.url, cwd, env: options.env });
