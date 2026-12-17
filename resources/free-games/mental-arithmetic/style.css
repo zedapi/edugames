@@ -1519,6 +1519,10 @@
     }
 }
 
+.ma-summary-card .modal-title[data-modal-initial]:focus {
+    outline: none;
+}
+
 .ma-summary-card .modal-close {
     width: 40px;
     height: 40px;
