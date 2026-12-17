@@ -222,6 +222,56 @@ it('stores the time of the last answer, not the time the result is sent', functi
     expect((int) FreeGameRanking::query()->sole()->duration_seconds)->toBe(80);
 });
 
+it('answers the last check with the play time, and the result and the board carry that same number', function (): void {
+    $set = ooorSet('medium');
+    $questions = ooorOpen($set, $this->sessionId);
+
+    foreach (array_slice($questions, 0, 9) as $question) {
+        ooorAnswer($this, $set, $question, true)->assertOk();
+    }
+
+    ooorRetime($set, $this->sessionId, 300.0, fn (int $i): float => 8.0);
+
+    $shown = (int) ooorAnswer($this, $set, $questions[9], true)->assertOk()->json('data.duration');
+    $saved = ooorSubmit($this, $set)->assertOk()->assertJsonPath('data.ranked', true);
+
+    expect($shown)->toBeGreaterThanOrEqual(299)
+        ->and((int) $saved->json('data.duration'))->toBe($shown)
+        ->and((int) FreeGameRanking::query()->sole()->duration_seconds)->toBe($shown);
+});
+
+it('answers a check that is not the last one without a play time', function (): void {
+    $set = ooorSet();
+    $questions = ooorOpen($set, $this->sessionId);
+
+    ooorAnswer($this, $set, $questions[0], true)->assertOk()->assertJsonMissingPath('data.duration');
+});
+
+it('refuses a round answered faster than the floor even when the result is sent much later', function (): void {
+    $set = ooorSet('medium');
+    $questions = ooorOpen($set, $this->sessionId);
+    ooorPlay($this, $set, $questions, 10);
+    // Answers paced just above the gap floor, then the submit padded far past the
+    // per-answer floor: the floor must read the play time, not the time to submit.
+    ooorRetime($set, $this->sessionId, 300.0, fn (int $i): float => 0.6);
+
+    ooorSubmit($this, $set)
+        ->assertOk()
+        ->assertJsonPath('data.ranked', false)
+        ->assertJsonPath('data.reason', 'too_fast');
+
+    expect(FreeGameRanking::query()->count())->toBe(0);
+});
+
+it('serves the shipped round size when the configuration block is absent', function (): void {
+    $set = ooorSet();
+    // A host booting this release against an older configuration cache resolves the
+    // whole block to nothing, the way SEC-08's two floors did before PR #77.
+    config(['games.odd_one_out' => []]);
+
+    expect(app(GameContentService::class)->oddOneOutQuestions($set, 'uz'))->toHaveCount(10);
+});
+
 it('refuses a result request that is not from the game page and writes nothing', function (): void {
     $set = ooorSet();
     ooorHumanRound($this, $set, $this->sessionId, 7);
