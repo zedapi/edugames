@@ -1,5 +1,7 @@
 "use strict";
 
+const REJECTED_TTL_SECONDS = 30 * 24 * 60 * 60;
+
 const KEYS = {
   game: (id) => "chess:v1:game:" + id,
   games: "chess:v1:games",
@@ -75,6 +77,7 @@ function createStore(redis, ttlSeconds) {
         redis
           .multi()
           .hset(KEYS.rejected, id, JSON.stringify({ payload, detail }))
+          .expire(KEYS.rejected, REJECTED_TTL_SECONDS)
           .hdel(KEYS.results, id),
       );
     },

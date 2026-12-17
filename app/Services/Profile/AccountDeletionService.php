@@ -15,6 +15,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -327,6 +328,34 @@ class AccountDeletionService
             if ($this->hasColumns($table, ['user_id'])) {
                 DB::table($table)->where('user_id', $userId)->delete();
             }
+        }
+
+        $this->deleteRejectedChessResults($userId);
+    }
+
+    private function deleteRejectedChessResults(int $userId): void
+    {
+        try {
+            $redis = Redis::connection('chess');
+            $stale = [];
+
+            foreach ((array) $redis->hgetall('chess:v1:results:rejected') as $gameId => $raw) {
+                $payload = json_decode((string) $raw, true)['payload'] ?? null;
+
+                if (! is_array($payload)) {
+                    continue;
+                }
+
+                if ((int) ($payload['white_user_id'] ?? 0) === $userId || (int) ($payload['black_user_id'] ?? 0) === $userId) {
+                    $stale[] = (string) $gameId;
+                }
+            }
+
+            if ($stale !== []) {
+                $redis->hdel('chess:v1:results:rejected', ...$stale);
+            }
+        } catch (Throwable $exception) {
+            Log::warning('Account deletion could not clear rejected chess results.', ['exception' => $exception::class]);
         }
     }
 
