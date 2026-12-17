@@ -384,6 +384,24 @@ it('refuses a revealed-answer replay played at machine speed on the rate floor',
     expect(FreeGameRanking::query()->count())->toBe(0);
 });
 
+it('still refuses a machine-speed replay when both floor keys are absent from the configuration', function (): void {
+    $block = config('games.odd_one_out');
+    unset($block['min_seconds_per_answer'], $block['min_answer_gap_seconds']);
+    config(['games.odd_one_out' => $block]);
+
+    expect(config('games.odd_one_out'))->not->toHaveKeys(['min_seconds_per_answer', 'min_answer_gap_seconds']);
+
+    $set = ooorSet();
+    ooorRevealedReplay($this, $set, $this->sessionId);
+
+    ooorSubmit($this, $set)
+        ->assertOk()
+        ->assertJsonPath('data.ranked', false)
+        ->assertJsonPath('data.reason', 'too_fast');
+
+    expect(FreeGameRanking::query()->count())->toBe(0);
+});
+
 it('ranks a revealed-answer replay paced above both floors because the floors bound rate and not knowledge', function (): void {
     $set = ooorSet();
     ooorRevealedReplay($this, $set, $this->sessionId);

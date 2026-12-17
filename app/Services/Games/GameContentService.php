@@ -831,8 +831,8 @@ class GameContentService
             $reason = match (true) {
                 $board === null => 'not_official_set',
                 $score === 0 => 'no_correct_answer',
-                $elapsed < $score * (float) config('games.odd_one_out.min_seconds_per_answer') => 'too_fast',
-                $this->oddOneOutSmallestGap($answers) < (float) config('games.odd_one_out.min_answer_gap_seconds') => 'answers_too_close',
+                $elapsed < $score * (float) config('games.odd_one_out.min_seconds_per_answer', 1.0) => 'too_fast',
+                $this->oddOneOutSmallestGap($answers) < (float) config('games.odd_one_out.min_answer_gap_seconds', 0.5) => 'answers_too_close',
                 default => null,
             };
 
