@@ -13,7 +13,7 @@ use Throwable;
 
 class LogGameRoundRefusals
 {
-    private const STATUSES = [403, 409, 422];
+    private const STATUSES = [403, 409, 422, 429];
 
     private const WINDOW_SECONDS = 60;
 
@@ -22,11 +22,13 @@ class LogGameRoundRefusals
         $response = $next($request);
         $status = $response->getStatusCode();
 
-        if (in_array($status, self::STATUSES, true)) {
+        $unranked = $this->unrankedReason($response);
+
+        if (in_array($status, self::STATUSES, true) || $unranked !== null) {
             $this->report(
                 $game === '*' ? (string) $request->route('game') : $game,
                 $endpoint,
-                $this->reason($response),
+                $unranked ?? $this->reason($response),
                 $status,
                 QueryParam::string($request, 'retry') === '1',
             );
@@ -57,6 +59,30 @@ class LogGameRoundRefusals
         }
 
         Log::warning('games.round_refused', $context);
+    }
+
+    /**
+     * A round the server declined to rank answers 200 with its cause in the body, so the
+     * status alone cannot see it.
+     */
+    private function unrankedReason(Response $response): ?string
+    {
+        if (! $response instanceof JsonResponse) {
+            return null;
+        }
+
+        $data = $response->getData(true);
+        $payload = is_array($data) ? ($data['data'] ?? null) : null;
+
+        if (! is_array($payload) || ($payload['ranked'] ?? null) !== false) {
+            return null;
+        }
+
+        $reason = $payload['reason'] ?? null;
+
+        return is_string($reason) && preg_match('/^[a-z0-9_]{1,48}$/', $reason) === 1
+            ? 'unranked_'.$reason
+            : 'unranked';
     }
 
     private function reason(Response $response): string
