@@ -9,6 +9,7 @@
         "dev": "vite",
         "game-online:ws": "node realtime/online-game-server.cjs",
         "online-quiz:ws": "node realtime/online-quiz-server.cjs",
+        "chess:ws": "node realtime/chess-server.cjs",
         "test:browser": "playwright test --config=tests/browser/playwright.config.js",
         "test:js": "node --test \"tests/js/**/*.test.mjs\"",
         "test:realtime": "node --test \"realtime/tests/**/*.test.cjs\""
@@ -29,6 +30,8 @@
         "@openpageflip/core": "0.7.0",
         "@socket.io/redis-adapter": "^8.3.0",
         "alpinejs": "^3.15.12",
+        "chess.js": "1.4.0",
+        "cm-chessboard": "8.15.8",
         "dotenv": "^17.2.2",
         "gsap": "^3.15.0",
         "ioredis": "^5.8.1",
