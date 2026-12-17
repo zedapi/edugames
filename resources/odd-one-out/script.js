@@ -217,6 +217,14 @@ class OddOneOutGame {
         byId("timerValue").textContent = formatTime(this.elapsed);
     }
 
+    applyServerDuration(duration) {
+        if (!Number.isFinite(duration) || duration <= 0) return;
+
+        this.elapsed = duration;
+        byId("timerValue").textContent = formatTime(duration);
+        byId("finalTime").textContent = formatTime(duration);
+    }
+
     renderEmpty() {
         const note = document.createElement("p");
         note.className = "oo-empty";
@@ -325,7 +333,7 @@ class OddOneOutGame {
 
             if (typeof payload?.data?.correct !== "boolean" || !Number.isFinite(correctOptionId)) return null;
 
-            return { correct: payload.data.correct, correctOptionId };
+            return { correct: payload.data.correct, correctOptionId, duration: Number(payload.data.duration) };
         } catch {
             return null;
         }
@@ -391,6 +399,7 @@ class OddOneOutGame {
 
         if (isLast) {
             this.stopTimer();
+            this.applyServerDuration(verdict.duration);
         }
 
         window.setTimeout(() => {
@@ -531,6 +540,7 @@ class OddOneOutGame {
         this.saved = true;
         this.saving = false;
         this.closeForm();
+        this.applyServerDuration(Number(data.duration));
 
         if (data.ranked !== true) {
             this.setRankStatus(this.unrankedMessage(data.reason));

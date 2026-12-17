@@ -481,7 +481,7 @@ class GamePlayController extends Controller
             ),
         );
 
-        $data = ['ranked' => $settled['ranked']];
+        $data = ['ranked' => $settled['ranked'], 'duration' => $settled['duration']];
 
         if ($settled['result'] !== null) {
             $data['updated'] = (bool) $settled['result']['updated'];
@@ -514,8 +514,14 @@ class GamePlayController extends Controller
 
         abort_if($result === null, 409);
 
+        $data = ['correct' => $result['correct'], 'correct_option_id' => $result['correct_option_id']];
+
+        if (array_key_exists('duration', $result)) {
+            $data['duration'] = $result['duration'];
+        }
+
         return response()
-            ->json(['data' => ['correct' => $result['correct'], 'correct_option_id' => $result['correct_option_id']]])
+            ->json(['data' => $data])
             ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
