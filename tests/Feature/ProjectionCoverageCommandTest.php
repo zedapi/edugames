@@ -38,7 +38,7 @@ it('counts owner and non-owner access per source and target exactly as the proje
     $projection = app(GameProjectionService::class);
 
     expect($report['summary']['scanned'])->toBe(2)
-        ->and($report['matrix'])->toHaveCount(7)
+        ->and($report['matrix'])->toHaveCount(8)
         ->and($report['matrix'][GameContentService::GAME_JEOPARDY][GameContentService::GAME_TUG_OF_WAR]['sets'])->toBe(0)
         ->and($report['matrix'][GameContentService::GAME_TUG_OF_WAR][GameContentService::GAME_MATCH_PAIRS])->toMatchArray([
             'owner_allowed' => 1,

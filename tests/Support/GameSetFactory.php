@@ -9,7 +9,7 @@ use App\Services\Billing\FreeSubscriptionService;
 use App\Services\Games\GameContentService;
 
 /**
- * Builds a real, validation-passing content set for any of the seven
+ * Builds a real, validation-passing content set for any of the eight
  * content-set games, so a test can exercise a game without hand-rolling the
  * payload each time. Sets are sized past PUBLIC_MIN_ITEMS where the game
  * allows it.

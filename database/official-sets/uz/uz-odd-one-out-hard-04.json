@@ -1,0 +1,217 @@
+{
+  "source": "uz-odd-one-out-hard-04",
+  "game_key": "odd_one_out",
+  "title": "Kompyuter tushunchalari va Mantiqiy amallar",
+  "description": "Kompyuter tushunchalari va Mantiqiy amallar mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "informatika",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Inflyatsiya",
+        "Shifrlash",
+        "Protokol",
+        "Interfeys"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Algoritm",
+        "Ma'lumotlar bazasi",
+        "Shifrlash",
+        "Eksport"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Algoritm",
+        "Import",
+        "Ma'lumotlar bazasi",
+        "Protokol"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Algoritm",
+        "Shifrlash",
+        "Investitsiya",
+        "Operatsion tizim"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Talab",
+        "Algoritm",
+        "Shifrlash",
+        "Interfeys"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Algoritm",
+        "Operatsion tizim",
+        "Taklif",
+        "Interfeys"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ma'lumotlar bazasi",
+        "Shifrlash",
+        "Inflyatsiya",
+        "Operatsion tizim"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Eksport",
+        "Ma'lumotlar bazasi",
+        "Shifrlash",
+        "Interfeys"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Import",
+        "Ma'lumotlar bazasi",
+        "Operatsion tizim",
+        "Interfeys"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Shifrlash",
+        "Operatsion tizim",
+        "Investitsiya",
+        "Protokol"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Inkor",
+        "Harorat",
+        "Dizyunksiya",
+        "Implikatsiya"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Inkor",
+        "Implikatsiya",
+        "Bosim",
+        "Ekvivalentlik"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tasdiq",
+        "Konyunksiya",
+        "Implikatsiya",
+        "Zichlik"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tasdiq",
+        "Tezlik",
+        "Dizyunksiya",
+        "Implikatsiya"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tasdiq",
+        "Implikatsiya",
+        "Ekvivalentlik",
+        "Massa"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Konyunksiya",
+        "Dizyunksiya",
+        "Ekvivalentlik",
+        "Kuch"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Dizyunksiya",
+        "Harorat",
+        "Implikatsiya",
+        "Ekvivalentlik"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Inkor",
+        "Tasdiq",
+        "Dizyunksiya",
+        "Bosim"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Inkor",
+        "Zichlik",
+        "Tasdiq",
+        "Ekvivalentlik"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tezlik",
+        "Inkor",
+        "Konyunksiya",
+        "Implikatsiya"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

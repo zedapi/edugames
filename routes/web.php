@@ -627,6 +627,9 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
     Route::get('/games/true-false', [GameHubController::class, 'trueFalseHub'])
         ->name('games.true-false.hub');
 
+    Route::get('/games/odd-one-out', [GameHubController::class, 'oddOneOutHub'])
+        ->name('games.odd-one-out.hub');
+
     Route::get('/games/online', [OnlineGameController::class, 'show'])
         ->name('games.online');
 
@@ -987,6 +990,20 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->middleware('throttle:games.play')
         ->whereUuid('contentSet')
         ->name('games.true-false.restart');
+
+    Route::get('/games/odd-one-out/{contentSet}', [GamePlayController::class, 'playOddOneOut'])
+        ->whereUuid('contentSet')
+        ->name('games.odd-one-out.play');
+
+    Route::post('/games/odd-one-out/{contentSet}/check', [GamePlayController::class, 'checkOddOneOutAnswer'])
+        ->middleware(['games.refusals:odd-one-out,check', 'throttle:games.play'])
+        ->whereUuid('contentSet')
+        ->name('games.odd-one-out.check');
+
+    Route::post('/games/odd-one-out/{contentSet}/result', [GamePlayController::class, 'submitOddOneOutResult'])
+        ->middleware(['games.refusals:odd-one-out,result', 'throttle:games.play'])
+        ->whereUuid('contentSet')
+        ->name('games.odd-one-out.result');
 
     foreach ([
         'tug-of-war' => 'games.tug-of-war.play',

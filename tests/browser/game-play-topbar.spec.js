@@ -22,6 +22,7 @@ const LONG_COUNTERS = {
     'baraban-guest': { '[data-correct-count]': '128', '[data-wrong-count]': '112', '[data-used-count]': '140', '[data-total-count]': '140' },
     'jeopardy-native': { '#chipAnswered': '120' },
     grouping: { '[data-progress]': '100%', '[data-correct]': '128', '[data-mistakes]': '145', '[data-remaining]': '120' },
+    'odd-one-out': { '#timerValue': '12:45', '#currentRound': '118', '#totalRounds': '120', '#scoreValueMini': '12500' },
     tickets: { '.game-play-topbar strong': '120' },
     'mental-arithmetic': { '#level-val': '10', '#score-val': '12500', '#high-score-val': '98000' },
     colors: { '#level-val': '10', '#score-val': '12500', '#high-score-val': '98000' },

@@ -192,6 +192,7 @@ export default defineConfig({
                 'resources/js/speed-reading-form.js',
                 'resources/js/tug-of-war.js',
                 'resources/js/true-false.js',
+                'resources/js/odd-one-out.js',
                 'resources/js/game-projection-note.js',
                 'resources/js/games-formula.js',
                 'resources/game-online/entry.js',

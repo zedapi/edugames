@@ -10,11 +10,27 @@ use Illuminate\Support\Facades\Cache;
 
 class GameHubCacheService
 {
+    private const ODD_ONE_OUT_BOARDS_KEY = 'games:odd-one-out:hub-boards';
+
     private ?Repository $resolvedStore = null;
 
     public function __construct(
         private readonly DailyAnalyticsService $analytics,
     ) {}
+
+    /**
+     * @param  Closure(): array<string, mixed>  $resolver
+     * @return array<string, mixed>
+     */
+    public function rememberOddOneOutBoards(Closure $resolver): array
+    {
+        return $this->store()->remember(self::ODD_ONE_OUT_BOARDS_KEY, 60, $resolver);
+    }
+
+    public function forgetOddOneOutBoards(): void
+    {
+        $this->store()->forget(self::ODD_ONE_OUT_BOARDS_KEY);
+    }
 
     /**
      * One shared entry for guests and signed-in users. Ranked by plays_count, which the

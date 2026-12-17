@@ -1,0 +1,215 @@
+{
+  "source": "en-odd-one-out-medium-03",
+  "game_key": "odd_one_out",
+  "title": "Chemical elements and Kinds of energy",
+  "description": "20 questions on Chemical elements and Kinds of energy: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    5,
+    6
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Oxygen",
+        "Hydrogen",
+        "Copper",
+        "Verb"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Adjective",
+        "Oxygen",
+        "Hydrogen",
+        "Silver"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Oxygen",
+        "Adverb",
+        "Iron",
+        "Gold"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Oxygen",
+        "Copper",
+        "Gold",
+        "Pronoun"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Oxygen",
+        "Gold",
+        "Silver",
+        "Numeral"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Noun",
+        "Hydrogen",
+        "Iron",
+        "Gold"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Hydrogen",
+        "Copper",
+        "Gold",
+        "Verb"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Adjective",
+        "Hydrogen",
+        "Gold",
+        "Silver"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Iron",
+        "Copper",
+        "Adverb",
+        "Silver"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Pronoun",
+        "Copper",
+        "Gold",
+        "Silver"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Mars",
+        "Solar energy",
+        "Thermal energy",
+        "Chemical energy"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Solar energy",
+        "Jupiter",
+        "Chemical energy",
+        "Light energy"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Wind energy",
+        "Electrical energy",
+        "Saturn",
+        "Chemical energy"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Wind energy",
+        "Mercury",
+        "Thermal energy",
+        "Chemical energy"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Wind energy",
+        "Venus",
+        "Chemical energy",
+        "Light energy"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Electrical energy",
+        "Thermal energy",
+        "Earth",
+        "Light energy"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Thermal energy",
+        "Chemical energy",
+        "Mars",
+        "Light energy"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Solar energy",
+        "Wind energy",
+        "Jupiter",
+        "Thermal energy"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Solar energy",
+        "Wind energy",
+        "Light energy",
+        "Saturn"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Solar energy",
+        "Mercury",
+        "Electrical energy",
+        "Chemical energy"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

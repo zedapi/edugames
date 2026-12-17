@@ -1,0 +1,215 @@
+{
+  "source": "uz-odd-one-out-hard-05",
+  "game_key": "odd_one_out",
+  "title": "Iqtisodiy tushunchalar va Tarixiy davrlar",
+  "description": "Iqtisodiy tushunchalar va Tarixiy davrlar mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "iqtisodiy_bilim",
+  "grades": [
+    8,
+    9
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Inflyatsiya",
+        "O'rta asrlar",
+        "Eksport",
+        "Investitsiya"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Inflyatsiya",
+        "Eksport",
+        "Taklif",
+        "Uyg'onish davri"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Inflyatsiya",
+        "Import",
+        "Ma'rifat davri",
+        "Talab"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Sanoat inqilobi",
+        "Inflyatsiya",
+        "Investitsiya",
+        "Talab"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Inflyatsiya",
+        "Talab",
+        "Taklif",
+        "Yangi davr"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Eksport",
+        "Antik davr",
+        "Import",
+        "Talab"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Eksport",
+        "Investitsiya",
+        "Talab",
+        "O'rta asrlar"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Eksport",
+        "Talab",
+        "Uyg'onish davri",
+        "Taklif"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Import",
+        "Ma'rifat davri",
+        "Investitsiya",
+        "Taklif"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Investitsiya",
+        "Sanoat inqilobi",
+        "Talab",
+        "Taklif"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Konyunksiya",
+        "Antik davr",
+        "Uyg'onish davri",
+        "Ma'rifat davri"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Dizyunksiya",
+        "Antik davr",
+        "Uyg'onish davri",
+        "Yangi davr"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Antik davr",
+        "Ma'rifat davri",
+        "Implikatsiya",
+        "Yangi davr"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "O'rta asrlar",
+        "Uyg'onish davri",
+        "Ekvivalentlik",
+        "Ma'rifat davri"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Inkor",
+        "O'rta asrlar",
+        "Uyg'onish davri",
+        "Yangi davr"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "O'rta asrlar",
+        "Tasdiq",
+        "Ma'rifat davri",
+        "Yangi davr"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Uyg'onish davri",
+        "Ma'rifat davri",
+        "Sanoat inqilobi",
+        "Konyunksiya"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Dizyunksiya",
+        "Uyg'onish davri",
+        "Sanoat inqilobi",
+        "Yangi davr"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Antik davr",
+        "O'rta asrlar",
+        "Implikatsiya",
+        "Uyg'onish davri"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Antik davr",
+        "O'rta asrlar",
+        "Sanoat inqilobi",
+        "Ekvivalentlik"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

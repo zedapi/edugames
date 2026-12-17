@@ -8,6 +8,7 @@ use App\Models\ContentSet;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Games\BarabanAnswerGrader;
 use App\Services\Games\ContentFreeze;
+use App\Services\Games\FreeGameLeaderboardService;
 use App\Services\Games\GameContentService;
 use App\Services\Games\GameHubCacheService;
 use App\Services\Games\GamePlayStatsService;
@@ -34,6 +35,7 @@ class GamePlayController extends Controller
         GameContentService::GAME_JEOPARDY,
         GameContentService::GAME_TICKETS,
         GameContentService::GAME_TRUE_FALSE,
+        GameContentService::GAME_ODD_ONE_OUT,
         GameContentService::GAME_MATCH_PAIRS,
         GameContentService::GAME_GROUPING,
         GameContentService::GAME_BARABAN,
@@ -48,6 +50,7 @@ class GamePlayController extends Controller
         private readonly GuestRoundQuota $quota,
         private readonly GameProjectionService $projection,
         private readonly ContentFreeze $freeze,
+        private readonly FreeGameLeaderboardService $leaderboard,
     ) {}
 
     /**
@@ -141,7 +144,9 @@ class GamePlayController extends Controller
                 ? __('games.play_match_pairs')
                 : ($gameKey === GameContentService::GAME_TRUE_FALSE
                     ? __('true_false.play_button')
-                    : __('games.play_tug_of_war')));
+                    : ($gameKey === GameContentService::GAME_ODD_ONE_OUT
+                        ? __('odd_one_out.play_button')
+                        : __('games.play_tug_of_war'))));
 
         // Without this every set page fell back to one platform-wide sentence,
         // so the description was byte-identical across the whole indexable set.
@@ -410,6 +415,107 @@ class GamePlayController extends Controller
 
         return response()
             ->json(['data' => ['correct' => $correct]])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function playOddOneOut(Request $request, string $locale, ContentSet $contentSet): View
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_ODD_ONE_OUT);
+
+        $keptIds = $this->games->openOddOneOutPassIds($contentSet, $request->session());
+        $questions = $keptIds === null ? [] : $this->games->oddOneOutQuestions($contentSet, $locale, $keptIds);
+
+        if ($keptIds === null || count($questions) !== count($keptIds)) {
+            $questions = $this->games->oddOneOutQuestions($contentSet, $locale);
+            $this->games->resetOddOneOutPass($contentSet, $request->session(), array_column($questions, 'id'));
+        }
+
+        $playRecord = null;
+
+        if ($questions !== []) {
+            $playRecord = $this->playRecordBoot($request, $contentSet, GameContentService::GAME_ODD_ONE_OUT);
+            $this->analytics->recordUserEvent(
+                DailyAnalyticsService::EVENT_GAMEPLAY_START,
+                $request->user(),
+                GameContentService::GAME_ODD_ONE_OUT,
+            );
+        }
+
+        return view('pages.games.odd-one-out', [
+            'seo' => $this->setSeo($contentSet),
+            'playRecord' => $playRecord,
+            'title' => __('odd_one_out.play_title', ['title' => $contentSet->title]),
+            'contentSet' => $contentSet,
+            'questions' => $questions,
+            'checkUrl' => route('games.odd-one-out.check', [
+                'locale' => $locale,
+                'contentSet' => $contentSet,
+            ]),
+            'resultUrl' => route('games.odd-one-out.result', [
+                'locale' => $locale,
+                'contentSet' => $contentSet,
+            ]),
+            'rankable' => $this->games->oddOneOutBoard($contentSet) !== null,
+        ]);
+    }
+
+    public function submitOddOneOutResult(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_ODD_ONE_OUT);
+
+        $validated = $request->validate([
+            'username' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $settled = $this->games->settleOddOneOutResult(
+            $contentSet,
+            $request->session(),
+            fn (array $board, int $score, int $duration): array => $this->leaderboard->recordServerScoredResult(
+                $board['slug'],
+                $request->user(),
+                (string) ($validated['username'] ?? ''),
+                $board['level'],
+                $score,
+                $duration,
+                $request->session(),
+            ),
+        );
+
+        $data = ['ranked' => $settled['ranked']];
+
+        if ($settled['result'] !== null) {
+            $data['updated'] = (bool) $settled['result']['updated'];
+            $data['rankings'] = $settled['result']['rankings'];
+            $data['personal_best'] = $settled['result']['personal_best'];
+        } else {
+            $data['reason'] = $settled['reason'];
+        }
+
+        return response()
+            ->json(['data' => $data])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function checkOddOneOutAnswer(Request $request, string $locale, ContentSet $contentSet): JsonResponse
+    {
+        $this->authorizePlay($request, $contentSet, GameContentService::GAME_ODD_ONE_OUT);
+
+        $validated = $request->validate([
+            'question_id' => ['required', 'integer'],
+            'option_id' => ['required', 'integer'],
+        ]);
+
+        $result = $this->games->gradeOddOneOutAttempt(
+            $contentSet,
+            $request->session(),
+            (int) $validated['question_id'],
+            (int) $validated['option_id'],
+        );
+
+        abort_if($result === null, 409);
+
+        return response()
+            ->json(['data' => ['correct' => $result['correct'], 'correct_option_id' => $result['correct_option_id']]])
             ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 

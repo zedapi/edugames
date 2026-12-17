@@ -1,0 +1,217 @@
+{
+  "source": "en-odd-one-out-hard-04",
+  "game_key": "odd_one_out",
+  "title": "Computing concepts and Logical operations",
+  "description": "20 questions on Computing concepts and Logical operations: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "informatika",
+  "grades": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "level": "hard",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Inflation",
+        "Encryption",
+        "Protocol",
+        "Interface"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Algorithm",
+        "Database",
+        "Encryption",
+        "Export"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Algorithm",
+        "Import",
+        "Database",
+        "Protocol"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Algorithm",
+        "Encryption",
+        "Investment",
+        "Operating system"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Demand",
+        "Algorithm",
+        "Encryption",
+        "Interface"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Algorithm",
+        "Operating system",
+        "Supply",
+        "Interface"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Database",
+        "Encryption",
+        "Inflation",
+        "Operating system"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Export",
+        "Database",
+        "Encryption",
+        "Interface"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Import",
+        "Database",
+        "Operating system",
+        "Interface"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Encryption",
+        "Operating system",
+        "Investment",
+        "Protocol"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Negation",
+        "Temperature",
+        "Disjunction",
+        "Implication"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Negation",
+        "Implication",
+        "Pressure",
+        "Equivalence"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Assertion",
+        "Conjunction",
+        "Implication",
+        "Density"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Assertion",
+        "Speed",
+        "Disjunction",
+        "Implication"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Assertion",
+        "Implication",
+        "Equivalence",
+        "Mass"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Conjunction",
+        "Disjunction",
+        "Equivalence",
+        "Force"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Disjunction",
+        "Temperature",
+        "Implication",
+        "Equivalence"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Negation",
+        "Assertion",
+        "Disjunction",
+        "Pressure"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Negation",
+        "Density",
+        "Assertion",
+        "Equivalence"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Speed",
+        "Negation",
+        "Conjunction",
+        "Implication"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

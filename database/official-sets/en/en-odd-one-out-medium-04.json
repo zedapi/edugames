@@ -1,0 +1,214 @@
+{
+  "source": "en-odd-one-out-medium-04",
+  "game_key": "odd_one_out",
+  "title": "Continents and Professions",
+  "description": "20 questions on Continents and Professions: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "geografiya",
+  "grades": [
+    7
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Africa",
+        "Dragonfly",
+        "Antarctica",
+        "North America"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Bee",
+        "Europe",
+        "Australia",
+        "North America"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Australia",
+        "Antarctica",
+        "North America",
+        "Ant"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Asia",
+        "Africa",
+        "Butterfly",
+        "Australia"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Asia",
+        "Mosquito",
+        "Africa",
+        "North America"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Asia",
+        "Europe",
+        "Antarctica",
+        "Beetle"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Asia",
+        "Australia",
+        "Dragonfly",
+        "Antarctica"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Asia",
+        "Antarctica",
+        "North America",
+        "Bee"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Ant",
+        "Africa",
+        "Europe",
+        "Antarctica"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Africa",
+        "Australia",
+        "Antarctica",
+        "Butterfly"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Doctor",
+        "Carpenter",
+        "Poem",
+        "Cook"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Teacher",
+        "Engineer",
+        "Novella",
+        "Carpenter"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Epic",
+        "Teacher",
+        "Farmer",
+        "Carpenter"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Novel",
+        "Teacher",
+        "Carpenter",
+        "Cook"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Short story",
+        "Engineer",
+        "Farmer",
+        "Cook"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Farmer",
+        "Fairy tale",
+        "Carpenter",
+        "Cook"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Doctor",
+        "Poem",
+        "Teacher",
+        "Farmer"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Doctor",
+        "Teacher",
+        "Novella",
+        "Cook"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Doctor",
+        "Epic",
+        "Engineer",
+        "Carpenter"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Doctor",
+        "Farmer",
+        "Carpenter",
+        "Novel"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

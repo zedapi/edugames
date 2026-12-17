@@ -499,6 +499,7 @@ class SearchDocumentIndexer
             'games.jeopardy.hub' => '/games/jeopardy',
             'games.tickets.hub' => '/games/tickets',
             'games.true-false.hub' => '/games/true-false',
+            'games.odd-one-out.hub' => '/games/odd-one-out',
             'games.online' => '/games/online',
             'games.online-quiz.hub' => '/games/online-quiz',
             'games.grouping.hub' => '/games/grouping',

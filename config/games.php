@@ -69,6 +69,13 @@ return [
             'hub_route_name' => 'games.true-false.hub',
             'play_route_name' => 'games.true-false.play',
         ],
+        'odd_one_out' => [
+            'label' => 'odd_one_out.hub_title',
+            'description' => 'odd_one_out.hub_description',
+            'image' => 'images/games/odd-one-out.webp',
+            'hub_route_name' => 'games.odd-one-out.hub',
+            'play_route_name' => 'games.odd-one-out.play',
+        ],
     ],
 
     // Which games a set authored for one game may also be *played* as. This is
@@ -177,6 +184,9 @@ return [
         ],
     ],
 
+    // odd_one_out has no projection entry on purpose: the four items of a question share a rule,
+    // a generic multiple-choice question projected into it would have no rule, and
+    // ProjectionPolicy::eligibility() already denies an unlisted target with not_offered.
     'catalog' => [
         'tug_of_war' => [
             'guest_playable' => true,
@@ -226,6 +236,13 @@ return [
             'description' => 'true_false.hub_description',
             'image' => 'images/games/ea2d78f1-b624-5827-a24d-1eac104cc0b0.webp',
             'route_name' => 'games.true-false.hub',
+        ],
+        'odd_one_out' => [
+            'guest_playable' => true,
+            'label' => 'odd_one_out.hub_title',
+            'description' => 'odd_one_out.hub_description',
+            'image' => 'images/games/odd-one-out.webp',
+            'route_name' => 'games.odd-one-out.hub',
         ],
         'colors' => [
             'guest_playable' => true,
@@ -346,7 +363,7 @@ return [
         'min' => 5,
         'max' => 100,
         // How many questions one set may hold on the free plan, across every
-        // creation surface: the seven games and online-quiz subjects. The
+        // creation surface: the eight games and online-quiz subjects. The
         // `game_set` plan feature carries the *set* allowance, not a question
         // count, so the per-set ceiling lives here. GameSetQuota raises it to
         // the smallest shape a surface can publish, which only jeopardy needs.
@@ -386,6 +403,19 @@ return [
         'max_tickets' => 60,
         'min_questions_per_ticket' => 1,
         'max_questions_per_ticket' => 5,
+    ],
+
+    'odd_one_out' => [
+        // One round is ten questions whatever the set holds: the prototype's shape, and the
+        // only way two players of one bank set get comparable rounds.
+        'round_questions' => 10,
+
+        // Human-plausibility floors for a ranked round, not a skill judgement: a round
+        // faster than this per correct answer, or with two answers closer than this gap,
+        // is stored nowhere. They stand in for the wall-clock bounds a free game's submit
+        // path applies, which a server-scored result skips.
+        'min_seconds_per_answer' => 1.0,
+        'min_answer_gap_seconds' => 0.5,
     ],
 
     'online_quiz' => [

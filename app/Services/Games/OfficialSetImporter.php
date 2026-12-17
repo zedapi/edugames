@@ -24,6 +24,8 @@ class OfficialSetImporter
 
     public const COVER_HASH_KEY = 'official_cover_hash';
 
+    public const LEVEL_KEY = 'official_level';
+
     public const COVER_MEDIA_KEY = 'official_cover_media_id';
 
     public const STATUS_CREATE = 'create';
@@ -39,6 +41,7 @@ class OfficialSetImporter
         GameContentService::GAME_TRUE_FALSE,
         GameContentService::GAME_MATCH_PAIRS,
         GameContentService::GAME_JEOPARDY,
+        GameContentService::GAME_ODD_ONE_OUT,
     ];
 
     private const LEVELS = ['easy', 'medium', 'hard'];
@@ -59,7 +62,7 @@ class OfficialSetImporter
     }
 
     /**
-     * @return array{file: string, source: string, title: string, status: string, errors: list<string>, data: array<string, mixed>|null, hash: string|null, cover_path: string|null, cover_hash: string|null, cover_contents: string|null, set: ContentSet|null}
+     * @return array{file: string, source: string, title: string, status: string, errors: list<string>, data: array<string, mixed>|null, hash: string|null, level: string|null, cover_path: string|null, cover_hash: string|null, cover_contents: string|null, set: ContentSet|null}
      */
     public function plan(string $file, User $owner): array
     {
@@ -71,6 +74,7 @@ class OfficialSetImporter
             'errors' => [],
             'data' => null,
             'hash' => null,
+            'level' => null,
             'cover_path' => null,
             'cover_hash' => null,
             'cover_contents' => null,
@@ -158,6 +162,7 @@ class OfficialSetImporter
 
         $plan['data'] = $data;
         $plan['hash'] = $hash;
+        $plan['level'] = $document['level'];
         $plan['cover_path'] = $coverPath;
         $plan['cover_hash'] = $coverHash;
         $plan['cover_contents'] = $coverContents;
@@ -165,8 +170,10 @@ class OfficialSetImporter
         $coverIsCurrent = $coverHash === null || (
             $existing !== null && $this->importedCover($existing, $coverHash) !== null
         );
+        $storedLevel = $existing !== null ? data_get($existing->config, self::LEVEL_KEY) : null;
         $plan['status'] = match (true) {
             $existing === null => self::STATUS_CREATE,
+            is_string($storedLevel) && $storedLevel !== $document['level'] => self::STATUS_UPDATE,
             data_get($existing->config, self::HASH_KEY) === $hash && $coverIsCurrent => self::STATUS_UNCHANGED,
             default => self::STATUS_UPDATE,
         };
@@ -175,7 +182,7 @@ class OfficialSetImporter
     }
 
     /**
-     * @param  array{source: string, status: string, data: array<string, mixed>|null, hash: string|null, cover_path?: string|null, cover_hash?: string|null, cover_contents?: string|null, set: ContentSet|null}  $plan
+     * @param  array{source: string, status: string, data: array<string, mixed>|null, hash: string|null, level?: string|null, cover_path?: string|null, cover_hash?: string|null, cover_contents?: string|null, set: ContentSet|null}  $plan
      */
     public function apply(User $owner, array $plan): ?ContentSet
     {
@@ -220,6 +227,7 @@ class OfficialSetImporter
             ...(array) $set->config,
             self::SOURCE_KEY => $plan['source'],
             self::HASH_KEY => $plan['hash'],
+            self::LEVEL_KEY => $plan['level'],
         ];
 
         if (is_string($coverHash)) {
@@ -337,16 +345,23 @@ class OfficialSetImporter
                 $errors[] = "{$at}.{$key} must be 1-".self::PROMPT_MAX.' characters.';
             }
 
-            $normalized = mb_strtolower(preg_replace('/\s+/u', ' ', $text) ?? $text);
+            // The prompt of an odd-one-out set is the fixed instruction; the four items are the question.
+            $normalized = $gameKey === GameContentService::GAME_ODD_ONE_OUT
+                ? $this->itemSetKey($question)
+                : mb_strtolower(preg_replace('/\s+/u', ' ', $text) ?? $text);
 
-            if (isset($seen[$normalized])) {
-                $errors[] = "{$at}.{$key} duplicates questions.{$seen[$normalized]}.";
+            if ($normalized !== null && isset($seen[$normalized])) {
+                $errors[] = $gameKey === GameContentService::GAME_ODD_ONE_OUT
+                    ? "{$at}.options duplicates questions.{$seen[$normalized]}."
+                    : "{$at}.{$key} duplicates questions.{$seen[$normalized]}.";
             }
 
-            $seen[$normalized] = $index;
+            if ($normalized !== null) {
+                $seen[$normalized] = $index;
+            }
 
             $errors = [...$errors, ...match ($gameKey) {
-                GameContentService::GAME_TUG_OF_WAR => $this->testErrors($question, $at),
+                GameContentService::GAME_TUG_OF_WAR, GameContentService::GAME_ODD_ONE_OUT => $this->testErrors($question, $at),
                 GameContentService::GAME_TRUE_FALSE => is_bool($question['correct'] ?? null) ? [] : ["{$at}.correct must be true or false."],
                 GameContentService::GAME_MATCH_PAIRS => $this->shortTextErrors($question, ['right'], $at),
                 GameContentService::GAME_JEOPARDY => $this->shortTextErrors($question, ['answer'], $at),
@@ -367,6 +382,23 @@ class OfficialSetImporter
         }
 
         return $errors;
+    }
+
+    /**
+     * @param  array<string, mixed>  $question
+     */
+    private function itemSetKey(array $question): ?string
+    {
+        $options = $question['options'] ?? null;
+
+        if (! is_array($options) || array_filter($options, fn ($option): bool => ! is_string($option)) !== []) {
+            return null;
+        }
+
+        $items = array_map(fn (string $option): string => mb_strtolower(trim($option)), $options);
+        sort($items);
+
+        return implode("\n", $items);
     }
 
     /**

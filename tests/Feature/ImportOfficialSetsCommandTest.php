@@ -390,6 +390,23 @@ it('writes nothing when any file in the batch is invalid', function (array $brok
     'source differs from file name' => [['source' => 'another-source']],
 ]);
 
+it('rewrites the stored level when only the level of a set changes', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
+    $set = officialSetsFor($this->owner)->sole();
+
+    expect(data_get($set->config, 'official_level'))->toBe('easy');
+
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['level' => 'hard']));
+    $plan = app(OfficialSetImporter::class)->plan($this->setsDir.'/en-vocab-animals-a1.json', $this->owner);
+
+    expect($plan['status'])->toBe(OfficialSetImporter::STATUS_UPDATE);
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
+
+    expect(data_get($set->fresh()->config, 'official_level'))->toBe('hard');
+});
+
 it('refuses to re-create a set its owner deleted', function (): void {
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
     $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
@@ -505,6 +522,8 @@ function linkOfficialSubjects(): void
         'informatika' => range(1, 11),
         'fizika' => range(7, 11),
         'astronomiya' => [11],
+        'biologiya' => range(7, 11),
+        'iqtisodiy_bilim' => range(8, 9),
         'rus_tili' => range(1, 11),
         'DE_LANG' => range(1, 11),
         'ES_LANG' => range(1, 11),
@@ -546,13 +565,13 @@ function officialSetShape(string $file, string $language): array
     ];
 }
 
-it('plans every committed official set file without errors', function (string $language): void {
+it('plans every committed official set file without errors', function (string $language, int $count): void {
     linkOfficialSubjects();
 
     $files = glob(base_path("database/official-sets/{$language}/*.json"));
     $importer = app(OfficialSetImporter::class);
 
-    expect($files)->toHaveCount(36);
+    expect($files)->toHaveCount($count);
 
     foreach ($files as $file) {
         $plan = $importer->plan($file, $this->owner);
@@ -572,7 +591,13 @@ it('plans every committed official set file without errors', function (string $l
                 ->and($plan['cover_hash'])->toBeNull();
         }
     }
-})->with(['en', 'ru', 'de', 'es']);
+})->with([
+    'en' => ['en', 51],
+    'ru' => ['ru', 51],
+    'uz' => ['uz', 15],
+    'de' => ['de', 36],
+    'es' => ['es', 36],
+]);
 
 it('gives every language its previews from the one shared covers directory', function (string $language, int $withCover): void {
     $covers = collect(glob(base_path("database/official-sets/{$language}/*.json")))
@@ -587,6 +612,7 @@ it('gives every language its previews from the one shared covers directory', fun
     'ru' => ['ru', 36],
     'de' => ['de', 36],
     'es' => ['es', 36],
+    'uz' => ['uz', 0],
 ]);
 
 it('ships exactly one valid shared cover file per declared cover, 43 in all', function (): void {
@@ -594,7 +620,7 @@ it('ships exactly one valid shared cover file per declared cover, 43 in all', fu
     $declared = collect(glob(base_path('database/official-sets/*/*.json')))
         ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
 
-    expect($declared)->toHaveCount(144)
+    expect($declared)->toHaveCount(189)
         ->and($declared->filter())->toHaveCount(144)
         ->and($files)->toHaveCount(43)
         ->and($declared->filter()->unique()->sort()->values()->all())
@@ -615,10 +641,14 @@ it('ships exactly one valid shared cover file per declared cover, 43 in all', fu
 });
 
 it('ships one unique 16:9 WebP preview for every English set', function (): void {
-    $files = glob(base_path('database/official-sets/en/*.json'));
+    $files = array_values(array_filter(
+        glob(base_path('database/official-sets/en/*.json')),
+        fn (string $file): bool => isset(json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover']),
+    ));
     $hashes = [];
 
-    expect($files)->toHaveCount(36);
+    expect(glob(base_path('database/official-sets/en/*.json')))->toHaveCount(51)
+        ->and($files)->toHaveCount(36);
 
     foreach ($files as $file) {
         $set = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR);
@@ -637,6 +667,7 @@ it('ships one unique 16:9 WebP preview for every English set', function (): void
 
 it('mirrors the English set matrix in every other language', function (string $language): void {
     $shapes = fn (string $lang): array => collect(glob(base_path("database/official-sets/{$lang}/*.json")))
+        ->reject(fn (string $file): bool => str_contains(basename($file), '-odd-one-out-'))
         ->map(fn (string $file): string => implode('|', officialSetShape($file, $lang)))
         ->sort()
         ->values()
@@ -655,9 +686,11 @@ it('keeps official sources, titles and prompts unique', function (): void {
         $titles[] = $set['title'];
         $prompts = array_filter(array_map(fn (array $question): ?string => isset($question['prompt']) ? mb_strtolower(trim($question['prompt'])) : null, $set['questions']));
 
-        expect($prompts)->toBe(array_unique($prompts), basename($file).' repeats a prompt');
+        if ($set['game_key'] !== 'odd_one_out') {
+            expect($prompts)->toBe(array_unique($prompts), basename($file).' repeats a prompt');
+        }
 
-        if ($set['game_key'] === 'tug_of_war') {
+        if (in_array($set['game_key'], ['tug_of_war', 'odd_one_out'], true)) {
             $positions = array_count_values(array_column($set['questions'], 'correct_option'));
             ksort($positions);
 
@@ -667,6 +700,25 @@ it('keeps official sources, titles and prompts unique', function (): void {
 
     expect($sources)->toBe(array_unique($sources))
         ->and($titles)->toBe(array_unique($titles));
+});
+
+it('keeps every odd one out question distinct by its four items', function (): void {
+    $files = glob(base_path('database/official-sets/*/*-odd-one-out-*.json'));
+
+    expect($files)->toHaveCount(45);
+
+    foreach ($files as $file) {
+        $set = json_decode((string) file_get_contents($file), true);
+        $quadruples = array_map(function (array $question): string {
+            $items = array_map(fn (string $option): string => mb_strtolower(trim($option)), $question['options']);
+            sort($items);
+
+            return implode("\n", $items);
+        }, $set['questions']);
+
+        expect($set['game_key'])->toBe('odd_one_out')
+            ->and($quadruples)->toBe(array_unique($quadruples), basename($file).' repeats an item quadruple');
+    }
 });
 
 it('adds the Spanish language subject for grades 1-11 once', function (): void {

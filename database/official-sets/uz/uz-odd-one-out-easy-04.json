@@ -1,0 +1,217 @@
+{
+  "source": "uz-odd-one-out-easy-04",
+  "game_key": "odd_one_out",
+  "title": "Tana a'zolari va Tabiat",
+  "description": "Tana a'zolari va Tabiat mavzusidagi 20 ta savol: har bir savolda to'rtta so'zdan ortiqchasini toping.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Burun",
+        "Tizza",
+        "Daryo",
+        "Barmoq"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ko'z",
+        "Tog'",
+        "Quloq",
+        "Burun"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ko'z",
+        "Ko'l",
+        "Quloq",
+        "Tizza"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "O'rmon",
+        "Ko'z",
+        "Burun",
+        "Yurak"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ko'z",
+        "Cho'l",
+        "Burun",
+        "Barmoq"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ko'z",
+        "Yurak",
+        "Barmoq",
+        "Sharshara"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Daryo",
+        "Quloq",
+        "Burun",
+        "Yurak"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Quloq",
+        "Tog'",
+        "Burun",
+        "Barmoq"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ko'l",
+        "Quloq",
+        "Yurak",
+        "Barmoq"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Burun",
+        "Yurak",
+        "Tizza",
+        "O'rmon"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Daryo",
+        "Tog'",
+        "Dutor",
+        "O'rmon"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Daryo",
+        "Tog'",
+        "Rubob",
+        "Sharshara"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Gitara",
+        "Daryo",
+        "Ko'l",
+        "Cho'l"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Daryo",
+        "O'rmon",
+        "Cho'l",
+        "Nay"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Daryo",
+        "Cho'l",
+        "Sharshara",
+        "Pianino"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tog'",
+        "Doira",
+        "Ko'l",
+        "Cho'l"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tog'",
+        "O'rmon",
+        "Dutor",
+        "Cho'l"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Tog'",
+        "Cho'l",
+        "Sharshara",
+        "Rubob"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Ko'l",
+        "O'rmon",
+        "Gitara",
+        "Sharshara"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qaysi biri ortiqcha?",
+      "options": [
+        "Nay",
+        "O'rmon",
+        "Cho'l",
+        "Sharshara"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

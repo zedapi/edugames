@@ -1,0 +1,217 @@
+{
+  "source": "en-odd-one-out-easy-04",
+  "game_key": "odd_one_out",
+  "title": "Body parts and Nature",
+  "description": "20 questions on Body parts and Nature: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Nose",
+        "Knee",
+        "River",
+        "Finger"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Eye",
+        "Mountain",
+        "Ear",
+        "Nose"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Eye",
+        "Lake",
+        "Ear",
+        "Knee"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Forest",
+        "Eye",
+        "Nose",
+        "Heart"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Eye",
+        "Desert",
+        "Nose",
+        "Finger"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Eye",
+        "Heart",
+        "Finger",
+        "Waterfall"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "River",
+        "Ear",
+        "Nose",
+        "Heart"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Ear",
+        "Mountain",
+        "Nose",
+        "Finger"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Lake",
+        "Ear",
+        "Heart",
+        "Finger"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Nose",
+        "Heart",
+        "Knee",
+        "Forest"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "River",
+        "Mountain",
+        "Dutar",
+        "Forest"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "River",
+        "Mountain",
+        "Rubab",
+        "Waterfall"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Guitar",
+        "River",
+        "Lake",
+        "Desert"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "River",
+        "Forest",
+        "Desert",
+        "Flute"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "River",
+        "Desert",
+        "Waterfall",
+        "Piano"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Mountain",
+        "Frame drum",
+        "Lake",
+        "Desert"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Mountain",
+        "Forest",
+        "Dutar",
+        "Desert"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Mountain",
+        "Desert",
+        "Waterfall",
+        "Rubab"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Lake",
+        "Forest",
+        "Guitar",
+        "Waterfall"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Flute",
+        "Forest",
+        "Desert",
+        "Waterfall"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

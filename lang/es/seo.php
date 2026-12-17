@@ -67,6 +67,11 @@ return [
             'title' => 'Juego Verdadero / Falso - EduGames.uz',
             'description' => 'Verdadero / Falso: juego rápido y gratis en el que los alumnos valoran afirmaciones y deslizan la tarjeta. Conjuntos de preguntas listos para la clase.',
         ],
+        'games_odd-one-out_hub' => [
+            'title' => 'Juego El intruso - EduGames.uz',
+            'description' => 'El intruso: juego gratuito en el que los alumnos encuentran entre cuatro elementos el que no encaja. Conjuntos de preguntas listos para calentar en clase.',
+            'keywords' => 'juego el intruso, encuentra el intruso, juego de clasificación, juegos para clase, juegos educativos gratis, juego de preguntas',
+        ],
         'games_speed-reading_hub' => [
             'title' => 'Maratón de lectura - EduGames.uz',
             'description' => 'Maratón de lectura: el alumno lee un texto en voz alta, el docente marca las palabras y el resultado son las palabras leídas correctamente por minuto. Use los textos listos o escriba el suyo.',

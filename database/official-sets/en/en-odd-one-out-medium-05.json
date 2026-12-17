@@ -1,0 +1,215 @@
+{
+  "source": "en-odd-one-out-medium-05",
+  "game_key": "odd_one_out",
+  "title": "Literary genres and Parts of speech",
+  "description": "20 questions on Literary genres and Parts of speech: in each question, find the one word of four that does not belong.",
+  "language": "en",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    5,
+    6
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Short story",
+        "Fairy tale",
+        "Epic",
+        "Antarctica"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "North America",
+        "Short story",
+        "Poem",
+        "Epic"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Fairy tale",
+        "Poem",
+        "Asia",
+        "Novella"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Fairy tale",
+        "Africa",
+        "Novella",
+        "Epic"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Novel",
+        "Short story",
+        "Fairy tale",
+        "Europe"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Novel",
+        "Australia",
+        "Short story",
+        "Novella"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Novel",
+        "Fairy tale",
+        "Antarctica",
+        "Poem"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Novel",
+        "Fairy tale",
+        "North America",
+        "Epic"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Asia",
+        "Novel",
+        "Poem",
+        "Epic"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Short story",
+        "Fairy tale",
+        "Poem",
+        "Africa"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Noun",
+        "Adjective",
+        "Adverb",
+        "Electrical energy"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Thermal energy",
+        "Noun",
+        "Adjective",
+        "Numeral"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Chemical energy",
+        "Noun",
+        "Adverb",
+        "Numeral"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Verb",
+        "Light energy",
+        "Adjective",
+        "Adverb"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Verb",
+        "Adjective",
+        "Numeral",
+        "Solar energy"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Verb",
+        "Adverb",
+        "Wind energy",
+        "Numeral"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Adjective",
+        "Electrical energy",
+        "Adverb",
+        "Pronoun"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Adjective",
+        "Pronoun",
+        "Thermal energy",
+        "Numeral"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Noun",
+        "Chemical energy",
+        "Verb",
+        "Adjective"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        "Light energy",
+        "Noun",
+        "Verb",
+        "Pronoun"
+      ],
+      "correct_option": 0
+    }
+  ]
+}
