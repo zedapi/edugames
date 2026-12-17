@@ -416,6 +416,7 @@ return [
             'touch_hint' => 'Sensorli ekran va interaktiv doska uchun: hamma bir vaqtda, o\'z maydonida o\'ynaydi.',
             'small_screen' => 'Bu ekranga ikki o\'yinchi sig\'adi. Uch yoki to\'rt kishi uchun kattaroq ekranda oching.',
             'time_left' => 'Qolgan vaqt',
+            'time_up' => 'Vaqt tugadi',
             'stop' => 'To\'xtatish',
             'stop_confirm' => 'O\'yin to\'xtatilsinmi?',
             'stop_note' => 'O\'yin shu yerda tugaydi va natija ko\'rsatilmaydi.',

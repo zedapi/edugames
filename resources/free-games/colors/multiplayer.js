@@ -1,10 +1,12 @@
 import { rankPanels } from '../shared/game-core.js';
-import { buildColors, fitGridSide, nextLevel, rand } from './core';
+import { PLAYER_BONUS_MS, PLAYER_TIME_MS, buildColors, extendPlayerTime, fitGridSide, nextLevel, rand } from './core';
 
 const CORRECT_POINTS = 10;
 const WRONG_LOCK_MS = 1500;
 const CORRECT_BEAT_MS = 250;
 const TICK_MS = 200;
+const PLAYER_WARNING_MS = 6000;
+const PLAYER_DANGER_MS = 3000;
 
 function formatClock(totalSeconds) {
     const seconds = Math.max(0, totalSeconds);
@@ -32,6 +34,18 @@ async function postAnalytics({ endpoint, playTokens }) {
     });
 }
 
+function labelled(tag, className, label, visibleLabel = false) {
+    const node = document.createElement(tag);
+    node.className = className;
+    const caption = document.createElement('span');
+    caption.className = visibleLabel ? `${className}-label` : 'sr-only';
+    caption.textContent = `${label} `;
+    const value = document.createElement('span');
+    node.append(caption, value);
+
+    return { node, value };
+}
+
 function createPanelElement(panel, i18n, lockIcon) {
     const section = document.createElement('section');
     section.className = 'mp-panel';
@@ -39,27 +53,31 @@ function createPanelElement(panel, i18n, lockIcon) {
 
     const head = document.createElement('header');
     head.className = 'mp-panel__head';
+    const seat = document.createElement('span');
+    seat.className = 'mp-panel__seat';
+    seat.setAttribute('aria-hidden', 'true');
+    seat.textContent = String(panel.id + 1);
     const title = document.createElement('h2');
     title.className = 'mp-panel__name';
     title.textContent = panel.name;
-    const stats = document.createElement('p');
-    stats.className = 'mp-panel__stats';
+    const level = labelled('span', 'mp-panel__level', i18n.mpLevel, true);
+    const score = labelled('strong', 'mp-panel__score', i18n.mpScore);
+    head.append(seat, title, level.node, score.node);
 
-    const makeStat = (label) => {
-        const wrap = document.createElement('span');
-        wrap.className = 'mp-stat';
-        const caption = document.createElement('span');
-        caption.className = 'mp-stat__label';
-        caption.textContent = label;
-        const value = document.createElement('strong');
-        wrap.append(caption, value);
-        stats.append(wrap);
-        return value;
-    };
-
-    const levelEl = makeStat(i18n.mpLevel);
-    const scoreEl = makeStat(i18n.mpScore);
-    head.append(title, stats);
+    const time = document.createElement('div');
+    time.className = 'mp-panel__time';
+    const clock = labelled('span', 'mp-panel__clock', i18n.mpTimeLeft);
+    const bar = document.createElement('span');
+    bar.className = 'mp-panel__bar';
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = document.createElement('span');
+    fill.className = 'mp-panel__bar-fill';
+    bar.append(fill);
+    const over = document.createElement('span');
+    over.className = 'mp-panel__over';
+    over.textContent = i18n.mpTimeUp;
+    over.hidden = true;
+    time.append(clock.node, bar, over);
 
     const body = document.createElement('div');
     body.className = 'mp-panel__body';
@@ -71,9 +89,59 @@ function createPanelElement(panel, i18n, lockIcon) {
     if (lockIcon) lock.append(lockIcon);
     body.append(boardEl, lock);
 
-    section.append(head, body);
+    section.append(head, time, body);
 
-    return { section, levelEl, scoreEl, boardEl, body };
+    return {
+        section,
+        levelEl: level.value,
+        scoreEl: score.value,
+        clockEl: clock.value,
+        fillEl: fill,
+        overEl: over,
+        boardEl,
+        body,
+    };
+}
+
+function createScoreboard(panels, i18n, title) {
+    const bar = document.createElement('header');
+    bar.className = 'mp-scoreboard';
+
+    const time = document.createElement('div');
+    time.className = 'mp-scoreboard__time';
+    const timeCaption = document.createElement('span');
+    timeCaption.className = 'mp-scoreboard__caption';
+    timeCaption.textContent = i18n.mpTimeLeft;
+    const clock = document.createElement('strong');
+    clock.className = 'mp-scoreboard__clock';
+    clock.textContent = '0:00';
+    time.append(timeCaption, clock);
+
+    const heading = document.createElement('p');
+    heading.className = 'mp-scoreboard__title';
+    heading.textContent = title;
+
+    const list = document.createElement('ul');
+    list.className = 'mp-scoreboard__scores';
+    const values = new Map();
+
+    panels.forEach((panel) => {
+        const item = document.createElement('li');
+        item.className = 'mp-scoreboard__score';
+        const name = document.createElement('span');
+        name.className = 'mp-scoreboard__name';
+        name.textContent = panel.name;
+        const value = document.createElement('strong');
+        value.className = 'mp-scoreboard__value';
+        value.textContent = '0';
+        item.append(name, value);
+        list.append(item);
+        values.set(panel.id, value);
+    });
+
+    bar.append(time, heading, list);
+
+    return { bar, clock, values };
 }
 
 export function startMultiplayerSession({
@@ -84,11 +152,13 @@ export function startMultiplayerSession({
     result,
     selection,
     i18n,
+    title,
     defaultNames,
     isNameBlocked,
     analytics,
     lockIcon,
     checkIcon,
+    playSound = () => {},
 }) {
     const durationMs = selection.minutes * 60 * 1000;
     const panels = [];
@@ -107,6 +177,10 @@ export function startMultiplayerSession({
 
     stage.replaceChildren();
     stage.dataset.count = String(selection.count);
+
+    const grid = document.createElement('div');
+    grid.className = 'mp-grid';
+    grid.dataset.count = String(selection.count);
 
     for (let index = 0; index < selection.count; index += 1) {
         const typed = String(selection.names[index] || '').trim();
@@ -127,19 +201,62 @@ export function startMultiplayerSession({
             beatDue: 0,
             beatLeft: 0,
             oddTile: null,
+            timeDeadline: 0,
+            timeLeftMs: PLAYER_TIME_MS,
+            timeShown: -1,
+            out: false,
         };
         const view = createPanelElement(panel, i18n, lockIcon ? lockIcon.cloneNode(true) : null);
         panel.boardEl = view.boardEl;
         views.set(panel.id, view);
         view.section.dataset.panel = String(panel.id);
         panels.push(panel);
-        stage.append(view.section);
+        grid.append(view.section);
     }
+
+    const scoreboard = createScoreboard(panels, i18n, title);
+    stage.append(scoreboard.bar, grid);
 
     function renderStats(panel) {
         const view = views.get(panel.id);
         view.levelEl.textContent = String(panel.level);
         view.scoreEl.textContent = String(panel.score);
+        scoreboard.values.get(panel.id).textContent = String(panel.score);
+    }
+
+    function renderPanelTime(panel, leftMs) {
+        const view = views.get(panel.id);
+        const seconds = Math.max(0, Math.ceil(leftMs / 1000));
+
+        view.fillEl.style.width = `${Math.max(0, Math.min(100, (leftMs / PLAYER_TIME_MS) * 100))}%`;
+
+        if (seconds === panel.timeShown) return;
+        panel.timeShown = seconds;
+        view.clockEl.textContent = String(seconds);
+        view.section.dataset.time = leftMs <= PLAYER_DANGER_MS
+            ? 'danger'
+            : (leftMs <= PLAYER_WARNING_MS ? 'warning' : 'calm');
+    }
+
+    function addPlayerTime(panel, bonusMs) {
+        const now = performance.now();
+        const left = extendPlayerTime(panel.timeDeadline - now, bonusMs);
+        panel.timeDeadline = now + left;
+        renderPanelTime(panel, left);
+    }
+
+    function retirePanel(panel) {
+        if (panel.out) return;
+        panel.out = true;
+        clearTimeout(unlockTimers.get(panel.id));
+        clearTimeout(panel.beatTimer);
+        panel.beatTimer = 0;
+        panel.beating = false;
+        setLocked(panel, false);
+        const view = views.get(panel.id);
+        view.section.dataset.over = '';
+        view.overEl.hidden = false;
+        renderPanelTime(panel, 0);
     }
 
     function measureBoard(panel) {
@@ -199,7 +316,7 @@ export function startMultiplayerSession({
         panel.beatTimer = setTimeout(() => {
             panel.beatTimer = 0;
             panel.beating = false;
-            if (!finished) drawBoard(panel);
+            if (!finished && !panel.out) drawBoard(panel);
         }, ms);
     }
 
@@ -213,17 +330,20 @@ export function startMultiplayerSession({
     function handleTap(panel, tile) {
         const now = performance.now();
 
-        if (finished || pausedAt || now >= deadline || now < panel.lockedUntil || panel.beating) return;
+        if (finished || pausedAt || panel.out || now >= deadline || now < panel.lockedUntil || panel.beating) return;
 
         if (tile === panel.oddTile) {
             panel.score += CORRECT_POINTS;
             panel.level = nextLevel(panel.level);
             renderStats(panel);
+            addPlayerTime(panel, PLAYER_BONUS_MS);
+            playSound('correct');
             confirmTile(panel, tile);
             return;
         }
 
         panel.wrongTaps += 1;
+        playSound('wrong');
         armLock(panel, WRONG_LOCK_MS);
     }
 
@@ -259,7 +379,7 @@ export function startMultiplayerSession({
 
         panels.forEach((panel) => {
             const next = fitSide(panel);
-            if (!panel.beating && next !== panel.side) drawBoard(panel);
+            if (!panel.beating && !panel.out && next !== panel.side) drawBoard(panel);
         });
     }
 
@@ -273,7 +393,9 @@ export function startMultiplayerSession({
     function showRemaining(seconds) {
         if (seconds === remainingShown) return;
         remainingShown = seconds;
-        if (countdownValue) countdownValue.textContent = formatClock(seconds);
+        const clock = formatClock(seconds);
+        if (countdownValue) countdownValue.textContent = clock;
+        scoreboard.clock.textContent = clock;
     }
 
     function finish() {
@@ -288,6 +410,8 @@ export function startMultiplayerSession({
             setLocked(panel, false);
             views.get(panel.id).section.dataset.over = '';
         });
+
+        playSound('gameOver');
 
         const { ranked, winners, draw } = rankPanels(panels);
 
@@ -320,9 +444,20 @@ export function startMultiplayerSession({
 
     function tick() {
         if (pausedAt) return;
-        const left = Math.ceil((deadline - performance.now()) / 1000);
-        showRemaining(left);
-        if (left <= 0) finish();
+        const now = performance.now();
+        showRemaining(Math.ceil((deadline - now) / 1000));
+
+        panels.forEach((panel) => {
+            if (panel.out) return;
+            const left = panel.timeDeadline - now;
+            if (left <= 0) {
+                retirePanel(panel);
+                return;
+            }
+            renderPanelTime(panel, left);
+        });
+
+        if (now >= deadline || panels.every((panel) => panel.out)) finish();
     }
 
     function pingAnalytics() {
@@ -337,7 +472,12 @@ export function startMultiplayerSession({
 
     deadline = performance.now() + durationMs;
     showRemaining(Math.ceil(durationMs / 1000));
+    panels.forEach((panel) => {
+        panel.timeDeadline = performance.now() + PLAYER_TIME_MS;
+        renderPanelTime(panel, PLAYER_TIME_MS);
+    });
     tickId = setInterval(tick, TICK_MS);
+    playSound('intro');
     pingAnalytics();
 
     function pause() {
@@ -346,6 +486,7 @@ export function startMultiplayerSession({
         pausedAt = now;
 
         panels.forEach((panel) => {
+            panel.timeLeftMs = Math.max(0, panel.timeDeadline - now);
             if (now < panel.lockedUntil) {
                 panel.lockLeft = panel.lockedUntil - now;
                 clearTimeout(unlockTimers.get(panel.id));
@@ -365,6 +506,7 @@ export function startMultiplayerSession({
         deadline += gap;
 
         panels.forEach((panel) => {
+            if (!panel.out) panel.timeDeadline = performance.now() + panel.timeLeftMs;
             if (panel.lockLeft > 0) armLock(panel, panel.lockLeft);
             if (panel.beatLeft > 0 && panel.beating) armBeat(panel, panel.beatLeft);
             panel.lockLeft = 0;
