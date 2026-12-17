@@ -8,10 +8,10 @@ const COOKIE_MODES = (process.env.FREE_GAMES_COOKIE_MODES || 'accept,keep').spli
 const CONTROL_TAP_TIMEOUT = 5_000;
 
 const GAMES = {
-    colors: { restart: '#result-restart-btn', play: playColors },
-    memory: { restart: '#result-restart-btn', play: playMemory },
-    flags: { restart: '#result-restart-btn', play: playFlags },
-    'mental-arithmetic': { restart: '#ma-again-btn', play: playMentalArithmetic },
+    colors: { restart: '#result-restart-btn', home: '#modal a.home-btn', play: playColors },
+    memory: { restart: '#result-restart-btn', home: '#modal a.home-btn', play: playMemory },
+    flags: { restart: '#result-restart-btn', home: '#modal a.home-btn', play: playFlags },
+    'mental-arithmetic': { restart: '#ma-again-btn', home: '#ma-to-settings-btn', play: playMentalArithmetic },
 };
 
 async function openGame(page, game, cookieMode) {
@@ -93,16 +93,20 @@ async function playFlags(page) {
 }
 
 async function playMentalArithmetic(page) {
+    await tapControl(page, '#ma-custom-toggle', { center: true });
     await tapControl(page, '#ma-numbers-chips .ma-chip[data-value="2"]', { center: true });
     await tapControl(page, '#ma-examples-chips .ma-chip[data-value="5"]', { center: true });
     await tapControl(page, '#ma-pause-chips .ma-chip[data-value="500"]', { center: true });
     await tapControl(page, '#ma-start-btn', { center: true });
 
     const answerScreen = page.locator('#ma-answer');
+    const wrongScreen = page.locator('#ma-feedback-next');
     await driveUntilResult(page, 'mental-arithmetic', async () => {
         if (await answerScreen.isVisible()) {
             await tapControl(page, '#ma-keypad .ma-key[data-key="1"]');
             await tapControl(page, '#ma-keypad .ma-key[data-key="ok"]');
+        } else if (await wrongScreen.isVisible()) {
+            await tapControl(page, '#ma-feedback-next');
         }
     });
 }
@@ -216,7 +220,7 @@ for (const cookieMode of COOKIE_MODES) {
                 await config.play(page);
                 await waitForResultModal(page);
 
-                const homeSelector = '#modal a.home-btn';
+                const homeSelector = config.home;
                 const diagnostics = await probe(page, [config.restart, homeSelector]);
                 const diagnosticsPath = testInfo.outputPath(`${game}-${cookieMode}-modal-state.json`);
                 await writeFile(diagnosticsPath, JSON.stringify(diagnostics, null, 2), 'utf8');

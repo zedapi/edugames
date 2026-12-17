@@ -219,6 +219,14 @@
         </svg>
         @break
 
+    @case('abacus')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4.25" width="16" height="15.5" rx="2.2" stroke="currentColor" stroke-width="1.7"></rect>
+            <path d="M4 9.75H20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+            <path d="M9 7H9.01M15 7H15.01M9 13H9.01M9 16.25H9.01M15 13H15.01M15 16.25H15.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"></path>
+        </svg>
+        @break
+
     @case('clipboard-list')
         <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M9 4.75H15C15 5.99264 13.9926 7 12.75 7H11.25C10.0074 7 9 5.99264 9 4.75Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>

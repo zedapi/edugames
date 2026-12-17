@@ -217,6 +217,14 @@ class OddOneOutGame {
         byId("timerValue").textContent = formatTime(this.elapsed);
     }
 
+    applyServerDuration(duration) {
+        if (!Number.isFinite(duration) || duration <= 0) return;
+
+        this.elapsed = duration;
+        byId("timerValue").textContent = formatTime(duration);
+        byId("finalTime").textContent = formatTime(duration);
+    }
+
     renderEmpty() {
         const note = document.createElement("p");
         note.className = "oo-empty";
@@ -325,7 +333,7 @@ class OddOneOutGame {
 
             if (typeof payload?.data?.correct !== "boolean" || !Number.isFinite(correctOptionId)) return null;
 
-            return { correct: payload.data.correct, correctOptionId };
+            return { correct: payload.data.correct, correctOptionId, duration: Number(payload.data.duration) };
         } catch {
             return null;
         }
@@ -391,6 +399,7 @@ class OddOneOutGame {
 
         if (isLast) {
             this.stopTimer();
+            this.applyServerDuration(verdict.duration);
         }
 
         window.setTimeout(() => {
@@ -411,23 +420,26 @@ class OddOneOutGame {
         const empty = document.querySelector("[data-review-empty]");
         if (!list || !empty) return;
 
-        const rows = this.misses.map((miss) => {
+        const rows = this.misses.map((miss, position) => {
             const item = document.createElement("li");
             item.className = "oo-review__item";
-
-            const prompt = document.createElement("p");
-            prompt.className = "oo-review__prompt";
-            prompt.textContent = miss.prompt;
-
-            const picked = document.createElement("p");
-            picked.className = "oo-review__line oo-review__line--picked";
-            picked.append(this.labelled(this.labels.reviewPicked, miss.picked));
 
             const odd = document.createElement("p");
             odd.className = "oo-review__line oo-review__line--odd";
             odd.append(this.labelled(this.labels.reviewOdd, miss.odd));
 
-            item.append(prompt, picked, odd);
+            const picked = document.createElement("p");
+            picked.className = "oo-review__line oo-review__line--picked";
+            picked.append(this.labelled(this.labels.reviewPicked, miss.picked));
+
+            if (position === 0 || this.misses[position - 1].prompt !== miss.prompt) {
+                const prompt = document.createElement("p");
+                prompt.className = "oo-review__prompt";
+                prompt.textContent = miss.prompt;
+                item.append(prompt);
+            }
+
+            item.append(odd, picked);
 
             return item;
         });
@@ -528,6 +540,7 @@ class OddOneOutGame {
         this.saved = true;
         this.saving = false;
         this.closeForm();
+        this.applyServerDuration(Number(data.duration));
 
         if (data.ranked !== true) {
             this.setRankStatus(this.unrankedMessage(data.reason));

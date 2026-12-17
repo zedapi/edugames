@@ -65,6 +65,16 @@ function ooorSet(?string $level = 'easy', ?string $source = 'test-source'): Cont
     return $set->refresh();
 }
 
+function ooorBrowserHeaders(): array
+{
+    return [
+        'X-Requested-With' => 'XMLHttpRequest',
+        'User-Agent' => 'Mozilla/5.0 Feature Test',
+        'Origin' => 'http://localhost',
+        'Sec-Fetch-Site' => 'same-origin',
+    ];
+}
+
 function ooorSession(string $sessionId): Store
 {
     return new Store('odd-one-out-result-test', new ArraySessionHandler(120), $sessionId);
@@ -92,7 +102,7 @@ function ooorWrongOptionId(array $question): int
 
 function ooorAnswer(object $test, ContentSet $set, array $question, bool $correct)
 {
-    return $test->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', [
+    return $test->withHeaders(ooorBrowserHeaders())->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', [
         'question_id' => $question['id'],
         'option_id' => $correct ? ooorCorrectOptionId($question['id']) : ooorWrongOptionId($question),
     ]);
@@ -137,7 +147,7 @@ function ooorHumanRound(object $test, ContentSet $set, string $sessionId, int $c
 
 function ooorSubmit(object $test, ContentSet $set, array $body = ['username' => 'Guest Player'])
 {
-    return $test->postJson('/uz/games/odd-one-out/'.$set->uuid.'/result', $body);
+    return $test->withHeaders(ooorBrowserHeaders())->postJson('/uz/games/odd-one-out/'.$set->uuid.'/result', $body);
 }
 
 function ooorRevealedReplay(object $test, ContentSet $set, string $sessionId): void
@@ -158,7 +168,7 @@ function ooorRevealedReplay(object $test, ContentSet $set, string $sessionId): v
     $served = $state->get(ooorSession($sessionId), ooorPassKey($set))['served'];
 
     foreach ($served as $questionId) {
-        $test->postJson('/uz/games/odd-one-out/'.$uuid.'/check', [
+        $test->withHeaders(ooorBrowserHeaders())->postJson('/uz/games/odd-one-out/'.$uuid.'/check', [
             'question_id' => $questionId,
             'option_id' => ContentItem::query()->findOrFail($questionId)->options()->where('is_correct', false)->value('id'),
         ])->assertOk();
@@ -169,7 +179,7 @@ function ooorRevealedReplay(object $test, ContentSet $set, string $sessionId): v
     $served = $state->get(ooorSession($sessionId), ooorPassKey($set))['served'];
 
     foreach ($served as $questionId) {
-        $test->postJson('/uz/games/odd-one-out/'.$uuid.'/check', [
+        $test->withHeaders(ooorBrowserHeaders())->postJson('/uz/games/odd-one-out/'.$uuid.'/check', [
             'question_id' => $questionId,
             'option_id' => $revealed[$questionId],
         ])->assertOk()->assertJsonPath('data.correct', true);
@@ -198,7 +208,79 @@ it('writes one row with the score the server counted and answers the board of th
     expect($row->game_slug)->toBe('odd-one-out-medium')
         ->and((int) $row->level)->toBe(2)
         ->and((int) $row->score)->toBe(7)
-        ->and((int) $row->duration_seconds)->toBeGreaterThanOrEqual(299);
+        ->and((int) $row->duration_seconds)->toBe(80);
+});
+
+it('stores the time of the last answer, not the time the result is sent', function (): void {
+    $set = ooorSet();
+    $questions = ooorOpen($set, $this->sessionId);
+    ooorPlay($this, $set, $questions, 10);
+    ooorRetime($set, $this->sessionId, 300.0, fn (int $i): float => 8.0);
+
+    ooorSubmit($this, $set)->assertOk()->assertJsonPath('data.ranked', true);
+
+    expect((int) FreeGameRanking::query()->sole()->duration_seconds)->toBe(80);
+});
+
+it('answers the last check with the play time, and the result and the board carry that same number', function (): void {
+    $set = ooorSet('medium');
+    $questions = ooorOpen($set, $this->sessionId);
+
+    foreach (array_slice($questions, 0, 9) as $question) {
+        ooorAnswer($this, $set, $question, true)->assertOk();
+    }
+
+    ooorRetime($set, $this->sessionId, 300.0, fn (int $i): float => 8.0);
+
+    $shown = (int) ooorAnswer($this, $set, $questions[9], true)->assertOk()->json('data.duration');
+    $saved = ooorSubmit($this, $set)->assertOk()->assertJsonPath('data.ranked', true);
+
+    expect($shown)->toBeGreaterThanOrEqual(299)
+        ->and((int) $saved->json('data.duration'))->toBe($shown)
+        ->and((int) FreeGameRanking::query()->sole()->duration_seconds)->toBe($shown);
+});
+
+it('answers a check that is not the last one without a play time', function (): void {
+    $set = ooorSet();
+    $questions = ooorOpen($set, $this->sessionId);
+
+    ooorAnswer($this, $set, $questions[0], true)->assertOk()->assertJsonMissingPath('data.duration');
+});
+
+it('refuses a round answered faster than the floor even when the result is sent much later', function (): void {
+    $set = ooorSet('medium');
+    $questions = ooorOpen($set, $this->sessionId);
+    ooorPlay($this, $set, $questions, 10);
+    // Answers paced just above the gap floor, then the submit padded far past the
+    // per-answer floor: the floor must read the play time, not the time to submit.
+    ooorRetime($set, $this->sessionId, 300.0, fn (int $i): float => 0.6);
+
+    ooorSubmit($this, $set)
+        ->assertOk()
+        ->assertJsonPath('data.ranked', false)
+        ->assertJsonPath('data.reason', 'too_fast');
+
+    expect(FreeGameRanking::query()->count())->toBe(0);
+});
+
+it('serves the shipped round size when the configuration block is absent', function (): void {
+    $set = ooorSet();
+    // A host booting this release against an older configuration cache resolves the
+    // whole block to nothing, the way SEC-08's two floors did before PR #77.
+    config(['games.odd_one_out' => []]);
+
+    expect(app(GameContentService::class)->oddOneOutQuestions($set, 'uz'))->toHaveCount(10);
+});
+
+it('refuses a result request that is not from the game page and writes nothing', function (): void {
+    $set = ooorSet();
+    ooorHumanRound($this, $set, $this->sessionId, 7);
+
+    $this->flushHeaders()->postJson('/uz/games/odd-one-out/'.$set->uuid.'/result', ['username' => 'Guest Player'])
+        ->assertForbidden()
+        ->assertJsonPath('code', 'browser_context_required');
+
+    expect(FreeGameRanking::query()->count())->toBe(0);
 });
 
 it('ignores a score the client posts', function (): void {
@@ -363,6 +445,24 @@ it('refuses a revealed-answer replay played at machine speed on the rate floor',
     expect(FreeGameRanking::query()->count())->toBe(0);
 });
 
+it('still refuses a machine-speed replay when both floor keys are absent from the configuration', function (): void {
+    $block = config('games.odd_one_out');
+    unset($block['min_seconds_per_answer'], $block['min_answer_gap_seconds']);
+    config(['games.odd_one_out' => $block]);
+
+    expect(config('games.odd_one_out'))->not->toHaveKeys(['min_seconds_per_answer', 'min_answer_gap_seconds']);
+
+    $set = ooorSet();
+    ooorRevealedReplay($this, $set, $this->sessionId);
+
+    ooorSubmit($this, $set)
+        ->assertOk()
+        ->assertJsonPath('data.ranked', false)
+        ->assertJsonPath('data.reason', 'too_fast');
+
+    expect(FreeGameRanking::query()->count())->toBe(0);
+});
+
 it('ranks a revealed-answer replay paced above both floors because the floors bound rate and not knowledge', function (): void {
     $set = ooorSet();
     ooorRevealedReplay($this, $set, $this->sessionId);
@@ -384,7 +484,7 @@ it('keeps an answered round open across a second load of the play page', functio
     $questions = array_slice(ooorServed($set, $this->sessionId), 0, 3);
 
     foreach ($questions as $questionId) {
-        $this->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', [
+        $this->withHeaders(ooorBrowserHeaders())->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', [
             'question_id' => $questionId,
             'option_id' => ooorCorrectOptionId($questionId),
         ])->assertOk();

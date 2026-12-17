@@ -2,8 +2,10 @@
 
 use App\Models\ContentItem;
 use App\Models\ContentSet;
+use App\Models\FreeGameRanking;
 use App\Models\User;
 use App\Services\Games\GameContentService;
+use App\Services\Games\GameSessionState;
 use Database\Seeders\EducationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Session\ArraySessionHandler;
@@ -74,9 +76,19 @@ function oddOneOutCorrectOptionId(int $questionId): int
     return (int) ContentItem::query()->findOrFail($questionId)->options()->where('is_correct', true)->value('id');
 }
 
+function oddOneOutBrowserHeaders(): array
+{
+    return [
+        'X-Requested-With' => 'XMLHttpRequest',
+        'User-Agent' => 'Mozilla/5.0 Feature Test',
+        'Origin' => 'http://localhost',
+        'Sec-Fetch-Site' => 'same-origin',
+    ];
+}
+
 function oddOneOutCheck(object $test, ContentSet $set, int $questionId, int $optionId)
 {
-    return $test->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', [
+    return $test->withHeaders(oddOneOutBrowserHeaders())->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', [
         'question_id' => $questionId,
         'option_id' => $optionId,
     ]);
@@ -129,6 +141,22 @@ it('grades a correct pick and returns the correct option id', function (): void 
         ->assertJsonPath('data.correct', true)
         ->assertJsonPath('data.correct_option_id', $correctId)
         ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+});
+
+it('refuses a check request that is not from the game page and grades nothing', function (): void {
+    $set = oddOneOutSet();
+    $questions = oddOneOutOpenRound($set, $this->sessionId);
+    $question = $questions[0];
+
+    $this->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', [
+        'question_id' => $question['id'],
+        'option_id' => $question['options'][0]['id'],
+    ])->assertForbidden()->assertJsonPath('code', 'browser_context_required');
+
+    $this->withHeaders(oddOneOutBrowserHeaders())->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', [
+        'question_id' => $question['id'],
+        'option_id' => $question['options'][0]['id'],
+    ])->assertOk();
 });
 
 it('grades a wrong pick and still returns the correct option id', function (): void {
@@ -196,6 +224,59 @@ it('leaves a malformed question out of the payload', function (): void {
     expect($ids)->toHaveCount(10)
         ->and($ids)->not->toContain($threeOptions->getKey())
         ->and($ids)->not->toContain($twoCorrect->getKey());
+});
+
+it('refuses a check that names no question and one that names no option', function (): void {
+    $set = oddOneOutSet();
+    $questions = oddOneOutOpenRound($set, $this->sessionId);
+    $questionId = (int) $questions[0]['id'];
+
+    $this->withHeaders(oddOneOutBrowserHeaders())
+        ->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', ['option_id' => oddOneOutCorrectOptionId($questionId)])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('question_id');
+
+    $this->withHeaders(oddOneOutBrowserHeaders())
+        ->postJson('/uz/games/odd-one-out/'.$set->uuid.'/check', ['question_id' => $questionId])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('option_id');
+});
+
+it('refuses all three odd-one-out endpoints for a set the visitor may not see', function (): void {
+    $set = oddOneOutSet();
+    $set->forceFill(['visibility' => GameContentService::VISIBILITY_PRIVATE, 'status' => 'draft'])->save();
+    $question = $set->items()->with('options')->firstOrFail();
+
+    $this->get('/uz/games/odd-one-out/'.$set->uuid)->assertForbidden();
+
+    oddOneOutCheck($this, $set, (int) $question->getKey(), oddOneOutCorrectOptionId((int) $question->getKey()))
+        ->assertForbidden();
+
+    $this->withHeaders(oddOneOutBrowserHeaders())
+        ->postJson('/uz/games/odd-one-out/'.$set->uuid.'/result', ['username' => 'Guest Player'])
+        ->assertForbidden();
+
+    expect(app(GameSessionState::class)->get(oddOneOutSession($this->sessionId), 'odd-one-out:'.$set->getKey().':pass'))->toBeNull()
+        ->and(FreeGameRanking::query()->count())->toBe(0);
+});
+
+it('refuses all three odd-one-out endpoints for a public set of another game', function (): void {
+    $set = GameSetFactory::create(User::factory()->create(), GameContentService::GAME_TUG_OF_WAR, [
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+    ]);
+    Auth::logout();
+    $question = $set->items()->with('options')->firstOrFail();
+
+    $this->get('/uz/games/odd-one-out/'.$set->uuid)->assertNotFound();
+
+    oddOneOutCheck($this, $set, (int) $question->getKey(), (int) $question->options->firstOrFail()->getKey())
+        ->assertNotFound();
+
+    $this->withHeaders(oddOneOutBrowserHeaders())
+        ->postJson('/uz/games/odd-one-out/'.$set->uuid.'/result', ['username' => 'Guest Player'])
+        ->assertNotFound();
+
+    expect(FreeGameRanking::query()->count())->toBe(0);
 });
 
 it('does not normalize the odd-one-out key to tug of war', function (): void {

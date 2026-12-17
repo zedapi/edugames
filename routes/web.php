@@ -996,12 +996,12 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->name('games.odd-one-out.play');
 
     Route::post('/games/odd-one-out/{contentSet}/check', [GamePlayController::class, 'checkOddOneOutAnswer'])
-        ->middleware(['games.refusals:odd-one-out,check', 'throttle:games.play'])
+        ->middleware(['games.refusals:odd-one-out,check', 'browser.api', 'throttle:games.play'])
         ->whereUuid('contentSet')
         ->name('games.odd-one-out.check');
 
     Route::post('/games/odd-one-out/{contentSet}/result', [GamePlayController::class, 'submitOddOneOutResult'])
-        ->middleware(['games.refusals:odd-one-out,result', 'throttle:games.play'])
+        ->middleware(['games.refusals:odd-one-out,result', 'browser.api', 'throttle:games.play'])
         ->whereUuid('contentSet')
         ->name('games.odd-one-out.result');
 

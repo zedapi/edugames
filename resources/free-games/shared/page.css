@@ -47,8 +47,7 @@
     --game-panel-glow-soft: rgba(var(--game-accent-rgb), 0.12);
 }
 
-.free-game-page button,
-.free-game-page input {
+:where(.free-game-page) :where(button, input) {
     font: inherit;
 }
 

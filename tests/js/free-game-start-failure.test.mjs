@@ -41,6 +41,37 @@ async function failFirstStart(game, failure) {
     };
 }
 
+async function refuseFirstStartByGate(game) {
+    const fetch = async (url) => {
+        if (String(url).startsWith('/round')) {
+            const body = { ok: false, code: 'guest_round_quota', guest_gate: { mode: 'hard', remaining: 0 } };
+
+            return { ok: false, status: 403, text: async () => JSON.stringify(body), json: async () => body };
+        }
+
+        return { ok: true, status: 200, text: async () => '{"ok":true,"words":[]}', json: async () => ({ ok: true, words: [] }) };
+    };
+    const harness = loadFreeGame(game, { fetch, i18n: { roundBlocked: MESSAGE } });
+
+    for (let pass = 0; pass < 5; pass += 1) await settle();
+
+    harness.click('ma-start-btn');
+
+    for (let pass = 0; pass < 10; pass += 1) await settle();
+
+    return harness;
+}
+
+describe('mental arithmetic guest gate refusal', () => {
+    it('stops the intro music the start gesture began', async () => {
+        const harness = await refuseFirstStartByGate('mental-arithmetic');
+        const played = harness.audio.filter((track) => track.plays > 0);
+
+        assert.ok(played.length > 0, 'the start gesture began a track');
+        assert.deepEqual(played.filter((track) => !track.paused), [], 'no track is left playing over the gate');
+    });
+});
+
 describe('free game first start failure', () => {
     for (const game of ['colors', 'memory', 'mental-arithmetic']) {
         for (const failure of ['refused', 'network']) {
@@ -117,4 +148,109 @@ describe('free game quota refusal', () => {
             assert.equal(shown.length, 0, 'the generic reload notice must not render for a quota refusal');
         });
     }
+});
+
+const startScreenState = (harness) => ({
+    stageHidden: harness.document.getElementById('ma-stage').hidden,
+    settingsHidden: harness.document.getElementById('ma-settings').hidden,
+    screen: harness.realm('appRoot.dataset.screen'),
+});
+
+async function refusedFromBoard({ fetch, playerName = 'Player', before = '' }) {
+    const harness = loadFreeGame('mental-arithmetic', { fetch, i18n: { roundBlocked: MESSAGE, startFailed: MESSAGE }, playerName });
+
+    for (let pass = 0; pass < 5; pass += 1) await settle();
+
+    harness.realm(`${before}; showStage();`);
+    harness.click('ma-start-btn');
+
+    for (let pass = 0; pass < 10; pass += 1) await settle();
+
+    return { harness, ...startScreenState(harness) };
+}
+
+const quotaFetch = async (url) => (String(url).startsWith('/round')
+    ? { ok: false, status: 403, text: async () => JSON.stringify(QUOTA_BODY), json: async () => QUOTA_BODY, clone() { return this; } }
+    : { ok: true, status: 200, text: async () => '{"ok":true,"words":[]}', json: async () => ({ ok: true, words: [] }) });
+const okFetch = async () => ({ ok: true, status: 200, text: async () => '{"ok":true,"words":[]}', json: async () => ({ ok: true, words: [] }) });
+
+function assertStartScreen(state, label) {
+    assert.equal(state.stageHidden, true, `${label}: the board is still showing`);
+    assert.equal(state.settingsHidden, false, `${label}: the start screen is hidden`);
+    assert.equal(state.screen, 'settings', `${label}: the screen marker is not the start screen`);
+}
+
+describe('mental arithmetic start refusals land on the start screen', () => {
+    it('after a guest quota refusal', async () => {
+        assertStartScreen(await refusedFromBoard({ fetch: quotaFetch }), 'quota');
+    });
+
+    it('after the generator throws', async () => {
+        const state = await refusedFromBoard({ fetch: okFetch, before: "generateSession = () => { throw new Error('unsupported chain'); }" });
+
+        assertStartScreen(state, 'generator');
+        assert.equal(state.harness.realm('comboFeasibility.get(comboSignature())'), false, 'the combination was not marked unavailable');
+    });
+
+    it('for a missing name, with the name dialog opened', async () => {
+        const state = await refusedFromBoard({ fetch: okFetch, playerName: '' });
+
+        assertStartScreen(state, 'missing name');
+        assert.equal(state.harness.document.getElementById('name-modal').classList.contains('is-open'), true, 'the name dialog did not open');
+    });
+
+    it('for a refused name, with the name dialog opened', async () => {
+        const state = await refusedFromBoard({ fetch: okFetch, before: "serverRefusedNames.set('Player', 'forbidden')" });
+
+        assertStartScreen(state, 'refused name');
+        assert.equal(state.harness.document.getElementById('name-modal').classList.contains('is-open'), true, 'the name dialog did not open');
+    });
+});
+
+async function refusedFromResult(trigger, { stageBefore = null } = {}) {
+    const fetch = async (url) => {
+        if (String(url).startsWith('/round')) {
+            return { ok: false, status: 403, text: async () => '{"ok":false,"error":"Round IP mismatch"}', json: async () => ({ ok: false, error: 'Round IP mismatch' }) };
+        }
+
+        return { ok: true, status: 200, text: async () => '{"ok":true,"words":[]}', json: async () => ({ ok: true, words: [] }) };
+    };
+    const harness = loadFreeGame('mental-arithmetic', { fetch, i18n: { roundBlocked: MESSAGE } });
+
+    for (let pass = 0; pass < 5; pass += 1) await settle();
+
+    harness.realm(`showStage(); session = { examples: [], results: [], correctCount: 0, method: 'individual', stage: 1, nextStage: ${stageBefore} }; openSummaryModal();`);
+    harness.click(trigger);
+
+    for (let pass = 0; pass < 10; pass += 1) await settle();
+
+    const rendered = [...harness.elements.values()];
+    const alert = rendered.find((element) => element.textContent === MESSAGE && harness.isVisible(element));
+
+    return {
+        alertShown: Boolean(alert),
+        stageHidden: harness.document.getElementById('ma-stage').hidden,
+        settingsHidden: harness.document.getElementById('ma-settings').hidden,
+        screen: harness.realm('appRoot ? appRoot.dataset.screen : null'),
+        selectedStage: harness.realm('settings.stage'),
+    };
+}
+
+describe('mental arithmetic start refused from the result screen', () => {
+    it('lands on the start screen with a visible alert when Play again is refused', async () => {
+        const state = await refusedFromResult('ma-again-btn');
+
+        assert.equal(state.stageHidden, true, 'the finished board is still showing');
+        assert.equal(state.settingsHidden, false, 'the start screen is hidden');
+        assert.equal(state.alertShown, true, 'the refusal is not visible');
+    });
+
+    it('lands on the start screen with the next stage selected when Next stage is refused', async () => {
+        const state = await refusedFromResult('ma-next-stage-btn', { stageBefore: 2 });
+
+        assert.equal(state.stageHidden, true, 'the finished board is still showing');
+        assert.equal(state.settingsHidden, false, 'the start screen is hidden');
+        assert.equal(state.alertShown, true, 'the refusal is not visible');
+        assert.equal(state.selectedStage, 2, 'the next stage was not applied before the start');
+    });
 });
