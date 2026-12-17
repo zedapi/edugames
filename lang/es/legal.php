@@ -24,6 +24,7 @@ return [
         'exit_delete' => 'Eliminar cuenta',
     ],
     'changes' => [
+        'privacy_2026_12_17' => 'La política de privacidad ahora describe el ajedrez: la página pública de clasificaciones, cómo se almacena una denuncia contra otro jugador y que una conexión de ajedrez ya abierta puede seguir abierta hasta 300 segundos tras un cierre de sesión, un bloqueo o la eliminación de la cuenta.',
         'offer_2026_12_05' => 'La oferta ahora indica que una oferta personal concedida por la plataforma se mantiene en las renovaciones: una suscripción abierta con ella se cobra el mismo importe reducido en cada periodo posterior. Un código de descuento introducido por el usuario sigue aplicándose solo al primer pago.',
         'offer_2026_09_18' => 'La oferta ahora describe la renovación automática con una tarjeta local (Uzcard o Humo): guardar la tarjeta es opcional, el importe sigue siendo el importe con el que se abrió la suscripción y un código de descuento se aplica solo al primer pago.',
         'privacy_2026_09_19' => 'La política de privacidad ahora enumera qué se conserva al guardar una tarjeta local: el token cifrado, los cuatro últimos dígitos del número de tarjeta, el tipo de tarjeta y su fecha de caducidad, y un número de teléfono enmascarado. El número de tarjeta y el código CVV no se almacenan.',
@@ -156,6 +157,8 @@ return [
                         'Datos de la solicitud de reembolso, como el motivo que usted escribe al enviarla, que se almacena cifrado, y, tras la aprobación del reembolso de un pago realizado con un método de pago local, los datos bancarios o de tarjeta que el equipo de soporte pide dentro de la conversación para que el personal realice la transferencia manualmente. Un pago con tarjeta internacional se devuelve a la misma tarjeta a través del proveedor de pago, por lo que no se recogen esos datos.',
                         'Datos de lectura de la biblioteca, como qué títulos abrió la cuenta (un registro por libro y día), la última página leída y los títulos marcados; los registros de apertura se eliminan :library_event_days días después.',
                         'Datos de visitantes sin sesión iniciada, vinculados a un identificador de larga duración guardado en el navegador y no a una cuenta. Incluyen, primero, los datos de juegos gratuitos, como el nombre de jugador escrito antes de una partida y la puntuación obtenida, que se usan solo para la clasificación de ese juego y se eliminan :guest_days días después de la partida. Segundo, las aperturas de vista previa en la biblioteca: qué títulos abrió ese navegador (un registro por libro y día), junto con la dirección y la firma del navegador desde las que se produjo la apertura, en forma de hash. Estos registros sirven para contar las aperturas y para aplicar el límite diario de títulos con los que un visitante puede familiarizarse, y se eliminan :library_event_days días después; la página en la que se quedó el visitante se guarda en el propio navegador y no en nuestros servidores.',
+                        'Clasificaciones de ajedrez: el alias del jugador (su nombre de usuario), su puntuación de ajedrez, su liga y su número de partidas aparecen en la página de clasificaciones de ajedrez, que cualquiera puede abrir sin iniciar sesión y que los buscadores pueden indexar.',
+                        'Denuncias de ajedrez: cuando un jugador denuncia a otro, la denuncia almacena la partida, los identificadores de ambas cuentas, el motivo elegido de una lista fija y la hora de envío; un administrador la lee. Una denuncia se elimina cuando se elimina cualquiera de las dos cuentas.',
                     ],
                 ],
                 [
@@ -184,6 +187,7 @@ return [
                         'Algunos registros conservados por proveedores de pago, servicios de infraestructura o proveedores de analítica pueden mantenerse según sus propias obligaciones de retención.',
                         'El registro de que los documentos legales fueron aceptados se conserva tras la eliminación como prueba de esa aceptación; la dirección IP y el identificador de navegador guardados con él se borran. En cuentas activas esos identificadores se borran automáticamente :days días después de la aceptación.',
                         'En esta plataforma no existe una retirada del consentimiento por separado ni un estado de cuenta pausada. La aceptación de los documentos forma parte del registro, por lo que una cuenta conserva esa aceptación o se elimina: el titular que ya no esté de acuerdo elimina la cuenta desde el perfil, tal como se indica arriba.',
+                        'Tras un cierre de sesión, un bloqueo o la eliminación de la cuenta, una conexión de ajedrez que ya está abierta puede seguir abierta hasta 300 segundos antes de terminar.',
                     ],
                 ],
                 [
