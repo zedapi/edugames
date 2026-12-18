@@ -802,6 +802,7 @@ return [
         'odd_one_out_test_only' => 'An Odd One Out set can only contain multiple-choice questions.',
         'odd_one_out_four_items' => 'Each Odd One Out question needs exactly four items.',
         'odd_one_out_distinct_items' => 'The four items of a question must all be different.',
+        'odd_one_out_distinct_images' => 'Two items of a question cannot use the same picture.',
         'correct_bool' => 'Select True or False as the correct answer.',
         'multi_options' => 'Multiple answer questions must have at least two options.',
         'multi_correct' => 'Select at least two correct answers.',

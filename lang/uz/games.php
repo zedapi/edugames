@@ -802,6 +802,7 @@ return [
         'odd_one_out_test_only' => "Ortiqchasini top to'plamida faqat test savollari bo'lishi mumkin.",
         'odd_one_out_four_items' => "Ortiqchasini top o'yinida har bir savolda aynan to'rtta element bo'lishi kerak.",
         'odd_one_out_distinct_items' => "Savolning to'rtta elementi bir-biridan farq qilishi kerak.",
+        'odd_one_out_distinct_images' => "Bir savolning ikki elementiga bir xil rasm qo'yib bo'lmaydi.",
         'correct_bool' => "To'g'ri yoki noto'g'ri javobni belgilang.",
         'multi_options' => "Ko'p javobli savolda kamida ikkita variant bo'lishi kerak.",
         'multi_correct' => "Kamida ikkita to'g'ri javobni belgilang.",
