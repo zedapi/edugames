@@ -10862,7 +10862,7 @@ window.gameContentBuilder = (config = {}) => ({
             correct: normalizeBuilderType(question?.type) === 'yes_no' ? '[data-builder-correct-bool]' : '[data-builder-correct]',
         }[control];
         const optionMaxIndex = this.optionMaxIndex(question);
-        const emptyOption = this.ensureOptionSlots(question?.options).findIndex((option, optionIndex) => optionIndex < 2 && String(option?.text || '').trim() === '');
+        const emptyOption = this.ensureOptionSlots(question?.options).findIndex((option, optionIndex) => (this.testOnly() || optionIndex < 2) && String(option?.text || '').trim() === '' && !(this.testOnly() && this.optionHasImage(option)));
         const optionFocus = `[data-builder-option="${optionMaxIndex >= 0 ? optionMaxIndex : Math.max(0, emptyOption)}"]`;
 
         return {
@@ -11477,6 +11477,12 @@ window.gameContentBuilder = (config = {}) => ({
         const filledOptions = this.ensureOptionSlots(question?.options)
             .filter((option) => this.optionHasContent(option));
 
+        if (this.testOnly()) {
+            return filledOptions.length >= 4
+                ? ''
+                : (this.labels.testOptionsFourRequired || '');
+        }
+
         return filledOptions.length >= 2
             ? ''
             : (this.labels.testOptionsRequired || '');
@@ -11757,6 +11763,10 @@ window.gameContentBuilder = (config = {}) => ({
 
         const formData = new FormData();
         formData.append('image', file);
+
+        if (previousImage.tempImageId !== '') {
+            formData.append(mediaFieldName('replace_media', previousImage.tempImageId), previousImage.tempImageId);
+        }
 
         try {
             const { response, payload } = await requestJsonWithSessionRecovery(this.uploadUrl, {

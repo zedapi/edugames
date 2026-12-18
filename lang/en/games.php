@@ -798,6 +798,7 @@ return [
 
     'validation' => [
         'test_options' => 'Test questions must have at least two options.',
+        'test_options_four' => 'Each Odd One Out question needs four items, each a word or a picture.',
         'correct_option' => 'Select the correct answer for the test question.',
         'true_false_boolean_only' => 'A true/false set can only contain boolean statements.',
         'odd_one_out_test_only' => 'An Odd One Out set can only contain multiple-choice questions.',

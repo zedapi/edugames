@@ -463,9 +463,9 @@
                                             :aria-invalid="isMarked(questionErrorKey(question, 'options')) ? 'true' : null"
                                             :aria-describedby="isMarked(questionErrorKey(question, 'options')) ? `q-${question.id}-options-error` : null"
                                             class="h-10 min-w-0 flex-1 bg-transparent px-1 text-base text-current outline-hidden placeholder:text-gray-400 sm:text-sm"
-                                            :placeholder="optionPlaceholder(optionIndex - 1, optionIndex > 2)"
+                                            :placeholder="optionPlaceholder(optionIndex - 1, optionIndex > 2 && ! testOnly())"
                                             :disabled="question.type !== 'test'"
-                                            :required="question.type === 'test' && optionIndex <= 2 && ! optionHasImage(question.options[optionIndex - 1])"
+                                            :required="question.type === 'test' && (optionIndex <= 2 || testOnly()) && ! optionHasImage(question.options[optionIndex - 1])"
                                         >
                                         <x-games.fx-button class="fx-open shrink-0" x-show="question.type === 'test'" />
                                         <template x-if="testOnly()">
@@ -486,9 +486,9 @@
                                                     <img :src="question.options[optionIndex - 1].imagePreviewUrl" alt="" class="h-full w-full object-cover">
                                                 </button>
 
-                                                <label class="relative inline-flex h-10 min-w-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-600 transition hover:border-brand-300 hover:text-brand-600 sm:px-3 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:border-brand-500/40 dark:hover:text-brand-300 has-[input:focus-visible]:border-brand-400 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-brand-500/20">
+                                                <label class="relative inline-flex h-10 min-w-10 max-w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-600 transition hover:border-brand-300 hover:text-brand-600 sm:px-3 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:border-brand-500/40 dark:hover:text-brand-300 has-[input:focus-visible]:border-brand-400 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-brand-500/20">
                                                     <x-menu.icon name="image" class="h-4 w-4" aria-hidden="true" />
-                                                    <span :class="question.options[optionIndex - 1].imageUploading ? '' : 'sr-only sm:not-sr-only'" x-text="question.options[optionIndex - 1].imageUploading
+                                                    <span :class="optionHasImage(question.options[optionIndex - 1]) && ! question.options[optionIndex - 1].imageUploading ? 'sr-only sm:not-sr-only' : 'min-w-0 truncate'" x-text="question.options[optionIndex - 1].imageUploading
                                                         ? labels.imageUploading
                                                         : (optionHasImage(question.options[optionIndex - 1]) ? @js(__('games.builder.replace_image')) : @js(__('games.builder.upload_image')))">{{ __('games.builder.upload_image') }}</span>
                                                     <input

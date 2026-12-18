@@ -704,6 +704,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'odd_one_out_distinct_items' => 'Die vier Elemente einer Frage müssen alle verschieden sein.',
         'odd_one_out_distinct_images' => 'Zwei Elemente einer Frage dürfen nicht dasselbe Bild tragen.',
         'test_options' => 'Testfragen müssen mindestens zwei Antwortoptionen haben.',
+        'test_options_four' => 'Jede Frage bei „Was passt nicht?“ braucht vier Elemente, jeweils ein Wort oder ein Bild.',
         'correct_option' => 'Wählen Sie die richtige Antwort für die Testfrage.',
         'correct_bool' => 'Wählen Sie Richtig oder Falsch als richtige Antwort.',
         'multi_options' => 'Fragen mit mehreren Antworten müssen mindestens zwei Antwortoptionen haben.',

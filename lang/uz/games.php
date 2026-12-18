@@ -798,6 +798,7 @@ return [
 
     'validation' => [
         'test_options' => "Test savolda kamida 2 ta variant bo'lishi kerak.",
+        'test_options_four' => "Ortiqchasini top o'yinida har bir savolda to'rtta element bo'lishi kerak, har biri so'z yoki rasm.",
         'correct_option' => "Test savol uchun to'g'ri javobni tanlang.",
         'true_false_boolean_only' => 'To\'g\'ri/Noto\'g\'ri to\'plamida faqat mantiqiy savollar bo\'lishi mumkin.',
         'odd_one_out_test_only' => "Ortiqchasini top to'plamida faqat test savollari bo'lishi mumkin.",
