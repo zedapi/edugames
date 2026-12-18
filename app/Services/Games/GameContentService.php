@@ -184,7 +184,7 @@ class GameContentService
 
             $set->forceFill([
                 'items_count' => $itemsCount,
-                'visibility' => $this->visibilityForItemCount((string) $set->visibility, $itemsCount),
+                'visibility' => $this->visibilityForItemCount((string) $set->visibility, $itemsCount, $gameKey),
             ])->save();
 
             return $set->fresh(['grade', 'subject', 'coverMedia', 'items.options']);
@@ -311,7 +311,7 @@ class GameContentService
 
             $set->forceFill([
                 'items_count' => $itemsCount,
-                'visibility' => $this->visibilityForItemCount((string) $set->visibility, $itemsCount),
+                'visibility' => $this->visibilityForItemCount((string) $set->visibility, $itemsCount, $gameKey),
             ])->save();
 
             return $set->fresh(['grade', 'subject', 'coverMedia', 'items.options']);
@@ -330,17 +330,24 @@ class GameContentService
     }
 
     /**
-     * A set may only be public once it holds at least PUBLIC_MIN_ITEMS
-     * questions; otherwise the requested public visibility is downgraded to
-     * private. This is the authoritative gate for every save path.
+     * A set may only be public once it holds at least the game's own floor
+     * (publicMinItems()); otherwise the requested public visibility is
+     * downgraded to private. This is the authoritative gate for every save path.
      */
-    public function visibilityForItemCount(string $visibility, int $itemsCount): string
+    public function visibilityForItemCount(string $visibility, int $itemsCount, string $gameKey): string
     {
-        if ($visibility === self::VISIBILITY_PUBLIC && $itemsCount < self::PUBLIC_MIN_ITEMS) {
+        if ($visibility === self::VISIBILITY_PUBLIC && $itemsCount < $this->publicMinItems($gameKey)) {
             return self::VISIBILITY_PRIVATE;
         }
 
         return $visibility;
+    }
+
+    public function publicMinItems(string $gameKey): int
+    {
+        $configured = (int) config('games.'.$this->normalizeGameKey($gameKey).'.public_min_items', self::PUBLIC_MIN_ITEMS);
+
+        return max(1, $configured);
     }
 
     public function renameJeopardyCategory(User $owner, ContentSet $set, string $oldName, string $newName): array
