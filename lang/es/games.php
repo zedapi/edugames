@@ -705,6 +705,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'odd_one_out_test_only' => 'Un conjunto de «El intruso» solo puede contener preguntas de opción múltiple.',
         'odd_one_out_four_items' => 'Cada pregunta de «El intruso» necesita exactamente cuatro elementos.',
         'odd_one_out_distinct_items' => 'Los cuatro elementos de una pregunta deben ser distintos.',
+        'odd_one_out_distinct_images' => 'Dos elementos de una pregunta no pueden llevar la misma imagen.',
         'test_options' => 'Las preguntas de test deben tener al menos dos opciones.',
         'correct_option' => 'Seleccione la respuesta correcta de la pregunta de test.',
         'correct_bool' => 'Seleccione Verdadero o Falso como respuesta correcta.',
