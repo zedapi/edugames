@@ -232,18 +232,18 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         ],
         'odd_one_out' => [
             'title' => '¿Cómo se juega a El intruso?',
-            'what' => 'El intruso es un juego rápido de razonamiento. Cada pregunta muestra cuatro elementos y uno de ellos no encaja con los demás; el jugador lo pulsa. Una ronda tiene hasta diez preguntas en orden aleatorio, y cada pregunta tiene un intento: tras una pulsación errónea se muestra el elemento correcto y el juego sigue. El tiempo, el progreso y la puntuación se ven en pantalla.',
+            'what' => 'El intruso es un juego rápido de razonamiento. Cada pregunta muestra cuatro elementos, palabras o imágenes, y uno de ellos no encaja con los demás; el jugador lo pulsa. Una ronda tiene hasta diez preguntas en orden aleatorio, y cada pregunta tiene un intento: tras una pulsación errónea se muestra el elemento correcto y el juego sigue. El tiempo, el progreso y la puntuación se ven en pantalla.',
             'steps' => [
                 'Elige un conjunto y abre el juego.',
                 'Lee la consigna y mira los cuatro elementos.',
                 'Pulsa el elemento que no encaja con los demás.',
                 'Al final, mira la puntuación y el tiempo y comenta las preguntas que resultaron difíciles.',
             ],
-            'fit' => 'Sirve para un calentamiento rápido o para repasar un tema: agrupar, encontrar una regla común, detectar lo que no encaja. Las preguntas las escribes tú: cuatro elementos, uno que no encaja y una consigna breve como «¿Cuál no es una fruta?». Un alumno también puede jugarlo solo en el móvil. Puedes jugarlo con cualquier conjunto público o con uno que hayas creado tú.',
+            'fit' => 'Sirve para un calentamiento rápido o para repasar un tema: agrupar, encontrar una regla común, detectar lo que no encaja. Las preguntas las escribes tú: cuatro elementos, cada uno una palabra o una imagen, uno que no encaja y una consigna breve como «¿Cuál no es una fruta?». Un alumno también puede jugarlo solo en el móvil. Puedes jugarlo con cualquier conjunto público o con uno que hayas creado tú.',
             'faq' => [
                 [
                     'question' => '¿Cómo escribo las preguntas?',
-                    'answer' => 'Al crear un conjunto escribes una consigna breve y cuatro elementos, y luego marcas el que no encaja.',
+                    'answer' => 'Al crear un conjunto escribes una consigna breve y cuatro elementos, cada uno con una palabra, una imagen o ambas, y luego marcas el que no encaja.',
                 ],
                 [
                     'question' => '¿Se puede responder una pregunta dos veces?',
@@ -664,6 +664,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'image_too_large' => 'El tamaño de la imagen no debe superar :max.',
         'image_invalid_type' => 'Solo se permiten imágenes JPG, PNG, WebP y AVIF.',
         'preview_image' => 'Vista previa',
+        'option_image' => 'Imagen para la opción :letter',
         'remove_image' => 'Quitar imagen',
         'clear_image' => 'Limpiar imagen',
         'count' => ':count pregunta',
@@ -707,6 +708,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'odd_one_out_distinct_items' => 'Los cuatro elementos de una pregunta deben ser distintos.',
         'odd_one_out_distinct_images' => 'Dos elementos de una pregunta no pueden llevar la misma imagen.',
         'test_options' => 'Las preguntas de test deben tener al menos dos opciones.',
+        'test_options_four' => 'Cada pregunta de «El intruso» necesita cuatro elementos, cada uno una palabra o una imagen.',
         'correct_option' => 'Seleccione la respuesta correcta de la pregunta de test.',
         'correct_bool' => 'Seleccione Verdadero o Falso como respuesta correcta.',
         'multi_options' => 'Las preguntas de respuesta múltiple deben tener al menos dos opciones.',

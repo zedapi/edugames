@@ -21,6 +21,7 @@ return [
         'replay' => 'Nochmal spielen',
         'to_hub' => 'Set wählen',
         'question_alt' => 'Frage',
+        'option_position' => 'Element :number',
         'correct' => 'Richtig',
         'wrong' => 'Falsch',
         'empty' => 'Dieses Set enthält noch keine spielbaren Fragen.',

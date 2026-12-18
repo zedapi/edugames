@@ -2,7 +2,7 @@ import './base.css';
 import './online.css';
 import {bootData, fillTemplate, h, learningStrings, revealActiveTab, translator} from './dom.js';
 import {getConnection} from './socket.js';
-import {avatar, createStatusBanner, emptyState, glyph, leagueName, onlineTranslator, readStored, refusalText, whenText, writeStored} from './online-kit.js';
+import {avatar, createStatusBanner, emptyState, glyph, leagueName, onlineTranslator, readStored, readVisible, refusalText, whenText, writeStored} from './online-kit.js';
 import {BOT_OFFER_MS, QUEUE_CONTROLS, ROOM_CONTROLS, cleanCode, formatClock, leagueFor, leagueProgress, nextLeague, parseFen, queueWindowText, ratingClassOf, ratingText, readRating, remainingFrom, squareCoords, validCode} from './online-logic.js';
 import lessonData from './lessons.json' with {type: 'json'};
 
@@ -197,7 +197,7 @@ function mountMember() {
         room: null,
         players: [],
         count: 0,
-        visible: readStored(VISIBLE_KEY, '1') !== '0',
+        visible: readVisible(VISIBLE_KEY),
         query: '',
         results: null,
         outgoing: null,

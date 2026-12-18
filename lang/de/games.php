@@ -232,18 +232,18 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         ],
         'odd_one_out' => [
             'title' => 'Wie wird „Was passt nicht?“ gespielt?',
-            'what' => '„Was passt nicht?“ ist ein schnelles Denkspiel. Jede Frage zeigt vier Elemente, und eines davon passt nicht zu den anderen; wer spielt, tippt es an. Eine Runde hat bis zu zehn Fragen in gemischter Reihenfolge, und jede Frage hat einen Versuch: Nach einem falschen Tipp wird das richtige Element gezeigt, und das Spiel geht weiter. Zeit, Fortschritt und Punktzahl stehen auf dem Bildschirm.',
+            'what' => '„Was passt nicht?“ ist ein schnelles Denkspiel. Jede Frage zeigt vier Elemente, Wörter oder Bilder, und eines davon passt nicht zu den anderen; wer spielt, tippt es an. Eine Runde hat bis zu zehn Fragen in gemischter Reihenfolge, und jede Frage hat einen Versuch: Nach einem falschen Tipp wird das richtige Element gezeigt, und das Spiel geht weiter. Zeit, Fortschritt und Punktzahl stehen auf dem Bildschirm.',
             'steps' => [
                 'Wählen Sie ein Set und öffnen Sie das Spiel.',
                 'Lesen Sie die Aufgabe und sehen Sie sich die vier Elemente an.',
                 'Tippen Sie das Element an, das nicht zu den anderen passt.',
                 'Sehen Sie sich am Ende Punktzahl und Zeit an und besprechen Sie die Fragen, die schwierig waren.',
             ],
-            'fit' => 'Es eignet sich für ein schnelles Aufwärmen oder die Wiederholung eines Themas: Gruppieren, eine gemeinsame Regel finden, erkennen, was nicht passt. Die Fragen formulieren Sie selbst: vier Elemente, eines davon passt nicht, dazu eine kurze Aufgabe wie „Was ist kein Obst?“. Lernende können es auch allein auf dem Handy spielen. Sie können es mit jedem öffentlichen Set oder mit einem selbst erstellten Set spielen.',
+            'fit' => 'Es eignet sich für ein schnelles Aufwärmen oder die Wiederholung eines Themas: Gruppieren, eine gemeinsame Regel finden, erkennen, was nicht passt. Die Fragen formulieren Sie selbst: vier Elemente, jeweils ein Wort oder ein Bild, eines davon passt nicht, dazu eine kurze Aufgabe wie „Was ist kein Obst?“. Lernende können es auch allein auf dem Handy spielen. Sie können es mit jedem öffentlichen Set oder mit einem selbst erstellten Set spielen.',
             'faq' => [
                 [
                     'question' => 'Wie erstelle ich die Fragen?',
-                    'answer' => 'Beim Erstellen eines Sets schreiben Sie eine kurze Aufgabe und vier Elemente und markieren dann das, das nicht passt.',
+                    'answer' => 'Beim Erstellen eines Sets schreiben Sie eine kurze Aufgabe und vier Elemente, jeweils mit Wort, Bild oder beidem, und markieren dann das, das nicht passt.',
                 ],
                 [
                     'question' => 'Kann man eine Frage zweimal beantworten?',
@@ -660,6 +660,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'image_too_large' => 'Die Bildgröße darf :max nicht überschreiten.',
         'image_invalid_type' => 'Nur JPG-, PNG-, WebP- und AVIF-Bilder sind erlaubt.',
         'preview_image' => 'Vorschau',
+        'option_image' => 'Bild für Option :letter',
         'remove_image' => 'Bild entfernen',
         'clear_image' => 'Bild leeren',
         'count' => ':count Frage',
@@ -703,6 +704,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'odd_one_out_distinct_items' => 'Die vier Elemente einer Frage müssen alle verschieden sein.',
         'odd_one_out_distinct_images' => 'Zwei Elemente einer Frage dürfen nicht dasselbe Bild tragen.',
         'test_options' => 'Testfragen müssen mindestens zwei Antwortoptionen haben.',
+        'test_options_four' => 'Jede Frage bei „Was passt nicht?“ braucht vier Elemente, jeweils ein Wort oder ein Bild.',
         'correct_option' => 'Wählen Sie die richtige Antwort für die Testfrage.',
         'correct_bool' => 'Wählen Sie Richtig oder Falsch als richtige Antwort.',
         'multi_options' => 'Fragen mit mehreren Antworten müssen mindestens zwei Antwortoptionen haben.',

@@ -37,6 +37,10 @@ export function readStored(key, fallback) {
     return value === null ? fallback : value;
 }
 
+export function readVisible(key) {
+    return readStored(key, '0') === '1';
+}
+
 export function writeStored(key, value) {
     const store = localStore();
     if (store) {
