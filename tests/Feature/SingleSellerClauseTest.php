@@ -1,11 +1,5 @@
 <?php
 
-/**
- * The appeal against the marketplace classification rests on three published clauses, so
- * each one is asserted where it is stored and where it is rendered. The anchors are
- * pairwise distinct per locale: deleting one clause can never leave another clause's
- * anchor satisfying the assertion.
- */
 $anchors = [
     'en' => [
         'offer_services' => 'is not a marketplace',
