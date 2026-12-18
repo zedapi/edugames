@@ -197,18 +197,18 @@ return [
         ],
         'odd_one_out' => [
             'title' => 'How is Odd One Out played?',
-            'what' => 'Odd One Out is a quick game of reasoning. Each question shows four items and one of them does not belong with the others; the player taps it. A round is up to ten questions in a shuffled order, and every question gets one attempt: a wrong tap shows the right item and the game moves on. Time, progress and score are shown on screen.',
+            'what' => 'Odd One Out is a quick game of reasoning. Each question shows four items, words or pictures, and one of them does not belong with the others; the player taps it. A round is up to ten questions in a shuffled order, and every question gets one attempt: a wrong tap shows the right item and the game moves on. Time, progress and score are shown on screen.',
             'steps' => [
                 'Choose a set and open the game.',
                 'Read the prompt and look at the four items.',
                 'Tap the item that does not belong with the others.',
                 'At the end, look at the score and time and talk through the questions that were hard.',
             ],
-            'fit' => 'It suits a quick warm-up or a revision of a topic: sorting into groups, finding a shared rule, spotting what does not fit. You write the questions yourself: four items, one that does not belong, and a short prompt such as "Which one is not a fruit?". A learner can also play it alone on a phone. You can play it with any public set or with a set you made yourself.',
+            'fit' => 'It suits a quick warm-up or a revision of a topic: sorting into groups, finding a shared rule, spotting what does not fit. You write the questions yourself: four items, each a word or a picture, one that does not belong, and a short prompt such as "Which one is not a fruit?". A learner can also play it alone on a phone. You can play it with any public set or with a set you made yourself.',
             'faq' => [
                 [
                     'question' => 'How do I write the questions?',
-                    'answer' => 'When you create a set, you type a short prompt and four items, then mark the one that does not belong.',
+                    'answer' => 'When you create a set, you type a short prompt and four items, each a word, a picture or both, then mark the one that does not belong.',
                 ],
                 [
                     'question' => 'Can a question be answered twice?',
@@ -715,6 +715,7 @@ return [
         'image_too_large' => 'Image size must not exceed :max.',
         'image_invalid_type' => 'Only JPG, PNG, WebP and AVIF images are allowed.',
         'preview_image' => 'Preview',
+        'option_image' => 'Image for option :letter',
         'remove_image' => 'Remove image',
         'clear_image' => 'Clear image',
         'true' => 'True',

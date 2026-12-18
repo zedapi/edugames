@@ -197,18 +197,18 @@ return [
         ],
         'odd_one_out' => [
             'title' => "Ortiqchasini top o'yini qanday o'ynaladi?",
-            'what' => "Ortiqchasini top — mantiqiy fikrlashga oid tezkor o'yin. Har bir savolda to'rtta narsa ko'rsatiladi va ulardan biri qolganlariga mos kelmaydi; o'yinchi shuni bosadi. Bir bosqich aralashtirilgan tartibdagi o'ntagacha savoldan iborat va har bir savolga bitta urinish beriladi: noto'g'ri bosilsa, to'g'ri javob ko'rsatiladi va o'yin davom etadi. Vaqt, jarayon va ball ekranda ko'rinib turadi.",
+            'what' => "Ortiqchasini top — mantiqiy fikrlashga oid tezkor o'yin. Har bir savolda to'rtta narsa — so'z yoki rasm — ko'rsatiladi va ulardan biri qolganlariga mos kelmaydi; o'yinchi shuni bosadi. Bir bosqich aralashtirilgan tartibdagi o'ntagacha savoldan iborat va har bir savolga bitta urinish beriladi: noto'g'ri bosilsa, to'g'ri javob ko'rsatiladi va o'yin davom etadi. Vaqt, jarayon va ball ekranda ko'rinib turadi.",
             'steps' => [
                 "To'plamni tanlang va o'yinni oching.",
                 "Savolni o'qing va to'rtta narsaga qarang.",
                 'Qolganlariga mos kelmaydigan narsani bosing.',
                 "Oxirida ball va vaqtni ko'rib, qiyin bo'lgan savollarni muhokama qiling.",
             ],
-            'fit' => "U mavzuni tezkor boshlash yoki takrorlash uchun mos: guruhlarga ajratish, umumiy qoidani topish, nima mos kelmasligini payqash. Savollarni o'zingiz yozasiz: to'rtta narsa, ulardan biri mos kelmaydi va \"Qaysi biri meva emas?\" kabi qisqa savol. O'quvchi uni telefonda yolg'iz ham o'ynay oladi. Uni istalgan ommaviy to'plam yoki o'zingiz tuzgan to'plam bilan o'ynash mumkin.",
+            'fit' => "U mavzuni tezkor boshlash yoki takrorlash uchun mos: guruhlarga ajratish, umumiy qoidani topish, nima mos kelmasligini payqash. Savollarni o'zingiz yozasiz: to'rtta narsa (so'z yoki rasm), ulardan biri mos kelmaydi va \"Qaysi biri meva emas?\" kabi qisqa savol. O'quvchi uni telefonda yolg'iz ham o'ynay oladi. Uni istalgan ommaviy to'plam yoki o'zingiz tuzgan to'plam bilan o'ynash mumkin.",
             'faq' => [
                 [
                     'question' => 'Savollarni qanday tuzaman?',
-                    'answer' => "To'plam yaratishda qisqa savol va to'rtta narsani yozasiz, so'ng mos kelmaydiganini belgilaysiz.",
+                    'answer' => "To'plam yaratishda qisqa savol va to'rtta narsani — har biri so'z, rasm yoki ikkalasi — kiritasiz, so'ng mos kelmaydiganini belgilaysiz.",
                 ],
                 [
                     'question' => 'Savolga ikki marta javob berish mumkinmi?',
@@ -715,6 +715,7 @@ return [
         'image_too_large' => 'Rasm hajmi :max dan oshmasligi kerak.',
         'image_invalid_type' => 'Faqat JPG, PNG, WebP va AVIF rasmlariga ruxsat beriladi.',
         'preview_image' => "Ko'rish",
+        'option_image' => 'Variant :letter uchun rasm',
         'remove_image' => 'Rasmni olib tashlash',
         'clear_image' => 'Rasmni tozalash',
         'true' => "To'g'ri",

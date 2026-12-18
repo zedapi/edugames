@@ -271,15 +271,43 @@ class OddOneOutGame {
             button.type = "button";
             button.className = "oo-item";
 
-            const text = document.createElement("span");
-            text.className = "oo-item__text";
-            text.textContent = option.text;
+            const hasImage = Boolean(option.imageUrl) || option.imageUnavailable === true;
+            const hasText = String(option.text || "") !== "";
+
+            if (hasImage) {
+                button.classList.add("oo-item--with-image");
+            }
+
+            if (hasImage && !hasText) {
+                button.setAttribute("aria-label", this.optionName(question, option));
+            }
 
             const mark = document.createElement("span");
             mark.className = "oo-item__mark";
             mark.setAttribute("aria-hidden", "true");
 
-            button.append(text, mark);
+            if (option.imageUrl) {
+                const image = document.createElement("img");
+                image.className = "oo-item__image";
+                image.src = option.imageUrl;
+                image.alt = "";
+                image.loading = "lazy";
+                button.appendChild(image);
+            } else if (option.imageUnavailable === true) {
+                const note = document.createElement("span");
+                note.className = "oo-image-unavailable";
+                note.textContent = this.labels.imageUnavailable || "";
+                button.appendChild(note);
+            }
+
+            if (hasText || !hasImage) {
+                const text = document.createElement("span");
+                text.className = "oo-item__text";
+                text.textContent = option.text;
+                button.appendChild(text);
+            }
+
+            button.appendChild(mark);
             button.addEventListener("click", () => this.pick(question, option, button));
             grid.appendChild(button);
             this.items.set(option.id, button);
@@ -293,6 +321,20 @@ class OddOneOutGame {
         if (moveFocus) {
             prompt.focus({ preventScroll: true });
         }
+    }
+
+    optionName(question, option) {
+        if (!option) {
+            return "";
+        }
+
+        if (String(option.text || "") !== "") {
+            return option.text;
+        }
+
+        const position = question.options.findIndex((candidate) => candidate.id === option.id) + 1;
+
+        return String(this.labels.optionPosition || "").replace(":number", String(position));
     }
 
     setItemsDisabled(disabled) {
@@ -384,8 +426,8 @@ class OddOneOutGame {
                 this.markItem(option.id, false);
                 this.misses.push({
                     prompt: question.prompt,
-                    picked: option.text,
-                    odd: question.options.find((candidate) => candidate.id === verdict.correctOptionId)?.text ?? "",
+                    picked: this.optionName(question, option),
+                    odd: this.optionName(question, question.options.find((candidate) => candidate.id === verdict.correctOptionId)),
                 });
             } else {
                 this.score += 1;

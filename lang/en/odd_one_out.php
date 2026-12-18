@@ -21,6 +21,7 @@ return [
         'replay' => 'Play again',
         'to_hub' => 'Choose set',
         'question_alt' => 'Question',
+        'option_position' => 'Item :number',
         'correct' => 'Correct',
         'wrong' => 'Wrong',
         'empty' => 'This set has no playable questions yet.',

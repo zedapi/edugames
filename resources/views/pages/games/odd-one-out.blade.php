@@ -62,6 +62,7 @@
             signedIn: @json($signedInName !== null),
             i18n: {
                 questionAlt: @json(__('odd_one_out.play.question_alt'), \App\Support\Json::SCRIPT),
+                optionPosition: @json(__('odd_one_out.play.option_position'), \App\Support\Json::SCRIPT),
                 imageUnavailable: @json(__('uploads.image_unavailable'), \App\Support\Json::SCRIPT),
                 correct: @json(__('odd_one_out.play.correct'), \App\Support\Json::SCRIPT),
                 wrong: @json(__('odd_one_out.play.wrong'), \App\Support\Json::SCRIPT),

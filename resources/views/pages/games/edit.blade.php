@@ -49,6 +49,11 @@
                 'options' => $options->map(fn ($opt) => [
                     'text' => $opt->text,
                     'is_correct' => (bool) $opt->is_correct,
+                    'existing_media_uuid' => (string) ($opt->media?->uuid ?? ''),
+                    'imageName' => $opt->media ? $opt->media->original_name : '',
+                    'imagePreviewUrl' => $opt->media
+                        ? ($gameContentService->questionImageUrl($opt->media, $set, app()->getLocale()) ?? '')
+                        : '',
                 ])->values()->all(),
             ];
         })->values()->all();
