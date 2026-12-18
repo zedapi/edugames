@@ -250,6 +250,13 @@ class OddOneOutGame {
             image.className = "oo-image";
             image.src = question.imageUrl;
             image.alt = this.labels.questionAlt || "";
+            image.addEventListener("error", () => {
+                const note = document.createElement("div");
+                note.className = "oo-image-unavailable";
+                note.setAttribute("role", "status");
+                note.textContent = this.labels.imageUnavailable || "";
+                image.replaceWith(note);
+            });
             card.appendChild(image);
         } else if (question.imageUnavailable) {
             const note = document.createElement("div");
@@ -271,15 +278,53 @@ class OddOneOutGame {
             button.type = "button";
             button.className = "oo-item";
 
-            const text = document.createElement("span");
-            text.className = "oo-item__text";
-            text.textContent = option.text;
+            const hasImage = Boolean(option.imageUrl) || option.imageUnavailable === true;
+            const hasText = String(option.text || "") !== "";
+
+            if (hasImage) {
+                button.classList.add("oo-item--with-image");
+            }
+
+            if (!hasText) {
+                button.setAttribute("aria-label", this.itemName(question, option, option.imageUnavailable === true));
+            }
 
             const mark = document.createElement("span");
             mark.className = "oo-item__mark";
             mark.setAttribute("aria-hidden", "true");
 
-            button.append(text, mark);
+            if (option.imageUrl) {
+                const image = document.createElement("img");
+                image.className = "oo-item__image";
+                image.src = option.imageUrl;
+                image.alt = "";
+                image.loading = "lazy";
+                image.addEventListener("error", () => {
+                    const note = document.createElement("span");
+                    note.className = "oo-image-unavailable";
+                    note.textContent = this.labels.imageUnavailable || "";
+                    image.replaceWith(note);
+
+                    if (!hasText) {
+                        button.setAttribute("aria-label", this.itemName(question, option, true));
+                    }
+                });
+                button.appendChild(image);
+            } else if (option.imageUnavailable === true) {
+                const note = document.createElement("span");
+                note.className = "oo-image-unavailable";
+                note.textContent = this.labels.imageUnavailable || "";
+                button.appendChild(note);
+            }
+
+            if (hasText || !hasImage) {
+                const text = document.createElement("span");
+                text.className = "oo-item__text";
+                text.textContent = option.text;
+                button.appendChild(text);
+            }
+
+            button.appendChild(mark);
             button.addEventListener("click", () => this.pick(question, option, button));
             grid.appendChild(button);
             this.items.set(option.id, button);
@@ -293,6 +338,26 @@ class OddOneOutGame {
         if (moveFocus) {
             prompt.focus({ preventScroll: true });
         }
+    }
+
+    optionName(question, option) {
+        if (!option) {
+            return "";
+        }
+
+        if (String(option.text || "") !== "") {
+            return option.text;
+        }
+
+        const position = question.options.findIndex((candidate) => candidate.id === option.id) + 1;
+
+        return String(this.labels.optionPosition || "").replace(":number", String(position));
+    }
+
+    itemName(question, option, unavailable) {
+        const name = this.optionName(question, option);
+
+        return unavailable && this.labels.imageUnavailable ? `${name}. ${this.labels.imageUnavailable}` : name;
     }
 
     setItemsDisabled(disabled) {
@@ -381,11 +446,14 @@ class OddOneOutGame {
             this.markItem(verdict.correctOptionId, true);
 
             if (!verdict.correct) {
+                const oddOption = question.options.find((candidate) => candidate.id === verdict.correctOptionId);
                 this.markItem(option.id, false);
                 this.misses.push({
                     prompt: question.prompt,
-                    picked: option.text,
-                    odd: question.options.find((candidate) => candidate.id === verdict.correctOptionId)?.text ?? "",
+                    picked: this.optionName(question, option),
+                    pickedImage: option.imageUrl || "",
+                    odd: this.optionName(question, oddOption),
+                    oddImage: oddOption?.imageUrl || "",
                 });
             } else {
                 this.score += 1;
@@ -426,11 +494,11 @@ class OddOneOutGame {
 
             const odd = document.createElement("p");
             odd.className = "oo-review__line oo-review__line--odd";
-            odd.append(this.labelled(this.labels.reviewOdd, miss.odd));
+            odd.append(this.labelled(this.labels.reviewOdd, miss.odd, miss.oddImage));
 
             const picked = document.createElement("p");
             picked.className = "oo-review__line oo-review__line--picked";
-            picked.append(this.labelled(this.labels.reviewPicked, miss.picked));
+            picked.append(this.labelled(this.labels.reviewPicked, miss.picked, miss.pickedImage));
 
             if (position === 0 || this.misses[position - 1].prompt !== miss.prompt) {
                 const prompt = document.createElement("p");
@@ -449,13 +517,24 @@ class OddOneOutGame {
         empty.hidden = rows.length !== 0;
     }
 
-    labelled(label, value) {
+    labelled(label, value, imageUrl = "") {
         const fragment = document.createDocumentFragment();
         const name = document.createElement("span");
         name.className = "oo-review__label";
         name.textContent = `${label}: `;
         const text = document.createElement("strong");
         text.textContent = value;
+
+        if (imageUrl) {
+            const image = document.createElement("img");
+            image.className = "oo-review__image";
+            image.src = imageUrl;
+            image.alt = "";
+            fragment.append(name, image, text);
+
+            return fragment;
+        }
+
         fragment.append(name, text);
 
         return fragment;

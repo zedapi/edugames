@@ -306,6 +306,7 @@ class GameContentService
                         }
                     }
 
+                    MediaAsset::forgetQuestionImageReference(...$item->options->pluck('media_id')->all());
                     $item->options()->delete();
                     $this->deleteMediaAsset($item->media);
                     $item->delete();
@@ -939,8 +940,8 @@ class GameContentService
                     $optionImageUrl = $this->questionImageUrl($option->media, $set, $locale);
 
                     if ($optionImageUrl) {
-                        $presented['imageUrl'] = $optionImageUrl;
-                    } elseif ($this->mediaIsUnusable($option->media)) {
+                        $presented['imageUrl'] = $this->questionImageVariantUrl($option->media, 'small', $set, $locale) ?? $optionImageUrl;
+                    } elseif ($option->media_id !== null || $this->mediaIsUnusable($option->media)) {
                         $presented['imageUnavailable'] = true;
                     }
 
@@ -1781,6 +1782,7 @@ class GameContentService
         ])->save();
 
         if ($existingItem) {
+            MediaAsset::forgetQuestionImageReference(...$previousOptions->pluck('media_id')->all());
             $existingItem->options()->delete();
         }
 
@@ -1798,7 +1800,19 @@ class GameContentService
                 ? $this->resolveOptionMedia($owner, $option['input'], $previousOptions->get($optionIndex)?->media)
                 : null;
 
+            if ($isOddOneOut && $option['text'] === '' && ! $optionMedia) {
+                throw ValidationException::withMessages([
+                    'questions.'.$index.'.options' => __('games.validation.odd_one_out_four_items'),
+                ]);
+            }
+
             if ($optionMedia) {
+                if (in_array((int) $optionMedia->getKey(), $writtenMediaIds, true)) {
+                    throw ValidationException::withMessages([
+                        'questions.'.$index.'.options' => __('games.validation.odd_one_out_distinct_images'),
+                    ]);
+                }
+
                 $writtenMediaIds[] = (int) $optionMedia->getKey();
             }
 

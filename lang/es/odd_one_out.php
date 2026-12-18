@@ -21,6 +21,7 @@ return [
         'replay' => 'Jugar de nuevo',
         'to_hub' => 'Elegir conjunto',
         'question_alt' => 'Pregunta',
+        'option_position' => 'Elemento :number',
         'correct' => 'Correcto',
         'wrong' => 'Incorrecto',
         'empty' => 'Este conjunto aún no tiene preguntas para jugar.',
