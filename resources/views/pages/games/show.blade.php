@@ -32,7 +32,7 @@
                     actionFailedMessage: @js(__('games.copy_failed')),
                     publishedMessage: @js(__('games.messages.visibility_updated')),
                     visibility: @js($set->visibility),
-                    canPublish: @js((int) $set->items_count >= \App\Services\Games\GameContentService::PUBLIC_MIN_ITEMS),
+                    canPublish: @js((int) $set->items_count >= $gameContentService->publicMinItems((string) data_get($set->config, 'game_key'))),
                 })"
             >
                 <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">

@@ -12,14 +12,14 @@ use Throwable;
 
 /**
  * Mirrors visibilityForItemCount(), the authoritative save gate: a public game
- * set must hold at least PUBLIC_MIN_ITEMS questions (grouping counts elements
+ * set must hold at least its game's own floor (grouping counts elements
  * only), and an under-threshold public set is demoted to private. The command
  * never publishes a private set — publishing stays the owner's save-time action.
  */
 final class ApplyGameVisibilityRuleCommand extends Command
 {
     protected $signature = 'games:apply-visibility-rule
-        {--threshold= : Minimum questions a public set must hold; defaults to the save gate}
+        {--threshold= : Minimum questions a public set must hold; defaults to the set\'s own game floor}
         {--apply : Persist the visibility changes}';
 
     protected $description = 'Demote public game sets holding fewer questions than the save gate allows; never publishes a private set';
@@ -29,7 +29,7 @@ final class ApplyGameVisibilityRuleCommand extends Command
         try {
             $threshold = $this->option('threshold') !== null && $this->option('threshold') !== ''
                 ? max(0, (int) $this->option('threshold'))
-                : GameContentService::PUBLIC_MIN_ITEMS;
+                : null;
 
             $element = GameContentService::ITEM_GROUPING_ELEMENT;
 
@@ -62,7 +62,7 @@ final class ApplyGameVisibilityRuleCommand extends Command
                     ? (int) $set->element_count
                     : (int) $set->item_count;
 
-                if ($count < $threshold) {
+                if ($count < ($threshold ?? $games->publicMinItems($gameKey))) {
                     $shouldBePrivate[] = (int) $set->id;
                     $invalidations[$gameKey.'|'.(int) $set->owner_id] = [$gameKey, (int) $set->owner_id];
                     $onlineInvalidations[(int) $set->id] = [(int) $set->id, (int) $set->owner_id];
@@ -72,7 +72,7 @@ final class ApplyGameVisibilityRuleCommand extends Command
             $this->components->info($this->option('apply') ? 'APPLIED' : 'PREVIEW');
             $this->table(['Metric', 'Value'], [
                 ['Public game sets', $sets->count()],
-                ["Under the gate (< {$threshold}), demoting -> private", count($shouldBePrivate)],
+                [$threshold === null ? 'Under each game\'s own floor, demoting -> private' : "Under the gate (< {$threshold}), demoting -> private", count($shouldBePrivate)],
             ]);
 
             if (! (bool) $this->option('apply')) {
