@@ -326,3 +326,135 @@ it('never writes option media for a game other than odd one out', function (): v
 
     expect($set->items->sortBy('sort_order')->first()->options()->whereNotNull('media_id')->count())->toBe(0);
 });
+
+it('forgets the viewer authorization cache of an option image dropped by an edit', function (): void {
+    $owner = User::factory()->create();
+    $set = oddOneOutImageSet($owner);
+    $item = $set->items->sortBy('sort_order')->first();
+    $mediaId = (int) $item->options()->whereNotNull('media_id')->orderBy('sort_order')->value('media_id');
+    $key = MediaAsset::questionImageReferenceCacheKey($mediaId);
+
+    Cache::put($key, [$set->getKey()], 300);
+
+    $payload = GameSetFactory::payload(GameContentService::GAME_ODD_ONE_OUT);
+    $payload['questions'] = $set->items()->with('options.media')->get()->sortBy('sort_order')->values()->map(fn (ContentItem $row): array => [
+        'id' => $row->getKey(),
+        'type' => 'test',
+        'prompt' => $row->prompt,
+        'correct_option' => 2,
+        'options' => $row->options->sortBy('sort_order')->map(fn ($option): array => $option->media_id === $mediaId
+            ? ['text' => 'Matn', 'remove_image' => '1']
+            : ['text' => $option->text, 'existing_media_uuid' => $option->media?->uuid ?? ''])->values()->all(),
+    ])->all();
+
+    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, $payload)->assertRedirect()->assertSessionMissing('error');
+
+    expect(Cache::has($key))->toBeFalse();
+});
+
+it('forgets the viewer authorization cache of option images of a question removed by an edit', function (): void {
+    $owner = User::factory()->create();
+    $set = oddOneOutImageSet($owner);
+    $dropped = $set->items->sortBy('sort_order')->first();
+    $keys = $dropped->options()->whereNotNull('media_id')->pluck('media_id')
+        ->map(fn ($id): string => MediaAsset::questionImageReferenceCacheKey($id))->all();
+
+    foreach ($keys as $key) {
+        Cache::put($key, [$set->getKey()], 300);
+    }
+
+    $payload = GameSetFactory::payload(GameContentService::GAME_ODD_ONE_OUT);
+    $payload['questions'] = $set->items->sortBy('sort_order')->skip(1)->values()->map(fn (ContentItem $item): array => [
+        'id' => $item->getKey(),
+        'type' => 'test',
+        'prompt' => $item->prompt,
+        'correct_option' => 0,
+        'options' => $item->options->sortBy('sort_order')->map(fn ($option): array => ['text' => $option->text])->values()->all(),
+    ])->all();
+
+    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, $payload)->assertRedirect()->assertSessionMissing('error');
+
+    expect($keys)->toHaveCount(2)
+        ->and(collect($keys)->contains(fn (string $key): bool => Cache::has($key)))->toBeFalse();
+});
+
+it('refuses an option whose identifier resolves to another account asset', function (): void {
+    $owner = User::factory()->create();
+    $foreign = questionImageAsset(User::factory()->create());
+    $payload = GameSetFactory::payload(GameContentService::GAME_ODD_ONE_OUT);
+    $payload['questions'][0]['options'][2] = ['text' => '', 'existing_media_uuid' => $foreign->uuid];
+
+    $this->actingAs($owner)->post('/uz/games', $payload)->assertSessionHasErrors('questions.0.options');
+
+    expect(ContentSet::query()->count())->toBe(0);
+});
+
+it('refuses one asset named by two identifier forms on two options', function (): void {
+    $owner = User::factory()->create();
+    $asset = questionImageAsset($owner);
+    $payload = GameSetFactory::payload(GameContentService::GAME_ODD_ONE_OUT);
+    $payload['questions'][0]['options'][2] = ['text' => '', 'temp_image_uuid' => $asset->uuid];
+    $payload['questions'][0]['options'][3] = ['text' => '', 'existing_media_id' => $asset->getKey()];
+
+    $this->actingAs($owner)->post('/uz/games', $payload)->assertSessionHasErrors([
+        'questions.0.options' => __('games.validation.odd_one_out_distinct_images'),
+    ]);
+
+    expect(ContentSet::query()->count())->toBe(0);
+});
+
+it('flags an option whose media row cannot be rendered as unavailable', function (): void {
+    $owner = User::factory()->create();
+    $set = oddOneOutImageSet($owner);
+    $item = $set->items->sortBy('sort_order')->first();
+    $option = $item->options()->whereNotNull('media_id')->orderBy('sort_order')->first();
+    MediaAsset::query()->whereKey($option->media_id)->update(['kind' => 'avatar']);
+
+    $question = collect(app(GameContentService::class)->oddOneOutQuestions($set->fresh(), 'uz'))->firstWhere('id', $item->getKey());
+    $presented = collect($question['options'])->firstWhere('id', $option->getKey());
+
+    expect($presented)->not->toHaveKey('imageUrl')
+        ->and($presented['imageUnavailable'])->toBeTrue();
+});
+
+it('presents the small variant of an option image', function (): void {
+    $owner = User::factory()->create();
+    $set = oddOneOutImageSet($owner);
+    $item = $set->items->sortBy('sort_order')->first();
+    $option = $item->options()->whereNotNull('media_id')->orderBy('sort_order')->first();
+    $base = rtrim((string) config('edugames.media.cdn.base_url'), '/');
+    MediaAsset::query()->whereKey($option->media_id)->update([
+        'disk' => 'cdn',
+        'metadata' => ['cdn' => [
+            'uuid' => (string) Str::uuid(),
+            'status' => 'ready',
+            'scan_status' => 'clean',
+            'preview_url' => $base.'/f/full-preview',
+            'variants' => ['small' => $base.'/f/small-variant'],
+        ]],
+    ]);
+
+    $question = collect(app(GameContentService::class)->oddOneOutQuestions($set->fresh(), 'uz'))->firstWhere('id', $item->getKey());
+    $presented = collect($question['options'])->firstWhere('id', $option->getKey());
+
+    expect($presented['imageUrl'])->toBe($base.'/f/small-variant');
+});
+
+it('replays option pictures with their preview and name after a refused save', function (): void {
+    $owner = User::factory()->create();
+    $asset = questionImageAsset($owner);
+    $set = oddOneOutImageSet($owner);
+    $old = GameSetFactory::payload(GameContentService::GAME_ODD_ONE_OUT);
+    $old['questions'][0]['options'][1] = ['text' => '', 'temp_image_uuid' => $asset->uuid];
+
+    $html = $this->actingAs($owner)
+        ->withSession(['errors' => new Illuminate\Support\ViewErrorBag, '_old_input' => $old])
+        ->get('/uz/games/'.$set->uuid.'/edit')
+        ->assertOk()
+        ->getContent();
+
+    $fragment = fn (array $pair): string => Str::between(Illuminate\Support\Js::from($pair)->toHtml(), "JSON.parse('{", "}')");
+
+    expect($html)->toContain($fragment(['imagePreviewUrl' => app(GameContentService::class)->questionImageUrl($asset, $set, 'uz')]))
+        ->and($html)->toContain($fragment(['imageName' => 'kasb.webp']));
+});
