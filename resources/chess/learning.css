@@ -97,7 +97,7 @@
 }
 
 .chess-seg__input:checked + .chess-seg__face {
-    background: var(--chess-brand);
+    background: var(--chess-brand-fill);
     color: #ffffff;
 }
 
@@ -306,7 +306,7 @@ html.dark .chess-choice__face .chess-piece-icon {
 }
 
 .chess-lesson-link.is-next .chess-lesson-link__mark {
-    background: var(--chess-brand);
+    background: var(--chess-brand-fill);
     color: #ffffff;
 }
 

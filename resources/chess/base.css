@@ -193,7 +193,7 @@ html.dark {
 }
 
 .chess-avatar--you {
-    background: var(--chess-brand);
+    background: var(--chess-brand-fill);
     color: #ffffff;
 }
 
