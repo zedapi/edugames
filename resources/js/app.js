@@ -495,12 +495,14 @@ window.gameHubPage = (config = {}) => ({
     privateShareAction: '',
     privateShareKey: '',
     privateShareBelowMinimum: false,
+    privateShareMinMessage: '',
     privateSharePublishing: false,
     openPrivateShare(detail = {}) {
         this.privateShareUrl = String(detail.url || '');
         this.privateShareAction = String(detail.action || '');
         this.privateShareKey = String(detail.key || '');
         this.privateShareBelowMinimum = Boolean(detail.belowMinimum);
+        this.privateShareMinMessage = String(detail.minMessage || '');
         this.privateSharePublishing = false;
         this.privateShareOpen = true;
     },

@@ -406,6 +406,11 @@ return [
     ],
 
     'odd_one_out' => [
+        // O-449: five questions are enough to publish this game, against ten everywhere
+        // else. One round still serves up to `round_questions`, so a five-question public
+        // set plays a five-question round.
+        'public_min_items' => 5,
+
         // One round is ten questions whatever the set holds: the prototype's shape, and the
         // only way two players of one bank set get comparable rounds.
         'round_questions' => 10,

@@ -18,6 +18,7 @@
     $playLabel = $canPlayDirectly ? $playText : __('auth.sign_in');
     $shareUrl = url(Localization::path('/games/'.$set->uuid, Localization::contentSetLocale($set)));
     $visibilityUrl = route('games.visibility.update', ['locale' => app()->getLocale(), 'contentSet' => $set]);
+    $cardPublicMin = app(\App\Services\Games\GameContentService::class)->publicMinItems((string) $gameKey);
     $createdLabel = optional($set->created_at)->format('d.m.Y');
 @endphp
 
@@ -29,11 +30,11 @@
             setKey: @js($set->uuid),
             activeTab: @js($panelScope),
             itemsCount: {{ (int) $set->items_count }},
-            publicMinItems: {{ \App\Services\Games\GameContentService::PUBLIC_MIN_ITEMS }},
+            publicMinItems: {{ $cardPublicMin }},
             linkCopiedMessage: @js(__('games.link_copied')),
             copyFailedMessage: @js(__('games.copy_failed')),
             visibilityUpdatedMessage: @js(__('games.messages.visibility_updated')),
-            publicRequiresMinMessage: @js(__('games.public_requires_min', ['min' => \App\Services\Games\GameContentService::PUBLIC_MIN_ITEMS])),
+            publicRequiresMinMessage: @js(__('games.public_requires_min', ['min' => $cardPublicMin])),
         }),
         menuId: '{{ $gameKey }}-{{ $panelScope }}-card-menu-{{ $set->uuid }}',
         openMenu() {
@@ -88,7 +89,7 @@
                 role="menu"
                 class="absolute right-0 top-14 z-50 w-72 rounded-2xl border border-gray-200 bg-white p-2 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
             >
-                <button x-ref="firstMenuItem" type="button" role="menuitem" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-white/[0.04]" @click.stop="if (visibility === 'private') { $dispatch('open-private-share', { key: @js($set->uuid), url: @js($shareUrl), action: @js($visibilityUrl), belowMinimum: isBelowPublicMinimum() }); closeMenu(); } else { copyLink(@js($shareUrl)); }">
+                <button x-ref="firstMenuItem" type="button" role="menuitem" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-white/[0.04]" @click.stop="if (visibility === 'private') { $dispatch('open-private-share', { key: @js($set->uuid), url: @js($shareUrl), action: @js($visibilityUrl), belowMinimum: isBelowPublicMinimum(), minMessage: @js(__('games.public_requires_min', ['min' => $cardPublicMin])) }); closeMenu(); } else { copyLink(@js($shareUrl)); }">
                     <x-menu.icon name="share" class="h-4 w-4 text-brand-500" />
                     {{ __('games.share_set') }}
                 </button>

@@ -26,7 +26,7 @@
 
     @include('partials.builder-error-summary')
 
-    @php $publicMin = \App\Services\Games\GameContentService::PUBLIC_MIN_ITEMS; @endphp
+    @php $publicMin = app(\App\Services\Games\GameContentService::class)->publicMinItems((string) $gameKey); @endphp
     <x-games.builder-panel
         body-class="space-y-4 p-3 sm:space-y-5 sm:p-5"
     >
