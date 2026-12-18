@@ -1451,7 +1451,7 @@
     position: fixed;
     top: max(0.5rem, env(safe-area-inset-top));
     left: 50%;
-    z-index: 100125;
+    z-index: 100115;
     display: flex;
     width: min(32rem, calc(100vw - 1rem));
     flex-wrap: wrap;
