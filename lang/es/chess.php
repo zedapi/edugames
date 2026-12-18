@@ -87,6 +87,16 @@ return [
         'top_title' => 'Mejores jugadores',
         'top_all' => 'Tabla completa',
         'top_empty' => 'Aún no hay jugadores con puntuación.',
+        'ready' => 'Empieza con :control.',
+    ],
+    'setup' => [
+        'open' => 'Ajustes de la partida',
+        'title' => 'Empezar una partida',
+        'tabs_aria' => 'Formas de empezar una partida',
+        'tab_online' => 'En línea',
+        'tab_friend' => 'Amigo',
+        'tab_computer' => 'Ordenador',
+        'guest_text' => 'Para esto hace falta una cuenta, y la cuenta es gratuita.',
     ],
     'lobby' => [
         'title' => 'Conectados ahora',

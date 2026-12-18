@@ -87,6 +87,16 @@ return [
         'top_title' => 'Beste Spieler',
         'top_all' => 'Ganze Tabelle',
         'top_empty' => 'Noch keine Spieler mit Wertung.',
+        'ready' => 'Startet mit :control.',
+    ],
+    'setup' => [
+        'open' => 'Spieleinstellungen',
+        'title' => 'Partie starten',
+        'tabs_aria' => 'Wege, eine Partie zu starten',
+        'tab_online' => 'Online',
+        'tab_friend' => 'Freund',
+        'tab_computer' => 'Computer',
+        'guest_text' => 'Dafür wird ein Konto gebraucht, und ein Konto ist kostenlos.',
     ],
     'lobby' => [
         'title' => 'Jetzt online',

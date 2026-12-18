@@ -210,6 +210,17 @@
     padding: 0.25rem 0.875rem;
 }
 
+.chess-btn--quiet {
+    border-color: transparent;
+    background: transparent;
+    color: var(--chess-muted);
+}
+
+.chess-btn--quiet:hover {
+    background: var(--chess-brand-soft);
+    color: var(--chess-brand-ink);
+}
+
 .chess-btn--on-brand {
     border-color: #ffffff;
     background: #ffffff;
@@ -320,12 +331,6 @@
     border-radius: var(--chess-radius);
 }
 
-.chess-pair {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
-}
-
 .chess-searching {
     display: flex;
     flex-wrap: wrap;
@@ -411,18 +416,6 @@
     margin: 0.125rem 0 0;
     font-size: 0.9375rem;
     color: var(--chess-muted);
-}
-
-.chess-friend {
-    display: grid;
-    gap: 0.75rem;
-    border: 1px solid var(--chess-border);
-    border-radius: var(--chess-radius);
-    padding: 1rem;
-}
-
-.chess-friend[hidden] {
-    display: none;
 }
 
 .chess-field-label {
@@ -1960,5 +1953,186 @@ html.dark .chess-clock--running {
         display: block;
         max-height: 14rem;
         overflow-y: auto;
+    }
+}
+
+.chess-start__meta {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--chess-muted);
+    text-align: center;
+}
+
+.chess-start__more {
+    display: flex;
+    justify-content: center;
+}
+
+.chess-setup__title {
+    margin: 0.5rem 0 0;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--chess-text);
+}
+
+.chess-setup__title:first-child {
+    margin-top: 0;
+}
+
+.chess-setup__text {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--chess-muted);
+}
+
+.chess-setup__level-text {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--chess-muted);
+}
+
+.chess-setup__start {
+    margin-top: 0.75rem;
+}
+
+.chess-switches {
+    display: grid;
+}
+
+.chess-piece-icon {
+    filter: none;
+}
+
+html.dark .chess-choice__face .chess-piece-icon {
+    border-radius: 6px;
+    background: #f0d9b5;
+}
+
+.chess-levels {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    overflow: hidden;
+    border: 1px solid var(--chess-border-strong);
+    border-radius: var(--chess-radius);
+    background: var(--chess-surface);
+}
+
+.chess-levels__item {
+    position: relative;
+    display: block;
+    min-width: 0;
+    border-inline-start: 1px solid var(--chess-border);
+    cursor: pointer;
+}
+
+.chess-levels__item:first-child {
+    border-inline-start: 0;
+}
+
+.chess-levels__item:has(:focus-visible) {
+    z-index: 1;
+    outline: 3px solid var(--chess-focus);
+    outline-offset: -3px;
+}
+
+.chess-levels__input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.chess-levels__face {
+    display: grid;
+    min-height: 3.25rem;
+    align-content: center;
+    justify-items: center;
+    gap: 0.125rem;
+    padding: 0.375rem 0.25rem;
+    color: var(--chess-text);
+    text-align: center;
+}
+
+.chess-levels__num {
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.chess-levels__name {
+    overflow: hidden;
+    max-width: 100%;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chess-levels__input:checked + .chess-levels__face {
+    background: var(--chess-brand-fill);
+    color: #ffffff;
+}
+
+.modal .chess-setup-dialog {
+    max-width: 34rem;
+}
+
+.chess-setup-dialog__head {
+    display: grid;
+    gap: 0.875rem;
+    border-bottom: 1px solid var(--chess-border);
+    padding: 1.25rem 3.5rem 1rem 1.25rem;
+}
+
+.chess-setup-dialog__title {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--chess-text);
+}
+
+.chess-setup-dialog__body {
+    padding: 1.25rem;
+}
+
+.chess-setup-dialog__body [data-chess-panel] {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: 0.75rem;
+}
+
+@media (max-width: 639.98px) {
+    .modal:has(.chess-setup-dialog) {
+        align-items: stretch;
+        padding: 0;
+    }
+
+    .chess-setup-dialog {
+        display: flex;
+        overflow: hidden;
+        min-height: 100dvh;
+        max-height: 100dvh;
+        flex-direction: column;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .chess-setup-dialog__head {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        flex: none;
+        background: inherit;
+    }
+
+    .chess-setup-dialog__body {
+        overflow-y: auto;
+        flex: 1 1 auto;
+        padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
     }
 }
