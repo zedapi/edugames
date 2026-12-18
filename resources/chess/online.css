@@ -2122,16 +2122,20 @@ html.dark .chess-choice__face .chess-piece-icon {
         border-radius: 0;
     }
 
+    .chess-setup-dialog > div {
+        display: flex;
+        min-height: 0;
+        flex: 1 1 auto;
+        flex-direction: column;
+    }
+
     .chess-setup-dialog__head {
-        position: sticky;
-        top: 0;
-        z-index: 1;
         flex: none;
-        background: inherit;
     }
 
     .chess-setup-dialog__body {
         overflow-y: auto;
+        min-height: 0;
         flex: 1 1 auto;
         padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
     }

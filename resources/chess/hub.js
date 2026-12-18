@@ -421,6 +421,7 @@ function mountMember() {
                 h('button', {type: 'button', class: 'chess-btn chess-btn--quiet', disabled: busy, onClick: () => openSetup('online')}, glyph('settings'), t('setup.open')),
             ),
         );
+        paintOnline();
     }
 
     async function createRoom() {
@@ -447,7 +448,6 @@ function mountMember() {
             state.control = body.control;
             writeStored(CONTROL_KEY, body.control);
             paintStart();
-            paintOnline();
             paintLobby();
             paintRating();
         }
@@ -891,7 +891,6 @@ function mountMember() {
     }, 1000);
 
     paintStart();
-    paintOnline();
     paintFriend();
     paintRating();
     paintList();
