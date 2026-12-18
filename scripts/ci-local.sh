@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Runs the .github/workflows/ci.yml gate sequence on this machine. The same jobs also
-# run in GitHub Actions; use this script to reproduce CI locally before pushing.
+# run in GitHub Actions, free on this public repository, so the default run carries the
+# fast gates only and leaves the browser suite, the PHP suite, the build and the audits
+# to Actions (O-453). --full is the release gate and is what a deploy waits for.
 set -u
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 1
 
 base="origin/main"
-quick=0
+quick=1
 scope=0
 scope_class=""
 skip_suites=0
@@ -23,13 +25,15 @@ for arg in "$@"; do
   case "$arg" in
     --base=*) base="${arg#--base=}" ;;
     --quick) quick=1 ;;
+    --full) quick=0 ;;
     --scope) scope=1 ;;
     --only=*) only="${arg#--only=}" ;;
     --from=*) from="${arg#--from=}" ;;
     -h|--help)
-      echo "usage: bash scripts/ci-local.sh [--base=<git-ref>] [--quick] [--scope] [--only=<gate>[,<gate>...] | --from=<gate>]"
+      echo "usage: bash scripts/ci-local.sh [--base=<git-ref>] [--full|--quick] [--scope] [--only=<gate>[,<gate>...] | --from=<gate>]"
       echo "  --base   ref the secret-scan range compares against (default origin/main)"
-      echo "  --quick  skip the browser suite, the PHP suite, the build and the dependency audits"
+      echo "  --full   also run the browser suite, the PHP suite, the build and the dependency audits; the release gate"
+      echo "  --quick  the default: those four are left to GitHub Actions"
       echo "  --scope  skip exactly what CI skips for this diff's class (scripts/ci-scope.sh)"
       echo "  --only   run exactly these gates (case-insensitive label or unique substring)"
       echo "  --from   run this gate and every gate after it"
@@ -192,11 +196,11 @@ else
 fi
 
 if [ $quick -eq 1 ]; then
-  skip "browser tests" "--quick"
-  skip "php suite" "--quick"
-  skip "frontend build" "--quick"
-  skip "composer audit" "--quick"
-  skip "npm audit gate" "--quick"
+  skip "browser tests" "default; --full runs it"
+  skip "php suite" "default; --full runs it"
+  skip "frontend build" "default; --full runs it"
+  skip "composer audit" "default; --full runs it"
+  skip "npm audit gate" "default; --full runs it"
 else
   suite "browser tests"           npm run test:browser
   # phpunit.xml pins REDIS_DB=13/14 with force="true", so a second suite running anywhere
@@ -227,7 +231,7 @@ if [ $failed -gt 0 ]; then
 fi
 
 if [ $skipped -gt 0 ]; then
-  echo "All executed gates passed. $skipped skipped and therefore unproven."
+  echo "All executed gates passed. $skipped skipped and therefore unproven; this is not a release gate."
   exit 0
 fi
 
