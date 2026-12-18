@@ -3,146 +3,16 @@ import './learning.css';
 import {Chess} from 'chess.js';
 import {createBoard, START_FEN} from './board.js';
 import {createEngine} from './engine.js';
-import {ANALYSIS, LEVELS, chooseMove, levelConfig, lineScore} from './bot-policy.js';
+import {ANALYSIS, chooseMove, levelConfig, lineScore} from './bot-policy.js';
 import {explainMove, explainRefusal} from './coach.js';
 import {isSoundEnabled, playSound, setSoundEnabled, soundForMove} from './sound.js';
 import {createMoveList, createPlayShell, strip, coachCard} from './play-shell.js';
-import {bootData, closeDialog, h, icon, learningStrings, openDialog, postJson, revealActiveTab, translator} from './dom.js';
+import {bootData, closeDialog, h, icon, learningStrings, openDialog, translator} from './dom.js';
 
 const DANGER_LOSS = 200;
-const SETTINGS_KEY = 'chess-bot-settings';
-
 const strings = learningStrings();
 const t = translator(strings);
 const boot = bootData();
-
-function readSettings() {
-    try {
-        const saved = JSON.parse(window.localStorage.getItem(SETTINGS_KEY));
-        if (saved && saved.level >= 1 && saved.level <= 6) {
-            return saved;
-        }
-    } catch (error) {
-        return null;
-    }
-    return null;
-}
-
-function saveSettings(settings) {
-    try {
-        window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch (error) {
-        return;
-    }
-}
-
-function pieceUse(code) {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 40 40');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('class', 'chess-piece-icon');
-    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-    use.setAttribute('href', `/assets/chess/board/pieces.svg#${code}`);
-    svg.append(use);
-    return svg;
-}
-
-function mountSetup(mount) {
-    const saved = readSettings() || {level: 2, color: 'white', hint: true, warn: true, take: true};
-    const state = {...saved};
-
-    const boardHost = h('div', {class: 'chess-board'});
-    const levelText = h('p', {class: 'chess-setup__level-text', id: 'chess-level-text', 'aria-live': 'polite'});
-    const levelGroup = h('div', {class: 'chess-seg', role: 'radiogroup', 'aria-labelledby': 'chess-level-title'});
-    const colorGroup = h('div', {class: 'chess-choices', role: 'radiogroup', 'aria-labelledby': 'chess-color-title'});
-
-    let preview = null;
-
-    function showPreview() {
-        const orientation = state.color === 'black' ? 'black' : 'white';
-        if (preview) {
-            preview.setOrientation(orientation);
-        }
-    }
-
-    function renderLevels() {
-        levelGroup.replaceChildren(...LEVELS.map((entry) => {
-            const input = h('input', {type: 'radio', name: 'chess-level', value: String(entry.level), class: 'chess-seg__input', checked: state.level === entry.level});
-            input.addEventListener('change', () => {
-                state.level = entry.level;
-                levelText.textContent = t(`bot.levels.${entry.level}.text`);
-            });
-            return h('label', {class: 'chess-seg__item'}, input, h('span', {class: 'chess-seg__face'}, h('span', {class: 'chess-seg__num'}, String(entry.level)), h('span', {class: 'chess-seg__name'}, t(`bot.levels.${entry.level}.name`))));
-        }));
-        levelText.textContent = t(`bot.levels.${state.level}.text`);
-    }
-
-    function renderColors() {
-        const options = [
-            {value: 'white', label: t('bot.color_white'), piece: 'wk'},
-            {value: 'black', label: t('bot.color_black'), piece: 'bk'},
-            {value: 'random', label: t('bot.color_random'), piece: null},
-        ];
-        colorGroup.replaceChildren(...options.map((option) => {
-            const input = h('input', {type: 'radio', name: 'chess-color', value: option.value, class: 'chess-choice__input', checked: state.color === option.value});
-            input.addEventListener('change', () => {
-                state.color = option.value;
-                showPreview();
-            });
-            return h('label', {class: 'chess-choice'}, input, h('span', {class: 'chess-choice__face'}, option.piece ? pieceUse(option.piece) : icon('shuffle'), option.label));
-        }));
-    }
-
-    function switchRow(key, name, text) {
-        const input = h('input', {type: 'checkbox', class: 'chess-switch__input', checked: Boolean(state[key]), 'aria-describedby': `chess-${key}-text`});
-        input.addEventListener('change', () => {
-            state[key] = input.checked;
-        });
-        return h('label', {class: 'chess-switch'}, h('span', {class: 'chess-switch__copy'}, h('span', {class: 'chess-switch__name'}, name), h('span', {class: 'chess-switch__text', id: `chess-${key}-text`}, text)), input);
-    }
-
-    const start = h('button', {type: 'button', class: 'chess-btn chess-btn--primary chess-btn--block'}, icon('play-circle'), t('bot.start'));
-    start.addEventListener('click', async () => {
-        const color = state.color === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : state.color;
-        saveSettings(state);
-        start.disabled = true;
-        try {
-            await postJson(boot.urls.botGames, {level: state.level, color});
-        } catch (error) {
-            start.disabled = false;
-        }
-        const query = new URLSearchParams({level: String(state.level), color, hint: state.hint ? '1' : '0', warn: state.warn ? '1' : '0', take: state.take ? '1' : '0'});
-        window.location.assign(`${boot.urls.bot}?${query.toString()}`);
-    });
-
-    renderLevels();
-    renderColors();
-
-    mount.replaceChildren(h(
-        'div',
-        {class: 'chess-setup'},
-        h('div', {class: 'chess-setup__board'}, boardHost),
-        h(
-            'div',
-            {class: 'chess-setup__panel'},
-            h('h2', {class: 'chess-setup__title', id: 'chess-level-title'}, t('bot.level_title')),
-            levelGroup,
-            levelText,
-            h('h2', {class: 'chess-setup__title', id: 'chess-color-title'}, t('bot.color_title')),
-            colorGroup,
-            h('h2', {class: 'chess-setup__title'}, t('bot.coach_title')),
-            h('div', {class: 'chess-switches'}, switchRow('hint', t('bot.switch_hint'), t('bot.switch_hint_text')), switchRow('warn', t('bot.switch_warn'), t('bot.switch_warn_text')), switchRow('take', t('bot.switch_take'), t('bot.switch_take_text'))),
-            h('div', {class: 'chess-setup__start'}, start),
-        ),
-    ));
-
-    preview = createBoard({
-        element: boardHost,
-        orientation: state.color === 'black' ? 'black' : 'white',
-        fen: START_FEN,
-        strings: strings.board,
-    });
-}
 
 function mountGame(mount) {
     const params = new URLSearchParams(window.location.search);
@@ -150,7 +20,7 @@ function mountGame(mount) {
     const playerColor = params.get('color') === 'black' ? 'black' : 'white';
     const guidance = {hint: params.get('hint') !== '0', warn: params.get('warn') !== '0', take: params.get('take') !== '0'};
     const mine = playerColor === 'white' ? 'w' : 'b';
-    const setupUrl = boot.urls.bot;
+    const setupUrl = `${boot.urls.hub}?setup=computer`;
     const levelName = t(`bot.levels.${level}.name`);
 
     const shell = createPlayShell({
@@ -636,10 +506,5 @@ function mountGame(mount) {
 
 const mount = document.querySelector('[data-chess-page="bot"]');
 if (mount) {
-    if (mount.dataset.chessMode === 'game') {
-        mountGame(mount);
-    } else {
-        mountSetup(mount);
-        revealActiveTab();
-    }
+    mountGame(mount);
 }
