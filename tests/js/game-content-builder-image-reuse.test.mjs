@@ -113,7 +113,7 @@ const question = (overrides = {}) => ({
     ...overrides,
 });
 
-function loadBuilder(questions, { imageReuse = { enabled: true, applied: 'Rasm qo\'yilgan savollar: :count' }, restoreDraft = false, labels = {}, ...rest } = {}) {
+function loadBuilder(questions, { imageReuse = { enabled: true, applied: 'Rasm qo\'yilgan savollar: :count' }, restoreDraft = false, labels = {}, gameKey = 'tug_of_war', ...rest } = {}) {
     const harness = loadContext(rest);
     const builder = harness.context.window.gameContentBuilder({
         min: 1,
@@ -122,7 +122,7 @@ function loadBuilder(questions, { imageReuse = { enabled: true, applied: 'Rasm q
         imageUploadUrl: UPLOAD_URL,
         tempMediaDeleteUrlTemplate: '/uz/games/temp-media/__MEDIA__',
         restoreDraft,
-        initial: { game_key: 'tug_of_war', visibility: 'private', questions },
+        initial: { game_key: gameKey, visibility: 'private', questions },
         labels,
         imageReuse,
     });
@@ -819,5 +819,58 @@ describe('what an unfinished upload writes on the form', () => {
 
         assert.equal(quiz.coverError, '');
         assert.equal(quiz.coverProcessing, false);
+    });
+});
+
+const pick = { target: { files: [{ name: 'new.png', size: 10 }], value: 'x' } };
+const replaceField = (upload) => upload.find(([name]) => name.startsWith('replace_media'));
+
+describe('Odd One Out builder: option picture upload', () => {
+    const optionQuestion = (tempId = '') => question({
+        prompt: 'Which one?',
+        options: [{ text: '', temp_image_uuid: tempId }, { text: 'B' }, { text: 'C' }, { text: 'D' }],
+    });
+
+    it('asks the server to free the temporary upload a replacement supersedes, and sends nothing on a first upload', async () => {
+        const { builder, uploads } = loadBuilder([optionQuestion(SHARED)], { gameKey: 'odd_one_out' });
+        const [slot] = builder.questions[0].options;
+
+        await builder.uploadOptionImage(builder.questions[0], slot, pick);
+        assert.deepEqual(replaceField(uploads[0]), ['replace_media_uuid', SHARED]);
+
+        const first = loadBuilder([optionQuestion()], { gameKey: 'odd_one_out' });
+        await first.builder.uploadOptionImage(first.builder.questions[0], first.builder.questions[0].options[0], pick);
+        assert.equal(replaceField(first.uploads[0]), undefined);
+    });
+});
+
+describe('Odd One Out builder: the four-item floor', () => {
+    const labels = { testOptionsRequired: 'two', testOptionsFourRequired: 'four', optionPlaceholder: 'Option :letter', optionOptionalPlaceholder: 'Option :letter optional' };
+    const withOptions = (texts) => question({ prompt: 'Which one?', options: texts.map((text) => ({ text })) });
+
+    it('refuses three filled items for this game and accepts four, an image-only item counting', () => {
+        const { builder } = loadBuilder([withOptions(['A', 'B', 'C', ''])], { gameKey: 'odd_one_out', labels });
+        const [q] = builder.questions;
+
+        assert.equal(builder.testOptionsError(q), 'four');
+
+        q.options[3].temp_image_id = SHARED;
+        assert.equal(builder.testOptionsError(q), '');
+    });
+
+    it('keeps the two-item floor for another game', () => {
+        const { builder } = loadBuilder([withOptions(['A', 'B', '', ''])], { labels });
+
+        assert.equal(builder.testOptionsError(builder.questions[0]), '');
+    });
+
+    it('points the options error past an item that holds a picture', () => {
+        const { builder } = loadBuilder([withOptions(['', 'B', '', ''])], { gameKey: 'odd_one_out', labels });
+        const [q] = builder.questions;
+        q.options[0].temp_image_id = SHARED;
+
+        builder.builderItem = () => ({ querySelector: (selector) => selector });
+
+        assert.equal(builder.questionTarget(q, 0, 'options').resolveFocus(), '[data-builder-option="2"]');
     });
 });

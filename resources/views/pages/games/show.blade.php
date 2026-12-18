@@ -152,13 +152,32 @@
                                                 @foreach ($question->options as $option)
                                                     @php
                                                         $revealOption = $canSeeAnswers && $option->is_correct;
+                                                        $optionImageUrl = $option->media
+                                                            ? $gameContentService->questionImageUrl($option->media, $set, app()->getLocale())
+                                                            : null;
+                                                        $optionThumbUrl = $option->media
+                                                            ? $gameContentService->questionImageVariantUrl($option->media, 'thumb', $set, app()->getLocale())
+                                                            : null;
                                                     @endphp
                                                     <li
                                                         class="flex min-w-0 items-start gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-medium {{ $revealOption ? '' : $answerNeutralClasses }}"
                                                         @if ($revealOption) :class="showAnswers ? @js($answerCorrectClasses) : @js($answerNeutralClasses)" @endif
                                                     >
                                                         <span class="shrink-0 font-semibold text-gray-500 dark:text-gray-400" aria-hidden="true">{{ $optionMarkers[$loop->index] ?? ($loop->iteration) }}</span>
-                                                        <span class="min-w-0 break-words" data-quiz-rich-text data-display-auto="true" lang="{{ $set->language }}">{{ $option->text }}</span>
+                                                        @if ($option->media && $optionImageUrl)
+                                                            <button
+                                                                type="button"
+                                                                @click="$dispatch('game-image-preview', { url: @js($optionImageUrl), name: @js($option->media->displayName() ?: $option->text) })"
+                                                                class="group/thumb relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900"
+                                                                aria-label="{{ __('games.builder.preview_image') }}"
+                                                            >
+                                                                <img src="{{ $optionThumbUrl ?: $optionImageUrl }}" alt="" class="h-full w-full object-cover" loading="lazy">
+                                                                <span class="absolute inset-0 flex items-center justify-center bg-gray-950/30 text-white opacity-0 transition group-hover/thumb:opacity-100"><x-menu.icon name="eye" class="h-4 w-4" aria-hidden="true" /></span>
+                                                            </button>
+                                                        @endif
+                                                        @if (trim((string) $option->text) !== '' || ! $option->media)
+                                                            <span class="min-w-0 break-words" data-quiz-rich-text data-display-auto="true" lang="{{ $set->language }}">{{ $option->text }}</span>
+                                                        @endif
                                                         @if ($revealOption)
                                                             <x-menu.icon name="check" class="h-3.5 w-3.5 shrink-0" x-show="showAnswers" x-cloak aria-hidden="true" />
                                                             <span class="sr-only" x-show="showAnswers" x-cloak>{{ __('games.show_correct_answer') }}</span>

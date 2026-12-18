@@ -21,6 +21,7 @@ return [
         'replay' => "Qayta o'ynash",
         'to_hub' => "To'plam tanlash",
         'question_alt' => 'Savol',
+        'option_position' => 'Narsa :number',
         'correct' => "To'g'ri",
         'wrong' => "Noto'g'ri",
         'empty' => "Bu to'plamda hozircha o'ynash mumkin bo'lgan savol yo'q.",
