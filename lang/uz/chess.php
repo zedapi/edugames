@@ -87,6 +87,16 @@ return [
         'top_title' => 'Eng yaxshi o\'yinchilar',
         'top_all' => 'To\'liq jadval',
         'top_empty' => 'Reytingli o\'yinchilar hali yo\'q.',
+        'ready' => ':control bilan boshlanadi.',
+    ],
+    'setup' => [
+        'open' => 'O\'yin sozlamalari',
+        'title' => 'O\'yinni boshlash',
+        'tabs_aria' => 'O\'yinni boshlash usullari',
+        'tab_online' => 'Onlayn',
+        'tab_friend' => 'Do\'st',
+        'tab_computer' => 'Kompyuter',
+        'guest_text' => 'Buning uchun hisob kerak, hisob esa bepul.',
     ],
     'lobby' => [
         'title' => 'Hozir onlayn',

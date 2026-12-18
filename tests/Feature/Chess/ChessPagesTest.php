@@ -69,7 +69,7 @@ it('prints the contract data of every page', function (string $path, string $key
         ->and($boot['locale'])->toBe('uz');
 })->with([
     'hub' => ['/uz/games/chess', 'hub'],
-    'bot' => ['/uz/games/chess/bot', 'bot'],
+    'bot' => ['/uz/games/chess/bot?level=2', 'bot'],
     'learn' => ['/uz/games/chess/learn', 'learn'],
     'lesson' => ['/uz/games/chess/learn/queen', 'lesson'],
     'arenas' => ['/uz/games/chess/arena', 'arenas'],
@@ -80,9 +80,16 @@ it('prints the contract data of every page', function (string $path, string $key
 ]);
 
 it('prints empty page data as an object', function (): void {
-    $raw = chessRawBootOf($this->actingAs($this->malika)->get('/uz/games/chess/bot')->getContent());
+    $raw = chessRawBootOf($this->actingAs($this->malika)->get('/uz/games/chess/bot?level=2')->getContent());
 
     expect($raw)->toContain('"data":{}');
+});
+
+it('sends the computer setup to the hub dialog instead of its own page', function (): void {
+    $this->actingAs($this->malika)->get('/uz/games/chess/bot')
+        ->assertRedirect('/uz/games/chess?setup=computer');
+
+    $this->actingAs($this->malika)->get('/uz/games/chess/bot?level=2')->assertOk();
 });
 
 it('prints the viewer, leagues, controls, socket and url templates of the boot', function (): void {

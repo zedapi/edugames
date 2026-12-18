@@ -4,7 +4,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {CODES, REFUSALS} from '../../../resources/chess/coach.js';
 
-const FILES = ['bot.js', 'learn.js', 'lesson.js', 'review.js', 'play-shell.js'].map((name) => `resources/chess/${name}`);
+const FILES = ['bot.js', 'bot-setup.js', 'learn.js', 'lesson.js', 'review.js', 'play-shell.js'].map((name) => `resources/chess/${name}`);
 
 function lang(locale) {
     const script = `echo json_encode(require 'lang/${locale}/chess_learning.php', JSON_UNESCAPED_UNICODE);`;

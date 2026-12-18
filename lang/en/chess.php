@@ -87,6 +87,16 @@ return [
         'top_title' => 'Top players',
         'top_all' => 'Full table',
         'top_empty' => 'No rated players yet.',
+        'ready' => 'Starts at :control.',
+    ],
+    'setup' => [
+        'open' => 'Game setup',
+        'title' => 'Start a game',
+        'tabs_aria' => 'Ways to start a game',
+        'tab_online' => 'Online',
+        'tab_friend' => 'A friend',
+        'tab_computer' => 'Computer',
+        'guest_text' => 'This needs an account, and an account is free.',
     ],
     'lobby' => [
         'title' => 'Online now',
