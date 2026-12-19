@@ -835,6 +835,9 @@ html.dark {
 @media (min-width: 1024px) {
     .chess-play {
         --chess-board-size: min(calc(100vw - 27.5rem), calc(100dvh - 6.5rem - var(--chess-consent-clearance)));
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
         grid-template-columns: var(--chess-board-size) 23.75rem;
         grid-template-areas:
             'head head'
@@ -843,7 +846,7 @@ html.dark {
             'board moves'
             'board bottom'
             'board actions';
-        grid-template-rows: auto auto auto 1fr auto auto;
+        grid-template-rows: auto auto minmax(0, auto) minmax(0, 1fr) auto auto;
         column-gap: 1.5rem;
         padding-inline: 1rem;
     }
@@ -862,10 +865,16 @@ html.dark {
         padding-inline: 1rem;
     }
 
+    .chess-play__coach {
+        min-height: 0;
+        overflow-y: auto;
+    }
+
     .chess-play__moves {
         align-items: flex-start;
         align-content: flex-start;
         flex-wrap: wrap;
+        min-height: 0;
         overflow-y: auto;
         white-space: normal;
     }
