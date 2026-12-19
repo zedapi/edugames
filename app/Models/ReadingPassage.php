@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Reading\ReadingPassageText;
+use App\Support\GradeBadge;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $title
  * @property string $language
  * @property string|null $grade_label
+ * @property int|null $grade_id
  * @property string $body
  * @property bool $syllable_split
  * @property int $word_count
@@ -28,6 +30,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property-read User|null $owner
  * @property-read MediaAsset|null $coverMedia
+ * @property-read EducationGrade|null $grade
  */
 class ReadingPassage extends Model
 {
@@ -47,6 +50,7 @@ class ReadingPassage extends Model
         'title',
         'language',
         'grade_label',
+        'grade_id',
         'body',
         'syllable_split',
         'word_count',
@@ -70,6 +74,21 @@ class ReadingPassage extends Model
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * @return BelongsTo<EducationGrade, $this>
+     */
+    public function grade(): BelongsTo
+    {
+        return $this->belongsTo(EducationGrade::class, 'grade_id');
+    }
+
+    public function gradeBadge(?string $locale = null): ?string
+    {
+        $number = $this->grade?->number;
+
+        return $number === null ? null : GradeBadge::format([(int) $number], $locale);
     }
 
     /**

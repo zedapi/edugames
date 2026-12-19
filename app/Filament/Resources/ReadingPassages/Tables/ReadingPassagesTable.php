@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ReadingPassages\Tables;
 
+use App\Models\EducationGrade;
 use App\Models\ReadingPassage;
 use App\Support\AdminIcon;
 use Filament\Actions\BulkActionGroup;
@@ -32,7 +33,7 @@ class ReadingPassagesTable
                     ->badge()
                     ->formatStateUsing(fn (string $state): string => strtoupper($state))
                     ->sortable(),
-                TextColumn::make('grade_label')
+                TextColumn::make('grade.name')
                     ->label(AdminIcon::label('heroicon-o-academic-cap', __('admin.reading.fields.grade')))
                     ->placeholder('-'),
                 TextColumn::make('word_count')
@@ -63,13 +64,15 @@ class ReadingPassagesTable
                         ReadingPassage::VISIBILITY_PUBLIC => __('admin.reading.visibility.public'),
                         ReadingPassage::VISIBILITY_PRIVATE => __('admin.reading.visibility.private'),
                     ]),
-                SelectFilter::make('grade_label')
+                SelectFilter::make('grade_id')
                     ->label(__('admin.reading.fields.grade'))
-                    ->options(fn (): array => ReadingPassage::query()
-                        ->whereNotNull('grade_label')
-                        ->distinct()
-                        ->orderBy('grade_label')
-                        ->pluck('grade_label', 'grade_label')
+                    ->options(fn (): array => EducationGrade::query()
+                        ->whereNotNull('number')
+                        ->orderBy('number')
+                        ->get()
+                        ->mapWithKeys(static fn (EducationGrade $grade): array => [
+                            (int) $grade->getKey() => $grade->localizedName(),
+                        ])
                         ->all()),
                 SelectFilter::make('source')
                     ->label(__('admin.reading.fields.source'))

@@ -48,10 +48,12 @@
                 <span class="min-w-0 truncate">{{ $languageNames[$passage->language] ?? strtoupper((string) $passage->language) }}</span>
             </span>
 
-            @if ($passage->grade_label)
+            @php($gradeBadge = $passage->gradeBadge() ?? $passage->grade_label)
+
+            @if ($gradeBadge)
                 <span class="{{ $chipClass }}">
                     <x-menu.icon name="layer-group" class="h-3.5 w-3.5 shrink-0 text-brand-500" aria-hidden="true" />
-                    <span class="min-w-0 truncate">{{ $passage->grade_label }}</span>
+                    <span class="min-w-0 truncate">{{ $gradeBadge }}</span>
                 </span>
             @endif
 

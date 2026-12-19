@@ -9,7 +9,7 @@
         $hubUrl = route('games.speed-reading.hub', ['locale' => $locale]);
         $titleValue = (string) old('title', $passage?->title ?? '');
         $bodyValue = (string) old('body', $passage?->body ?? '');
-        $gradeValue = (string) old('grade_label', $passage?->grade_label ?? '');
+        $gradeValue = (string) old('grade_id', $passage?->grade_id ?? '');
         $visibilityValue = (string) old('visibility', $passage?->visibility ?? 'private');
         $languageValue = (string) old('language', $passage?->language ?? app()->getLocale());
         $syllableSplitValue = (bool) old('syllable_split', $passage?->syllable_split ?? false);
@@ -164,16 +164,14 @@
                                 <x-menu.icon name="article" class="h-4 w-4 text-brand-500" aria-hidden="true" />
                                 {{ __('speed_reading.fields.grade') }}
                             </label>
-                            <input
-                                id="passage-grade"
-                                name="grade_label"
-                                type="text"
-                                class="{{ $inputClass }}"
-                                maxlength="32"
-                                placeholder="{{ __('speed_reading.placeholders.grade') }}"
-                                value="{{ $gradeValue }}"
-                                x-ref="grade"
-                            >
+                            <select id="passage-grade" name="grade_id" class="{{ $selectClass }}" x-ref="grade">
+                                <option value="">{{ __('speed_reading.placeholders.grade') }}</option>
+                                @foreach ($gradeVocabulary as $gradeOption)
+                                    <option value="{{ $gradeOption['id'] }}" @selected($gradeValue === (string) $gradeOption['id'])>
+                                        {{ $gradeOption['name'] }}
+                                    </option>
+                                @endforeach
+                            </select>
                             <p class="{{ $hintClass }}">{{ __('speed_reading.hints.grade') }}</p>
                         </div>
                     </div>
