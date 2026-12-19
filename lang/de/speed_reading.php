@@ -24,6 +24,8 @@ return [
         'cancel' => 'Abbrechen',
         'generate' => 'Mit KI schreiben',
         'search' => 'Suchen',
+        'share' => 'Teilen',
+        'visibility' => 'Sichtbarkeit',
     ],
 
     'fields' => [

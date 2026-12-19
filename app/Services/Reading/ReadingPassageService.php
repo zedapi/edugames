@@ -142,8 +142,11 @@ class ReadingPassageService
         int $perPage = 24,
         string $scope = self::SCOPE_PUBLIC,
     ): LengthAwarePaginator {
+        // The card prints the author and the verified badge, and
+        // Model::preventLazyLoading is on outside production, so the owner and the
+        // profile are loaded with the page rather than discovered per card.
         $query = $this->scoped($user, $scope)
-            ->with(['coverMedia', 'grade'])
+            ->with(['coverMedia', 'grade', 'owner:id,name,is_verified', 'owner.profile:id,user_id,display_name'])
             ->latest('created_at');
 
         if (is_string($language) && $language !== '' && array_key_exists($language, (array) config('content_languages', []))) {

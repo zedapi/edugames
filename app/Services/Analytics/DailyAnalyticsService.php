@@ -38,6 +38,12 @@ class DailyAnalyticsService
     public const CONTEXT_FREE_GAME = 'free_game';
 
     /**
+     * A reading passage is not a content set, so its rounds are counted against the
+     * passage's public id and `daily_game_stats.content_set_id` stays null.
+     */
+    public const CONTEXT_READING_PASSAGE = 'reading_passage';
+
+    /**
      * The site-wide row: one per day, holding the page-view count and the union of
      * every visitor seen that day, whatever surface they were seen on.
      */
@@ -129,6 +135,7 @@ class DailyAnalyticsService
         self::CONTEXT_CONTENT_SET,
         self::CONTEXT_DEMO,
         self::CONTEXT_FREE_GAME,
+        self::CONTEXT_READING_PASSAGE,
     ];
 
     private const FOLD_VERSION_CACHE_KEY = 'analytics:fold-version';
@@ -296,7 +303,7 @@ class DailyAnalyticsService
      * @param  array<int, string>  $demoSlugs
      * @return array<string, int>
      */
-    public function pendingDemoCounts(array $demoSlugs, string $gameKey): array
+    public function pendingDemoCounts(array $demoSlugs, string $gameKey, string $context = self::CONTEXT_DEMO): array
     {
         $fields = [];
 
@@ -308,7 +315,7 @@ class DailyAnalyticsService
             }
 
             $fields[$slug] = implode('|', [
-                self::CONTEXT_DEMO,
+                $context,
                 trim($gameKey),
                 $slug,
                 0,

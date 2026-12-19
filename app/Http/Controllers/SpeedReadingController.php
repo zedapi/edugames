@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Reading\StoreReadingPassageRequest;
 use App\Http\Requests\Reading\SubmitReadingProbeRequest;
 use App\Models\ReadingPassage;
+use App\Services\Analytics\DailyAnalyticsService;
+use App\Services\Games\GamePlayStatsService;
 use App\Services\Media\CdnMediaRefused;
 use App\Services\Reading\ReadingPassageService;
 use App\Services\Reading\ReadingPassageText;
@@ -17,6 +19,7 @@ use App\Support\QueryParam;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use RuntimeException;
@@ -24,10 +27,15 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SpeedReadingController extends Controller
 {
+    public const GAME_KEY = 'speed-reading';
+
+    private const PLAY_COOLDOWN_SECONDS = 60;
+
     public function __construct(
         private readonly ReadingPassageService $passages,
         private readonly ReadingProbeSession $probeSession,
         private readonly ReadingProbeScorer $scorer,
+        private readonly GamePlayStatsService $playStats,
     ) {}
 
     public function hub(Request $request, string $locale): View
@@ -65,6 +73,11 @@ class SpeedReadingController extends Controller
                     $passage->public_id => $this->passages->cardImageUrl($passage, $locale),
                 ])
                 ->all(),
+            'playCounts' => $this->playStats->demoPlayCounts(
+                collect($passages->items())->map(fn (ReadingPassage $passage): string => (string) $passage->public_id)->all(),
+                self::GAME_KEY,
+                DailyAnalyticsService::CONTEXT_READING_PASSAGE,
+            ),
         ]);
     }
 
@@ -123,6 +136,8 @@ class SpeedReadingController extends Controller
             return ApiResponse::error('reading_run_too_long', 'speed_reading.errors.run_too_long', 422);
         }
 
+        $this->recordPlay($request, $passage);
+
         $score = $this->scorer->score((array) $validated['marks'], $passage->word_count, $run['elapsed']);
 
         // A guest reads the passage like anyone else, so the reading is scored and shown;
@@ -160,6 +175,35 @@ class SpeedReadingController extends Controller
             'elapsed_seconds' => $probe->elapsed_seconds,
             'reader_name' => $probe->reader_name,
         ]);
+    }
+
+    /**
+     * A scored round counts once, for a guest as for a signed-in reader. The probe
+     * token is minted per run, so the floor against a farmed counter is a short
+     * per-reader cooldown on the same passage rather than the token itself.
+     */
+    private function recordPlay(Request $request, ReadingPassage $passage): void
+    {
+        $user = $request->user();
+        $identity = $user !== null
+            ? 'u'.$user->getKey()
+            : 'g'.sha1((string) $request->ip().'|'.(string) $request->userAgent());
+
+        $fresh = Cache::add(
+            'reading:play:'.$passage->public_id.':'.$identity,
+            1,
+            now()->addSeconds(self::PLAY_COOLDOWN_SECONDS),
+        );
+
+        if (! $fresh) {
+            return;
+        }
+
+        $this->playStats->tryRecordDemoPlay(
+            (string) $passage->public_id,
+            self::GAME_KEY,
+            DailyAnalyticsService::CONTEXT_READING_PASSAGE,
+        );
     }
 
     public function history(Request $request, string $locale): View
@@ -247,8 +291,13 @@ class SpeedReadingController extends Controller
 
         $this->passages->delete($passage);
 
+        $query = collect($request->only(['tab', 'page', 'q', 'language', 'grade']))
+            ->filter(fn ($value): bool => is_scalar($value) && trim((string) $value) !== '')
+            ->map(fn ($value): string => (string) $value)
+            ->all();
+
         return redirect()
-            ->route('games.speed-reading.hub', ['locale' => $locale])
+            ->route('games.speed-reading.hub', ['locale' => $locale, ...$query])
             ->with('status', __('speed_reading.messages.passage_deleted'));
     }
 

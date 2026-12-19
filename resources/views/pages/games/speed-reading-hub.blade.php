@@ -55,7 +55,29 @@
 
     @include('partials.form-feedback')
 
-    <div class="dashboard-page">
+    @php
+        $deleteQuery = array_filter([
+            'tab' => $tab === $scopeMine ? $tab : null,
+            'page' => request()->query('page'),
+            'q' => $search,
+            'language' => $language,
+            'grade' => $grade,
+        ], fn ($value): bool => is_scalar($value) && trim((string) $value) !== '');
+    @endphp
+
+    <div
+        class="dashboard-page"
+        x-data="{
+            deleteOpen: false,
+            deleteTitle: '',
+            openDelete(detail) {
+                this.deleteTitle = detail?.title ?? '';
+                $refs.deleteForm.setAttribute('action', detail?.url ?? '');
+                this.deleteOpen = true;
+            },
+        }"
+        x-on:open-passage-delete.window="openDelete($event.detail)"
+    >
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header block">
                 <div class="dashboard-header-bar">
@@ -221,6 +243,7 @@
                                 'locale' => $locale,
                                 'languageNames' => $languageNames,
                                 'cardImage' => $cardImages[$passage->public_id] ?? \App\Services\Reading\ReadingPassageService::catalogImageUrl(),
+                                'playsCount' => $playCounts[$passage->public_id] ?? 0,
                             ])
                         @endforeach
                     </div>
@@ -234,5 +257,34 @@
             @endif
 
         </section>
+
+        @auth
+            <form method="POST" action="" x-ref="deleteForm" class="hidden">
+                @csrf
+                @method('DELETE')
+                @foreach ($deleteQuery as $field => $value)
+                    <input type="hidden" name="{{ $field }}" value="{{ $value }}">
+                @endforeach
+            </form>
+
+            <x-ui.confirm-modal
+                open="deleteOpen"
+                cancel="deleteOpen = false"
+                :title="__('speed_reading.delete_confirm_title')"
+                :description="__('speed_reading.delete_confirm_body')"
+                title-id="speed-reading-hub-delete-modal-title"
+            >
+                <p class="font-medium text-gray-900 dark:text-white/90" x-show="deleteTitle !== ''" x-text="deleteTitle"></p>
+
+                <x-slot:actions>
+                    <button type="button" class="{{ $buttonClass }}" data-modal-cancel x-on:click="deleteOpen = false">
+                        {{ __('speed_reading.actions.cancel') }}
+                    </button>
+                    <button type="button" class="{{ $brandButtonClass }} bg-error-500 hover:bg-error-600" x-on:click="$refs.deleteForm.submit()">
+                        {{ __('speed_reading.actions.delete') }}
+                    </button>
+                </x-slot:actions>
+            </x-ui.confirm-modal>
+        @endauth
     </div>
 @endsection

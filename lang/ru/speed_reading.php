@@ -24,6 +24,8 @@ return [
         'cancel' => 'Отмена',
         'generate' => 'Написать с ИИ',
         'search' => 'Поиск',
+        'share' => 'Поделиться',
+        'visibility' => 'Видимость',
     ],
 
     'fields' => [

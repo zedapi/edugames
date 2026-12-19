@@ -24,6 +24,8 @@ return [
         'cancel' => 'Cancelar',
         'generate' => 'Escribir con IA',
         'search' => 'Buscar',
+        'share' => 'Compartir',
+        'visibility' => 'Visibilidad',
     ],
 
     'fields' => [
