@@ -14,6 +14,8 @@ return [
         'zoom_out' => 'Verkleinern',
         'zoom_in' => 'Vergrößern',
         'fullscreen' => 'Vollbild',
+        'sound_on' => 'Ton an',
+        'sound_off' => 'Ton aus',
         'time' => 'Zeit',
         'progress' => 'Frage',
         'score' => 'Punkte',

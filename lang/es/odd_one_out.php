@@ -14,6 +14,8 @@ return [
         'zoom_out' => 'Alejar',
         'zoom_in' => 'Acercar',
         'fullscreen' => 'Pantalla completa',
+        'sound_on' => 'Sonido activado',
+        'sound_off' => 'Sonido desactivado',
         'time' => 'Tiempo',
         'progress' => 'Pregunta',
         'score' => 'Puntos',
