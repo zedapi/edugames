@@ -216,7 +216,7 @@ class OddOneOutGame {
         return Object.fromEntries(
             Object.entries(SOUND_FILES).map(([name, file]) => {
                 const audio = new Audio(`${base}/${file}`);
-                audio.preload = name === "gameOver" ? "none" : "auto";
+                audio.preload = this.soundEnabled && name !== "gameOver" ? "auto" : "none";
                 audio.volume = SOUND_VOLUME;
 
                 return [name, audio];
@@ -239,14 +239,13 @@ class OddOneOutGame {
 
         if (!played || typeof played.catch !== "function") return;
 
-        /* Autoplay is refused until the page has been interacted with, so the
-           opening clip is retried once on the first gesture and then dropped. */
+        /* Autoplay is refused before the page is interacted with. */
         played.catch(() => {
             const retry = () => {
                 window.removeEventListener("pointerdown", retry);
                 window.removeEventListener("keydown", retry);
 
-                if (this.soundEnabled) playClip(audio);
+                if (this.soundEnabled && this.index === 0 && !this.locked) playClip(audio);
             };
 
             window.addEventListener("pointerdown", retry, { once: true });
