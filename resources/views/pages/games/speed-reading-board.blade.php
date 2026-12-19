@@ -133,7 +133,7 @@
                                         x-bind:aria-current="isCurrent({{ $token['index'] }}) ? 'true' : null"
                                         x-bind:aria-label="wordLabel({{ $token['index'] }}, @js($token['text']))"
                                         x-on:click="mark({{ $token['index'] }})"
-                                    >{{ $token['text'] }}</button>
+                                    >@if ($syllableSplit)@foreach (\App\Services\Reading\UzbekSyllableSplitter::split($token['text']) as $piece)<span class="sread-syllable">{{ $piece }}</span>@endforeach@else{{ $token['text'] }}@endif</button>
                                 @endif
                             @endforeach
                         </p>

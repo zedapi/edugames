@@ -31,6 +31,7 @@ return [
         'language' => 'Passage language',
         'grade' => 'Grade',
         'body' => 'Passage text',
+        'syllable_split' => 'Split into syllables',
         'visibility' => 'Visibility',
         'cover_image' => 'Cover image',
         'remove_cover_image' => 'Remove the cover image',
@@ -47,6 +48,7 @@ return [
 
     'hints' => [
         'body' => 'Write the text a child reads aloud. Separate paragraphs with an empty line.',
+        'syllable_split' => 'The reader sees every word divided, as in sa-lom. Uzbek passages only.',
         'grade' => 'A label used for filtering, such as "3rd grade".',
         'cover_image' => 'One picture, shown on the passage card.',
         'visibility' => 'A private passage is seen only by you; a public one is open to everyone.',

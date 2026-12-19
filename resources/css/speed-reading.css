@@ -144,6 +144,17 @@
     padding: 2px 0;
 }
 
+/* The separator is drawn, never stored: generated content stays out of the
+   selection, the clipboard and the accessible name. */
+.sread-syllable + .sread-syllable::before {
+    content: '-';
+    color: var(--color-gray-400);
+}
+
+.dark .sread-syllable + .sread-syllable::before {
+    color: var(--color-gray-500);
+}
+
 :root {
     --sread-consent-clearance: var(--app-cookie-consent-reserve, 0px);
 }

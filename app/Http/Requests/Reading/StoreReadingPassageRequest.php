@@ -36,6 +36,7 @@ class StoreReadingPassageRequest extends FormRequest
             'language' => ['required', 'string', Rule::in(array_keys((array) config('content_languages', [])))],
             'grade_label' => ['nullable', 'string', 'max:32'],
             'body' => ['required', 'string', 'min:40', 'max:20000'],
+            'syllable_split' => ['nullable', 'boolean'],
             'visibility' => ['required', Rule::in([ReadingPassage::VISIBILITY_PRIVATE, ReadingPassage::VISIBILITY_PUBLIC])],
             'cover_image' => ReadingPassageService::coverImageRules(),
             'remove_cover_image' => ['nullable', 'boolean'],
@@ -69,6 +70,7 @@ class StoreReadingPassageRequest extends FormRequest
             'language' => (string) __('speed_reading.fields.language'),
             'grade_label' => (string) __('speed_reading.fields.grade'),
             'body' => (string) __('speed_reading.fields.body'),
+            'syllable_split' => (string) __('speed_reading.fields.syllable_split'),
             'visibility' => (string) __('speed_reading.fields.visibility'),
             'cover_image' => (string) __('speed_reading.fields.cover_image'),
         ];

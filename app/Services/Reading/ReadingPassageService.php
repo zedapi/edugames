@@ -35,17 +35,19 @@ class ReadingPassageService
     public function create(?User $owner, array $data): ReadingPassage
     {
         $body = ReadingPassageText::normalize((string) ($data['body'] ?? ''));
+        $language = $this->language($data['language'] ?? null);
 
-        return DB::transaction(function () use ($owner, $data, $body): ReadingPassage {
+        return DB::transaction(function () use ($owner, $data, $body, $language): ReadingPassage {
             $cover = $owner instanceof User ? $this->storeCover($owner, $data['cover_image'] ?? null) : null;
 
             return ReadingPassage::query()->create([
                 'public_id' => (string) Str::uuid(),
                 'user_id' => $owner?->getKey(),
                 'title' => trim((string) ($data['title'] ?? '')),
-                'language' => $this->language($data['language'] ?? null),
+                'language' => $language,
                 'grade_label' => $this->gradeLabel($data['grade_label'] ?? null),
                 'body' => $body,
+                'syllable_split' => $this->syllableSplit($data['syllable_split'] ?? null, $language),
                 'word_count' => ReadingPassageText::wordCount($body),
                 'visibility' => $this->visibility($data['visibility'] ?? null),
                 'source' => ($data['source'] ?? null) === ReadingPassage::SOURCE_AI
@@ -63,17 +65,19 @@ class ReadingPassageService
     public function update(ReadingPassage $passage, User $owner, array $data): ReadingPassage
     {
         $body = ReadingPassageText::normalize((string) ($data['body'] ?? ''));
+        $language = $this->language($data['language'] ?? null);
 
-        return DB::transaction(function () use ($passage, $owner, $data, $body): ReadingPassage {
+        return DB::transaction(function () use ($passage, $owner, $data, $body, $language): ReadingPassage {
             $previousCover = $passage->coverMedia;
             $cover = $this->storeCover($owner, $data['cover_image'] ?? null);
             $removeCover = filter_var($data['remove_cover_image'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
             $passage->fill([
                 'title' => trim((string) ($data['title'] ?? '')),
-                'language' => $this->language($data['language'] ?? null),
+                'language' => $language,
                 'grade_label' => $this->gradeLabel($data['grade_label'] ?? null),
                 'body' => $body,
+                'syllable_split' => $this->syllableSplit($data['syllable_split'] ?? null, $language),
                 'word_count' => ReadingPassageText::wordCount($body),
                 'visibility' => $this->visibility($data['visibility'] ?? null),
             ]);
@@ -291,6 +295,12 @@ class ReadingPassageService
         return $value === ReadingPassage::VISIBILITY_PUBLIC
             ? ReadingPassage::VISIBILITY_PUBLIC
             : ReadingPassage::VISIBILITY_PRIVATE;
+    }
+
+    private function syllableSplit(mixed $value, string $language): bool
+    {
+        return UzbekSyllableSplitter::supports($language)
+            && filter_var($value, FILTER_VALIDATE_BOOLEAN);
     }
 
     private function language(mixed $value): string

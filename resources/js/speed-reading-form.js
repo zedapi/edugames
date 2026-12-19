@@ -40,6 +40,7 @@ window.speedReadingForm = (config = {}) => ({
     titleLength: Number(config.titleLength) || 0,
     bodyText: typeof config.bodyText === 'string' ? config.bodyText : '',
     visibility: config.visibility === 'public' ? 'public' : 'private',
+    language: typeof config.language === 'string' ? config.language : 'uz',
 
     bodyWordCount() {
         return this.bodyText.trim() === '' ? 0 : this.bodyText.trim().split(/\s+/u).length;
