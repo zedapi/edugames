@@ -2,7 +2,7 @@ import {LEVELS} from './bot-policy.js';
 import {h, icon, postJson} from './dom.js';
 
 const SETTINGS_KEY = 'chess-bot-settings';
-const DEFAULTS = {level: 2, color: 'white', hint: true, warn: true, take: true};
+const DEFAULTS = {level: 2, color: 'white', hint: true, warn: true, take: true, evalbar: true};
 
 export function readBotSettings() {
     try {
@@ -24,7 +24,7 @@ export function saveBotSettings(settings) {
     }
 }
 
-function pieceUse(code) {
+export function pieceUse(code) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 40 40');
     svg.setAttribute('aria-hidden', 'true');
@@ -42,6 +42,7 @@ export function botGameUrl(boot, settings, color) {
         hint: settings.hint ? '1' : '0',
         warn: settings.warn ? '1' : '0',
         take: settings.take ? '1' : '0',
+        eval: settings.evalbar ? '1' : '0',
     });
 
     return `${boot.urls.bot}?${query.toString()}`;
@@ -108,7 +109,7 @@ export function createBotSetup({host, t, boot, idPrefix = 'chess-bot'}) {
         h('h3', {class: 'chess-setup__title', id: colorTitleId}, t('bot.color_title')),
         colorGroup,
         h('h3', {class: 'chess-setup__title'}, t('bot.coach_title')),
-        h('div', {class: 'chess-switches'}, switchRow('hint', t('bot.switch_hint'), t('bot.switch_hint_text')), switchRow('warn', t('bot.switch_warn'), t('bot.switch_warn_text')), switchRow('take', t('bot.switch_take'), t('bot.switch_take_text'))),
+        h('div', {class: 'chess-switches'}, switchRow('hint', t('bot.switch_hint'), t('bot.switch_hint_text')), switchRow('warn', t('bot.switch_warn'), t('bot.switch_warn_text')), switchRow('take', t('bot.switch_take'), t('bot.switch_take_text')), switchRow('evalbar', t('bot.switch_eval'), t('bot.switch_eval_text'))),
         h('div', {class: 'chess-setup__start'}, start),
     );
 

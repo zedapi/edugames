@@ -147,6 +147,7 @@ export function createPlayShell(options) {
         titleNode,
         top,
         bottom,
+        boardArea: root.querySelector('.chess-play__board'),
         coachBox,
         moves,
         actions,

@@ -8,8 +8,10 @@ import {explainMove, explainRefusal} from './coach.js';
 import {isSoundEnabled, playSound, setSoundEnabled, soundForMove} from './sound.js';
 import {createMoveList, createPlayShell, strip, coachCard} from './play-shell.js';
 import {bootData, closeDialog, h, icon, learningStrings, openDialog, translator} from './dom.js';
+import {createEvalBar} from './evalbar.js';
 
 const DANGER_LOSS = 200;
+const EVAL = {depth: 11, movetime: 400};
 const strings = learningStrings();
 const t = translator(strings);
 const boot = bootData();
@@ -18,7 +20,7 @@ function mountGame(mount) {
     const params = new URLSearchParams(window.location.search);
     const level = Math.min(6, Math.max(1, Number(params.get('level')) || 2));
     const playerColor = params.get('color') === 'black' ? 'black' : 'white';
-    const guidance = {hint: params.get('hint') !== '0', warn: params.get('warn') !== '0', take: params.get('take') !== '0'};
+    const guidance = {hint: params.get('hint') !== '0', warn: params.get('warn') !== '0', take: params.get('take') !== '0', evalbar: params.get('eval') !== '0'};
     const mine = playerColor === 'white' ? 'w' : 'b';
     const setupUrl = `${boot.urls.hub}?setup=computer`;
     const levelName = t(`bot.levels.${level}.name`);
@@ -39,6 +41,12 @@ function mountGame(mount) {
             },
         ],
     });
+
+    const evalBar = guidance.evalbar ? createEvalBar({t}) : null;
+    if (evalBar) {
+        evalBar.setOrientation(playerColor);
+        shell.boardArea.prepend(evalBar.node);
+    }
 
     const opponent = strip({name: t('bot.computer'), meta: t('bot.computer_meta', {name: levelName}), initial: t('bot.computer').charAt(0)});
     const you = strip({name: t('bot.you'), meta: '', you: true, initial: t('bot.you').charAt(0)});
@@ -89,6 +97,36 @@ function mountGame(mount) {
     function showCard(card) {
         shell.coachBox.replaceChildren(card || '');
         shell.coachBox.hidden = !card;
+    }
+
+    let evalGeneration = 0;
+
+    async function refreshEval() {
+        if (!evalBar) {
+            return;
+        }
+        evalGeneration += 1;
+        if (over) {
+            evalBar.set(chess.isCheckmate() ? {mate: chess.turn() === 'w' ? -1 : 1} : {cp: 0}, 'w');
+            return;
+        }
+        if (!engine) {
+            return;
+        }
+        const token = evalGeneration;
+        const fen = chess.fen();
+        evalBar.pending();
+        let lines = [];
+        try {
+            const result = await engine.analyse({fen, depth: EVAL.depth, multipv: 1, movetime: EVAL.movetime});
+            lines = result.lines;
+        } catch (error) {
+            return;
+        }
+        if (token !== evalGeneration || lines.length === 0) {
+            return;
+        }
+        evalBar.set({cp: lines[0].cp, mate: lines[0].mate}, fen.split(' ')[1] === 'b' ? 'b' : 'w');
     }
 
     function clearGuidance() {
@@ -171,6 +209,7 @@ function mountGame(mount) {
         }
         renderActions();
         updateTurn();
+        refreshEval();
         const text = sentenceFor(result, reason);
         shell.announce(text);
         const playerWon = result !== 'draw' && (result === 'white') === (playerColor === 'white');
@@ -209,6 +248,11 @@ function mountGame(mount) {
         const spoken = `${by === 'you' ? t('bot.you_played', {move: made.san}) : t('bot.computer_played', {move: made.san})}${chess.isCheck() ? ` ${t('bot.check')}` : ''}`;
         shell.announce(spoken);
         playSound(soundForMove({captured: Boolean(made.captured), check: chess.isCheck(), over: chess.isGameOver()}));
+        if (by === 'bot') {
+            refreshEval();
+        } else if (evalBar) {
+            evalBar.pending();
+        }
         return made;
     }
 
@@ -390,6 +434,9 @@ function mountGame(mount) {
         markState(last ? last.from : null, last ? last.to : null);
         moveList.render(sans, sans.length - 1);
         renderActions();
+        if (chess.turn() === mine) {
+            refreshEval();
+        }
         shell.announce(t('bot.took_back'));
         if (chess.turn() !== mine) {
             botMove();
@@ -498,6 +545,7 @@ function mountGame(mount) {
         ensureEngine().then(() => {
             updateTurn();
             startPrefetch();
+            refreshEval();
         }).catch(() => offerRetry(() => window.location.reload()));
     } else {
         botMove();

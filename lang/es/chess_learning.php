@@ -45,6 +45,17 @@ return [
         'your_turn' => 'Te toca',
     ],
 
+    'eval' => [
+        'label' => 'Barra de ventaja',
+        'material' => 'Ventaja material',
+        'even' => 'Las fuerzas están igualadas',
+        'white' => 'Las blancas aventajan por :value',
+        'black' => 'Las negras aventajan por :value',
+        'material_even' => 'Material igualado',
+        'material_white' => 'Las blancas tienen :value de material de más',
+        'material_black' => 'Las negras tienen :value de material de más',
+    ],
+
     'bot' => [
         'level_title' => '¿Qué tan fuerte debe ser el ordenador?',
         'levels' => [
@@ -66,6 +77,8 @@ return [
         'switch_warn_text' => 'Te avisa al instante si una jugada pierde material.',
         'switch_take' => 'Deshacer',
         'switch_take_text' => 'Deshaz una jugada tantas veces como quieras.',
+        'switch_eval' => 'Barra de ventaja',
+        'switch_eval_text' => 'Muestra junto al tablero quién va por delante.',
         'start' => 'Empezar partida',
         'game_title' => 'Ordenador, nivel :level',
         'new_game' => 'Nueva partida',

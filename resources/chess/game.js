@@ -5,6 +5,7 @@ import {createBoard, START_FEN} from './board.js';
 import {explainRefusal} from './coach.js';
 import {isSoundEnabled, playSound, setSoundEnabled, soundForMove} from './sound.js';
 import {createMoveList, createPlayShell, strip} from './play-shell.js';
+import {createEvalBar} from './evalbar.js';
 import {bootData, closeDialog, fillTemplate, h, learningStrings, openDialog, postJson, translator} from './dom.js';
 import {getConnection} from './socket.js';
 import {createMoveRows, createStatusBanner, glyph, initialLetter, onlineTranslator, readStored, refusalText, writeStored} from './online-kit.js';
@@ -91,6 +92,9 @@ function mountGame() {
         ],
     });
     shell.root.classList.add('chess-play--online');
+
+    const evalBar = createEvalBar({t: learningT, digits: 0, labelKey: 'eval.material', scorePrefix: 'eval.material_'});
+    shell.boardArea.prepend(evalBar.node);
 
     const notes = h('div', {class: 'chess-notes'});
     shell.coachBox.append(notes);
@@ -420,10 +424,12 @@ function mountGame() {
 
     function paintAll() {
         if (g) {
+            evalBar.setOrientation(g.you);
             shell.root.dataset.you = g.you;
             shell.root.dataset.status = g.status;
             shell.root.dataset.ply = String(g.moves.length);
         }
+        evalBar.setMaterial(chess.fen());
         paintTurn();
         paintActions();
         paintNotes();
