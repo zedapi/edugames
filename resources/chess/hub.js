@@ -5,7 +5,7 @@ import {getConnection} from './socket.js';
 import {avatar, createStatusBanner, emptyState, glyph, leagueName, onlineTranslator, readStored, readVisible, refusalText, whenText, writeStored} from './online-kit.js';
 import {BOT_OFFER_MS, QUEUE_CONTROLS, ROOM_CONTROLS, cleanCode, formatClock, leagueFor, leagueProgress, nextLeague, parseFen, queueWindowText, ratingClassOf, ratingText, readRating, remainingFrom, squareCoords, validCode} from './online-logic.js';
 import lessonData from './lessons.json' with {type: 'json'};
-import {createBotSetup} from './bot-setup.js';
+import {createBotSetup, pieceUse} from './bot-setup.js';
 
 const boot = bootData();
 const t = onlineTranslator();
@@ -16,6 +16,7 @@ const CLOCK_CARD_CONTROLS = ['5+3', '10+0'];
 const COLORS = ['white', 'black', 'random'];
 
 const SETUP_TABS = ['online', 'friend', 'computer'];
+const HERO_FEN = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1';
 
 const mount = document.querySelector('[data-chess-page="hub"]');
 
@@ -108,20 +109,15 @@ function controlCards(state, onPick) {
     return group;
 }
 
-function lessonMini(slug) {
-    const lesson = lessonData.lessons.find((entry) => entry.slug === slug);
-    const task = lesson ? lesson.tasks[0] : null;
-    if (!task) {
-        return null;
-    }
-    const grid = h('div', {class: 'chess-mini', 'aria-hidden': 'true'});
+function miniBoard(fen, stars = [], extraClass = '') {
+    const grid = h('div', {class: `chess-mini${extraClass ? ` ${extraClass}` : ''}`, 'aria-hidden': 'true'});
     for (let rank = 7; rank >= 0; rank -= 1) {
         for (let file = 0; file < 8; file += 1) {
             grid.append(h('span', {class: `chess-mini__sq chess-mini__sq--${(file + rank) % 2 === 0 ? 'dark' : 'light'}`, 'data-sq': `${file}${rank}`}));
         }
     }
     const place = (file, rank) => grid.children[(7 - rank) * 8 + file];
-    parseFen(task.fen).forEach((entry) => {
+    parseFen(fen).forEach((entry) => {
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('viewBox', '0 0 40 40');
         svg.setAttribute('class', 'chess-mini__piece');
@@ -130,11 +126,43 @@ function lessonMini(slug) {
         svg.append(use);
         place(entry.file, entry.rank).append(svg);
     });
-    (task.stars || []).forEach((square) => {
+    stars.forEach((square) => {
         const at = squareCoords(square);
         place(at.file, at.rank).append(h('span', {class: 'chess-mini__dot'}));
     });
     return grid;
+}
+
+function lessonMini(slug) {
+    const lesson = lessonData.lessons.find((entry) => entry.slug === slug);
+    const task = lesson ? lesson.tasks[0] : null;
+    return task ? miniBoard(task.fen, task.stars || []) : null;
+}
+
+function modeButtons(disabled = false) {
+    const tiles = [
+        {tab: 'friend', icon: 'users', title: t('hub.friend'), text: t('hub.mode_friend_text')},
+        {tab: 'computer', icon: 'robot', title: t('hub.computer'), text: t('hub.mode_computer_text')},
+    ];
+    return tiles.map((tile) => h(
+        'button',
+        {type: 'button', class: 'chess-mode', disabled, onClick: () => openSetup(tile.tab)},
+        h('span', {class: 'chess-mode__icon'}, glyph(tile.icon)),
+        h('span', {class: 'chess-mode__text'}, h('span', {class: 'chess-mode__title'}, tile.title), h('span', {class: 'chess-mode__meta'}, tile.text)),
+    ));
+}
+
+function modeTiles(disabled = false) {
+    return h('div', {class: 'chess-modes'}, ...modeButtons(disabled));
+}
+
+function heroSection(title, text, body) {
+    return h(
+        'section',
+        {class: 'chess-hero'},
+        h('div', {class: 'chess-hero__body'}, h('h2', {class: 'chess-hero__title'}, title), h('p', {class: 'chess-hero__text'}, text), body),
+        h('div', {class: 'chess-hero__art'}, miniBoard(HERO_FEN, [], 'chess-mini--hero')),
+    );
 }
 
 function lessonCard(data) {
@@ -213,8 +241,12 @@ function mountGuest() {
     function paintStart() {
         startBox.replaceChildren(
             h('a', {class: 'chess-btn chess-btn--primary chess-btn--block chess-btn--tall', href: playUrl({})}, glyph('search'), t('hub.find')),
-            h('p', {class: 'chess-start__meta'}, t('hub.ready', {control: controlLabel(state.control)})),
-            h('div', {class: 'chess-start__more'}, h('button', {type: 'button', class: 'chess-btn chess-btn--quiet', onClick: () => openSetup('online')}, glyph('settings'), t('setup.open'))),
+            h(
+                'div',
+                {class: 'chess-start__more'},
+                h('p', {class: 'chess-start__meta'}, t('hub.ready', {control: controlLabel(state.control)})),
+                h('button', {type: 'button', class: 'chess-btn chess-btn--quiet chess-btn--compact', onClick: () => openSetup('online')}, glyph('settings'), t('setup.open')),
+            ),
         );
     }
 
@@ -250,12 +282,12 @@ function mountGuest() {
     paintPanels();
 
     const top = data.top || [];
-    const board = h(
+    const signIn = h(
         'section',
-        {class: 'chess-lobby'},
-        h('h2', {class: 'chess-section-title'}, t('hub.guest_title')),
-        h('p', {class: 'chess-lobby__note'}, t('hub.guest_text')),
-        h('a', {class: 'chess-btn chess-btn--soft', href: boot.urls.play}, glyph('login'), t('hub.sign_in')),
+        {class: 'chess-card chess-card--row'},
+        h('span', {class: 'chess-card__glyph'}, glyph('login')),
+        h('div', {class: 'chess-card__grow'}, h('p', {class: 'chess-card__title'}, t('hub.guest_title')), h('p', {class: 'chess-card__meta'}, t('hub.guest_text'))),
+        h('a', {class: 'chess-btn chess-btn--soft', href: boot.urls.play}, t('hub.sign_in')),
     );
 
     const topCard = h(
@@ -267,7 +299,15 @@ function mountGuest() {
             : h('ol', {class: 'chess-top'}, ...top.map((row) => h('li', {}, h('span', {class: 'chess-top__rank'}, String(row.rank)), h('span', {class: 'chess-top__name'}, row.handle), h('strong', {class: 'chess-top__rating'}, String(row.rating))))),
     );
 
-    mount.replaceChildren(h('div', {class: 'chess-hub'}, h('div', {class: 'chess-hub__main'}, startBox, board), h('aside', {class: 'chess-hub__side'}, topCard)), rulesBlock());
+    mount.replaceChildren(
+        h(
+            'div',
+            {class: 'chess-hub'},
+            h('div', {class: 'chess-hub__main'}, heroSection(t('hub.hero_title'), t('hub.hero_text'), startBox), modeTiles(), signIn),
+            h('aside', {class: 'chess-hub__side'}, topCard, arenaCard(data)),
+        ),
+        rulesBlock(),
+    );
 }
 
 function mountMember() {
@@ -305,6 +345,7 @@ function mountMember() {
     const incomingBox = h('div', {class: 'chess-incoming', 'aria-live': 'assertive'});
     const noticeBox = h('div', {class: 'chess-notice-box', 'aria-live': 'polite'});
     const startBox = h('div', {class: 'chess-start'});
+    const modesBox = h('div', {class: 'chess-modes'});
     const lobbyBox = h('section', {class: 'chess-lobby'});
     const ratingBox = h('div', {});
 
@@ -410,15 +451,16 @@ function mountMember() {
         } else {
             startBox.append(
                 h('button', {type: 'button', class: 'chess-btn chess-btn--primary chess-btn--block chess-btn--tall', disabled: state.busy || !state.connected, onClick: startQueue}, glyph('search'), t('hub.find')),
-                h('p', {class: 'chess-start__meta'}, t('hub.ready', {control: controlLabel(state.control)})),
             );
         }
         const busy = Boolean(state.activeGameId || state.queue);
+        modesBox.replaceChildren(...modeButtons(busy));
         startBox.append(
             h(
                 'div',
                 {class: 'chess-start__more'},
-                h('button', {type: 'button', class: 'chess-btn chess-btn--quiet', disabled: busy, onClick: () => openSetup('online')}, glyph('settings'), t('setup.open')),
+                busy ? null : h('p', {class: 'chess-start__meta'}, t('hub.ready', {control: controlLabel(state.control)})),
+                h('button', {type: 'button', class: 'chess-btn chess-btn--quiet chess-btn--compact', disabled: busy, onClick: () => openSetup('online')}, glyph('settings'), t('setup.open')),
             ),
         );
         paintOnline();
@@ -532,7 +574,8 @@ function mountMember() {
                 input.addEventListener('change', () => {
                     state.roomColor = color;
                 });
-                colorGroup.append(h('label', {class: 'chess-choice'}, input, h('span', {class: 'chess-choice__face'}, t(`friend.colour_${color}`))));
+                const mark = color === 'random' ? glyph('shuffle') : pieceUse(color === 'white' ? 'wk' : 'bk');
+                colorGroup.append(h('label', {class: 'chess-choice'}, input, h('span', {class: 'chess-choice__face'}, mark, t(`friend.colour_${color}`))));
             });
             friendBox.append(
                 h('p', {class: 'chess-field-label'}, t('friend.clock')),
@@ -685,8 +728,10 @@ function mountMember() {
         paintList();
     });
 
+    const countChip = h('span', {class: 'chess-lobby__count', role: 'status', hidden: true});
+
     lobbyBox.append(
-        h('div', {class: 'chess-lobby__head'}, h('h2', {class: 'chess-section-title'}, t('lobby.title')), h('div', {class: 'chess-search'}, glyph('search'), search)),
+        h('div', {class: 'chess-lobby__head'}, h('div', {class: 'chess-lobby__heading'}, h('h2', {class: 'chess-section-title'}, t('lobby.title')), countChip), h('div', {class: 'chess-search'}, glyph('search'), search)),
         h('label', {class: 'chess-switch chess-switch--inline'}, h('span', {class: 'chess-switch__copy'}, h('span', {class: 'chess-switch__name'}, t('lobby.visible')), h('span', {class: 'chess-switch__text'}, t('lobby.visible_text'))), visibleInput),
         listHost,
     );
@@ -694,6 +739,9 @@ function mountMember() {
     function paintList() {
         listHost.replaceChildren();
         const rows = listPlayers();
+        const online = state.results === null ? state.count : null;
+        countChip.hidden = online === null || online === 0;
+        countChip.textContent = online === null ? '' : t('lobby.count', {count: online});
         if (!state.connected && state.players.length === 0) {
             listHost.append(emptyState('hourglass', t(`conn.${state.status}`)));
             return;
@@ -721,6 +769,7 @@ function mountMember() {
         host.replaceChildren(
             h('h3', {class: 'chess-setup__title'}, t('hub.pick_time')),
             controlCards(state, selectControl),
+            h('p', {class: 'chess-setup__text'}, t('setup.online_text')),
             h('button', {type: 'button', class: 'chess-btn chess-btn--primary chess-btn--block', disabled: state.busy || !state.connected, onClick: () => {
                 closeSetup();
                 startQueue();
@@ -900,7 +949,7 @@ function mountMember() {
         createBotSetup({host: computerHost, t: learning, boot});
     }
 
-    const left = h('div', {class: 'chess-hub__main'}, incomingBox, noticeBox, startBox, lobbyBox);
+    const left = h('div', {class: 'chess-hub__main'}, incomingBox, noticeBox, heroSection(t('hub.hero_title'), t('hub.hero_text'), startBox), modesBox, lobbyBox);
     const side = h('aside', {class: 'chess-hub__side'}, ratingBox, lessonCard(data), arenaCard(data));
     mount.replaceChildren(h('div', {class: 'chess-hub'}, left, side), rulesBlock());
 }

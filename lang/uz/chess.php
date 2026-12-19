@@ -88,6 +88,10 @@ return [
         'top_all' => 'To\'liq jadval',
         'top_empty' => 'Reytingli o\'yinchilar hali yo\'q.',
         'ready' => ':control bilan boshlanadi.',
+        'hero_title' => 'Onlayn shaxmat',
+        'hero_text' => 'Jonli raqib bilan onlayn o\'ynang, do\'stingizni kod bilan taklif qiling yoki kompyuter bilan mashq qiling.',
+        'mode_friend_text' => 'Kod yarating yoki do\'stingizning kodini kiriting.',
+        'mode_computer_text' => 'Olti daraja va murabbiy yordami bilan mashq.',
     ],
     'setup' => [
         'open' => 'O\'yin sozlamalari',
@@ -97,9 +101,11 @@ return [
         'tab_friend' => 'Do\'st',
         'tab_computer' => 'Kompyuter',
         'guest_text' => 'Buning uchun hisob kerak, hisob esa bepul.',
+        'online_text' => 'Sizga taxminan teng reytingli raqib topiladi. Bu o\'yinlar reytingga ta\'sir qiladi.',
     ],
     'lobby' => [
         'title' => 'Hozir onlayn',
+        'count' => ':count o\'yinchi onlayn',
         'search_label' => 'O\'yinchini nomi bo\'yicha qidirish',
         'search_placeholder' => 'O\'yinchi nomi',
         'visible' => 'Meni shu ro\'yxatda ko\'rsat',

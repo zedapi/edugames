@@ -88,6 +88,10 @@ return [
         'top_all' => 'Full table',
         'top_empty' => 'No rated players yet.',
         'ready' => 'Starts at :control.',
+        'hero_title' => 'Online chess',
+        'hero_text' => 'Play a live opponent online, invite a friend with a code, or train against the computer.',
+        'mode_friend_text' => 'Create a code or enter your friend\'s code.',
+        'mode_computer_text' => 'Six levels, with coaching help.',
     ],
     'setup' => [
         'open' => 'Game setup',
@@ -97,9 +101,11 @@ return [
         'tab_friend' => 'A friend',
         'tab_computer' => 'Computer',
         'guest_text' => 'This needs an account, and an account is free.',
+        'online_text' => 'You are matched with a player of a similar rating, and these games change your rating.',
     ],
     'lobby' => [
         'title' => 'Online now',
+        'count' => ':count players online',
         'search_label' => 'Search players by name',
         'search_placeholder' => 'Player name',
         'visible' => 'Show me in this list',

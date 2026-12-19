@@ -88,6 +88,10 @@ return [
         'top_all' => 'Ganze Tabelle',
         'top_empty' => 'Noch keine Spieler mit Wertung.',
         'ready' => 'Startet mit :control.',
+        'hero_title' => 'Schach online',
+        'hero_text' => 'Spielen Sie online gegen einen echten Gegner, laden Sie Freunde mit einem Code ein oder trainieren Sie gegen den Computer.',
+        'mode_friend_text' => 'Erstellen Sie einen Code oder geben Sie den Code Ihres Freundes ein.',
+        'mode_computer_text' => 'Sechs Stufen, mit Trainerhilfe.',
     ],
     'setup' => [
         'open' => 'Spieleinstellungen',
@@ -97,9 +101,11 @@ return [
         'tab_friend' => 'Freund',
         'tab_computer' => 'Computer',
         'guest_text' => 'Dafür wird ein Konto gebraucht, und ein Konto ist kostenlos.',
+        'online_text' => 'Sie werden mit einem ähnlich starken Gegner zusammengebracht, und diese Partien verändern Ihre Wertung.',
     ],
     'lobby' => [
         'title' => 'Jetzt online',
+        'count' => ':count Spieler online',
         'search_label' => 'Spieler nach Namen suchen',
         'search_placeholder' => 'Spielername',
         'visible' => 'Zeige mich in dieser Liste',

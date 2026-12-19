@@ -45,6 +45,17 @@ return [
         'your_turn' => 'Sizning navbatingiz',
     ],
 
+    'eval' => [
+        'label' => 'Ustunlik shkalasi',
+        'material' => 'Donalar ustunligi',
+        'even' => 'Kuchlar hozircha teng',
+        'white' => 'Oq :value ga ustun',
+        'black' => 'Qora :value ga ustun',
+        'material_even' => 'Donalar teng',
+        'material_white' => 'Oq :value dona ustun',
+        'material_black' => 'Qora :value dona ustun',
+    ],
+
     'bot' => [
         'level_title' => 'Kompyuter qanchalik kuchli bo\'lsin?',
         'levels' => [
@@ -66,6 +77,8 @@ return [
         'switch_warn_text' => 'Yurish dona yo\'qotsa, darhol aytadi.',
         'switch_take' => 'Yurishni qaytarish',
         'switch_take_text' => 'Istagancha qayta urinish mumkin.',
+        'switch_eval' => 'Ustunlik shkalasi',
+        'switch_eval_text' => 'Taxta yonida kim ustunligini ko\'rsatadi.',
         'start' => 'O\'yinni boshlash',
         'game_title' => 'Kompyuter, :level-daraja',
         'new_game' => 'Yangi o\'yin',
