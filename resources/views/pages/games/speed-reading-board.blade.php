@@ -233,7 +233,9 @@
                                 class="sread-duration__option"
                                 x-bind:aria-pressed="isChosenDuration({{ $duration }}) ? 'true' : 'false'"
                                 x-on:click="chooseDuration({{ $duration }})"
-                            >{{ __('speed_reading.board.duration_option', ['count' => (int) round($duration / 60)]) }}</button>
+                            >{{ $duration % 60 === 0
+                                ? __('speed_reading.board.duration_option', ['count' => intdiv($duration, 60)])
+                                : __('speed_reading.board.duration_option_seconds', ['count' => $duration]) }}</button>
                         @endforeach
                     </div>
                 </div>

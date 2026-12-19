@@ -85,6 +85,7 @@ return [
         'prepare_description' => 'Vaqtni tanlang, so\'ng 3-2-1 sanoqdan keyin o\'qish boshlanadi.',
         'duration' => 'Vaqt',
         'duration_option' => ':count daq',
+        'duration_option_seconds' => ':count soniya',
         'reader' => 'Kim o\'qiydi?',
         'reader_placeholder' => 'O\'quvchining ismi',
         'reader_hint' => 'Majburiy emas — natija shu ism bilan saqlanadi.',

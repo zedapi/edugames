@@ -85,7 +85,7 @@ window.speedReadingBoard = (config = {}) => ({
     phase: 'ready',
     prepareOpen: true,
     exitOpen: false,
-    durations: Array.isArray(config.durations) && config.durations.length > 0 ? config.durations : [60, 120, 180, 300],
+    durations: Array.isArray(config.durations) && config.durations.length > 0 ? config.durations : [30, 60, 120, 180],
     durationSeconds: 0,
     readerName: '',
     countdownLabel: '',

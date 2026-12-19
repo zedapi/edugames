@@ -85,6 +85,7 @@ return [
         'prepare_description' => 'Wählen Sie die Dauer, danach startet das Lesen nach einem 3-2-1-Countdown.',
         'duration' => 'Dauer',
         'duration_option' => ':count Min.',
+        'duration_option_seconds' => ':count Sek.',
         'reader' => 'Wer liest?',
         'reader_placeholder' => 'Name des Kindes',
         'reader_hint' => 'Optional — das Ergebnis wird unter diesem Namen gespeichert.',

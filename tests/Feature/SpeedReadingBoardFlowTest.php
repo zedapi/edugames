@@ -66,13 +66,15 @@ it('asks for a reading length before the first word', function (): void {
     expect($html)
         ->toContain(e(__('speed_reading.board.prepare_title')))
         ->toContain(e(__('speed_reading.board.reader')))
-        // every length the server offers is on the dialog
+        // every length the server offers is on the dialog, the shortest one in seconds
+        ->toContain(e(__('speed_reading.board.duration_option_seconds', ['count' => 30])))
         ->toContain(e(__('speed_reading.board.duration_option', ['count' => 1])))
-        ->toContain(e(__('speed_reading.board.duration_option', ['count' => 5])))
+        ->toContain(e(__('speed_reading.board.duration_option', ['count' => 3])))
+        ->not->toContain(e(__('speed_reading.board.duration_option', ['count' => 5])))
         // and the start is counted in, not immediate
         ->toContain(e(__('speed_reading.board.countdown_go')));
 
-    foreach (ReadingProbeSession::DURATION_CHOICES as $seconds) {
+    foreach (ReadingProbeSession::durations() as $seconds) {
         expect($html)->toContain('chooseDuration('.$seconds.')');
     }
 });
@@ -240,4 +242,33 @@ it('keeps the open tab on the filter form and on the clear link', function (): v
     expect($html)
         ->toContain('<input type="hidden" name="tab" value="me">')
         ->toContain(e(route('games.speed-reading.hub', ['locale' => 'uz', 'tab' => 'me'])));
+});
+
+it('names the thirty second length in seconds, so no two lengths share a label', function (): void {
+    $passage = boardFlowPassage();
+
+    $html = (string) $this->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->getContent();
+    $labels = [];
+
+    foreach (ReadingProbeSession::durations() as $seconds) {
+        $labels[] = $seconds % 60 === 0
+            ? (string) __('speed_reading.board.duration_option', ['count' => intdiv($seconds, 60)])
+            : (string) __('speed_reading.board.duration_option_seconds', ['count' => $seconds]);
+
+        expect($html)->toContain('chooseDuration('.$seconds.')');
+    }
+
+    expect($labels)->toHaveCount(count(array_unique($labels)));
+    expect($html)->toContain(e((string) __('speed_reading.board.duration_option_seconds', ['count' => 30])));
+});
+
+it('reads the lengths from the configuration', function (): void {
+    config()->set('games.speed_reading.durations', [45, 90]);
+
+    expect(ReadingProbeSession::durations())->toBe([45, 90]);
+
+    $passage = boardFlowPassage();
+    $html = (string) $this->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->getContent();
+
+    expect($html)->toContain('chooseDuration(45)')->toContain('chooseDuration(90)');
 });

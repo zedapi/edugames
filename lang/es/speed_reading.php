@@ -85,6 +85,7 @@ return [
         'prepare_description' => 'Elija la duración; la lectura empieza tras una cuenta de 3-2-1.',
         'duration' => 'Duración',
         'duration_option' => ':count min',
+        'duration_option_seconds' => ':count seg',
         'reader' => '¿Quién lee?',
         'reader_placeholder' => 'Nombre del alumno',
         'reader_hint' => 'Opcional: el resultado se guarda con este nombre.',

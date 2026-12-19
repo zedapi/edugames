@@ -76,7 +76,7 @@ class SpeedReadingController extends Controller
             'hubUrl' => route('games.speed-reading.hub', ['locale' => $locale]),
             'historyUrl' => route('games.speed-reading.history', ['locale' => $locale]),
             'isGuest' => $request->user() === null,
-            'durations' => ReadingProbeSession::DURATION_CHOICES,
+            'durations' => ReadingProbeSession::durations(),
             'languageName' => \App\Support\ContentLanguages::map()[$passage->language]['native']
                 ?? strtoupper((string) $passage->language),
         ]);

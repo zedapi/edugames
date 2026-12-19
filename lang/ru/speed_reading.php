@@ -85,6 +85,7 @@ return [
         'prepare_description' => 'Выберите длительность, чтение начнётся после отсчёта 3-2-1.',
         'duration' => 'Длительность',
         'duration_option' => ':count мин',
+        'duration_option_seconds' => ':count сек',
         'reader' => 'Кто читает?',
         'reader_placeholder' => 'Имя ученика',
         'reader_hint' => 'Необязательно — результат сохранится под этим именем.',
