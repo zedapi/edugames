@@ -82,9 +82,11 @@
 
 .chess-choice__face {
     display: flex;
-    min-height: 2.75rem;
+    min-height: 3rem;
+    height: 100%;
     align-items: center;
     justify-content: center;
+    gap: 0.5rem;
     border: 1px solid var(--chess-border-strong);
     border-radius: var(--chess-radius);
     background: var(--chess-surface);
@@ -94,6 +96,31 @@
     line-height: 1.2;
     color: var(--chess-text);
     text-align: center;
+}
+
+.chess-choice__face > svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+}
+
+@media (max-width: 374.98px) {
+    .chess-choice__face {
+        flex-direction: column;
+        gap: 0.25rem;
+        padding-inline: 0.25rem;
+        font-size: 0.8125rem;
+    }
+
+    .chess-choice__face > svg {
+        width: 1.125rem;
+        height: 1.125rem;
+    }
+
+    .chess-choice__face > .chess-piece-icon {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
 }
 
 .chess-choice__input:checked + .chess-choice__face {
@@ -283,6 +310,151 @@
 .chess-start {
     display: grid;
     gap: 0.75rem;
+}
+
+.chess-hero {
+    position: relative;
+    display: grid;
+    overflow: hidden;
+    gap: 1.25rem;
+    border: 1px solid var(--chess-border);
+    border-radius: 14px;
+    background:
+        radial-gradient(120% 140% at 100% 0%, var(--chess-brand-soft) 0%, transparent 55%),
+        var(--chess-surface);
+    padding: 1.25rem;
+}
+
+.chess-hero__body {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: 0.5rem;
+}
+
+.chess-hero__title {
+    margin: 0;
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--chess-text);
+}
+
+.chess-hero__text {
+    margin: 0 0 0.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--chess-muted);
+}
+
+.chess-hero__art {
+    display: none;
+}
+
+.chess-mini--hero {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    box-shadow: 0 10px 24px rgba(16, 24, 40, 0.16);
+}
+
+@media (min-width: 768px) {
+    .chess-hero {
+        grid-template-columns: minmax(0, 1fr) 11.5rem;
+        align-items: center;
+        gap: 2rem;
+        padding: 1.75rem;
+    }
+
+    .chess-hero__title {
+        font-size: 1.625rem;
+    }
+
+    .chess-hero__art {
+        display: block;
+    }
+}
+
+.chess-modes {
+    display: grid;
+    gap: 0.75rem;
+}
+
+@media (min-width: 425px) {
+    .chess-modes {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.chess-mode {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.875rem;
+    border: 1px solid var(--chess-border-strong);
+    border-radius: var(--chess-radius);
+    background: var(--chess-surface);
+    padding: 0.875rem 1rem;
+    font: inherit;
+    color: var(--chess-text);
+    text-align: start;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.chess-mode:hover {
+    border-color: var(--chess-brand);
+    background: var(--chess-surface-2);
+}
+
+.chess-mode:focus-visible {
+    outline: 2px solid var(--chess-focus);
+    outline-offset: 2px;
+}
+
+.chess-mode:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.chess-mode:disabled:hover {
+    border-color: var(--chess-border-strong);
+    background: var(--chess-surface);
+}
+
+.chess-mode__icon {
+    display: flex;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: var(--chess-brand-soft);
+    color: var(--chess-brand-ink);
+}
+
+.chess-mode__icon svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.chess-mode__text {
+    display: grid;
+    min-width: 0;
+    gap: 0.125rem;
+}
+
+.chess-mode__title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.chess-mode__meta {
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--chess-muted);
 }
 
 .chess-clocks {
@@ -480,6 +652,33 @@
 .chess-lobby {
     display: grid;
     gap: 0.75rem;
+    border: 1px solid var(--chess-border);
+    border-radius: 14px;
+    background: var(--chess-surface);
+    padding: 1rem 1.25rem 1.25rem;
+}
+
+.chess-lobby__heading {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.chess-lobby__count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--chess-surface-2);
+    padding: 0.125rem 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--chess-muted);
+}
+
+.chess-lobby__count[hidden] {
+    display: none;
 }
 
 .chess-lobby__head {
@@ -527,6 +726,13 @@
     border-radius: var(--chess-radius);
     background: var(--chess-surface-3);
     padding: 0.625rem 0.875rem;
+}
+
+.chess-lobby .chess-switch--inline {
+    border-top: 1px solid var(--chess-border);
+    border-radius: 0;
+    background: none;
+    padding: 0.75rem 0 0;
 }
 
 .chess-rows {
@@ -779,12 +985,14 @@
     font-size: 1rem;
     font-weight: 700;
     line-height: 1.3;
+    overflow-wrap: break-word;
 }
 
 .chess-card__meta {
     margin: 0;
     font-size: 0.875rem;
     color: var(--chess-muted);
+    overflow-wrap: break-word;
 }
 
 .chess-card__text {
@@ -881,8 +1089,14 @@
 
 .chess-lesson-card__text {
     display: grid;
+    min-width: 0;
     justify-items: start;
     gap: 0.75rem;
+    overflow-wrap: break-word;
+}
+
+.chess-lesson-card__text .chess-btn {
+    max-width: 100%;
 }
 
 .chess-mini {
@@ -953,6 +1167,18 @@
     gap: 0.5rem;
     margin-top: 2rem;
     color: var(--chess-text);
+}
+
+@media (min-width: 768px) {
+    .chess-rules {
+        max-width: none;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 2.5rem;
+    }
+
+    .chess-rules__title {
+        grid-column: 1 / -1;
+    }
 }
 
 .chess-rules__title {
@@ -1965,7 +2191,14 @@ html.dark .chess-clock--running {
 
 .chess-start__more {
     display: flex;
-    justify-content: center;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+.chess-start__more .chess-start__meta {
+    text-align: start;
 }
 
 .chess-setup__title {
@@ -2000,15 +2233,23 @@ html.dark .chess-clock--running {
 
 .chess-switches {
     display: grid;
+    gap: 0.875rem;
+    border: 1px solid var(--chess-border);
+    border-radius: var(--chess-radius);
+    background: var(--chess-surface-3);
+    padding: 0.875rem 1rem;
 }
 
-.chess-piece-icon {
+.chess-choice__face > .chess-piece-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+    flex: none;
     filter: none;
 }
 
 html.dark .chess-choice__face .chess-piece-icon {
     border-radius: 6px;
-    background: #f0d9b5;
+    background: var(--chess-board-light);
 }
 
 .chess-levels {
@@ -2078,6 +2319,52 @@ html.dark .chess-choice__face .chess-piece-icon {
 
 .modal .chess-setup-dialog {
     max-width: 34rem;
+}
+
+@media (min-width: 768px) {
+    .modal .chess-setup-dialog {
+        max-width: 46rem;
+    }
+
+    .chess-setup-dialog__head {
+        gap: 1rem;
+        padding: 1.5rem 4rem 1.125rem 1.75rem;
+    }
+
+    .chess-setup-dialog__title {
+        font-size: 1.375rem;
+    }
+
+    .chess-setup-dialog__body {
+        padding: 1.5rem 1.75rem 1.75rem;
+    }
+
+    .chess-setup-dialog__body [data-chess-panel] {
+        gap: 1rem;
+    }
+
+    .chess-setup__title {
+        font-size: 1.125rem;
+    }
+
+    .chess-switches {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem 1.75rem;
+        padding: 1.125rem 1.25rem;
+    }
+
+    .chess-clock-card__face {
+        min-height: 5.75rem;
+        padding: 0.875rem 1.25rem;
+    }
+
+    .chess-levels__face {
+        min-height: 3.75rem;
+    }
+
+    .chess-setup__start {
+        margin-top: 1rem;
+    }
 }
 
 .chess-setup-dialog__head {

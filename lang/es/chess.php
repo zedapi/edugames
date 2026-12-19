@@ -88,6 +88,10 @@ return [
         'top_all' => 'Tabla completa',
         'top_empty' => 'Aún no hay jugadores con puntuación.',
         'ready' => 'Empieza con :control.',
+        'hero_title' => 'Ajedrez en línea',
+        'hero_text' => 'Juegue en línea contra un rival real, invite a un amigo con un código o entrene contra el ordenador.',
+        'mode_friend_text' => 'Cree un código o introduzca el código de su amigo.',
+        'mode_computer_text' => 'Seis niveles, con ayuda del entrenador.',
     ],
     'setup' => [
         'open' => 'Ajustes de la partida',
@@ -97,9 +101,11 @@ return [
         'tab_friend' => 'Amigo',
         'tab_computer' => 'Ordenador',
         'guest_text' => 'Para esto hace falta una cuenta, y la cuenta es gratuita.',
+        'online_text' => 'Se le empareja con un jugador de nivel parecido, y estas partidas cambian su puntuación.',
     ],
     'lobby' => [
         'title' => 'Conectados ahora',
+        'count' => ':count jugadores en línea',
         'search_label' => 'Buscar jugadores por nombre',
         'search_placeholder' => 'Nombre del jugador',
         'visible' => 'Mostrarme en esta lista',
