@@ -637,8 +637,7 @@ html.dark .oo-btn--secondary {
     color: var(--gvc-fg);
 }
 
-.view-controls .view-home-btn:focus-visible,
-.view-controls .view-settings-btn:focus-visible {
+.view-controls .view-btn:focus-visible {
     outline: 3px solid #ffffff;
     outline-offset: 2px;
     box-shadow: 0 0 0 6px var(--oo-accent-dark);

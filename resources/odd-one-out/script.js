@@ -183,6 +183,7 @@ class OddOneOutGame {
 
         this.soundEnabled = this.readSoundPreference();
         this.sounds = this.createSounds();
+        this.liveClips = new Set();
         this.bindSoundToggle();
 
         byId("replayBtn")?.addEventListener("click", () => window.location.reload());
@@ -230,7 +231,7 @@ class OddOneOutGame {
         const audio = this.sounds[name];
 
         if (name !== "intro") {
-            playClip(audio);
+            this.trackClip(playClip(audio));
 
             return;
         }
@@ -239,18 +240,24 @@ class OddOneOutGame {
 
         if (!played || typeof played.catch !== "function") return;
 
-        /* Autoplay is refused before the page is interacted with. */
         played.catch(() => {
             const retry = () => {
-                window.removeEventListener("pointerdown", retry);
-                window.removeEventListener("keydown", retry);
+                window.removeEventListener("click", retry);
+                window.removeEventListener("keyup", retry);
 
-                if (this.soundEnabled && this.index === 0 && !this.locked) playClip(audio);
+                if (this.soundEnabled && this.index === 0 && !this.locked) this.trackClip(playClip(audio));
             };
 
-            window.addEventListener("pointerdown", retry, { once: true });
-            window.addEventListener("keydown", retry, { once: true });
+            window.addEventListener("click", retry, { once: true });
+            window.addEventListener("keyup", retry, { once: true });
         });
+    }
+
+    trackClip(clip) {
+        if (!clip) return;
+
+        this.liveClips.add(clip);
+        clip.addEventListener("ended", () => this.liveClips.delete(clip), { once: true });
     }
 
     bindSoundToggle() {
@@ -268,6 +275,8 @@ class OddOneOutGame {
 
             if (!this.soundEnabled) {
                 Object.values(this.sounds).forEach((audio) => audio.pause());
+                this.liveClips.forEach((clip) => clip.pause());
+                this.liveClips.clear();
             }
 
             this.applySoundState(button);
