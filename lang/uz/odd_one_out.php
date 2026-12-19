@@ -14,6 +14,8 @@ return [
         'zoom_out' => 'Kichraytirish',
         'zoom_in' => 'Kattalashtirish',
         'fullscreen' => "To'liq ekran",
+        'sound_on' => 'Ovoz yoqilgan',
+        'sound_off' => "Ovoz o'chirilgan",
         'time' => 'Vaqt',
         'progress' => 'Savol',
         'score' => 'Ball',

@@ -48,7 +48,19 @@
     @include('partials.game-play-record')
     @vite(['resources/js/odd-one-out.js'])
 
-    @include('partials.game-background')
+    <style nonce="{{ $cspNonce }}">
+        :root {
+            --oo-scene-day: url('{{ asset('images/games/odd-one-out/scene-day.webp') }}');
+            --oo-scene-night: url('{{ asset('images/games/odd-one-out/scene-night.webp') }}');
+        }
+
+        @media (max-width: 767.98px) {
+            :root {
+                --oo-scene-day: url('{{ asset('images/games/odd-one-out/scene-day-sm.webp') }}');
+                --oo-scene-night: url('{{ asset('images/games/odd-one-out/scene-night-sm.webp') }}');
+            }
+        }
+    </style>
 
     <script nonce="{{ $cspNonce }}">
         window.__ODD_ONE_OUT__ = {
@@ -60,7 +72,10 @@
             resultUrl: @json($resultUrl, \App\Support\Json::SCRIPT),
             rankable: @json($rankable),
             signedIn: @json($signedInName !== null),
+            soundBase: @json(asset('assets/odd-one-out/sound'), \App\Support\Json::SCRIPT),
             i18n: {
+                soundOn: @json(__('odd_one_out.play.sound_on'), \App\Support\Json::SCRIPT),
+                soundOff: @json(__('odd_one_out.play.sound_off'), \App\Support\Json::SCRIPT),
                 questionAlt: @json(__('odd_one_out.play.question_alt'), \App\Support\Json::SCRIPT),
                 optionPosition: @json(__('odd_one_out.play.option_position'), \App\Support\Json::SCRIPT),
                 imageUnavailable: @json(__('uploads.image_unavailable'), \App\Support\Json::SCRIPT),
@@ -123,6 +138,7 @@
 
     <template data-icon-template="x"><x-menu.icon name="x" aria-hidden="true" /></template>
     <template data-icon-template="check"><x-menu.icon name="check" aria-hidden="true" /></template>
+    <template data-icon-template="question"><x-menu.icon name="question-circle" aria-hidden="true" /></template>
 
     <div class="zoom-wrapper" id="stageWrapper">
         <main class="game-container" data-guest-gate-seal>
@@ -134,9 +150,11 @@
         <div class="view-group view-group--primary">
             <button class="view-home-btn" id="homeBtn" type="button" aria-label="{{ __('odd_one_out.play.home') }}" title="{{ __('odd_one_out.play.home') }}">
                 <x-menu.icon name="home-solid" aria-hidden="true" />
+                <span class="view-btn__label" aria-hidden="true">{{ __('odd_one_out.play.home') }}</span>
             </button>
             <button class="view-settings-btn" id="viewSettingsBtn" type="button" aria-expanded="false" aria-controls="viewControls" aria-label="{{ __('odd_one_out.play.settings') }}" title="{{ __('odd_one_out.play.settings') }}">
                 <x-menu.icon name="settings" aria-hidden="true" />
+                <span class="view-btn__label" aria-hidden="true">{{ __('odd_one_out.play.settings') }}</span>
             </button>
         </div>
 
@@ -153,10 +171,10 @@
                     <x-menu.icon name="fullscreen-enter" class="fullscreen-icon fullscreen-icon--enter" aria-hidden="true" />
                     <x-menu.icon name="fullscreen-exit" class="fullscreen-icon fullscreen-icon--exit" aria-hidden="true" />
                 </button>
-            </div>
-
-            <div class="view-group view-group--background">
-                @include('partials.game-background-picker', ['direction' => 'up'])
+                <button class="view-btn" id="soundBtn" type="button" data-sound-state="on" aria-pressed="true" aria-label="{{ __('odd_one_out.play.sound_on') }}" title="{{ __('odd_one_out.play.sound_on') }}">
+                    <x-menu.icon name="volume-high" class="sound-icon sound-icon--on" aria-hidden="true" />
+                    <x-menu.icon name="volume-off" class="sound-icon sound-icon--off" aria-hidden="true" />
+                </button>
             </div>
         </div>
     </div>

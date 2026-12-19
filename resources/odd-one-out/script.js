@@ -1,7 +1,11 @@
 import { goHomeOrBack } from "../js/lib/home-nav.js";
 import { trapDialogFocus } from "../js/lib/modal-focus.js";
+import { playClip } from "../free-games/shared/sound.js";
 
 const ZOOM_KEY = "edugames:odd-one-out:zoom";
+const SOUND_KEY = "edugames:odd-one-out:sound";
+const SOUND_FILES = { intro: "intro.mp3", correct: "puntos.mp3", wrong: "fallo.mp3", gameOver: "game_over.mp3" };
+const SOUND_VOLUME = 0.6;
 const ZOOM_MIN = 60;
 const ZOOM_MAX = 150;
 const ZOOM_STEP = 10;
@@ -177,6 +181,10 @@ class OddOneOutGame {
                 .map((template) => [template.dataset.iconTemplate, template]),
         );
 
+        this.soundEnabled = this.readSoundPreference();
+        this.sounds = this.createSounds();
+        this.bindSoundToggle();
+
         byId("replayBtn")?.addEventListener("click", () => window.location.reload());
         document.querySelector("[data-rank-form]")?.addEventListener("submit", (event) => {
             event.preventDefault();
@@ -191,6 +199,88 @@ class OddOneOutGame {
 
         this.startTimer();
         this.renderQuestion(false);
+        this.playSound("intro");
+    }
+
+    readSoundPreference() {
+        try {
+            return localStorage.getItem(SOUND_KEY) !== "off";
+        } catch {
+            return true;
+        }
+    }
+
+    createSounds() {
+        const base = String(this.boot.soundBase || "/assets/odd-one-out/sound").replace(/\/+$/, "");
+
+        return Object.fromEntries(
+            Object.entries(SOUND_FILES).map(([name, file]) => {
+                const audio = new Audio(`${base}/${file}`);
+                audio.preload = this.soundEnabled && name !== "gameOver" ? "auto" : "none";
+                audio.volume = SOUND_VOLUME;
+
+                return [name, audio];
+            }),
+        );
+    }
+
+    playSound(name) {
+        if (!this.soundEnabled) return;
+
+        const audio = this.sounds[name];
+
+        if (name !== "intro") {
+            playClip(audio);
+
+            return;
+        }
+
+        const played = audio?.play();
+
+        if (!played || typeof played.catch !== "function") return;
+
+        /* Autoplay is refused before the page is interacted with. */
+        played.catch(() => {
+            const retry = () => {
+                window.removeEventListener("pointerdown", retry);
+                window.removeEventListener("keydown", retry);
+
+                if (this.soundEnabled && this.index === 0 && !this.locked) playClip(audio);
+            };
+
+            window.addEventListener("pointerdown", retry, { once: true });
+            window.addEventListener("keydown", retry, { once: true });
+        });
+    }
+
+    bindSoundToggle() {
+        const button = byId("soundBtn");
+        if (!button) return;
+
+        this.applySoundState(button);
+
+        button.addEventListener("click", () => {
+            this.soundEnabled = !this.soundEnabled;
+
+            try {
+                localStorage.setItem(SOUND_KEY, this.soundEnabled ? "on" : "off");
+            } catch {}
+
+            if (!this.soundEnabled) {
+                Object.values(this.sounds).forEach((audio) => audio.pause());
+            }
+
+            this.applySoundState(button);
+        });
+    }
+
+    applySoundState(button) {
+        const label = this.soundEnabled ? this.labels.soundOn || "" : this.labels.soundOff || "";
+
+        button.dataset.soundState = this.soundEnabled ? "on" : "off";
+        button.setAttribute("aria-pressed", this.soundEnabled ? "true" : "false");
+        button.setAttribute("aria-label", label);
+        button.setAttribute("title", label);
     }
 
     icon(name) {
@@ -238,6 +328,12 @@ class OddOneOutGame {
         const card = document.createElement("section");
         card.className = "oo-card";
 
+        const badge = document.createElement("span");
+        badge.className = "oo-card__badge";
+        badge.setAttribute("aria-hidden", "true");
+        badge.appendChild(this.icon("question"));
+        card.appendChild(badge);
+
         const prompt = document.createElement("h2");
         prompt.className = "oo-prompt";
         prompt.id = "questionPrompt";
@@ -273,10 +369,16 @@ class OddOneOutGame {
 
         this.items = new Map();
 
-        question.options.forEach((option) => {
+        question.options.forEach((option, position) => {
             const button = document.createElement("button");
             button.type = "button";
             button.className = "oo-item";
+
+            const badge = document.createElement("span");
+            badge.className = "oo-item__badge";
+            badge.setAttribute("aria-hidden", "true");
+            badge.textContent = String(position + 1);
+            button.appendChild(badge);
 
             const hasImage = Boolean(option.imageUrl) || option.imageUnavailable === true;
             const hasText = String(option.text || "") !== "";
@@ -443,6 +545,7 @@ class OddOneOutGame {
         if (verdict.alreadyGraded) {
             byId("verdictStatus").textContent = "";
         } else {
+            this.playSound(verdict.correct ? "correct" : "wrong");
             this.markItem(verdict.correctOptionId, true);
 
             if (!verdict.correct) {
@@ -723,6 +826,7 @@ class OddOneOutGame {
         });
 
         layer.hidden = false;
+        this.playSound("gameOver");
         trapDialogFocus(dialog, { initialFocus: "[data-initial-focus]" });
     }
 }
