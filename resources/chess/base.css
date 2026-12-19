@@ -386,7 +386,7 @@ html.dark {
 }
 
 :root:has(#cookieConsentBanner:not([hidden])) .chess-play {
-    --chess-consent-clearance: var(--app-cookie-consent-reserve, 0px);
+    --chess-consent-clearance: calc(var(--app-bottom-nav-height, 0px) + var(--app-cookie-consent-reserve, 0px));
 }
 
 .chess-play {
@@ -837,7 +837,7 @@ html.dark {
         --chess-board-size: min(calc(100vw - 27.5rem), calc(100dvh - 6.5rem - var(--chess-consent-clearance)));
         height: 100dvh;
         min-height: 0;
-        overflow: hidden;
+        overflow: clip;
         grid-template-columns: var(--chess-board-size) 23.75rem;
         grid-template-areas:
             'head head'
@@ -868,6 +868,13 @@ html.dark {
     .chess-play__coach {
         min-height: 0;
         overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .chess-coach__text {
+        max-height: 7rem;
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
 
     .chess-play__moves {
@@ -877,6 +884,17 @@ html.dark {
         min-height: 0;
         overflow-y: auto;
         white-space: normal;
+        scrollbar-width: thin;
+    }
+
+    .chess-play__moves::-webkit-scrollbar {
+        display: block;
+        width: 6px;
+    }
+
+    .chess-play__moves::-webkit-scrollbar-thumb {
+        border-radius: 3px;
+        background: var(--chess-border);
     }
 
     .chess-play__board {
@@ -896,7 +914,7 @@ html.dark {
         --chess-board-size: min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--chess-consent-clearance)), calc(100vw - 14.75rem - env(safe-area-inset-left) - env(safe-area-inset-right)));
         height: 100dvh;
         min-height: 0;
-        overflow: hidden;
+        overflow: clip;
         grid-template-columns: var(--chess-board-size) minmax(0, 1fr);
         grid-template-areas:
             'board head'

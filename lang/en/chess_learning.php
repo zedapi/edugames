@@ -34,6 +34,7 @@ return [
 
     'shell' => [
         'no_moves' => 'No moves yet',
+        'moves' => 'Move list',
         'turn_phone' => 'Turn your phone sideways for a bigger board.',
         'more' => 'More',
         'wide_view' => 'Wide view',

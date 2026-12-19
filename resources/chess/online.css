@@ -1865,8 +1865,14 @@ html.dark .chess-clock--running {
     }
 
     .chess-play--online .chess-play__moves {
-        min-height: 8rem;
+        min-height: 0;
         align-items: flex-start;
+    }
+
+    .chess-note__text {
+        max-height: 7rem;
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
 
     .chess-online-moves {
