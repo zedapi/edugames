@@ -39,15 +39,6 @@ class MenuHelper
                     Localization::path('/dashboard/invite'),
                 ],
             ];
-
-            if ((bool) config('edugames.referral.enabled', false)) {
-                $items[] = [
-                    'icon' => 'users',
-                    'name' => __('navigation.invite'),
-                    'path' => Localization::path('/dashboard/invite'),
-                    'active_paths' => [Localization::path('/dashboard/invite')],
-                ];
-            }
         }
 
         $items[] = [
@@ -162,6 +153,15 @@ class MenuHelper
                     'path' => Localization::path('/profile'),
                 ],
             ];
+
+            if ((bool) config('edugames.referral.enabled', false)) {
+                $items[] = [
+                    'icon' => 'gift',
+                    'name' => __('navigation.invite'),
+                    'path' => Localization::path('/dashboard/invite'),
+                    'active_paths' => [Localization::path('/dashboard/invite')],
+                ];
+            }
 
             if (OrganizationSupport::isEnabled() && self::holdsOrganizationSeat()) {
                 array_splice($items, 1, 0, [[

@@ -18,7 +18,7 @@ return [
     'videos' => 'Video Lessons',
     'pricing' => 'Pricing',
     'payments' => 'Payments',
-    'invite' => 'Invite colleagues',
+    'invite' => 'Referral',
     'dashboard' => 'Dashboard',
     'profile' => 'Profile',
     'notifications' => 'Notifications',

@@ -522,21 +522,70 @@ it('25a: the admin resource is closed to an actor without referrals.manage', fun
         ->and(App\Filament\Resources\Referrals\ReferralResource::canDeleteAny())->toBeFalse();
 });
 
-it('25b: the nav entry appears only while the flag is on', function (): void {
+it('25b: the nav entry appears only while the flag is on, and only in the account group', function (): void {
     $user = referrerWithCode();
     $this->actingAs($user);
 
-    config()->set('edugames.referral.enabled', false);
-    $paths = collect(App\Helpers\MenuHelper::getMainNavItems())->pluck('path');
-    expect($paths->contains(fn (string $path): bool => str_contains($path, '/dashboard/invite')))->toBeFalse();
-
-    config()->set('edugames.referral.enabled', true);
-    $entry = collect(App\Helpers\MenuHelper::getMainNavItems())
+    $invite = static fn (array $items): ?array => collect($items)
         ->first(fn (array $item): bool => str_contains((string) $item['path'], '/dashboard/invite'));
 
-    expect($entry)->not->toBeNull()
-        ->and($entry['icon'])->toBe('users')
+    config()->set('edugames.referral.enabled', false);
+    expect($invite(App\Helpers\MenuHelper::getAccountItems()))->toBeNull();
+
+    config()->set('edugames.referral.enabled', true);
+    $entry = $invite(App\Helpers\MenuHelper::getAccountItems());
+
+    // The owner moved it out of the daily-work group on 2026-12-20; it belongs with the
+    // account's own settings, and `users` is already the organization console's glyph there.
+    expect($invite(App\Helpers\MenuHelper::getMainNavItems()))->toBeNull()
+        ->and($entry)->not->toBeNull()
+        ->and($entry['icon'])->toBe('gift')
         ->and($entry['name'])->not->toBe('navigation.invite');
+});
+
+it('25d: the sidebar label is short enough not to clip in any locale', function (): void {
+    // The first shipped label was `Hamkasblarni taklif qilish`, which the rail cut mid-word.
+    foreach (['en', 'uz', 'ru', 'de', 'es'] as $locale) {
+        app()->setLocale($locale);
+        $label = __('navigation.invite');
+
+        expect($label)->not->toBe('navigation.invite')
+            ->and(mb_strlen($label))->toBeLessThanOrEqual(14);
+    }
+});
+
+it('25e: the share controls render with palette classes the build actually emits', function (): void {
+    // The first shipped copy button carried `bg-primary-600`; this project's palette is
+    // `brand-*`, so Tailwind emitted no rule and the button was white on white - present in
+    // the DOM, invisible on screen, and reported by the owner as a missing feature.
+    $page = resource_path('views/pages/referrals/invite.blade.php');
+    $markup = (string) file_get_contents($page);
+
+    expect($markup)->not->toContain('primary-');
+
+    $css = collect(glob(public_path('build/assets/*.css')))
+        ->map(fn (string $file): string => (string) file_get_contents($file))
+        ->implode('');
+
+    if ($css === '') {
+        $this->markTestSkipped('no built CSS in this checkout');
+    }
+
+    foreach (['bg-brand-500', 'bg-brand-600'] as $class) {
+        expect($css)->toContain('.'.$class);
+    }
+});
+
+it('25f: the page offers the copy, Telegram and QR controls the owner asked for', function (): void {
+    $user = referrerWithCode();
+
+    $this->actingAs($user)
+        ->get('/uz/dashboard/invite')
+        ->assertOk()
+        ->assertSee(__('referral.copy'))
+        ->assertSee('t.me/share/url', false)
+        ->assertSee('referral-qr', false)
+        ->assertSee(__('referral.qr_show'));
 });
 
 it('26: every locale carries the invite copy with no missing key', function (): void {
