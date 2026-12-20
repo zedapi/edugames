@@ -252,7 +252,12 @@ class ReferralService
                 'qualified_at' => Carbon::now(),
             ])->save();
 
-            $this->rewards->settle($referral->referrer()->first());
+            $referrer = $referral->referrer()->first();
+
+            if ($referrer instanceof User) {
+                $this->rewards->settle($referrer);
+            }
+
             $this->rewards->grantInviteeReward($invitee, $referral);
         } catch (Throwable $exception) {
             // Logged at error, not warning: this swallow exists so a reward failure cannot
@@ -384,12 +389,19 @@ class ReferralService
     {
         $mailbox = $this->mailbox($email);
 
-        return Referral::query()
+        foreach (Referral::query()
             ->where('referrer_user_id', $referral->referrer_user_id)
             ->whereKeyNot($referral->getKey())
             ->with('invitee:id,email')
-            ->get()
-            ->contains(fn (Referral $other): bool => $this->mailbox((string) $other->invitee?->email) === $mailbox);
+            ->get() as $other) {
+            $invitee = $other->invitee()->getResults();
+
+            if ($invitee instanceof User && $this->mailbox((string) $invitee->email) === $mailbox) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function mailbox(string $email): string

@@ -108,10 +108,16 @@ class ReferralRewardService
                 continue;
             }
 
-            $credits = array_filter(
-                array_map('intval', (array) ($referral->credit_amounts ?? [])),
-                static fn (int $amount): bool => $amount > 0,
-            );
+            /** @var array<string, int> $credits */
+            $credits = [];
+
+            foreach ((array) ($referral->credit_amounts ?? []) as $feature => $amount) {
+                $amount = (int) $amount;
+
+                if ($amount > 0) {
+                    $credits[(string) $feature] = $amount;
+                }
+            }
 
             if ($credits === []) {
                 continue;
