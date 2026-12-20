@@ -31,7 +31,7 @@ it('renders the localized home main section and footer', function () {
         ->assertSee(__('home.faq.items.audience.question'))
         ->assertSee(__('pricing.eyebrow'))
         ->assertSee('data-home-hero', false)
-        ->assertSee('mx-auto flex max-w-3xl flex-col items-center text-center', false)
+        ->assertSee(route('games.tug-of-war.demo.play', ['locale' => 'uz', 'slug' => 'math']), false)
         ->assertSee('flex min-w-0 items-center gap-3.5', false)
         ->assertSee('home-testimonial-track', false)
         ->assertSee(__('home.testimonials.items.ozodaxon.name'))

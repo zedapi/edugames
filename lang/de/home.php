@@ -7,7 +7,7 @@ return [
         'description' => 'Erstellen, speichern und teilen Sie interaktive Spiele, KI-Materialien und fertige Unterrichtsressourcen an einem Ort.',
         'material_cta' => 'Material erstellen',
         'games_cta' => 'Spiele ansehen',
-        'reassurance' => 'Alle Kernfunktionen funktionieren auf Handy, Tablet und Desktop gleich.',
+        'reassurance' => 'Ein Demospiel starten Sie direkt im Browser, ohne Konto.',
     ],
     'games' => [
         'section_title' => 'Interaktive Spiele',

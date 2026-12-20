@@ -37,6 +37,7 @@ class HomeController extends Controller
             'subjects' => $subjects,
             'selectedSubject' => $selectedSubject,
             'subjectSets' => $discovery->sets($selectedSubject['id'] ?? null, $locale),
+            'heroDemo' => $discovery->featuredDemo($selectedSubject['id'] ?? null, $locale),
             'facts' => $facts,
             'activePlanCode' => $activePlanCode,
             'audience' => $facts->team !== null && QueryParam::string($request, 'for') === 'team' ? 'team' : 'personal',

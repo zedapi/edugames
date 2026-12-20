@@ -187,6 +187,9 @@
 @extends('layouts.app')
 
 @push('head')
+@if (($heroDemo['image'] ?? null) !== null)
+<link rel="preload" as="image" href="{{ $heroDemo['image']['src'] }}" @if ($heroDemo['image']['srcset'] !== '') imagesrcset="{{ $heroDemo['image']['srcset'] }}" imagesizes="{{ $heroDemo['image']['sizes'] }}" @endif fetchpriority="high">
+@endif
 <script type="application/ld+json">
 {!! json_encode([
     '@'.'context' => 'https://schema.org',
@@ -233,35 +236,71 @@
         {{-- HERO --}}
         <section aria-labelledby="home-hero-title" data-home-hero>
             <article class="relative isolate overflow-hidden rounded-[10px] border border-gray-200 bg-white px-6 py-9 dark:border-gray-800 dark:bg-white/[0.03] sm:px-8 sm:py-11 lg:py-12">
-                <div class="relative mx-auto flex max-w-3xl flex-col items-center text-center">
-                    <span class="inline-flex items-center gap-2 rounded-full border border-brand-100 bg-brand-50 px-3.5 py-1.5 text-xs font-semibold text-brand-700 dark:border-brand-500/20 dark:bg-brand-500/10 dark:text-brand-200">
-                        <x-menu.icon name="sparkles" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        {{ __('home.hero.badge') }}
-                    </span>
+                <div class="relative grid items-center gap-9 md:grid-cols-2 md:gap-10 lg:gap-14">
+                    <div class="flex min-w-0 flex-col items-start text-left">
+                        <span class="inline-flex items-center gap-2 rounded-full border border-brand-100 bg-brand-50 px-3.5 py-1.5 text-xs font-semibold text-brand-700 dark:border-brand-500/20 dark:bg-brand-500/10 dark:text-brand-200">
+                            <x-menu.icon name="sparkles" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            {{ __('home.hero.badge') }}
+                        </span>
 
-                    <h1 id="home-hero-title" class="mt-6 hyphens-auto break-words text-[clamp(1.6rem,4vw,3.25rem)] font-bold leading-[1.1] tracking-[-0.03em] text-gray-950 dark:text-white">
-                        {{ __('home.hero.title') }}
-                    </h1>
+                        <h1 id="home-hero-title" class="mt-6 hyphens-auto break-words text-[clamp(1.6rem,4vw,3.25rem)] font-bold leading-[1.1] tracking-[-0.03em] text-gray-950 dark:text-white">
+                            {{ __('home.hero.title') }}
+                        </h1>
 
-                    <p class="mt-5 max-w-2xl text-base leading-7 text-gray-600 dark:text-gray-300 sm:text-lg sm:leading-8">
-                        {{ __('home.hero.description') }}
-                    </p>
+                        <p class="mt-5 text-base leading-7 text-gray-600 dark:text-gray-300 sm:text-lg sm:leading-8">
+                            {{ __('home.hero.description') }}
+                        </p>
 
-                    <div class="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center sm:justify-center">
-                        <a href="{{ $heroPrimaryUrl }}" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] bg-brand-500 px-6 py-3 text-sm font-semibold text-white shadow-theme-md transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900">
-                            {{ $heroPrimaryLabel }}
-                            <x-menu.icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
-                        </a>
-                        <a href="{{ $heroSecondaryUrl }}" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] border border-gray-200 bg-white/80 px-6 py-3 text-sm font-semibold text-gray-700 shadow-theme-xs transition hover:border-brand-200 hover:bg-white hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-200 dark:hover:border-brand-500/30 dark:hover:bg-white/[0.08] dark:hover:text-brand-200 dark:focus-visible:ring-offset-gray-900">
-                            <x-menu.icon name="game" class="h-4 w-4" aria-hidden="true" />
-                            {{ $heroGamesLabel }}
-                        </a>
+                        <div class="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+                            <a href="{{ $heroPrimaryUrl }}" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] bg-brand-500 px-6 py-3 text-sm font-semibold text-white shadow-theme-md transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900">
+                                {{ $heroPrimaryLabel }}
+                                <x-menu.icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
+                            </a>
+                            <a href="{{ $heroSecondaryUrl }}" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] border border-gray-200 bg-white/80 px-6 py-3 text-sm font-semibold text-gray-700 shadow-theme-xs transition hover:border-brand-200 hover:bg-white hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-200 dark:hover:border-brand-500/30 dark:hover:bg-white/[0.08] dark:hover:text-brand-200 dark:focus-visible:ring-offset-gray-900">
+                                <x-menu.icon name="game" class="h-4 w-4" aria-hidden="true" />
+                                {{ $heroGamesLabel }}
+                            </a>
+                        </div>
+
+                        <p class="mt-5 inline-flex items-start gap-2 text-sm font-medium text-gray-500 dark:text-gray-400">
+                            <x-menu.icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-success-500" aria-hidden="true" />
+                            {{ __('home.hero.reassurance') }}
+                        </p>
                     </div>
 
-                    <p class="mt-5 inline-flex items-center justify-center gap-2 text-sm font-medium text-gray-500 dark:text-gray-400">
-                        <x-menu.icon name="check" class="h-4 w-4 shrink-0 text-success-500" aria-hidden="true" />
-                        {{ __('home.hero.reassurance') }}
-                    </p>
+                    @if ($heroDemo)
+                        <div class="min-w-0">
+                            <a href="{{ $heroDemo['url'] }}" class="group block overflow-hidden rounded-[10px] border border-gray-200 bg-white shadow-theme-lg transition hover:-translate-y-0.5 hover:border-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:border-gray-800 dark:bg-gray-900/40 dark:hover:border-brand-500/30 dark:focus-visible:ring-offset-gray-900">
+                                @if ($heroDemo['image'])
+                                    <div class="aspect-[16/10] w-full overflow-hidden bg-gray-50 dark:bg-gray-900">
+                                        <img
+                                            src="{{ $heroDemo['image']['src'] }}"
+                                            @if ($heroDemo['image']['srcset'] !== '') srcset="{{ $heroDemo['image']['srcset'] }}" sizes="{{ $heroDemo['image']['sizes'] }}" @endif
+                                            width="{{ $heroDemo['image']['width'] }}"
+                                            height="{{ $heroDemo['image']['height'] }}"
+                                            alt=""
+                                            class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                                            fetchpriority="high"
+                                            decoding="async"
+                                        >
+                                    </div>
+                                @endif
+                                <div class="flex items-center gap-3 border-t border-gray-100 px-4 py-3.5 dark:border-gray-800">
+                                    <span class="{{ $iconToneClass }} flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]">
+                                        <x-menu.icon name="play-circle" class="h-5 w-5" aria-hidden="true" />
+                                    </span>
+                                    <span class="min-w-0 flex-1">
+                                        <span @if ($heroDemo['language'] !== '') lang="{{ $heroDemo['language'] }}" @endif class="block truncate text-sm font-semibold text-gray-900 dark:text-white">{{ $heroDemo['title'] }}</span>
+                                        <span class="block text-xs text-gray-500 dark:text-gray-400">{{ trans_choice('games.questions_count', $heroDemo['items'], ['count' => $heroDemo['items']]) }}</span>
+                                    </span>
+                                    @if ($heroDemo['badge'] !== '')
+                                        <span class="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 dark:bg-brand-500/10 dark:text-brand-200">{{ $heroDemo['badge'] }}</span>
+                                    @endif
+                                </div>
+                            </a>
+                            <p @if ($heroDemo['language'] !== '') lang="{{ $heroDemo['language'] }}" @endif class="mt-3 text-xs leading-5 text-gray-500 dark:text-gray-400">{{ $heroDemo['description'] }}</p>
+                        </div>
+                    @endif
                 </div>
             </article>
         </section>

@@ -7,7 +7,7 @@ return [
         'description' => 'Create, save, and share interactive games, AI materials, and ready-to-use classroom resources in one place.',
         'material_cta' => 'Create material',
         'games_cta' => 'Explore games',
-        'reassurance' => 'All core features work the same on mobile, tablet, and desktop.',
+        'reassurance' => 'Start a demo game straight in the browser, without an account.',
     ],
     'games' => [
         'section_title' => 'Interactive games',

@@ -7,7 +7,7 @@ return [
         'description' => 'Crea, guarda y comparte juegos interactivos, materiales IA y recursos listos para el aula en un solo lugar.',
         'material_cta' => 'Crear material',
         'games_cta' => 'Explorar juegos',
-        'reassurance' => 'Todas las funciones principales funcionan igual en móvil, tableta y escritorio.',
+        'reassurance' => 'Inicias un juego de demostración directamente en el navegador, sin cuenta.',
     ],
     'games' => [
         'section_title' => 'Juegos interactivos',

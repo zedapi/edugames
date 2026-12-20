@@ -7,7 +7,7 @@ return [
         'description' => 'Interaktiv o\'yinlar, AI materiallar va sinf uchun tayyor resurslarni bir joyda yarating, saqlang va ulashing.',
         'material_cta' => 'Material yaratish',
         'games_cta' => 'O\'yinlarni ko\'rish',
-        'reassurance' => 'Barcha asosiy funksiyalar mobil, planshet va desktopda bir xil ishlaydi.',
+        'reassurance' => 'Demo o\'yinni ro\'yxatdan o\'tmasdan, to\'g\'ridan-to\'g\'ri brauzerda boshlaysiz.',
     ],
     'games' => [
         'section_title' => 'Interaktiv o\'yinlar',
