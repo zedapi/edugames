@@ -15,9 +15,13 @@ async function writeToClipboard(text, input) {
     input.removeAttribute('readonly');
     input.select();
     input.setSelectionRange(0, text.length);
-    document.execCommand('copy');
+    const copied = document.execCommand('copy');
     input.setAttribute('readonly', 'readonly');
     input.blur();
+
+    if (!copied) {
+        throw new Error('execCommand refused the copy');
+    }
 }
 
 window.referralShare = (url, shareTitle) => ({

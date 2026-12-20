@@ -1,8 +1,8 @@
 <?php
 
 return [
-    'title' => 'Empfehlungsprogramm',
-    'subtitle' => 'Laden Sie Freunde ein und erhalten Sie zusätzliche Materialien und PLUS-Tage.',
+    'title' => 'Empfehlungen',
+    'subtitle' => 'Freunde einladen, Material und PLUS sammeln.',
     'your_link' => 'Ihr Einladungslink',
     'copy' => 'Link kopieren',
     'copied' => 'Kopiert',

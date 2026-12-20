@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Referral dasturi',
-    'subtitle' => 'Do\'stlaringizni taklif qiling: qo\'shimcha materiallar va bepul PLUS kunlari.',
+    'subtitle' => 'Do\'st taklif qiling, material va PLUS oling.',
     'your_link' => 'Sizning taklif havolangiz',
     'copy' => 'Nusxalash',
     'copied' => 'Nusxalandi',
