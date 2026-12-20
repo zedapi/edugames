@@ -24,6 +24,8 @@ return [
         'cancel' => 'Bekor qilish',
         'generate' => 'AI bilan yozdirish',
         'search' => 'Qidirish',
+        'share' => 'Ulashish',
+        'visibility' => 'Ko\'rinishi',
     ],
 
     'fields' => [
