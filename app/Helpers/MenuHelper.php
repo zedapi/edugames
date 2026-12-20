@@ -34,8 +34,20 @@ class MenuHelper
                 'active_paths' => [Localization::path('/dashboard')],
                 // The organization console lives under /dashboard but owns its own
                 // nav item, so the prefix match here must not claim it too.
-                'exclude_paths' => [Localization::path('/dashboard/organization')],
+                'exclude_paths' => [
+                    Localization::path('/dashboard/organization'),
+                    Localization::path('/dashboard/invite'),
+                ],
             ];
+
+            if ((bool) config('edugames.referral.enabled', false)) {
+                $items[] = [
+                    'icon' => 'users',
+                    'name' => __('navigation.invite'),
+                    'path' => Localization::path('/dashboard/invite'),
+                    'active_paths' => [Localization::path('/dashboard/invite')],
+                ];
+            }
         }
 
         $items[] = [

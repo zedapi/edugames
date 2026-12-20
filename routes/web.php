@@ -19,6 +19,8 @@ use App\Http\Controllers\BlogController;
 use App\Http\Controllers\CdnMediaWebhookController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Referrals\ReferralDashboardController;
+use App\Http\Controllers\Referrals\ReferralLinkController;
 use App\Http\Controllers\EmailEventWebhookController;
 use App\Http\Controllers\EmailPreferenceController;
 use App\Http\Controllers\FreeGameController;
@@ -63,6 +65,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
+
+// Outside the {locale} group on purpose: the code is what a teacher types or pastes, and a
+// locale segment in front of it is one more thing to get wrong. The controller redirects to
+// the visitor's own locale.
+Route::get('/r/{code}', ReferralLinkController::class)
+    ->where('code', '[A-Za-z0-9]{1,16}')
+    ->middleware('throttle:60,1,referral-link')
+    ->name('referrals.link');
 
 Route::get('/library/covers/{mediaAsset:uuid}/{width}.webp', LibraryCoverThumbnailController::class)
     ->where('width', '192')
@@ -296,6 +306,10 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
     Route::get('/dashboard', [DashboardController::class, 'show'])
         ->middleware('auth')
         ->name('dashboard');
+
+    Route::get('/dashboard/invite', ReferralDashboardController::class)
+        ->middleware('auth')
+        ->name('referrals.invite');
 
     Route::post('/premium-offer/dismiss', [PremiumOfferController::class, 'dismiss'])
         ->middleware(['auth', 'throttle:billing.premium_offer', 'impersonation.critical'])

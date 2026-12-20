@@ -35,6 +35,7 @@ use App\Models\User;
 use App\Models\VideoLesson;
 use App\Models\WebhookEvent;
 use App\Models\Withdrawal;
+use App\Observers\ReferralQualificationObserver;
 use App\Observers\SuppressionLinkObserver;
 use App\Policies\AnnouncementPolicy;
 use App\Policies\BlogCategoryPolicy;
@@ -198,6 +199,7 @@ class AppServiceProvider extends ServiceProvider
             || $user->hasAdminPermission(config('admin.permissions.support_assign')));
         $this->registerSearchIndexObservers();
         User::observe(SuppressionLinkObserver::class);
+        User::observe(ReferralQualificationObserver::class);
         $this->registerMediaHygieneSchedule();
 
         // Every web login guarantees the user is on at least the free plan, so

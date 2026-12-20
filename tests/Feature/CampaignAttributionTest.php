@@ -341,7 +341,7 @@ it('publishes the cookie clause with the configured lifetime, not the placeholde
         ->assertDontSee('90 kun davomida')
         ->assertDontSee(':attribution_days');
 
-    expect(config('legal.versions.cookies'))->toBe('2026-12-20');
+    expect(config('legal.versions.cookies'))->toBe('2026-12-21');
 });
 
 it('attributes a google account at the seam that creates it, and leaves a returning one alone', function (): void {

@@ -66,6 +66,8 @@ class LegalDocuments
             ':library_event_days' => (string) max(7, (int) config('edugames.library.event_retention_days', 90)),
             // CampaignAttributionService's cookie.
             ':attribution_days' => (string) max(1, (int) config('edugames.attribution.cookie_days', 90)),
+            // ReferralService's cookie.
+            ':referral_days' => (string) max(1, (int) config('edugames.referral.window_days', 30)),
             ':fair_use_sets' => (string) app(GameSetQuota::class)->fairUseLimit(),
             ':fair_use_days' => (string) app(GameSetQuota::class)->fairUseWindowDays(),
             ...self::monthlyGameSets(),

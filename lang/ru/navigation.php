@@ -18,6 +18,7 @@ return [
     'videos' => 'Видеоуроки',
     'pricing' => 'Тарифы',
     'payments' => 'Платежи',
+    'invite' => 'Пригласить коллег',
     'dashboard' => 'Панель',
     'profile' => 'Профиль',
     'notifications' => 'Уведомления',

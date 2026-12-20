@@ -383,6 +383,11 @@ class AccountDeletionService
             // key cascade never fires and the row would otherwise outlive it with the id
             // attached.
             'user_attributions' => 'user_id',
+            // A live entitlement of this account, so it goes with it. `referrals` and
+            // `referral_rewards` stay: they are the record of what another account earned, and
+            // the unique key on `invitee_user_id` is what stops one mailbox being referred
+            // twice. The account is soft-deleted, so that key keeps holding.
+            'feature_credits' => 'user_id',
         ] as $table => $column) {
             if ($this->hasColumns($table, [$column])) {
                 DB::table($table)->where($column, $userId)->delete();

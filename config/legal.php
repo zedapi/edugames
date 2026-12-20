@@ -6,7 +6,12 @@ return [
         'refund' => '2026-09-10',
         'privacy' => '2026-12-11',
         'terms' => '2026-09-17',
-        'cookies' => '2026-12-20',
+        // 2026-12-20 is already published and a published version is never rewritten, so the
+        // referral cookie clause — a second change to the same text on the same day — takes the
+        // next label. Every reader parses a label as a date (`tests/Pest.php`), so a suffix is
+        // not available, and a label dated ahead of its effect is explicitly allowed: deploy it
+        // with `--legal-effective-at=2026-12-20`.
+        'cookies' => '2026-12-21',
     ],
 
     // Days a consent record keeps the IP and User-Agent it was accepted with. The row
