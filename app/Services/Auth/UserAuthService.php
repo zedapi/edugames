@@ -11,6 +11,7 @@ use App\Services\Analytics\CampaignAttributionService;
 use App\Services\Billing\FreeSubscriptionService;
 use App\Services\Legal\ConsentContext;
 use App\Services\Legal\ConsentService;
+use App\Services\Referrals\ReferralService;
 use App\Support\Localization;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,7 @@ class UserAuthService
         private readonly DeviceSessionService $devices,
         private readonly LoginUserResolver $loginUsers,
         private readonly CampaignAttributionService $attribution,
+        private readonly ReferralService $referrals,
     ) {}
 
     public function createPasswordUser(array $data, ConsentContext $consent): User
@@ -65,12 +67,15 @@ class UserAuthService
     }
 
     /**
-     * Attribution is written after the registration commits, never inside it: an account
-     * must exist even when its campaign cannot be recorded.
+     * Both are written after the registration commits, never inside it: an account must exist
+     * even when its campaign or its referrer cannot be recorded.
      */
     private function attachCampaign(User $user): void
     {
-        DB::afterCommit(fn () => $this->attribution->attachToUser(request(), $user));
+        DB::afterCommit(function () use ($user): void {
+            $this->attribution->attachToUser(request(), $user);
+            $this->referrals->recordFromRequest(request(), $user);
+        });
     }
 
     public function findLoginUser(string $login): ?User

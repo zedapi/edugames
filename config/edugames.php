@@ -63,6 +63,8 @@ return [
         ],
         'noindex_routes' => [
             'dashboard',
+            'referrals.link',
+            'referrals.invite',
             'profile',
             'search.index',
             'error-403',
@@ -180,6 +182,37 @@ return [
             explode(',', (string) env('ATTRIBUTION_INTERNAL_HOSTS', 'edugames.uz,lara.edugames.uz')),
         ))),
         'available_since' => env('ATTRIBUTION_AVAILABLE_SINCE', '2026-12-20'),
+    ],
+
+    // Member referrals. The capture half stores a cookie keyed to a person, so `enabled` lives
+    // here and not in AdminSettingsService, for the reason the attribution block above states.
+    // It ships off: owner decision 2026-12-20 keeps production dark until the owner asks, and a
+    // flag defaulting on would make that promise unenforceable.
+    'referral' => [
+        'enabled' => (bool) env('REFERRAL_ENABLED', false),
+        'cookie' => 'edugames_ref',
+        // 30 days is Google Analytics' default lookback for an acquisition key event, the class
+        // a registration belongs to (support.google.com/analytics/answer/10597962). Shorter than
+        // the attribution cookie's 90 on purpose: a registration 45 days after an invite click is
+        // credited to the campaign and not to the referrer, and the invite page says so.
+        'window_days' => 30,
+        'reward_plan_code' => 'plus',
+        // Owner decision 2026-12-20: one unit of each metered allowance per qualified invite.
+        'credits' => [
+            'worksheet' => 1,
+            'math_crossword' => 1,
+            'crossword' => 1,
+            'topic' => 1,
+            'game_set' => 1,
+        ],
+        // Owner decision 2026-12-20: 30 days of PLUS on every fifth qualified invite, repeating
+        // at 5, 10, 15, 20 with no ceiling but the caps below.
+        'plus_interval' => 5,
+        'plus_days' => 30,
+        'invitee_credits' => 0,
+        'max_qualified_per_day' => 10,
+        'max_qualified_total' => 100,
+        'available_since' => env('REFERRAL_AVAILABLE_SINCE', '2026-12-20'),
     ],
 
     'auth' => [

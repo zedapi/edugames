@@ -282,7 +282,7 @@ return [
                 ],
                 [
                     'title' => '2. Performance va analytics',
-                    'body' => "Analytics yoki o'lchov texnologiyalari trafik oqimi, funksiyalar ishlatilishi va servis sifati haqidagi tendensiyalarni tushunish uchun ishlatilishi mumkin. Bu ma'lumotlar muammolarni aniqlash va platformani vaqt o'tishi bilan yaxshilashga yordam beradi. Agar siz marketing havolasi orqali kelsangiz, bitta cookie :attribution_days kun davomida qaysi kampaniya ekanini saqlaydi, shunda ro'yxatdan o'tishingiz o'sha kampaniyaga bog'lanadi; u sizni profillash uchun ishlatilmaydi va kampaniya egasiga berilmaydi.",
+                    'body' => "Analytics yoki o'lchov texnologiyalari trafik oqimi, funksiyalar ishlatilishi va servis sifati haqidagi tendensiyalarni tushunish uchun ishlatilishi mumkin. Bu ma'lumotlar muammolarni aniqlash va platformani vaqt o'tishi bilan yaxshilashga yordam beradi. Agar siz marketing havolasi orqali kelsangiz, bitta cookie :attribution_days kun davomida qaysi kampaniya ekanini saqlaydi, shunda ro'yxatdan o'tishingiz o'sha kampaniyaga bog'lanadi; u sizni profillash uchun ishlatilmaydi va kampaniya egasiga berilmaydi. Agar hamkasbingiz sizni shaxsiy havolasi orqali taklif qilgan bo'lsa, bitta cookie kim taklif qilganini :referral_days kun davomida saqlaydi — bu uning taklifi hisobga olinishi uchun; unga faqat kimdir qo'shilgani va qachon qo'shilgani ko'rinadi, siz qaysi sahifalarga kirganingiz emas.",
                 ],
                 [
                     'title' => '3. Brauzer boshqaruvi',

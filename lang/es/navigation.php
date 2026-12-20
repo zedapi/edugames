@@ -18,6 +18,7 @@ return [
     'videos' => 'Lecciones en vídeo',
     'pricing' => 'Tarifas',
     'payments' => 'Pagos',
+    'invite' => 'Invitar a compañeros',
     'dashboard' => 'Panel',
     'profile' => 'Perfil',
     'notifications' => 'Notificaciones',

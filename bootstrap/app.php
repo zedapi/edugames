@@ -345,6 +345,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\RequireCurrentLegalConsent::class,
             \App\Http\Middleware\RecordVisitorAnalytics::class,
             \App\Http\Middleware\CaptureCampaignAttribution::class,
+            \App\Http\Middleware\CaptureReferralTouch::class,
         ]);
 
         // routes/api.php answered with no security headers at all; the JSON there is public,

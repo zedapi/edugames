@@ -645,8 +645,11 @@ class AdminSubscriptionManagementService
         $normalized = strtolower(trim((string) $source));
 
         // 'free' is deliberately absent: it marks the one lifetime grant and
-        // FreeSubscriptionService::grant() is its only writer.
-        return in_array($normalized, ['admin', 'payment', 'gift'], true)
+        // FreeSubscriptionService::grant() is its only writer. 'referral' is present only so
+        // an admin edit of a referral-granted row preserves it: rewritten to 'admin', the row
+        // stops being the tail ReferralRewardService extends, and the next milestone opens a
+        // second subscription — a second usage bucket, so a free monthly quota with it.
+        return in_array($normalized, ['admin', 'payment', 'gift', 'referral'], true)
             ? $normalized
             : 'admin';
     }
