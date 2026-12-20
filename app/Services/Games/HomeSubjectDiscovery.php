@@ -6,6 +6,7 @@ use App\Models\ContentSet;
 use App\Models\EducationSubject;
 use App\Support\DemoImage;
 use App\Support\Localization;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -195,7 +196,10 @@ class HomeSubjectDiscovery
         ];
     }
 
-    private function publicSetsQuery(): \Illuminate\Database\Eloquent\Builder
+    /**
+     * @return Builder<ContentSet>
+     */
+    private function publicSetsQuery(): Builder
     {
         return ContentSet::query()
             ->where('type', GameContentService::SET_TYPE)
