@@ -169,7 +169,7 @@ window.speedReadingBoard = (config = {}) => ({
             return;
         }
 
-        for (const name of ['intro', 'puntos']) {
+        for (const name of ['intro', 'puntos', 'fallo', 'game_over']) {
             if (this.sounds[name]) {
                 continue;
             }
@@ -404,6 +404,7 @@ window.speedReadingBoard = (config = {}) => ({
         }
 
         this.marks[this.cursor] = { index: this.cursor, state: 'error' };
+        this.play('fallo');
         this.advance();
     },
 
@@ -451,6 +452,7 @@ window.speedReadingBoard = (config = {}) => ({
             return;
         }
 
+        this.play('game_over');
         this.saving = true;
 
         const { ok, status, payload } = await postJson(config.submitUrl, {

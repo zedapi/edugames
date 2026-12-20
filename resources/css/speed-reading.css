@@ -13,7 +13,25 @@
     color: var(--color-gray-100);
 }
 
+.sread-board::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background-image: var(--sread-scene-day, none);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+
+html.dark .sread-board::before {
+    background-image: var(--sread-scene-night, none);
+}
+
+
 .sread-stage {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
@@ -38,6 +56,7 @@
     margin: 0 auto;
     width: 100%;
     max-width: 920px;
+    border: 1px solid var(--color-gray-200);
     border-radius: var(--radius-xl);
     background-color: var(--color-white);
     padding: 16px;
@@ -57,6 +76,7 @@
 }
 
 .dark .sread-surface {
+    border-color: var(--color-gray-700);
     background-color: var(--color-gray-800);
 }
 
@@ -236,6 +256,13 @@
 }
 
 .sread-notice {
+    margin: 0 auto;
+    display: flex;
+    width: 100%;
+    max-width: 920px;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--color-warning-200);
     border-radius: var(--radius-lg);
     background-color: var(--color-warning-50);
     padding: 12px 16px;
@@ -244,7 +271,8 @@
 }
 
 .dark .sread-notice {
-    background-color: color-mix(in srgb, var(--color-warning-500) 16%, transparent);
+    border-color: color-mix(in srgb, var(--color-warning-500) 32%, var(--color-gray-900));
+    background-color: color-mix(in srgb, var(--color-warning-500) 16%, var(--color-gray-900));
     color: var(--color-warning-300);
 }
 
@@ -623,16 +651,22 @@
 
 .sread-hint {
     display: inline-flex;
+    align-self: center;
     align-items: center;
     justify-content: center;
     gap: 6px;
+    border-radius: var(--radius-lg);
+    background-color: var(--color-white);
+    padding: 6px 12px;
     text-align: center;
     font-size: 14px;
     font-weight: 500;
     color: var(--color-brand-600);
+    box-shadow: var(--shadow-theme-xs);
 }
 
 .dark .sread-hint {
+    background-color: var(--color-gray-800);
     color: var(--color-brand-300);
 }
 
@@ -644,5 +678,32 @@
 @media (max-width: 639.98px) {
     .sread-topbar-wide {
         display: none;
+    }
+}
+
+@media print {
+    .sread-board::before,
+    .sread-board .game-play-topbar,
+    .sread-controls,
+    .sread-hint,
+    .sread-countdown {
+        display: none;
+    }
+
+    .sread-surface {
+        border: 0;
+        box-shadow: none;
+        padding: 0;
+    }
+
+    .sread-paragraph {
+        display: block;
+        line-height: 1.6;
+    }
+
+    .sread-word {
+        border-color: transparent;
+        background: none;
+        padding: 0;
     }
 }

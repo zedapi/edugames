@@ -2,6 +2,20 @@
 
 @push('head')
     @vite('resources/js/speed-reading.js')
+
+    <style nonce="{{ $cspNonce }}">
+        :root {
+            --sread-scene-day: url('{{ asset('images/games/speed-reading/scene-day.webp') }}');
+            --sread-scene-night: url('{{ asset('images/games/speed-reading/scene-night.webp') }}');
+        }
+
+        @media (max-width: 767.98px) {
+            :root {
+                --sread-scene-day: url('{{ asset('images/games/speed-reading/scene-day-sm.webp') }}');
+                --sread-scene-night: url('{{ asset('images/games/speed-reading/scene-night-sm.webp') }}');
+            }
+        }
+    </style>
 @endpush
 
 @section('content')
@@ -107,7 +121,10 @@
 
         <main class="sread-stage">
             @if ($isGuest)
-                <p class="sread-notice">{{ __('speed_reading.board.guest_notice') }}</p>
+                <p class="sread-notice">
+                    <x-menu.icon name="info" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ __('speed_reading.board.guest_notice') }}
+                </p>
             @endif
 
             <p class="sread-notice" role="status" aria-live="polite" x-cloak x-show="message !== ''" x-text="message"></p>
@@ -142,7 +159,7 @@
             </section>
 
             <p class="sread-hint" x-cloak x-show="phase === 'running'">
-                <x-menu.icon name="feather" class="h-4 w-4" aria-hidden="true" />
+                <x-menu.icon name="feather" class="h-4 w-4 shrink-0" aria-hidden="true" />
                 {{ __('speed_reading.board.mode_hint') }}
             </p>
         </main>
