@@ -48,6 +48,27 @@ function readingBoardViteEntries(): array
     return array_values(array_unique($entries));
 }
 
+function readingBoardSceneStyle(string $html, string $appUrl): string
+{
+    $marker = strpos($html, '--sread-scene-day');
+
+    if ($marker === false) {
+        return '';
+    }
+
+    $start = strrpos(substr($html, 0, $marker), '<style');
+    $end = strpos($html, '</style>', $marker);
+
+    if ($start === false || $end === false) {
+        return '';
+    }
+
+    $style = substr($html, $start, $end + 8 - $start);
+    $style = (string) preg_replace('/ nonce="[^"]*"/', ' nonce="harness"', $style);
+
+    return str_replace($appUrl.'/', '/', $style);
+}
+
 function readingBoardMarkup(string $html, string $appUrl): string
 {
     // Cut the board out of the raw response. A DOM round-trip cannot be used: libxml
@@ -130,16 +151,17 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
     // Two locales, because the row labels German and Russian carry are the longest the
     // dialogs have to fit.
     $boards = [];
+    $scene = '';
 
     foreach (['uz', 'de'] as $locale) {
-        $boards[$locale] = readingBoardMarkup(
-            (string) $this->get('/'.$locale.'/games/speed-reading/'.$passage->public_id)->assertOk()->getContent(),
-            url('/'),
-        );
+        $html = (string) $this->get('/'.$locale.'/games/speed-reading/'.$passage->public_id)->assertOk()->getContent();
+        $boards[$locale] = readingBoardMarkup($html, url('/'));
+        $scene = readingBoardSceneStyle($html, url('/'));
     }
 
     $fixture = [
         'entries' => readingBoardViteEntries(),
+        'scene' => $scene,
         'boards' => $boards,
     ];
 
@@ -156,9 +178,18 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
     expect((string) ($stored['boards']['uz'] ?? ''))->toBe($boards['uz'])
         ->and((string) ($stored['boards']['de'] ?? ''))->toBe($boards['de'])
         ->and($stored['entries'] ?? null)->toBe($fixture['entries'])
+        ->and((string) ($stored['scene'] ?? ''))->toBe($scene)
         // the harness loads what the shipped page loads
         ->and($fixture['entries'])->toContain('resources/js/speed-reading.js')
         ->and($fixture['entries'])->toContain('resources/js/app.js');
+
+    // The scene is the page's own media: the browser pass counts bytes against the
+    // budget, and it can only do that if the harness carries the shipped declarations.
+    expect($scene)->toContain('images/games/speed-reading/scene-day.webp')
+        ->toContain('images/games/speed-reading/scene-night.webp')
+        ->toContain('images/games/speed-reading/scene-day-sm.webp')
+        ->toContain('images/games/speed-reading/scene-night-sm.webp')
+        ->toContain('max-width: 767.98px');
 
     expect($boards['uz'])->toContain('sread-prepare')
         ->toContain('sread-result__headline')

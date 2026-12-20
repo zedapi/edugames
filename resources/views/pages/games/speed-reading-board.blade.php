@@ -2,6 +2,20 @@
 
 @push('head')
     @vite('resources/js/speed-reading.js')
+
+    <style nonce="{{ $cspNonce }}">
+        :root {
+            --sread-scene-day: url('{{ asset('images/games/speed-reading/scene-day.webp') }}');
+            --sread-scene-night: url('{{ asset('images/games/speed-reading/scene-night.webp') }}');
+        }
+
+        @media (max-width: 767.98px) {
+            :root {
+                --sread-scene-day: url('{{ asset('images/games/speed-reading/scene-day-sm.webp') }}');
+                --sread-scene-night: url('{{ asset('images/games/speed-reading/scene-night-sm.webp') }}');
+            }
+        }
+    </style>
 @endpush
 
 @section('content')
