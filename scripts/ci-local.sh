@@ -2,7 +2,8 @@
 # Runs the .github/workflows/ci.yml gate sequence on this machine. The same jobs also
 # run in GitHub Actions, free on this public repository, so the default run carries the
 # fast gates only and leaves the browser suite, the PHP suite, the build and the audits
-# to Actions (O-453). --full is the release gate and is what a deploy waits for.
+# to Actions (O-453). --full is what a push to a risk area waits for; a deploy waits
+# for the green main push run, never for this script.
 set -u
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -32,12 +33,12 @@ for arg in "$@"; do
     -h|--help)
       echo "usage: bash scripts/ci-local.sh [--base=<git-ref>] [--full|--quick] [--scope] [--only=<gate>[,<gate>...] | --from=<gate>]"
       echo "  --base   ref the secret-scan range compares against (default origin/main)"
-      echo "  --full   also run the browser suite, the PHP suite, the build and the dependency audits; the release gate"
+      echo "  --full   also run the build, the browser suite, the PHP suite and the dependency audits; what a risk-area push waits for"
       echo "  --quick  the default: those four are left to GitHub Actions"
       echo "  --scope  skip exactly what CI skips for this diff's class (scripts/ci-scope.sh)"
       echo "  --only   run exactly these gates (case-insensitive label or unique substring)"
       echo "  --from   run this gate and every gate after it"
-      echo "  --only and --from re-run what failed; they never substitute for the full run a push waits for"
+      echo "  --only and --from re-run what failed and imply --full when they name a --full gate; they never substitute for the run a push waits for"
       exit 0
       ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
@@ -143,6 +144,9 @@ if [ $selecting -eq 1 ] && [ "$list_mode" != 1 ]; then
     done
   fi
   not_selected=$(( ${#all_labels[@]} - $(printf '%s' "$selected_labels" | grep -c .) ))
+  if [ $quick -eq 1 ] && printf '%s' "$selected_labels" | grep -Fxq -e 'frontend build' -e 'hashed media' -e 'entry chunk graph' -e 'browser tests' -e 'php suite' -e 'composer audit' -e 'npm audit gate'; then
+    quick=0
+  fi
 fi
 
 echo "CI gates, local run"
@@ -196,9 +200,11 @@ else
 fi
 
 if [ $quick -eq 1 ]; then
+  skip "frontend build" "default; --full runs it"
+  skip "hashed media" "default; --full runs it"
+  skip "entry chunk graph" "default; --full runs it"
   skip "browser tests" "default; --full runs it"
   skip "php suite" "default; --full runs it"
-  skip "frontend build" "default; --full runs it"
   skip "composer audit" "default; --full runs it"
   skip "npm audit gate" "default; --full runs it"
 else
