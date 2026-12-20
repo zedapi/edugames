@@ -85,6 +85,7 @@ return [
         'prepare_description' => 'Choose the length, then the reading starts after a 3-2-1 count.',
         'duration' => 'Length',
         'duration_option' => ':count min',
+        'duration_option_seconds' => ':count sec',
         'reader' => 'Who is reading?',
         'reader_placeholder' => 'Pupil\'s name',
         'reader_hint' => 'Optional — the result is saved under this name.',

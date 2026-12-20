@@ -423,6 +423,12 @@ return [
         'min_answer_gap_seconds' => 0.5,
     ],
 
+    'speed_reading' => [
+        // The lengths the reading board's start dialog offers, in seconds. Thirty seconds
+        // is the owner's shortest choice (2026-12-20); five minutes was dropped.
+        'durations' => [30, 60, 120, 180],
+    ],
+
     'online_quiz' => [
         'min_questions' => 5,
     ],
