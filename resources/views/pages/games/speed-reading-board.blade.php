@@ -11,8 +11,8 @@
 
         @media (orientation: portrait) {
             :root {
-                --sread-scene-day: url('{{ asset('images/games/speed-reading/scene-day-sm.webp') }}');
-                --sread-scene-night: url('{{ asset('images/games/speed-reading/scene-night-sm.webp') }}');
+                --sread-scene-day: url('{{ asset('images/games/speed-reading/scene-day-portrait.webp') }}');
+                --sread-scene-night: url('{{ asset('images/games/speed-reading/scene-night-portrait.webp') }}');
             }
         }
     </style>

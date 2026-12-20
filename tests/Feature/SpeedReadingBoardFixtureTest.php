@@ -223,8 +223,8 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
     // budget, and it can only do that if the harness carries the shipped declarations.
     expect($scene)->toContain('images/games/speed-reading/scene-day.webp')
         ->toContain('images/games/speed-reading/scene-night.webp')
-        ->toContain('images/games/speed-reading/scene-day-sm.webp')
-        ->toContain('images/games/speed-reading/scene-night-sm.webp')
+        ->toContain('images/games/speed-reading/scene-day-portrait.webp')
+        ->toContain('images/games/speed-reading/scene-night-portrait.webp')
         ->toContain('orientation: portrait');
 
     // The strip clears the notice, so the harness that measures the scene against the
