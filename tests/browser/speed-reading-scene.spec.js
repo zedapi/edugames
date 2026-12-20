@@ -25,7 +25,7 @@ const page = (locale, theme) => `<!doctype html><html lang="${locale}" class="h-
 <title>reading scene harness</title>
 ${viteTags(FIXTURE.entries)}
 ${FIXTURE.scene}
-</head><body class="h-full${theme === 'dark' ? ' dark bg-gray-900' : ''}">${FIXTURE.boards[locale]}</body></html>`;
+</head><body class="h-full${theme === 'dark' ? ' dark bg-gray-900' : ''}">${FIXTURE.consents[locale]}${FIXTURE.boards[locale]}</body></html>`;
 
 const serve = (locale, theme, plates) => (route) => {
     const url = new URL(route.request().url());
@@ -72,6 +72,10 @@ async function open(page, { locale = 'uz', theme = 'light', width = 1280, height
     // resolution rather than during parsing.
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.sread-board'), '::before').backgroundImage.includes('scene-'));
 
+    // app.js owns the theme class, so a dark case that never got one would measure the
+    // light board and pass for the wrong reason.
+    expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark');
+
     return plates;
 }
 
@@ -111,6 +115,112 @@ for (const [theme, plate] of [['light', 'scene-day-sm.webp'], ['dark', 'scene-ni
         expect(plates[0].bytes).toBeLessThanOrEqual(BUDGET.narrow);
     });
 }
+
+// The owner's composition puts one child against each edge of the plate, in its bottom
+// band, and the page's own action strip is opaque and sits on that same edge. So this
+// measures the band against the strip, with the consent notice standing, which is the
+// state a first-time visitor is in and the one the bottom-bar rules require (retro-114):
+// a band that is on screen but behind the strip is the defect this plate exists to fix.
+const PLATE = { w: 1024, h: 2560, scene: 576 };
+
+for (const [width, height] of [[320, 800], [360, 800], [390, 844], [430, 932], [768, 1024], [820, 1180]]) {
+    test(`both children clear the action strip at ${width}x${height}`, async ({ page }) => {
+        await open(page, { width, height });
+        await page.waitForFunction(() => {
+            const notice = document.getElementById('cookieConsentBanner');
+
+            return notice && ! notice.hidden && getComputedStyle(document.documentElement).getPropertyValue('--sread-controls-height').trim() !== '';
+        });
+
+        const painted = await page.evaluate(async (plate) => {
+            const style = getComputedStyle(document.querySelector('.sread-board'), '::before');
+            const url = style.backgroundImage.slice(style.backgroundImage.indexOf('"') + 1, style.backgroundImage.lastIndexOf('"'));
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+
+            // The layer stops where the strip starts, so the box it covers is the viewport
+            // minus that band; everything below is painted by the opaque strip itself.
+            const lift = parseFloat(style.bottom) || 0;
+            const box = { w: window.innerWidth, h: window.innerHeight - lift };
+            const scale = Math.max(box.w / image.naturalWidth, box.h / image.naturalHeight);
+            const band = image.naturalHeight * scale * (plate.scene / plate.h);
+
+            return {
+                natural: [image.naturalWidth, image.naturalHeight],
+                anchor: style.backgroundPosition,
+                sideCrop: Math.round(image.naturalWidth * scale - box.w),
+                bandTop: Math.round(box.h - band),
+                bandBottom: Math.round(box.h),
+                stripTop: Math.round(document.querySelector('.sread-controls').getBoundingClientRect().top),
+                noticeStanding: ! document.getElementById('cookieConsentBanner').hidden,
+            };
+        }, PLATE);
+
+        // The band fraction above is a fact about the shipped file; a re-export at another
+        // size would make it measure a band that is not there.
+        expect(painted.natural).toEqual([PLATE.w, PLATE.h]);
+        expect(painted.noticeStanding).toBe(true);
+        expect(painted.anchor).toBe('50% 100%');
+        expect(painted.sideCrop).toBe(0);
+        expect(painted.bandTop).toBeGreaterThanOrEqual(0);
+        expect(painted.bandBottom).toBeLessThanOrEqual(painted.stripTop);
+    });
+}
+
+// Once the notice is acknowledged the strip shrinks to its own height, and that is the
+// state the screen spends its life in: the scene then has to be where the reader can
+// actually see it, which means clear of the passage card as well as of the strip.
+for (const [width, height] of [[360, 800], [390, 844], [430, 932]]) {
+    test(`the scene is visible between the card and the strip at ${width}x${height}`, async ({ page }) => {
+        await open(page, { width, height });
+        // The notice's own accept control, through its own handler. The hit test is not
+        // the subject here and the banner animates in, so the event is dispatched rather
+        // than aimed; what is measured is the layout the handler leaves behind.
+        await page.locator('[data-cookie-consent="accept"]').dispatchEvent('click');
+        await page.waitForFunction(() => document.getElementById('cookieConsentBanner').hidden);
+        // The strip publishes its height from a ResizeObserver, so the layer follows the
+        // dismissal one frame later; measuring before that reads the first-visit layout.
+        await page.waitForFunction(() => {
+            const published = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sread-controls-height'));
+
+            return Math.abs(published - document.querySelector('.sread-controls').getBoundingClientRect().height) < 1.5;
+        });
+
+        const painted = await page.evaluate(async (scene) => {
+            const style = getComputedStyle(document.querySelector('.sread-board'), '::before');
+            const url = style.backgroundImage.slice(style.backgroundImage.indexOf('"') + 1, style.backgroundImage.lastIndexOf('"'));
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+
+            const lift = parseFloat(style.bottom) || 0;
+            const box = { w: window.innerWidth, h: window.innerHeight - lift };
+            const scale = Math.max(box.w / image.naturalWidth, box.h / image.naturalHeight);
+
+            return {
+                bandTop: Math.round(box.h - image.naturalHeight * scale * scene),
+                cardBottom: Math.round(document.querySelector('.sread-surface').getBoundingClientRect().bottom),
+                stripTop: Math.round(document.querySelector('.sread-controls').getBoundingClientRect().top),
+            };
+        }, 576 / 2560);
+
+        expect(painted.bandTop).toBeGreaterThanOrEqual(painted.cardBottom);
+        expect(painted.bandTop).toBeLessThan(painted.stripTop);
+    });
+}
+
+// Portrait is what crops this composition, not width: the plate the page returns to in
+// landscape is the one the composition was drawn for, and a landscape phone keeps it.
+test('a landscape phone keeps the wide plate, centred', async ({ page }) => {
+    const plates = await open(page, { width: 740, height: 360 });
+    const painted = await layer(page);
+
+    expect(painted.image).toContain('scene-day.webp');
+    expect(painted.image).not.toContain('-sm.webp');
+    expect(painted.position).toBe('fixed');
+    expect(plates.map((entry) => entry.path)).toEqual(['/images/games/speed-reading/scene-day.webp']);
+});
 
 test('the board chrome stays above the scene', async ({ page }) => {
     await open(page);
