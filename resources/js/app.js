@@ -621,6 +621,9 @@ window.gameHubFilter = (config = {}) => ({
     subject: String(config.subject ?? ''),
     language: String(config.language ?? ''),
     languageQuery: '',
+    // A hub whose own controller reads no `grade_other` parameter must not offer the
+    // sentinel: picking it would read as an applied filter that filters nothing.
+    allowGradeOther: config.allowGradeOther !== false,
     hasApplied: Boolean(config.hasApplied),
     clearUrl: String(config.clearUrl ?? ''),
     initial: { grade: '', subject: '', language: '' },
@@ -714,7 +717,7 @@ window.gameHubFilter = (config = {}) => ({
             return [
                 { value: '', label: this.labels.allGrades || '' },
                 ...this.grades.map((g) => ({ value: this.norm(g.id), label: g.name })),
-                { value: 'other', label: this.labels.gradeOther || '' },
+                ...(this.allowGradeOther ? [{ value: 'other', label: this.labels.gradeOther || '' }] : []),
             ];
         }
 

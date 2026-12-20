@@ -63,7 +63,9 @@ window.speedReadingForm = (config = {}) => ({
             body: JSON.stringify({
                 topic: this.topic.trim(),
                 language: this.$refs.language?.value || '',
-                grade_label: this.$refs.grade?.value || '',
+                grade_label: this.$refs.grade?.selectedOptions?.[0]?.value
+                    ? this.$refs.grade.selectedOptions[0].textContent.trim()
+                    : '',
                 word_count: this.wordCount,
             }),
         });
@@ -139,7 +141,12 @@ window.speedReadingForm = (config = {}) => ({
         }
 
         if (this.$refs.grade && !this.$refs.grade.value && passage.grade_label) {
-            this.$refs.grade.value = passage.grade_label;
+            const option = Array.from(this.$refs.grade.options)
+                .find((candidate) => candidate.textContent.trim() === String(passage.grade_label).trim());
+
+            if (option) {
+                this.$refs.grade.value = option.value;
+            }
         }
     },
 });

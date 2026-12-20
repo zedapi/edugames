@@ -53,7 +53,13 @@ class SpeedReadingController extends Controller
             'language' => QueryParam::string($request, 'language'),
             'search' => QueryParam::string($request, 'q'),
             'grade' => QueryParam::string($request, 'grade'),
-            'grades' => $this->passages->gradeLabels($request->user(), $tab),
+            'grades' => $this->passages->gradeOptions(
+                $request->user(),
+                QueryParam::string($request, 'language'),
+                $tab,
+                $locale,
+                QueryParam::string($request, 'grade'),
+            ),
             'cardImages' => collect($passages->items())
                 ->mapWithKeys(fn (ReadingPassage $passage): array => [
                     $passage->public_id => $this->passages->cardImageUrl($passage, $locale),
@@ -65,6 +71,8 @@ class SpeedReadingController extends Controller
     public function board(Request $request, string $locale, ReadingPassage $passage): View
     {
         abort_unless($passage->isReadableBy($request->user()), 404);
+
+        $passage->loadMissing('grade');
 
         return view('pages.games.speed-reading-board', [
             'title' => $passage->title,
@@ -173,6 +181,7 @@ class SpeedReadingController extends Controller
             'generateUrl' => route('api.reading.passages.generate', [], false),
             'attemptStatusUrlTemplate' => route('api.materials.attempts.show', ['attempt' => '__ATTEMPT__'], false),
             'coverUrl' => null,
+            'gradeVocabulary' => $this->passages->gradeVocabulary($locale),
         ]);
     }
 
@@ -207,6 +216,7 @@ class SpeedReadingController extends Controller
             'generateUrl' => route('api.reading.passages.generate', [], false),
             'attemptStatusUrlTemplate' => route('api.materials.attempts.show', ['attempt' => '__ATTEMPT__'], false),
             'coverUrl' => $this->passages->coverUrl($passage, $locale),
+            'gradeVocabulary' => $this->passages->gradeVocabulary($locale),
         ]);
     }
 

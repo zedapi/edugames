@@ -219,7 +219,7 @@
                     <span class="min-w-0">
                         <span class="sread-prepare__title" lang="{{ $passage->language }}">{{ $passage->title }}</span>
                         <span class="sread-prepare__meta">
-                            {{ $languageName }} · {{ __('speed_reading.list.word_count', ['count' => $passage->word_count]) }}@if ($passage->grade_label) · {{ $passage->grade_label }}@endif
+                            {{ $languageName }} · {{ __('speed_reading.list.word_count', ['count' => $passage->word_count]) }}@php($gradeBadge = $passage->gradeBadge() ?? $passage->grade_label)@if ($gradeBadge) · {{ $gradeBadge }}@endif
                         </span>
                     </span>
                 </div>
