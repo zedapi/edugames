@@ -12,6 +12,7 @@
         $gradeValue = (string) old('grade_label', $passage?->grade_label ?? '');
         $visibilityValue = (string) old('visibility', $passage?->visibility ?? 'private');
         $languageValue = (string) old('language', $passage?->language ?? app()->getLocale());
+        $syllableSplitValue = (bool) old('syllable_split', $passage?->syllable_split ?? false);
 
         $labelClass = 'mb-1.5 inline-flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300';
         $counterClass = 'shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-400';
@@ -34,6 +35,7 @@
             titleLength: @js(mb_strlen($titleValue)),
             bodyText: @js($bodyValue),
             visibility: @js($visibilityValue),
+            language: @js($languageValue),
             messages: {
                 waiting: @js(__('speed_reading.generate.waiting')),
                 done: @js(__('speed_reading.generate.done')),
@@ -148,7 +150,7 @@
                                 <x-menu.icon name="globe" class="h-4 w-4 text-brand-500" aria-hidden="true" />
                                 <span>{{ __('speed_reading.fields.language') }}<span class="text-error-500">*</span></span>
                             </label>
-                            <select id="passage-language" name="language" class="{{ $selectClass }}" required x-ref="language">
+                            <select id="passage-language" name="language" class="{{ $selectClass }}" required x-ref="language" x-model="language">
                                 @foreach (\App\Support\ContentLanguages::all() as $entry)
                                     <option value="{{ $entry['code'] }}" @selected($languageValue === $entry['code'])>
                                         {{ $entry['native'] }}
@@ -200,6 +202,23 @@
                                 >{{ __('speed_reading.visibility.public') }}</button>
                             </div>
                             <p class="{{ $hintClass }}">{{ __('speed_reading.hints.visibility') }}</p>
+
+                            <div class="mt-4" x-cloak x-show="language === 'uz'">
+                                <input type="hidden" name="syllable_split" value="0">
+                                <label class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300" for="passage-syllable-split">
+                                    <input
+                                        id="passage-syllable-split"
+                                        type="checkbox"
+                                        name="syllable_split"
+                                        value="1"
+                                        class="h-4 w-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500/30 dark:border-gray-600 dark:bg-gray-900"
+                                        @checked($syllableSplitValue)
+                                    >
+                                    <x-menu.icon name="feather" class="h-4 w-4 text-brand-500" aria-hidden="true" />
+                                    {{ __('speed_reading.fields.syllable_split') }}
+                                </label>
+                                <p class="{{ $hintClass }}">{{ __('speed_reading.hints.syllable_split') }}</p>
+                            </div>
                         </div>
 
                         <div>

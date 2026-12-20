@@ -31,6 +31,7 @@ return [
         'language' => 'Matn tili',
         'grade' => 'Sinf',
         'body' => 'Matn',
+        'syllable_split' => 'Bo\'g\'inlarga ajratish',
         'visibility' => 'Ko\'rinishi',
         'cover_image' => 'Muqova rasmi',
         'remove_cover_image' => 'Muqova rasmini olib tashlash',
@@ -47,6 +48,7 @@ return [
 
     'hints' => [
         'body' => 'Bola ovoz chiqarib o\'qiydigan matnni yozing. Abzatslarni bo\'sh qator bilan ajrating.',
+        'syllable_split' => 'O\'quvchi har bir so\'zni sa-lom kabi bo\'lingan holda ko\'radi. Faqat o\'zbekcha matnlar uchun.',
         'grade' => 'Saralash uchun yorliq, masalan: «3-sinf».',
         'cover_image' => 'Bitta rasm, ro\'yxatdagi kartada ko\'rsatiladi.',
         'visibility' => 'Shaxsiy matnni faqat siz ko\'rasiz, ommaviy matn hammaga ochiq bo\'ladi.',

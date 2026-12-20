@@ -31,6 +31,7 @@ return [
         'language' => 'Sprache des Textes',
         'grade' => 'Klasse',
         'body' => 'Text',
+        'syllable_split' => 'In Silben trennen',
         'visibility' => 'Sichtbarkeit',
         'cover_image' => 'Titelbild',
         'remove_cover_image' => 'Titelbild entfernen',
@@ -47,6 +48,7 @@ return [
 
     'hints' => [
         'body' => 'Schreiben Sie den Text, den das Kind laut liest. Trennen Sie Absätze durch eine Leerzeile.',
+        'syllable_split' => 'Das Kind sieht jedes Wort getrennt, wie sa-lom. Nur für usbekische Texte.',
         'grade' => 'Ein Etikett zum Filtern, zum Beispiel „3. Klasse“.',
         'cover_image' => 'Ein Bild, das auf der Textkarte angezeigt wird.',
         'visibility' => 'Einen privaten Text sehen nur Sie, ein öffentlicher steht allen offen.',

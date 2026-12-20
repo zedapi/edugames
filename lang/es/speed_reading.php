@@ -31,6 +31,7 @@ return [
         'language' => 'Idioma del texto',
         'grade' => 'Curso',
         'body' => 'Texto',
+        'syllable_split' => 'Separar en sílabas',
         'visibility' => 'Visibilidad',
         'cover_image' => 'Imagen de portada',
         'remove_cover_image' => 'Quitar la portada',
@@ -47,6 +48,7 @@ return [
 
     'hints' => [
         'body' => 'Escriba el texto que el niño lee en voz alta. Separe los párrafos con una línea en blanco.',
+        'syllable_split' => 'El lector ve cada palabra dividida, como sa-lom. Solo para textos en uzbeko.',
         'grade' => 'Una etiqueta para filtrar, por ejemplo «3.º curso».',
         'cover_image' => 'Una imagen, mostrada en la tarjeta del texto.',
         'visibility' => 'Un texto privado solo lo ve usted; uno público está abierto a todos.',

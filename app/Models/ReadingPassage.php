@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $language
  * @property string|null $grade_label
  * @property string $body
+ * @property bool $syllable_split
  * @property int $word_count
  * @property string $visibility
  * @property string $source
@@ -47,6 +48,7 @@ class ReadingPassage extends Model
         'language',
         'grade_label',
         'body',
+        'syllable_split',
         'word_count',
         'visibility',
         'source',
@@ -57,6 +59,7 @@ class ReadingPassage extends Model
     protected function casts(): array
     {
         return [
+            'syllable_split' => 'boolean',
             'word_count' => 'integer',
         ];
     }

@@ -10,6 +10,7 @@ use App\Services\Reading\ReadingPassageService;
 use App\Services\Reading\ReadingPassageText;
 use App\Services\Reading\ReadingProbeScorer;
 use App\Services\Reading\ReadingProbeSession;
+use App\Services\Reading\UzbekSyllableSplitter;
 use App\Support\ApiResponse;
 use App\Support\MediaAssetUrl;
 use App\Support\QueryParam;
@@ -69,6 +70,7 @@ class SpeedReadingController extends Controller
             'title' => $passage->title,
             'passage' => $passage,
             'paragraphs' => ReadingPassageText::paragraphs($passage->body),
+            'syllableSplit' => $passage->syllable_split && UzbekSyllableSplitter::supports($passage->language),
             'startUrl' => route('games.speed-reading.start', ['locale' => $locale, 'passage' => $passage->public_id]),
             'submitUrl' => route('games.speed-reading.probes.store', ['locale' => $locale, 'passage' => $passage->public_id]),
             'hubUrl' => route('games.speed-reading.hub', ['locale' => $locale]),
