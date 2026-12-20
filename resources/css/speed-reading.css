@@ -28,6 +28,12 @@ html.dark .sread-board::before {
     background-image: var(--sread-scene-night, none);
 }
 
+@media (max-width: 767.98px) {
+    .sread-board::before {
+        background-position: center bottom;
+    }
+}
+
 
 .sread-stage {
     position: relative;

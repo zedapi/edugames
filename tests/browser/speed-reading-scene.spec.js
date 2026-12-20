@@ -112,6 +112,40 @@ for (const [theme, plate] of [['light', 'scene-day-sm.webp'], ['dark', 'scene-ni
     });
 }
 
+// The owner's composition puts one child against each edge of the plate, in its
+// bottom band. A phone shows that band only if the plate is cropped nowhere
+// horizontally and the band's top edge lands inside the viewport, so this measures
+// the rendered geometry rather than asserting the file name.
+const SCENE_BAND = 576 / 2560;
+
+for (const [width, height] of [[320, 800], [360, 800], [390, 844], [430, 932]]) {
+    test(`both children are on screen at ${width}x${height}`, async ({ page }) => {
+        await open(page, { width, height });
+
+        const painted = await page.evaluate(async (band) => {
+            const style = getComputedStyle(document.querySelector('.sread-board'), '::before');
+            const url = style.backgroundImage.slice(style.backgroundImage.indexOf('"') + 1, style.backgroundImage.lastIndexOf('"'));
+            const plate = new Image();
+            plate.src = url;
+            await plate.decode();
+
+            const view = { w: window.innerWidth, h: window.innerHeight };
+            const scale = Math.max(view.w / plate.naturalWidth, view.h / plate.naturalHeight);
+            const rendered = { w: plate.naturalWidth * scale, h: plate.naturalHeight * scale };
+
+            return {
+                anchor: style.backgroundPosition,
+                sideCrop: Math.round(rendered.w - view.w),
+                bandTop: Math.round(view.h - rendered.h * band),
+            };
+        }, SCENE_BAND);
+
+        expect(painted.anchor).toBe('50% 100%');
+        expect(painted.sideCrop).toBe(0);
+        expect(painted.bandTop).toBeGreaterThanOrEqual(0);
+    });
+}
+
 test('the board chrome stays above the scene', async ({ page }) => {
     await open(page);
     // The start dialog owns the `ready` phase and covers the board until it is answered.
