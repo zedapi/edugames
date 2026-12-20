@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Widgets\Dashboard\AttributionWidget;
 use App\Filament\Widgets\Dashboard\BusinessMetricsWidget;
 use App\Filament\Widgets\Dashboard\ContentBreakdownWidget;
 use App\Filament\Widgets\Dashboard\CountryActivityWidget;
@@ -64,6 +65,7 @@ class Dashboard extends BaseDashboard
             DashboardKpiWidget::class,
             QueuesWidget::class,
             RegistrationsWidget::class,
+            AttributionWidget::class,
             PaymentDynamicsWidget::class,
             FreeGameStatsWidget::class,
             GuestExperimentWidget::class,

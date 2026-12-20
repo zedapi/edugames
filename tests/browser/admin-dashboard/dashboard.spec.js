@@ -4,6 +4,7 @@ const DASHBOARD = '/admin';
 
 const NEW_CARDS = [
     { id: 'dash-registered-countries-title', name: 'registered countries' },
+    { id: 'dash-attribution-title', name: 'acquisition sources' },
     { id: 'dash-guest-experiment-title', name: 'guest experiment' },
 ];
 

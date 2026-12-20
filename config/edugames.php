@@ -159,6 +159,29 @@ return [
         ],
     ],
 
+    // Campaign attribution. Ships on: a capture path that ships disabled is a gate nobody
+    // turns on, and this one answers which campaign produced an account. Deliberately absent
+    // from AdminSettingsService, as `analytics.visitor_cookie_enabled` is, so no admin save
+    // starts or stops a tracking surface.
+    'attribution' => [
+        'enabled' => (bool) env('ATTRIBUTION_ENABLED', true),
+        'cookie' => 'edugames_attr',
+        // 90 days is Google Analytics' default key-event lookback for everything but an
+        // acquisition event, and it "also applies to session attribution"
+        // (support.google.com/analytics/answer/10597962). Reset on each recorded touch, so a
+        // browser with no campaign arrival for 90 days keeps nothing.
+        'cookie_days' => 90,
+        'payload_max_bytes' => 512,
+        'value_max_length' => 255,
+        // Hosts whose referral is this platform's own, so a staging hop or a locale redirect
+        // never reads as an external referral.
+        'internal_hosts' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('ATTRIBUTION_INTERNAL_HOSTS', 'edugames.uz,lara.edugames.uz')),
+        ))),
+        'available_since' => env('ATTRIBUTION_AVAILABLE_SINCE', '2026-12-20'),
+    ],
+
     'auth' => [
         'verification_code_ttl_minutes' => 15,
         'verification_code_max_attempts' => 3,

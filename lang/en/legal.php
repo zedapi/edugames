@@ -282,7 +282,7 @@ return [
                 ],
                 [
                     'title' => '2. Performance and analytics',
-                    'body' => 'Analytics or measurement technologies may be used to understand traffic patterns, feature usage, and service quality. This data helps diagnose issues and improve the platform experience over time.',
+                    'body' => 'Analytics or measurement technologies may be used to understand traffic patterns, feature usage, and service quality. This data helps diagnose issues and improve the platform experience over time. If you arrive through a marketing link, one cookie records which campaign it was, for :attribution_days days, so the campaign can be credited with your registration; it is not used to profile you or shared with the owner of the campaign.',
                 ],
                 [
                     'title' => '3. Browser controls',

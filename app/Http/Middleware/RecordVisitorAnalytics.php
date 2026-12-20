@@ -76,6 +76,16 @@ class RecordVisitorAnalytics
 
     private function isCountable(Request $request): bool
     {
+        return self::isCountableSurface($request);
+    }
+
+    /**
+     * What this application counts as one human page view. Public because campaign
+     * attribution answers the same question about the same request, and two surfaces with
+     * two copies of this list would eventually disagree about what a visitor is.
+     */
+    public static function isCountableSurface(Request $request): bool
+    {
         return $request->isMethod('GET')
             && ! $request->ajax()
             && ! $request->expectsJson()

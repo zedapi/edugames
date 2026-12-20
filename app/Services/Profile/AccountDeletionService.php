@@ -378,6 +378,11 @@ class AccountDeletionService
             // 2026-12-04): the payments and intents it is the discount evidence for are kept
             // too, and it is the only record of which stage sold them.
             'premium_offer_suppressions' => 'user_id',
+            // Marketing attribution of this account, not evidence of anything the platform
+            // owes: it goes with the account. The account is soft-deleted, so the foreign
+            // key cascade never fires and the row would otherwise outlive it with the id
+            // attached.
+            'user_attributions' => 'user_id',
         ] as $table => $column) {
             if ($this->hasColumns($table, [$column])) {
                 DB::table($table)->where($column, $userId)->delete();
