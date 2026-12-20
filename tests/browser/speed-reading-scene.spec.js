@@ -105,7 +105,7 @@ for (const [theme, plate] of [['light', 'scene-day.webp'], ['dark', 'scene-night
     });
 }
 
-for (const [theme, plate] of [['light', 'scene-day-sm.webp'], ['dark', 'scene-night-sm.webp']]) {
+for (const [theme, plate] of [['light', 'scene-day-portrait.webp'], ['dark', 'scene-night-portrait.webp']]) {
     test(`the phone board paints the ${theme} small plate, once, inside its budget`, async ({ page }) => {
         const plates = await open(page, { theme, width: 390, height: 844 });
         const painted = await layer(page);
