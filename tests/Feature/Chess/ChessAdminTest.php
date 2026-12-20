@@ -288,6 +288,14 @@ it('deletes the account even when the rejected chess results cannot be reached',
     expect(User::query()->find(11))->toBeNull();
 });
 
+it('reads the rejected chess results under the raw key the chess server writes', function (): void {
+    $source = file_get_contents(base_path('realtime/lib/chess/store.cjs'));
+    preg_match('/rejected:\s*"([^"]+)"/', (string) $source, $matches);
+
+    expect($matches[1] ?? null)->toBe('chess:v1:results:rejected')
+        ->and(config('database.redis.chess.options.prefix'))->toBe('');
+});
+
 it('allows the chess socket origin in the connect-src while the flag is on and only then', function (): void {
     config()->set('chess.socket_url', 'https://chess.edugames.test');
     app()->detectEnvironment(fn (): string => 'production');
