@@ -92,7 +92,7 @@ final class CampaignTouch
         $tagged = [];
 
         foreach (self::PARAMETERS as $parameter) {
-            $value = self::normalize($request->query($parameter), self::isLowerCased($parameter));
+            $value = self::normalize(QueryParam::nullable($request, $parameter), self::isLowerCased($parameter));
 
             if ($value !== null) {
                 $tagged[$parameter] = $value;
@@ -234,7 +234,7 @@ final class CampaignTouch
     private static function clickIdentifier(Request $request): array
     {
         foreach (array_keys(self::CLICK_IDS) as $parameter) {
-            $value = self::normalize($request->query($parameter), false);
+            $value = self::normalize(QueryParam::nullable($request, $parameter), false);
 
             if ($value !== null) {
                 return [$parameter, $value];
