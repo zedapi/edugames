@@ -588,6 +588,61 @@ it('25f: the page offers the copy, Telegram and QR controls the owner asked for'
         ->assertSee(__('referral.qr_show'));
 });
 
+it('25g: the invites list prints a real date, localized', function (): void {
+    // `translatedFormat('d MMMM yyyy')` fed ICU tokens to a date() formatter and
+    // rendered `20 DecemberDecemberDecember 26262626` on every row. 8267 green tests
+    // never saw it, because none asserted the rendered date text.
+    $referrer = referrerWithCode();
+    $invitee = invite($referrer);
+
+    Referral::query()->where('invitee_user_id', $invitee->getKey())
+        ->update(['created_at' => '2026-12-20 09:00:00']);
+
+    $this->actingAs($referrer)
+        ->get('/en/dashboard/invite')
+        ->assertOk()
+        ->assertSee('20 December 2026')
+        ->assertDontSee('DecemberDecember');
+
+    // uz must resolve through DateLocale to uz_Latn; plain `uz` gives Cyrillic.
+    $this->actingAs($referrer)
+        ->get('/uz/dashboard/invite')
+        ->assertOk()
+        ->assertSee('20 Dekabr 2026')
+        ->assertDontSee('\u0434\u0435\u043a\u0430\u0431\u0440', false);
+});
+
+it('25h: the page states the caps it enforces, from config', function (): void {
+    config()->set('edugames.referral.max_qualified_per_day', 7);
+    config()->set('edugames.referral.max_qualified_total', 55);
+
+    $this->actingAs(referrerWithCode())
+        ->get('/en/dashboard/invite')
+        ->assertOk()
+        ->assertSee('Up to 7 invites count each day, and 55 in total.');
+});
+
+it('25i: the confirmed count is the whole set, not the 50 rows on screen', function (): void {
+    $referrer = referrerWithCode();
+
+    $rows = User::factory()->count(54)->create()->map(fn (User $u): array => [
+        'referrer_user_id' => $referrer->getKey(),
+        'invitee_user_id' => $u->getKey(),
+        'code' => $referrer->referral_code,
+        'status' => Referral::STATUS_QUALIFIED,
+        'qualified_at' => now(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ])->all();
+
+    Referral::query()->insert($rows);
+
+    $response = $this->actingAs($referrer)->get('/en/dashboard/invite')->assertOk();
+
+    expect($response->viewData('qualifiedCount'))->toBe(54)
+        ->and($response->viewData('referrals')->count())->toBe(50);
+});
+
 it('26: every locale carries the invite copy with no missing key', function (): void {
     foreach (['en', 'uz', 'ru', 'de', 'es'] as $locale) {
         app()->setLocale($locale);

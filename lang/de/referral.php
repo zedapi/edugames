@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Empfehlungsprogramm',
-    'subtitle' => 'Jede Person, die über Ihren Link beitritt und ihre E-Mail bestätigt, bringt Ihnen von jedem Material eines mehr, und je :interval davon :days Tage PLUS.',
+    'subtitle' => 'Laden Sie Freunde ein und erhalten Sie zusätzliche Materialien und PLUS-Tage.',
     'your_link' => 'Ihr Einladungslink',
     'copy' => 'Link kopieren',
     'copied' => 'Kopiert',
@@ -31,6 +31,8 @@ return [
     'no_rewards' => 'Noch keine Belohnungen.',
     'nav' => 'Empfehlungen',
     'window_note' => 'Eine Einladung zählt, wenn sich die Person innerhalb von :days Tagen nach dem Öffnen des Links registriert.',
+    'cap_note' => 'Es zählen bis zu :per_day Einladungen pro Tag und :total insgesamt.',
+    'list_truncated' => 'Die 50 neuesten werden angezeigt.',
 
     'status' => [
         'pending' => 'Wartet',

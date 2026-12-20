@@ -5,11 +5,11 @@
 
     <div class="dashboard-page">
         <section class="dashboard-surface">
-            <div class="dashboard-surface-header block py-3 lg:py-4">
+            <div class="dashboard-surface-header block">
                 <x-page-header
                     icon="gift"
                     :title="__('referral.title')"
-                    :description="__('referral.subtitle', ['interval' => $milestoneInterval, 'days' => $plusDays])"
+                    :description="__('referral.subtitle')"
                 />
             </div>
 
@@ -19,7 +19,7 @@
             >
                 <h2 class="text-sm font-semibold text-gray-500 dark:text-gray-400">{{ __('referral.your_link') }}</h2>
 
-                <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div class="mt-3 flex flex-col gap-2 lg:flex-row lg:items-center">
                     <input
                         type="text"
                         readonly
@@ -75,20 +75,25 @@
                     </div>
                 </div>
 
-                <p x-show="failed" x-cloak role="status" class="mt-2 text-xs text-amber-600 dark:text-amber-400">
+                <p x-show="failed" x-cloak role="status" class="mt-2 text-xs text-warning-700 dark:text-warning-400">
                     {{ __('referral.copy_failed') }}
                 </p>
 
                 <div id="referral-qr" x-show="qrOpen" x-cloak class="mt-4">
-                    <div class="inline-flex flex-col items-center gap-2 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700">
-                        <canvas x-ref="qr" width="176" height="176" role="img" aria-label="{{ __('referral.qr_hint') }}"></canvas>
-                        <p class="max-w-44 text-center text-xs text-gray-500 dark:text-gray-400">{{ __('referral.qr_hint') }}</p>
+                    <div class="inline-flex flex-col items-center gap-2 rounded-2xl border border-gray-200 bg-white p-4">
+                        <canvas x-ref="qr" width="176" height="176" role="img" aria-label="{{ __('referral.qr_show') }}"></canvas>
+                        <p class="max-w-44 text-center text-xs text-gray-600">{{ __('referral.qr_hint') }}</p>
                     </div>
                 </div>
 
                 <p class="mt-3 flex items-start gap-2 text-xs text-gray-500 dark:text-gray-400">
                     <x-menu.icon name="clock" class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>{{ __('referral.window_note', ['days' => $windowDays]) }}</span>
+                </p>
+
+                <p class="mt-1.5 flex items-start gap-2 text-xs text-gray-500 dark:text-gray-400">
+                    <x-menu.icon name="info" class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{{ __('referral.cap_note', ['per_day' => $capPerDay, 'total' => $capTotal]) }}</span>
                 </p>
             </div>
 
@@ -104,9 +109,9 @@
                         </span>
                     </div>
 
-                    <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+                    <div aria-hidden="true" class="mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
                         <div
-                            class="h-full rounded-full bg-brand-500"
+                            class="h-full rounded-full bg-brand-500 dark:bg-brand-400"
                             style="width: {{ (int) round((($milestoneInterval - $toNextMilestone) / max(1, $milestoneInterval)) * 100) }}%"
                         ></div>
                     </div>
@@ -157,9 +162,13 @@
                         <x-menu.icon name="gift" class="h-4 w-4" aria-hidden="true" />
                         {{ __('referral.credits_title') }}
                     </h2>
+                    <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                        {{ __('referral.credits_legend') }}
+                    </p>
+
                     <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         @foreach ($credits as $feature => $amounts)
-                            <div class="flex min-w-0 items-center justify-between gap-3 rounded-xl bg-gray-50 px-4 py-3 dark:bg-gray-900">
+                            <div class="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 dark:border-gray-700 dark:bg-gray-900">
                                 <span class="min-w-0 break-words text-sm text-gray-700 dark:text-gray-200">
                                     {{ __('referral.feature.'.$feature) }}
                                 </span>
@@ -169,9 +178,7 @@
                             </div>
                         @endforeach
                     </div>
-                    <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
-                        {{ __('referral.credits_legend') }}
-                    </p>
+                    
                 </div>
             @endif
 
@@ -193,7 +200,7 @@
                         @foreach ($referrals as $referral)
                             <li class="dashboard-list-item flex flex-wrap items-center justify-between gap-2">
                                 <span class="text-sm text-gray-600 dark:text-gray-300">
-                                    {{ optional($referral->created_at)->translatedFormat('d MMMM yyyy') }}
+                                    {{ optional($referral->created_at)->locale(\App\Support\DateLocale::carbon())->translatedFormat('j F Y') }}
                                 </span>
                                 <span class="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
                                     <x-menu.icon
@@ -238,7 +245,7 @@
                         @foreach ($rewards as $reward)
                             <li class="dashboard-list-item flex flex-wrap items-center justify-between gap-2">
                                 <span class="text-sm text-gray-600 dark:text-gray-300">
-                                    {{ optional($reward->granted_at)->translatedFormat('d MMMM yyyy') }}
+                                    {{ optional($reward->granted_at)->locale(\App\Support\DateLocale::carbon())->translatedFormat('j F Y') }}
                                 </span>
                                 <span class="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
                                     <x-menu.icon

@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Programa de referidos',
-    'subtitle' => 'Cada amigo que se una con tu enlace y confirme su correo te da uno más de cada material, y cada :interval de ellos suma :days días de PLUS.',
+    'subtitle' => 'Invita a amigos y gana materiales adicionales y días de PLUS.',
     'your_link' => 'Tu enlace de invitación',
     'copy' => 'Copiar enlace',
     'copied' => 'Copiado',
@@ -31,6 +31,8 @@ return [
     'no_rewards' => 'Aún no hay recompensas.',
     'nav' => 'Referidos',
     'window_note' => 'Una invitación cuenta si tu amigo se registra en los :days días siguientes a abrir tu enlace.',
+    'cap_note' => 'Se cuentan hasta :per_day invitaciones al día y :total en total.',
+    'list_truncated' => 'Se muestran los 50 más recientes.',
 
     'status' => [
         'pending' => 'En espera',
