@@ -3,77 +3,11 @@
 return [
     'hero' => [
         'badge' => 'Spiele und Materialien',
-        'multilingual_badge' => ':count Oberflächensprachen',
-        'eyebrow' => 'Eine interaktive Bildungsplattform für jede Unterrichtsstunde',
         'title' => 'Plattform für Lernspiele und Unterrichtsmaterialien für Lehrkräfte',
         'description' => 'Erstellen, speichern und teilen Sie interaktive Spiele, KI-Materialien und fertige Unterrichtsressourcen an einem Ort.',
-        'primary_cta' => 'Spiele ansehen',
-        'secondary_cta' => 'Tarife ansehen',
         'material_cta' => 'Material erstellen',
         'games_cta' => 'Spiele ansehen',
-        'register_cta' => 'Kostenlos registrieren',
-        'dashboard_cta' => 'Dashboard öffnen',
         'reassurance' => 'Alle Kernfunktionen funktionieren auf Handy, Tablet und Desktop gleich.',
-        'metrics' => [
-            'formats' => 'Spielformate',
-            'ai_tools' => 'KI-Materialwerkzeuge',
-            'languages' => 'Oberflächensprachen',
-        ],
-        'preview' => [
-            'tabs' => [
-                'games' => 'Spiele',
-                'materials' => 'KI-Materialien',
-            ],
-            'games' => [
-                'title' => 'Vorschau des echten Produkts',
-                'subtitle' => 'Sehen Sie sofort, wie Spiele und Materialien innerhalb der Plattform aussehen.',
-                'cards' => [
-                    'baraban' => [
-                        'title' => 'Baraban',
-                        'meta' => 'Schnelles Unterrichtsspiel mit 12 Fragen und Zufallsauswahl.',
-                        'badge' => 'Klasse',
-                    ],
-                    'tug' => [
-                        'title' => 'Tauziehen',
-                        'meta' => 'Zwei Teams, Echtzeit und lebendiger Wettbewerb im Unterricht.',
-                        'badge' => 'Online',
-                    ],
-                    'quiz' => [
-                        'title' => 'Edu Quiz',
-                        'meta' => 'Live-Quiz mit PIN, QR und Timer-Steuerung.',
-                        'badge' => 'Live',
-                    ],
-                    'crossword' => [
-                        'title' => 'KI-Kreuzworträtsel',
-                        'meta' => 'Erstellt automatisch ein Kreuzworträtsel und ein druckbares Ergebnis.',
-                        'badge' => 'KI',
-                    ],
-                ],
-            ],
-            'materials' => [
-                'title' => 'Materialerstellung im Ablauf',
-                'subtitle' => 'Die Vorschau zeigt einen echten Ablauf: Thema wählen und fertiges Ergebnis erhalten.',
-                'fields' => [
-                    'subject' => 'Fach',
-                    'topic' => 'Thema',
-                    'type' => 'Ergebnistyp',
-                ],
-                'values' => [
-                    'subject' => 'Biologie',
-                    'topic' => 'Zellstruktur und die wichtigsten Organellen',
-                    'type' => 'KI-Kreuzworträtsel + Arbeitsblatt',
-                ],
-                'steps' => [
-                    'subject' => 'Fachbereich auswählen',
-                    'topic' => 'Thema und Schlüsselbegriffe eingeben',
-                    'type' => 'Benötigten Materialtyp festlegen',
-                    'generate' => 'Ergebnis mit einem Klick erzeugen',
-                ],
-                'result_title' => 'Fertige Ergebnisse',
-                'result_badge' => 'PDF bereit',
-                'result_note' => 'Ergebnisse können gespeichert, heruntergeladen und später wiederverwendet werden.',
-            ],
-        ],
     ],
     'games' => [
         'section_title' => 'Interaktive Spiele',
@@ -81,15 +15,8 @@ return [
         'section_cta' => 'Alle Spiele',
     ],
     'online' => [
-        'eyebrow' => 'Echtzeit · Online',
         'title' => 'Treten Sie live gegen die Klasse an',
         'subtitle' => 'Teilen Sie die Lernenden in zwei Teams, verbinden Sie sie per QR-Code oder Raumcode und lassen Sie sie mit Antworten um den Sieg spielen.',
-        'features' => [
-            'join' => ['title' => 'Schneller Beitritt per QR-Code', 'text' => 'Lernende betreten den Spielraum in Sekunden über ihr Handy.'],
-            'teams' => ['title' => 'Zwei-Team-Modus in Echtzeit', 'text' => 'Das blaue und das rote Team treten mit ihren Antworten gegeneinander an.'],
-            'duration' => ['title' => 'Flexible Spieldauer', 'text' => 'Wählen Sie eine Sitzung mit 1, 3 oder 5 Minuten passend zu Ihrer Stunde.'],
-        ],
-        'subjects_more' => 'Weitere Fächer',
         'score' => [
             'blue' => 'Blaues Team',
             'red' => 'Rotes Team',
@@ -99,7 +26,6 @@ return [
         'cta' => 'Live-Spiel starten',
     ],
     'subjects' => [
-        'eyebrow' => 'Fächer',
         'title' => 'Fach wählen',
         'subtitle' => 'Jedes Fach hat Fragen und interaktive Spiele.',
         'cta' => 'Alle Fächer ansehen',
@@ -122,7 +48,6 @@ return [
         'section_title' => 'KI-Materialien',
         'section_subtitle' => 'Erstellen Sie schnell Unterrichtsmaterialien und erhalten Sie druckfertige Ergebnisse.',
         'section_cta' => 'Zu den Materialien',
-        'tool_action' => 'Material erstellen',
         'crossword_title' => 'Kreuzworträtsel',
         'crossword_text' => 'Erstellen Sie automatisch ein Kreuzworträtsel aus Wörtern oder einem Unterrichtsthema.',
         'crossword_action' => 'Kreuzworträtsel erstellen',
@@ -134,7 +59,6 @@ return [
         'topic_action' => 'Themenaufgabe erstellen',
     ],
     'products' => [
-        'eyebrow' => 'Alle zentralen Werkzeuge auf einer Plattform',
         'title' => 'Wählen Sie den gewünschten Bereich',
         'subtitle' => 'Alle wichtigen Werkzeuge an einem Ort: Spiele, Materialien, Quiz und mehr.',
         'cards' => [
@@ -190,7 +114,6 @@ return [
         ],
     ],
     'how' => [
-        'eyebrow' => 'Ablauf',
         'title' => 'So funktioniert EduGames',
         'subtitle' => 'Erstellen Sie die Aktivität, verbinden Sie Ihre Lernenden und führen Sie den Unterricht von einem Ort aus.',
         'steps' => [
@@ -200,7 +123,6 @@ return [
         ],
     ],
     'proof' => [
-        'eyebrow' => 'Anwendungsfälle',
         'title' => 'So setzen Sie es im Unterricht ein',
         'subtitle' => 'Die Plattform deckt die täglichen Aufgaben einer Lehrkraft an einem Ort ab.',
         'items' => [
@@ -210,7 +132,6 @@ return [
         ],
     ],
     'resources' => [
-        'eyebrow' => 'Ressourcen',
         'title' => 'Weiter lernen und planen',
         'subtitle' => 'Nutzen Sie Videolektionen, praktische Artikel und häufige Fragen, um mehr aus der Plattform herauszuholen.',
         'cards' => [
@@ -221,7 +142,6 @@ return [
     ],
     'faq' => [
         'all_link' => 'Alle Fragen ansehen',
-        'eyebrow' => 'Wichtige Fragen',
         'title' => 'Häufig gestellte Fragen',
         'subtitle' => 'Klare und formale Antworten auf die wichtigsten Fragen vor dem Start.',
         'items' => [
@@ -246,11 +166,6 @@ return [
                 'answer' => 'Ja. Hauptnavigation, Spielekatalog, Materialien und Benutzerbereich sind für Mobilgeräte, Tablets und große Bildschirme angepasst.',
             ],
         ],
-    ],
-    'cta_strip' => [
-        'title' => 'Mehr Möglichkeiten freischalten',
-        'text' => 'Wählen Sie den Tarif, der zu Ihrer Klasse passt.',
-        'btn' => 'Tarife ansehen',
     ],
     'final_cta' => [
         'title' => 'Bringen Sie noch heute mehr Energie in den Unterricht',

@@ -3,77 +3,11 @@
 return [
     'hero' => [
         'badge' => 'O\'yinlar va materiallar',
-        'multilingual_badge' => ':count ta interfeys tili',
-        'eyebrow' => 'Dars uchun yagona interaktiv ta\'lim platformasi',
         'title' => 'O\'qituvchilar uchun ta\'limiy o\'yinlar va dars materiallari platformasi',
         'description' => 'Interaktiv o\'yinlar, AI materiallar va sinf uchun tayyor resurslarni bir joyda yarating, saqlang va ulashing.',
-        'primary_cta' => 'O\'yinlarni ko\'rish',
-        'secondary_cta' => 'Tariflarni ko\'rish',
         'material_cta' => 'Material yaratish',
         'games_cta' => 'O\'yinlarni ko\'rish',
-        'register_cta' => 'Bepul ro\'yxatdan o\'tish',
-        'dashboard_cta' => 'Kabinetni ochish',
         'reassurance' => 'Barcha asosiy funksiyalar mobil, planshet va desktopda bir xil ishlaydi.',
-        'metrics' => [
-            'formats' => 'o\'yin formati',
-            'ai_tools' => 'AI material vositasi',
-            'languages' => 'interfeys tili',
-        ],
-        'preview' => [
-            'tabs' => [
-                'games' => 'O\'yinlar',
-                'materials' => 'AI materiallar',
-            ],
-            'games' => [
-                'title' => 'Real mahsulot preview',
-                'subtitle' => 'O\'yinlar va materiallar bir platformada qanday ko\'rinishini darhol ko\'ring.',
-                'cards' => [
-                    'baraban' => [
-                        'title' => 'Baraban',
-                        'meta' => '12 savolli tezkor dars o\'yini va tasodifiy tanlov rejimi.',
-                        'badge' => 'Sinf uchun',
-                    ],
-                    'tug' => [
-                        'title' => 'Arqon tortish',
-                        'meta' => '2 jamoali real vaqt formati va sinf raqobati.',
-                        'badge' => 'Online',
-                    ],
-                    'quiz' => [
-                        'title' => 'Edu Quiz',
-                        'meta' => 'PIN, QR va taymer bilan boshqariladigan jonli viktorina.',
-                        'badge' => 'Jonli',
-                    ],
-                    'crossword' => [
-                        'title' => 'AI krossvord',
-                        'meta' => 'Mavzudan avtomatik krossvord va chop etishga tayyor natija.',
-                        'badge' => 'AI',
-                    ],
-                ],
-            ],
-            'materials' => [
-                'title' => 'Material yaratish oqimi',
-                'subtitle' => 'Foydalanuvchi mahsulot ichida mavzu tanlaydi va tayyor natijani oladi.',
-                'fields' => [
-                    'subject' => 'Fan',
-                    'topic' => 'Mavzu',
-                    'type' => 'Natija turi',
-                ],
-                'values' => [
-                    'subject' => 'Biologiya',
-                    'topic' => 'Hujayra tuzilishi va asosiy organoidlar',
-                    'type' => 'AI krossvord + ishchi varaq',
-                ],
-                'steps' => [
-                    'subject' => 'Fan yo\'nalishini tanlang',
-                    'topic' => 'Mavzu va kalit tushunchalarni kiriting',
-                    'type' => 'Kerakli material turini belgilang',
-                    'generate' => 'Natijani bir bosishda yarating',
-                ],
-                'result_title' => 'Tayyor natijalar',
-                'result_badge' => 'PDF tayyor',
-                'result_note' => 'Natijalarni saqlash, yuklab olish va keyingi darslarda qayta ishlatish mumkin.',
-            ],
-        ],
     ],
     'games' => [
         'section_title' => 'Interaktiv o\'yinlar',
@@ -81,15 +15,8 @@ return [
         'section_cta' => 'Barcha o\'yinlar',
     ],
     'online' => [
-        'eyebrow' => 'Real vaqt · Online',
         'title' => 'Sinf bilan jonli bellashing',
         'subtitle' => 'O\'quvchilarni ikki jamoaga ajrating, QR-kod yoki xona kodi orqali ulang va savollarga javob berib g\'oliblik uchun bellashing.',
-        'features' => [
-            'join' => ['title' => 'QR-kod bilan tez ulanish', 'text' => 'O\'quvchilar telefon orqali bir necha soniyada o\'yin xonasiga kiradi.'],
-            'teams' => ['title' => 'Ikki jamoali real vaqt rejimi', 'text' => 'Ko\'k va qizil jamoalar savollarga javob berib o\'zaro bellashadi.'],
-            'duration' => ['title' => 'Moslashuvchan o\'yin vaqti', 'text' => 'Darsingizga mos ravishda 1, 3 yoki 5 daqiqalik seansni tanlang.'],
-        ],
-        'subjects_more' => 'Boshqa fanlar',
         'score' => [
             'blue' => 'Ko\'k jamoa',
             'red' => 'Qizil jamoa',
@@ -99,7 +26,6 @@ return [
         'cta' => 'Jonli o\'yinni boshlash',
     ],
     'subjects' => [
-        'eyebrow' => 'Fanlar',
         'title' => 'Fan yo\'nalishini tanlang',
         'subtitle' => 'Har bir fan uchun savollar va interaktiv o\'yinlar mavjud.',
         'cta' => 'Barcha o\'yinlarni ko\'rish',
@@ -122,7 +48,6 @@ return [
         'section_title' => 'AI materiallar',
         'section_subtitle' => 'Dars uchun kerakli materiallarni tez yarating va chop etishga tayyor holda oling.',
         'section_cta' => 'Materiallarga o\'tish',
-        'tool_action' => 'Material yaratish',
         'crossword_title' => 'Krossvord',
         'crossword_text' => 'So\'zlar yoki mavzu asosida avtomatik krossvord yarating.',
         'crossword_action' => 'Krossvord yaratish',
@@ -134,7 +59,6 @@ return [
         'topic_action' => 'Mavzu topshirig\'i yaratish',
     ],
     'products' => [
-        'eyebrow' => 'Bitta platformada barcha asosiy vositalar',
         'title' => 'Kerakli bo\'limni tanlang',
         'subtitle' => 'Barcha asosiy vositalar bitta joyda: o\'yinlar, materiallar, viktorina va boshqalar.',
         'cards' => [
@@ -190,7 +114,6 @@ return [
         ],
     ],
     'how' => [
-        'eyebrow' => 'Ish jarayoni',
         'title' => 'EduGames qanday ishlaydi?',
         'subtitle' => 'O\'yinni yarating, o\'quvchilarni ulang va darsni bir joydan boshqaring.',
         'steps' => [
@@ -200,7 +123,6 @@ return [
         ],
     ],
     'proof' => [
-        'eyebrow' => 'Foydalanish holatlari',
         'title' => 'Darsda qanday foydalanish mumkin?',
         'subtitle' => 'Platforma o\'qituvchining kundalik vazifalarini bitta joydan hal qiladi.',
         'items' => [
@@ -210,7 +132,6 @@ return [
         ],
     ],
     'resources' => [
-        'eyebrow' => 'Resurslar',
         'title' => 'O\'rganish va rejalashtirishni davom ettiring',
         'subtitle' => 'Video darslar, amaliy maqolalar va savol-javoblar orqali platformadan samaraliroq foydalaning.',
         'cards' => [
@@ -221,7 +142,6 @@ return [
     ],
     'faq' => [
         'all_link' => "Barcha savollarni ko'rish",
-        'eyebrow' => 'Muhim savollar',
         'title' => 'Ko\'p so\'raladigan savollar',
         'subtitle' => 'Platformadan foydalanishni boshlashdan oldin kerak bo\'ladigan rasmiy va aniq javoblar.',
         'items' => [
@@ -246,11 +166,6 @@ return [
                 'answer' => 'Ha. Asosiy navigatsiya, o\'yinlar katalogi, materiallar va foydalanuvchi kabineti mobil, planshet va keng ekranlar uchun moslashtirilgan.',
             ],
         ],
-    ],
-    'cta_strip' => [
-        'title' => 'Ko\'proq imkoniyatlarni oching',
-        'text' => 'Sinfingizga mos tarifni tanlang.',
-        'btn' => 'Tariflarni ko\'rish',
     ],
     'final_cta' => [
         'title' => 'Darsni hoziroq jonlantiring',
