@@ -121,6 +121,19 @@ class ReadingPassage extends Model
         return $this->visibility === self::VISIBILITY_PUBLIC;
     }
 
+    public function authorLabel(): string
+    {
+        $owner = $this->owner;
+
+        if ($owner === null) {
+            return (string) __('games.deleted_author');
+        }
+
+        $name = trim((string) ($owner->profile?->display_name ?: $owner->name));
+
+        return $name !== '' ? $name : (string) __('games.unknown_author');
+    }
+
     public function isReadableBy(?User $user): bool
     {
         if ($this->isPublic()) {

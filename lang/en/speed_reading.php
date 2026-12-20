@@ -24,6 +24,8 @@ return [
         'cancel' => 'Cancel',
         'generate' => 'Write with AI',
         'search' => 'Search',
+        'share' => 'Share',
+        'visibility' => 'Visibility',
     ],
 
     'fields' => [
