@@ -71,6 +71,7 @@ Route::get('/library/covers/{mediaAsset:uuid}/{width}.webp', LibraryCoverThumbna
         \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
         \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
         \App\Http\Middleware\RecordVisitorAnalytics::class,
+        \App\Http\Middleware\CaptureCampaignAttribution::class,
         \App\Http\Middleware\SyncAuthenticatedDevice::class,
         \App\Http\Middleware\SetLocale::class,
         \App\Http\Middleware\SetRobotsHeader::class,

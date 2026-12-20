@@ -7,6 +7,7 @@ use App\Exceptions\GoogleRegistrationRequiredException;
 use App\Models\Profile;
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Services\Analytics\CampaignAttributionService;
 use App\Services\Billing\FreeSubscriptionService;
 use App\Services\Legal\ConsentContext;
 use App\Services\Legal\ConsentService;
@@ -27,6 +28,7 @@ class UserAuthService
         private readonly ConsentService $consents,
         private readonly DeviceSessionService $devices,
         private readonly LoginUserResolver $loginUsers,
+        private readonly CampaignAttributionService $attribution,
     ) {}
 
     public function createPasswordUser(array $data, ConsentContext $consent): User
@@ -52,6 +54,7 @@ class UserAuthService
             ]);
 
             $this->consents->recordRegistrationAcceptance($user, $consent);
+            $this->attachCampaign($user);
 
             // Attach the free plan at registration so the allowance exists before
             // first login. The login listener stays as an idempotent safety net.
@@ -59,6 +62,15 @@ class UserAuthService
 
             return $user;
         });
+    }
+
+    /**
+     * Attribution is written after the registration commits, never inside it: an account
+     * must exist even when its campaign cannot be recorded.
+     */
+    private function attachCampaign(User $user): void
+    {
+        DB::afterCommit(fn () => $this->attribution->attachToUser(request(), $user));
     }
 
     public function findLoginUser(string $login): ?User
@@ -214,6 +226,7 @@ class UserAuthService
                 ]);
 
                 $this->consents->recordRegistrationAcceptance($user, $consent);
+                $this->attachCampaign($user);
             } else {
                 $updates = ['email_verified_at' => $user->email_verified_at ?: now()];
                 $unverified = $user->email_verified_at === null;
