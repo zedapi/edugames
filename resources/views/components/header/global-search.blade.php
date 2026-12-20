@@ -6,7 +6,7 @@
     $locale = app()->getLocale();
     $suggestions = [
         ['title' => __('navigation.games'), 'url' => \App\Support\Localization::path('/games')],
-        ['title' => __('games.online_quiz_title'), 'url' => \App\Support\Localization::path('/games/online-quiz')],
+        ['title' => __('games.online_quiz_title'), 'url' => \App\Support\GameCatalogRoutes::guestPath('online_quiz')],
         ['title' => __('materials.crossword_title'), 'url' => \App\Support\Localization::path('/materials/crossword/create')],
         ['title' => __('navigation.videos'), 'url' => \App\Support\Localization::path('/videos')],
     ];

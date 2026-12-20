@@ -15,6 +15,7 @@ use App\Models\VideoLesson;
 use App\Services\Games\GameContentService;
 use App\Support\ContentLanguages;
 use App\Support\DatabaseReadiness;
+use App\Support\GameCatalogRoutes;
 use App\Support\Localization;
 use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Model;
@@ -463,7 +464,7 @@ class SearchDocumentIndexer
         return collect((array) config('games.catalog', []))
             ->map(function (array $game, string $key) use ($locale): array {
                 $routeParams = (array) ($game['route_params'] ?? []);
-                $path = $this->gamePath((string) ($game['route_name'] ?? ''), $routeParams, $key);
+                $path = $this->gamePath(GameCatalogRoutes::routeName($game, false), $routeParams, $key);
 
                 return $this->payload([
                     'document_key' => 'static_game:'.$locale.':'.$key,
@@ -501,7 +502,7 @@ class SearchDocumentIndexer
             'games.true-false.hub' => '/games/true-false',
             'games.odd-one-out.hub' => '/games/odd-one-out',
             'games.online' => '/games/online',
-            'games.online-quiz.hub' => '/games/online-quiz',
+            'games.online-quiz.live' => '/games/online-quiz/live',
             'games.grouping.hub' => '/games/grouping',
             'games.speed-reading.hub' => '/games/speed-reading',
             'games.chess.hub' => '/games/chess',

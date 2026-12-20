@@ -1,4 +1,5 @@
 @php
+    use App\Support\GameCatalogRoutes;
     use App\Support\Localization;
 
     $locale = app()->getLocale();
@@ -10,7 +11,7 @@
     $heroPrimaryLabel = __('home.hero.material_cta');
     $heroGamesLabel = __('home.hero.games_cta');
     $heroPrimaryUrl = auth()->check()
-        ? route('materials.crossword.create', ['locale' => $locale])
+        ? route('materials.index', ['locale' => $locale])
         : $registrationTargetUrl;
     $heroSecondaryUrl = route('games.index', ['locale' => $locale]);
     $homepageImage = static function (string $path): array {
@@ -45,10 +46,7 @@
             'title' => __((string) ($game['label'] ?? 'games.page_title')),
             'description' => __((string) ($game['description'] ?? 'games.page_subtitle')),
             'image' => $homepageImage((string) ($game['image'] ?? 'images/games/b12d909c-863c-54ce-8bbb-5a06231abc40.webp')),
-            'url' => route(
-                (string) ($game['route_name'] ?? 'games.index'),
-                ['locale' => $locale, ...((array) ($game['route_params'] ?? []))],
-            ),
+            'url' => GameCatalogRoutes::url($game, auth()->check(), $locale),
         ])
         ->values()
         ->all();
@@ -91,7 +89,7 @@
     $productCards = [
         ['key' => 'games', 'image' => $homepageImage('images/home/products/7a1ab5b7-bbb6-5354-b773-cc826b378eba.webp'), 'url' => route('games.index', ['locale' => $locale])],
         ['key' => 'materials', 'image' => $homepageImage('images/home/products/0e4a1082-eef8-58a3-83b3-d32f59f9ef4a.webp'), 'url' => $materialsUrl],
-        ['key' => 'quiz', 'image' => $homepageImage('images/home/products/035057a5-7222-58d8-bf04-8dd2c46cb62a.webp'), 'url' => route('games.online-quiz.hub', ['locale' => $locale])],
+        ['key' => 'quiz', 'image' => $homepageImage('images/home/products/035057a5-7222-58d8-bf04-8dd2c46cb62a.webp'), 'url' => GameCatalogRoutes::url(GameCatalogRoutes::entry('online_quiz'), auth()->check(), $locale)],
         ['key' => 'videos', 'image' => $homepageImage('images/home/products/e05e4bff-71c6-5a7c-9187-22980e44209e.webp'), 'url' => route('videos.index', ['locale' => $locale])],
         ['key' => 'blog', 'image' => $homepageImage('images/home/products/ef605c16-f943-598b-bc80-5306fa08d43f.webp'), 'url' => route('blog.index', ['locale' => $locale])],
         ['key' => 'pricing', 'image' => $homepageImage('images/home/products/e66f544d-c76e-5ae9-abbe-2f1c246084dd.webp'), 'url' => route('pricing.index', ['locale' => $locale])],

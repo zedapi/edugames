@@ -5,6 +5,7 @@ namespace App\Services\Search;
 use App\Models\SearchDocument;
 use App\Models\User;
 use App\Support\DatabaseReadiness;
+use App\Support\GameCatalogRoutes;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
 use App\Support\SearchText;
@@ -337,7 +338,7 @@ class SearchService
     {
         $suggestions = [
             ['title' => __('navigation.games', [], $locale), 'url' => Localization::path('/games', $locale)],
-            ['title' => __('games.online_quiz_title', [], $locale), 'url' => Localization::path('/games/online-quiz', $locale)],
+            ['title' => __('games.online_quiz_title', [], $locale), 'url' => GameCatalogRoutes::guestPath('online_quiz', $locale)],
             ['title' => __('materials.crossword_title', [], $locale), 'url' => Localization::path('/materials/crossword/create', $locale)],
             ['title' => __('navigation.videos', [], $locale), 'url' => Localization::path('/videos', $locale)],
         ];
