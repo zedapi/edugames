@@ -422,29 +422,17 @@ body.sidebar-mobile-open .app-shell-main {
   .app-header__utility-actions {
     gap: 0.375rem;
   }
+}
 
-  .header-global-search__panel {
-    position: fixed;
-    left: var(--header-search-panel-inline-start, max(0.75rem, calc(env(safe-area-inset-left) + 0.75rem)));
-    right: var(--header-search-panel-inline-end, max(0.75rem, calc(env(safe-area-inset-right) + 0.75rem)));
-    top: var(--header-search-panel-top, calc(var(--app-header-offset, 0px) + 0.5rem));
-    margin-top: 0;
-    max-height: calc(100dvh - var(--header-search-panel-top, calc(var(--app-header-offset, 0px) + 0.5rem)) - max(1rem, calc(env(safe-area-inset-bottom) + 1rem)));
+@media (max-width: 374.98px) {
+  .app-header__utility-actions {
+    gap: 0.25rem;
   }
 }
 
 @media (min-width: 640px) and (max-width: 1279.98px) {
   .app-header__utility-actions {
     gap: 0.5rem;
-  }
-
-  .header-global-search__panel {
-    position: fixed;
-    left: var(--header-search-panel-inline-start, 1rem);
-    right: var(--header-search-panel-inline-end, 1rem);
-    top: var(--header-search-panel-top, calc(var(--app-header-offset, 0px) + 0.5rem));
-    margin-top: 0;
-    max-height: calc(100dvh - var(--header-search-panel-top, calc(var(--app-header-offset, 0px) + 0.5rem)) - max(1rem, calc(env(safe-area-inset-bottom) + 1rem)));
   }
 }
 

@@ -1,8 +1,8 @@
 <header
-    class="app-header sticky top-0 z-[100010] flex w-full border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 xl:z-99999 xl:border-b"
+    class="app-header sticky top-0 z-[100010] flex w-full border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 xl:z-99999"
     @keydown.escape.window="$store.sidebar.setMobileOpen(false)">
-    <div class="app-header__inner flex min-w-0 grow items-center gap-2 px-3 py-2 sm:gap-3 xl:gap-4 xl:px-6">
-        <div class="app-header__main flex min-h-[4rem] min-w-0 flex-1 items-center gap-2 sm:gap-3 xl:min-h-0 xl:gap-4">
+    <div class="app-header__inner flex min-w-0 grow items-center gap-1 px-2 py-2 2xsm:gap-2 2xsm:px-3 sm:gap-3 xl:gap-4 xl:px-6">
+        <div class="app-header__main flex min-h-16 min-w-0 flex-1 items-center gap-1 2xsm:gap-2 sm:gap-3 xl:min-h-0 xl:gap-4">
 
             <button
                 class="hidden xl:flex items-center justify-center h-10 w-10 shrink-0 text-gray-500 border border-gray-200 rounded-lg dark:border-gray-800 dark:text-gray-400"
