@@ -13,8 +13,9 @@ parallel: `deploy-artefacts` checks the shell and nginx artefacts under `deploy/
 deployment artifact behind the same gate, `Security audit` re-runs the dependency audits
 weekly, and `Lockfile refresh` completes `package-lock.json` on Linux.
 
-`bash scripts/ci-local.sh` reproduces the gate sequence on a development machine; add
-`--quick` to skip the browser suite, the PHP suite, the build and the dependency audits.
+`bash scripts/ci-local.sh` runs the fast gates on a development machine and leaves the build,
+the browser suite, the PHP suite and the dependency audits to Actions; add `--full` to run those
+too, as a change to a risk area does before its push.
 
 ## Requirements
 
