@@ -16,7 +16,7 @@ const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg
 const FIXTURE = JSON.parse(readFileSync(new URL('./support/speed-reading-board.fixture.json', import.meta.url), 'utf8'));
 
 // The budget this page's media is held to, raw bytes, one plate per view.
-const BUDGET = { wide: 95000, narrow: 55000 };
+const BUDGET = { wide: 60000, narrow: 50000 };
 const SCENE = /\/images\/games\/speed-reading\/scene-[a-z-]+\.webp$/;
 
 const page = (locale, theme) => `<!doctype html><html lang="${locale}" class="h-full${theme === 'dark' ? ' dark' : ''}"><head><meta charset="utf-8">
@@ -199,6 +199,25 @@ for (const theme of ['light', 'dark']) {
         }
     });
 }
+
+test('the printed sheet carries the passage and nothing else', async ({ page }) => {
+    await open(page);
+    await page.emulateMedia({ media: 'print' });
+
+    const sheet = await page.evaluate(() => {
+        const hidden = (selector) => getComputedStyle(document.querySelector(selector)).display === 'none';
+
+        return {
+            layer: getComputedStyle(document.querySelector('.sread-board'), '::before').display,
+            topbar: hidden('.game-play-topbar'),
+            controls: hidden('.sread-controls'),
+            paragraph: getComputedStyle(document.querySelector('.sread-paragraph')).display,
+            word: getComputedStyle(document.querySelector('.sread-word')).backgroundImage,
+        };
+    });
+
+    expect(sheet).toMatchObject({ layer: 'none', topbar: true, controls: true, paragraph: 'block', word: 'none' });
+});
 
 for (const locale of ['uz', 'de']) {
     test(`the scene adds no sideways scroll at 320px in ${locale}`, async ({ page }) => {

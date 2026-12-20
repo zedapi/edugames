@@ -121,7 +121,10 @@
 
         <main class="sread-stage">
             @if ($isGuest)
-                <p class="sread-notice">{{ __('speed_reading.board.guest_notice') }}</p>
+                <p class="sread-notice">
+                    <x-menu.icon name="info" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ __('speed_reading.board.guest_notice') }}
+                </p>
             @endif
 
             <p class="sread-notice" role="status" aria-live="polite" x-cloak x-show="message !== ''" x-text="message"></p>
@@ -156,7 +159,7 @@
             </section>
 
             <p class="sread-hint" x-cloak x-show="phase === 'running'">
-                <x-menu.icon name="feather" class="h-4 w-4" aria-hidden="true" />
+                <x-menu.icon name="feather" class="h-4 w-4 shrink-0" aria-hidden="true" />
                 {{ __('speed_reading.board.mode_hint') }}
             </p>
         </main>

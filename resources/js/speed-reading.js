@@ -444,7 +444,6 @@ window.speedReadingBoard = (config = {}) => ({
         this.stopTicker();
         this.phase = 'finished';
         this.message = '';
-        this.play('game_over');
 
         if (this.markedCount === 0) {
             this.playToken = '';
@@ -453,6 +452,7 @@ window.speedReadingBoard = (config = {}) => ({
             return;
         }
 
+        this.play('game_over');
         this.saving = true;
 
         const { ok, status, payload } = await postJson(config.submitUrl, {

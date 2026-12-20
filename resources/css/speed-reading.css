@@ -28,11 +28,6 @@ html.dark .sread-board::before {
     background-image: var(--sread-scene-night, none);
 }
 
-@media print {
-    .sread-board::before {
-        display: none;
-    }
-}
 
 .sread-stage {
     position: relative;
@@ -61,6 +56,7 @@ html.dark .sread-board::before {
     margin: 0 auto;
     width: 100%;
     max-width: 920px;
+    border: 1px solid var(--color-gray-200);
     border-radius: var(--radius-xl);
     background-color: var(--color-white);
     padding: 16px;
@@ -80,6 +76,7 @@ html.dark .sread-board::before {
 }
 
 .dark .sread-surface {
+    border-color: var(--color-gray-700);
     background-color: var(--color-gray-800);
 }
 
@@ -259,6 +256,13 @@ html.dark .sread-board::before {
 }
 
 .sread-notice {
+    margin: 0 auto;
+    display: flex;
+    width: 100%;
+    max-width: 920px;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--color-warning-200);
     border-radius: var(--radius-lg);
     background-color: var(--color-warning-50);
     padding: 12px 16px;
@@ -267,6 +271,7 @@ html.dark .sread-board::before {
 }
 
 .dark .sread-notice {
+    border-color: color-mix(in srgb, var(--color-warning-500) 32%, var(--color-gray-900));
     background-color: color-mix(in srgb, var(--color-warning-500) 16%, var(--color-gray-900));
     color: var(--color-warning-300);
 }
@@ -673,5 +678,32 @@ html.dark .sread-board::before {
 @media (max-width: 639.98px) {
     .sread-topbar-wide {
         display: none;
+    }
+}
+
+@media print {
+    .sread-board::before,
+    .sread-board .game-play-topbar,
+    .sread-controls,
+    .sread-hint,
+    .sread-countdown {
+        display: none;
+    }
+
+    .sread-surface {
+        border: 0;
+        box-shadow: none;
+        padding: 0;
+    }
+
+    .sread-paragraph {
+        display: block;
+        line-height: 1.6;
+    }
+
+    .sread-word {
+        border-color: transparent;
+        background: none;
+        padding: 0;
     }
 }
