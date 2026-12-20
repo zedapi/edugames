@@ -9,7 +9,7 @@
             --sread-scene-night: url('{{ asset('images/games/speed-reading/scene-night.webp') }}');
         }
 
-        @media (max-width: 767.98px) {
+        @media (orientation: portrait) {
             :root {
                 --sread-scene-day: url('{{ asset('images/games/speed-reading/scene-day-sm.webp') }}');
                 --sread-scene-night: url('{{ asset('images/games/speed-reading/scene-night-sm.webp') }}');

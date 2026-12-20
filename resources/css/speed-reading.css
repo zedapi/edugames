@@ -28,8 +28,9 @@ html.dark .sread-board::before {
     background-image: var(--sread-scene-night, none);
 }
 
-@media (max-width: 767.98px) {
+@media (orientation: portrait) {
     .sread-board::before {
+        bottom: var(--sread-controls-height, 0px);
         background-position: center bottom;
     }
 }

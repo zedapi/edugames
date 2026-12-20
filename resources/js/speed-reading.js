@@ -117,6 +117,23 @@ window.speedReadingBoard = (config = {}) => ({
             this.isFullscreen = Boolean(document.fullscreenElement);
         };
         document.addEventListener('fullscreenchange', this.fullscreenListener);
+        this.publishControlsHeight();
+    },
+
+    publishControlsHeight() {
+        const strip = this.$el?.querySelector('.sread-controls');
+
+        if (! strip || typeof ResizeObserver === 'undefined') {
+            return;
+        }
+
+        const publish = () => document.documentElement.style.setProperty('--sread-controls-height', `${Math.ceil(strip.getBoundingClientRect().height)}px`);
+
+        publish();
+        this.controlsObserver = new ResizeObserver(publish);
+        // The strip grows by padding, not by content, when the consent notice stands:
+        // a content-box observation never fires for it.
+        this.controlsObserver.observe(strip, { box: 'border-box' });
     },
 
     get running() {
@@ -522,6 +539,11 @@ window.speedReadingBoard = (config = {}) => ({
         if (this.fullscreenListener) {
             document.removeEventListener('fullscreenchange', this.fullscreenListener);
             this.fullscreenListener = null;
+        }
+
+        if (this.controlsObserver) {
+            this.controlsObserver.disconnect();
+            this.controlsObserver = null;
         }
     },
 });
