@@ -13,7 +13,7 @@ return [
         'games_cta' => 'O\'yinlarni ko\'rish',
         'register_cta' => 'Bepul ro\'yxatdan o\'tish',
         'dashboard_cta' => 'Kabinetni ochish',
-        'reassurance' => 'Barcha asosiy funksiyalar mobil, planshet va desktopda bir xil ishlaydi.',
+        'reassurance' => 'Demo o\'yinni ro\'yxatdan o\'tmasdan, to\'g\'ridan-to\'g\'ri brauzerda boshlaysiz.',
         'metrics' => [
             'formats' => 'o\'yin formati',
             'ai_tools' => 'AI material vositasi',

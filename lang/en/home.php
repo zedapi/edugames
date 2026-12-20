@@ -13,7 +13,7 @@ return [
         'games_cta' => 'Explore games',
         'register_cta' => 'Register free',
         'dashboard_cta' => 'Open dashboard',
-        'reassurance' => 'All core features work the same on mobile, tablet, and desktop.',
+        'reassurance' => 'Start a demo game straight in the browser, without an account.',
         'metrics' => [
             'formats' => 'game formats',
             'ai_tools' => 'AI material tools',

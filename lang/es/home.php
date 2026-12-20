@@ -13,7 +13,7 @@ return [
         'games_cta' => 'Explorar juegos',
         'register_cta' => 'Regístrate gratis',
         'dashboard_cta' => 'Abrir panel',
-        'reassurance' => 'Todas las funciones principales funcionan igual en móvil, tableta y escritorio.',
+        'reassurance' => 'Inicias un juego de demostración directamente en el navegador, sin cuenta.',
         'metrics' => [
             'formats' => 'formatos de juego',
             'ai_tools' => 'herramientas IA',

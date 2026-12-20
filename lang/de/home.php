@@ -13,7 +13,7 @@ return [
         'games_cta' => 'Spiele ansehen',
         'register_cta' => 'Kostenlos registrieren',
         'dashboard_cta' => 'Dashboard öffnen',
-        'reassurance' => 'Alle Kernfunktionen funktionieren auf Handy, Tablet und Desktop gleich.',
+        'reassurance' => 'Ein Demospiel starten Sie direkt im Browser, ohne Konto.',
         'metrics' => [
             'formats' => 'Spielformate',
             'ai_tools' => 'KI-Materialwerkzeuge',

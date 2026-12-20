@@ -22,6 +22,8 @@ class HomeSubjectDiscovery
 
     public const SET_LIMIT = 6;
 
+    private const DEFAULT_DEMO = 'math';
+
     public function __construct(private readonly TugOfWarDemoCatalog $demos) {}
 
     /**
@@ -70,6 +72,30 @@ class HomeSubjectDiscovery
         }
 
         return $this->demoSets($subjectId, $locale);
+    }
+
+    /**
+     * The hero panel's entry: the demo of the subject the chip row has selected, so the
+     * panel opens what the row points at, and a fixed demo when nothing is selected.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function featuredDemo(?int $subjectId, string $locale): ?array
+    {
+        $locale = Localization::normalize($locale) ?? app()->getLocale();
+
+        if ($subjectId !== null) {
+            $demos = $this->demoSets($subjectId, $locale);
+
+            if ($demos !== []) {
+                return $demos[0];
+            }
+        }
+
+        return collect($this->demos->catalog($locale))
+            ->filter(fn (array $entry): bool => (string) ($entry['slug'] ?? '') === self::DEFAULT_DEMO)
+            ->map(fn (array $entry): array => $this->demoCard($entry, $locale))
+            ->first();
     }
 
     /**
@@ -145,18 +171,28 @@ class HomeSubjectDiscovery
 
         return collect($this->demos->catalog($locale))
             ->filter(fn (array $entry): bool => (string) ($entry['source'] ?? '') === $slug)
-            ->map(fn (array $entry): array => [
-                'title' => (string) $entry['title'],
-                'description' => (string) $entry['description'],
-                'language' => $this->languageTag((string) ($entry['language'] ?? 'UZ')),
-                'url' => route('games.tug-of-war.demo.play', ['locale' => $locale, 'slug' => $entry['slug']]),
-                'game' => (string) __((string) config('games.supported_games.'.GameContentService::GAME_TUG_OF_WAR.'.label', 'games.page_title')),
-                'items' => (int) ($entry['questions_count'] ?? 0),
-                'is_demo' => true,
-                'image' => DemoImage::for($entry, DemoImage::HOME_SIZES),
-            ])
+            ->map(fn (array $entry): array => $this->demoCard($entry, $locale))
             ->values()
             ->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $entry
+     * @return array<string, mixed>
+     */
+    private function demoCard(array $entry, string $locale): array
+    {
+        return [
+            'title' => (string) $entry['title'],
+            'description' => (string) $entry['description'],
+            'language' => $this->languageTag((string) ($entry['language'] ?? 'UZ')),
+            'url' => route('games.tug-of-war.demo.play', ['locale' => $locale, 'slug' => $entry['slug']]),
+            'game' => (string) __((string) config('games.supported_games.'.GameContentService::GAME_TUG_OF_WAR.'.label', 'games.page_title')),
+            'items' => (int) ($entry['questions_count'] ?? 0),
+            'is_demo' => true,
+            'badge' => (string) ($entry['badge'] ?? ''),
+            'image' => DemoImage::for($entry, DemoImage::HOME_SIZES),
+        ];
     }
 
     private function publicSetsQuery(): \Illuminate\Database\Eloquent\Builder
