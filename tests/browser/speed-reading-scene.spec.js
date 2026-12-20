@@ -72,6 +72,10 @@ async function open(page, { locale = 'uz', theme = 'light', width = 1280, height
     // resolution rather than during parsing.
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.sread-board'), '::before').backgroundImage.includes('scene-'));
 
+    // app.js owns the theme class, so a dark case that never got one would measure the
+    // light board and pass for the wrong reason.
+    expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark');
+
     return plates;
 }
 
