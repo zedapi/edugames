@@ -282,7 +282,7 @@ return [
                 ],
                 [
                     'title' => '2. Rendimiento y analítica',
-                    'body' => 'Pueden utilizarse tecnologías de analítica o medición para entender mejor el tráfico, el uso de funciones y la calidad del servicio. Estos datos ayudan a detectar problemas y a mejorar gradualmente la plataforma. Si llega a través de un enlace de marketing, una cookie registra durante :attribution_days días de qué campaña se trataba, para poder atribuir su registro a esa campaña; no se usa para crear un perfil sobre usted ni se comparte con quien gestiona la campaña. Si un compañero te invitó con su enlace personal, una cookie registra quién te invitó durante :referral_days días, para que su invitación se tenga en cuenta; solo sabrá que alguien se unió y cuándo, nunca qué páginas has visitado.',
+                    'body' => 'Pueden utilizarse tecnologías de analítica o medición para entender mejor el tráfico, el uso de funciones y la calidad del servicio. Estos datos ayudan a detectar problemas y a mejorar gradualmente la plataforma. Si llega a través de un enlace de marketing, una cookie registra durante :attribution_days días de qué campaña se trataba, para poder atribuir su registro a esa campaña; no se usa para crear un perfil sobre usted ni se comparte con quien gestiona la campaña.',
                 ],
                 [
                     'title' => '3. Control desde el navegador',

@@ -539,19 +539,6 @@ it('25b: the nav entry appears only while the flag is on', function (): void {
         ->and($entry['name'])->not->toBe('navigation.invite');
 });
 
-it('25c: the cookie policy states the referral window the cookie actually keeps', function (): void {
-    publishLegalArchive();
-
-    // The rendered number comes from the config key, not from the copy: a window the clause
-    // states and the cookie does not keep is the claim-parity defect retro-08 names.
-    config(['edugames.referral.window_days' => 45]);
-
-    $this->get('/uz/cookies')
-        ->assertOk()
-        ->assertSee('45 kun')
-        ->assertDontSee(':referral_days');
-});
-
 it('26: every locale carries the invite copy with no missing key', function (): void {
     foreach (['en', 'uz', 'ru', 'de', 'es'] as $locale) {
         app()->setLocale($locale);

@@ -21,19 +21,16 @@ function publishedHashFor(string $document): string
     return $renderer->hash($renderer->renderAllLocales($document));
 }
 
-// `terms` is this file's fixture document because its label is the day it took effect. `cookies`
-// and `privacy` are both labelled a day ahead of theirs, so publishing either without naming the
-// date is refused for a future effective date — a different refusal than any case here is about.
 it('publishes the snapshot at the version config names, under the hash of the rendered text', function (): void {
-    $this->artisan('legal:publish-version', ['document' => 'terms', '--apply' => true])
+    $this->artisan('legal:publish-version', ['document' => 'cookies', '--apply' => true])
         ->assertSuccessful();
 
-    $row = LegalDocumentVersion::current('terms');
+    $row = LegalDocumentVersion::current('cookies');
 
     expect($row)->not->toBeNull()
-        ->and($row->version)->toBe(LegalDocuments::version('terms'))
-        ->and($row->content_hash)->toBe(publishedHashFor('terms'))
-        ->and($row->effective_at->toDateString())->toBe(LegalDocuments::version('terms'))
+        ->and($row->version)->toBe(LegalDocuments::version('cookies'))
+        ->and($row->content_hash)->toBe(publishedHashFor('cookies'))
+        ->and($row->effective_at->toDateString())->toBe(LegalDocuments::version('cookies'))
         ->and($row->published_at)->not->toBeNull()
         ->and($row->material_change)->toBeFalse()
         ->and($row->requires_reacceptance)->toBeFalse()
@@ -103,30 +100,30 @@ it('refuses to rewrite a published version once the text behind it changed', fun
 });
 
 it('writes nothing on a second run over unchanged text', function (): void {
-    $this->artisan('legal:publish-version', ['document' => 'terms', '--apply' => true])
+    $this->artisan('legal:publish-version', ['document' => 'cookies', '--apply' => true])
         ->assertSuccessful();
 
-    $published = LegalDocumentVersion::current('terms');
+    $published = LegalDocumentVersion::current('cookies');
 
     // The second run is two days later, so a silent overwrite moves `published_at` where an
     // immediate re-run would have written the same second back.
     $this->travel(2)->days();
 
-    $this->artisan('legal:publish-version', ['document' => 'terms', '--apply' => true])
+    $this->artisan('legal:publish-version', ['document' => 'cookies', '--apply' => true])
         ->assertSuccessful();
 
-    $stored = LegalDocumentVersion::current('terms');
+    $stored = LegalDocumentVersion::current('cookies');
 
-    expect(LegalDocumentVersion::query()->forDocument('terms')->count())->toBe(1)
+    expect(LegalDocumentVersion::query()->forDocument('cookies')->count())->toBe(1)
         ->and($stored->published_at->equalTo($published->published_at))->toBeTrue()
         ->and($stored->updated_at->equalTo($published->updated_at))->toBeTrue();
 });
 
 it('cannot hold two rows for one document version', function (): void {
-    $this->artisan('legal:publish-version', ['document' => 'terms', '--apply' => true])
+    $this->artisan('legal:publish-version', ['document' => 'cookies', '--apply' => true])
         ->assertSuccessful();
 
-    $published = LegalDocumentVersion::current('terms');
+    $published = LegalDocumentVersion::current('cookies');
 
     expect(fn () => LegalDocumentVersion::query()->create([
         'document' => $published->document,
@@ -142,7 +139,7 @@ it('cannot hold two rows for one document version', function (): void {
 });
 
 it('previews without writing', function (): void {
-    $this->artisan('legal:publish-version', ['document' => 'terms'])
+    $this->artisan('legal:publish-version', ['document' => 'cookies'])
         ->assertSuccessful();
 
     expect(LegalDocumentVersion::query()->count())->toBe(0);
@@ -150,11 +147,8 @@ it('previews without writing', function (): void {
 
 it('publishes a snapshot for every document config/legal.php names a version for', function (): void {
     // `--effective-at` describes one document, so the run over all of them cannot carry it:
-    // privacy and cookies, whose labels run a day ahead of the date they took effect, name
-    // their date first and the sweep then finds them already published.
-    $this->artisan('legal:publish-version', ['document' => 'cookies', '--apply' => true, '--effective-at' => now()->toDateString()])
-        ->assertSuccessful();
-
+    // privacy, whose label runs a day ahead of the date it took effect, names its date first
+    // and the sweep then finds it already published.
     $this->artisan('legal:publish-version', ['document' => 'privacy', '--apply' => true, '--effective-at' => now()->toDateString()])
         ->assertSuccessful();
 
@@ -297,11 +291,10 @@ it('exits non-zero under --check while a configured version is unpublished', fun
     // the command reports success in the exact state that refuses every acceptance (O-109).
     $this->artisan('legal:publish-version --check')->assertExitCode(1);
 
-    // Published under an explicit date because their labels run a day ahead of it. The sweep
-    // below must read those stored dates and not the labels, or --check stays red on an archive
+    // Published under an explicit date because its label runs a day ahead of it. The sweep
+    // below must read that stored date and not the label, or --check stays red on an archive
     // that is complete.
     $this->artisan('legal:publish-version privacy --apply --effective-at='.now()->toDateString())->assertExitCode(0);
-    $this->artisan('legal:publish-version cookies --apply --effective-at='.now()->toDateString())->assertExitCode(0);
 
     $this->artisan('legal:publish-version --check')->assertExitCode(1);
 
