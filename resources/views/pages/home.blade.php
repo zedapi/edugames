@@ -59,6 +59,9 @@
     $cardTextClass = 'mt-3 min-h-12 flex-1 text-sm leading-6 text-gray-500 dark:text-gray-400';
     $cardActionClass = 'mt-5 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-brand-500 px-4 text-center text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900';
     $mediaCardBaseClass = 'group flex h-full flex-col overflow-hidden rounded-[10px] border border-gray-200 bg-gray-50/70 transition hover:-translate-y-0.5 hover:border-brand-200 hover:bg-white hover:shadow-theme-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-800 dark:bg-white/[0.03] dark:hover:border-brand-500/30 dark:hover:bg-white/[0.06]';
+    $subjectChipClass = 'inline-flex min-h-10 items-center rounded-full border px-3.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500';
+    $subjectChipOnClass = 'border-brand-500 bg-brand-500 text-white';
+    $subjectChipOffClass = 'border-gray-200 bg-white text-gray-600 hover:border-brand-200 hover:text-brand-600 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-300 dark:hover:border-brand-500/30';
     $sectionHeaderClass = 'dashboard-page-heading';
     $sectionTextClass = 'dashboard-page-subtitle';
     $iconToneClass = 'bg-brand-50 text-brand-600 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-200 dark:ring-brand-500/20';
@@ -153,26 +156,6 @@
     $onlinePreviewVideo = \App\Support\MediaAsset::url('home/online-preview.mp4');
     $onlinePreviewPoster = asset('images/home/online-preview-poster.webp');
     $onlineScore = ['blue' => 3, 'red' => 3, 'seconds' => 267, 'time' => '04:27'];
-    $subjectImages = collect(app(\App\Services\Games\TugOfWarDemoCatalog::class)->catalog($locale))
-        ->filter(fn (array $entry): bool => trim((string) $entry['image']) !== '')
-        ->mapWithKeys(fn (array $entry): array => [(string) $entry['slug'] => \App\Support\DemoImage::for($entry, \App\Support\DemoImage::HOME_SIZES)])
-        ->all();
-    $subjects = collect([
-        ['key' => 'math', 'slug' => 'math'],
-        ['key' => 'english', 'slug' => 'en'],
-        ['key' => 'russian', 'slug' => 'ru'],
-        ['key' => 'native', 'slug' => 'uz'],
-        ['key' => 'biology', 'slug' => 'biology'],
-        ['key' => 'chemistry', 'slug' => 'chemistry'],
-        ['key' => 'physics', 'slug' => 'physics'],
-        ['key' => 'history', 'slug' => 'history'],
-        ['key' => 'geography', 'slug' => 'geography'],
-        ['key' => 'informatics', 'slug' => 'informatics'],
-        ['key' => 'literature', 'slug' => 'literature'],
-        ['key' => 'turkish', 'slug' => 'tr'],
-    ])
-        ->map(fn (array $subject): array => $subject + ['image' => $subjectImages[$subject['slug']] ?? null])
-        ->all();
     $testimonials = collect([
         ['key' => 'nazokat', 'reactions' => 4],
         ['key' => 'aliya', 'reactions' => 5],
@@ -297,25 +280,39 @@
                 <h2 id="home-subjects-title" class="dashboard-page-title">{{ __('home.subjects.title') }}</h2>
             </div>
             <p class="{{ $sectionTextClass }}">{{ __('home.subjects.subtitle') }}</p>
+            @if ($subjects !== [])
+                <nav aria-label="{{ __('home.subjects.title') }}" class="mt-6 flex flex-wrap gap-2">
+                    <a href="{{ route('home', ['locale' => $locale]) }}" @if ($selectedSubject === null) aria-current="page" @endif class="{{ $subjectChipClass }} {{ $selectedSubject === null ? $subjectChipOnClass : $subjectChipOffClass }}">{{ __('home.subjects.all') }}</a>
+                    @foreach ($subjects as $subject)
+                        @php($isSelected = ($selectedSubject['id'] ?? null) === $subject['id'])
+                        <a href="{{ route('home', ['locale' => $locale, 'subject' => $subject['id']]) }}" @if ($isSelected) aria-current="page" @endif class="{{ $subjectChipClass }} {{ $isSelected ? $subjectChipOnClass : $subjectChipOffClass }}">{{ $subject['name'] }}</a>
+                    @endforeach
+                </nav>
+            @endif
             <div class="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-                @foreach ($subjects as $subject)
-                    @php($subjectName = __('home.subjects.items.'.$subject['key'].'.name'))
-                    <a href="{{ route('games.tug-of-war.demo.play', ['locale' => $locale, 'slug' => $subject['slug']]) }}" class="group flex flex-col overflow-hidden rounded-[10px] border border-gray-200 bg-gray-50/60 transition hover:-translate-y-0.5 hover:border-brand-200 hover:bg-white hover:shadow-theme-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-800 dark:bg-white/[0.03] dark:hover:border-brand-500/30 dark:hover:bg-white/[0.06]">
-                        @if ($subject['image'])
+                @forelse ($subjectSets as $set)
+                    <a href="{{ $set['url'] }}" class="group flex flex-col overflow-hidden rounded-[10px] border border-gray-200 bg-gray-50/60 transition hover:-translate-y-0.5 hover:border-brand-200 hover:bg-white hover:shadow-theme-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-800 dark:bg-white/[0.03] dark:hover:border-brand-500/30 dark:hover:bg-white/[0.06]">
+                        @if ($set['image'])
                             <div class="aspect-[16/9] w-full overflow-hidden border-b border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-gray-900">
-                                <img src="{{ $subject['image']['src'] }}" @if ($subject['image']['srcset'] !== '') srcset="{{ $subject['image']['srcset'] }}" sizes="{{ $subject['image']['sizes'] }}" @endif width="{{ $subject['image']['width'] }}" height="{{ $subject['image']['height'] }}" alt="{{ $subjectName }}" class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" loading="lazy" decoding="async">
+                                <img src="{{ $set['image']['src'] }}" @if ($set['image']['srcset'] !== '') srcset="{{ $set['image']['srcset'] }}" sizes="{{ $set['image']['sizes'] }}" @endif width="{{ $set['image']['width'] }}" height="{{ $set['image']['height'] }}" alt="" class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" loading="lazy" decoding="async">
                             </div>
                         @endif
                         <div class="flex flex-1 flex-col p-4">
-                            <h3 class="text-lg font-semibold leading-7 text-gray-900 dark:text-white">{{ $subjectName }}</h3>
-                            <p class="mt-1 mb-4 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ __('home.subjects.items.'.$subject['key'].'.text') }}</p>
+                            <span class="text-xs font-medium text-brand-600 dark:text-brand-400">{{ $set['game'] }}</span>
+                            <h3 @if ($set['language'] !== '') lang="{{ $set['language'] }}" @endif class="mt-1 text-lg font-semibold leading-7 text-gray-900 dark:text-white">{{ $set['title'] }}</h3>
+                            @if ($set['description'] !== '')
+                                <p @if ($set['language'] !== '') lang="{{ $set['language'] }}" @endif class="mt-1 line-clamp-2 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $set['description'] }}</p>
+                            @endif
+                            <span class="mb-4 mt-2 text-xs text-gray-500 dark:text-gray-400">{{ trans_choice('games.questions_count', $set['items'], ['count' => $set['items']]) }}</span>
                             <span class="mt-auto inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-brand-500 px-4 text-center text-sm font-semibold text-white shadow-theme-sm transition group-hover:bg-brand-600 group-hover:shadow-theme-md">
                                 <x-menu.icon name="play-circle" class="h-4 w-4" aria-hidden="true" />
-                                {{ __('games.play_tug_of_war') }}
+                                {{ __('games.play') }}
                             </span>
                         </div>
                     </a>
-                @endforeach
+                @empty
+                    <p class="text-sm leading-6 text-gray-500 dark:text-gray-400">{{ __('home.subjects.empty') }}</p>
+                @endforelse
             </div>
             <div class="mt-6 flex justify-center">
                 <a href="{{ $onlineGameUrl }}" class="inline-flex items-center gap-2 rounded-[10px] bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900">
