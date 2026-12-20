@@ -67,3 +67,27 @@ it('offers three material tools on the landing page, the math crossword among th
         ->assertOk()
         ->assertSee('/uz/materials/math-crossword/create', false);
 });
+
+it('ships a featured subset of the games catalogue, leaving the rest to the games page', function (): void {
+    $this->seed(PlansSeeder::class);
+
+    $hubPaths = static function (string $html): array {
+        preg_match_all('/href="([^"]*\/games\/[a-z0-9-]+)"/', $html, $matches);
+
+        return array_values(array_unique(array_map(
+            static fn (string $url): string => (string) parse_url(html_entity_decode($url), PHP_URL_PATH),
+            $matches[1],
+        )));
+    };
+
+    $catalog = collect((array) config('games.catalog'))->except(['online_tug_of_war']);
+
+    $home = $hubPaths((string) $this->get('/uz')->assertOk()->getContent());
+    $index = $hubPaths((string) $this->get('/uz/games')->assertOk()->getContent());
+
+    // The landing page carried every catalogue entry, which is what made its games
+    // section as tall as the rest of the page put together.
+    expect(count($home))->toBeLessThan($catalog->count())
+        ->and(count($home))->toBeGreaterThanOrEqual(6)
+        ->and(count($index))->toBeGreaterThan(count($home));
+});

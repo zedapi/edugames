@@ -131,6 +131,7 @@ return [
             'videos' => ['title' => 'Video lessons', 'text' => 'Browse lesson videos and supporting classroom explanations.', 'action' => 'View lessons'],
             'blog' => ['title' => 'Learning resources', 'text' => 'Read articles, guides, and practical teaching suggestions.', 'action' => 'Open blog'],
             'pricing' => ['title' => 'Pricing', 'text' => 'Compare limits and choose the plan that matches your workflow.', 'action' => 'Compare plans'],
+            'faq' => ['title' => 'FAQ', 'text' => 'Review clear answers to the most important questions before getting started.', 'action' => 'View answers'],
         ],
     ],
     'testimonials' => [
@@ -194,16 +195,6 @@ return [
             'reinforce' => ['title' => 'Reinforce a topic', 'text' => 'Revise what you covered through engaging games and questions.'],
             'assess' => ['title' => 'Quick assessment', 'text' => 'Check how well your students understood the topic during the lesson.'],
             'connect' => ['title' => 'Connect students', 'text' => 'Use a PIN, link, or QR code to connect students to the activity in seconds.'],
-        ],
-    ],
-    'resources' => [
-        'eyebrow' => 'Resources',
-        'title' => 'Continue learning and planning',
-        'subtitle' => 'Use video lessons, practical articles, and FAQs to get more value from the platform.',
-        'cards' => [
-            'videos' => ['title' => 'Video lessons', 'text' => 'Open the catalog of platform video lessons.', 'action' => 'Browse videos'],
-            'blog' => ['title' => 'Blog', 'text' => 'Read educational articles and product updates.', 'action' => 'Read articles'],
-            'faq' => ['title' => 'FAQ', 'text' => 'Review clear answers to the most important questions before getting started.', 'action' => 'View answers'],
         ],
     ],
     'faq' => [
