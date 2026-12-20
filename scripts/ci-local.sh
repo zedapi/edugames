@@ -127,7 +127,7 @@ resolve_gate() {
 }
 
 if [ $selecting -eq 1 ] && [ "$list_mode" != 1 ]; then
-  mapfile -t all_labels < <(CI_LOCAL_LIST=1 bash "$0" --base="$base" 2>/dev/null | sed -n 's/^LABEL://p')
+  mapfile -t all_labels < <(CI_LOCAL_LIST=1 bash "$0" --full --base="$base" 2>/dev/null | sed -n 's/^LABEL://p')
   if [ -n "$only" ]; then
     IFS=',' read -ra wanted <<<"$only"
     for want in "${wanted[@]}"; do
@@ -202,15 +202,20 @@ if [ $quick -eq 1 ]; then
   skip "composer audit" "default; --full runs it"
   skip "npm audit gate" "default; --full runs it"
 else
+  # The suites resolve @vite against public/build, as in ci.yml, so the build runs first
+  # whenever either the suites or the asset checks run.
+  if [ $skip_suites -eq 1 ] && [ $skip_analysis -eq 1 ]; then
+    skip "frontend build" "scope: $scope_class"
+  else
+    run "frontend build"          npm run build
+  fi
+  analysis "hashed media"         php scripts/check-hashed-media.php
+  analysis "entry chunk graph"    php scripts/check-entry-chunks.php
   suite "browser tests"           npm run test:browser
   # phpunit.xml pins REDIS_DB=13/14 with force="true", so a second suite running anywhere
   # on this machine shares them and both runs report failures neither can reproduce alone.
   [ $skip_suites -eq 1 ] || echo "  (php suite: no other artisan test may be running on this machine)"
-  suite "php suite"               php artisan test
-  analysis "frontend build"       npm run build
-  # Both read public/build or public/assets, so they can only follow the build above.
-  analysis "hashed media"         php scripts/check-hashed-media.php
-  analysis "entry chunk graph"    php scripts/check-entry-chunks.php
+  suite "php suite"               php artisan test --parallel
   analysis "composer audit"       composer audit --locked --no-interaction
   analysis "npm audit gate"       python3 scripts/npm-audit-gate.py
 fi
