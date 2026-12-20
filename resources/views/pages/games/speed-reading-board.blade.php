@@ -133,7 +133,7 @@
                                         x-bind:aria-current="isCurrent({{ $token['index'] }}) ? 'true' : null"
                                         x-bind:aria-label="wordLabel({{ $token['index'] }}, @js($token['text']))"
                                         x-on:click="mark({{ $token['index'] }})"
-                                    >{{ $token['text'] }}</button>
+                                    >@if ($syllableSplit)@foreach (\App\Services\Reading\UzbekSyllableSplitter::split($token['text']) as $piece)<span class="sread-syllable">{{ $piece }}</span>@endforeach@else{{ $token['text'] }}@endif</button>
                                 @endif
                             @endforeach
                         </p>
@@ -219,7 +219,7 @@
                     <span class="min-w-0">
                         <span class="sread-prepare__title" lang="{{ $passage->language }}">{{ $passage->title }}</span>
                         <span class="sread-prepare__meta">
-                            {{ $languageName }} · {{ __('speed_reading.list.word_count', ['count' => $passage->word_count]) }}@if ($passage->grade_label) · {{ $passage->grade_label }}@endif
+                            {{ $languageName }} · {{ __('speed_reading.list.word_count', ['count' => $passage->word_count]) }}@php($gradeBadge = $passage->gradeBadge() ?? $passage->grade_label)@if ($gradeBadge) · {{ $gradeBadge }}@endif
                         </span>
                     </span>
                 </div>
@@ -233,7 +233,9 @@
                                 class="sread-duration__option"
                                 x-bind:aria-pressed="isChosenDuration({{ $duration }}) ? 'true' : 'false'"
                                 x-on:click="chooseDuration({{ $duration }})"
-                            >{{ __('speed_reading.board.duration_option', ['count' => (int) round($duration / 60)]) }}</button>
+                            >{{ $duration % 60 === 0
+                                ? __('speed_reading.board.duration_option', ['count' => intdiv($duration, 60)])
+                                : __('speed_reading.board.duration_option_seconds', ['count' => $duration]) }}</button>
                         @endforeach
                     </div>
                 </div>

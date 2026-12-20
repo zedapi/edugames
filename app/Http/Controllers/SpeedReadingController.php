@@ -10,6 +10,7 @@ use App\Services\Reading\ReadingPassageService;
 use App\Services\Reading\ReadingPassageText;
 use App\Services\Reading\ReadingProbeScorer;
 use App\Services\Reading\ReadingProbeSession;
+use App\Services\Reading\UzbekSyllableSplitter;
 use App\Support\ApiResponse;
 use App\Support\MediaAssetUrl;
 use App\Support\QueryParam;
@@ -52,7 +53,13 @@ class SpeedReadingController extends Controller
             'language' => QueryParam::string($request, 'language'),
             'search' => QueryParam::string($request, 'q'),
             'grade' => QueryParam::string($request, 'grade'),
-            'grades' => $this->passages->gradeLabels($request->user(), $tab),
+            'grades' => $this->passages->gradeOptions(
+                $request->user(),
+                QueryParam::string($request, 'language'),
+                $tab,
+                $locale,
+                QueryParam::string($request, 'grade'),
+            ),
             'cardImages' => collect($passages->items())
                 ->mapWithKeys(fn (ReadingPassage $passage): array => [
                     $passage->public_id => $this->passages->cardImageUrl($passage, $locale),
@@ -65,16 +72,19 @@ class SpeedReadingController extends Controller
     {
         abort_unless($passage->isReadableBy($request->user()), 404);
 
+        $passage->loadMissing('grade');
+
         return view('pages.games.speed-reading-board', [
             'title' => $passage->title,
             'passage' => $passage,
             'paragraphs' => ReadingPassageText::paragraphs($passage->body),
+            'syllableSplit' => $passage->syllable_split && UzbekSyllableSplitter::supports($passage->language),
             'startUrl' => route('games.speed-reading.start', ['locale' => $locale, 'passage' => $passage->public_id]),
             'submitUrl' => route('games.speed-reading.probes.store', ['locale' => $locale, 'passage' => $passage->public_id]),
             'hubUrl' => route('games.speed-reading.hub', ['locale' => $locale]),
             'historyUrl' => route('games.speed-reading.history', ['locale' => $locale]),
             'isGuest' => $request->user() === null,
-            'durations' => ReadingProbeSession::DURATION_CHOICES,
+            'durations' => ReadingProbeSession::durations(),
             'languageName' => \App\Support\ContentLanguages::map()[$passage->language]['native']
                 ?? strtoupper((string) $passage->language),
         ]);
@@ -171,6 +181,7 @@ class SpeedReadingController extends Controller
             'generateUrl' => route('api.reading.passages.generate', [], false),
             'attemptStatusUrlTemplate' => route('api.materials.attempts.show', ['attempt' => '__ATTEMPT__'], false),
             'coverUrl' => null,
+            'gradeVocabulary' => $this->passages->gradeVocabulary($locale),
         ]);
     }
 
@@ -205,6 +216,7 @@ class SpeedReadingController extends Controller
             'generateUrl' => route('api.reading.passages.generate', [], false),
             'attemptStatusUrlTemplate' => route('api.materials.attempts.show', ['attempt' => '__ATTEMPT__'], false),
             'coverUrl' => $this->passages->coverUrl($passage, $locale),
+            'gradeVocabulary' => $this->passages->gradeVocabulary($locale),
         ]);
     }
 
