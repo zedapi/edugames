@@ -169,7 +169,7 @@ window.speedReadingBoard = (config = {}) => ({
             return;
         }
 
-        for (const name of ['intro', 'puntos']) {
+        for (const name of ['intro', 'puntos', 'fallo', 'game_over']) {
             if (this.sounds[name]) {
                 continue;
             }
@@ -404,6 +404,7 @@ window.speedReadingBoard = (config = {}) => ({
         }
 
         this.marks[this.cursor] = { index: this.cursor, state: 'error' };
+        this.play('fallo');
         this.advance();
     },
 
@@ -443,6 +444,7 @@ window.speedReadingBoard = (config = {}) => ({
         this.stopTicker();
         this.phase = 'finished';
         this.message = '';
+        this.play('game_over');
 
         if (this.markedCount === 0) {
             this.playToken = '';
