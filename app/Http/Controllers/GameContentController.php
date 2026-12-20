@@ -731,17 +731,52 @@ class GameContentController extends Controller
             ['temp_image_uuid', 'temp_image_id'],
         ]);
 
+        $optionRows = collect($questions)
+            ->flatMap(fn (mixed $question): array => is_array($question) && is_array($question['options'] ?? null) ? $question['options'] : [])
+            ->filter(fn (mixed $option): bool => is_array($option))
+            ->values()
+            ->all();
+        $optionMediaAssets = $this->oldInputMediaAssets($request, $optionRows, [
+            ['existing_media_uuid', 'existing_media_id'],
+            ['temp_image_uuid', 'temp_image_id'],
+        ]);
+
         $errors = $request->session()->get('errors');
 
         return collect($questions)
             ->values()
-            ->map(function (array $question, int $index) use ($contentSet, $mediaAssets, $locale, $errors): array {
+            ->map(function (array $question, int $index) use ($contentSet, $mediaAssets, $optionMediaAssets, $locale, $errors): array {
                 $existingMedia = $this->oldInputMediaAsset($mediaAssets, $question, 'existing_media_uuid', 'existing_media_id');
                 $tempMedia = $this->oldInputMediaAsset($mediaAssets, $question, 'temp_image_uuid', 'temp_image_id');
                 $media = $tempMedia ?? $existingMedia;
 
+                $options = is_array($question['options'] ?? null)
+                    ? collect($question['options'])
+                        ->map(function (mixed $option) use ($optionMediaAssets, $contentSet, $locale): mixed {
+                            if (! is_array($option)) {
+                                return $option;
+                            }
+
+                            $optionExistingMedia = $this->oldInputMediaAsset($optionMediaAssets, $option, 'existing_media_uuid', 'existing_media_id');
+                            $optionTempMedia = $this->oldInputMediaAsset($optionMediaAssets, $option, 'temp_image_uuid', 'temp_image_id');
+                            $optionMedia = $optionTempMedia ?? $optionExistingMedia;
+
+                            return [
+                                ...$this->withoutLegacyMediaKeys($option),
+                                'existing_media_uuid' => (string) ($optionExistingMedia->uuid ?? ''),
+                                'temp_image_uuid' => (string) ($optionTempMedia->uuid ?? ''),
+                                'imageName' => (string) ($option['imageName'] ?? ($optionMedia ? $optionMedia->original_name : '')),
+                                'imagePreviewUrl' => $this->games->questionImageUrl($optionMedia, $contentSet, $locale) ?? '',
+                                'existing_image_preview_url' => $this->games->questionImageUrl($optionExistingMedia, $contentSet, $locale) ?? '',
+                                'existing_image_name' => (string) ($optionExistingMedia->original_name ?? ''),
+                            ];
+                        })
+                        ->all()
+                    : ($question['options'] ?? null);
+
                 return [
                     ...$this->withoutLegacyMediaKeys($question),
+                    ...($options !== null ? ['options' => $options] : []),
                     'persistedId' => isset($question['id']) ? (string) $question['id'] : '',
                     'imageName' => (string) ($question['imageName'] ?? $question['image_name'] ?? $media?->original_name ?? ''),
                     'imagePreviewUrl' => $this->games->questionImageUrl($media, $contentSet, $locale) ?? '',

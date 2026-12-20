@@ -2,6 +2,7 @@
 
 namespace App\Services\Reading;
 
+use App\Models\EducationGrade;
 use App\Models\MediaAsset;
 use App\Models\ReadingPassage;
 use App\Models\ReadingProbe;
@@ -35,17 +36,21 @@ class ReadingPassageService
     public function create(?User $owner, array $data): ReadingPassage
     {
         $body = ReadingPassageText::normalize((string) ($data['body'] ?? ''));
+        $language = $this->language($data['language'] ?? null);
+        $grade = $this->resolveGrade($data);
 
-        return DB::transaction(function () use ($owner, $data, $body): ReadingPassage {
+        return DB::transaction(function () use ($owner, $data, $body, $language, $grade): ReadingPassage {
             $cover = $owner instanceof User ? $this->storeCover($owner, $data['cover_image'] ?? null) : null;
 
             return ReadingPassage::query()->create([
                 'public_id' => (string) Str::uuid(),
                 'user_id' => $owner?->getKey(),
                 'title' => trim((string) ($data['title'] ?? '')),
-                'language' => $this->language($data['language'] ?? null),
-                'grade_label' => $this->gradeLabel($data['grade_label'] ?? null),
+                'language' => $language,
+                'grade_label' => $this->gradeLabelFor($grade, $data['grade_label'] ?? null),
+                'grade_id' => $grade?->getKey(),
                 'body' => $body,
+                'syllable_split' => $this->syllableSplit($data['syllable_split'] ?? null, $language),
                 'word_count' => ReadingPassageText::wordCount($body),
                 'visibility' => $this->visibility($data['visibility'] ?? null),
                 'source' => ($data['source'] ?? null) === ReadingPassage::SOURCE_AI
@@ -63,17 +68,27 @@ class ReadingPassageService
     public function update(ReadingPassage $passage, User $owner, array $data): ReadingPassage
     {
         $body = ReadingPassageText::normalize((string) ($data['body'] ?? ''));
+        $language = $this->language($data['language'] ?? null);
+        $grade = $this->resolveGrade($data);
 
-        return DB::transaction(function () use ($passage, $owner, $data, $body): ReadingPassage {
+        return DB::transaction(function () use ($passage, $owner, $data, $body, $language, $grade): ReadingPassage {
             $previousCover = $passage->coverMedia;
             $cover = $this->storeCover($owner, $data['cover_image'] ?? null);
             $removeCover = filter_var($data['remove_cover_image'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
             $passage->fill([
                 'title' => trim((string) ($data['title'] ?? '')),
-                'language' => $this->language($data['language'] ?? null),
-                'grade_label' => $this->gradeLabel($data['grade_label'] ?? null),
+                'language' => $language,
+                // A write that names no grade at all leaves the stored label alone: the form
+                // always submits the picker, so only a partial write reaches this branch, and
+                // a free-text label no grade resolves is the teacher's own and is not theirs
+                // to lose to an unrelated edit.
+                'grade_label' => array_key_exists('grade_id', $data) || array_key_exists('grade_label', $data)
+                    ? $this->gradeLabelFor($grade, $data['grade_label'] ?? null)
+                    : $passage->grade_label,
+                'grade_id' => $grade?->getKey(),
                 'body' => $body,
+                'syllable_split' => $this->syllableSplit($data['syllable_split'] ?? null, $language),
                 'word_count' => ReadingPassageText::wordCount($body),
                 'visibility' => $this->visibility($data['visibility'] ?? null),
             ]);
@@ -127,8 +142,11 @@ class ReadingPassageService
         int $perPage = 24,
         string $scope = self::SCOPE_PUBLIC,
     ): LengthAwarePaginator {
+        // The card prints the author and the verified badge, and
+        // Model::preventLazyLoading is on outside production, so the owner and the
+        // profile are loaded with the page rather than discovered per card.
         $query = $this->scoped($user, $scope)
-            ->with('coverMedia')
+            ->with(['coverMedia', 'grade', 'owner:id,name,is_verified', 'owner.profile:id,user_id,display_name'])
             ->latest('created_at');
 
         if (is_string($language) && $language !== '' && array_key_exists($language, (array) config('content_languages', []))) {
@@ -136,7 +154,16 @@ class ReadingPassageService
         }
 
         if (is_string($grade) && trim($grade) !== '') {
-            $query->where('grade_label', trim($grade));
+            $number = trim($grade);
+
+            // A bookmarked link still carries the free-text label this filter used before
+            // the grade vocabulary landed, so both forms resolve.
+            if (ctype_digit($number)) {
+                $row = $this->gradeByNumber((int) $number);
+                $query->where('grade_id', $row?->getKey() ?? 0);
+            } else {
+                $query->where('grade_label', $number);
+            }
         }
 
         if (is_string($search) && trim($search) !== '') {
@@ -148,18 +175,71 @@ class ReadingPassageService
     }
 
     /**
-     * @return list<string>
+     * The grades the rendered tab actually holds, as the hub filter's options: the value
+     * is the grade number the public `grade` parameter carries, never the row id.
+     *
+     * @return list<array{id: string, name: string}>
      */
-    public function gradeLabels(?User $user, string $scope = self::SCOPE_PUBLIC): array
-    {
+    public function gradeOptions(
+        ?User $user,
+        ?string $language = null,
+        string $scope = self::SCOPE_PUBLIC,
+        ?string $locale = null,
+        ?string $applied = null,
+    ): array {
         // Scoped to the tab being rendered, so the lookup reads one side of the table
         // instead of an OR across both.
-        return $this->scoped($user, $scope)
-            ->whereNotNull('grade_label')
-            ->distinct()
-            ->orderBy('grade_label')
-            ->pluck('grade_label')
-            ->map(static fn ($label): string => (string) $label)
+        $query = $this->scoped($user, $scope)->whereNotNull('grade_id');
+
+        if (is_string($language) && $language !== '' && array_key_exists($language, (array) config('content_languages', []))) {
+            $query->where('language', $language);
+        }
+
+        $gradeIds = $query->distinct()->pluck('grade_id')->map(static fn ($id): int => (int) $id)->all();
+
+        // An applied grade the new language does not hold stays in the list, or the
+        // picker would read "All grades" while the hidden input still filters by it.
+        if (is_string($applied) && ctype_digit($applied)) {
+            $appliedRow = $this->gradeByNumber((int) $applied);
+
+            if ($appliedRow instanceof EducationGrade) {
+                $gradeIds[] = (int) $appliedRow->getKey();
+            }
+        }
+
+        if ($gradeIds === []) {
+            return [];
+        }
+
+        return EducationGrade::query()
+            ->whereIn('id', $gradeIds)
+            ->whereNotNull('number')
+            ->orderBy('number')
+            ->get()
+            ->map(static fn (EducationGrade $grade): array => [
+                'id' => (string) $grade->number,
+                'name' => $grade->localizedName($locale),
+            ])
+            ->all();
+    }
+
+    /**
+     * Every grade a passage may be filed under: the twelve rows of the bound vocabulary,
+     * `0-sinf` included (O-409).
+     *
+     * @return list<array{id: int, number: int, name: string}>
+     */
+    public function gradeVocabulary(?string $locale = null): array
+    {
+        return EducationGrade::query()
+            ->whereNotNull('number')
+            ->orderBy('number')
+            ->get()
+            ->map(static fn (EducationGrade $grade): array => [
+                'id' => (int) $grade->getKey(),
+                'number' => (int) $grade->number,
+                'name' => $grade->localizedName($locale),
+            ])
             ->all();
     }
 
@@ -293,6 +373,12 @@ class ReadingPassageService
             : ReadingPassage::VISIBILITY_PRIVATE;
     }
 
+    private function syllableSplit(mixed $value, string $language): bool
+    {
+        return UzbekSyllableSplitter::supports($language)
+            && filter_var($value, FILTER_VALIDATE_BOOLEAN);
+    }
+
     private function language(mixed $value): string
     {
         $language = is_string($value) ? trim($value) : '';
@@ -302,8 +388,41 @@ class ReadingPassageService
             : (string) config('app.locale', 'uz');
     }
 
-    private function gradeLabel(mixed $value): ?string
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function resolveGrade(array $data): ?EducationGrade
     {
+        $gradeId = $data['grade_id'] ?? null;
+
+        if (is_numeric($gradeId) && (int) $gradeId > 0) {
+            return EducationGrade::query()->find((int) $gradeId);
+        }
+
+        $label = is_string($data['grade_label'] ?? null) ? trim((string) $data['grade_label']) : '';
+
+        if ($label === '' || preg_match('/\d+/', $label, $match) !== 1) {
+            return null;
+        }
+
+        return $this->gradeByNumber((int) $match[0]);
+    }
+
+    private function gradeByNumber(int $number): ?EducationGrade
+    {
+        if ($number < 0 || $number > 11) {
+            return null;
+        }
+
+        return EducationGrade::query()->where('number', $number)->orderBy('id')->first();
+    }
+
+    private function gradeLabelFor(?EducationGrade $grade, mixed $value): ?string
+    {
+        if ($grade instanceof EducationGrade) {
+            return mb_substr((string) $grade->name, 0, 32);
+        }
+
         $label = is_string($value) ? trim($value) : '';
 
         return $label === '' ? null : mb_substr($label, 0, 32);

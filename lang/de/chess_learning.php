@@ -34,6 +34,7 @@ return [
 
     'shell' => [
         'no_moves' => 'Noch keine Züge',
+        'moves' => 'Zugliste',
         'turn_phone' => 'Drehe dein Handy quer, dann ist das Brett größer.',
         'more' => 'Mehr',
         'wide_view' => 'Breite Ansicht',
@@ -43,6 +44,17 @@ return [
         'back_to_setup' => 'Zurück zu den Spieleinstellungen',
         'back_to_lessons' => 'Zurück zu den Lektionen',
         'your_turn' => 'Du bist dran',
+    ],
+
+    'eval' => [
+        'label' => 'Vorteilsleiste',
+        'material' => 'Materialvorteil',
+        'even' => 'Die Stellung ist ausgeglichen',
+        'white' => 'Weiß liegt mit :value vorn',
+        'black' => 'Schwarz liegt mit :value vorn',
+        'material_even' => 'Material ausgeglichen',
+        'material_white' => 'Weiß hat :value mehr Material',
+        'material_black' => 'Schwarz hat :value mehr Material',
     ],
 
     'bot' => [
@@ -66,6 +78,8 @@ return [
         'switch_warn_text' => 'Sagt sofort Bescheid, wenn ein Zug Material verliert.',
         'switch_take' => 'Zurücknehmen',
         'switch_take_text' => 'Nimm einen Zug so oft zurück, wie du willst.',
+        'switch_eval' => 'Vorteilsleiste',
+        'switch_eval_text' => 'Zeigt neben dem Brett, wer vorn liegt.',
         'start' => 'Partie starten',
         'game_title' => 'Computer, Stufe :level',
         'new_game' => 'Neue Partie',

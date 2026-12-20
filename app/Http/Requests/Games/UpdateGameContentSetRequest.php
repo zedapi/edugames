@@ -210,6 +210,8 @@ class UpdateGameContentSetRequest extends FormRequest
             'questions.*.options' => ['nullable', 'array', 'max:4'],
             'questions.*.options.*.text' => ['nullable', 'string', 'max:500'],
             'questions.*.options.*.is_correct' => ['nullable', 'boolean'],
+            ...$this->questionMediaRules('questions.*.options.*.'),
+            'questions.*.options.*.remove_image' => ['nullable', 'boolean'],
         ];
     }
 
@@ -286,17 +288,57 @@ class UpdateGameContentSetRequest extends FormRequest
                 }
 
                 if ($isOddOneOut) {
-                    if ($filledOptions->count() !== 4) {
+                    $itemExists = fn (array $option): bool => trim((string) ($option['text'] ?? '')) !== ''
+                        || (! filter_var($option['remove_image'] ?? false, FILTER_VALIDATE_BOOLEAN)
+                            && ($this->hasMediaIdentifier($option, 'temp_image_uuid', 'temp_image_id')
+                                || $this->hasMediaIdentifier($option, 'existing_media_uuid', 'existing_media_id')));
+
+                    if ($options->filter($itemExists)->count() !== 4) {
                         $validator->errors()->add(
                             "questions.$index.options",
                             __('games.validation.odd_one_out_four_items'),
                         );
-                    } elseif ($filledOptions->map(fn (array $option): string => mb_strtolower(trim((string) $option['text'])))->unique()->count() !== 4) {
+                    } elseif ($filledOptions->map(fn (array $option): string => mb_strtolower(trim((string) $option['text'])))->unique()->count() !== $filledOptions->count()) {
                         $validator->errors()->add(
                             "questions.$index.options",
                             __('games.validation.odd_one_out_distinct_items'),
                         );
                     }
+
+                    $imageIdentifiers = $options
+                        ->reject(fn (array $option): bool => filter_var($option['remove_image'] ?? false, FILTER_VALIDATE_BOOLEAN))
+                        ->map(function (array $option): string {
+                            foreach (['temp_image_uuid', 'temp_image_id', 'existing_media_uuid', 'existing_media_id'] as $key) {
+                                $value = $option[$key] ?? '';
+
+                                if (is_scalar($value) && trim((string) $value) !== '') {
+                                    return trim((string) $value);
+                                }
+                            }
+
+                            return '';
+                        })
+                        ->filter(fn (string $identifier): bool => $identifier !== '');
+
+                    if ($imageIdentifiers->unique()->count() !== $imageIdentifiers->count()) {
+                        $validator->errors()->add(
+                            "questions.$index.options",
+                            __('games.validation.odd_one_out_distinct_images'),
+                        );
+                    }
+
+                    $correctOption = $question['correct_option'] ?? null;
+                    $correctIndex = is_numeric($correctOption) ? (int) $correctOption : -1;
+                    $correctOptionData = $correctIndex >= 0 && $correctIndex <= 3 ? $options->get($correctIndex) : null;
+
+                    if ($correctOptionData === null || ! $itemExists($correctOptionData)) {
+                        $validator->errors()->add(
+                            "questions.$index.correct_option",
+                            __('games.validation.correct_option'),
+                        );
+                    }
+
+                    continue;
                 }
 
                 if ($type === GameContentService::ITEM_TEST) {

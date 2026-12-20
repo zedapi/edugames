@@ -2,6 +2,7 @@
 
 use App\Filament\Pages\Dashboard;
 use App\Filament\Resources\Payments\Widgets\TopPayersWidget;
+use App\Filament\Widgets\Dashboard\AttributionWidget;
 use App\Filament\Widgets\Dashboard\BusinessMetricsWidget;
 use App\Filament\Widgets\Dashboard\ContentBreakdownWidget;
 use App\Filament\Widgets\Dashboard\CountryActivityWidget;
@@ -184,7 +185,7 @@ it('registers each dashboard widget exactly once', function (): void {
     $widgets = (new Dashboard)->getWidgets();
 
     expect($widgets)->toBe(array_unique($widgets))
-        ->and($widgets)->toHaveCount(14);
+        ->and($widgets)->toHaveCount(15);
 });
 
 it('renders the dashboard widgets in the owner-approved order', function (): void {
@@ -192,6 +193,7 @@ it('renders the dashboard widgets in the owner-approved order', function (): voi
         DashboardKpiWidget::class,
         QueuesWidget::class,
         RegistrationsWidget::class,
+        AttributionWidget::class,
         PaymentDynamicsWidget::class,
         FreeGameStatsWidget::class,
         GuestExperimentWidget::class,

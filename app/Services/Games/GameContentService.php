@@ -173,7 +173,7 @@ class GameContentService
                     $this->refusingPurgedMedia(
                         'questions.'.$index.'.image',
                         fn (): string => $this->contentQuestionTitle($questions, $index),
-                        fn (): ContentItem => $this->createQuestion($owner, $set, $question, $questionFiles[$index]['image'] ?? null, $index),
+                        fn (): ContentItem => $this->createQuestion($owner, $set, $question, $questionFiles[$index]['image'] ?? null, $index, $gameKey),
                     );
                 }
             }
@@ -287,6 +287,7 @@ class GameContentService
                             $questionFiles[$index]['image'] ?? null,
                             $index,
                             $existingItem,
+                            $gameKey,
                         ),
                     );
 
@@ -294,11 +295,18 @@ class GameContentService
                 }
 
                 $itemsToDelete = $set->items()
-                    ->with(['options', 'media'])
+                    ->with(['options.media', 'media'])
                     ->when($retainedItemIds !== [], fn ($query) => $query->whereNotIn('id', $retainedItemIds))
                     ->get();
 
                 foreach ($itemsToDelete as $item) {
+                    if ($gameKey === self::GAME_ODD_ONE_OUT) {
+                        foreach ($item->options as $option) {
+                            $this->deleteMediaAsset($option->media);
+                        }
+                    }
+
+                    MediaAsset::forgetQuestionImageReference(...$item->options->pluck('media_id')->all());
                     $item->options()->delete();
                     $this->deleteMediaAsset($item->media);
                     $item->delete();
@@ -690,6 +698,7 @@ class GameContentService
     {
         $set->loadMissing([
             'items.options' => fn ($query) => $query->orderBy('sort_order'),
+            'items.options.media',
             'items.media',
         ]);
 
@@ -906,11 +915,11 @@ class GameContentService
             return false;
         }
 
-        $options = $item->options->filter(fn (ContentItemOption $option): bool => trim((string) $option->text) !== '');
+        $options = $item->options->filter(fn (ContentItemOption $option): bool => trim((string) $option->text) !== '' || $option->media_id !== null);
 
-        return $options->count() === 4
-            && $item->options->count() === 4
-            && $options->where('is_correct', true)->count() === 1;
+        return $item->options->count() === 4
+            && $options->count() === 4
+            && $item->options->where('is_correct', true)->count() === 1;
     }
 
     /**
@@ -922,10 +931,22 @@ class GameContentService
             'id' => (int) $item->getKey(),
             'prompt' => (string) $item->prompt,
             'options' => $item->options
-                ->map(fn (ContentItemOption $option): array => [
-                    'id' => (int) $option->getKey(),
-                    'text' => trim((string) $option->text),
-                ])
+                ->map(function (ContentItemOption $option) use ($set, $locale): array {
+                    $presented = [
+                        'id' => (int) $option->getKey(),
+                        'text' => trim((string) $option->text),
+                    ];
+
+                    $optionImageUrl = $this->questionImageUrl($option->media, $set, $locale);
+
+                    if ($optionImageUrl) {
+                        $presented['imageUrl'] = $this->questionImageVariantUrl($option->media, 'small', $set, $locale) ?? $optionImageUrl;
+                    } elseif ($option->media_id !== null || $this->mediaIsUnusable($option->media)) {
+                        $presented['imageUnavailable'] = true;
+                    }
+
+                    return $presented;
+                })
                 ->shuffle()
                 ->values()
                 ->all(),
@@ -1430,9 +1451,9 @@ class GameContentService
         return $this->hasher->fastHash($text);
     }
 
-    private function createQuestion(User $owner, ContentSet $set, array $question, mixed $image, int $index): ContentItem
+    private function createQuestion(User $owner, ContentSet $set, array $question, mixed $image, int $index, string $gameKey): ContentItem
     {
-        return $this->upsertQuestion($owner, $set, $question, $image, $index);
+        return $this->upsertQuestion($owner, $set, $question, $image, $index, null, $gameKey);
     }
 
     /**
@@ -1739,10 +1760,15 @@ class GameContentService
         mixed $image,
         int $index,
         ?ContentItem $existingItem = null,
+        ?string $gameKey = null,
     ): ContentItem {
         $type = $this->normalizeQuestionType((string) ($question['type'] ?? self::ITEM_TEST));
         $media = $this->resolveQuestionMedia($owner, $question, $image, $existingItem);
         $previousMedia = $existingItem?->media;
+        $isOddOneOut = $gameKey === self::GAME_ODD_ONE_OUT;
+        $previousOptions = $isOddOneOut && $existingItem
+            ? $existingItem->options->sortBy('sort_order')->values()
+            : collect();
 
         $item = $existingItem ?? new ContentItem;
         $item->forceFill([
@@ -1751,11 +1777,12 @@ class GameContentService
             'type' => $type,
             'prompt' => trim((string) ($question['prompt'] ?? '')),
             'language' => $set->language,
-            'answer_payload' => $this->answerPayload($type, $question),
+            'answer_payload' => $this->answerPayload($type, $question, $isOddOneOut),
             'sort_order' => $index,
         ])->save();
 
         if ($existingItem) {
+            MediaAsset::forgetQuestionImageReference(...$previousOptions->pluck('media_id')->all());
             $existingItem->options()->delete();
         }
 
@@ -1763,14 +1790,49 @@ class GameContentService
             $this->deleteMediaAsset($previousMedia);
         }
 
-        foreach ($this->questionOptions($type, $question, $set->language) as $optionIndex => $option) {
+        $optionRows = $isOddOneOut
+            ? $this->oddOneOutOptions($question)
+            : $this->questionOptions($type, $question, $set->language);
+        $writtenMediaIds = [];
+
+        foreach ($optionRows as $optionIndex => $option) {
+            $optionMedia = $isOddOneOut
+                ? $this->resolveOptionMedia($owner, $option['input'], $previousOptions->get($optionIndex)?->media)
+                : null;
+
+            if ($isOddOneOut && $option['text'] === '' && ! $optionMedia) {
+                throw ValidationException::withMessages([
+                    'questions.'.$index.'.options' => __('games.validation.odd_one_out_four_items'),
+                ]);
+            }
+
+            if ($optionMedia) {
+                if (in_array((int) $optionMedia->getKey(), $writtenMediaIds, true)) {
+                    throw ValidationException::withMessages([
+                        'questions.'.$index.'.options' => __('games.validation.odd_one_out_distinct_images'),
+                    ]);
+                }
+
+                $writtenMediaIds[] = (int) $optionMedia->getKey();
+            }
+
             ContentItemOption::query()->create([
                 'item_id' => $item->getKey(),
-                'media_id' => null,
+                'media_id' => $optionMedia?->getKey(),
                 'text' => $option['text'],
                 'is_correct' => $option['is_correct'],
                 'sort_order' => $optionIndex,
             ]);
+        }
+
+        if ($isOddOneOut) {
+            foreach ($previousOptions as $previousOption) {
+                $previousOptionMedia = $previousOption->media;
+
+                if ($previousOptionMedia && ! in_array((int) $previousOptionMedia->getKey(), $writtenMediaIds, true)) {
+                    $this->deleteMediaAsset($previousOptionMedia);
+                }
+            }
         }
 
         return $item;
@@ -2295,7 +2357,7 @@ class GameContentService
         return $question;
     }
 
-    private function answerPayload(string $type, array $question): array
+    private function answerPayload(string $type, array $question, bool $oddOneOut = false): array
     {
         if ($type === self::ITEM_JEOPARDY) {
             return [
@@ -2322,7 +2384,7 @@ class GameContentService
             ];
         }
 
-        $correctOption = collect($this->questionOptions(self::ITEM_TEST, $question, null))
+        $correctOption = collect($oddOneOut ? $this->oddOneOutOptions($question) : $this->questionOptions(self::ITEM_TEST, $question, null))
             ->search(fn (array $option): bool => $option['is_correct']);
 
         return [
@@ -2358,6 +2420,41 @@ class GameContentService
             ->filter(fn (array $option): bool => $option['text'] !== '')
             ->values()
             ->all();
+    }
+
+    private function oddOneOutOptions(array $question): array
+    {
+        return collect(array_values($question['options'] ?? []))
+            ->map(fn (mixed $option, int $index): array => [
+                'text' => trim((string) (is_array($option) ? ($option['text'] ?? '') : '')),
+                'is_correct' => $index === (int) ($question['correct_option'] ?? 0),
+                'input' => is_array($option) ? $option : [],
+            ])
+            ->filter(fn (array $option): bool => $option['text'] !== ''
+                || (! filter_var($option['input']['remove_image'] ?? false, FILTER_VALIDATE_BOOLEAN)
+                    && (MediaIdentifier::fromInput($option['input'], 'temp_image_uuid', 'temp_image_id') !== null
+                        || MediaIdentifier::fromInput($option['input'], 'existing_media_uuid', 'existing_media_id') !== null)))
+            ->values()
+            ->all();
+    }
+
+    private function resolveOptionMedia(User $owner, array $option, ?MediaAsset $existingMedia = null): ?MediaAsset
+    {
+        $tempMedia = MediaIdentifier::fromInput($option, 'temp_image_uuid', 'temp_image_id');
+        if ($tempMedia !== null) {
+            return $this->refusingUnusableClaim(fn (): ?MediaAsset => $this->claimQuestionImageAsset($owner, $tempMedia));
+        }
+
+        if (filter_var($option['remove_image'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            return null;
+        }
+
+        $existingMediaIdentifier = MediaIdentifier::fromInput($option, 'existing_media_uuid', 'existing_media_id');
+        if ($existingMediaIdentifier !== null) {
+            return $this->refusingUnusableClaim(fn (): ?MediaAsset => $this->useExistingQuestionImage($owner, $existingMediaIdentifier));
+        }
+
+        return $existingMedia;
     }
 
     private function normalizeQuestionType(string $type): string

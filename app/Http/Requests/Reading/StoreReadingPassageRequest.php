@@ -34,8 +34,9 @@ class StoreReadingPassageRequest extends FormRequest
         return [
             'title' => ['required', 'string', 'min:2', 'max:120'],
             'language' => ['required', 'string', Rule::in(array_keys((array) config('content_languages', [])))],
-            'grade_label' => ['nullable', 'string', 'max:32'],
+            'grade_id' => ['nullable', 'integer', Rule::exists('education_grades', 'id')],
             'body' => ['required', 'string', 'min:40', 'max:20000'],
+            'syllable_split' => ['nullable', 'boolean'],
             'visibility' => ['required', Rule::in([ReadingPassage::VISIBILITY_PRIVATE, ReadingPassage::VISIBILITY_PUBLIC])],
             'cover_image' => ReadingPassageService::coverImageRules(),
             'remove_cover_image' => ['nullable', 'boolean'],
@@ -67,8 +68,9 @@ class StoreReadingPassageRequest extends FormRequest
         return [
             'title' => (string) __('speed_reading.fields.title'),
             'language' => (string) __('speed_reading.fields.language'),
-            'grade_label' => (string) __('speed_reading.fields.grade'),
+            'grade_id' => (string) __('speed_reading.fields.grade'),
             'body' => (string) __('speed_reading.fields.body'),
+            'syllable_split' => (string) __('speed_reading.fields.syllable_split'),
             'visibility' => (string) __('speed_reading.fields.visibility'),
             'cover_image' => (string) __('speed_reading.fields.cover_image'),
         ];

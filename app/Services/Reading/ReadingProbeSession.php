@@ -18,11 +18,25 @@ final class ReadingProbeSession
     public const MAX_ELAPSED_SECONDS = 3600;
 
     /**
-     * The reading lengths the start dialog offers, in seconds.
+     * The reading lengths the start dialog offers, in seconds, when the configuration
+     * names none.
      *
      * @var list<int>
      */
-    public const DURATION_CHOICES = [60, 120, 180, 300];
+    public const DURATION_CHOICES = [30, 60, 120, 180];
+
+    /**
+     * @return list<int>
+     */
+    public static function durations(): array
+    {
+        $configured = array_values(array_filter(
+            array_map(static fn ($seconds): int => (int) $seconds, (array) config('games.speed_reading.durations', [])),
+            static fn (int $seconds): bool => $seconds > 0,
+        ));
+
+        return $configured === [] ? self::DURATION_CHOICES : $configured;
+    }
 
     private const OUTSTANDING_RUNS = 4;
 

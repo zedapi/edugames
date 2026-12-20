@@ -5,8 +5,40 @@ import {closeDialog, h, icon, openDialog} from './dom.js';
 
 const MIN_LOSS = 100;
 
+const measured = new Map();
+
 function toMove(uci) {
     return {from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4, 5) || undefined};
+}
+
+async function measure(engine, fenBefore, uci) {
+    const key = `${fenBefore} ${uci}`;
+    if (measured.has(key)) {
+        return measured.get(key);
+    }
+    const before = await engine.analyse({fen: fenBefore, depth: ANALYSIS.depth, multipv: ANALYSIS.multipv, movetime: ANALYSIS.movetime});
+    if (before.lines.length === 0) {
+        return null;
+    }
+    const best = lineScore(before.lines[0]);
+    const bestUci = before.lines[0].pv[0];
+    let loss = 0;
+    if (bestUci !== uci) {
+        const listed = before.lines.find((line) => line.pv[0] === uci);
+        if (listed) {
+            loss = best - lineScore(listed);
+        } else {
+            const afterBoard = new Chess(fenBefore);
+            afterBoard.move(toMove(uci));
+            if (!afterBoard.isCheckmate()) {
+                const after = await engine.analyse({fen: afterBoard.fen(), depth: ANALYSIS.depth, multipv: 1, movetime: ANALYSIS.movetime});
+                loss = after.lines.length > 0 ? best + lineScore(after.lines[0]) : 0;
+            }
+        }
+    }
+    const outcome = {loss, bestUci};
+    measured.set(key, outcome);
+    return outcome;
 }
 
 export async function reviewGame({engine, moves, color, onProgress = () => {}, limit = 3, isCancelled = () => false}) {
@@ -26,42 +58,22 @@ export async function reviewGame({engine, moves, color, onProgress = () => {}, l
             return null;
         }
         const entry = own[position];
-        const before = await engine.analyse({fen: entry.fenBefore, depth: ANALYSIS.depth, multipv: ANALYSIS.multipv, movetime: ANALYSIS.movetime});
-        if (before.lines.length > 0) {
-            const best = lineScore(before.lines[0]);
-            const bestUci = before.lines[0].pv[0];
-            let loss = 0;
-            if (bestUci !== entry.uci) {
-                const listed = before.lines.find((line) => line.pv[0] === entry.uci);
-                if (listed) {
-                    loss = best - lineScore(listed);
-                } else {
-                    const afterBoard = new Chess(entry.fenBefore);
-                    afterBoard.move(toMove(entry.uci));
-                    if (afterBoard.isCheckmate()) {
-                        loss = 0;
-                    } else {
-                        const after = await engine.analyse({fen: afterBoard.fen(), depth: ANALYSIS.depth, multipv: 1, movetime: ANALYSIS.movetime});
-                        loss = after.lines.length > 0 ? best + lineScore(after.lines[0]) : 0;
-                    }
-                }
-            }
-            if (loss >= MIN_LOSS) {
-                const probe = new Chess(entry.fenBefore);
-                const played = probe.move(toMove(entry.uci)).san;
-                const bestSan = new Chess(entry.fenBefore).move(toMove(bestUci)).san;
-                items.push({
-                    ply: entry.index + 1,
-                    moveNumber: Math.floor(entry.index / 2) + 1,
-                    played: entry.uci,
-                    playedSan: played,
-                    best: bestUci,
-                    bestSan,
-                    fenBefore: entry.fenBefore,
-                    loss,
-                    code: explainMove(entry.fenBefore, bestUci, {engineBest: true}) || 'best',
-                });
-            }
+        const outcome = await measure(engine, entry.fenBefore, entry.uci);
+        if (outcome && outcome.loss >= MIN_LOSS) {
+            const probe = new Chess(entry.fenBefore);
+            const played = probe.move(toMove(entry.uci)).san;
+            const bestSan = new Chess(entry.fenBefore).move(toMove(outcome.bestUci)).san;
+            items.push({
+                ply: entry.index + 1,
+                moveNumber: Math.floor(entry.index / 2) + 1,
+                played: entry.uci,
+                playedSan: played,
+                best: outcome.bestUci,
+                bestSan,
+                fenBefore: entry.fenBefore,
+                loss: outcome.loss,
+                code: explainMove(entry.fenBefore, outcome.bestUci, {engineBest: true}) || 'best',
+            });
         }
         onProgress((position + 1) / own.length);
     }

@@ -29,8 +29,11 @@ class GamePlayStatsService
         private readonly GameSessionState $state,
     ) {}
 
-    public function tryRecordDemoPlay(string $demoSlug, string $gameKey): bool
-    {
+    public function tryRecordDemoPlay(
+        string $demoSlug,
+        string $gameKey,
+        string $context = DailyAnalyticsService::CONTEXT_DEMO,
+    ): bool {
         $slug = trim($demoSlug);
 
         if ($slug === '' || $this->requestedByCrawler()) {
@@ -38,7 +41,7 @@ class GamePlayStatsService
         }
 
         return $this->analytics->tryRecordGamePlay(
-            DailyAnalyticsService::CONTEXT_DEMO,
+            $context,
             $gameKey,
             $slug,
         );
@@ -48,8 +51,11 @@ class GamePlayStatsService
      * @param  array<int, string>  $demoSlugs
      * @return array<string, int>
      */
-    public function demoPlayCounts(array $demoSlugs, string $gameKey): array
-    {
+    public function demoPlayCounts(
+        array $demoSlugs,
+        string $gameKey,
+        string $context = DailyAnalyticsService::CONTEXT_DEMO,
+    ): array {
         $slugs = collect($demoSlugs)
             ->map(fn ($slug): string => trim((string) $slug))
             ->filter()
@@ -66,7 +72,8 @@ class GamePlayStatsService
         // the cached prior/today split no longer carries that day on either side, so a
         // key that survived the fold would under-report until its TTL expired.
         $cacheKey = sprintf(
-            'games:demo-plays:%s:%s:%d:%s',
+            'games:demo-plays:%s:%s:%s:%d:%s',
+            $context,
             $gameKey,
             $today->format('Ymd'),
             $this->analytics->foldVersion(),
@@ -81,7 +88,7 @@ class GamePlayStatsService
                 ->select('subject_key')
                 ->selectRaw('SUM(CASE WHEN stat_date < ? THEN plays_count ELSE 0 END) as prior_plays', [$today->toDateString()])
                 ->selectRaw('SUM(CASE WHEN stat_date = ? THEN plays_count ELSE 0 END) as today_plays', [$today->toDateString()])
-                ->where('game_context', DailyAnalyticsService::CONTEXT_DEMO)
+                ->where('game_context', $context)
                 ->where('game_key', $gameKey)
                 ->whereIn('subject_key', $keys)
                 ->groupBy('subject_key')
@@ -99,7 +106,7 @@ class GamePlayStatsService
         // the Redis-side total a demo that was just played still reads as zero.
         // The flush writes today's row with max() semantics, so the two sources
         // are reconciled with max() rather than added.
-        $pending = $this->analytics->pendingDemoCounts($keys, $gameKey);
+        $pending = $this->analytics->pendingDemoCounts($keys, $gameKey, $context);
         $counts = [];
 
         foreach ($keys as $slug) {

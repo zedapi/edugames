@@ -25,8 +25,12 @@ class ChessPageController extends Controller
         return $this->render($request, $locale, 'ratings', [], ['boards' => $this->pages->boards($request->user())]);
     }
 
-    public function bot(Request $request, string $locale): View
+    public function bot(Request $request, string $locale): View|RedirectResponse
     {
+        if (QueryParam::string($request, 'level') === '') {
+            return redirect()->route('games.chess.hub', ['locale' => $locale, 'setup' => 'computer']);
+        }
+
         return $this->render($request, $locale, 'bot', []);
     }
 
