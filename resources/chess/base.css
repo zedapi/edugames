@@ -903,6 +903,20 @@ html.dark {
     }
 }
 
+@media (min-width: 1536px) {
+    .chess-play {
+        --chess-board-size: min(calc(100vw - 31.75rem), calc(100dvh - 6.5rem - var(--chess-consent-clearance)));
+        grid-template-columns: var(--chess-board-size) 28rem;
+    }
+}
+
+@media (min-width: 2000px) {
+    .chess-play {
+        --chess-board-size: min(calc(100vw - 35.75rem), calc(100dvh - 6.5rem - var(--chess-consent-clearance)));
+        grid-template-columns: var(--chess-board-size) 32rem;
+    }
+}
+
 @media (min-width: 768px) and (max-width: 1023.98px) {
     .chess-play {
         --chess-board-size: min(36rem, 100vw, max(15rem, calc(100dvh - var(--chess-chrome, 19rem) - var(--chess-consent-clearance))));

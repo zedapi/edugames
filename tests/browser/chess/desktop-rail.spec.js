@@ -42,7 +42,7 @@ async function fill(page, plies) {
         }
         moves.append(fragment);
         moves.scrollTop = moves.scrollHeight;
-        return { scrollHeight: moves.scrollHeight, clientHeight: moves.clientHeight };
+        return { scrollHeight: moves.scrollHeight, clientHeight: moves.clientHeight, clientWidth: moves.clientWidth };
     }, plies);
 }
 
@@ -58,6 +58,9 @@ test('a long game scrolls inside the move rail and leaves the desktop page still
         const rail = await fill(page, 270);
         expect(rail.scrollHeight, `${width}x${height}`).toBeGreaterThan(rail.clientHeight);
         expect(rail.clientHeight, `${width}x${height}`).toBeGreaterThanOrEqual(128);
+        if (width >= 1536) {
+            expect(rail.clientWidth, `${width}x${height}`).toBeGreaterThanOrEqual(440);
+        }
         expect(await pageOverflow(page), `${width}x${height}`).toBeLessThanOrEqual(1);
         const after = {
             board: await page.locator('.chess-play__board').boundingBox(),
