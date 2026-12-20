@@ -63,6 +63,8 @@ return [
         ],
         'noindex_routes' => [
             'dashboard',
+            'referrals.link',
+            'referrals.invite',
             'profile',
             'search.index',
             'error-403',

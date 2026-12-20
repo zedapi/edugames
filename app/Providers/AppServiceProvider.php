@@ -239,6 +239,11 @@ class AppServiceProvider extends ServiceProvider
         // oracle no version of the feature can hide (owner decision O-69). A registering
         // visitor types their name once, so ten a minute is generous and a harvester's
         // budget drops to a third.
+        // An invite link is followed by hand, so 30 a minute is generous. A bare `throttle:30,1`
+        // would share one bucket with every other bare limiter.
+        RateLimiter::for('referral.link', fn (Request $request) => Limit::perMinute(30)
+            ->by('referral.link|'.($request->ip() ?: 'unknown')));
+
         RateLimiter::for('auth.username-suggest', function (Request $request) {
             $ip = $request->ip() ?: 'unknown';
 

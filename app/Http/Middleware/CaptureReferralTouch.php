@@ -20,10 +20,14 @@ class CaptureReferralTouch
     /**
      * A `?ref=` on any page counts, not only the short link: the owner's invite text will be
      * pasted with the query string intact as often as it is clicked through `/r/`.
+     *
+     * Gated on the referral flag alone. Reusing `isCountableSurface()`, as the attribution
+     * middleware does, would inherit its bot, ajax, admin and skipped-prefix exclusions and
+     * silently drop an invite a real teacher followed.
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if ($this->referrals->enabled() && RecordVisitorAnalytics::isCountableSurface($request)) {
+        if ($this->referrals->enabled()) {
             try {
                 $this->referrals->captureFromQuery($request);
             } catch (Throwable $exception) {

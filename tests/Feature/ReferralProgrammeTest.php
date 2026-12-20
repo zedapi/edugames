@@ -81,29 +81,56 @@ it('1: mints a well-formed code and keeps returning the same one', function (): 
         ->and($service->codeFor($user->fresh()))->toBe($first);
 });
 
-it('2: resolves its own code and refuses a malformed or unknown one', function (): void {
+it('2: resolves its own code, lower-cased or punctuated, and refuses a malformed one', function (): void {
     $referrer = referrerWithCode();
     $service = app(ReferralService::class);
+    $code = (string) $referrer->referral_code;
 
-    expect($service->resolve($referrer->referral_code)?->getKey())->toBe($referrer->getKey())
+    // A mail client that lower-cases the link still works: §5 normalises before validating.
+    expect($service->resolve($code)?->getKey())->toBe($referrer->getKey())
+        ->and($service->resolve(strtolower($code))?->getKey())->toBe($referrer->getKey())
+        ->and($service->resolve(implode('-', str_split($code, 4)))?->getKey())->toBe($referrer->getKey())
         ->and($service->resolve('ABC'))->toBeNull()
         ->and($service->resolve('ZZZZZZZZ'))->toBeNull()
-        ->and($service->resolve('ABCDEFG!'))->toBeNull();
+        // The ambiguous glyphs D-1 excludes are refused before any query, so a plain
+        // [A-Z0-9]{8} would make this case unwritable.
+        ->and($service->isWellFormed('ABCDEFIO'))->toBeFalse()
+        ->and($service->isWellFormed('ABCDEF01'))->toBeFalse();
 });
 
-it('3: captures the touch from the short link and redirects to a locale home', function (): void {
+it('3: captures the touch and redirects to the localized register page, query intact', function (): void {
     $referrer = referrerWithCode();
 
-    $response = $this->withServerVariables(['HTTP_USER_AGENT' => 'Mozilla/5.0'])
-        ->get('/r/'.$referrer->referral_code);
+    $response = $this->get('/r/'.$referrer->referral_code.'?utm_source=telegram');
 
-    $response->assertRedirect();
-    expect($response->headers->getCookies())->not->toBeEmpty();
+    $response->assertRedirect('/en/register?utm_source=telegram')
+        ->assertSessionHas('referral.touch.r', $referrer->getKey());
+
+    expect(collect($response->headers->getCookies())->map(fn ($cookie) => $cookie->getName()))
+        ->toContain(config('edugames.referral.cookie'));
+});
+
+it('3a: captures a ?ref= arrival even from a client isCountableSurface would exclude', function (): void {
+    $referrer = referrerWithCode();
+
+    // Gated on the referral flag alone: reusing the attribution middleware's surface test would
+    // drop an invite followed from a client it reads as a bot. An empty user agent is the
+    // cheapest such client - isBotAgent() returns true for it outright.
+    $this->withServerVariables(['HTTP_USER_AGENT' => ''])
+        ->get('/en?ref='.$referrer->referral_code)
+        ->assertSessionHas('referral.touch.r', $referrer->getKey());
 });
 
 it('4: redirects rather than 404s on an unknown code, so codes cannot be probed', function (): void {
-    $this->get('/r/ZZZZZZZZ')->assertRedirect();
-    $this->get('/r/'.str_repeat('A', 8))->assertRedirect();
+    $this->get('/r/ZZZZZZZZ')->assertRedirect('/en/register');
+    $this->get('/r/'.str_repeat('A', 8))->assertRedirect('/en/register');
+});
+
+it('4a: the short link answers noindex, so a crawler cannot consume codes', function (): void {
+    config()->set('edugames.seo.index', true);
+
+    $this->get('/r/ZZZZZZZZ')
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
 });
 
 it('5: records a pending referral and qualifies it when the address is verified', function (): void {

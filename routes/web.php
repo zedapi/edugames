@@ -71,7 +71,7 @@ Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 // the visitor's own locale.
 Route::get('/r/{code}', ReferralLinkController::class)
     ->where('code', '[A-Za-z0-9]{1,16}')
-    ->middleware('throttle:60,1,referral-link')
+    ->middleware('throttle:referral.link')
     ->name('referrals.link');
 
 Route::get('/library/covers/{mediaAsset:uuid}/{width}.webp', LibraryCoverThumbnailController::class)
