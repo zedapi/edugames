@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Programa de referidos',
-    'subtitle' => 'Invita a amigos y gana materiales adicionales y días de PLUS.',
+    'subtitle' => 'Invita amigos, gana materiales y PLUS.',
     'your_link' => 'Tu enlace de invitación',
     'copy' => 'Copiar enlace',
     'copied' => 'Copiado',

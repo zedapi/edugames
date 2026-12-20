@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Referral programme',
-    'subtitle' => 'Invite friends and earn extra materials, plus free PLUS time.',
+    'subtitle' => 'Invite friends, earn materials and PLUS.',
     'your_link' => 'Your invite link',
     'copy' => 'Copy link',
     'copied' => 'Copied',
