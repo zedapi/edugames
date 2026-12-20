@@ -34,6 +34,7 @@ return [
 
     'shell' => [
         'no_moves' => 'Hali yurish yo\'q',
+        'moves' => 'Yurishlar ro\'yxati',
         'turn_phone' => 'Taxta kattaroq bo\'lishi uchun telefonni yonboshlatib qo\'ying.',
         'more' => 'Yana',
         'wide_view' => 'Keng ko\'rinish',

@@ -34,6 +34,7 @@ return [
 
     'shell' => [
         'no_moves' => 'Aún no hay jugadas',
+        'moves' => 'Lista de jugadas',
         'turn_phone' => 'Gira el móvil de lado para ver un tablero más grande.',
         'more' => 'Más',
         'wide_view' => 'Vista amplia',

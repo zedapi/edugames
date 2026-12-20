@@ -87,7 +87,7 @@ export function createBoard(options) {
         },
         extensions: [
             {class: Markers, props: {autoMarkers: null, sprite: 'markers.svg'}},
-            {class: Arrows, props: {sprite: 'arrows.svg', headSize: 6, offsetTo: 0.45}},
+            {class: Arrows, props: {sprite: 'arrows.svg', headSize: 2.6, offsetTo: 0.45}},
             {
                 class: Accessibility,
                 props: {

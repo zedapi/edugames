@@ -34,6 +34,7 @@ return [
 
     'shell' => [
         'no_moves' => 'Noch keine Züge',
+        'moves' => 'Zugliste',
         'turn_phone' => 'Drehe dein Handy quer, dann ist das Brett größer.',
         'more' => 'Mehr',
         'wide_view' => 'Breite Ansicht',
