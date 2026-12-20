@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Referral dasturi',
-    'subtitle' => 'Havolangiz orqali qo\'shilib, e-pochtasini tasdiqlagan har bir do\'stingiz sizga har bir materialdan yana bitta beradi, har :interval tasi uchun esa :days kunlik PLUS qo\'shiladi.',
+    'subtitle' => 'Do\'stlaringizni taklif qiling: qo\'shimcha materiallar va bepul PLUS kunlari.',
     'your_link' => 'Sizning taklif havolangiz',
     'copy' => 'Nusxalash',
     'copied' => 'Nusxalandi',
@@ -31,6 +31,8 @@ return [
     'no_rewards' => 'Hali mukofot yo\'q.',
     'nav' => 'Referral',
     'window_note' => 'Do\'stingiz havolangizni ochgandan keyin :days kun ichida ro\'yxatdan o\'tsa, taklif hisobga olinadi.',
+    'cap_note' => 'Kuniga :per_day tagacha, jami :total tagacha taklif hisobga olinadi.',
+    'list_truncated' => 'Eng so\'nggi 50 tasi ko\'rsatilmoqda.',
 
     'status' => [
         'pending' => 'Kutilmoqda',

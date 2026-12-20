@@ -33,7 +33,13 @@ class ReferralDashboardController extends Controller
             ->limit(50)
             ->get();
 
-        $qualified = $referrals->where('status', Referral::STATUS_QUALIFIED)->count();
+        $counts = Referral::query()
+            ->where('referrer_user_id', $user->getKey())
+            ->selectRaw('status, count(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $qualified = (int) $counts->get(Referral::STATUS_QUALIFIED, 0);
         $code = $this->referrals->codeFor($user);
 
         return view('pages.referrals.invite', [
@@ -42,11 +48,13 @@ class ReferralDashboardController extends Controller
             'inviteUrl' => url('/r/'.$code),
             'referrals' => $referrals,
             'qualifiedCount' => $qualified,
-            'pendingCount' => $referrals->where('status', Referral::STATUS_PENDING)->count(),
+            'pendingCount' => (int) $counts->get(Referral::STATUS_PENDING, 0),
             'toNextMilestone' => $interval - ($qualified % $interval),
             'plusDays' => max(0, (int) config('edugames.referral.plus_days', 30)),
             'milestoneInterval' => $interval,
             'windowDays' => max(1, (int) config('edugames.referral.window_days', 30)),
+            'capPerDay' => max(0, (int) config('edugames.referral.max_qualified_per_day', 10)),
+            'capTotal' => max(0, (int) config('edugames.referral.max_qualified_total', 100)),
             'creditRates' => $this->referrals->creditRates(),
             'credits' => FeatureCredit::query()
                 ->where('user_id', $user->getKey())

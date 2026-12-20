@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Referral programme',
-    'subtitle' => 'Every friend who joins on your link and confirms their e-mail earns you one more of each material, and every :interval of them adds :days days of PLUS.',
+    'subtitle' => 'Invite friends and earn extra materials, plus free PLUS time.',
     'your_link' => 'Your invite link',
     'copy' => 'Copy link',
     'copied' => 'Copied',
@@ -31,6 +31,8 @@ return [
     'no_rewards' => 'No rewards yet.',
     'nav' => 'Referral',
     'window_note' => 'An invite counts if your friend registers within :days days of opening your link.',
+    'cap_note' => 'Up to :per_day invites count each day, and :total in total.',
+    'list_truncated' => 'Showing the 50 most recent.',
 
     'status' => [
         'pending' => 'Waiting',

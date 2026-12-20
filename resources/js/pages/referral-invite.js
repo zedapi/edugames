@@ -8,7 +8,7 @@ async function writeToClipboard(text, input) {
         return;
     }
 
-    if (! input) {
+    if (!input) {
         throw new Error('no fallback target');
     }
 
@@ -20,72 +20,69 @@ async function writeToClipboard(text, input) {
     input.blur();
 }
 
-document.addEventListener('alpine:init', () => {
-    window.Alpine.data('referralShare', (url, shareTitle) => ({
-        copied: false,
-        failed: false,
-        qrOpen: false,
-        qrDrawn: false,
-        canShare: false,
-        resetTimer: null,
+window.referralShare = (url, shareTitle) => ({
+    copied: false,
+    failed: false,
+    qrOpen: false,
+    qrDrawn: false,
+    canShare: false,
+    resetTimer: null,
 
-        init() {
-            this.canShare = typeof navigator.share === 'function';
-        },
+    init() {
+        this.canShare = typeof navigator.share === 'function';
+    },
 
-        async copy() {
-            this.failed = false;
+    async copy() {
+        this.failed = false;
 
-            try {
-                await writeToClipboard(url, this.$refs.link);
-                this.copied = true;
-            } catch {
-                this.failed = true;
-            }
+        try {
+            await writeToClipboard(url, this.$refs.link);
+            this.copied = true;
+        } catch {
+            this.failed = true;
+        }
 
-            window.clearTimeout(this.resetTimer);
-            this.resetTimer = window.setTimeout(() => {
-                this.copied = false;
-                this.failed = false;
-            }, COPIED_RESET_MS);
-        },
+        window.clearTimeout(this.resetTimer);
+        this.resetTimer = window.setTimeout(() => {
+            this.copied = false;
+        }, COPIED_RESET_MS);
+    },
 
-        async share() {
-            try {
-                await navigator.share({ title: shareTitle, text: shareTitle, url });
-            } catch {
-                // The user dismissing the sheet rejects the promise; the link is still on the page.
-            }
-        },
+    async share() {
+        try {
+            await navigator.share({ title: shareTitle, text: shareTitle, url });
+        } catch {
+            // The user dismissing the sheet rejects the promise; the link is still on the page.
+        }
+    },
 
-        async toggleQr() {
-            this.qrOpen = ! this.qrOpen;
+    async toggleQr() {
+        this.qrOpen = !this.qrOpen;
 
-            if (! this.qrOpen || this.qrDrawn) {
-                return;
-            }
+        if (!this.qrOpen || this.qrDrawn) {
+            return;
+        }
 
-            await this.$nextTick();
+        await this.$nextTick();
 
-            const canvas = this.$refs.qr;
+        const canvas = this.$refs.qr;
 
-            if (! canvas) {
-                return;
-            }
+        if (!canvas) {
+            return;
+        }
 
-            try {
-                const module = await import('qrcode');
-                const QRCode = module.default || module;
+        try {
+            const module = await import('qrcode');
+            const QRCode = module.default || module;
 
-                await QRCode.toCanvas(canvas, url, {
-                    width: QR_SIZE,
-                    margin: 1,
-                    color: { dark: '#0f172a', light: '#ffffff' },
-                });
-                this.qrDrawn = true;
-            } catch {
-                this.qrOpen = false;
-            }
-        },
-    }));
+            await QRCode.toCanvas(canvas, url, {
+                width: QR_SIZE,
+                margin: 1,
+                color: { dark: '#0f172a', light: '#ffffff' },
+            });
+            this.qrDrawn = true;
+        } catch {
+            this.qrOpen = false;
+        }
+    },
 });
