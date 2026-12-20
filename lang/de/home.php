@@ -56,6 +56,7 @@ return [
             'videos' => ['title' => 'Videolektionen', 'text' => 'Sehen Sie sich Lektionen und erklärende Inhalte an.', 'action' => 'Lektionen ansehen'],
             'blog' => ['title' => 'Lernressourcen', 'text' => 'Lesen Sie Artikel, Anleitungen und praktische Unterrichtstipps.', 'action' => 'Blog öffnen'],
             'pricing' => ['title' => 'Tarife', 'text' => 'Vergleichen Sie Limits und wählen Sie den passenden Tarif.', 'action' => 'Tarife vergleichen'],
+            'faq' => ['title' => 'Häufige Fragen', 'text' => 'Lesen Sie klare Antworten auf die wichtigsten Fragen vor dem Start.', 'action' => 'Antworten ansehen'],
         ],
     ],
     'testimonials' => [
@@ -117,15 +118,6 @@ return [
             'reinforce' => ['title' => 'Thema festigen', 'text' => 'Wiederholen Sie den behandelten Stoff mit spannenden Spielen und Fragen.'],
             'assess' => ['title' => 'Schnelle Lernstandskontrolle', 'text' => 'Prüfen Sie während der Stunde, wie gut die Lernenden das Thema verstanden haben.'],
             'connect' => ['title' => 'Lernende verbinden', 'text' => 'Verbinden Sie Lernende in Sekunden per PIN, Link oder QR-Code mit der Aktivität.'],
-        ],
-    ],
-    'resources' => [
-        'title' => 'Weiter lernen und planen',
-        'subtitle' => 'Nutzen Sie Videolektionen, praktische Artikel und häufige Fragen, um mehr aus der Plattform herauszuholen.',
-        'cards' => [
-            'videos' => ['title' => 'Videolektionen', 'text' => 'Öffnen Sie den Katalog der Plattform-Videolektionen.', 'action' => 'Videos ansehen'],
-            'blog' => ['title' => 'Blog', 'text' => 'Lesen Sie Bildungsartikel und Produktneuigkeiten.', 'action' => 'Artikel lesen'],
-            'faq' => ['title' => 'Häufige Fragen', 'text' => 'Lesen Sie klare Antworten auf die wichtigsten Fragen vor dem Start.', 'action' => 'Antworten ansehen'],
         ],
     ],
     'faq' => [

@@ -42,6 +42,7 @@
     $gameCatalog = collect((array) config('games.catalog', []));
     $featuredGames = $gameCatalog
         ->except(['online_tug_of_war'])
+        ->take(6)
         ->map(fn (array $game): array => [
             'title' => __((string) ($game['label'] ?? 'games.page_title')),
             'description' => __((string) ($game['description'] ?? 'games.page_subtitle')),
@@ -90,12 +91,13 @@
         ],
     ];
     $productCards = [
-        ['key' => 'games', 'image' => $homepageImage('images/home/products/7a1ab5b7-bbb6-5354-b773-cc826b378eba.webp'), 'url' => route('games.index', ['locale' => $locale])],
-        ['key' => 'materials', 'image' => $homepageImage('images/home/products/0e4a1082-eef8-58a3-83b3-d32f59f9ef4a.webp'), 'url' => $materialsUrl],
-        ['key' => 'quiz', 'image' => $homepageImage('images/home/products/035057a5-7222-58d8-bf04-8dd2c46cb62a.webp'), 'url' => GameCatalogRoutes::url(GameCatalogRoutes::entry('online_quiz'), auth()->check(), $locale)],
-        ['key' => 'videos', 'image' => $homepageImage('images/home/products/e05e4bff-71c6-5a7c-9187-22980e44209e.webp'), 'url' => route('videos.index', ['locale' => $locale])],
-        ['key' => 'blog', 'image' => $homepageImage('images/home/products/ef605c16-f943-598b-bc80-5306fa08d43f.webp'), 'url' => route('blog.index', ['locale' => $locale])],
-        ['key' => 'pricing', 'image' => $homepageImage('images/home/products/e66f544d-c76e-5ae9-abbe-2f1c246084dd.webp'), 'url' => route('pricing.index', ['locale' => $locale])],
+        ['key' => 'games', 'icon' => 'game', 'url' => route('games.index', ['locale' => $locale])],
+        ['key' => 'materials', 'icon' => 'article', 'url' => $materialsUrl],
+        ['key' => 'quiz', 'icon' => 'users', 'url' => GameCatalogRoutes::url(GameCatalogRoutes::entry('online_quiz'), auth()->check(), $locale)],
+        ['key' => 'videos', 'icon' => 'play-circle', 'url' => route('videos.index', ['locale' => $locale])],
+        ['key' => 'blog', 'icon' => 'book-open', 'url' => route('blog.index', ['locale' => $locale])],
+        ['key' => 'pricing', 'icon' => 'credit-card', 'url' => route('pricing.index', ['locale' => $locale])],
+        ['key' => 'faq', 'icon' => 'question-circle', 'url' => Localization::path('/', $locale).'#faq'],
     ];
     $howSteps = [
         ['key' => 'choose', 'image' => $homepageImage('images/home/how/37ebc405-1156-5cb0-9e17-d7193eead098.webp')],
@@ -103,14 +105,9 @@
         ['key' => 'share', 'image' => $homepageImage('images/home/how/df03bdf5-6cab-5c9a-918f-047f054115a9.webp')],
     ];
     $proofItems = [
-        ['key' => 'reinforce', 'image' => $homepageImage('images/home/proof/37de3d28-79aa-59ea-82c2-bad82a05961a.webp')],
-        ['key' => 'assess', 'image' => $homepageImage('images/home/proof/7efbd7d3-5f33-56a0-b668-9238e601295b.webp')],
-        ['key' => 'connect', 'image' => $homepageImage('images/home/how/df03bdf5-6cab-5c9a-918f-047f054115a9.webp')],
-    ];
-    $resourceCards = [
-        ['key' => 'videos', 'image' => $homepageImage('images/home/resources/6cfa2d9c-9bc6-5a06-921e-e1a7fa3e9b79.webp'), 'url' => route('videos.index', ['locale' => $locale])],
-        ['key' => 'blog', 'image' => $homepageImage('images/home/resources/a2925ccc-547c-57cf-b974-6892c97d1f9a.webp'), 'url' => route('blog.index', ['locale' => $locale])],
-        ['key' => 'faq', 'image' => $homepageImage('images/home/resources/5f762d0f-c576-5843-a7ad-2b49badf746d.webp'), 'url' => Localization::path('/', $locale).'#faq'],
+        ['key' => 'reinforce', 'icon' => 'refresh'],
+        ['key' => 'assess', 'icon' => 'clipboard-list'],
+        ['key' => 'connect', 'icon' => 'qr-code'],
     ];
     $faqItems = collect(['audience', 'difference', 'start', 'pricing', 'devices'])
         ->map(fn (string $key): array => [
@@ -312,71 +309,18 @@
                     <p class="text-sm leading-6 text-gray-500 dark:text-gray-400">{{ __('home.subjects.empty') }}</p>
                 @endforelse
             </div>
-            <div class="mt-6 flex justify-center">
-                <a href="{{ $onlineGameUrl }}" class="inline-flex items-center gap-2 rounded-[10px] bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900">
-                    {{ __('home.subjects.cta') }}
-                    <x-menu.icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
-                </a>
-            </div>
-        </section>
-
-        {{-- PRODUCT OVERVIEW --}}
-        <section aria-labelledby="home-products-title" class="overflow-hidden rounded-[10px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-            <div class="border-b border-gray-100 px-6 py-5 dark:border-gray-800 sm:px-8">
-                <div class="{{ $sectionHeaderClass }}">
-                    <span class="dashboard-page-icon">
-                        <x-menu.icon name="layout-grid" class="h-6 w-6" aria-hidden="true" />
-                    </span>
-                    <h2 id="home-products-title" class="min-w-0 dashboard-page-title">{{ __('home.products.title') }}</h2>
-                </div>
-                <p class="{{ $sectionTextClass }}">{{ __('home.products.subtitle') }}</p>
-            </div>
-            <div class="grid gap-4 px-6 py-6 sm:grid-cols-2 sm:px-8 md:grid-cols-3">
-                @foreach ($productCards as $product)
-                    <article class="{{ $mediaCardBaseClass }}">
-                        <div class="aspect-[16/9] overflow-hidden border-b border-gray-100 bg-brand-50/60 dark:border-gray-800 dark:bg-gray-900/80">
-                            <img
-                                src="{{ $product['image']['src'] }}"
-                                @if ($product['image']['width']) width="{{ $product['image']['width'] }}" height="{{ $product['image']['height'] }}" @endif
-                                alt=""
-                                class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                                loading="lazy"
-                                decoding="async"
-                                aria-hidden="true"
-                            >
-                        </div>
-                        <div class="flex flex-1 flex-col p-5">
-                            <h3 class="{{ $cardTitleClass }}">{{ __('home.products.cards.'.$product['key'].'.title') }}</h3>
-                            <p class="{{ $cardTextClass }}">{{ __('home.products.cards.'.$product['key'].'.text') }}</p>
-                            <a href="{{ $product['url'] }}" class="{{ $cardActionClass }}">
-                                {{ __('home.products.cards.'.$product['key'].'.action') }}
-                                <x-menu.icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
-                            </a>
-                        </div>
-                    </article>
-                @endforeach
-            </div>
-        </section>
-
-        {{-- GAMES --}}
-        <section class="overflow-hidden rounded-[10px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-            <div class="flex flex-col gap-4 border-b border-gray-100 px-6 py-5 dark:border-gray-800 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-8">
-                <div class="min-w-0 flex-1">
-                    <div class="{{ $sectionHeaderClass }}">
-                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-brand-50 text-brand-600 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-200 dark:ring-brand-500/20">
-                            <x-menu.icon name="game" class="h-5 w-5" aria-hidden="true" />
-                        </span>
-                        <h2 class="min-w-0 dashboard-page-title">{{ __('home.games.section_title') }}</h2>
+            <div class="mt-10 border-t border-gray-100 pt-8 dark:border-gray-800">
+                <div class="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                    <div class="min-w-0 flex-1">
+                        <h3 class="min-w-0 text-lg font-semibold leading-7 text-gray-900 dark:text-white">{{ __('home.games.section_title') }}</h3>
+                        <p class="mt-1 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ __('home.games.section_subtitle') }}</p>
                     </div>
-                    <p class="{{ $sectionTextClass }}">{{ __('home.games.section_subtitle') }}</p>
+                    <a href="{{ route('games.index', ['locale' => $locale]) }}" class="inline-flex shrink-0 self-start items-center gap-2 rounded-[10px] bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 sm:self-auto">
+                        {{ __('home.games.section_cta') }}
+                        <x-menu.icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
+                    </a>
                 </div>
-                <a href="{{ route('games.index', ['locale' => $locale]) }}" class="inline-flex shrink-0 self-start items-center gap-2 rounded-[10px] bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 sm:self-auto">
-                    {{ __('home.games.section_cta') }}
-                    <x-menu.icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
-                </a>
-            </div>
-            <div class="px-6 py-6 sm:px-8">
-                <div class="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+                <div class="mt-6 grid gap-4 sm:grid-cols-2 md:grid-cols-3">
                     @foreach ($featuredGames as $game)
                         <article class="group relative flex flex-col overflow-hidden rounded-[10px] border border-gray-200 bg-white shadow-theme-xs transition hover:-translate-y-1 hover:border-brand-200 hover:shadow-theme-md dark:border-gray-800 dark:bg-gray-900/40 dark:hover:border-brand-500/30">
                             <a href="{{ $game['url'] }}" class="absolute inset-0 z-10 rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900" aria-label="{{ $game['title'] }}"></a>
@@ -384,7 +328,7 @@
                                 <img src="{{ $game['image']['src'] }}" @if ($game['image']['width']) width="{{ $game['image']['width'] }}" height="{{ $game['image']['height'] }}" @endif alt="{{ $game['title'] }}" class="h-full w-full object-cover" loading="lazy">
                             </div>
                             <div class="flex flex-1 flex-col p-4">
-                                <h3 class="text-lg font-semibold tracking-tight text-gray-900 hyphens-auto break-words dark:text-white/90">{{ $game['title'] }}</h3>
+                                <h4 class="text-lg font-semibold tracking-tight text-gray-900 hyphens-auto break-words dark:text-white/90">{{ $game['title'] }}</h4>
                                 <p class="mt-1.5 min-h-12 line-clamp-2 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $game['description'] }}</p>
                                 <span class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-brand-500 px-4 py-2 text-center text-sm font-semibold text-white shadow-theme-sm transition group-hover:bg-brand-600 group-hover:shadow-theme-md">
                                     <x-menu.icon name="play-circle" class="h-4 w-4" aria-hidden="true" />
@@ -544,39 +488,45 @@
                     </li>
                 @endforeach
             </ol>
-        </section>
-
-        {{-- VERIFIED BENEFITS --}}
-        <section aria-labelledby="home-proof-title" class="overflow-hidden rounded-[10px] border border-gray-200 bg-white px-6 py-8 dark:border-gray-800 dark:bg-white/[0.03] sm:px-8">
-            <div class="border-b border-gray-100 pb-5 dark:border-gray-800">
-                <div class="{{ $sectionHeaderClass }}">
-                    <span class="dashboard-page-icon">
-                        <x-menu.icon name="clipboard-list" class="h-6 w-6" aria-hidden="true" />
-                    </span>
-                    <h2 id="home-proof-title" class="min-w-0 dashboard-page-title">{{ __('home.proof.title') }}</h2>
-                </div>
-                <p class="{{ $sectionTextClass }}">{{ __('home.proof.subtitle') }}</p>
+            <div class="mt-10 border-t border-gray-100 pt-8 dark:border-gray-800">
+                <h3 class="text-lg font-semibold leading-7 text-gray-900 dark:text-white">{{ __('home.products.title') }}</h3>
+                <p class="mt-1 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ __('home.products.subtitle') }}</p>
+                <ul class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach ($productCards as $product)
+                        <li>
+                            <a href="{{ $product['url'] }}" class="group flex h-full min-h-10 items-start gap-3 rounded-[10px] border border-gray-200 bg-gray-50/60 p-4 transition hover:border-brand-200 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-800 dark:bg-white/[0.03] dark:hover:border-brand-500/30 dark:hover:bg-white/[0.06]">
+                                <span class="{{ $iconToneClass }} flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]">
+                                    <x-menu.icon :name="$product['icon']" class="h-5 w-5" aria-hidden="true" />
+                                </span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-sm font-semibold leading-6 text-gray-900 dark:text-white">{{ __('home.products.cards.'.$product['key'].'.title') }}</span>
+                                    <span class="mt-0.5 block text-sm leading-6 text-gray-500 dark:text-gray-400">{{ __('home.products.cards.'.$product['key'].'.text') }}</span>
+                                    <span class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 dark:text-brand-400">
+                                        {{ __('home.products.cards.'.$product['key'].'.action') }}
+                                        <x-menu.icon name="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5" aria-hidden="true" />
+                                    </span>
+                                </span>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
             </div>
-            <div class="pt-6 grid gap-4 sm:grid-cols-2 md:grid-cols-3">
-                @foreach ($proofItems as $item)
-                    <article class="{{ $mediaCardBaseClass }}">
-                        <div class="aspect-[16/10] overflow-hidden border-b border-gray-100 bg-brand-50/60 dark:border-gray-800 dark:bg-gray-900/80">
-                            <img
-                                src="{{ $item['image']['src'] }}"
-                                @if ($item['image']['width']) width="{{ $item['image']['width'] }}" height="{{ $item['image']['height'] }}" @endif
-                                alt=""
-                                class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                                loading="lazy"
-                                decoding="async"
-                                aria-hidden="true"
-                            >
-                        </div>
-                        <div class="flex flex-1 flex-col p-5">
-                            <h3 class="{{ $cardTitleClass }}">{{ __('home.proof.items.'.$item['key'].'.title') }}</h3>
-                            <p class="{{ $cardTextClass }}">{{ __('home.proof.items.'.$item['key'].'.text') }}</p>
-                        </div>
-                    </article>
-                @endforeach
+            <div class="mt-10 border-t border-gray-100 pt-8 dark:border-gray-800">
+                <h3 class="text-lg font-semibold leading-7 text-gray-900 dark:text-white">{{ __('home.proof.title') }}</h3>
+                <p class="mt-1 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ __('home.proof.subtitle') }}</p>
+                <ul class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach ($proofItems as $item)
+                        <li class="flex h-full items-start gap-3 rounded-[10px] border border-gray-200 bg-gray-50/60 p-4 dark:border-gray-800 dark:bg-white/[0.03]">
+                            <span class="{{ $iconToneClass }} flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]">
+                                <x-menu.icon :name="$item['icon']" class="h-5 w-5" aria-hidden="true" />
+                            </span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-sm font-semibold leading-6 text-gray-900 dark:text-white">{{ __('home.proof.items.'.$item['key'].'.title') }}</span>
+                                <span class="mt-0.5 block text-sm leading-6 text-gray-500 dark:text-gray-400">{{ __('home.proof.items.'.$item['key'].'.text') }}</span>
+                            </span>
+                        </li>
+                    @endforeach
+                </ul>
             </div>
         </section>
 
@@ -637,44 +587,6 @@
             'activePlanCode' => $activePlanCode,
             'headingLevel' => 'h2',
         ])
-
-        {{-- LEARNING RESOURCES --}}
-        <section aria-labelledby="home-resources-title" class="overflow-hidden rounded-[10px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-            <div class="border-b border-gray-100 px-6 py-5 dark:border-gray-800 sm:px-8">
-                <div class="{{ $sectionHeaderClass }}">
-                    <span class="dashboard-page-icon">
-                        <x-menu.icon name="book-open" class="h-6 w-6" aria-hidden="true" />
-                    </span>
-                    <h2 id="home-resources-title" class="min-w-0 dashboard-page-title">{{ __('home.resources.title') }}</h2>
-                </div>
-                <p class="{{ $sectionTextClass }}">{{ __('home.resources.subtitle') }}</p>
-            </div>
-            <div class="grid gap-4 px-6 py-6 sm:grid-cols-2 sm:px-8 md:grid-cols-3">
-                @foreach ($resourceCards as $resource)
-                    <article class="{{ $mediaCardBaseClass }}">
-                        <div class="aspect-[16/10] overflow-hidden border-b border-gray-100 bg-brand-50/60 dark:border-gray-800 dark:bg-gray-900/80">
-                            <img
-                                src="{{ $resource['image']['src'] }}"
-                                @if ($resource['image']['width']) width="{{ $resource['image']['width'] }}" height="{{ $resource['image']['height'] }}" @endif
-                                alt=""
-                                class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                                loading="lazy"
-                                decoding="async"
-                                aria-hidden="true"
-                            >
-                        </div>
-                        <div class="flex flex-1 flex-col p-5">
-                            <h3 class="{{ $cardTitleClass }}">{{ __('home.resources.cards.'.$resource['key'].'.title') }}</h3>
-                            <p class="{{ $cardTextClass }}">{{ __('home.resources.cards.'.$resource['key'].'.text') }}</p>
-                            <a href="{{ $resource['url'] }}" class="{{ $cardActionClass }}">
-                                {{ __('home.resources.cards.'.$resource['key'].'.action') }}
-                                <x-menu.icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
-                            </a>
-                        </div>
-                    </article>
-                @endforeach
-            </div>
-        </section>
 
         {{-- FAQ --}}
         <section id="faq" aria-labelledby="home-faq-title" class="scroll-mt-24 rounded-[10px] border border-gray-200 bg-white px-6 py-8 dark:border-gray-800 dark:bg-white/[0.03] sm:px-8">

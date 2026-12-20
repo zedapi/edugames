@@ -56,6 +56,7 @@ return [
             'videos' => ['title' => 'Video darslar', 'text' => 'Platformadagi video darslar va tushuntirish materiallarini ko\'ring.', 'action' => 'Darslarni ko\'rish'],
             'blog' => ['title' => 'Foydali resurslar', 'text' => 'Maqolalar, yo\'riqnomalar va darsni yaxshilash bo\'yicha tavsiyalarni o\'qing.', 'action' => 'Blogni ochish'],
             'pricing' => ['title' => 'Tariflar', 'text' => 'Limitlar va imkoniyatlarni solishtirib, mos tarifni tanlang.', 'action' => 'Tariflarni solishtirish'],
+            'faq' => ['title' => 'Savol-javob', 'text' => 'Boshlashdan oldin eng muhim savollarga aniq javoblarni ko\'ring.', 'action' => 'Javoblarni ko\'rish'],
         ],
     ],
     'testimonials' => [
@@ -117,15 +118,6 @@ return [
             'reinforce' => ['title' => 'Mavzuni mustahkamlash', 'text' => 'O\'tilgan mavzuni qiziqarli o\'yin va savollar yordamida takrorlang.'],
             'assess' => ['title' => 'Tezkor baholash', 'text' => 'O\'quvchilarning mavzuni qanchalik tushunganini dars davomida tekshiring.'],
             'connect' => ['title' => 'O\'quvchilarni ulash', 'text' => 'PIN-kod, havola yoki QR-kod orqali o\'quvchilarni faoliyatga bir necha soniyada ulang.'],
-        ],
-    ],
-    'resources' => [
-        'title' => 'O\'rganish va rejalashtirishni davom ettiring',
-        'subtitle' => 'Video darslar, amaliy maqolalar va savol-javoblar orqali platformadan samaraliroq foydalaning.',
-        'cards' => [
-            'videos' => ['title' => 'Video darslar', 'text' => 'Platformadagi video darslar katalogini oching.', 'action' => 'Videolarni ko\'rish'],
-            'blog' => ['title' => 'Blog', 'text' => 'Ta\'limiy maqolalar va mahsulot yangiliklarini o\'qing.', 'action' => 'Maqolalarni o\'qish'],
-            'faq' => ['title' => 'Savol-javob', 'text' => 'Boshlashdan oldin eng muhim savollarga aniq javoblarni ko\'ring.', 'action' => 'Javoblarni ko\'rish'],
         ],
     ],
     'faq' => [
