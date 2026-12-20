@@ -15,8 +15,10 @@ const ORIGIN = 'https://speed-reading-scene.test';
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp3': 'audio/mpeg' };
 const FIXTURE = JSON.parse(readFileSync(new URL('./support/speed-reading-board.fixture.json', import.meta.url), 'utf8'));
 
-// The budget this page's media is held to, raw bytes, one plate per view.
-const BUDGET = { wide: 60000, narrow: 50000 };
+// The budget this page's media is held to, raw bytes, one plate per view. Keyed on
+// orientation, because that is what picks the plate: a 740px-wide landscape phone takes
+// the wide plate and a width-keyed budget would score it against the portrait ceiling.
+const BUDGET = { landscape: 60000, portrait: 50000 };
 const SCENE = /\/images\/games\/speed-reading\/scene-[a-z-]+\.webp$/;
 
 const page = (locale, theme) => `<!doctype html><html lang="${locale}" class="h-full${theme === 'dark' ? ' dark' : ''}"><head><meta charset="utf-8">
@@ -96,12 +98,11 @@ for (const [theme, plate] of [['light', 'scene-day.webp'], ['dark', 'scene-night
         const painted = await layer(page);
 
         expect(painted.image).toContain(plate);
-        expect(painted.image).not.toContain('-sm.webp');
         expect(painted.position).toBe('fixed');
         expect(painted.size).toBe('cover');
 
         expect(plates.map((entry) => entry.path)).toEqual([`/images/games/speed-reading/${plate}`]);
-        expect(plates[0].bytes).toBeLessThanOrEqual(BUDGET.wide);
+        expect(plates[0].bytes).toBeLessThanOrEqual(BUDGET.landscape);
     });
 }
 
@@ -112,7 +113,7 @@ for (const [theme, plate] of [['light', 'scene-day-portrait.webp'], ['dark', 'sc
 
         expect(painted.image).toContain(plate);
         expect(plates.map((entry) => entry.path)).toEqual([`/images/games/speed-reading/${plate}`]);
-        expect(plates[0].bytes).toBeLessThanOrEqual(BUDGET.narrow);
+        expect(plates[0].bytes).toBeLessThanOrEqual(BUDGET.portrait);
     });
 }
 
@@ -217,10 +218,30 @@ test('a landscape phone keeps the wide plate, centred', async ({ page }) => {
     const painted = await layer(page);
 
     expect(painted.image).toContain('scene-day.webp');
-    expect(painted.image).not.toContain('-sm.webp');
+    expect(painted.image).not.toContain('-portrait.webp');
     expect(painted.position).toBe('fixed');
     expect(plates.map((entry) => entry.path)).toEqual(['/images/games/speed-reading/scene-day.webp']);
+    expect(plates[0].bytes).toBeLessThanOrEqual(BUDGET.landscape);
 });
+
+// Fullscreen is the one state the layer could leave: `requestFullscreen()` on an element
+// puts that element in the top layer and nothing outside it is painted. The page asks for
+// it on `documentElement`, so the layer is inside by construction - executed here rather
+// than argued, because the brief's criterion 7 claims it.
+for (const [theme, plate] of [['light', 'scene-day.webp'], ['dark', 'scene-night.webp']]) {
+    test(`the ${theme} scene survives fullscreen`, async ({ page }) => {
+        await open(page, { theme });
+
+        await page.evaluate(() => document.querySelector('.sread-board')._x_dataStack[0].toggleFullscreen());
+        await page.waitForFunction(() => document.fullscreenElement === document.documentElement);
+
+        const painted = await layer(page);
+
+        expect(painted.image).toContain(plate);
+        expect(painted.position).toBe('fixed');
+        expect(painted.zIndex).toBe('0');
+    });
+}
 
 test('the board chrome stays above the scene', async ({ page }) => {
     await open(page);
