@@ -59,6 +59,14 @@ it('keeps the guest and signed-in header fixtures equal to the rendered header',
     $this->seed(PlansSeeder::class);
     $this->swap(Vite::class, guestHeaderMarkingVite());
 
+    // The signed-in row prints the browser-push state, which follows whether this environment
+    // holds VAPID keys, so the fixture would differ between a developer machine and CI.
+    config()->set('edugames.notifications.browser_push.vapid', [
+        'subject' => 'mailto:fixture@example.test',
+        'public_key' => null,
+        'private_key' => null,
+    ]);
+
     $entries = [];
     $headers = [];
     $signedIn = [];
