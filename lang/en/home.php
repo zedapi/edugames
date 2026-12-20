@@ -3,77 +3,11 @@
 return [
     'hero' => [
         'badge' => 'Games and materials',
-        'multilingual_badge' => ':count interface languages',
-        'eyebrow' => 'One interactive education platform for every lesson',
         'title' => 'Educational games and lesson materials platform for teachers',
         'description' => 'Create, save, and share interactive games, AI materials, and ready-to-use classroom resources in one place.',
-        'primary_cta' => 'Explore games',
-        'secondary_cta' => 'View pricing',
         'material_cta' => 'Create material',
         'games_cta' => 'Explore games',
-        'register_cta' => 'Register free',
-        'dashboard_cta' => 'Open dashboard',
         'reassurance' => 'All core features work the same on mobile, tablet, and desktop.',
-        'metrics' => [
-            'formats' => 'game formats',
-            'ai_tools' => 'AI material tools',
-            'languages' => 'interface languages',
-        ],
-        'preview' => [
-            'tabs' => [
-                'games' => 'Games',
-                'materials' => 'AI materials',
-            ],
-            'games' => [
-                'title' => 'Real product preview',
-                'subtitle' => 'See how games and materials look inside the platform before you start.',
-                'cards' => [
-                    'baraban' => [
-                        'title' => 'Baraban',
-                        'meta' => 'A fast lesson game with 12 questions and random selection flow.',
-                        'badge' => 'Classroom',
-                    ],
-                    'tug' => [
-                        'title' => 'Tug of War',
-                        'meta' => 'A two-team real-time format for energetic class competition.',
-                        'badge' => 'Online',
-                    ],
-                    'quiz' => [
-                        'title' => 'Edu Quiz',
-                        'meta' => 'A live quiz managed with PIN, QR, and timer controls.',
-                        'badge' => 'Live',
-                    ],
-                    'crossword' => [
-                        'title' => 'AI crossword',
-                        'meta' => 'Generate a ready crossword and printable result from a topic.',
-                        'badge' => 'AI',
-                    ],
-                ],
-            ],
-            'materials' => [
-                'title' => 'Material creation flow',
-                'subtitle' => 'The preview shows a real workflow: choose a topic and receive a ready result.',
-                'fields' => [
-                    'subject' => 'Subject',
-                    'topic' => 'Topic',
-                    'type' => 'Output type',
-                ],
-                'values' => [
-                    'subject' => 'Biology',
-                    'topic' => 'Cell structure and the main organelles',
-                    'type' => 'AI crossword + worksheet',
-                ],
-                'steps' => [
-                    'subject' => 'Choose the subject area',
-                    'topic' => 'Enter the topic and key concepts',
-                    'type' => 'Select the required material type',
-                    'generate' => 'Generate the result in one click',
-                ],
-                'result_title' => 'Ready outputs',
-                'result_badge' => 'PDF ready',
-                'result_note' => 'Outputs can be saved, downloaded, and reused in later lessons.',
-            ],
-        ],
     ],
     'games' => [
         'section_title' => 'Interactive games',
@@ -81,15 +15,8 @@ return [
         'section_cta' => 'All games',
     ],
     'online' => [
-        'eyebrow' => 'Real time · Online',
         'title' => 'Compete live with your class',
         'subtitle' => 'Split students into two teams, connect them with a QR code or room code, and let them answer questions to win.',
-        'features' => [
-            'join' => ['title' => 'Fast join with a QR code', 'text' => 'Students enter the game room from their phone in seconds.'],
-            'teams' => ['title' => 'Two-team real-time mode', 'text' => 'The blue and red teams compete by answering questions.'],
-            'duration' => ['title' => 'Flexible game length', 'text' => 'Pick a 1, 3, or 5 minute session to fit your lesson.'],
-        ],
-        'subjects_more' => 'Other subjects',
         'score' => [
             'blue' => 'Blue team',
             'red' => 'Red team',
@@ -99,7 +26,6 @@ return [
         'cta' => 'Start the live game',
     ],
     'subjects' => [
-        'eyebrow' => 'Subjects',
         'title' => 'Choose a subject',
         'subtitle' => 'Each subject has questions and interactive games.',
         'cta' => 'View all subjects',
@@ -122,7 +48,6 @@ return [
         'section_title' => 'AI materials',
         'section_subtitle' => 'Create lesson-ready materials quickly and receive printable results.',
         'section_cta' => 'Go to materials',
-        'tool_action' => 'Create material',
         'crossword_title' => 'Crossword',
         'crossword_text' => 'Generate a crossword automatically from words or a lesson topic.',
         'crossword_action' => 'Create crossword',
@@ -134,7 +59,6 @@ return [
         'topic_action' => 'Create topic task',
     ],
     'products' => [
-        'eyebrow' => 'All core tools in one platform',
         'title' => 'Choose the section you need',
         'subtitle' => 'All the main tools in one place: games, materials, quizzes, and more.',
         'cards' => [
@@ -190,7 +114,6 @@ return [
         ],
     ],
     'how' => [
-        'eyebrow' => 'Workflow',
         'title' => 'How EduGames works',
         'subtitle' => 'Create the activity, connect your students, and run the lesson from one place.',
         'steps' => [
@@ -200,7 +123,6 @@ return [
         ],
     ],
     'proof' => [
-        'eyebrow' => 'Use cases',
         'title' => 'How to use it in your lesson',
         'subtitle' => 'The platform covers a teacher’s everyday classroom tasks in one place.',
         'items' => [
@@ -210,7 +132,6 @@ return [
         ],
     ],
     'resources' => [
-        'eyebrow' => 'Resources',
         'title' => 'Continue learning and planning',
         'subtitle' => 'Use video lessons, practical articles, and FAQs to get more value from the platform.',
         'cards' => [
@@ -221,7 +142,6 @@ return [
     ],
     'faq' => [
         'all_link' => 'See all questions',
-        'eyebrow' => 'Key questions',
         'title' => 'Frequently asked questions',
         'subtitle' => 'Clear and formal answers to the most important questions before getting started.',
         'items' => [
@@ -246,11 +166,6 @@ return [
                 'answer' => 'Yes. The main navigation, games catalog, materials, and user workspace are adapted for mobile, tablet, and large screens.',
             ],
         ],
-    ],
-    'cta_strip' => [
-        'title' => 'Unlock more possibilities',
-        'text' => 'Choose the plan that fits your classroom.',
-        'btn' => 'View pricing',
     ],
     'final_cta' => [
         'title' => 'Bring more energy to the lesson today',

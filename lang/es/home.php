@@ -3,77 +3,11 @@
 return [
     'hero' => [
         'badge' => 'Juegos y materiales',
-        'multilingual_badge' => ':count idiomas de interfaz',
-        'eyebrow' => 'Una plataforma educativa interactiva para cada clase',
         'title' => 'Plataforma de juegos educativos y materiales de clase para docentes',
         'description' => 'Crea, guarda y comparte juegos interactivos, materiales IA y recursos listos para el aula en un solo lugar.',
-        'primary_cta' => 'Explorar juegos',
-        'secondary_cta' => 'Ver planes',
         'material_cta' => 'Crear material',
         'games_cta' => 'Explorar juegos',
-        'register_cta' => 'Regístrate gratis',
-        'dashboard_cta' => 'Abrir panel',
         'reassurance' => 'Todas las funciones principales funcionan igual en móvil, tableta y escritorio.',
-        'metrics' => [
-            'formats' => 'formatos de juego',
-            'ai_tools' => 'herramientas IA',
-            'languages' => 'idiomas de interfaz',
-        ],
-        'preview' => [
-            'tabs' => [
-                'games' => 'Juegos',
-                'materials' => 'Materiales IA',
-            ],
-            'games' => [
-                'title' => 'Vista previa del producto real',
-                'subtitle' => 'Mira de inmediato cómo se ven los juegos y materiales dentro de la plataforma.',
-                'cards' => [
-                    'baraban' => [
-                        'title' => 'Baraban',
-                        'meta' => 'Juego rápido para clase con 12 preguntas y selección aleatoria.',
-                        'badge' => 'Clase',
-                    ],
-                    'tug' => [
-                        'title' => 'Tira y afloja',
-                        'meta' => 'Formato en tiempo real para dos equipos y competencia en clase.',
-                        'badge' => 'En línea',
-                    ],
-                    'quiz' => [
-                        'title' => 'Edu Quiz',
-                        'meta' => 'Cuestionario en vivo con acceso por PIN, QR y control de tiempo.',
-                        'badge' => 'En vivo',
-                    ],
-                    'crossword' => [
-                        'title' => 'Crucigrama IA',
-                        'meta' => 'Genera automáticamente un crucigrama y un resultado listo para imprimir.',
-                        'badge' => 'IA',
-                    ],
-                ],
-            ],
-            'materials' => [
-                'title' => 'Flujo de creación de materiales',
-                'subtitle' => 'La vista previa muestra un flujo real: eliges un tema y recibes un resultado listo.',
-                'fields' => [
-                    'subject' => 'Asignatura',
-                    'topic' => 'Tema',
-                    'type' => 'Tipo de resultado',
-                ],
-                'values' => [
-                    'subject' => 'Biología',
-                    'topic' => 'Estructura celular y organelos principales',
-                    'type' => 'Crucigrama IA + hoja de trabajo',
-                ],
-                'steps' => [
-                    'subject' => 'Selecciona el área de la asignatura',
-                    'topic' => 'Introduce el tema y los conceptos clave',
-                    'type' => 'Define el tipo de material necesario',
-                    'generate' => 'Genera el resultado con un clic',
-                ],
-                'result_title' => 'Resultados listos',
-                'result_badge' => 'PDF listo',
-                'result_note' => 'Los resultados se pueden guardar, descargar y reutilizar en clases posteriores.',
-            ],
-        ],
     ],
     'games' => [
         'section_title' => 'Juegos interactivos',
@@ -81,15 +15,8 @@ return [
         'section_cta' => 'Todos los juegos',
     ],
     'online' => [
-        'eyebrow' => 'Tiempo real · En línea',
         'title' => 'Compite en vivo con tu clase',
         'subtitle' => 'Divide a los alumnos en dos equipos, conectalos con un código QR o de sala y deja que respondan preguntas para ganar.',
-        'features' => [
-            'join' => ['title' => 'Acceso rápido con código QR', 'text' => 'Los alumnos entran a la sala de juego desde el móvil en segundos.'],
-            'teams' => ['title' => 'Modo de dos equipos en tiempo real', 'text' => 'Los equipos azul y rojo compiten respondiendo preguntas.'],
-            'duration' => ['title' => 'Duración flexible del juego', 'text' => 'Elige una sesión de 1, 3 o 5 minutos según tu clase.'],
-        ],
-        'subjects_more' => 'Otras asignaturas',
         'score' => [
             'blue' => 'Equipo azul',
             'red' => 'Equipo rojo',
@@ -99,7 +26,6 @@ return [
         'cta' => 'Iniciar el juego en vivo',
     ],
     'subjects' => [
-        'eyebrow' => 'Asignaturas',
         'title' => 'Elige una asignatura',
         'subtitle' => 'Cada asignatura tiene preguntas y juegos interactivos.',
         'cta' => 'Ver todas las asignaturas',
@@ -122,7 +48,6 @@ return [
         'section_title' => 'Materiales IA',
         'section_subtitle' => 'Crea rápidamente materiales para la clase y obtén resultados listos para imprimir.',
         'section_cta' => 'Ir a materiales',
-        'tool_action' => 'Crear material',
         'crossword_title' => 'Crucigrama',
         'crossword_text' => 'Crea automáticamente un crucigrama a partir de palabras o de un tema de clase.',
         'crossword_action' => 'Crear crucigrama',
@@ -134,7 +59,6 @@ return [
         'topic_action' => 'Crear tarea por tema',
     ],
     'products' => [
-        'eyebrow' => 'Todas las herramientas clave en una sola plataforma',
         'title' => 'Elige la sección que necesitas',
         'subtitle' => 'Todas las herramientas principales en un solo lugar: juegos, materiales, cuestionarios y más.',
         'cards' => [
@@ -190,7 +114,6 @@ return [
         ],
     ],
     'how' => [
-        'eyebrow' => 'Flujo de trabajo',
         'title' => 'Cómo funciona EduGames',
         'subtitle' => 'Crea la actividad, conecta a tus alumnos y dirige la clase desde un solo lugar.',
         'steps' => [
@@ -200,7 +123,6 @@ return [
         ],
     ],
     'proof' => [
-        'eyebrow' => 'Casos de uso',
         'title' => 'Cómo usarlo en tu clase',
         'subtitle' => 'La plataforma cubre las tareas diarias del docente en un solo lugar.',
         'items' => [
@@ -210,7 +132,6 @@ return [
         ],
     ],
     'resources' => [
-        'eyebrow' => 'Recursos',
         'title' => 'Sigue aprendiendo y planificando',
         'subtitle' => 'Usa videolecciones, artículos prácticos y preguntas frecuentes para aprovechar mejor la plataforma.',
         'cards' => [
@@ -221,7 +142,6 @@ return [
     ],
     'faq' => [
         'all_link' => 'Ver todas las preguntas',
-        'eyebrow' => 'Preguntas importantes',
         'title' => 'Preguntas frecuentes',
         'subtitle' => 'Respuestas claras y formales a las preguntas más importantes antes de comenzar.',
         'items' => [
@@ -246,11 +166,6 @@ return [
                 'answer' => 'Sí. La navegación principal, el catálogo de juegos, los materiales y el espacio del usuario están adaptados para dispositivos móviles, tabletas y pantallas amplias.',
             ],
         ],
-    ],
-    'cta_strip' => [
-        'title' => 'Desbloquea más posibilidades',
-        'text' => 'Elige el plan que mejor se adapte a tu clase.',
-        'btn' => 'Ver planes',
     ],
     'final_cta' => [
         'title' => 'Dale más energía a tu clase desde hoy',
