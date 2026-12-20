@@ -18,7 +18,7 @@ return [
     'videos' => 'Videolektionen',
     'pricing' => 'Tarife',
     'payments' => 'Zahlungen',
-    'invite' => 'Kollegen einladen',
+    'invite' => 'Empfehlungen',
     'dashboard' => 'Dashboard',
     'profile' => 'Profil',
     'notifications' => 'Benachrichtigungen',

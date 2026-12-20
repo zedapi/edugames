@@ -179,6 +179,7 @@ export default defineConfig({
                 'resources/js/pages/blog-post-form.js',
                 'resources/js/pages/video-form.js',
                 'resources/js/pages/profile-page.js',
+                'resources/js/pages/referral-invite.js',
                 'resources/js/pages/team-checkout.js',
                 'resources/js/jeopardy.js',
                 'resources/js/jeopardy-builder.js',

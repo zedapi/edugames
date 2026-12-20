@@ -18,7 +18,7 @@ return [
     'videos' => 'Video darslar',
     'pricing' => 'Tariflar',
     'payments' => "To'lovlar",
-    'invite' => 'Hamkasblarni taklif qilish',
+    'invite' => 'Referral',
     'dashboard' => 'Dashboard',
     'profile' => 'Profil',
     'notifications' => 'Bildirishnomalar',

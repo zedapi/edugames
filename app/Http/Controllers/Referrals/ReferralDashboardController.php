@@ -34,11 +34,12 @@ class ReferralDashboardController extends Controller
             ->get();
 
         $qualified = $referrals->where('status', Referral::STATUS_QUALIFIED)->count();
+        $code = $this->referrals->codeFor($user);
 
         return view('pages.referrals.invite', [
             'locale' => Localization::normalize($locale) ?? app()->getLocale(),
-            'code' => $this->referrals->codeFor($user),
-            'inviteUrl' => url('/r/'.$this->referrals->codeFor($user)),
+            'code' => $code,
+            'inviteUrl' => url('/r/'.$code),
             'referrals' => $referrals,
             'qualifiedCount' => $qualified,
             'pendingCount' => $referrals->where('status', Referral::STATUS_PENDING)->count(),
