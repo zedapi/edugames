@@ -47,7 +47,7 @@ it('discloses the reading records an account leaves, in every locale', function 
 })->with(array_keys($libraryWord));
 
 it('publishes both edited documents at a version above the one they replace', function (): void {
-    expect(LegalDocuments::version('privacy'))->toBe('2026-12-11')
+    expect(LegalDocuments::version('privacy'))->toBe('2026-12-21')
         ->and(strcmp(LegalDocuments::version('privacy'), '2026-12-06'))->toBeGreaterThan(0)
         ->and(strcmp(LegalDocuments::version('cookies'), '2026-12-11'))->toBeGreaterThanOrEqual(0)
         ->and(strcmp(LegalDocuments::version('cookies'), '2026-12-06'))->toBeGreaterThan(0);
