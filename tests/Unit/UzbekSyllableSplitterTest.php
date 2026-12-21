@@ -108,6 +108,18 @@ it('reads the seam the owner settled on 2026-12-20', function (string $word, str
     ['tangani', 'tan-ga-ni'],
 ]);
 
+// The owner settled the shape on 2026-12-21: `ng` opens a syllable when a vowel follows
+// it and closes one when a consonant or the word end does. The brief's class list named
+// only the second half, so `ingichka` belonged to neither class.
+it('reads an n+g pair before a vowel as a seam and before a consonant as one sound', function (string $word, string $expected): void {
+    expect(syllables($word))->toBe($expected);
+})->with([
+    ['ingichka', 'in-gich-ka'],
+    ['ingliz', 'ing-liz'],
+    ['anglatmaydi', 'ang-lat-may-di'],
+    ['changlash', 'chang-lash'],
+]);
+
 // The owner divides this compound as qi-zil-o'n-gach, on the qizil + o'ngach seam. The
 // splitter has no compound lexicon, so it opens the syllable at the single consonant.
 it('divides a compound only by its letters', function (): void {
