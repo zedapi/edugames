@@ -24,12 +24,15 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class SpeedReadingController extends Controller
 {
     public const GAME_KEY = 'speed-reading';
 
     private const PLAY_COOLDOWN_SECONDS = 60;
+
+    private const PLAY_CEILING_PER_ADDRESS_HOUR = 60;
 
     public function __construct(
         private readonly ReadingPassageService $passages,
@@ -199,11 +202,48 @@ class SpeedReadingController extends Controller
             return;
         }
 
+        if (! $this->withinAddressCeiling($request, $passage)) {
+            return;
+        }
+
         $this->playStats->tryRecordDemoPlay(
             (string) $passage->public_id,
             self::GAME_KEY,
             DailyAnalyticsService::CONTEXT_READING_PASSAGE,
         );
+    }
+
+    /**
+     * The guest identity hashes a client-chosen header, so a rotating `User-Agent` buys
+     * a fresh cooldown slot; the address is not the client's to choose. One passage takes
+     * at most this many counted plays an hour from one address, which carries a class
+     * behind a shared gateway. Every cache fault reads as over the ceiling: the caller
+     * has already spent the play token, so a lost counter tick is the cheap outcome and
+     * a thrown fault would cost the reader the score.
+     */
+    private function withinAddressCeiling(Request $request, ReadingPassage $passage): bool
+    {
+        $key = 'reading:play:address:'.$passage->public_id.':'
+            .sha1((string) ($request->ip() ?: 'unknown')).':'.now()->format('YmdH');
+
+        try {
+            Cache::add($key, 0, now()->addHour());
+
+            $taken = Cache::increment($key);
+
+            if (! is_int($taken)) {
+                return false;
+            }
+
+            // An increment landing on an evicted key recreates it without the window's expiry.
+            if ($taken === 1) {
+                Cache::put($key, $taken, now()->addHour());
+            }
+
+            return $taken <= self::PLAY_CEILING_PER_ADDRESS_HOUR;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     public function history(Request $request, string $locale): View
