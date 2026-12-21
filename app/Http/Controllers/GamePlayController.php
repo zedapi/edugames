@@ -23,6 +23,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Fluent;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -119,9 +120,27 @@ class GamePlayController extends Controller
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return array{json_ld: list<array<string, mixed>>, image: ?string}
      */
-    private function setJsonLd(ContentSet $contentSet, string $canonical): array
+    private function setStructuredData(ContentSet $contentSet, string $canonical, string $gameKey): array
+    {
+        $locale = Localization::contentSetLocale($contentSet);
+        $previousLocale = App::getLocale();
+        // The node describes the canonical document, which is served in the set's own
+        // language whatever the reader's kept preference says (O-310).
+        App::setLocale($locale);
+
+        try {
+            return $this->composeSetStructuredData($contentSet, $canonical, $gameKey);
+        } finally {
+            App::setLocale($previousLocale);
+        }
+    }
+
+    /**
+     * @return array{json_ld: list<array<string, mixed>>, image: ?string}
+     */
+    private function composeSetStructuredData(ContentSet $contentSet, string $canonical, string $gameKey): array
     {
         $title = (string) $contentSet->title;
 
@@ -144,9 +163,10 @@ class GamePlayController extends Controller
         }
 
         $owner = $contentSet->relationLoaded('owner') ? $contentSet->owner : null;
+        $author = $owner === null ? '' : trim((string) ($owner->profile?->display_name ?: $owner->name));
 
-        if ($owner !== null) {
-            $set['author'] = ['@type' => 'Person', 'name' => $contentSet->authorLabel()];
+        if ($author !== '') {
+            $set['author'] = ['@type' => 'Person', 'name' => $author];
         }
 
         $subject = $contentSet->relationLoaded('subject') ? $contentSet->subject?->localizedName() : null;
@@ -155,19 +175,29 @@ class GamePlayController extends Controller
             $set['about'] = ['@type' => 'Thing', 'name' => $subject];
         }
 
-        if ($contentSet->cover_url !== null) {
-            $set['image'] = [Localization::configuredAbsoluteUrl($contentSet->cover_url)];
+        $image = $contentSet->cover_url === null
+            ? null
+            : Localization::configuredAbsoluteUrl($contentSet->cover_url);
+
+        if ($image !== null) {
+            $set['image'] = [$image];
         }
 
         if ($contentSet->updated_at !== null) {
             $set['dateModified'] = $contentSet->updated_at->toAtomString();
         }
 
-        return [$set, StructuredData::gameBreadcrumbs(
-            $title,
-            $canonical,
-            Localization::contentSetLocale($contentSet),
-        )];
+        $hub = $this->gameMeta($gameKey);
+
+        return [
+            'json_ld' => [$set, StructuredData::gameSetBreadcrumbs(
+                (string) $hub['label'],
+                (string) $hub['hub_url'],
+                $title,
+                $canonical,
+            )],
+            'image' => $image,
+        ];
     }
 
     public function show(Request $request, string $locale, ContentSet $contentSet): View
@@ -217,7 +247,12 @@ class GamePlayController extends Controller
 
         // Only here: a play route canonicals to this page, so its structured data
         // would describe a document that is not the one it sits on.
-        $setSeo['json_ld'] = $this->setJsonLd($contentSet, (string) $setSeo['canonical']);
+        $structured = $this->setStructuredData($contentSet, (string) $setSeo['canonical'], $gameKey);
+        $setSeo['json_ld'] = $structured['json_ld'];
+
+        if ($structured['image'] !== null) {
+            $setSeo['image'] = $structured['image'];
+        }
 
         if ($gameKey === GameContentService::GAME_GROUPING) {
             return view('pages.games.grouping-show', [
