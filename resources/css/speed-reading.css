@@ -181,6 +181,11 @@ html.dark .sread-board::before {
     white-space: nowrap;
 }
 
+/* A token the splitter keeps whole is one span and carries its own break opportunities. */
+.sread-syllable:only-child {
+    white-space: normal;
+}
+
 /* The separator is drawn, never stored: generated content stays out of the
    selection, the clipboard and the accessible name. */
 .sread-syllable + .sread-syllable::before {

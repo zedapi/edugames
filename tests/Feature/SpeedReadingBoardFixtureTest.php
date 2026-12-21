@@ -192,7 +192,11 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         $consents[$locale] = readingBoardConsent($html);
     }
 
-    $splitBody = "Kvalifikatsiyalashtirish va transportchilarimizning mashqlari bog'da o'qildi.";
+    // The two hyphenated tokens are the classes the splitter keeps whole: one inside the
+    // grapheme ceiling and one above it, both rendered as a single span.
+    $splitBody = "Kvalifikatsiyalashtirish va transportchilarimizning mashqlari bog'da o'qildi."
+        ." Bu ijtimoiy-iqtisodiy-madaniy va ijtimoiy-iqtisodiy-madaniy-ma'rifiy-huquqiy-siyosiy"
+        ." so'zlar bir bo'lak bo'lib qoladi.";
 
     $split = ReadingPassage::query()->create([
         'public_id' => '00000000-0000-4000-8000-000000000002',
@@ -259,5 +263,7 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         ->toContain('sread-word');
 
     expect($boards['uz_syllables'])->toContain('sread-syllable')
-        ->toContain('>Kva</span>');
+        ->toContain('>Kva</span>')
+        ->toContain('>ijtimoiy-iqtisodiy-madaniy</span>')
+        ->toContain('>ijtimoiy-iqtisodiy-madaniy-ma&#039;rifiy-huquqiy-siyosiy</span>');
 });

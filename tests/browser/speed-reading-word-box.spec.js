@@ -8,13 +8,15 @@ import { BUILD_DIR, ROOT, viteTags } from './support/play-page.mjs';
  * (tests/browser/support/speed-reading-board.fixture.json, kept equal to the Blade render
  * by SpeedReadingBoardFixtureTest). What it guards: a syllable-split word at the largest
  * font step neither pushes the paragraph past a phone viewport nor breaks inside one
- * syllable, under a coarse pointer and a fine one.
+ * syllable, under a coarse pointer and a fine one, and a token the splitter keeps whole
+ * still wraps on its own break opportunities instead of overflowing.
  */
 const ORIGIN = 'https://speed-reading-word-box.test';
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp3': 'audio/mpeg' };
 const FIXTURE = JSON.parse(readFileSync(new URL('./support/speed-reading-board.fixture.json', import.meta.url), 'utf8'));
 const WIDTHS = [320, 360, 390];
 const LARGEST_FONT_STEP = '4';
+const WHOLE_TOKENS = ['ijtimoiy-iqtisodiy-madaniy', "ijtimoiy-iqtisodiy-madaniy-ma'rifiy-huquqiy-siyosiy"];
 
 const page = (theme) => `<!doctype html><html lang="uz" class="h-full${theme === 'dark' ? ' dark' : ''}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -68,12 +70,22 @@ const measure = (page) => page.evaluate(() => {
         const paragraph = word.closest('.sread-paragraph');
         const syllables = [...word.querySelectorAll('.sread-syllable')];
 
+        // A syllable is a flex item, so its own border box is one rect however its text wraps;
+        // a range over its contents reports a rect per line box.
+        const lines = (node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+
+            return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+        };
+
         return {
             text: word.textContent,
             syllables: syllables.length,
             overflowsParagraph: Math.round(word.getBoundingClientRect().right - paragraph.getBoundingClientRect().right),
+            textLines: Math.max(1, ...syllables.map(lines)),
             splitSyllables: syllables
-                .filter((syllable) => new Set([...syllable.getClientRects()].map((rect) => Math.round(rect.top))).size > 1)
+                .filter((syllable) => lines(syllable) > 1)
                 .map((syllable) => syllable.textContent),
         };
     });
@@ -84,7 +96,8 @@ const measure = (page) => page.evaluate(() => {
         documentClientWidth: document.documentElement.clientWidth,
         paragraphOverflow: [...document.querySelectorAll('.sread-paragraph')]
             .map((paragraph) => paragraph.scrollWidth - paragraph.clientWidth),
-        split: words.filter((word) => word.syllables > 0),
+        split: words.filter((word) => word.syllables > 1),
+        whole: words.filter((word) => word.syllables === 1),
     };
 });
 
@@ -110,6 +123,14 @@ for (const [pointer, hasTouch] of [['touch', true], ['mouse', false]]) {
                     for (const word of measured.split) {
                         expect(word.overflowsParagraph, `${word.text} overflows its paragraph`).toBeLessThanOrEqual(1);
                         expect(word.splitSyllables, `${word.text} broke inside a syllable`).toEqual([]);
+                    }
+
+                    for (const token of WHOLE_TOKENS) {
+                        const word = measured.whole.find((candidate) => candidate.text === token);
+
+                        expect(word, `${token} is not on the board`).toBeTruthy();
+                        expect(word.overflowsParagraph, `${token} overflows its paragraph`).toBeLessThanOrEqual(1);
+                        expect(word.textLines, `${token} never wrapped`).toBeGreaterThan(1);
                     }
                 });
             }
