@@ -132,6 +132,12 @@ html.dark .sread-board::before {
     }
 }
 
+.sread-word:has(.sread-syllable) {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
 .sread-word:focus-visible {
     outline: 2px solid var(--color-brand-500);
     outline-offset: 2px;
@@ -169,6 +175,10 @@ html.dark .sread-board::before {
 
 .sread-plain {
     padding: 2px 0;
+}
+
+.sread-syllable {
+    white-space: nowrap;
 }
 
 /* The separator is drawn, never stored: generated content stays out of the
