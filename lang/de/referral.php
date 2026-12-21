@@ -19,7 +19,7 @@ return [
     'how_title' => 'So funktioniert es',
     'how_1' => 'Senden Sie Ihren Link an eine Freundin oder einen Freund.',
     'how_2' => 'Die Person registriert sich und bestätigt ihre E-Mail-Adresse.',
-    'how_3' => 'Sie erhalten von jedem Material eines mehr.',
+    'how_3' => 'Sie erhalten von jedem dieser Materialien eines mehr: :features.',
     'how_4' => 'Für je :interval Einladungen erhalten Sie zusätzlich :days Tage PLUS.',
     'stats_qualified' => 'Bestätigte Einladungen',
     'stats_pending' => 'Warten auf Bestätigung',

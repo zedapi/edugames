@@ -273,10 +273,16 @@ class ReferralService
 
     /**
      * A ban after qualification stops future credit without clawing back granted time; an
-     * un-ban returns the row to `pending` so the next qualification attempt re-reads it.
+     * un-ban returns the row to `pending` so the next qualification attempt re-reads it. Gated
+     * like every other entry point: with the flag off the programme writes nothing, and the
+     * table need not exist for an admin to ban an account.
      */
     public function syncBanState(User $invitee, bool $banned): void
     {
+        if (! $this->enabled()) {
+            return;
+        }
+
         $referral = Referral::query()->where('invitee_user_id', $invitee->getKey())->first();
 
         if (! $referral instanceof Referral) {

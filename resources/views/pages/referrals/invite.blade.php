@@ -151,7 +151,7 @@
                 <ol class="mt-3 space-y-2 text-sm text-gray-600 dark:text-gray-300">
                     <li>1. {{ __('referral.how_1') }}</li>
                     <li>2. {{ __('referral.how_2') }}</li>
-                    <li>3. {{ __('referral.how_3') }}</li>
+                    <li>3. {{ __('referral.how_3', ['features' => $creditFeatures]) }}</li>
                     <li>4. {{ __('referral.how_4', ['interval' => $milestoneInterval, 'days' => $plusDays]) }}</li>
                 </ol>
             </div>

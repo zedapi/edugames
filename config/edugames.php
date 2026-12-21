@@ -198,12 +198,14 @@ return [
         'window_days' => 30,
         'reward_plan_code' => 'plus',
         // Owner decision 2026-12-20: one unit of each metered allowance per qualified invite.
+        // O-483 (2026-12-21) drops `game_set`: a credit raises the creation ceiling only, while
+        // ContentFreeze ranks editability on the plan's own limit, so a credit-funded set put the
+        // owner's oldest set into read-only. The invite copy names the four that remain.
         'credits' => [
             'worksheet' => 1,
             'math_crossword' => 1,
             'crossword' => 1,
             'topic' => 1,
-            'game_set' => 1,
         ],
         // Owner decision 2026-12-20: 30 days of PLUS on every fifth qualified invite, repeating
         // at 5, 10, 15, 20 with no ceiling but the caps below.

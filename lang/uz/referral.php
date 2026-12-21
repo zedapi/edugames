@@ -19,7 +19,7 @@ return [
     'how_title' => 'Qanday ishlaydi',
     'how_1' => 'Havolangizni do\'stingizga yuboring.',
     'how_2' => 'U ro\'yxatdan o\'tadi va e-pochtasini tasdiqlaydi.',
-    'how_3' => 'Siz yarata oladigan har bir materialdan yana bitta olasiz.',
+    'how_3' => 'Quyidagi materiallarning har biridan yana bitta olasiz: :features.',
     'how_4' => 'Har :interval ta taklif uchun qo\'shimcha :days kunlik PLUS olasiz.',
     'stats_qualified' => 'Tasdiqlangan takliflar',
     'stats_pending' => 'Tasdiqlash kutilmoqda',

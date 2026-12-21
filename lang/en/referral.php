@@ -19,7 +19,7 @@ return [
     'how_title' => 'How it works',
     'how_1' => 'Send your link to a friend.',
     'how_2' => 'They register and confirm their e-mail address.',
-    'how_3' => 'You get one more of each material you can create.',
+    'how_3' => 'You get one more of each of these materials: :features.',
     'how_4' => 'Every :interval invites, you also get :days days of PLUS.',
     'stats_qualified' => 'Confirmed invites',
     'stats_pending' => 'Waiting for confirmation',
