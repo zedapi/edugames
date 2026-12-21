@@ -352,6 +352,30 @@ it('reaches the purchase goal on the history page the widget rail lands on', fun
         ->and(analyticsGoalsOf($next))->toBe([]);
 });
 
+it('leaves the purchase goal unqueued on the history page while the widget checkout is unpaid', function (): void {
+    publishLegalArchive();
+    $this->seed(PlansSeeder::class);
+    activeLocalPaymentProviders(['click_card']);
+    config()->set('edugames.payments.click.card_widget_url', 'https://my.click.uz/services/pay');
+
+    $user = User::factory()->create(['email_verified_at' => now(), 'username' => 'goal_widget_unpaid']);
+
+    $this->actingAs($user)
+        ->withHeader('X-Requested-With', 'XMLHttpRequest')
+        ->postJson('/uz/checkout', [
+            'plan_code' => 'premium',
+            'payment_method' => 'click_card',
+        ])
+        ->assertOk()
+        ->assertJsonPath('checkout.type', 'widget');
+
+    expect(latestGoalIntent($user)->status)->toBe('pending');
+
+    $html = $this->actingAs($user)->get('/uz/payments')->assertOk()->getContent();
+
+    expect(analyticsGoalsOf($html))->toBe([]);
+});
+
 it('leaves the purchase goal unqueued while the saved-card charge is still held', function (): void {
     publishLegalArchive();
     $this->seed(PlansSeeder::class);
