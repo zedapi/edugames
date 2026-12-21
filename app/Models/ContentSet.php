@@ -368,21 +368,27 @@ class ContentSet extends Model
     }
 
     /**
-     * Meta description for this set's page. The title is what makes it distinct;
-     * the platform sentence it replaces was byte-identical on every indexable
-     * set page.
+     * Meta description for this set's page. The owner's own words win; otherwise the
+     * sentence states the set's facts without restating the title the page already
+     * carries, because the platform sentence it replaced was byte-identical on every
+     * indexable set page.
      */
     public function seoSummary(): string
     {
         $own = trim((string) $this->description);
 
+        if ($own !== '') {
+            return Str::limit(self::oneLine($own), self::SEO_SUMMARY_LIMIT);
+        }
+
+        $restatesTitle = $this->seoTitle() !== null && count($this->summaryFacts()) > 1;
+
         return Str::limit(
-            $own !== '' ? self::oneLine($own) : $this->composedSummary(),
+            $restatesTitle ? $this->pageSummary() : $this->composedSummary(),
             self::SEO_SUMMARY_LIMIT,
         );
     }
 
-    /** The same sentence, for a surface that has its own truncation and its own fallback. */
     public function composedSummary(): string
     {
         $facts = $this->summaryFacts();
