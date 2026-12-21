@@ -18,6 +18,7 @@ return [
     'videos' => 'Video darslar',
     'pricing' => 'Tariflar',
     'payments' => "To'lovlar",
+    'invite' => 'Referral',
     'dashboard' => 'Dashboard',
     'profile' => 'Profil',
     'notifications' => 'Bildirishnomalar',

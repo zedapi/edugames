@@ -406,6 +406,11 @@ return [
     ],
 
     'odd_one_out' => [
+        // O-449: five questions are enough to publish this game, against ten everywhere
+        // else. One round still serves up to `round_questions`, so a five-question public
+        // set plays a five-question round.
+        'public_min_items' => 5,
+
         // One round is ten questions whatever the set holds: the prototype's shape, and the
         // only way two players of one bank set get comparable rounds.
         'round_questions' => 10,
@@ -416,6 +421,12 @@ return [
         // path applies, which a server-scored result skips.
         'min_seconds_per_answer' => 1.0,
         'min_answer_gap_seconds' => 0.5,
+    ],
+
+    'speed_reading' => [
+        // The lengths the reading board's start dialog offers, in seconds. Thirty seconds
+        // is the owner's shortest choice (2026-12-20); five minutes was dropped.
+        'durations' => [30, 60, 120, 180],
     ],
 
     'online_quiz' => [

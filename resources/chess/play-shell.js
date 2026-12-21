@@ -48,7 +48,7 @@ export function createPlayShell(options) {
     const top = h('div', {class: 'chess-play__top'});
     const bottom = h('div', {class: 'chess-play__bottom'});
     const coachBox = h('div', {class: 'chess-play__coach'});
-    const moves = h('div', {class: 'chess-play__moves chess-moves'});
+    const moves = h('div', {class: 'chess-play__moves chess-moves', role: 'region', tabindex: '0', 'aria-label': t('shell.moves')});
     const actions = h('div', {class: 'chess-play__actions'});
 
     const root = h(
@@ -147,6 +147,7 @@ export function createPlayShell(options) {
         titleNode,
         top,
         bottom,
+        boardArea: root.querySelector('.chess-play__board'),
         coachBox,
         moves,
         actions,

@@ -5,8 +5,10 @@
 
 @if (! $user)
     <a href="{{ \App\Support\Localization::path('/login') }}"
-        class="bg-brand-500 hover:bg-brand-600 inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-medium text-white transition">
-        {{ __('auth.sign_in') }}
+        class="bg-brand-500 hover:bg-brand-600 inline-flex min-h-10 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-medium text-white transition xsm:px-4"
+        aria-label="{{ __('auth.sign_in') }}">
+        <x-menu.icon name="login" class="h-5 w-5 xsm:hidden" aria-hidden="true" />
+        <span class="hidden xsm:inline">{{ __('auth.sign_in') }}</span>
     </a>
 @else
 <div class="relative shrink-0" x-data="{

@@ -26,7 +26,7 @@
 
     @include('partials.builder-error-summary')
 
-    @php $publicMin = \App\Services\Games\GameContentService::PUBLIC_MIN_ITEMS; @endphp
+    @php $publicMin = app(\App\Services\Games\GameContentService::class)->publicMinItems((string) $gameKey); @endphp
     <x-games.builder-panel
         body-class="space-y-4 p-3 sm:space-y-5 sm:p-5"
     >
@@ -436,7 +436,7 @@
                             <input type="hidden" :name="questionField(index, 'correct_option')" :value="question.correct_option">
                             <div class="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3">
                                 <template x-for="optionIndex in 4" :key="optionIndex">
-                                    <div class="flex min-h-12 items-center gap-1 rounded-xl border px-1 transition" :class="optionCardClass(question, optionIndex - 1)" data-fx-field>
+                                    <div class="flex min-h-12 flex-wrap items-center gap-1 rounded-xl border px-1 transition" :class="optionCardClass(question, optionIndex - 1)" data-fx-field>
                                         <input type="hidden" :name="optionField(index, optionIndex - 1, 'is_correct')" :value="question.correct_option === optionIndex - 1 ? 1 : 0">
                                         <button
                                             type="button"
@@ -463,11 +463,60 @@
                                             :aria-invalid="isMarked(questionErrorKey(question, 'options')) ? 'true' : null"
                                             :aria-describedby="isMarked(questionErrorKey(question, 'options')) ? `q-${question.id}-options-error` : null"
                                             class="h-10 min-w-0 flex-1 bg-transparent px-1 text-base text-current outline-hidden placeholder:text-gray-400 sm:text-sm"
-                                            :placeholder="optionPlaceholder(optionIndex - 1, optionIndex > 2)"
+                                            :placeholder="optionPlaceholder(optionIndex - 1, optionIndex > 2 && ! testOnly())"
                                             :disabled="question.type !== 'test'"
-                                            :required="question.type === 'test' && optionIndex <= 2"
+                                            :required="question.type === 'test' && (optionIndex <= 2 || testOnly()) && ! optionHasImage(question.options[optionIndex - 1])"
                                         >
                                         <x-games.fx-button class="fx-open shrink-0" x-show="question.type === 'test'" />
+                                        <template x-if="testOnly()">
+                                            <div class="flex w-full min-w-0 flex-wrap items-center gap-2 pb-2 ps-10 pe-1">
+                                                <input type="hidden" :name="optionField(index, optionIndex - 1, 'temp_image_uuid')" :value="question.options[optionIndex - 1].temp_image_id || ''">
+                                                <input type="hidden" :name="optionField(index, optionIndex - 1, 'existing_media_uuid')" :value="question.options[optionIndex - 1].existing_media_id || ''">
+                                                <input type="hidden" :name="optionField(index, optionIndex - 1, 'remove_image')" :value="question.options[optionIndex - 1].remove_image ? 1 : 0">
+
+                                                <button
+                                                    type="button"
+                                                    x-show="optionHasImage(question.options[optionIndex - 1]) && question.options[optionIndex - 1].imagePreviewUrl"
+                                                    x-cloak
+                                                    @click="openPreview(question.options[optionIndex - 1].imagePreviewUrl, question.options[optionIndex - 1].imageName)"
+                                                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-white transition hover:border-brand-300 dark:border-gray-700 dark:bg-gray-900 dark:hover:border-brand-500/40"
+                                                    :aria-label="@js(__('games.builder.preview_image'))"
+                                                    :title="@js(__('games.builder.preview_image'))"
+                                                >
+                                                    <img :src="question.options[optionIndex - 1].imagePreviewUrl" alt="" class="h-full w-full object-cover">
+                                                </button>
+
+                                                <label class="relative inline-flex h-10 min-w-10 max-w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-600 transition hover:border-brand-300 hover:text-brand-600 sm:px-3 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:border-brand-500/40 dark:hover:text-brand-300 has-[input:focus-visible]:border-brand-400 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-brand-500/20">
+                                                    <x-menu.icon name="image" class="h-4 w-4" aria-hidden="true" />
+                                                    <span :class="optionHasImage(question.options[optionIndex - 1]) && ! question.options[optionIndex - 1].imageUploading ? 'sr-only sm:not-sr-only' : 'min-w-0 truncate'" x-text="question.options[optionIndex - 1].imageUploading
+                                                        ? labels.imageUploading
+                                                        : (optionHasImage(question.options[optionIndex - 1]) ? @js(__('games.builder.replace_image')) : @js(__('games.builder.upload_image')))">{{ __('games.builder.upload_image') }}</span>
+                                                    <input
+                                                        type="file"
+                                                        accept="{{ implode(',', \App\Support\UploadPolicy::displayImageAccept()) }}"
+                                                        class="sr-only"
+                                                        :aria-label="@js(__('games.builder.option_image', ['letter' => ':letter'])).replace(':letter', letters[optionIndex - 1])"
+                                                        :disabled="question.options[optionIndex - 1].imageUploading"
+                                                        @change="uploadOptionImage(question, question.options[optionIndex - 1], $event)"
+                                                    >
+                                                </label>
+
+                                                <button
+                                                    type="button"
+                                                    x-show="optionHasImage(question.options[optionIndex - 1])"
+                                                    x-cloak
+                                                    @click="clearOptionImage(question, question.options[optionIndex - 1])"
+                                                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-error-200 text-error-500 transition hover:bg-error-50 dark:border-error-500/30 dark:hover:bg-error-500/10"
+                                                    :aria-label="@js(__('games.builder.remove_image'))"
+                                                    :title="@js(__('games.builder.remove_image'))"
+                                                >
+                                                    <x-menu.icon name="trash-can" class="h-4 w-4" aria-hidden="true" />
+                                                </button>
+
+                                                <p class="w-full text-xs text-gray-500 dark:text-gray-400" role="status" x-show="question.options[optionIndex - 1].imageProcessing" x-text="labels.imageProcessing" x-cloak></p>
+                                                <p class="w-full text-xs text-error-600 dark:text-error-300" x-show="question.options[optionIndex - 1].imageError" x-text="question.options[optionIndex - 1].imageError" x-cloak></p>
+                                            </div>
+                                        </template>
                                     </div>
                                 </template>
                             </div>
@@ -505,6 +554,13 @@
                             <div>
                                 <input type="hidden" :name="optionField(index, optionIndex, 'text')" :value="option.text">
                                 <input type="hidden" :name="optionField(index, optionIndex, 'is_correct')" :value="option.is_correct ? 1 : 0">
+                                <template x-if="testOnly()">
+                                    <div>
+                                        <input type="hidden" :name="optionField(index, optionIndex, 'temp_image_uuid')" :value="option.temp_image_id || ''">
+                                        <input type="hidden" :name="optionField(index, optionIndex, 'existing_media_uuid')" :value="option.existing_media_id || ''">
+                                        <input type="hidden" :name="optionField(index, optionIndex, 'remove_image')" :value="option.remove_image ? 1 : 0">
+                                    </div>
+                                </template>
                             </div>
                         </template>
                     </div>

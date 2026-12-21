@@ -35,6 +35,7 @@ use App\Models\User;
 use App\Models\VideoLesson;
 use App\Models\WebhookEvent;
 use App\Models\Withdrawal;
+use App\Observers\ReferralQualificationObserver;
 use App\Observers\SuppressionLinkObserver;
 use App\Policies\AnnouncementPolicy;
 use App\Policies\BlogCategoryPolicy;
@@ -198,6 +199,7 @@ class AppServiceProvider extends ServiceProvider
             || $user->hasAdminPermission(config('admin.permissions.support_assign')));
         $this->registerSearchIndexObservers();
         User::observe(SuppressionLinkObserver::class);
+        User::observe(ReferralQualificationObserver::class);
         $this->registerMediaHygieneSchedule();
 
         // Every web login guarantees the user is on at least the free plan, so
@@ -237,6 +239,11 @@ class AppServiceProvider extends ServiceProvider
         // oracle no version of the feature can hide (owner decision O-69). A registering
         // visitor types their name once, so ten a minute is generous and a harvester's
         // budget drops to a third.
+        // An invite link is followed by hand, so 30 a minute is generous. A bare `throttle:30,1`
+        // would share one bucket with every other bare limiter.
+        RateLimiter::for('referral.link', fn (Request $request) => Limit::perMinute(30)
+            ->by('referral.link|'.($request->ip() ?: 'unknown')));
+
         RateLimiter::for('auth.username-suggest', function (Request $request) {
             $ip = $request->ip() ?: 'unknown';
 

@@ -120,6 +120,11 @@ class User extends Authenticatable implements FilamentUser, HasEmailAuthenticati
         return $this->hasOne(Profile::class);
     }
 
+    public function attribution(): HasOne
+    {
+        return $this->hasOne(UserAttribution::class);
+    }
+
     public function socialAccounts(): HasMany
     {
         return $this->hasMany(SocialAccount::class);

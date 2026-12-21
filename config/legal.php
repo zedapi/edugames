@@ -6,7 +6,7 @@ return [
         'refund' => '2026-09-10',
         'privacy' => '2026-12-17',
         'terms' => '2026-09-17',
-        'cookies' => '2026-12-11',
+        'cookies' => '2026-12-20',
     ],
 
     // Days a consent record keeps the IP and User-Agent it was accepted with. The row

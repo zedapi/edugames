@@ -18,6 +18,7 @@ return [
     'videos' => 'Video Lessons',
     'pricing' => 'Pricing',
     'payments' => 'Payments',
+    'invite' => 'Referral',
     'dashboard' => 'Dashboard',
     'profile' => 'Profile',
     'notifications' => 'Notifications',

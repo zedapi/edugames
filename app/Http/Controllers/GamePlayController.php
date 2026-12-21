@@ -543,15 +543,14 @@ class GamePlayController extends Controller
 
         // A set may only go public once it has enough questions; otherwise the
         // toggle keeps it private and the response explains why.
-        $enforcedVisibility = $this->games->visibilityForItemCount($validated['visibility'], (int) $contentSet->items_count);
+        $gameKey = $this->games->normalizeGameKey((string) data_get($contentSet->config, 'game_key'));
+        $enforcedVisibility = $this->games->visibilityForItemCount($validated['visibility'], (int) $contentSet->items_count, $gameKey);
         $wasDowngraded = $validated['visibility'] === GameContentService::VISIBILITY_PUBLIC
             && $enforcedVisibility !== GameContentService::VISIBILITY_PUBLIC;
 
         $contentSet->forceFill([
             'visibility' => $enforcedVisibility,
         ])->save();
-
-        $gameKey = $this->games->normalizeGameKey((string) data_get($contentSet->config, 'game_key'));
 
         $this->hubCache->invalidateForMutation(
             $gameKey,
@@ -566,7 +565,7 @@ class GamePlayController extends Controller
         );
 
         $message = $wasDowngraded
-            ? __('games.public_requires_min', ['min' => GameContentService::PUBLIC_MIN_ITEMS])
+            ? __('games.public_requires_min', ['min' => $this->games->publicMinItems($gameKey)])
             : __('games.messages.visibility_updated');
 
         if ($request->expectsJson() || $request->ajax()) {

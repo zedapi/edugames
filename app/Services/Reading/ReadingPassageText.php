@@ -10,9 +10,16 @@ final class ReadingPassageText
 {
     public const MAX_WORDS = 600;
 
+    /**
+     * The syllable splitter reads `o'`, `g'` and the tutuq belgisi as one ASCII
+     * apostrophe, so a model's U+02BB or an iOS keyboard's U+2019 is folded on write.
+     */
+    private const APOSTROPHES = ["\u{02BB}", "\u{02BC}", "\u{2018}", "\u{2019}", "\u{2032}", "\u{00B4}", '`'];
+
     public static function normalize(string $body): string
     {
-        $normalized = str_replace(["\r\n", "\r"], "\n", $body);
+        $normalized = str_replace(self::APOSTROPHES, "'", $body);
+        $normalized = str_replace(["\r\n", "\r"], "\n", $normalized);
         $normalized = preg_replace('/[ \t]+/u', ' ', $normalized) ?? $normalized;
         $normalized = preg_replace('/\n{3,}/u', "\n\n", $normalized) ?? $normalized;
 

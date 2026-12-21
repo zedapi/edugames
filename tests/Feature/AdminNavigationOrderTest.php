@@ -62,6 +62,7 @@ it('orders the admin groups with the system group last', function (): void {
         __('admin.navigation.promocodes'),
         __('admin.navigation.plan_price_campaigns'),
         __('admin.navigation.premium_offer_campaigns'),
+        __('admin.navigation.referrals'),
     ])->and($groups[__('admin.groups.operations')]['items'])->toBe([
         __('support.page_title'),
         __('admin.navigation.contact_messages'),

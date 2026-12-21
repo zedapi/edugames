@@ -15,8 +15,9 @@
     <p
         x-show="privateShareBelowMinimum"
         x-cloak
+        x-text="privateShareMinMessage"
         class="text-sm font-medium text-warning-700 dark:text-warning-300"
-    >{{ __('games.public_requires_min', ['min' => \App\Services\Games\GameContentService::PUBLIC_MIN_ITEMS]) }}</p>
+    ></p>
 
     <x-slot:actions>
         <button

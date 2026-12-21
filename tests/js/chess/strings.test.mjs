@@ -4,7 +4,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {CODES, REFUSALS} from '../../../resources/chess/coach.js';
 
-const FILES = ['bot.js', 'learn.js', 'lesson.js', 'review.js', 'play-shell.js'].map((name) => `resources/chess/${name}`);
+const FILES = ['bot.js', 'bot-setup.js', 'evalbar.js', 'learn.js', 'lesson.js', 'review.js', 'play-shell.js'].map((name) => `resources/chess/${name}`);
 
 function lang(locale) {
     const script = `echo json_encode(require 'lang/${locale}/chess_learning.php', JSON_UNESCAPED_UNICODE);`;
@@ -40,6 +40,10 @@ const dynamicKeys = [
     'bot.result.draw_insufficient',
     'bot.result.draw_threefold',
     'bot.result.draw_fifty',
+    'eval.white',
+    'eval.black',
+    'eval.material_white',
+    'eval.material_black',
     'learn.groups.pieces',
     'learn.groups.rules',
     'learn.groups.first-mates',

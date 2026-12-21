@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -42,16 +42,21 @@ jobs:
       # Every job keeps running whatever this says, because deploy/release.sh and
       # scripts/verify-check-runs.sh refuse a sha whose check-runs are not all
       # completed/success and a skipped job concludes completed/skipped; only the
-      # expensive steps are gated. scripts/ci-scope.sh fails closed.
+      # expensive steps are gated. scripts/ci-scope.sh fails closed. A push run is
+      # the deploy gate for a merge commit whose combination with earlier merges no
+      # pull-request run tested, so it never skips.
       - name: Classify the diff
         id: classify
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            base='${{ github.event.pull_request.base.sha }}'
+            bash scripts/ci-scope.sh '${{ github.event.pull_request.base.sha }}' '${{ github.sha }}' >> "$GITHUB_OUTPUT"
           else
-            base='${{ github.event.before }}'
+            {
+              echo 'scope_class=full'
+              echo 'skip_suites=false'
+              echo 'skip_analysis=false'
+            } >> "$GITHUB_OUTPUT"
           fi
-          bash scripts/ci-scope.sh "$base" '${{ github.sha }}' >> "$GITHUB_OUTPUT"
 
   deploy-artefacts:
     runs-on: ubuntu-latest
@@ -340,13 +345,18 @@ jobs:
         if: needs.scope.outputs.skip_analysis != 'true'
         run: python3 scripts/npm-audit-gate.py
 
-  browser:
+  browser-shard:
+    name: browser-shard (${{ matrix.shard }})
     needs: scope
     permissions:
       contents: read
       actions: write
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     steps:
       - name: Checkout
@@ -408,15 +418,37 @@ jobs:
 
       - name: Run browser tests
         if: needs.scope.outputs.skip_suites != 'true'
-        run: npm run test:browser
+        run: npm run test:browser -- --shard=${{ matrix.shard }}/2
 
-  tests:
+  browser:
+    needs: [scope, browser-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+
+    steps:
+      - name: Require every shard and the scope job to succeed
+        env:
+          SHARDS: ${{ needs.browser-shard.result }}
+          SCOPE: ${{ needs.scope.result }}
+        run: |
+          [ "$SHARDS" = success ] || { echo "browser-shard concluded: $SHARDS"; exit 1; }
+          [ "$SCOPE" = success ] || { echo "scope concluded: $SCOPE"; exit 1; }
+
+  tests-shard:
+    name: tests-shard (${{ matrix.shard }})
     needs: scope
     permissions:
       contents: read
       actions: write
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
 
     # The guest round quota keeps its per-day counters and its experiment sketches in
     # Redis, not in the cache store `phpunit.xml` fakes, so those cases reach a real
@@ -487,4 +519,21 @@ jobs:
 
       - name: Run tests
         if: needs.scope.outputs.skip_suites != 'true'
-        run: php artisan test --parallel
+        run: vendor/bin/pest --parallel --shard=${{ matrix.shard }}/3
+
+  tests:
+    needs: [scope, tests-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+
+    steps:
+      - name: Require every shard and the scope job to succeed
+        env:
+          SHARDS: ${{ needs.tests-shard.result }}
+          SCOPE: ${{ needs.scope.result }}
+        run: |
+          [ "$SHARDS" = success ] || { echo "tests-shard concluded: $SHARDS"; exit 1; }
+          [ "$SCOPE" = success ] || { echo "scope concluded: $SCOPE"; exit 1; }

@@ -40,11 +40,44 @@
             ->keyBy('code')
             ->map(fn (array $entry): string => (string) $entry['native'])
             ->all();
+
+        $languageChoices = collect(\App\Support\ContentLanguages::all())
+            ->map(fn (array $entry): array => [
+                'code' => (string) $entry['code'],
+                'name' => (string) $entry['native'],
+                'english' => (string) ($entry['english'] ?? ''),
+            ])
+            ->values()
+            ->all();
+
+        $gradeNames = collect($grades)->pluck('name', 'id')->all();
     @endphp
 
     @include('partials.form-feedback')
 
-    <div class="dashboard-page">
+    @php
+        $deleteQuery = array_filter([
+            'tab' => $tab === $scopeMine ? $tab : null,
+            'page' => request()->query('page'),
+            'q' => $search,
+            'language' => $language,
+            'grade' => $grade,
+        ], fn ($value): bool => is_scalar($value) && trim((string) $value) !== '');
+    @endphp
+
+    <div
+        class="dashboard-page"
+        x-data="{
+            deleteOpen: false,
+            deleteTitle: '',
+            openDelete(detail) {
+                this.deleteTitle = detail?.title ?? '';
+                $refs.deleteForm.setAttribute('action', detail?.url ?? '');
+                this.deleteOpen = true;
+            },
+        }"
+        x-on:open-passage-delete.window="openDelete($event.detail)"
+    >
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header block">
                 <div class="dashboard-header-bar">
@@ -85,10 +118,32 @@
                     @endauth
                 </div>
 
-                <form method="GET" action="{{ $hubUrl }}" class="mt-4 grid grid-cols-1 gap-3 rounded-2xl bg-gray-50 p-3 dark:bg-white/[0.03] sm:grid-cols-2 sm:p-4 lg:flex lg:flex-nowrap lg:items-center">
+                <form
+                    method="GET"
+                    action="{{ $hubUrl }}"
+                    class="mt-4 grid grid-cols-1 gap-3 rounded-2xl bg-gray-50 p-3 dark:bg-white/[0.03] sm:grid-cols-2 sm:p-4 lg:flex lg:flex-nowrap lg:items-end"
+                    x-data="gameHubFilter({
+                        grades: @js($grades),
+                        subjects: [],
+                        languages: @js($languageChoices),
+                        grade: @js((string) $grade),
+                        subject: '',
+                        language: @js((string) $language),
+                        allowGradeOther: false,
+                        hasApplied: @js($appliedFilters !== []),
+                        clearUrl: @js(route('games.speed-reading.hub', ['locale' => $locale, ...$tabQuery])),
+                        labels: {
+                            allGrades: @js(__('speed_reading.filters.all_grades')),
+                            allLanguages: @js(__('speed_reading.filters.all_languages')),
+                        },
+                    })"
+                >
                     @if ($tabQuery !== [])
                         <input type="hidden" name="tab" value="{{ $tab }}">
                     @endif
+
+                    <input type="hidden" name="grade" :value="grade">
+                    <input type="hidden" name="language" :value="language">
 
                     <div class="min-w-0 sm:col-span-2 lg:flex-1">
                         <label class="sr-only" for="passage-search">{{ __('speed_reading.actions.search') }}</label>
@@ -102,27 +157,12 @@
                         >
                     </div>
 
-                    <div class="min-w-0 lg:w-52 lg:shrink-0">
-                        <label class="sr-only" for="passage-language-filter">{{ __('speed_reading.fields.language') }}</label>
-                        <select id="passage-language-filter" name="language" class="{{ $fieldClass }}">
-                            <option value="">{{ __('speed_reading.filters.all_languages') }}</option>
-                            @foreach (\App\Support\ContentLanguages::all() as $entry)
-                                <option value="{{ $entry['code'] }}" @selected($language === $entry['code'])>{{ $entry['native'] }}</option>
-                            @endforeach
-                        </select>
+                    <div class="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-2 lg:w-96 lg:shrink-0">
+                        @include('pages.games.partials.hub-filter-pickers', ['fields' => [
+                            ['key' => 'grade', 'icon' => 'layer-group', 'label' => __('speed_reading.fields.grade')],
+                            ['key' => 'language', 'icon' => 'sparkles', 'label' => __('speed_reading.fields.language')],
+                        ]])
                     </div>
-
-                    @if ($grades !== [])
-                        <div class="min-w-0 lg:w-44 lg:shrink-0">
-                            <label class="sr-only" for="passage-grade-filter">{{ __('speed_reading.fields.grade') }}</label>
-                            <select id="passage-grade-filter" name="grade" class="{{ $fieldClass }}">
-                                <option value="">{{ __('speed_reading.filters.all_grades') }}</option>
-                                @foreach ($grades as $gradeOption)
-                                    <option value="{{ $gradeOption }}" @selected($grade === $gradeOption)>{{ $gradeOption }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    @endif
 
                     <div class="flex flex-wrap items-center gap-2 sm:col-span-2 lg:shrink-0">
                         <button type="submit" class="{{ $brandButtonClass }}">
@@ -145,7 +185,11 @@
                             @php
                                 $remaining = $appliedFilters;
                                 unset($remaining[$field]);
-                                $chipLabel = $field === 'language' ? ($languageNames[$value] ?? strtoupper((string) $value)) : (string) $value;
+                                $chipLabel = match ($field) {
+                                    'language' => $languageNames[$value] ?? strtoupper((string) $value),
+                                    'grade' => $gradeNames[$value] ?? (string) $value,
+                                    default => (string) $value,
+                                };
                             @endphp
                             <a
                                 href="{{ route('games.speed-reading.hub', ['locale' => $locale, ...$tabQuery, ...$remaining]) }}"
@@ -199,6 +243,7 @@
                                 'locale' => $locale,
                                 'languageNames' => $languageNames,
                                 'cardImage' => $cardImages[$passage->public_id] ?? \App\Services\Reading\ReadingPassageService::catalogImageUrl(),
+                                'playsCount' => $playCounts[$passage->public_id] ?? 0,
                             ])
                         @endforeach
                     </div>
@@ -212,5 +257,34 @@
             @endif
 
         </section>
+
+        @auth
+            <form method="POST" action="" x-ref="deleteForm" class="hidden">
+                @csrf
+                @method('DELETE')
+                @foreach ($deleteQuery as $field => $value)
+                    <input type="hidden" name="{{ $field }}" value="{{ $value }}">
+                @endforeach
+            </form>
+
+            <x-ui.confirm-modal
+                open="deleteOpen"
+                cancel="deleteOpen = false"
+                :title="__('speed_reading.delete_confirm_title')"
+                :description="__('speed_reading.delete_confirm_body')"
+                title-id="speed-reading-hub-delete-modal-title"
+            >
+                <p class="font-medium text-gray-900 dark:text-white/90" x-show="deleteTitle !== ''" x-text="deleteTitle"></p>
+
+                <x-slot:actions>
+                    <button type="button" class="{{ $buttonClass }}" data-modal-cancel x-on:click="deleteOpen = false">
+                        {{ __('speed_reading.actions.cancel') }}
+                    </button>
+                    <button type="button" class="{{ $brandButtonClass }} bg-error-500 hover:bg-error-600" x-on:click="$refs.deleteForm.submit()">
+                        {{ __('speed_reading.actions.delete') }}
+                    </button>
+                </x-slot:actions>
+            </x-ui.confirm-modal>
+        @endauth
     </div>
 @endsection
