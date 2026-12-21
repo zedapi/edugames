@@ -39,10 +39,10 @@ class StructuredData
     /**
      * @return array<string, mixed>
      */
-    public static function gameBreadcrumbs(string $name, string $url): array
+    public static function gameBreadcrumbs(string $name, string $url, ?string $locale = null): array
     {
         return self::breadcrumbList([
-            ...self::gamesTrail(),
+            ...self::gamesTrail($locale),
             ['name' => $name, 'url' => $url],
         ]);
     }
@@ -50,9 +50,11 @@ class StructuredData
     /**
      * @return list<array{name: string, url: string}>
      */
-    private static function gamesTrail(): array
+    private static function gamesTrail(?string $locale = null): array
     {
-        $locale = app()->getLocale();
+        // A set page is served in the set's own language whatever the reader's cookie says,
+        // so an ancestor built from the interface locale would leave the canonical's path.
+        $locale = Localization::isEnabled($locale) ? $locale : app()->getLocale();
 
         return [
             ['name' => (string) __('navigation.home'), 'url' => route('home', ['locale' => $locale])],

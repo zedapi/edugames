@@ -18,6 +18,7 @@ use App\Services\Games\TugOfWarRoundService;
 use App\Support\ApiResponse;
 use App\Support\Localization;
 use App\Support\MediaAsset;
+use App\Support\StructuredData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -117,6 +118,58 @@ class GamePlayController extends Controller
         return ['description' => $contentSet->seoSummary()];
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function setJsonLd(ContentSet $contentSet, string $canonical): array
+    {
+        $title = (string) $contentSet->title;
+
+        $set = [
+            '@context' => 'https://schema.org',
+            '@type' => 'Game',
+            'name' => $title,
+            'description' => $contentSet->seoSummary(),
+            'url' => Localization::configuredAbsoluteUrl($canonical),
+            'publisher' => [
+                '@type' => 'Organization',
+                'name' => (string) __('seo.site_name'),
+            ],
+        ];
+
+        $language = Localization::normalize($contentSet->language);
+
+        if ($language !== null) {
+            $set['inLanguage'] = $language;
+        }
+
+        $owner = $contentSet->relationLoaded('owner') ? $contentSet->owner : null;
+
+        if ($owner !== null) {
+            $set['author'] = ['@type' => 'Person', 'name' => $contentSet->authorLabel()];
+        }
+
+        $subject = $contentSet->relationLoaded('subject') ? $contentSet->subject?->localizedName() : null;
+
+        if (is_string($subject) && trim($subject) !== '') {
+            $set['about'] = ['@type' => 'Thing', 'name' => $subject];
+        }
+
+        if ($contentSet->cover_url !== null) {
+            $set['image'] = [Localization::configuredAbsoluteUrl($contentSet->cover_url)];
+        }
+
+        if ($contentSet->updated_at !== null) {
+            $set['dateModified'] = $contentSet->updated_at->toAtomString();
+        }
+
+        return [$set, StructuredData::gameBreadcrumbs(
+            $title,
+            $canonical,
+            Localization::contentSetLocale($contentSet),
+        )];
+    }
+
     public function show(Request $request, string $locale, ContentSet $contentSet): View
     {
         $this->authorizeSetAccess($request, $contentSet);
@@ -161,6 +214,10 @@ class GamePlayController extends Controller
         if ($seoTitle !== null) {
             $setSeo['title'] = $seoTitle;
         }
+
+        // Only here: a play route canonicals to this page, so its structured data
+        // would describe a document that is not the one it sits on.
+        $setSeo['json_ld'] = $this->setJsonLd($contentSet, (string) $setSeo['canonical']);
 
         if ($gameKey === GameContentService::GAME_GROUPING) {
             return view('pages.games.grouping-show', [
