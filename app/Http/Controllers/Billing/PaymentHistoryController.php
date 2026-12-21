@@ -10,6 +10,7 @@ use App\Models\PaymentIntent;
 use App\Models\PaymentMethod;
 use App\Models\PaymentTransaction;
 use App\Models\Subscription;
+use App\Services\Auth\AdminImpersonationService;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PaymentReceiptService;
 use App\Services\Billing\Providers\ClickCardTokenGateway;
@@ -30,6 +31,7 @@ class PaymentHistoryController extends Controller
         PaymentReceiptService $receipts,
         ClickCardTokenGateway $cardGateway,
         SupportRefundRequestService $refundRequests,
+        AdminImpersonationService $impersonation,
     ): View {
         $payments = Payment::query()
             ->with(['plan', 'provider', 'intent', 'receipt', 'refundRequest.supportTicket'])
@@ -91,7 +93,7 @@ class PaymentHistoryController extends Controller
             ])
             ->all();
 
-        $this->queueSettledCheckoutGoal($request);
+        $this->queueSettledCheckoutGoal($request, $impersonation);
 
         return view('pages.billing.history', [
             'title' => __('billing.history_title'),
@@ -136,7 +138,7 @@ class PaymentHistoryController extends Controller
             ->all();
     }
 
-    public function providerReturn(Request $request, string $locale, string $provider, CheckoutService $checkout): View
+    public function providerReturn(Request $request, string $locale, string $provider, CheckoutService $checkout, AdminImpersonationService $impersonation): View
     {
         $intent = PaymentIntent::query()
             ->with(['plan.features', 'provider', 'payment', 'subscription'])
@@ -147,7 +149,7 @@ class PaymentHistoryController extends Controller
         $state = $this->resolveResultState($intent);
         $payment = $intent?->payment;
 
-        if ($state === 'paid' && $intent instanceof PaymentIntent) {
+        if ($state === 'paid' && $intent instanceof PaymentIntent && ! $impersonation->isActive($request)) {
             AnalyticsGoals::queueCheckoutPaid((string) $intent->public_id);
         }
 
@@ -162,8 +164,12 @@ class PaymentHistoryController extends Controller
         ]);
     }
 
-    private function queueSettledCheckoutGoal(Request $request): void
+    private function queueSettledCheckoutGoal(Request $request, AdminImpersonationService $impersonation): void
     {
+        if ($impersonation->isActive($request)) {
+            return;
+        }
+
         $publicId = $request->session()->get('billing.intent_public_id');
 
         if (! is_string($publicId) || $publicId === '') {

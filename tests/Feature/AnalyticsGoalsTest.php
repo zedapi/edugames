@@ -512,3 +512,54 @@ it('reaches the registration goal when the google callback creates the account',
 
     expect(analyticsGoalsOf($landing))->toBe([AnalyticsGoals::REGISTER_COMPLETE]);
 });
+
+function paidGoalIntent(User $user): PaymentIntent
+{
+    $plan = Plan::query()->where('code', 'premium')->firstOrFail();
+    $provider = PaymentProvider::query()->firstOrCreate(['code' => 'click'], ['name' => 'Click', 'is_active' => true]);
+
+    return PaymentIntent::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'user_id' => $user->getKey(),
+        'plan_id' => $plan->getKey(),
+        'provider_id' => $provider->getKey(),
+        'amount_minor' => $plan->price_minor,
+        'currency' => 'UZS',
+        'status' => 'paid',
+        'metadata' => [],
+        'expires_at' => now()->addHour(),
+    ]);
+}
+
+it('leaves the purchase goal unqueued while an admin impersonates the payer', function (): void {
+    publishLegalArchive();
+    $this->seed(PlansSeeder::class);
+
+    $superadmin = User::factory()->create();
+    $payer = User::factory()->create(['email_verified_at' => now(), 'username' => 'goal_impersonated_payer']);
+    $intent = paidGoalIntent($payer);
+
+    $impersonated = [
+        'admin.impersonator_id' => $superadmin->getKey(),
+        'admin.impersonator_name' => $superadmin->name,
+        'billing.intent_public_id' => (string) $intent->public_id,
+    ];
+
+    $result = $this->actingAs($payer)
+        ->withSession($impersonated)
+        ->get(goalReturnUrl('click', (string) $intent->public_id))
+        ->assertOk();
+
+    expect(analyticsGoalsOf($result->getContent()))->toBe([]);
+
+    $result->assertSessionMissing('analytics.checkout_paid_intents');
+
+    $history = $this->actingAs($payer)
+        ->withSession($impersonated)
+        ->get('/uz/payments')
+        ->assertOk();
+
+    expect(analyticsGoalsOf($history->getContent()))->toBe([]);
+
+    $history->assertSessionMissing('analytics.checkout_paid_intents');
+});
