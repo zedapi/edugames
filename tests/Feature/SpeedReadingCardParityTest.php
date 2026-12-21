@@ -6,6 +6,7 @@ use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Games\GamePlayStatsService;
 use App\Http\Controllers\SpeedReadingController;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -197,6 +198,61 @@ it('counts one round per reader within the cooldown', function (): void {
     );
 
     expect($counts[$passage->public_id] ?? 0)->toBe(1);
+});
+
+it('stops a rotating user agent at the address ceiling', function (): void {
+    $passage = cardPassage();
+
+    // The subject is the counted-play ceiling, not the route limiter the finding
+    // measured as too wide to be one.
+    $this->withoutMiddleware(ThrottleRequests::class);
+
+    foreach (range(1, 61) as $attempt) {
+        $this->withHeaders(trustedBrowserContextHeaders(['User-Agent' => 'Mozilla/5.0 (Rotator '.$attempt.')']));
+
+        $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
+            ->assertOk()
+            ->json('data.play_token');
+
+        $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+            'play_token' => $start,
+            'marks' => [['index' => 0, 'state' => 'correct']],
+        ])->assertOk();
+    }
+
+    $counts = app(GamePlayStatsService::class)->demoPlayCounts(
+        [$passage->public_id],
+        SpeedReadingController::GAME_KEY,
+        DailyAnalyticsService::CONTEXT_READING_PASSAGE,
+    );
+
+    expect($counts[$passage->public_id] ?? 0)->toBe(60);
+});
+
+it('counts every reader behind one shared address below the ceiling', function (): void {
+    $passage = cardPassage();
+
+    foreach (range(1, 3) as $reader) {
+        $this->flushSession();
+        $this->withHeaders(trustedBrowserContextHeaders(['User-Agent' => 'Mozilla/5.0 (Class reader '.$reader.')']));
+
+        $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
+            ->assertOk()
+            ->json('data.play_token');
+
+        $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+            'play_token' => $start,
+            'marks' => [['index' => 0, 'state' => 'correct']],
+        ])->assertOk();
+    }
+
+    $counts = app(GamePlayStatsService::class)->demoPlayCounts(
+        [$passage->public_id],
+        SpeedReadingController::GAME_KEY,
+        DailyAnalyticsService::CONTEXT_READING_PASSAGE,
+    );
+
+    expect($counts[$passage->public_id] ?? 0)->toBe(3);
 });
 
 it('gives the ownerless passages to the official account', function (): void {

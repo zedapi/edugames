@@ -31,6 +31,8 @@ class SpeedReadingController extends Controller
 
     private const PLAY_COOLDOWN_SECONDS = 60;
 
+    private const PLAY_CEILING_PER_ADDRESS_HOUR = 60;
+
     public function __construct(
         private readonly ReadingPassageService $passages,
         private readonly ReadingProbeSession $probeSession,
@@ -199,11 +201,31 @@ class SpeedReadingController extends Controller
             return;
         }
 
+        if (! $this->withinAddressCeiling($request, $passage)) {
+            return;
+        }
+
         $this->playStats->tryRecordDemoPlay(
             (string) $passage->public_id,
             self::GAME_KEY,
             DailyAnalyticsService::CONTEXT_READING_PASSAGE,
         );
+    }
+
+    /**
+     * The guest identity hashes a client-chosen header, so a rotating `User-Agent` buys
+     * a fresh cooldown slot; the address is not the client's to choose. One passage takes
+     * at most this many counted plays an hour from one address, which carries a class
+     * behind a shared gateway.
+     */
+    private function withinAddressCeiling(Request $request, ReadingPassage $passage): bool
+    {
+        $key = 'reading:play:address:'.$passage->public_id.':'
+            .sha1((string) ($request->ip() ?: 'unknown')).':'.now()->format('YmdH');
+
+        Cache::add($key, 0, now()->addHour());
+
+        return (int) Cache::increment($key) <= self::PLAY_CEILING_PER_ADDRESS_HOUR;
     }
 
     public function history(Request $request, string $locale): View
