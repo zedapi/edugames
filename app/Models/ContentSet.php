@@ -35,10 +35,6 @@ class ContentSet extends Model
      */
     private static ?array $gradeCache = null;
 
-    private bool $seoTitleResolved = false;
-
-    private ?string $resolvedSeoTitle = null;
-
     protected $fillable = [
         'public_id',
         'uuid',
@@ -68,7 +64,6 @@ class ContentSet extends Model
         });
         static::updated(static function (ContentSet $set): void {
             if ($set->wasChanged(['title', 'type', 'status', 'visibility'])) {
-                $set->seoTitleResolved = false;
                 Cache::forget(self::DUPLICATE_TITLES_CACHE_KEY);
             }
         });
@@ -386,9 +381,6 @@ class ContentSet extends Model
             return Str::limit(self::oneLine($own), self::SEO_SUMMARY_LIMIT);
         }
 
-        // The enriched title already names the title, the game and the count, so the composed
-        // sentence restates it; the page sentence drops the title, which a set with no grade
-        // and no subject cannot spare because nothing else separates it from its duplicates.
         $restatesTitle = $this->seoTitle() !== null && count($this->summaryFacts()) > 1;
 
         return Str::limit(
@@ -397,7 +389,6 @@ class ContentSet extends Model
         );
     }
 
-    /** The same sentence, for a surface that has its own truncation and its own fallback. */
     public function composedSummary(): string
     {
         $facts = $this->summaryFacts();
@@ -409,16 +400,6 @@ class ContentSet extends Model
     }
 
     public function seoTitle(): ?string
-    {
-        if (! $this->seoTitleResolved) {
-            $this->seoTitleResolved = true;
-            $this->resolvedSeoTitle = $this->composeSeoTitle();
-        }
-
-        return $this->resolvedSeoTitle;
-    }
-
-    private function composeSeoTitle(): ?string
     {
         if (! $this->isPubliclyListed() || ! $this->hasGenericTitle()) {
             return null;

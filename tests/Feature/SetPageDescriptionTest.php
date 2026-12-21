@@ -419,6 +419,37 @@ it('still leads a set with its own title when that title is what distinguishes i
         ->and($meta)->toContain("savol to'plami");
 });
 
+it('states the facts without restating the title on a prefixed play URL too', function (): void {
+    $owner = User::factory()->create();
+    $set = publicGenericDescriptionSet($owner, 'Matematika', 5);
+    publicGenericDescriptionSet($owner, 'Matematika', 7);
+    auth()->logout();
+
+    $meta = html_entity_decode(
+        metaDescriptionOf($this->get('/uz/games/tug-of-war/'.$set->uuid)->assertOk()->getContent()),
+        ENT_QUOTES
+    );
+
+    expect($meta)->toBe("Bu to'plam Arqon tortish o'yini uchun tayyorlangan: 5-sinf, 10 ta savol. Darsda yoki uyda bepul o'ynang.")
+        ->and($meta)->not->toStartWith('Matematika');
+});
+
+it('keeps the fact sentence inside the snippet budget in every locale', function (string $locale): void {
+    $owner = User::factory()->create();
+    $subject = EducationSubject::query()->where('name', 'Informatika')->firstOrFail();
+    $set = publicGenericDescriptionSet($owner, 'Informatika', 11);
+    $set->forceFill([
+        'subject_id' => $subject->getKey(),
+        'config' => array_merge((array) $set->config, ['grade_ids' => EducationGrade::query()->pluck('id')->all()]),
+    ])->save();
+    $set = $set->fresh()->load('subject');
+
+    app()->setLocale($locale);
+
+    expect(mb_strlen($set->seoSummary()))->toBeLessThanOrEqual(ContentSet::SEO_SUMMARY_LIMIT)
+        ->and($set->seoSummary())->not->toEndWith('...');
+})->with(['uz', 'en', 'ru', 'de', 'es']);
+
 it('keeps the title in the description when the set has no other fact to state', function (): void {
     $owner = User::factory()->create();
     $set = publicGenericDescriptionSet($owner, 'Matematika', 5);
