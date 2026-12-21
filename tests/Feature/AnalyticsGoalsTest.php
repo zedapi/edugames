@@ -459,3 +459,32 @@ it('counts a zero-amount purchase once across the pages the buyer opens next', f
     expect(analyticsGoalsOf($dashboard))->toBe([AnalyticsGoals::CHECKOUT_PAID])
         ->and(analyticsGoalsOf($history))->toBe([]);
 });
+
+it('reaches the registration goal when the google callback creates the account', function (): void {
+    publishLegalArchive();
+    config()->set('edugames.google.client_id', 'google-client-id.apps.googleusercontent.com');
+    config()->set('edugames.google.redirect_uri', 'https://edugames.test/auth/google/callback');
+
+    Http::fake([
+        'https://oauth2.googleapis.com/token' => Http::response([
+            'access_token' => 'google-access-token',
+            'token_type' => 'Bearer',
+            'expires_in' => 3600,
+        ]),
+        'https://www.googleapis.com/oauth2/v3/userinfo' => Http::response([
+            'sub' => 'callback-goal-1',
+            'email' => 'callback-goal@example.com',
+            'email_verified' => true,
+            'name' => 'Callback Goal',
+        ]),
+    ]);
+
+    $this->withSession(['auth.google_state' => 'callback-goal-state'])
+        ->withCookie('locale', 'uz')
+        ->get('/auth/google/callback?state=callback-goal-state&code=google-code')
+        ->assertRedirect();
+
+    $landing = $this->get('/uz/dashboard')->assertOk()->getContent();
+
+    expect(analyticsGoalsOf($landing))->toBe([AnalyticsGoals::REGISTER_COMPLETE]);
+});
