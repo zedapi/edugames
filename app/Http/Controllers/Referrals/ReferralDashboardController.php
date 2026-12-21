@@ -41,6 +41,7 @@ class ReferralDashboardController extends Controller
 
         $qualified = (int) $counts->get(Referral::STATUS_QUALIFIED, 0);
         $code = $this->referrals->codeFor($user);
+        $creditRates = $this->referrals->creditRates();
 
         return view('pages.referrals.invite', [
             'locale' => Localization::normalize($locale) ?? app()->getLocale(),
@@ -55,7 +56,11 @@ class ReferralDashboardController extends Controller
             'windowDays' => max(1, (int) config('edugames.referral.window_days', 30)),
             'capPerDay' => max(0, (int) config('edugames.referral.max_qualified_per_day', 10)),
             'capTotal' => max(0, (int) config('edugames.referral.max_qualified_total', 100)),
-            'creditRates' => $this->referrals->creditRates(),
+            'creditRates' => $creditRates,
+            'creditFeatures' => implode(
+                ', ',
+                array_map(fn (string $feature): string => (string) __('referral.feature.'.$feature), array_keys($creditRates)),
+            ),
             'credits' => FeatureCredit::query()
                 ->where('user_id', $user->getKey())
                 ->get()

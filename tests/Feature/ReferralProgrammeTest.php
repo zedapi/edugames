@@ -21,7 +21,6 @@ beforeEach(function (): void {
         'math_crossword' => 1,
         'crossword' => 1,
         'topic' => 1,
-        'game_set' => 1,
     ]);
     config()->set('edugames.referral.plus_interval', 5);
     config()->set('edugames.referral.plus_days', 30);
@@ -165,7 +164,6 @@ it('7: grants one credit of each feature per qualified invite', function (): voi
         'math_crossword' => 1,
         'crossword' => 1,
         'topic' => 1,
-        'game_set' => 1,
     ]);
 });
 
@@ -476,7 +474,7 @@ it('24: deleting an invitee keeps the referral and clears only their own credits
 
     expect(Referral::query()->where('invitee_user_id', $invitee->getKey())->count())->toBe(1)
         ->and(FeatureCredit::query()->where('user_id', $invitee->getKey())->count())->toBe(0)
-        ->and(FeatureCredit::query()->where('user_id', $referrer->getKey())->count())->toBe(5);
+        ->and(FeatureCredit::query()->where('user_id', $referrer->getKey())->count())->toBe(4);
 });
 
 it('25: an admin edit preserves the referral source on a granted subscription', function (): void {
@@ -654,4 +652,191 @@ it('26: every locale carries the invite copy with no missing key', function (): 
         expect(__('referral.how_4', ['interval' => 5, 'days' => 30]))->toContain('5')
             ->and(__('referral.window_note', ['days' => 30]))->toContain('30');
     }
+});
+
+it('27: a voided qualified invite does not fund a second PLUS block', function (): void {
+    $referrer = referrerWithCode();
+
+    for ($i = 0; $i < 5; $i++) {
+        invite($referrer);
+    }
+
+    $voided = Referral::query()->where('referrer_user_id', $referrer->getKey())
+        ->where('status', Referral::STATUS_QUALIFIED)->orderBy('id')->firstOrFail();
+
+    // Written exactly as the Filament void action writes it.
+    $voided->forceFill([
+        'status' => Referral::STATUS_VOIDED,
+        'rejected_reason' => Referral::REASON_CAPPED,
+        'voided_at' => now(),
+    ])->save();
+
+    invite($referrer);
+
+    expect(ReferralReward::query()->where('user_id', $referrer->getKey())
+        ->where('reason', ReferralReward::REASON_PLUS_MILESTONE)->count())->toBe(1);
+});
+
+it('27a: a ban and un-ban cycle does not fund a second PLUS block', function (): void {
+    $referrer = referrerWithCode();
+    $invitees = [];
+
+    for ($i = 0; $i < 5; $i++) {
+        $invitees[] = invite($referrer);
+    }
+
+    $invitees[0]->forceFill(['is_ban' => true])->save();
+
+    // The un-ban re-qualifies, and `qualified_at` is written then: the row the referrer earned
+    // the block on moves to the end of the order a minute later.
+    $this->travel(1)->minutes();
+
+    $invitees[0]->fresh()->forceFill(['is_ban' => false])->save();
+
+    expect(Referral::query()->where('invitee_user_id', $invitees[0]->getKey())->value('status'))
+        ->toBe(Referral::STATUS_QUALIFIED)
+        ->and(ReferralReward::query()->where('user_id', $referrer->getKey())
+            ->where('reason', ReferralReward::REASON_PLUS_MILESTONE)->count())->toBe(1);
+});
+
+it('27b: a void still leaves the next five confirmed invites earning their block', function (): void {
+    $referrer = referrerWithCode();
+
+    for ($i = 0; $i < 5; $i++) {
+        invite($referrer);
+    }
+
+    Referral::query()->where('referrer_user_id', $referrer->getKey())
+        ->where('status', Referral::STATUS_QUALIFIED)->orderBy('id')->firstOrFail()
+        ->forceFill([
+            'status' => Referral::STATUS_VOIDED,
+            'rejected_reason' => Referral::REASON_CAPPED,
+            'voided_at' => now(),
+        ])->save();
+
+    for ($i = 0; $i < 6; $i++) {
+        invite($referrer);
+    }
+
+    expect(ReferralReward::query()->where('user_id', $referrer->getKey())
+        ->where('reason', ReferralReward::REASON_PLUS_MILESTONE)->count())->toBe(2);
+});
+
+it('28: a rollback in a later period gives back the plan unit, not a credit', function (): void {
+    $referrer = referrerWithCode();
+    $subscription = freePlanFor($referrer);
+    invite($referrer);
+
+    $usage = app(MaterialUsageService::class);
+    $limit = (int) $usage->snapshot($referrer->fresh(), 'crossword')['limit'];
+
+    for ($i = 0; $i <= $limit; $i++) {
+        $usage->consume($referrer->fresh(), 'crossword');
+    }
+
+    expect($usage->creditsRemaining($referrer->fresh(), 'crossword'))->toBe(0);
+
+    // The next period, as a renewal writes it: the allowance resets, the credit does not.
+    $this->travel(32)->days();
+
+    $subscription->forceFill([
+        'current_period_starts_at' => now(),
+        'current_period_ends_at' => now()->copy()->addMonth(),
+        'ends_at' => now()->copy()->addMonth(),
+    ])->save();
+
+    for ($i = 0; $i < $limit; $i++) {
+        $usage->consume($referrer->fresh(), 'crossword');
+    }
+
+    expect((int) $usage->snapshot($referrer->fresh(), 'crossword')['used'])->toBe($limit);
+
+    $usage->rollback($referrer->fresh(), 'crossword');
+
+    // The credit was spent in the previous period, so `consumed` stays raised for ever; the unit
+    // this period's rollback reverses is a plan unit.
+    expect((int) $usage->snapshot($referrer->fresh(), 'crossword')['used'])->toBe($limit - 1)
+        ->and($usage->creditsRemaining($referrer->fresh(), 'crossword'))->toBe(0);
+});
+
+it('28a: a rollback of a credit consume gives the credit back, not a plan unit', function (): void {
+    $referrer = referrerWithCode();
+    freePlanFor($referrer);
+    invite($referrer);
+
+    $usage = app(MaterialUsageService::class);
+    $limit = (int) $usage->snapshot($referrer->fresh(), 'crossword')['limit'];
+
+    for ($i = 0; $i <= $limit; $i++) {
+        $usage->consume($referrer->fresh(), 'crossword');
+    }
+
+    $usage->rollback($referrer->fresh(), 'crossword');
+
+    expect($usage->creditsRemaining($referrer->fresh(), 'crossword'))->toBe(1)
+        ->and((int) $usage->snapshot($referrer->fresh(), 'crossword')['used'])->toBe($limit);
+});
+
+it('29: game sets earn no credit, so no credit-funded set can freeze an older one', function (): void {
+    $shipped = require base_path('config/edugames.php');
+
+    expect($shipped['referral']['credits'])->not->toHaveKey('game_set');
+
+    config()->set('edugames.referral.credits', $shipped['referral']['credits']);
+
+    $referrer = referrerWithCode();
+    freePlanFor($referrer);
+
+    $usage = app(MaterialUsageService::class);
+    $before = $usage->snapshot($referrer->fresh(), 'game_set');
+
+    invite($referrer);
+
+    $after = $usage->snapshot($referrer->fresh(), 'game_set');
+
+    expect((int) $after['credits'])->toBe(0)
+        ->and($after['remaining'])->toBe($before['remaining'])
+        ->and($usage->creditsRemaining($referrer->fresh(), 'worksheet'))->toBe(1);
+});
+
+it('29a: step three of the invite page names the surfaces a credit actually reaches', function (): void {
+    $shipped = require base_path('config/edugames.php');
+    config()->set('edugames.referral.credits', $shipped['referral']['credits']);
+
+    $referrer = referrerWithCode();
+
+    $this->actingAs($referrer)->get('/en/dashboard/invite')
+        ->assertOk()
+        ->assertSee('Worksheets, Mathematical crosswords, Crosswords, Topics')
+        ->assertDontSee('Game sets');
+});
+
+it('30: with the flag off nothing new is granted and what was granted keeps working', function (): void {
+    $referrer = referrerWithCode();
+    freePlanFor($referrer);
+    $invitee = invite($referrer);
+
+    $usage = app(MaterialUsageService::class);
+    $before = $usage->snapshot($referrer->fresh(), 'crossword');
+
+    config()->set('edugames.referral.enabled', false);
+
+    $after = $usage->snapshot($referrer->fresh(), 'crossword');
+
+    // Owner decision O-484: off stops new grants; it does not take back a granted credit.
+    expect((int) $after['credits'])->toBe(1)
+        ->and($after['remaining'])->toBe($before['remaining']);
+
+    $second = User::factory()->create(['email_verified_at' => null]);
+    app(ReferralService::class)->recordFromRequest(request(), $second);
+    $second->forceFill(['email_verified_at' => now()])->save();
+
+    // And no write path runs while it is off, the ban sync included.
+    $invitee->forceFill(['is_ban' => true])->save();
+
+    expect(Referral::query()->count())->toBe(1)
+        ->and(Referral::query()->where('invitee_user_id', $invitee->getKey())->value('status'))
+        ->toBe(Referral::STATUS_QUALIFIED)
+        ->and(FeatureCredit::query()->where('user_id', $referrer->getKey())
+            ->where('feature_key', 'crossword')->value('credits'))->toBe(1);
 });

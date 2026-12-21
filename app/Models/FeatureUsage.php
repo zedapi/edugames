@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $feature_key
  * @property string $scope
  * @property int $used_count
+ * @property int $credits_used
  * @property \Illuminate\Support\Carbon|null $period_starts_at
  * @property \Illuminate\Support\Carbon|null $period_ends_at
  */

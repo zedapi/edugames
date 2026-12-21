@@ -172,11 +172,15 @@ class MaterialUsageService
             // The plan's own allowance is spent first, and a credit only once it is gone: the
             // reverse order would burn a credit that never expires to save an allowance the
             // next period reset hands back anyway.
-            if ($planExhausted && ! $this->spendCredit($user, $featureKey)) {
-                throw new MaterialLimitException(__('materials.errors.limit_reached'));
-            }
+            if ($planExhausted) {
+                if (! $this->spendCredit($user, $featureKey)) {
+                    throw new MaterialLimitException(__('materials.errors.limit_reached'));
+                }
 
-            if (! $planExhausted) {
+                // Recorded on the bucket, because rollback() cannot read it back off the
+                // counters: used_count resets each period and consumed never does.
+                $usage->increment('credits_used');
+            } else {
                 $usage->increment('used_count');
             }
 
@@ -215,10 +219,17 @@ class MaterialUsageService
 
             // A consume that spent a credit left `used_count` untouched, so decrementing it here
             // would refund a plan allowance that was never taken and let the limit be exceeded
-            // by one. Refund the credit instead.
+            // by one. Refund the credit instead, but only on the evidence this bucket carries:
+            // a credit spent in an earlier period leaves `consumed` raised for ever, which made
+            // a plan unit taken at the limit indistinguishable from a credit.
             $limit = $feature->unlimited ? null : max(0, (int) $feature->limit_value);
 
-            if ($limit !== null && (int) $usage->used_count >= $limit && $this->refundCredit($user, $featureKey)) {
+            if ($limit !== null
+                && (int) $usage->credits_used > 0
+                && (int) $usage->used_count >= $limit
+                && $this->refundCredit($user, $featureKey)) {
+                $usage->decrement('credits_used');
+
                 return true;
             }
 

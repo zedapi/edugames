@@ -19,7 +19,7 @@ return [
     'how_title' => 'Cómo funciona',
     'how_1' => 'Envía tu enlace a un amigo.',
     'how_2' => 'Se registra y confirma su dirección de correo.',
-    'how_3' => 'Recibes uno más de cada material que puedes crear.',
+    'how_3' => 'Recibes uno más de cada uno de estos materiales: :features.',
     'how_4' => 'Cada :interval invitaciones recibes además :days días de PLUS.',
     'stats_qualified' => 'Invitaciones confirmadas',
     'stats_pending' => 'Pendientes de confirmación',

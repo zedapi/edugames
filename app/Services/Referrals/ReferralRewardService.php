@@ -20,9 +20,10 @@ class ReferralRewardService
 {
     /**
      * Credits for every qualified referral that has none, then one PLUS block for every
-     * `plus_interval`-th invite. Both halves key on the referral that earned them, so a rate
+     * `plus_interval`-th invite. Credits key on the referral that earned them, so a rate
      * change, a void or a deleted invitee never collides with an existing row and never burns
-     * a future earning slot.
+     * a future earning slot; blocks are counted, never positioned, so the same five invites
+     * are never paid twice.
      */
     public function settle(?User $referrer): void
     {
@@ -148,27 +149,43 @@ class ReferralRewardService
             return;
         }
 
-        $milestones = intdiv($qualified->count(), $interval);
+        $earned = intdiv($qualified->count(), $interval);
 
-        if ($milestones === 0) {
+        if ($earned === 0) {
             return;
         }
 
-        $paid = ReferralReward::query()
+        $granted = ReferralReward::query()
             ->where('user_id', $referrer->getKey())
             ->where('reason', ReferralReward::REASON_PLUS_MILESTONE)
+            ->get();
+
+        // How many blocks are owed is a count against a count. The row a block is filed under
+        // is only its provenance: a void or a re-dated qualification moves every position after
+        // it, so a block whose crossing referral has moved is still a block already paid.
+        $owed = $earned - $granted->count();
+
+        if ($owed <= 0) {
+            return;
+        }
+
+        $paid = $granted
             ->pluck('referral_id')
             ->filter()
             ->map(fn ($id): int => (int) $id)
             ->all();
 
-        for ($milestone = 1; $milestone <= $milestones; $milestone++) {
+        $unpaid = [];
+
+        for ($milestone = 1; $milestone <= $earned; $milestone++) {
             $crossing = $qualified->get($milestone * $interval - 1);
 
-            if (! $crossing instanceof Referral || in_array((int) $crossing->getKey(), $paid, true)) {
-                continue;
+            if ($crossing instanceof Referral && ! in_array((int) $crossing->getKey(), $paid, true)) {
+                $unpaid[] = $crossing;
             }
+        }
 
+        foreach (array_slice($unpaid, -$owed) as $crossing) {
             $subscription = $this->grantPlusDays($referrer, $days);
 
             ReferralReward::query()->create([
