@@ -299,6 +299,8 @@ test("a rejected result moves to the rejected hash and is not retried", async (t
   await until(async () => (await redis.hlen("chess:v1:results:rejected")) === 1, 4000, "rejected hash");
   assert.equal(await redis.hlen("chess:v1:results"), 0);
   assert.equal((await redis.hkeys("chess:v1:results:rejected"))[0], game.id);
+  const ttl = await redis.ttl("chess:v1:results:rejected");
+  assert.ok(ttl > 2591000 && ttl <= 2592000, "rejected hash lifetime " + ttl);
   const calls = stack.laravel.posts().length;
   await sleep(800);
   assert.equal(stack.laravel.posts().length, calls);

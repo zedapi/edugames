@@ -261,6 +261,41 @@ it('deletes a live account, leaves the opponent the stored win and erases every 
         ->and(ChessArenaPlayer::query()->where('user_id', 11)->exists())->toBeFalse();
 });
 
+it('erases the deleted account from the rejected chess results and keeps every other entry', function (): void {
+    $leaver = chessUser(11, 'malika.sh');
+    $entry = fn (int $white, int $black): string => json_encode(['payload' => chessResultPayload(['white_user_id' => $white, 'black_user_id' => $black]), 'detail' => null]);
+    $redis = Mockery::mock();
+    $redis->shouldReceive('hgetall')->once()->with('chess:v1:results:rejected')->andReturn([
+        'g-white' => $entry(11, 12),
+        'g-black' => $entry(12, 11),
+        'g-other' => $entry(12, 13),
+        'g-broken' => 'not json',
+    ]);
+    $redis->shouldReceive('hdel')->once()->with('chess:v1:results:rejected', 'g-white', 'g-black');
+    Illuminate\Support\Facades\Redis::shouldReceive('connection')->with('chess')->andReturn($redis);
+
+    app(AccountDeletionService::class)->delete($leaver);
+
+    expect(User::query()->find(11))->toBeNull();
+});
+
+it('deletes the account even when the rejected chess results cannot be reached', function (): void {
+    $leaver = chessUser(11, 'malika.sh');
+    Illuminate\Support\Facades\Redis::shouldReceive('connection')->with('chess')->andThrow(new RuntimeException('redis down'));
+
+    app(AccountDeletionService::class)->delete($leaver);
+
+    expect(User::query()->find(11))->toBeNull();
+});
+
+it('reads the rejected chess results under the raw key the chess server writes', function (): void {
+    $source = file_get_contents(base_path('realtime/lib/chess/store.cjs'));
+    preg_match('/rejected:\s*"([^"]+)"/', (string) $source, $matches);
+
+    expect($matches[1] ?? null)->toBe('chess:v1:results:rejected')
+        ->and(config('database.redis.chess.options.prefix'))->toBe('');
+});
+
 it('allows the chess socket origin in the connect-src while the flag is on and only then', function (): void {
     config()->set('chess.socket_url', 'https://chess.edugames.test');
     app()->detectEnvironment(fn (): string => 'production');

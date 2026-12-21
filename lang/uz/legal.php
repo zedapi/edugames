@@ -24,6 +24,7 @@ return [
         'exit_delete' => 'Hisobni o\'chirish',
     ],
     'changes' => [
+        'privacy_2026_12_17' => "Maxfiylik siyosatida endi shaxmat tasvirlangan: ommaviy reyting sahifasi, boshqa o'yinchi ustidan shikoyat qanday saqlanishi va tizimdan chiqish, taqiqlash yoki hisobni o'chirishdan keyin ochiq shaxmat ulanishi 300 soniyagacha ochiq qolishi mumkinligi.",
         'offer_2026_12_05' => "Ofertada endi platformaning o'zi taklif qilgan shaxsiy chegirma uzaytirishlarda ham saqlanishi yozilgan: shunday taklif bilan ochilgan obunada keyingi davrlar ham o'sha chegirmali summada yechiladi. Foydalanuvchi o'zi kiritgan chegirma kodi avvalgidek faqat birinchi to'lovga qo'llanadi.",
         'offer_2026_09_18' => "Ofertada endi mahalliy karta (Uzcard yoki Humo) orqali avtomatik uzaytirish tasvirlanadi: kartani saqlash ixtiyoriy, yechiladigan summa obuna ochilgan paytdagi summa bo'lib qoladi, chegirma kodi esa faqat birinchi to'lovga qo'llanadi.",
         'privacy_2026_09_19' => "Maxfiylik siyosatida mahalliy karta saqlanganda aynan nimalar saqlanishi sanab o'tildi: shifrlangan token, karta raqamining oxirgi to'rt raqami, kartaning turi va amal qilish muddati, maskalangan telefon raqami. Karta raqami va CVV kodi saqlanmaydi.",
@@ -156,6 +157,8 @@ return [
                         "Pul qaytarish so'rovi ma'lumotlari: so'rov yuborilganda yozilgan sabab shifrlangan holda saqlanadi; mahalliy to'lov usulidagi to'lovni qaytarish tasdiqlangach esa o'tkazmani xodimlar qo'lda bajarishi uchun support murojaati ichida so'raladigan bank yoki karta rekvizitlari. Xalqaro karta to'lovi to'lov provayderi orqali o'sha kartaning o'ziga qaytadi, shuning uchun bunday ma'lumot yig'ilmaydi.",
                         "Kutubxona o'qish ma'lumotlari: hisob qaysi kitobni ochgani — bir kitob uchun kuniga bir marta hisoblanadi — oxirgi o'qilgan sahifa va xatcho'p qo'yilgan kitoblar; ochilish yozuvlari :library_event_days kundan keyin o'chiriladi.",
                         "Tizimga kirmagan mehmonlarning ma'lumotlari hisobga emas, brauzerda saqlanadigan uzoq muddatli identifikatorga bog'lanadi. Bunga, birinchidan, bepul o'yin ma'lumotlari — o'yin oldidan kiritilgan o'yinchi ismi va to'plangan ball — kiradi; ular faqat o'sha o'yin reytingi uchun ishlatiladi va o'yindan :guest_days kun o'tgach o'chiriladi. Ikkinchidan, kutubxonada tanishtiruv uchun ochilgan kitoblar: o'sha brauzer qaysi kitobni ochgani — bir kitob uchun kuniga bir marta — hamda ochilish kelgan manzil va brauzer belgisining xesh ko'rinishi yoziladi. Bu yozuvlar ochilishlarni hisoblash va mehmon kuniga nechta kitob bilan tanishib ko'rishi mumkinligi chegarasini qo'llash uchun kerak va :library_event_days kundan keyin o'chiriladi; mehmon qaysi sahifada qolgani serverda emas, brauzerning o'zida saqlanadi.",
+                        "Shaxmat reytingi: o'yinchining nomi (foydalanuvchi nomi), shaxmat reytingi, ligasi va o'yinlar soni shaxmat reytingi sahifasida ko'rinadi; bu sahifani tizimga kirmasdan ham istalgan kishi ochishi mumkin va qidiruv tizimlari uni indekslashi mumkin.",
+                        "Shaxmat shikoyatlari: bir o'yinchi boshqasi ustidan shikoyat qilganda, shikoyatda o'yin, ikkala hisobning identifikatorlari, belgilangan ro'yxatdan tanlangan sabab va yuborilgan vaqt saqlanadi; uni administrator o'qiydi. Shikoyat ikkala hisobdan biri o'chirilganda o'chiriladi.",
                     ],
                 ],
                 [
@@ -184,6 +187,7 @@ return [
                         "To'lov provayderlari, infratuzilma xizmatlari yoki analytics vendorlarida saqlanadigan ayrim yozuvlar ularning alohida retention talablari asosida qolishi mumkin.",
                         "Huquqiy hujjatlar qabul qilingani haqidagi yozuv o'chirishdan keyin ham qabul qilish dalili sifatida saqlanadi; u bilan birga saqlangan IP manzil va brauzer identifikatori tozalanadi. Faol hisoblarda bu identifikatorlar qabul qilingandan :days kun o'tgach avtomatik tozalanadi.",
                         "Bu platformada roziligni alohida qaytarib olish ham, hisobni pauzaga qo'yish holati ham yo'q. Hujjatlarni qabul qilish ro'yxatdan o'tishning bir qismi, shuning uchun hisob yo shu qabulni saqlaydi, yo o'chiriladi: rozi bo'lmagan hisob egasi yuqorida ko'rsatilganidek profil orqali hisobini o'chiradi.",
+                        "Tizimdan chiqish, taqiqlash yoki hisobni o'chirishdan keyin allaqachon ochiq bo'lgan shaxmat ulanishi tugaguniga qadar 300 soniyagacha ochiq qolishi mumkin.",
                     ],
                 ],
                 [

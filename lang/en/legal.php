@@ -24,6 +24,7 @@ return [
         'exit_delete' => 'Delete account',
     ],
     'changes' => [
+        'privacy_2026_12_17' => 'The privacy policy now describes chess: the public ratings page, how a report about another player is stored, and that an open chess connection can stay open for up to 300 seconds after a sign-out, a ban or an account deletion.',
         'offer_2026_12_05' => 'The offer now states that a personal offer the platform grants is kept on renewals: a subscription opened on such an offer is charged the same reduced amount on every later period. A discount code the user enters still applies to the first payment only.',
         'offer_2026_09_18' => 'The offer now describes automatic renewal with a local card (Uzcard or Humo): saving the card is optional, the amount stays the amount the subscription opened at, and a discount code applies to the first payment only.',
         'privacy_2026_09_19' => 'The privacy policy now lists exactly what is kept when a local card is saved: the encrypted token, the last four digits of the card number, the card type and its expiry date, and a masked telephone number. The card number and the CVV code are not stored.',
@@ -156,6 +157,8 @@ return [
                         'Refund-request data such as the reason you write when submitting a request, which is stored encrypted, and, after an approval of a refund of a payment made by a local payment method, the bank or card details support asks for inside the support ticket so that staff can make the transfer by hand. A refund of an international card payment returns to the same card through the payment provider, so no such details are collected.',
                         'Library reading data such as which titles an account opened, counted once per book per day, the last page reached, and the titles it bookmarked; the opening records are removed :library_event_days days later.',
                         "Data from visitors who are not signed in, tied to a long-lived identifier kept in the browser rather than to an account. It covers free-game entries, such as the player name typed before a round and the score achieved, which are used only for that game's leaderboard and are removed :guest_days days after the round; and library preview openings, which record which titles that browser opened, counted once per book per day, alongside a hashed form of the address and browser signature the opening came from. The library records exist to count the openings and to apply the daily limit on how many titles a visitor may preview, and they are removed :library_event_days days later; a visitor's reading position is kept in the browser itself and not on our servers.",
+                        "Chess ratings: a player's handle (the username), chess rating, league and number of games appear on the chess ratings page, which anyone can open without signing in and which search engines may index.",
+                        'Chess reports: when one player reports another, the report stores the game, the identifiers of both accounts, the reason chosen from a fixed list, and the time it was sent; an administrator reads it. A report is deleted when either account is deleted.',
                     ],
                 ],
                 [
@@ -184,6 +187,7 @@ return [
                         'Some records retained by payment providers, infrastructure services, or analytics vendors may remain subject to their own legal, operational, or retention requirements.',
                         'The record that the legal documents were accepted is kept after deletion as evidence of that acceptance; the IP address and browser identifier stored with it are cleared. On live accounts those identifiers are cleared automatically :days days after acceptance.',
                         'There is no separate withdrawal of consent on this platform, and no paused-account state. Accepting the documents is part of registering, so an account either holds that acceptance or is deleted: an account holder who no longer agrees deletes the account from the profile, as set out above.',
+                        'After a sign-out, a ban or an account deletion, a chess connection that is already open can stay open for up to 300 seconds before it ends.',
                     ],
                 ],
                 [
