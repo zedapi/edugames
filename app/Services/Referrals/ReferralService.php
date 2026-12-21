@@ -275,7 +275,9 @@ class ReferralService
      * A ban after qualification stops future credit without clawing back granted time; an
      * un-ban returns the row to `pending` so the next qualification attempt re-reads it. Gated
      * like every other entry point: with the flag off the programme writes nothing, and the
-     * table need not exist for an admin to ban an account.
+     * table need not exist for an admin to ban an account. The un-ban qualifies only a verified
+     * address: `rejection()` reads an unverified one as nothing to refuse, so every other caller
+     * of `qualify()` is a path that has just verified.
      */
     public function syncBanState(User $invitee, bool $banned): void
     {
@@ -307,7 +309,9 @@ class ReferralService
                 'voided_at' => null,
             ])->save();
 
-            $this->qualify($invitee);
+            if ($invitee->email_verified_at !== null) {
+                $this->qualify($invitee);
+            }
         }
     }
 

@@ -1,15 +1,18 @@
 <?php
 
+use App\Models\AppSetting;
 use App\Models\FeatureCredit;
 use App\Models\Plan;
 use App\Models\Referral;
 use App\Models\ReferralReward;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\Admin\AdminSettingsService;
 use App\Services\Materials\MaterialUsageService;
 use App\Services\Referrals\ReferralService;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 
 uses(RefreshDatabase::class);
 
@@ -839,4 +842,67 @@ it('30: with the flag off nothing new is granted and what was granted keeps work
         ->toBe(Referral::STATUS_QUALIFIED)
         ->and(FeatureCredit::query()->where('user_id', $referrer->getKey())
             ->where('feature_key', 'crossword')->value('credits'))->toBe(1);
+});
+
+it('31: no settings row can put game_set back on the credit list', function (): void {
+    $shipped = require base_path('config/edugames.php');
+    config()->set('edugames.referral.credits', $shipped['referral']['credits']);
+
+    AppSetting::query()->create([
+        'group' => 'referral',
+        'key' => 'credits_game_set',
+        'type' => 'int',
+        'value' => 3,
+    ]);
+
+    Cache::forget('admin.settings.runtime_overrides.v4');
+    app(AdminSettingsService::class)->applyRuntimeOverrides();
+
+    expect(config('edugames.referral.credits'))->not->toHaveKey('game_set');
+
+    $referrer = referrerWithCode();
+    freePlanFor($referrer);
+
+    $usage = app(MaterialUsageService::class);
+    $before = $usage->snapshot($referrer->fresh(), 'game_set');
+
+    invite($referrer);
+
+    $after = $usage->snapshot($referrer->fresh(), 'game_set');
+
+    expect((int) $after['credits'])->toBe(0)
+        ->and($after['remaining'])->toBe($before['remaining'])
+        ->and($usage->creditsRemaining($referrer->fresh(), 'worksheet'))->toBe(1);
+});
+
+it('32: un-banning an invitee that never verified qualifies nothing', function (): void {
+    $referrer = referrerWithCode();
+    freePlanFor($referrer);
+    $invitee = invite($referrer, verified: false);
+
+    expect(Referral::query()->where('invitee_user_id', $invitee->getKey())->value('status'))
+        ->toBe(Referral::STATUS_PENDING);
+
+    $service = app(ReferralService::class);
+
+    $service->syncBanState($invitee->fresh(), true);
+
+    expect(Referral::query()->where('invitee_user_id', $invitee->getKey())->value('status'))
+        ->toBe(Referral::STATUS_VOIDED);
+
+    $service->syncBanState($invitee->fresh(), false);
+
+    expect(Referral::query()->where('invitee_user_id', $invitee->getKey())->value('status'))
+        ->toBe(Referral::STATUS_PENDING)
+        ->and(Referral::query()->where('invitee_user_id', $invitee->getKey())->value('qualified_at'))
+        ->toBeNull()
+        ->and(FeatureCredit::query()->where('user_id', $referrer->getKey())->count())->toBe(0)
+        ->and(ReferralReward::query()->where('referrer_user_id', $referrer->getKey())->count())->toBe(0);
+
+    $invitee->forceFill(['email_verified_at' => now()])->save();
+    $service->qualify($invitee->fresh());
+
+    expect(Referral::query()->where('invitee_user_id', $invitee->getKey())->value('status'))
+        ->toBe(Referral::STATUS_QUALIFIED)
+        ->and(app(MaterialUsageService::class)->creditsRemaining($referrer->fresh(), 'worksheet'))->toBe(1);
 });

@@ -1679,7 +1679,6 @@ return [
             'credits_math_crossword' => 'Har taklifga matematik krossvordlar',
             'credits_crossword' => 'Har taklifga krossvordlar',
             'credits_topic' => 'Har taklifga mavzular',
-            'credits_game_set' => "Har taklifga fan to'plamlari",
             'plus_section' => 'PLUS bosqichi va chegaralar',
             'plus_hint' => 'PLUS har nechanchi tasdiqlangan taklifda beriladi. Chegaralar bitta hisob qancha yutishini cheklaydi.',
             'plus_interval' => 'PLUS mukofotigacha takliflar soni',
