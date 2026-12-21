@@ -106,6 +106,7 @@
                 promptRequired: @js(__('games.validation.prompt_required')),
                 questionsMin: @js(__('games.validation.questions_min', ['min' => $limits['min']])),
                 testOptionsRequired: @js(__('games.validation.test_options')),
+                testOptionsFourRequired: @js(__('games.validation.test_options_four')),
                 correctOptionRequired: @js(__('games.validation.correct_option')),
                 correctBoolRequired: @js(__('games.validation.correct_bool')),
             },

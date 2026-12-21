@@ -253,6 +253,51 @@ window.gameHubSetCard = (config = {}) => ({
     },
 });
 
+window.speedReadingPassageCard = (config = {}) => ({
+    menuOpen: false,
+    menuId: `passage-card-menu-${String(config.passageKey || Math.random().toString(36).slice(2, 8))}`,
+    openMenu() {
+        this.menuOpen = true;
+        this.$nextTick(() => this.$refs.firstMenuItem?.focus());
+    },
+    closeMenu(restoreFocus = false) {
+        this.menuOpen = false;
+
+        if (restoreFocus) {
+            this.$nextTick(() => this.$refs.menuTrigger?.focus());
+        }
+    },
+    toggleMenu() {
+        if (this.menuOpen) {
+            this.closeMenu(true);
+
+            return;
+        }
+
+        this.openMenu();
+    },
+    async copyLink(url) {
+        try {
+            await copyToClipboard(url);
+            window.dispatchEvent(new CustomEvent('toast', {
+                detail: { type: 'success', message: config.linkCopiedMessage || 'Link copied.' },
+            }));
+        } catch (_) {
+            window.dispatchEvent(new CustomEvent('toast', {
+                detail: { type: 'danger', message: config.copyFailedMessage || 'Action could not be completed.' },
+            }));
+        }
+
+        this.closeMenu();
+    },
+    requestDelete() {
+        this.closeMenu();
+        window.dispatchEvent(new CustomEvent('open-passage-delete', {
+            detail: { url: config.deleteUrl || '', title: config.title || '' },
+        }));
+    },
+});
+
 window.materialsTabbedPage = (config = {}) => ({
     activeTab: ['public', 'mine'].includes(config.initialTab) ? config.initialTab : 'public',
     loading: false,
@@ -495,12 +540,14 @@ window.gameHubPage = (config = {}) => ({
     privateShareAction: '',
     privateShareKey: '',
     privateShareBelowMinimum: false,
+    privateShareMinMessage: '',
     privateSharePublishing: false,
     openPrivateShare(detail = {}) {
         this.privateShareUrl = String(detail.url || '');
         this.privateShareAction = String(detail.action || '');
         this.privateShareKey = String(detail.key || '');
         this.privateShareBelowMinimum = Boolean(detail.belowMinimum);
+        this.privateShareMinMessage = String(detail.minMessage || '');
         this.privateSharePublishing = false;
         this.privateShareOpen = true;
     },
@@ -619,6 +666,9 @@ window.gameHubFilter = (config = {}) => ({
     subject: String(config.subject ?? ''),
     language: String(config.language ?? ''),
     languageQuery: '',
+    // A hub whose own controller reads no `grade_other` parameter must not offer the
+    // sentinel: picking it would read as an applied filter that filters nothing.
+    allowGradeOther: config.allowGradeOther !== false,
     hasApplied: Boolean(config.hasApplied),
     clearUrl: String(config.clearUrl ?? ''),
     initial: { grade: '', subject: '', language: '' },
@@ -712,7 +762,7 @@ window.gameHubFilter = (config = {}) => ({
             return [
                 { value: '', label: this.labels.allGrades || '' },
                 ...this.grades.map((g) => ({ value: this.norm(g.id), label: g.name })),
-                { value: 'other', label: this.labels.gradeOther || '' },
+                ...(this.allowGradeOther ? [{ value: 'other', label: this.labels.gradeOther || '' }] : []),
             ];
         }
 
@@ -10111,6 +10161,16 @@ window.gameContentBuilder = (config = {}) => ({
                     : String(question?.imageName || ''),
                 temp_image_id: '',
                 remove_image: question?.temp_image_id ? false : Boolean(question?.remove_image),
+                options: Array.isArray(question?.options)
+                    ? question.options.map((option) => (option?.temp_image_id ? {
+                        ...option,
+                        imageName: '',
+                        imagePreviewUrl: '',
+                        imageServerPreviewUrl: '',
+                        temp_image_id: '',
+                        remove_image: false,
+                    } : option))
+                    : question?.options,
             }));
         }
     },
@@ -10408,6 +10468,11 @@ window.gameContentBuilder = (config = {}) => ({
             options: (question.options || []).map((opt) => ({
                 text: String(opt.text || '').slice(0, 500),
                 is_correct: Boolean(opt.is_correct),
+                imageName: String(opt.imageName || ''),
+                imageServerPreviewUrl: String(opt.imageServerPreviewUrl || ''),
+                existing_media_id: opt.existing_media_id ? String(opt.existing_media_id) : '',
+                temp_image_id: opt.temp_image_id ? String(opt.temp_image_id) : '',
+                remove_image: Boolean(opt.remove_image),
             })),
         }));
 
@@ -10845,7 +10910,7 @@ window.gameContentBuilder = (config = {}) => ({
             correct: normalizeBuilderType(question?.type) === 'yes_no' ? '[data-builder-correct-bool]' : '[data-builder-correct]',
         }[control];
         const optionMaxIndex = this.optionMaxIndex(question);
-        const emptyOption = this.ensureOptionSlots(question?.options).findIndex((option, optionIndex) => optionIndex < 2 && String(option?.text || '').trim() === '');
+        const emptyOption = this.ensureOptionSlots(question?.options).findIndex((option, optionIndex) => (this.testOnly() || optionIndex < 2) && String(option?.text || '').trim() === '' && !(this.testOnly() && this.optionHasImage(option)));
         const optionFocus = `[data-builder-option="${optionMaxIndex >= 0 ? optionMaxIndex : Math.max(0, emptyOption)}"]`;
 
         return {
@@ -11047,28 +11112,99 @@ window.gameContentBuilder = (config = {}) => ({
             options: this.defaultOptions(),
         };
     },
-    defaultOptions() {
-        return this.letters.slice(0, 4).map(() => ({
+    emptyOption() {
+        return {
             text: '',
             is_correct: false,
-        }));
+            imageName: '',
+            imagePreviewUrl: '',
+            imageServerPreviewUrl: '',
+            imageLocalPreviewUrl: '',
+            existing_media_id: '',
+            existingImageName: '',
+            existingImagePreviewUrl: '',
+            temp_image_id: '',
+            remove_image: false,
+            imageUploading: false,
+            imageProcessing: false,
+            imageError: '',
+        };
+    },
+    defaultOptions() {
+        return this.letters.slice(0, 4).map(() => this.emptyOption());
+    },
+    normalizeOption(option) {
+        const src = option && typeof option === 'object' ? option : {};
+        const tempMediaId = mediaReference(src.temp_image_uuid, src.temp_image_id);
+        const currentImageIsSaved = tempMediaId === '';
+        const existingImageName = String(
+            src.existingImageName
+            || src.existing_image_name
+            || (currentImageIsSaved ? (src.imageName || src.image_name) : '')
+            || '',
+        );
+        const existingImagePreviewUrl = String(
+            src.existingImagePreviewUrl
+            || src.existing_image_preview_url
+            || (currentImageIsSaved
+                ? (src.imageServerPreviewUrl || src.image_server_preview_url || src.imagePreviewUrl || src.image_preview_url)
+                : '')
+            || '',
+        );
+        const removeImage = src.remove_image === true || src.remove_image === '1' || src.remove_image === 1;
+
+        return {
+            ...this.emptyOption(),
+            text: String(src.text || ''),
+            is_correct: src.is_correct === true || src.is_correct === '1' || src.is_correct === 1,
+            imageName: removeImage ? '' : String(src.imageName || src.image_name || existingImageName || ''),
+            imagePreviewUrl: removeImage
+                ? ''
+                : String(src.imagePreviewUrl || src.image_preview_url || src.imageServerPreviewUrl || existingImagePreviewUrl || ''),
+            imageServerPreviewUrl: removeImage
+                ? ''
+                : String(src.imageServerPreviewUrl || src.image_server_preview_url || src.imagePreviewUrl || src.image_preview_url || existingImagePreviewUrl || ''),
+            existing_media_id: mediaReference(src.existing_media_uuid, src.existing_media_id),
+            existingImageName,
+            existingImagePreviewUrl,
+            temp_image_id: tempMediaId,
+            remove_image: removeImage,
+            imageError: String(src.imageError || ''),
+        };
     },
     ensureOptionSlots(options) {
-        const normalized = this.objectValues(options).map((option) => ({
-            text: String(option?.text || ''),
-            is_correct: option?.is_correct === true || option?.is_correct === '1' || option?.is_correct === 1,
-        }));
+        const normalized = this.objectValues(options).map((option) => this.normalizeOption(option));
 
         while (normalized.length < 4) {
-            normalized.push({ text: '', is_correct: false });
+            normalized.push(this.emptyOption());
         }
 
         return normalized.slice(0, 4);
     },
+    optionHasImage(option) {
+        if (option?.temp_image_id) {
+            return true;
+        }
+
+        if (option?.remove_image) {
+            return false;
+        }
+
+        return Boolean(
+            option?.imagePreviewUrl
+            || option?.imageName
+            || option?.existingImagePreviewUrl
+            || option?.existingImageName
+            || option?.existing_media_id,
+        );
+    },
+    optionHasContent(option) {
+        return String(option?.text || '').trim() !== '' || (this.testOnly() && this.optionHasImage(option));
+    },
     isQuestionEmpty(question) {
         const prompt = String(question?.prompt || '').trim();
         const hasImage = this.questionHasImage(question);
-        const hasOptionText = this.ensureOptionSlots(question?.options).some((option) => String(option?.text || '').trim() !== '');
+        const hasOptionText = this.ensureOptionSlots(question?.options).some((option) => this.optionHasContent(option));
 
         return prompt === '' && !hasImage && !hasOptionText;
     },
@@ -11357,10 +11493,12 @@ window.gameContentBuilder = (config = {}) => ({
         return this.questions.filter((question) => !this.isQuestionEmpty(question));
     },
     hasPendingUploads() {
-        return this.coverUploading || this.questions.some((question) => question.imageUploading);
+        return this.coverUploading
+            || this.questions.some((question) => question.imageUploading
+                || (Array.isArray(question.options) && question.options.some((option) => option?.imageUploading)));
     },
     questionHasOptionContent(question) {
-        return this.ensureOptionSlots(question?.options).some((option) => String(option?.text || '').trim() !== '');
+        return this.ensureOptionSlots(question?.options).some((option) => this.optionHasContent(option));
     },
     promptError(question) {
         const needsPrompt = this.questionHasOptionContent(question)
@@ -11385,7 +11523,13 @@ window.gameContentBuilder = (config = {}) => ({
         }
 
         const filledOptions = this.ensureOptionSlots(question?.options)
-            .filter((option) => String(option?.text || '').trim() !== '');
+            .filter((option) => this.optionHasContent(option));
+
+        if (this.testOnly()) {
+            return filledOptions.length >= 4
+                ? ''
+                : (this.labels.testOptionsFourRequired || '');
+        }
 
         return filledOptions.length >= 2
             ? ''
@@ -11402,7 +11546,7 @@ window.gameContentBuilder = (config = {}) => ({
 
         const idx = question?.correct_option;
         const correctFilled = Number.isInteger(idx) && idx >= 0
-            && String(question?.options?.[idx]?.text || '').trim() !== '';
+            && this.optionHasContent(this.ensureOptionSlots(question?.options)[idx]);
 
         return correctFilled ? '' : (this.labels.correctOptionRequired || '');
     },
@@ -11622,6 +11766,94 @@ window.gameContentBuilder = (config = {}) => ({
         }
     },
 
+    async uploadOptionImage(question, option, event) {
+        const file = event?.target?.files?.[0] || null;
+        if (!file) {
+            return;
+        }
+
+        this.markQuestionTouched(question, 'options');
+
+        const uploadError = imageUploadError(file, this.imageMaxKb, this.labels);
+        if (uploadError) {
+            option.imageError = uploadError;
+            if (event?.target) {
+                event.target.value = '';
+            }
+            return;
+        }
+
+        const previousImage = {
+            tempImageId: String(option.temp_image_id || ''),
+            previewUrl: String(option.imageServerPreviewUrl || option.existingImagePreviewUrl || ''),
+            serverPreviewUrl: String(option.imageServerPreviewUrl || ''),
+            imageName: String(option.imageName || ''),
+            removeImage: option.remove_image === true,
+        };
+        let uploadAccepted = false;
+
+        option.imageUploading = true;
+        option.imageError = '';
+        option.imageName = '';
+        option.remove_image = false;
+
+        releaseQuestionPreviewUrl(this.questions, option);
+        const localPreviewUrl = replaceObjectUrl(option, 'imageLocalPreviewUrl', file);
+        if (localPreviewUrl !== '') {
+            option.imagePreviewUrl = localPreviewUrl;
+        }
+
+        if (!this.uploadUrl) {
+            this.persistDraft();
+            option.imageUploading = false;
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('image', file);
+
+        if (previousImage.tempImageId !== '') {
+            formData.append(mediaFieldName('replace_media', previousImage.tempImageId), previousImage.tempImageId);
+        }
+
+        try {
+            const { response, payload } = await requestJsonWithSessionRecovery(this.uploadUrl, {
+                method: 'POST',
+                headers: this.uploadHeaders(),
+                body: formData,
+            });
+
+            if (!response.ok) {
+                throw new Error(
+                    this.firstErrorMessage(payload)
+                    || this.labels.imageUploadFailed
+                    || 'Image upload failed.',
+                );
+            }
+
+            uploadAccepted = true;
+            option.temp_image_id = payload?.data?.media_uuid ? String(payload.data.media_uuid) : '';
+            option.imageServerPreviewUrl = String(payload?.data?.preview_url || option.imageServerPreviewUrl || '');
+            option.imagePreviewUrl = String(option.imageLocalPreviewUrl || option.imagePreviewUrl || option.imageServerPreviewUrl || '');
+            option.imageName = String(payload?.data?.original_name || file.name || '');
+            option.remove_image = false;
+
+            if (event?.target) {
+                event.target.value = '';
+            }
+
+            if (String(payload?.data?.state || '') === 'processing') {
+                await this.followQuestionImageState(option, previousImage.removeImage);
+            }
+        } catch (error) {
+            option.imageError = error?.message || this.labels.imageUploadFailed || 'Image upload failed.';
+            this.clearRefusedQuestionImage(option, uploadAccepted ? null : previousImage, previousImage.removeImage);
+        } finally {
+            option.imageUploading = false;
+            this.persistDraft();
+        }
+    },
+
     clearRefusedQuestionImage(question, previous = null, removeImage = false) {
         releaseQuestionPreviewUrl(this.questions, question);
         question.imageLocalPreviewUrl = '';
@@ -11796,6 +12028,32 @@ window.gameContentBuilder = (config = {}) => ({
             this.persistDraft();
         }
     },
+    clearOptionImage(question, option) {
+        if (!option) {
+            return;
+        }
+
+        const hasExistingImage = Boolean(option.existing_media_id || option.existingImagePreviewUrl || option.existingImageName);
+        const tempMediaId = this.releaseQuestionMedia(option);
+
+        option.imageError = '';
+        option.imageUploading = false;
+
+        if (tempMediaId !== '' && hasExistingImage) {
+            option.imageName = option.existingImageName || '';
+            option.imagePreviewUrl = option.existingImagePreviewUrl || '';
+            option.imageServerPreviewUrl = option.existingImagePreviewUrl || '';
+            option.remove_image = false;
+        } else {
+            option.imageName = '';
+            option.imagePreviewUrl = '';
+            option.imageServerPreviewUrl = '';
+            option.remove_image = option.existing_media_id !== '' && tempMediaId === '';
+        }
+
+        this.markQuestionTouched(question, 'options');
+        this.persistDraft();
+    },
     async openPreview(url, name = '') {
         if (!url) {
             return;
@@ -11860,7 +12118,7 @@ window.gameContentBuilder = (config = {}) => ({
     },
     optionSelectable(question, optionIndex) {
         return this.promptReady(question)
-            && String(question?.options?.[optionIndex]?.text || '').trim() !== '';
+            && this.optionHasContent(question?.options?.[optionIndex]);
     },
     setCorrectOption(question, optionIndex) {
         if (!this.optionSelectable(question, optionIndex)) {

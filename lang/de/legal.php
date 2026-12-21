@@ -282,7 +282,7 @@ return [
                 ],
                 [
                     'title' => '2. Performance und Analytik',
-                    'body' => 'Analyse- oder Messtechnologien können verwendet werden, um Traffic, Funktionsnutzung und Servicequalität besser zu verstehen. Diese Daten helfen dabei, Probleme zu erkennen und die Plattform schrittweise zu verbessern.',
+                    'body' => 'Analyse- oder Messtechnologien können verwendet werden, um Traffic, Funktionsnutzung und Servicequalität besser zu verstehen. Diese Daten helfen dabei, Probleme zu erkennen und die Plattform schrittweise zu verbessern. Wenn Sie über einen Marketing-Link kommen, speichert ein Cookie :attribution_days Tage lang, um welche Kampagne es sich handelte, damit Ihre Registrierung dieser Kampagne zugeordnet werden kann; es dient nicht dazu, ein Profil über Sie zu erstellen, und wird nicht an die Inhaber der Kampagne weitergegeben.',
                 ],
                 [
                     'title' => '3. Browsersteuerung',

@@ -7,10 +7,11 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const source = read('../../resources/js/speed-reading-form.js');
 
 function loadForm(config = {}) {
+    const { fetch: fetchStub, ...options } = config;
     const context = {
         window: {},
         document: { querySelector: () => ({ getAttribute: () => 'csrf' }) },
-        fetch: async () => ({ ok: true, json: async () => ({}) }),
+        fetch: fetchStub ?? (async () => ({ ok: true, json: async () => ({}) })),
     };
     context.globalThis = context;
     vm.createContext(context);
@@ -20,14 +21,31 @@ function loadForm(config = {}) {
         generateUrl: '/uz/games/speed-reading/generate',
         attemptStatusUrlTemplate: '/uz/attempts/__ATTEMPT__',
         messages: { waiting: 'waiting', done: 'done', failed: 'failed' },
-        ...config,
+        ...options,
     });
+
+    const gradeOptions = [
+        { value: '', textContent: '' },
+        { value: '3', textContent: '3-sinf' },
+        { value: '4', textContent: '4-sinf' },
+    ];
 
     component.$refs = {
         title: { value: '' },
         body: { value: '' },
-        grade: { value: '' },
+        language: { value: 'uz' },
+        grade: { value: '', options: gradeOptions, selectedOptions: [] },
     };
+
+    return component;
+}
+
+function loadFormWithGrade(number, config = {}) {
+    const component = loadForm(config);
+    const option = component.$refs.grade.options.find((candidate) => candidate.value === String(number));
+
+    component.$refs.grade.value = option.value;
+    component.$refs.grade.selectedOptions = [option];
 
     return component;
 }
@@ -58,7 +76,32 @@ describe('speedReadingForm', () => {
         assert.equal(form.titleLength, 'Kuzgi bog'.length);
         assert.equal(form.bodyText, 'Bir ikki uch tort besh');
         assert.equal(form.bodyWordCount(), 5);
-        assert.equal(form.$refs.grade.value, '3-sinf');
+        assert.equal(form.$refs.grade.value, '3');
+    });
+
+    // The generator is given the grade the teacher reads, not the row id, and the
+    // reply comes back carrying that same label.
+    it('sends the chosen grade as its label and leaves a grade already chosen alone', async () => {
+        const sent = [];
+        const form = loadFormWithGrade(4, {
+            fetch: async (url, options) => {
+                sent.push({ url, body: JSON.parse(options.body) });
+
+                return { ok: true, json: async () => ({ data: { message: 'failed' } }) };
+            },
+        });
+
+        form.topic = 'Kuz fasli';
+
+        await form.generate();
+
+        assert.equal(sent.length, 1);
+        assert.equal(sent[0].body.grade_label, '4-sinf');
+        assert.equal(sent[0].body.language, 'uz');
+
+        form.applyPassage({ title: 'Kuzgi bog', body: 'bir ikki uch', grade_label: '3-sinf' });
+
+        assert.equal(form.$refs.grade.value, '4');
     });
 
     it('keeps a title the author already wrote', () => {

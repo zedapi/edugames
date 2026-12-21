@@ -85,7 +85,7 @@ window.speedReadingBoard = (config = {}) => ({
     phase: 'ready',
     prepareOpen: true,
     exitOpen: false,
-    durations: Array.isArray(config.durations) && config.durations.length > 0 ? config.durations : [60, 120, 180, 300],
+    durations: Array.isArray(config.durations) && config.durations.length > 0 ? config.durations : [30, 60, 120, 180],
     durationSeconds: 0,
     readerName: '',
     countdownLabel: '',
@@ -117,6 +117,23 @@ window.speedReadingBoard = (config = {}) => ({
             this.isFullscreen = Boolean(document.fullscreenElement);
         };
         document.addEventListener('fullscreenchange', this.fullscreenListener);
+        this.publishControlsHeight();
+    },
+
+    publishControlsHeight() {
+        const strip = this.$el?.querySelector('.sread-controls');
+
+        if (! strip || typeof ResizeObserver === 'undefined') {
+            return;
+        }
+
+        const publish = () => document.documentElement.style.setProperty('--sread-controls-height', `${Math.ceil(strip.getBoundingClientRect().height)}px`);
+
+        publish();
+        this.controlsObserver = new ResizeObserver(publish);
+        // The strip grows by padding, not by content, when the consent notice stands:
+        // a content-box observation never fires for it.
+        this.controlsObserver.observe(strip, { box: 'border-box' });
     },
 
     get running() {
@@ -169,7 +186,7 @@ window.speedReadingBoard = (config = {}) => ({
             return;
         }
 
-        for (const name of ['intro', 'puntos']) {
+        for (const name of ['intro', 'puntos', 'fallo', 'game_over']) {
             if (this.sounds[name]) {
                 continue;
             }
@@ -404,6 +421,7 @@ window.speedReadingBoard = (config = {}) => ({
         }
 
         this.marks[this.cursor] = { index: this.cursor, state: 'error' };
+        this.play('fallo');
         this.advance();
     },
 
@@ -451,6 +469,7 @@ window.speedReadingBoard = (config = {}) => ({
             return;
         }
 
+        this.play('game_over');
         this.saving = true;
 
         const { ok, status, payload } = await postJson(config.submitUrl, {
@@ -520,6 +539,11 @@ window.speedReadingBoard = (config = {}) => ({
         if (this.fullscreenListener) {
             document.removeEventListener('fullscreenchange', this.fullscreenListener);
             this.fullscreenListener = null;
+        }
+
+        if (this.controlsObserver) {
+            this.controlsObserver.disconnect();
+            this.controlsObserver = null;
         }
     },
 });

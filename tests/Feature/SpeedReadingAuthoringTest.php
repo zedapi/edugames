@@ -180,3 +180,81 @@ it('renders the authoring form for a subscriber', function (): void {
 
     $this->actingAs($user)->get('/uz/games/speed-reading/'.$passage->public_id.'/edit')->assertOk();
 });
+
+it('stores the syllable split for an Uzbek passage and renders the words divided', function (): void {
+    $user = authoringUser();
+
+    $this->actingAs($user)->post('/uz/games/speed-reading', passagePayload([
+        'body' => "Salom bolalar. Bugun biz maktabga boramiz va yangi kitob o'qiymiz. Kuzda bog sarg'ayadi.",
+        'syllable_split' => '1',
+    ]));
+
+    $passage = ReadingPassage::query()->firstOrFail();
+    expect($passage->syllable_split)->toBeTrue();
+
+    $board = $this->actingAs($user)->get('/uz/games/speed-reading/'.$passage->public_id);
+
+    $board->assertOk()
+        ->assertSee('<span class="sread-syllable">Sa</span><span class="sread-syllable">lom</span>', false)
+        ->assertSee('<span class="sread-syllable">mak</span><span class="sread-syllable">tab</span><span class="sread-syllable">ga</span>', false)
+        ->assertSee("wordLabel(0, 'Salom')", false)
+        ->assertDontSee('Sa-lom');
+});
+
+it('leaves the words whole when the passage does not carry the flag', function (): void {
+    $user = authoringUser();
+
+    $this->actingAs($user)->post('/uz/games/speed-reading', passagePayload([
+        'body' => "Salom bolalar. Bugun biz maktabga boramiz va yangi kitob o'qiymiz. Kuzda bog sarg'ayadi.",
+        'syllable_split' => '0',
+    ]));
+
+    $passage = ReadingPassage::query()->firstOrFail();
+    expect($passage->syllable_split)->toBeFalse();
+
+    $this->actingAs($user)->get('/uz/games/speed-reading/'.$passage->public_id)
+        ->assertOk()
+        ->assertDontSee('sread-syllable', false);
+});
+
+it('forces the flag off for a passage written in another language', function (): void {
+    $user = authoringUser();
+
+    $this->actingAs($user)->post('/uz/games/speed-reading', passagePayload([
+        'language' => 'en',
+        'body' => 'The children read this short passage aloud every morning before the first lesson begins.',
+        'syllable_split' => '1',
+    ]))->assertRedirect();
+
+    expect(ReadingPassage::query()->firstOrFail()->syllable_split)->toBeFalse();
+});
+
+it('clears the flag when the box is unticked on an edit', function (): void {
+    $user = authoringUser();
+
+    $this->actingAs($user)->post('/uz/games/speed-reading', passagePayload(['syllable_split' => '1']));
+    $passage = ReadingPassage::query()->firstOrFail();
+    expect($passage->syllable_split)->toBeTrue();
+
+    $this->actingAs($user)->put('/uz/games/speed-reading/'.$passage->public_id, passagePayload([
+        'syllable_split' => '0',
+    ]))->assertRedirect();
+
+    expect($passage->fresh()->syllable_split)->toBeFalse();
+});
+
+it('folds a curly apostrophe into the ascii one the splitter reads', function (): void {
+    $user = authoringUser();
+
+    $this->actingAs($user)->post('/uz/games/speed-reading', passagePayload([
+        'body' => "Bolalar bog\u{2BB}da o\u{2019}ynashdi va kitob o\u{2BB}qishdi. Ular yangi she\u{2BC}rni yod olishdi birga.",
+        'syllable_split' => '1',
+    ]));
+
+    $passage = ReadingPassage::query()->firstOrFail();
+
+    expect($passage->body)->not->toContain("\u{2BB}")
+        ->and($passage->body)->not->toContain("\u{2019}")
+        ->and($passage->body)->not->toContain("\u{2BC}")
+        ->and($passage->body)->toContain("o'qishdi");
+});

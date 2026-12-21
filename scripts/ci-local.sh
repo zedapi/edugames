@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Runs the .github/workflows/ci.yml gate sequence on this machine. The same jobs also
-# run in GitHub Actions; use this script to reproduce CI locally before pushing.
+# run in GitHub Actions, free on this public repository, so the default run carries the
+# fast gates only and leaves the browser suite, the PHP suite, the build and the audits
+# to Actions (O-453). --full is what a push to a risk area waits for; a deploy waits
+# for the green main push run, never for this script.
 set -u
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 1
 
 base="origin/main"
-quick=0
+quick=1
 scope=0
 scope_class=""
 skip_suites=0
@@ -23,17 +26,19 @@ for arg in "$@"; do
   case "$arg" in
     --base=*) base="${arg#--base=}" ;;
     --quick) quick=1 ;;
+    --full) quick=0 ;;
     --scope) scope=1 ;;
     --only=*) only="${arg#--only=}" ;;
     --from=*) from="${arg#--from=}" ;;
     -h|--help)
-      echo "usage: bash scripts/ci-local.sh [--base=<git-ref>] [--quick] [--scope] [--only=<gate>[,<gate>...] | --from=<gate>]"
+      echo "usage: bash scripts/ci-local.sh [--base=<git-ref>] [--full|--quick] [--scope] [--only=<gate>[,<gate>...] | --from=<gate>]"
       echo "  --base   ref the secret-scan range compares against (default origin/main)"
-      echo "  --quick  skip the browser suite, the PHP suite, the build and the dependency audits"
+      echo "  --full   also run the build, the browser suite, the PHP suite and the dependency audits; what a risk-area push waits for"
+      echo "  --quick  the default: those four are left to GitHub Actions"
       echo "  --scope  skip exactly what CI skips for this diff's class (scripts/ci-scope.sh)"
       echo "  --only   run exactly these gates (case-insensitive label or unique substring)"
       echo "  --from   run this gate and every gate after it"
-      echo "  --only and --from re-run what failed; they never substitute for the full run a push waits for"
+      echo "  --only and --from re-run what failed and imply --full when they name a --full gate; they never substitute for the run a push waits for"
       exit 0
       ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
@@ -123,7 +128,7 @@ resolve_gate() {
 }
 
 if [ $selecting -eq 1 ] && [ "$list_mode" != 1 ]; then
-  mapfile -t all_labels < <(CI_LOCAL_LIST=1 bash "$0" --base="$base" 2>/dev/null | sed -n 's/^LABEL://p')
+  mapfile -t all_labels < <(CI_LOCAL_LIST=1 bash "$0" --full --base="$base" 2>/dev/null | sed -n 's/^LABEL://p')
   if [ -n "$only" ]; then
     IFS=',' read -ra wanted <<<"$only"
     for want in "${wanted[@]}"; do
@@ -139,6 +144,9 @@ if [ $selecting -eq 1 ] && [ "$list_mode" != 1 ]; then
     done
   fi
   not_selected=$(( ${#all_labels[@]} - $(printf '%s' "$selected_labels" | grep -c .) ))
+  if [ $quick -eq 1 ] && printf '%s' "$selected_labels" | grep -Fxq -e 'frontend build' -e 'hashed media' -e 'entry chunk graph' -e 'browser tests' -e 'php suite' -e 'composer audit' -e 'npm audit gate'; then
+    quick=0
+  fi
 fi
 
 echo "CI gates, local run"
@@ -192,21 +200,28 @@ else
 fi
 
 if [ $quick -eq 1 ]; then
-  skip "browser tests" "--quick"
-  skip "php suite" "--quick"
-  skip "frontend build" "--quick"
-  skip "composer audit" "--quick"
-  skip "npm audit gate" "--quick"
+  skip "frontend build" "default; --full runs it"
+  skip "hashed media" "default; --full runs it"
+  skip "entry chunk graph" "default; --full runs it"
+  skip "browser tests" "default; --full runs it"
+  skip "php suite" "default; --full runs it"
+  skip "composer audit" "default; --full runs it"
+  skip "npm audit gate" "default; --full runs it"
 else
+  # The suites resolve @vite against public/build, as in ci.yml, so the build runs first
+  # whenever either the suites or the asset checks run.
+  if [ $skip_suites -eq 1 ] && [ $skip_analysis -eq 1 ]; then
+    skip "frontend build" "scope: $scope_class"
+  else
+    run "frontend build"          npm run build
+  fi
+  analysis "hashed media"         php scripts/check-hashed-media.php
+  analysis "entry chunk graph"    php scripts/check-entry-chunks.php
   suite "browser tests"           npm run test:browser
   # phpunit.xml pins REDIS_DB=13/14 with force="true", so a second suite running anywhere
   # on this machine shares them and both runs report failures neither can reproduce alone.
   [ $skip_suites -eq 1 ] || echo "  (php suite: no other artisan test may be running on this machine)"
-  suite "php suite"               php artisan test
-  analysis "frontend build"       npm run build
-  # Both read public/build or public/assets, so they can only follow the build above.
-  analysis "hashed media"         php scripts/check-hashed-media.php
-  analysis "entry chunk graph"    php scripts/check-entry-chunks.php
+  suite "php suite"               php artisan test --parallel
   analysis "composer audit"       composer audit --locked --no-interaction
   analysis "npm audit gate"       python3 scripts/npm-audit-gate.py
 fi
@@ -227,7 +242,7 @@ if [ $failed -gt 0 ]; then
 fi
 
 if [ $skipped -gt 0 ]; then
-  echo "All executed gates passed. $skipped skipped and therefore unproven."
+  echo "All executed gates passed. $skipped skipped and therefore unproven; this is not a release gate."
   exit 0
 fi
 

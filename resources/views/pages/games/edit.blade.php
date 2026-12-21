@@ -49,6 +49,11 @@
                 'options' => $options->map(fn ($opt) => [
                     'text' => $opt->text,
                     'is_correct' => (bool) $opt->is_correct,
+                    'existing_media_uuid' => (string) ($opt->media?->uuid ?? ''),
+                    'imageName' => $opt->media ? $opt->media->original_name : '',
+                    'imagePreviewUrl' => $opt->media
+                        ? ($gameContentService->questionImageUrl($opt->media, $set, app()->getLocale()) ?? '')
+                        : '',
                 ])->values()->all(),
             ];
         })->values()->all();
@@ -138,6 +143,7 @@
                 promptRequired: @js(__('games.validation.prompt_required')),
                 questionsMin: @js(__('games.validation.questions_min', ['min' => $limits['min']])),
                 testOptionsRequired: @js(__('games.validation.test_options')),
+                testOptionsFourRequired: @js(__('games.validation.test_options_four')),
                 correctOptionRequired: @js(__('games.validation.correct_option')),
                 correctBoolRequired: @js(__('games.validation.correct_bool')),
             },

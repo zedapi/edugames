@@ -1,8 +1,6 @@
 @php
-    use App\Services\Games\GameContentService;
-
     $publishOwner = auth()->check() && (int) $set->owner_id === (int) auth()->id();
-    $publishRemaining = max(0, GameContentService::PUBLIC_MIN_ITEMS - (int) $set->items_count);
+    $publishRemaining = max(0, app(\App\Services\Games\GameContentService::class)->publicMinItems((string) data_get($set->config, 'game_key')) - (int) $set->items_count);
 @endphp
 
 @if ($publishOwner)

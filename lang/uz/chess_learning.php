@@ -34,6 +34,7 @@ return [
 
     'shell' => [
         'no_moves' => 'Hali yurish yo\'q',
+        'moves' => 'Yurishlar ro\'yxati',
         'turn_phone' => 'Taxta kattaroq bo\'lishi uchun telefonni yonboshlatib qo\'ying.',
         'more' => 'Yana',
         'wide_view' => 'Keng ko\'rinish',
@@ -43,6 +44,17 @@ return [
         'back_to_setup' => 'O\'yin sozlamalariga qaytish',
         'back_to_lessons' => 'Darslarga qaytish',
         'your_turn' => 'Sizning navbatingiz',
+    ],
+
+    'eval' => [
+        'label' => 'Ustunlik shkalasi',
+        'material' => 'Donalar ustunligi',
+        'even' => 'Kuchlar hozircha teng',
+        'white' => 'Oq :value ga ustun',
+        'black' => 'Qora :value ga ustun',
+        'material_even' => 'Donalar teng',
+        'material_white' => 'Oq :value dona ustun',
+        'material_black' => 'Qora :value dona ustun',
     ],
 
     'bot' => [
@@ -66,6 +78,8 @@ return [
         'switch_warn_text' => 'Yurish dona yo\'qotsa, darhol aytadi.',
         'switch_take' => 'Yurishni qaytarish',
         'switch_take_text' => 'Istagancha qayta urinish mumkin.',
+        'switch_eval' => 'Ustunlik shkalasi',
+        'switch_eval_text' => 'Taxta yonida kim ustunligini ko\'rsatadi.',
         'start' => 'O\'yinni boshlash',
         'game_title' => 'Kompyuter, :level-daraja',
         'new_game' => 'Yangi o\'yin',

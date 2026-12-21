@@ -193,7 +193,7 @@ html.dark {
 }
 
 .chess-avatar--you {
-    background: var(--chess-brand);
+    background: var(--chess-brand-fill);
     color: #ffffff;
 }
 
@@ -386,7 +386,7 @@ html.dark {
 }
 
 :root:has(#cookieConsentBanner:not([hidden])) .chess-play {
-    --chess-consent-clearance: var(--app-cookie-consent-reserve, 0px);
+    --chess-consent-clearance: calc(var(--app-bottom-nav-height, 0px) + var(--app-cookie-consent-reserve, 0px));
 }
 
 .chess-play {
@@ -445,7 +445,90 @@ html.dark {
 
 .chess-play__board {
     grid-area: board;
+    display: flex;
     min-width: 0;
+    align-items: stretch;
+    gap: 0.375rem;
+}
+
+.chess-play__board .chess-board {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.chess-eval {
+    --chess-eval-width: 1.125rem;
+    display: flex;
+    width: var(--chess-eval-width);
+    flex: none;
+    align-items: stretch;
+}
+
+.chess-eval[data-pending] {
+    opacity: 0.6;
+}
+
+.chess-eval__track {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    width: 100%;
+    border-radius: 6px;
+    background: #2a2f3a;
+    box-shadow: inset 0 0 0 1px var(--chess-border-strong);
+}
+
+.chess-eval__fill {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: #f2f4f7;
+    transition: height 0.35s ease;
+}
+
+.chess-eval[data-flip='1'] .chess-eval__fill {
+    top: 0;
+    bottom: auto;
+}
+
+.chess-eval__mid {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 0;
+    height: 1px;
+    background: rgba(148, 163, 184, 0.55);
+}
+
+.chess-eval__value {
+    position: absolute;
+    right: 0;
+    bottom: 0.1875rem;
+    left: 0;
+    font-size: 0.5625rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    text-align: center;
+}
+
+.chess-eval__value[data-on='white'] {
+    color: #101828;
+}
+
+.chess-eval__value[data-on='black'] {
+    color: #f8fafc;
+}
+
+@media (min-width: 768px) {
+    .chess-eval {
+        --chess-eval-width: 1.5rem;
+    }
+
+    .chess-eval__value {
+        font-size: 0.6875rem;
+    }
 }
 
 .chess-play__top {
@@ -752,6 +835,9 @@ html.dark {
 @media (min-width: 1024px) {
     .chess-play {
         --chess-board-size: min(calc(100vw - 27.5rem), calc(100dvh - 6.5rem - var(--chess-consent-clearance)));
+        height: 100dvh;
+        min-height: 0;
+        overflow: clip;
         grid-template-columns: var(--chess-board-size) 23.75rem;
         grid-template-areas:
             'head head'
@@ -760,7 +846,7 @@ html.dark {
             'board moves'
             'board bottom'
             'board actions';
-        grid-template-rows: auto auto auto 1fr auto auto;
+        grid-template-rows: auto auto minmax(0, auto) minmax(0, 1fr) auto auto;
         column-gap: 1.5rem;
         padding-inline: 1rem;
     }
@@ -779,17 +865,55 @@ html.dark {
         padding-inline: 1rem;
     }
 
+    .chess-play__coach {
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .chess-coach__text {
+        max-height: 7rem;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
     .chess-play__moves {
         align-items: flex-start;
         align-content: flex-start;
         flex-wrap: wrap;
+        min-height: 0;
         overflow-y: auto;
         white-space: normal;
+        scrollbar-width: thin;
+    }
+
+    .chess-play__moves::-webkit-scrollbar {
+        display: block;
+        width: 6px;
+    }
+
+    .chess-play__moves::-webkit-scrollbar-thumb {
+        border-radius: 3px;
+        background: var(--chess-border);
     }
 
     .chess-play__board {
         align-self: start;
         margin-top: 0.5rem;
+    }
+}
+
+@media (min-width: 1536px) {
+    .chess-play {
+        --chess-board-size: min(calc(100vw - 31.75rem), calc(100dvh - 6.5rem - var(--chess-consent-clearance)));
+        grid-template-columns: var(--chess-board-size) 28rem;
+    }
+}
+
+@media (min-width: 2000px) {
+    .chess-play {
+        --chess-board-size: min(calc(100vw - 35.75rem), calc(100dvh - 6.5rem - var(--chess-consent-clearance)));
+        grid-template-columns: var(--chess-board-size) 32rem;
     }
 }
 
@@ -804,7 +928,7 @@ html.dark {
         --chess-board-size: min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--chess-consent-clearance)), calc(100vw - 14.75rem - env(safe-area-inset-left) - env(safe-area-inset-right)));
         height: 100dvh;
         min-height: 0;
-        overflow: hidden;
+        overflow: clip;
         grid-template-columns: var(--chess-board-size) minmax(0, 1fr);
         grid-template-areas:
             'board head'

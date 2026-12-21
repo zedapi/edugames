@@ -43,8 +43,10 @@ test('hub controls that need the socket are disabled with a connecting label, th
     await expect(find).toBeDisabled();
     await expect(find).toContainText('Raqib topish');
     await expect(page.locator('.chess-hub .chess-empty').first()).toContainText('ulanmoqda');
-    await page.getByRole('button', { name: /Do'st bilan o'ynash/ }).click();
-    await expect(page.locator('#chess-friend').getByRole('button', { name: 'Kod yaratish' })).toBeDisabled();
+    await page.getByRole('button', { name: /O'yin sozlamalari/ }).click();
+    await page.getByRole('tab', { name: "Do'st" }).click();
+    await expect(page.locator('[data-chess-panel="friend"]').getByRole('button', { name: 'Kod yaratish' })).toBeDisabled();
+    await page.locator('.modal').getByRole('button', { name: 'Yopish' }).click();
     await open();
     await expect(find).toContainText('Raqib topish', { timeout: 20_000 });
     await expect(find).toBeEnabled();

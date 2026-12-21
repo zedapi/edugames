@@ -1,8 +1,6 @@
 @php
-    use App\Services\Games\GameContentService;
-
     $lineOwner = auth()->check() && (int) $set->owner_id === (int) auth()->id();
-    $lineRemaining = max(0, GameContentService::PUBLIC_MIN_ITEMS - (int) $set->items_count);
+    $lineRemaining = max(0, app(\App\Services\Games\GameContentService::class)->publicMinItems((string) data_get($set->config, 'game_key')) - (int) $set->items_count);
 @endphp
 
 @if ($lineOwner && $lineRemaining > 0)
