@@ -24,6 +24,7 @@ return [
         'exit_delete' => 'Konto löschen',
     ],
     'changes' => [
+        'privacy_2026_12_17' => 'Die Datenschutzerklärung beschreibt jetzt Schach: die öffentliche Ranglistenseite, wie eine Meldung über einen anderen Spieler gespeichert wird und dass eine bereits geöffnete Schachverbindung nach einer Abmeldung, einer Sperrung oder einer Kontolöschung noch bis zu 300 Sekunden bestehen bleiben kann.',
         'offer_2026_12_05' => 'Das Angebot hält nun fest, dass ein von der Plattform gewährtes persönliches Angebot bei Verlängerungen erhalten bleibt: ein damit eröffnetes Abonnement wird in jeder weiteren Periode mit demselben ermäßigten Betrag abgebucht. Ein vom Nutzer eingegebener Rabattcode gilt weiterhin nur für die erste Zahlung.',
         'offer_2026_09_18' => 'Das Angebot beschreibt jetzt die automatische Verlängerung mit einer lokalen Karte (Uzcard oder Humo): das Speichern der Karte ist freiwillig, der Betrag bleibt der Betrag, mit dem das Abonnement eröffnet wurde, und ein Rabattcode gilt nur für die erste Zahlung.',
         'privacy_2026_09_19' => 'Die Datenschutzerklärung listet jetzt auf, was beim Speichern einer lokalen Karte aufbewahrt wird: das verschlüsselte Token, die letzten vier Ziffern der Kartennummer, Kartentyp und Ablaufdatum sowie eine maskierte Telefonnummer. Kartennummer und CVV-Code werden nicht gespeichert.',
@@ -156,6 +157,8 @@ return [
                         'Daten des Erstattungsantrags wie der Grund, den Sie beim Absenden angeben und der verschlüsselt gespeichert wird, sowie nach der Genehmigung einer Erstattung für eine Zahlung mit einer lokalen Zahlungsmethode die Bank- oder Kartendaten, die der Support im Supportvorgang erfragt, damit Mitarbeiter die Überweisung manuell ausführen. Eine Zahlung mit einer internationalen Karte wird über den Zahlungsprovider auf dieselbe Karte zurückerstattet, sodass solche Daten nicht erhoben werden.',
                         'Lesedaten der Bibliothek, etwa welche Titel ein Konto geöffnet hat (ein Eintrag pro Buch und Tag), die zuletzt gelesene Seite und gesetzte Lesezeichen; die Öffnungseinträge werden nach :library_event_days Tagen gelöscht.',
                         'Daten von nicht angemeldeten Besuchern, die an einer langlebigen Kennung im Browser statt an einem Konto hängen. Dazu gehören erstens Daten aus kostenlosen Spielen, etwa der vor einer Runde eingegebene Spielername und die erreichte Punktzahl; sie dienen nur der Bestenliste dieses Spiels und werden :guest_days Tage nach der Runde gelöscht. Zweitens die Leseproben der Bibliothek: welche Titel dieser Browser geöffnet hat (ein Eintrag pro Buch und Tag) sowie die Adresse und die Browser-Signatur des Zugriffs in gehashter Form. Diese Einträge dienen dazu, die Öffnungen zu zählen und das Tageslimit für die Zahl der Leseproben anzuwenden, und werden nach :library_event_days Tagen gelöscht; die Leseposition eines Besuchers bleibt im Browser selbst und nicht auf unseren Servern.',
+                        'Schach-Ranglisten: Der Spielername (der Benutzername), die Schachwertung, die Liga und die Anzahl der Partien eines Spielers erscheinen auf der Schach-Ranglistenseite, die jeder ohne Anmeldung öffnen kann und die von Suchmaschinen indexiert werden darf.',
+                        'Schach-Meldungen: Meldet ein Spieler einen anderen, werden die Partie, die Kennungen beider Konten, der aus einer festen Liste gewählte Grund und der Zeitpunkt des Absendens gespeichert; ein Administrator liest die Meldung. Eine Meldung wird gelöscht, sobald eines der beiden Konten gelöscht wird.',
                     ],
                 ],
                 [
@@ -184,6 +187,7 @@ return [
                         'Einige Daten bei Zahlungsprovidern, Infrastrukturdiensten oder Analyse-Anbietern können aufgrund eigener Aufbewahrungspflichten bestehen bleiben.',
                         'Der Nachweis, dass die rechtlichen Dokumente angenommen wurden, bleibt nach der Löschung als Beleg dieser Annahme erhalten; die damit gespeicherte IP-Adresse und Browser-Kennung werden gelöscht. Bei aktiven Konten werden diese Kennungen :days Tage nach der Annahme automatisch gelöscht.',
                         'Auf dieser Plattform gibt es weder einen gesonderten Widerruf der Einwilligung noch einen pausierten Kontostatus. Die Annahme der Dokumente ist Teil der Registrierung, daher hält ein Konto diese Annahme oder es wird gelöscht: Wer nicht mehr zustimmt, löscht das Konto wie oben beschrieben im Profil.',
+                        'Nach einer Abmeldung, einer Sperrung oder einer Kontolöschung kann eine bereits geöffnete Schachverbindung noch bis zu 300 Sekunden bestehen bleiben, bevor sie endet.',
                     ],
                 ],
                 [
