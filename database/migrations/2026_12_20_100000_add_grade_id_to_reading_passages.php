@@ -9,18 +9,30 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // The vocabulary is read before the column is added: MySQL does not roll DDL back,
-        // so a duplicate grade found afterwards would leave a column this migration can
-        // neither re-run over nor roll back.
+        // Every fallible step is guarded on its own object: MySQL does not roll DDL back, and
+        // the backfill below can fail after both statements have run, so one guard over the
+        // block would leave a retry dying on the column or the key it already created.
         $grades = $this->gradesByNumber();
 
-        Schema::table('reading_passages', function (Blueprint $table): void {
-            $table->foreignId('grade_id')
-                ->nullable()
-                ->after('grade_label')
-                ->constrained('education_grades')
-                ->nullOnDelete();
-        });
+        if (! Schema::hasColumn('reading_passages', 'grade_id')) {
+            Schema::table('reading_passages', function (Blueprint $table): void {
+                $table->unsignedBigInteger('grade_id')->nullable()->after('grade_label');
+            });
+        }
+
+        // Matched on the column, not the name: SQLite reports a foreign key with a null name,
+        // so a name-only guard would be a no-op there and the coverage could not reach it.
+        $hasForeignKey = collect(Schema::getForeignKeys('reading_passages'))
+            ->contains(fn (array $foreignKey): bool => in_array('grade_id', (array) ($foreignKey['columns'] ?? []), true));
+
+        if (! $hasForeignKey) {
+            Schema::table('reading_passages', function (Blueprint $table): void {
+                $table->foreign('grade_id', 'reading_passages_grade_id_foreign')
+                    ->references('id')
+                    ->on('education_grades')
+                    ->nullOnDelete();
+            });
+        }
 
         $counts = $this->backfill($grades);
 
