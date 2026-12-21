@@ -156,11 +156,12 @@ class ReadingPassageService
         if (is_string($grade) && trim($grade) !== '') {
             $number = trim($grade);
 
-            // A bookmarked link still carries the free-text label this filter used before
-            // the grade vocabulary landed, so both forms resolve.
+            // A numeric value is a grade row id, as it is on the nine hubs sharing the
+            // picker: one meaning, so a link copied between them resolves to the grade it
+            // names. A bookmarked link still carries the free-text label this filter used
+            // before the grade vocabulary landed, so both forms resolve.
             if (ctype_digit($number)) {
-                $row = $this->gradeByNumber((int) $number);
-                $query->where('grade_id', $row?->getKey() ?? 0);
+                $query->where('grade_id', $this->boundGradeKey((int) $number) ?? 0);
             } else {
                 $query->where('grade_label', $number);
             }
@@ -200,10 +201,10 @@ class ReadingPassageService
         // An applied grade the new language does not hold stays in the list, or the
         // picker would read "All grades" while the hidden input still filters by it.
         if (is_string($applied) && ctype_digit($applied)) {
-            $appliedRow = $this->gradeByNumber((int) $applied);
+            $appliedKey = $this->boundGradeKey((int) $applied);
 
-            if ($appliedRow instanceof EducationGrade) {
-                $gradeIds[] = (int) $appliedRow->getKey();
+            if ($appliedKey !== null) {
+                $gradeIds[] = $appliedKey;
             }
         }
 
@@ -217,7 +218,7 @@ class ReadingPassageService
             ->orderBy('number')
             ->get()
             ->map(static fn (EducationGrade $grade): array => [
-                'id' => (string) $grade->number,
+                'id' => (string) $grade->getKey(),
                 'name' => $grade->localizedName($locale),
             ])
             ->all();
@@ -406,6 +407,16 @@ class ReadingPassageService
         }
 
         return $this->gradeByNumber((int) $match[0]);
+    }
+
+    private function boundGradeKey(int $key): ?int
+    {
+        $grade = EducationGrade::query()
+            ->where('id', $key)
+            ->whereNotNull('number')
+            ->first();
+
+        return $grade instanceof EducationGrade ? (int) $grade->getKey() : null;
     }
 
     private function gradeByNumber(int $number): ?EducationGrade
