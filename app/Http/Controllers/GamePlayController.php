@@ -18,10 +18,12 @@ use App\Services\Games\TugOfWarRoundService;
 use App\Support\ApiResponse;
 use App\Support\Localization;
 use App\Support\MediaAsset;
+use App\Support\StructuredData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Fluent;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -117,6 +119,87 @@ class GamePlayController extends Controller
         return ['description' => $contentSet->seoSummary()];
     }
 
+    /**
+     * @return array{json_ld: list<array<string, mixed>>, image: ?string}
+     */
+    private function setStructuredData(ContentSet $contentSet, string $canonical, string $gameKey): array
+    {
+        $locale = Localization::contentSetLocale($contentSet);
+        $previousLocale = App::getLocale();
+        // The node describes the canonical document, which is served in the set's own
+        // language whatever the reader's kept preference says (O-310).
+        App::setLocale($locale);
+
+        try {
+            return $this->composeSetStructuredData($contentSet, $canonical, $gameKey);
+        } finally {
+            App::setLocale($previousLocale);
+        }
+    }
+
+    /**
+     * @return array{json_ld: list<array<string, mixed>>, image: ?string}
+     */
+    private function composeSetStructuredData(ContentSet $contentSet, string $canonical, string $gameKey): array
+    {
+        $title = (string) $contentSet->title;
+
+        $set = [
+            '@context' => 'https://schema.org',
+            '@type' => 'Game',
+            'name' => $title,
+            'description' => $contentSet->seoSummary(),
+            'url' => Localization::configuredAbsoluteUrl($canonical),
+            'publisher' => [
+                '@type' => 'Organization',
+                'name' => (string) __('seo.site_name'),
+            ],
+        ];
+
+        $language = Localization::normalize($contentSet->language);
+
+        if ($language !== null) {
+            $set['inLanguage'] = $language;
+        }
+
+        $owner = $contentSet->relationLoaded('owner') ? $contentSet->owner : null;
+        $author = $owner === null ? '' : trim((string) ($owner->profile?->display_name ?: $owner->name));
+
+        if ($author !== '') {
+            $set['author'] = ['@type' => 'Person', 'name' => $author];
+        }
+
+        $subject = $contentSet->relationLoaded('subject') ? $contentSet->subject?->localizedName() : null;
+
+        if (is_string($subject) && trim($subject) !== '') {
+            $set['about'] = ['@type' => 'Thing', 'name' => $subject];
+        }
+
+        $image = $contentSet->cover_url === null
+            ? null
+            : Localization::configuredAbsoluteUrl($contentSet->cover_url);
+
+        if ($image !== null) {
+            $set['image'] = [$image];
+        }
+
+        if ($contentSet->updated_at !== null) {
+            $set['dateModified'] = $contentSet->updated_at->toAtomString();
+        }
+
+        $hub = $this->gameMeta($gameKey);
+
+        return [
+            'json_ld' => [$set, StructuredData::gameSetBreadcrumbs(
+                (string) $hub['label'],
+                (string) $hub['hub_url'],
+                $title,
+                $canonical,
+            )],
+            'image' => $image,
+        ];
+    }
+
     public function show(Request $request, string $locale, ContentSet $contentSet): View
     {
         $this->authorizeSetAccess($request, $contentSet);
@@ -160,6 +243,15 @@ class GamePlayController extends Controller
 
         if ($seoTitle !== null) {
             $setSeo['title'] = $seoTitle;
+        }
+
+        // Only here: a play route canonicals to this page, so its structured data
+        // would describe a document that is not the one it sits on.
+        $structured = $this->setStructuredData($contentSet, (string) $setSeo['canonical'], $gameKey);
+        $setSeo['json_ld'] = $structured['json_ld'];
+
+        if ($structured['image'] !== null) {
+            $setSeo['image'] = $structured['image'];
         }
 
         if ($gameKey === GameContentService::GAME_GROUPING) {

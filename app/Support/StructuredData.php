@@ -48,6 +48,18 @@ class StructuredData
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    public static function gameSetBreadcrumbs(string $hubName, string $hubUrl, string $name, string $url): array
+    {
+        return self::breadcrumbList([
+            ...self::gamesTrail(),
+            ['name' => $hubName, 'url' => $hubUrl],
+            ['name' => $name, 'url' => $url],
+        ]);
+    }
+
+    /**
      * @return list<array{name: string, url: string}>
      */
     private static function gamesTrail(): array
