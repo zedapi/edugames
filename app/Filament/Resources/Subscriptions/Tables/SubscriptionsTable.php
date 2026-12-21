@@ -126,7 +126,7 @@ class SubscriptionsTable
                 SelectFilter::make('source')
                     ->label(__('admin.fields.source'))
                     ->multiple()
-                    ->options(fn (): array => collect(['payment', 'import', 'admin', 'gift', SeatService::SOURCE, 'free'])
+                    ->options(fn (): array => collect(['payment', 'import', 'admin', 'gift', 'referral', SeatService::SOURCE, 'free'])
                         ->mapWithKeys(fn (string $source): array => [$source => __('admin.subscriptions.sources.'.$source)])
                         ->all()),
                 SelectFilter::make('plan_id')

@@ -186,6 +186,70 @@ class AdminSettings extends Page implements HasForms
                                             ->inline(false),
                                     ]),
                             ]),
+                        Tab::make(__('admin.settings.tabs.referral'))
+                            ->icon('heroicon-o-user-group')
+                            ->schema([
+                                Section::make(__('admin.settings.referral.credits_section'))
+                                    ->icon('heroicon-o-gift')
+                                    ->description(__('admin.settings.referral.credits_hint'))
+                                    ->schema([
+                                        TextInput::make('referral.credits_worksheet')
+                                            ->label(__('admin.settings.referral.credits_worksheet'))
+                                            ->numeric()
+                                            ->minValue(0)
+                                            ->maxValue(100),
+                                        TextInput::make('referral.credits_math_crossword')
+                                            ->label(__('admin.settings.referral.credits_math_crossword'))
+                                            ->numeric()
+                                            ->minValue(0)
+                                            ->maxValue(100),
+                                        TextInput::make('referral.credits_crossword')
+                                            ->label(__('admin.settings.referral.credits_crossword'))
+                                            ->numeric()
+                                            ->minValue(0)
+                                            ->maxValue(100),
+                                        TextInput::make('referral.credits_topic')
+                                            ->label(__('admin.settings.referral.credits_topic'))
+                                            ->numeric()
+                                            ->minValue(0)
+                                            ->maxValue(100),
+                                        TextInput::make('referral.credits_game_set')
+                                            ->label(__('admin.settings.referral.credits_game_set'))
+                                            ->numeric()
+                                            ->minValue(0)
+                                            ->maxValue(100),
+                                    ]),
+                                Section::make(__('admin.settings.referral.plus_section'))
+                                    ->icon('heroicon-o-star')
+                                    ->description(__('admin.settings.referral.plus_hint'))
+                                    ->schema([
+                                        TextInput::make('referral.plus_interval')
+                                            ->label(__('admin.settings.referral.plus_interval'))
+                                            ->numeric()
+                                            ->minValue(1)
+                                            ->maxValue(100),
+                                        TextInput::make('referral.plus_days')
+                                            ->label(__('admin.settings.referral.plus_days'))
+                                            ->numeric()
+                                            ->minValue(0)
+                                            ->maxValue(365),
+                                        TextInput::make('referral.invitee_credits')
+                                            ->label(__('admin.settings.referral.invitee_credits'))
+                                            ->numeric()
+                                            ->minValue(0)
+                                            ->maxValue(100),
+                                        TextInput::make('referral.max_qualified_per_day')
+                                            ->label(__('admin.settings.referral.max_qualified_per_day'))
+                                            ->numeric()
+                                            ->minValue(0)
+                                            ->maxValue(1000),
+                                        TextInput::make('referral.max_qualified_total')
+                                            ->label(__('admin.settings.referral.max_qualified_total'))
+                                            ->numeric()
+                                            ->minValue(0)
+                                            ->maxValue(10000),
+                                    ]),
+                            ]),
                         Tab::make(__('admin.settings.tabs.telegram'))
                             ->icon('heroicon-o-paper-airplane')
                             ->schema([

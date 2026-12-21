@@ -14,6 +14,8 @@ return [
         'zoom_out' => 'Zoom out',
         'zoom_in' => 'Zoom in',
         'fullscreen' => 'Fullscreen',
+        'sound_on' => 'Sound on',
+        'sound_off' => 'Sound off',
         'time' => 'Time',
         'progress' => 'Question',
         'score' => 'Score',

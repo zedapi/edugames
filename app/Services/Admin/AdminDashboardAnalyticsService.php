@@ -16,6 +16,7 @@ use App\Models\PaymentTransaction;
 use App\Models\Subscription;
 use App\Models\SupportTicket;
 use App\Models\User;
+use App\Models\UserAttribution;
 use App\Models\Withdrawal;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Billing\AdminPaymentAnalyticsService;
@@ -132,6 +133,15 @@ class AdminDashboardAnalyticsService
      * windows: a registration is a durable account event, not an activity event.
      */
     public const REGISTRATION_COUNTRY_RANGES = ['30d', '90d', 'all'];
+
+    /**
+     * `last` is the default because it is the model family Google itself defaults to
+     * (support.google.com/analytics/answer/10596866); `first` answers which campaign found
+     * the account in the first place. Both are reported from the same row.
+     */
+    public const ATTRIBUTION_MODELS = ['last', 'first'];
+
+    public const ATTRIBUTION_TOP = 20;
 
     public function __construct(
         private readonly AdminPaymentAnalyticsService $payments,
@@ -284,6 +294,114 @@ class AdminDashboardAnalyticsService
                 ];
             },
         );
+    }
+
+    public function canonicalAttributionModel(?string $model): string
+    {
+        $candidate = trim((string) $model);
+
+        return in_array($candidate, self::ATTRIBUTION_MODELS, true) ? $candidate : 'last';
+    }
+
+    /**
+     * Accounts grouped by the campaign they arrived on, with the paid volume their payers
+     * produced. Revenue is read through the same scope, currency filter and retained-amount
+     * SQL as `sales()`, so this report and the payments widgets cannot quote two different
+     * figures for one campaign's money.
+     *
+     * The denominator is accounts that carry an attribution row: nothing imported and no
+     * account created inside the admin panel has one, and the widget says so.
+     *
+     * @return array{range:string,model:string,currency:string,rows:list<array{source:string,medium:string,campaign:?string,registrations:int,paying:int,revenue_minor:int}>,others:array{registrations:int,paying:int,revenue_minor:int},total:int,groups:int}
+     */
+    public function attributionBreakdown(User $actor, string $model, string $range, string $currency): array
+    {
+        $model = $this->canonicalAttributionModel($model);
+        $range = $this->canonicalRegistrationCountryRange($range);
+        $currency = $this->canonicalCurrency($actor, $currency);
+
+        return $this->remember(
+            $actor,
+            'attribution-breakdown',
+            ['model' => $model, 'range' => $range, 'currency' => $currency],
+            function () use ($actor, $model, $range, $currency): array {
+                $since = null;
+
+                if ($range !== 'all') {
+                    $since = $this->now()->startOfDay()->subDays(max(1, (int) substr($range, 0, -1)) - 1);
+                }
+
+                $source = 'user_attributions.'.$model.'_source';
+                $medium = 'user_attributions.'.$model.'_medium';
+                $campaign = 'user_attributions.'.$model.'_campaign';
+
+                $registrations = $this->userScope()
+                    ->reorder()
+                    ->join('user_attributions', 'user_attributions.user_id', '=', 'users.id')
+                    ->when($since !== null, fn (Builder $query) => $query->where('user_attributions.created_at', '>=', $since))
+                    ->selectRaw($source.' as source, '.$medium.' as medium, '.$campaign.' as campaign, COUNT(*) as registrations')
+                    ->groupBy($source, $medium, $campaign)
+                    ->toBase()
+                    ->get();
+
+                $money = $this->paymentScope($actor)
+                    ->reorder()
+                    ->withdrawalBalanceEligible()
+                    ->withSettledRefunds()
+                    ->where('payments.status', 'paid')
+                    ->where('payments.currency', $currency)
+                    ->join('user_attributions', 'user_attributions.user_id', '=', 'payments.user_id')
+                    ->when($since !== null, fn (Builder $query) => $query->where('user_attributions.created_at', '>=', $since))
+                    ->selectRaw(
+                        $source.' as source, '.$medium.' as medium, '.$campaign.' as campaign, '
+                        .'COUNT(DISTINCT payments.user_id) as paying, '
+                        .'COALESCE(SUM('.Payment::retainedAmountSql().'), 0) as revenue_minor'
+                    )
+                    ->groupBy($source, $medium, $campaign)
+                    ->toBase()
+                    ->get()
+                    ->keyBy(fn (object $row): string => $this->attributionKey($row));
+
+                $rows = $registrations
+                    ->map(function (object $row) use ($money): array {
+                        $paid = $money->get($this->attributionKey($row));
+
+                        return [
+                            'source' => (string) ($row->source ?? UserAttribution::NOT_SET),
+                            'medium' => (string) ($row->medium ?? UserAttribution::NOT_SET),
+                            'campaign' => $row->campaign === null ? null : (string) $row->campaign,
+                            'registrations' => (int) $row->registrations,
+                            'paying' => (int) ($paid->paying ?? 0),
+                            'revenue_minor' => (int) ($paid->revenue_minor ?? 0),
+                        ];
+                    })
+                    ->sortByDesc(fn (array $row): array => [$row['registrations'], $row['revenue_minor']])
+                    ->values()
+                    ->all();
+
+                $kept = array_slice($rows, 0, self::ATTRIBUTION_TOP);
+                $rest = array_slice($rows, self::ATTRIBUTION_TOP);
+
+                return [
+                    'range' => $range,
+                    'model' => $model,
+                    'currency' => $currency,
+                    'rows' => $kept,
+                    'others' => [
+                        'registrations' => (int) array_sum(array_column($rest, 'registrations')),
+                        'paying' => (int) array_sum(array_column($rest, 'paying')),
+                        'revenue_minor' => (int) array_sum(array_column($rest, 'revenue_minor')),
+                    ],
+                    'total' => (int) array_sum(array_column($rows, 'registrations')),
+                    'groups' => count($rows),
+                ];
+            },
+        );
+    }
+
+    private function attributionKey(object $row): string
+    {
+        return implode('|', [(string) ($row->source ?? ''), (string) ($row->medium ?? ''), (string) ($row->campaign ?? '')]);
     }
 
     /**

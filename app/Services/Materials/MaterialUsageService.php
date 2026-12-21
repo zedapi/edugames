@@ -3,6 +3,7 @@
 namespace App\Services\Materials;
 
 use App\Exceptions\MaterialLimitException;
+use App\Models\FeatureCredit;
 use App\Models\FeatureUsage;
 use App\Models\PlanFeature;
 use App\Models\Subscription;
@@ -53,11 +54,14 @@ class MaterialUsageService
         $feature = $subscription ? $this->resolveFeature($subscription, $featureKey) : null;
 
         if (! $subscription || ! $feature) {
+            // A referral credit raises a ceiling the plan already set; it never opens a feature
+            // the plan omits, so this path stays closed however many credits the user holds.
             return [
                 'allowed' => false,
                 'limit' => 0,
                 'remaining' => 0,
                 'used' => 0,
+                'credits' => 0,
                 'unlimited' => false,
                 'subscription' => null,
                 'feature' => $featureKey,
@@ -67,13 +71,15 @@ class MaterialUsageService
         $usage = $this->usageRecord($user, $subscription, $feature, $scope);
         $limit = $feature->unlimited ? null : max(0, (int) $feature->limit_value);
         $used = (int) $usage->used_count;
-        $remaining = $limit === null ? null : max(0, $limit - $used);
+        $credits = $feature->unlimited ? 0 : $this->creditsRemaining($user, $featureKey);
+        $remaining = $limit === null ? null : max(0, $limit - $used) + $credits;
 
         return [
             'allowed' => $feature->unlimited || ($remaining ?? 0) > 0,
             'limit' => $limit,
             'remaining' => $remaining,
             'used' => $used,
+            'credits' => $credits,
             'unlimited' => (bool) $feature->unlimited,
             'subscription' => $this->subscriptionSummary($subscription),
             'feature' => $featureKey,
@@ -159,15 +165,26 @@ class MaterialUsageService
             $locked = FeatureUsage::query()->whereKey($usage->getKey())->lockForUpdate()->first();
             $usedNow = (int) ($locked instanceof FeatureUsage ? $locked->used_count : $usage->used_count);
 
-            if (! $snapshot['unlimited'] && $snapshot['limit'] !== null && $usedNow >= (int) $snapshot['limit']) {
+            $planExhausted = ! $snapshot['unlimited']
+                && $snapshot['limit'] !== null
+                && $usedNow >= (int) $snapshot['limit'];
+
+            // The plan's own allowance is spent first, and a credit only once it is gone: the
+            // reverse order would burn a credit that never expires to save an allowance the
+            // next period reset hands back anyway.
+            if ($planExhausted && ! $this->spendCredit($user, $featureKey)) {
                 throw new MaterialLimitException(__('materials.errors.limit_reached'));
             }
 
-            $usage->increment('used_count');
+            if (! $planExhausted) {
+                $usage->increment('used_count');
+            }
 
             $snapshot['used'] = (int) $usage->fresh()->used_count;
+            $snapshot['credits'] = $snapshot['unlimited'] ? 0 : $this->creditsRemaining($user, $featureKey);
+
             if (! $snapshot['unlimited'] && $snapshot['limit'] !== null) {
-                $snapshot['remaining'] = max(0, (int) $snapshot['limit'] - $snapshot['used']);
+                $snapshot['remaining'] = max(0, (int) $snapshot['limit'] - $snapshot['used']) + $snapshot['credits'];
             }
 
             return $snapshot;
@@ -195,6 +212,15 @@ class MaterialUsageService
             }
 
             $usage = $this->usageRecord($user, $subscription, $feature, $scope);
+
+            // A consume that spent a credit left `used_count` untouched, so decrementing it here
+            // would refund a plan allowance that was never taken and let the limit be exceeded
+            // by one. Refund the credit instead.
+            $limit = $feature->unlimited ? null : max(0, (int) $feature->limit_value);
+
+            if ($limit !== null && (int) $usage->used_count >= $limit && $this->refundCredit($user, $featureKey)) {
+                return true;
+            }
 
             if ((int) $usage->used_count > 0) {
                 $usage->decrement('used_count');
@@ -310,6 +336,54 @@ class MaterialUsageService
             'scope' => $scope,
             'period_starts_at' => $this->anchorFor($bucketSubscription, $feature),
         ];
+    }
+
+    public function creditsRemaining(User $user, string $featureKey): int
+    {
+        $row = FeatureCredit::query()
+            ->where('user_id', $user->getKey())
+            ->where('feature_key', $featureKey)
+            ->first();
+
+        return $row instanceof FeatureCredit ? $row->remaining() : 0;
+    }
+
+    /**
+     * Locked and re-read, as the usage counter above is: two concurrent calls at one remaining
+     * credit would both pass an unlocked check and both spend it.
+     */
+    private function spendCredit(User $user, string $featureKey): bool
+    {
+        $row = FeatureCredit::query()
+            ->where('user_id', $user->getKey())
+            ->where('feature_key', $featureKey)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $row instanceof FeatureCredit || $row->remaining() <= 0) {
+            return false;
+        }
+
+        $row->increment('consumed');
+
+        return true;
+    }
+
+    private function refundCredit(User $user, string $featureKey): bool
+    {
+        $row = FeatureCredit::query()
+            ->where('user_id', $user->getKey())
+            ->where('feature_key', $featureKey)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $row instanceof FeatureCredit || (int) $row->consumed <= 0) {
+            return false;
+        }
+
+        $row->decrement('consumed');
+
+        return true;
     }
 
     private function usageRecord(User $user, Subscription $subscription, PlanFeature $feature, string $scope = ''): FeatureUsage

@@ -34,6 +34,7 @@ return [
 
     'shell' => [
         'no_moves' => 'Aún no hay jugadas',
+        'moves' => 'Lista de jugadas',
         'turn_phone' => 'Gira el móvil de lado para ver un tablero más grande.',
         'more' => 'Más',
         'wide_view' => 'Vista amplia',
@@ -43,6 +44,17 @@ return [
         'back_to_setup' => 'Volver a los ajustes de la partida',
         'back_to_lessons' => 'Volver a las lecciones',
         'your_turn' => 'Te toca',
+    ],
+
+    'eval' => [
+        'label' => 'Barra de ventaja',
+        'material' => 'Ventaja material',
+        'even' => 'Las fuerzas están igualadas',
+        'white' => 'Las blancas aventajan por :value',
+        'black' => 'Las negras aventajan por :value',
+        'material_even' => 'Material igualado',
+        'material_white' => 'Las blancas tienen :value de material de más',
+        'material_black' => 'Las negras tienen :value de material de más',
     ],
 
     'bot' => [
@@ -66,6 +78,8 @@ return [
         'switch_warn_text' => 'Te avisa al instante si una jugada pierde material.',
         'switch_take' => 'Deshacer',
         'switch_take_text' => 'Deshaz una jugada tantas veces como quieras.',
+        'switch_eval' => 'Barra de ventaja',
+        'switch_eval_text' => 'Muestra junto al tablero quién va por delante.',
         'start' => 'Empezar partida',
         'game_title' => 'Ordenador, nivel :level',
         'new_game' => 'Nueva partida',

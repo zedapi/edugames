@@ -253,6 +253,51 @@ window.gameHubSetCard = (config = {}) => ({
     },
 });
 
+window.speedReadingPassageCard = (config = {}) => ({
+    menuOpen: false,
+    menuId: `passage-card-menu-${String(config.passageKey || Math.random().toString(36).slice(2, 8))}`,
+    openMenu() {
+        this.menuOpen = true;
+        this.$nextTick(() => this.$refs.firstMenuItem?.focus());
+    },
+    closeMenu(restoreFocus = false) {
+        this.menuOpen = false;
+
+        if (restoreFocus) {
+            this.$nextTick(() => this.$refs.menuTrigger?.focus());
+        }
+    },
+    toggleMenu() {
+        if (this.menuOpen) {
+            this.closeMenu(true);
+
+            return;
+        }
+
+        this.openMenu();
+    },
+    async copyLink(url) {
+        try {
+            await copyToClipboard(url);
+            window.dispatchEvent(new CustomEvent('toast', {
+                detail: { type: 'success', message: config.linkCopiedMessage || 'Link copied.' },
+            }));
+        } catch (_) {
+            window.dispatchEvent(new CustomEvent('toast', {
+                detail: { type: 'danger', message: config.copyFailedMessage || 'Action could not be completed.' },
+            }));
+        }
+
+        this.closeMenu();
+    },
+    requestDelete() {
+        this.closeMenu();
+        window.dispatchEvent(new CustomEvent('open-passage-delete', {
+            detail: { url: config.deleteUrl || '', title: config.title || '' },
+        }));
+    },
+});
+
 window.materialsTabbedPage = (config = {}) => ({
     activeTab: ['public', 'mine'].includes(config.initialTab) ? config.initialTab : 'public',
     loading: false,
@@ -621,6 +666,9 @@ window.gameHubFilter = (config = {}) => ({
     subject: String(config.subject ?? ''),
     language: String(config.language ?? ''),
     languageQuery: '',
+    // A hub whose own controller reads no `grade_other` parameter must not offer the
+    // sentinel: picking it would read as an applied filter that filters nothing.
+    allowGradeOther: config.allowGradeOther !== false,
     hasApplied: Boolean(config.hasApplied),
     clearUrl: String(config.clearUrl ?? ''),
     initial: { grade: '', subject: '', language: '' },
@@ -714,7 +762,7 @@ window.gameHubFilter = (config = {}) => ({
             return [
                 { value: '', label: this.labels.allGrades || '' },
                 ...this.grades.map((g) => ({ value: this.norm(g.id), label: g.name })),
-                { value: 'other', label: this.labels.gradeOther || '' },
+                ...(this.allowGradeOther ? [{ value: 'other', label: this.labels.gradeOther || '' }] : []),
             ];
         }
 

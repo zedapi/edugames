@@ -48,6 +48,58 @@ function readingBoardViteEntries(): array
     return array_values(array_unique($entries));
 }
 
+function readingBoardSceneStyle(string $html, string $appUrl): string
+{
+    $marker = strpos($html, '--sread-scene-day');
+
+    if ($marker === false) {
+        return '';
+    }
+
+    $start = strrpos(substr($html, 0, $marker), '<style');
+    $end = strpos($html, '</style>', $marker);
+
+    if ($start === false || $end === false) {
+        return '';
+    }
+
+    $style = substr($html, $start, $end + 8 - $start);
+    $style = (string) preg_replace('/ nonce="[^"]*"/', ' nonce="harness"', $style);
+
+    return str_replace($appUrl.'/', '/', $style);
+}
+
+function readingBoardConsent(string $html): string
+{
+    // The consent notice standing is the state a first-time visitor is in, and the state
+    // the bottom-bar rules require the measurement to run in (retro-114). The partial
+    // carries its own style and script, including the one that publishes the reserve the
+    // action strip clears, so the whole of it is captured: from its root element to the
+    // last line of its script.
+    $marker = strpos($html, 'id="cookieConsentBanner"');
+
+    if ($marker === false) {
+        return '';
+    }
+
+    $start = strrpos(substr($html, 0, $marker), '<div');
+    $tail = strpos($html, '--app-cookie-consent-reserve', $marker);
+
+    if ($start === false || $tail === false) {
+        return '';
+    }
+
+    $end = strpos($html, '</script>', $tail);
+
+    if ($end === false) {
+        return '';
+    }
+
+    $consent = substr($html, $start, $end + 9 - $start);
+
+    return (string) preg_replace('/ nonce="[^"]*"/', ' nonce="harness"', $consent);
+}
+
 function readingBoardMarkup(string $html, string $appUrl): string
 {
     // Cut the board out of the raw response. A DOM round-trip cannot be used: libxml
@@ -130,16 +182,20 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
     // Two locales, because the row labels German and Russian carry are the longest the
     // dialogs have to fit.
     $boards = [];
+    $consents = [];
+    $scene = '';
 
     foreach (['uz', 'de'] as $locale) {
-        $boards[$locale] = readingBoardMarkup(
-            (string) $this->get('/'.$locale.'/games/speed-reading/'.$passage->public_id)->assertOk()->getContent(),
-            url('/'),
-        );
+        $html = (string) $this->get('/'.$locale.'/games/speed-reading/'.$passage->public_id)->assertOk()->getContent();
+        $boards[$locale] = readingBoardMarkup($html, url('/'));
+        $scene = readingBoardSceneStyle($html, url('/'));
+        $consents[$locale] = readingBoardConsent($html);
     }
 
     $fixture = [
         'entries' => readingBoardViteEntries(),
+        'scene' => $scene,
+        'consents' => $consents,
         'boards' => $boards,
     ];
 
@@ -156,9 +212,26 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
     expect((string) ($stored['boards']['uz'] ?? ''))->toBe($boards['uz'])
         ->and((string) ($stored['boards']['de'] ?? ''))->toBe($boards['de'])
         ->and($stored['entries'] ?? null)->toBe($fixture['entries'])
+        ->and((string) ($stored['scene'] ?? ''))->toBe($scene)
+        ->and((string) ($stored['consents']['uz'] ?? ''))->toBe($consents['uz'])
+        ->and((string) ($stored['consents']['de'] ?? ''))->toBe($consents['de'])
         // the harness loads what the shipped page loads
         ->and($fixture['entries'])->toContain('resources/js/speed-reading.js')
         ->and($fixture['entries'])->toContain('resources/js/app.js');
+
+    // The scene is the page's own media: the browser pass counts bytes against the
+    // budget, and it can only do that if the harness carries the shipped declarations.
+    expect($scene)->toContain('images/games/speed-reading/scene-day.webp')
+        ->toContain('images/games/speed-reading/scene-night.webp')
+        ->toContain('images/games/speed-reading/scene-day-portrait.webp')
+        ->toContain('images/games/speed-reading/scene-night-portrait.webp')
+        ->toContain('orientation: portrait');
+
+    // The strip clears the notice, so the harness that measures the scene against the
+    // strip needs the notice itself, with the script that publishes the reserve.
+    expect($consents['uz'])->toContain('id="cookieConsentBanner"')
+        ->toContain('--app-cookie-consent-reserve')
+        ->toContain('</script>');
 
     expect($boards['uz'])->toContain('sread-prepare')
         ->toContain('sread-result__headline')

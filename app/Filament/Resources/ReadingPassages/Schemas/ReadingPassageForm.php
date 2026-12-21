@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ReadingPassages\Schemas;
 
 use App\Models\ReadingPassage;
 use App\Services\Reading\ReadingPassageText;
+use App\Models\EducationGrade;
 use App\Support\ContentLanguages;
 use Closure;
 use Filament\Forms\Components\Select;
@@ -32,9 +33,11 @@ class ReadingPassageForm
                         ->searchable()
                         ->required()
                         ->default('uz'),
-                    TextInput::make('grade_label')
+                    Select::make('grade_id')
                         ->label(__('admin.reading.fields.grade'))
-                        ->maxLength(32),
+                        ->options(self::gradeOptions())
+                        ->searchable()
+                        ->nullable(),
                     Textarea::make('body')
                         ->label(__('admin.reading.fields.body'))
                         ->required()
@@ -65,6 +68,21 @@ class ReadingPassageForm
     /**
      * @return array<string, string>
      */
+    /**
+     * @return array<int, string>
+     */
+    private static function gradeOptions(): array
+    {
+        return EducationGrade::query()
+            ->whereNotNull('number')
+            ->orderBy('number')
+            ->get()
+            ->mapWithKeys(static fn (EducationGrade $grade): array => [
+                (int) $grade->getKey() => $grade->localizedName(),
+            ])
+            ->all();
+    }
+
     private static function languageOptions(): array
     {
         $options = [];

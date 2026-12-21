@@ -62,7 +62,8 @@ test('friend code and link start a casual game', async ({ browser }) => {
     const a = await signedIn(browser, 'nilufar_k');
     const b = await signedIn(browser, 'bekzod2013');
     await Promise.all([openHub(a.page), openHub(b.page)]);
-    await a.page.getByRole('button', { name: 'Do\'st bilan o\'ynash' }).click();
+    await a.page.getByRole('button', { name: 'O\'yin sozlamalari' }).click();
+    await a.page.getByRole('tab', { name: 'Do\'st' }).click();
     await a.page.getByRole('button', { name: 'Kod yaratish' }).click();
     const code = await a.page.locator('.chess-room__code').textContent();
     expect(code).toMatch(/^\d{6}$/);

@@ -24,6 +24,8 @@ return [
         'cancel' => 'Cancel',
         'generate' => 'Write with AI',
         'search' => 'Search',
+        'share' => 'Share',
+        'visibility' => 'Visibility',
     ],
 
     'fields' => [
@@ -31,6 +33,7 @@ return [
         'language' => 'Passage language',
         'grade' => 'Grade',
         'body' => 'Passage text',
+        'syllable_split' => 'Split into syllables',
         'visibility' => 'Visibility',
         'cover_image' => 'Cover image',
         'remove_cover_image' => 'Remove the cover image',
@@ -47,6 +50,7 @@ return [
 
     'hints' => [
         'body' => 'Write the text a child reads aloud. Separate paragraphs with an empty line.',
+        'syllable_split' => 'The reader sees every word divided, as in sa-lom. Uzbek passages only.',
         'grade' => 'A label used for filtering, such as "3rd grade".',
         'cover_image' => 'One picture, shown on the passage card.',
         'visibility' => 'A private passage is seen only by you; a public one is open to everyone.',
@@ -83,6 +87,7 @@ return [
         'prepare_description' => 'Choose the length, then the reading starts after a 3-2-1 count.',
         'duration' => 'Length',
         'duration_option' => ':count min',
+        'duration_option_seconds' => ':count sec',
         'reader' => 'Who is reading?',
         'reader_placeholder' => 'Pupil\'s name',
         'reader_hint' => 'Optional — the result is saved under this name.',

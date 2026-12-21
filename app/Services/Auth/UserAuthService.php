@@ -7,9 +7,11 @@ use App\Exceptions\GoogleRegistrationRequiredException;
 use App\Models\Profile;
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Services\Analytics\CampaignAttributionService;
 use App\Services\Billing\FreeSubscriptionService;
 use App\Services\Legal\ConsentContext;
 use App\Services\Legal\ConsentService;
+use App\Services\Referrals\ReferralService;
 use App\Support\Localization;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +29,8 @@ class UserAuthService
         private readonly ConsentService $consents,
         private readonly DeviceSessionService $devices,
         private readonly LoginUserResolver $loginUsers,
+        private readonly CampaignAttributionService $attribution,
+        private readonly ReferralService $referrals,
     ) {}
 
     public function createPasswordUser(array $data, ConsentContext $consent): User
@@ -52,12 +56,25 @@ class UserAuthService
             ]);
 
             $this->consents->recordRegistrationAcceptance($user, $consent);
+            $this->attachCampaign($user);
 
             // Attach the free plan at registration so the allowance exists before
             // first login. The login listener stays as an idempotent safety net.
             $this->freeSubscriptions->ensure($user);
 
             return $user;
+        });
+    }
+
+    /**
+     * Both are written after the registration commits, never inside it: an account must exist
+     * even when its campaign or its referrer cannot be recorded.
+     */
+    private function attachCampaign(User $user): void
+    {
+        DB::afterCommit(function () use ($user): void {
+            $this->attribution->attachToUser(request(), $user);
+            $this->referrals->recordFromRequest(request(), $user);
         });
     }
 
@@ -214,6 +231,7 @@ class UserAuthService
                 ]);
 
                 $this->consents->recordRegistrationAcceptance($user, $consent);
+                $this->attachCampaign($user);
             } else {
                 $updates = ['email_verified_at' => $user->email_verified_at ?: now()];
                 $unverified = $user->email_verified_at === null;

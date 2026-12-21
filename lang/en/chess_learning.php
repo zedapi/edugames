@@ -34,6 +34,7 @@ return [
 
     'shell' => [
         'no_moves' => 'No moves yet',
+        'moves' => 'Move list',
         'turn_phone' => 'Turn your phone sideways for a bigger board.',
         'more' => 'More',
         'wide_view' => 'Wide view',
@@ -43,6 +44,17 @@ return [
         'back_to_setup' => 'Back to game setup',
         'back_to_lessons' => 'Back to lessons',
         'your_turn' => 'Your turn',
+    ],
+
+    'eval' => [
+        'label' => 'Advantage bar',
+        'material' => 'Material advantage',
+        'even' => 'The sides are level',
+        'white' => 'White is ahead by :value',
+        'black' => 'Black is ahead by :value',
+        'material_even' => 'Material is level',
+        'material_white' => 'White is up :value in material',
+        'material_black' => 'Black is up :value in material',
     ],
 
     'bot' => [
@@ -66,6 +78,8 @@ return [
         'switch_warn_text' => 'Tells you at once when a move loses material.',
         'switch_take' => 'Take back',
         'switch_take_text' => 'Undo a move as many times as you like.',
+        'switch_eval' => 'Advantage bar',
+        'switch_eval_text' => 'Shows who is ahead beside the board.',
         'start' => 'Start game',
         'game_title' => 'Computer, level :level',
         'new_game' => 'New game',
