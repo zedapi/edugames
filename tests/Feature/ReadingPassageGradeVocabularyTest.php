@@ -120,15 +120,26 @@ it('files a generated passage under the grade its label names', function (): voi
     expect($passage->grade_id)->toBe($grades[1]->getKey());
 });
 
-it('filters the catalogue by the grade number the hub link carries', function (): void {
+it('filters the catalogue by the grade row id the hub link carries', function (): void {
     $grades = readingGrades();
 
     readingPassageRow(['grade_label' => '3-sinf', 'grade_id' => $grades[3]->getKey(), 'title' => 'Uchinchi sinf matni']);
     readingPassageRow(['grade_label' => '4-sinf', 'grade_id' => $grades[4]->getKey(), 'title' => 'Tortinchi sinf matni']);
 
-    $this->get('/uz/games/speed-reading?grade=3')
+    // The parameter is a grade row id, as it is on the nine hubs sharing this picker, so
+    // the fixture's ids and numbers are deliberately one apart: passing the number would
+    // select the grade below the one it names.
+    expect((int) $grades[3]->getKey())->not->toBe(3);
+
+    $this->get('/uz/games/speed-reading?grade='.$grades[3]->getKey())
         ->assertOk()
         ->assertSee('Uchinchi sinf matni')
+        ->assertDontSee('Tortinchi sinf matni');
+
+    // An id outside the bound vocabulary filters to nothing rather than to everything.
+    $this->get('/uz/games/speed-reading?grade=9999')
+        ->assertOk()
+        ->assertDontSee('Uchinchi sinf matni')
         ->assertDontSee('Tortinchi sinf matni');
 
     // A link bookmarked before the vocabulary landed still resolves.
@@ -147,13 +158,13 @@ it('offers only the grades the listed passages use, and never an other option', 
     $options = app(ReadingPassageService::class)->gradeOptions(null, null, ReadingPassageService::SCOPE_PUBLIC, 'uz');
 
     expect($options)->toBe([
-        ['id' => '1', 'name' => '1-sinf'],
-        ['id' => '3', 'name' => '3-sinf'],
+        ['id' => (string) $grades[1]->getKey(), 'name' => '1-sinf'],
+        ['id' => (string) $grades[3]->getKey(), 'name' => '3-sinf'],
     ]);
 
     $scoped = app(ReadingPassageService::class)->gradeOptions(null, 'en', ReadingPassageService::SCOPE_PUBLIC, 'uz');
 
-    expect($scoped)->toBe([['id' => '1', 'name' => '1-sinf']]);
+    expect($scoped)->toBe([['id' => (string) $grades[1]->getKey(), 'name' => '1-sinf']]);
 
     $html = (string) $this->get('/uz/games/speed-reading')->assertOk()->getContent();
 
@@ -197,13 +208,24 @@ it('keeps an applied grade in the picker when the chosen language does not hold 
         'en',
         ReadingPassageService::SCOPE_PUBLIC,
         'uz',
-        '3',
+        (string) $grades[3]->getKey(),
     );
 
     expect($options)->toBe([
-        ['id' => '1', 'name' => '1-sinf'],
-        ['id' => '3', 'name' => '3-sinf'],
+        ['id' => (string) $grades[1]->getKey(), 'name' => '1-sinf'],
+        ['id' => (string) $grades[3]->getKey(), 'name' => '3-sinf'],
     ]);
+
+    // An applied id the vocabulary does not hold adds nothing rather than widening the list.
+    $unbound = app(ReadingPassageService::class)->gradeOptions(
+        null,
+        'en',
+        ReadingPassageService::SCOPE_PUBLIC,
+        'uz',
+        '9999',
+    );
+
+    expect($unbound)->toBe([['id' => (string) $grades[1]->getKey(), 'name' => '1-sinf']]);
 });
 
 it('keeps a free-text grade label a write does not name', function (): void {
