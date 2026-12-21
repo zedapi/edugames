@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ContentSet;
+use App\Models\EducationGrade;
 use App\Models\EducationSubject;
 use App\Models\User;
 use App\Services\Games\GameContentService;
@@ -371,4 +372,69 @@ it('gives the hub card grid the same column floor the cards need to stay in thei
     foreach ($grids[1] as $classes) {
         expect($classes)->toContain('grid-cols-1');
     }
+});
+
+function publicGenericDescriptionSet(User $owner, string $title, int $gradeNumber): ContentSet
+{
+    $set = GameSetFactory::create($owner, GameContentService::GAME_TUG_OF_WAR, ['title' => $title]);
+    $gradeId = (int) EducationGrade::query()->where('number', $gradeNumber)->value('id');
+
+    $set->forceFill([
+        'description' => null,
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'status' => 'published',
+        'grade_id' => $gradeId,
+        'config' => array_merge((array) $set->config, ['grade_ids' => [$gradeId]]),
+    ])->save();
+
+    return $set->fresh();
+}
+
+it('states the facts without restating the enriched title of a generic set', function (): void {
+    $owner = User::factory()->create();
+    $set = publicGenericDescriptionSet($owner, 'Matematika', 5);
+    publicGenericDescriptionSet($owner, 'Matematika', 7);
+    auth()->logout();
+
+    $html = $this->get('/uz/games/'.$set->uuid)->assertOk()->getContent();
+    $meta = html_entity_decode(metaDescriptionOf($html), ENT_QUOTES);
+
+    expect($meta)->toBe("Bu to'plam Arqon tortish o'yini uchun tayyorlangan: 5-sinf, 10 ta savol. Darsda yoki uyda bepul o'ynang.")
+        ->and($meta)->not->toStartWith('Matematika')
+        ->and($meta)->not->toContain("Matematika - Arqon tortish o'yini uchun savol to'plami")
+        ->and($html)->toContain('<title>Matematika — 5-sinf Arqon tortish, 10 savol | EduGames.uz</title>');
+});
+
+it('still leads a set with its own title when that title is what distinguishes it', function (): void {
+    $owner = User::factory()->create();
+    $set = publicGenericDescriptionSet($owner, 'Kasrlar ustida amallar', 5);
+    auth()->logout();
+
+    $meta = html_entity_decode(
+        metaDescriptionOf($this->get('/uz/games/'.$set->uuid)->assertOk()->getContent()),
+        ENT_QUOTES
+    );
+
+    expect($meta)->toStartWith('Kasrlar ustida amallar')
+        ->and($meta)->toContain("savol to'plami");
+});
+
+it('keeps the title in the description when the set has no other fact to state', function (): void {
+    $owner = User::factory()->create();
+    $set = publicGenericDescriptionSet($owner, 'Matematika', 5);
+    publicGenericDescriptionSet($owner, 'Matematika', 7);
+    $set->forceFill([
+        'grade_id' => null,
+        'config' => array_merge((array) $set->config, ['grade_ids' => []]),
+    ])->save();
+    $set = $set->fresh();
+    auth()->logout();
+
+    $meta = html_entity_decode(
+        metaDescriptionOf($this->get('/uz/games/'.$set->uuid)->assertOk()->getContent()),
+        ENT_QUOTES
+    );
+
+    expect($meta)->toBe("Matematika - Arqon tortish o'yini uchun savol to'plami: 10 ta savol.")
+        ->and($meta)->toStartWith('Matematika');
 });

@@ -35,6 +35,10 @@ class ContentSet extends Model
      */
     private static ?array $gradeCache = null;
 
+    private bool $seoTitleResolved = false;
+
+    private ?string $resolvedSeoTitle = null;
+
     protected $fillable = [
         'public_id',
         'uuid',
@@ -64,6 +68,7 @@ class ContentSet extends Model
         });
         static::updated(static function (ContentSet $set): void {
             if ($set->wasChanged(['title', 'type', 'status', 'visibility'])) {
+                $set->seoTitleResolved = false;
                 Cache::forget(self::DUPLICATE_TITLES_CACHE_KEY);
             }
         });
@@ -368,16 +373,26 @@ class ContentSet extends Model
     }
 
     /**
-     * Meta description for this set's page. The title is what makes it distinct;
-     * the platform sentence it replaces was byte-identical on every indexable
-     * set page.
+     * Meta description for this set's page. The owner's own words win; otherwise the
+     * sentence states the set's facts without restating the title the page already
+     * carries, because the platform sentence it replaced was byte-identical on every
+     * indexable set page.
      */
     public function seoSummary(): string
     {
         $own = trim((string) $this->description);
 
+        if ($own !== '') {
+            return Str::limit(self::oneLine($own), self::SEO_SUMMARY_LIMIT);
+        }
+
+        // The enriched title already names the title, the game and the count, so the composed
+        // sentence restates it; the page sentence drops the title, which a set with no grade
+        // and no subject cannot spare because nothing else separates it from its duplicates.
+        $restatesTitle = $this->seoTitle() !== null && count($this->summaryFacts()) > 1;
+
         return Str::limit(
-            $own !== '' ? self::oneLine($own) : $this->composedSummary(),
+            $restatesTitle ? $this->pageSummary() : $this->composedSummary(),
             self::SEO_SUMMARY_LIMIT,
         );
     }
@@ -394,6 +409,16 @@ class ContentSet extends Model
     }
 
     public function seoTitle(): ?string
+    {
+        if (! $this->seoTitleResolved) {
+            $this->seoTitleResolved = true;
+            $this->resolvedSeoTitle = $this->composeSeoTitle();
+        }
+
+        return $this->resolvedSeoTitle;
+    }
+
+    private function composeSeoTitle(): ?string
     {
         if (! $this->isPubliclyListed() || ! $this->hasGenericTitle()) {
             return null;
