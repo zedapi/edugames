@@ -40,6 +40,8 @@ final class UzbekSyllableSplitter
         'yangi',
     ];
 
+    private const MAX_GRAPHEMES = 48;
+
     public static function supports(?string $language): bool
     {
         return $language === self::LANGUAGE;
@@ -58,6 +60,14 @@ final class UzbekSyllableSplitter
         }
 
         $characters = preg_split('//u', $token, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        // Both guards keep a token whole rather than divide it. The ceiling bounds the
+        // quadratic work of assemble() and isSeam() on a board render anyone may load; the
+        // longest word this project's Uzbek corpus holds is 20 graphemes.
+        if (count($characters) > self::MAX_GRAPHEMES) {
+            return [$token];
+        }
+
         $first = null;
         $last = null;
 
@@ -77,6 +87,15 @@ final class UzbekSyllableSplitter
         $core = array_slice($characters, $first, $last - $first + 1);
 
         $graphemes = self::graphemes($core);
+
+        // A token that carries its own divider is already divided: the renderer draws a hyphen
+        // between pieces, so splitting `qip-qizil` further shows the reader `qip--qi-zil`.
+        foreach ($graphemes as $grapheme) {
+            if ($grapheme['type'] === 'break') {
+                return [$token];
+            }
+        }
+
         $syllables = self::assemble($graphemes);
 
         if (count($syllables) < 2) {

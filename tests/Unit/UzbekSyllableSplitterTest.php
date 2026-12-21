@@ -131,3 +131,19 @@ it('offers the split for Uzbek only', function (): void {
         expect(UzbekSyllableSplitter::supports($language))->toBeFalse();
     }
 });
+
+it('keeps a token that carries its own divider whole', function (): void {
+    expect(UzbekSyllableSplitter::split('qip-qizil'))->toBe(['qip-qizil'])
+        ->and(UzbekSyllableSplitter::split('ikki-uch'))->toBe(['ikki-uch'])
+        ->and(UzbekSyllableSplitter::split('bir-biriga'))->toBe(['bir-biriga']);
+});
+
+it('keeps a token longer than the grapheme ceiling whole', function (): void {
+    $longest = 'foydalanuvchilarning';
+    $overCeiling = str_repeat('ang', 20);
+
+    expect(mb_strlen($longest))->toBeLessThanOrEqual(48)
+        ->and(UzbekSyllableSplitter::split($longest))->not->toBe([$longest])
+        ->and(mb_strlen($overCeiling))->toBeGreaterThan(48)
+        ->and(UzbekSyllableSplitter::split($overCeiling))->toBe([$overCeiling]);
+});
