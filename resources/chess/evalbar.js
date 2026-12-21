@@ -71,7 +71,6 @@ export function createEvalBar({t, digits = 1, labelKey = 'eval.label', scorePref
         value.textContent = waiting ? '' : formatEval(current, digits);
         node.dataset.ahead = lead;
         node.dataset.flip = flipped ? '1' : '0';
-        value.dataset.on = flipped ? (share > 0.82 ? 'white' : 'black') : (share < 0.18 ? 'black' : 'white');
         if (waiting) {
             node.setAttribute('aria-label', t(labelKey));
             return;

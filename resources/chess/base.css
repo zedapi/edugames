@@ -506,6 +506,10 @@ html.dark {
     right: 0;
     bottom: 0.1875rem;
     left: 0;
+    border-radius: 4px;
+    background: #2a2f3a;
+    padding: 0.125rem 0;
+    color: #f8fafc;
     font-size: 0.5625rem;
     font-weight: 700;
     line-height: 1;
@@ -513,12 +517,8 @@ html.dark {
     text-align: center;
 }
 
-.chess-eval__value[data-on='white'] {
-    color: #101828;
-}
-
-.chess-eval__value[data-on='black'] {
-    color: #f8fafc;
+.chess-eval__value:empty {
+    background: none;
 }
 
 @media (min-width: 768px) {
