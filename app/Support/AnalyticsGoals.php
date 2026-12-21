@@ -38,6 +38,10 @@ class AnalyticsGoals
             return;
         }
 
+        if (AdsVisibility::requestCarriesCredential()) {
+            return;
+        }
+
         $counted = self::countedIntents();
 
         if (in_array($intentPublicId, $counted, true)) {

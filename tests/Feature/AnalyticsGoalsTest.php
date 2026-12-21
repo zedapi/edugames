@@ -563,3 +563,24 @@ it('leaves the purchase goal unqueued while an admin impersonates the payer', fu
 
     $history->assertSessionMissing('analytics.checkout_paid_intents');
 });
+
+it('withholds the counted marker on the view whose url suppresses the goals array', function (): void {
+    publishLegalArchive();
+    $this->seed(PlansSeeder::class);
+
+    $user = User::factory()->create(['email_verified_at' => now(), 'username' => 'goal_suppressed_view']);
+    $intent = paidGoalIntent($user);
+    $returnUrl = goalReturnUrl('click', (string) $intent->public_id);
+
+    $suppressed = $this->actingAs($user)->get($returnUrl.'&code=provider-callback-code')->assertOk();
+
+    expect(analyticsGoalsOf($suppressed->getContent()))->toBe([]);
+
+    $suppressed->assertSessionMissing('analytics.checkout_paid_intents');
+
+    $dashboard = $this->actingAs($user)->get('/uz/dashboard')->assertOk();
+    $landing = $this->actingAs($user)->get($returnUrl)->assertOk();
+
+    expect(analyticsGoalsOf($dashboard->getContent()))->toBe([])
+        ->and(analyticsGoalsOf($landing->getContent()))->toBe([AnalyticsGoals::CHECKOUT_PAID]);
+});
