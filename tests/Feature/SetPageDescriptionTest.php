@@ -450,6 +450,22 @@ it('keeps the fact sentence inside the snippet budget in every locale', function
         ->and($set->seoSummary())->not->toEndWith('...');
 })->with(['uz', 'en', 'ru', 'de', 'es']);
 
+it('states the same facts in the locale the reader kept', function (): void {
+    $owner = User::factory()->create();
+    $set = publicGenericDescriptionSet($owner, 'Matematika', 5);
+    publicGenericDescriptionSet($owner, 'Matematika', 7);
+    auth()->logout();
+
+    $meta = html_entity_decode(
+        metaDescriptionOf(
+            $this->withCookie('locale', 'ru')->get('/uz/games/'.$set->uuid)->assertOk()->getContent()
+        ),
+        ENT_QUOTES
+    );
+
+    expect($meta)->toBe('Этот набор подготовлен для игры «Перетягивание каната»: 5 класс, 10 вопросов. Играйте бесплатно на уроке или дома.');
+});
+
 it('keeps the title in the description when the set has no other fact to state', function (): void {
     $owner = User::factory()->create();
     $set = publicGenericDescriptionSet($owner, 'Matematika', 5);
