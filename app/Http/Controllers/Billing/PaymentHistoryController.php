@@ -17,6 +17,7 @@ use App\Services\Billing\Providers\LemonSqueezyClient;
 use App\Services\Billing\Refunds\RefundGatewayResult;
 use App\Services\Billing\SupportRefundRequestService;
 use App\Services\Billing\Webhooks\LemonSqueezyWebhookService;
+use App\Support\AnalyticsGoals;
 use App\Support\QueryParam;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -90,6 +91,8 @@ class PaymentHistoryController extends Controller
             ])
             ->all();
 
+        $this->queueSettledCheckoutGoal($request);
+
         return view('pages.billing.history', [
             'title' => __('billing.history_title'),
             'payments' => $payments,
@@ -144,6 +147,10 @@ class PaymentHistoryController extends Controller
         $state = $this->resolveResultState($intent);
         $payment = $intent?->payment;
 
+        if ($state === 'paid' && $intent instanceof PaymentIntent) {
+            AnalyticsGoals::queueCheckoutPaid((string) $intent->public_id);
+        }
+
         return view('pages.billing.result', [
             'title' => __('billing.result.heading'),
             'state' => $state,
@@ -153,6 +160,25 @@ class PaymentHistoryController extends Controller
             'payment' => $payment,
             'resumable' => $state === 'pending' && $intent !== null && $checkout->isResumable($intent),
         ]);
+    }
+
+    private function queueSettledCheckoutGoal(Request $request): void
+    {
+        $publicId = $request->session()->get('billing.intent_public_id');
+
+        if (! is_string($publicId) || $publicId === '') {
+            return;
+        }
+
+        $paid = PaymentIntent::query()
+            ->where('public_id', $publicId)
+            ->where('user_id', $request->user()->getKey())
+            ->where('status', 'paid')
+            ->exists();
+
+        if ($paid) {
+            AnalyticsGoals::queueCheckoutPaid($publicId);
+        }
     }
 
     private function resolveResultState(?PaymentIntent $intent): string

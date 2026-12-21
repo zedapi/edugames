@@ -1,16 +1,21 @@
 <?php
 
 use App\Models\AuthVerificationCode;
+use App\Models\PaymentIntent;
+use App\Models\PaymentMethod;
+use App\Models\PaymentProvider;
 use App\Models\Plan;
 use App\Models\PromoCode;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Services\Auth\AuthCodeService;
 use App\Support\AnalyticsGoals;
+use App\Support\Money;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
@@ -172,4 +177,285 @@ it('refuses a goal name the allowlist does not carry', function (): void {
         ->getContent();
 
     expect(analyticsGoalsOf($html))->toBe([AnalyticsGoals::CHECKOUT_PAID]);
+});
+
+function goalCardRailConfig(): void
+{
+    activeLocalPaymentProviders(['click_card']);
+
+    config([
+        'edugames.payments.click.recurring_enabled' => true,
+        'edugames.payments.click.recurring_user_ids' => '',
+        'edugames.payments.click.card_api_url' => 'https://api.click.uz/v2/merchant/',
+    ]);
+}
+
+function goalCard(User $user): PaymentMethod
+{
+    return PaymentMethod::query()->create([
+        'user_id' => $user->getKey(),
+        'provider' => 'click_card',
+        'card_token' => 'TOK-GOAL',
+        'card_number_masked' => '**** **** **** 1234',
+        'card_type' => 'uzcard',
+        'status' => PaymentMethod::STATUS_ACTIVE,
+        'verified_at' => now(),
+    ]);
+}
+
+function buyGoalWithCard(User $user, PaymentMethod $method): Illuminate\Testing\TestResponse
+{
+    return test()->actingAs($user)->postJson(route('checkout.card.verify', ['locale' => 'uz']), [
+        'method_id' => $method->getKey(),
+        'sms_code' => '12345',
+        'plan_code' => 'premium',
+    ]);
+}
+
+function goalReturnUrl(string $provider, string $intentPublicId): string
+{
+    return route('payments.return', [
+        'locale' => 'uz',
+        'provider' => $provider,
+        'intent' => $intentPublicId,
+    ]);
+}
+
+function latestGoalIntent(User $user): PaymentIntent
+{
+    return PaymentIntent::query()->where('user_id', $user->getKey())->latest('id')->firstOrFail();
+}
+
+function payGoalIntentWithClick(string $reference, int $amountMinor, int $clickTransId): void
+{
+    $secret = (string) config('edugames.payments.click.secret_key');
+
+    $prepare = [
+        'click_trans_id' => $clickTransId,
+        'service_id' => (string) config('edugames.payments.click.service_id'),
+        'click_paydoc_id' => $clickTransId + 1000,
+        'merchant_trans_id' => $reference,
+        'amount' => Money::major($amountMinor),
+        'action' => 0,
+        'sign_time' => (string) now()->timestamp,
+    ];
+    $prepare['sign_string'] = signClickWebhook($prepare, $secret);
+
+    $prepared = test()->postJson('/payments/click/webhook', $prepare)
+        ->assertOk()
+        ->assertJsonPath('error', 0);
+
+    $complete = array_merge($prepare, [
+        'merchant_prepare_id' => $prepared->json('merchant_prepare_id'),
+        'action' => 1,
+        'error' => 0,
+    ]);
+    $complete['sign_string'] = signClickWebhook($complete, $secret, true);
+
+    test()->postJson('/payments/click/webhook', $complete)
+        ->assertOk()
+        ->assertJsonPath('error', 0);
+}
+
+it('reaches the purchase goal when the saved-card rail charges inside the request', function (): void {
+    publishLegalArchive();
+    $this->seed(PlansSeeder::class);
+    goalCardRailConfig();
+    Http::fake([
+        '*card_token/payment' => Http::response(['error_code' => 0, 'error_note' => 'Success', 'payment_id' => 7001, 'payment_status' => 2]),
+        '*' => Http::response(['error_code' => 0], 200),
+    ]);
+
+    $user = User::factory()->create(['email_verified_at' => now()]);
+
+    $charged = buyGoalWithCard($user, goalCard($user))
+        ->assertOk()
+        ->assertJsonPath('status', 'paid');
+
+    $returnUrl = (string) $charged->json('redirect_url');
+
+    $landing = $this->actingAs($user)->get($returnUrl)->assertOk()->getContent();
+    $reopened = $this->actingAs($user)->get($returnUrl)->assertOk()->getContent();
+
+    expect(analyticsGoalsOf($landing))->toBe([AnalyticsGoals::CHECKOUT_PAID])
+        ->and(analyticsGoalsOf($reopened))->toBe([]);
+});
+
+it('reaches the purchase goal when a redirect rail settles in its webhook', function (): void {
+    publishLegalArchive();
+    $this->seed(PlansSeeder::class);
+    activeLocalPaymentProviders(['click']);
+    config()->set('edugames.payments.click.allowed_ips', []);
+
+    $user = User::factory()->create(['email_verified_at' => now(), 'username' => 'goal_click_rail']);
+
+    $this->actingAs($user)
+        ->withHeader('X-Requested-With', 'XMLHttpRequest')
+        ->postJson('/uz/checkout', [
+            'plan_code' => 'premium',
+            'payment_method' => 'click',
+        ])
+        ->assertOk()
+        ->assertJsonPath('checkout.type', 'redirect');
+
+    $intent = latestGoalIntent($user);
+
+    payGoalIntentWithClick(
+        (string) $intent->metadata['provider_binding']['merchant_trans_id'],
+        (int) $intent->amount_minor,
+        61001,
+    );
+
+    expect($intent->fresh()->status)->toBe('paid');
+
+    $returnUrl = goalReturnUrl('click', (string) $intent->public_id);
+
+    $landing = $this->actingAs($user)->get($returnUrl)->assertOk()->getContent();
+    $reopened = $this->actingAs($user)->get($returnUrl)->assertOk()->getContent();
+
+    expect(analyticsGoalsOf($landing))->toBe([AnalyticsGoals::CHECKOUT_PAID])
+        ->and(analyticsGoalsOf($reopened))->toBe([]);
+});
+
+it('reaches the purchase goal on the history page the widget rail lands on', function (): void {
+    publishLegalArchive();
+    $this->seed(PlansSeeder::class);
+    activeLocalPaymentProviders(['click_card']);
+    config()->set('edugames.payments.click.allowed_ips', []);
+    config()->set('edugames.payments.click.card_widget_url', 'https://my.click.uz/services/pay');
+
+    $user = User::factory()->create(['email_verified_at' => now(), 'username' => 'goal_widget_rail']);
+
+    $this->actingAs($user)
+        ->withHeader('X-Requested-With', 'XMLHttpRequest')
+        ->postJson('/uz/checkout', [
+            'plan_code' => 'premium',
+            'payment_method' => 'click_card',
+        ])
+        ->assertOk()
+        ->assertJsonPath('checkout.type', 'widget');
+
+    $intent = latestGoalIntent($user);
+
+    payGoalIntentWithClick(
+        (string) $intent->metadata['provider_binding']['merchant_trans_id'],
+        (int) $intent->amount_minor,
+        61002,
+    );
+
+    expect($intent->fresh()->status)->toBe('paid');
+
+    $landing = $this->actingAs($user)->get('/uz/payments')->assertOk()->getContent();
+    $next = $this->actingAs($user)->get('/uz/payments')->assertOk()->getContent();
+
+    expect(analyticsGoalsOf($landing))->toBe([AnalyticsGoals::CHECKOUT_PAID])
+        ->and(analyticsGoalsOf($next))->toBe([]);
+});
+
+it('leaves the purchase goal unqueued while the saved-card charge is still held', function (): void {
+    publishLegalArchive();
+    $this->seed(PlansSeeder::class);
+    goalCardRailConfig();
+    Http::fake([
+        '*card_token/payment' => Http::response(['error_code' => 0, 'error_note' => 'Success', 'payment_id' => 7002, 'payment_status' => 1]),
+        '*payment/status*' => clickAnswer(errorCode: -44, errorNote: 'Платеж не найден'),
+        '*' => Http::response(['error_code' => 0], 200),
+    ]);
+
+    $user = User::factory()->create(['email_verified_at' => now()]);
+
+    $held = buyGoalWithCard($user, goalCard($user))
+        ->assertOk()
+        ->assertJsonPath('status', 'pending');
+
+    $html = $this->actingAs($user)->get((string) $held->json('redirect_url'))->assertOk()->getContent();
+
+    expect(analyticsGoalsOf($html))->toBe([]);
+});
+
+it('leaves the purchase goal unqueued when the saved-card charge is refused', function (): void {
+    publishLegalArchive();
+    $this->seed(PlansSeeder::class);
+    goalCardRailConfig();
+    Http::fake([
+        '*card_token/payment' => Http::response(['error_code' => 0, 'error_note' => 'Абонент не найден', 'payment_id' => 7003, 'payment_status' => -2046]),
+        '*' => Http::response(['error_code' => 0], 200),
+    ]);
+
+    $user = User::factory()->create(['email_verified_at' => now()]);
+
+    buyGoalWithCard($user, goalCard($user))->assertStatus(422);
+
+    $intent = latestGoalIntent($user);
+
+    expect($intent->status)->toBe('failed');
+
+    $html = $this->actingAs($user)
+        ->get(goalReturnUrl('click_card', (string) $intent->public_id))
+        ->assertOk()
+        ->getContent();
+
+    expect(analyticsGoalsOf($html))->toBe([]);
+});
+
+it('leaves the purchase goal unqueued on a result the rail never paid', function (string $status): void {
+    $this->seed(PlansSeeder::class);
+
+    $user = User::factory()->create();
+    $plan = Plan::query()->where('code', 'premium')->firstOrFail();
+    $provider = PaymentProvider::query()->firstOrCreate(['code' => 'click'], ['name' => 'Click', 'is_active' => true]);
+
+    $intent = PaymentIntent::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'user_id' => $user->getKey(),
+        'plan_id' => $plan->getKey(),
+        'provider_id' => $provider->getKey(),
+        'amount_minor' => $plan->price_minor,
+        'currency' => 'UZS',
+        'status' => $status,
+        'metadata' => [],
+        'expires_at' => now()->addHour(),
+    ]);
+
+    $html = $this->actingAs($user)
+        ->get(goalReturnUrl('click', (string) $intent->public_id))
+        ->assertOk()
+        ->getContent();
+
+    expect(analyticsGoalsOf($html))->toBe([]);
+})->with(['cancelled', 'expired']);
+
+it('counts a zero-amount purchase once across the pages the buyer opens next', function (): void {
+    publishLegalArchive();
+    $this->seed(PlansSeeder::class);
+    activeLocalPaymentProviders();
+
+    $user = User::factory()->create();
+    $plan = Plan::query()->where('code', 'premium')->firstOrFail();
+
+    $promo = PromoCode::query()->create([
+        'code' => 'FREEONCE',
+        'type' => 'percent',
+        'value_minor' => 10000,
+        'currency' => 'UZS',
+        'max_uses' => 10,
+        'per_user_limit' => 1,
+        'is_active' => true,
+    ]);
+    $promo->plans()->attach($plan);
+
+    $this->actingAs($user)
+        ->withHeader('X-Requested-With', 'XMLHttpRequest')
+        ->postJson('/uz/checkout', [
+            'plan_code' => 'premium',
+            'payment_method' => 'paynet',
+            'promo_code' => 'FREEONCE',
+        ])
+        ->assertOk();
+
+    $dashboard = $this->actingAs($user)->get('/uz/dashboard')->assertOk()->getContent();
+    $history = $this->actingAs($user)->get('/uz/payments')->assertOk()->getContent();
+
+    expect(analyticsGoalsOf($dashboard))->toBe([AnalyticsGoals::CHECKOUT_PAID])
+        ->and(analyticsGoalsOf($history))->toBe([]);
 });
