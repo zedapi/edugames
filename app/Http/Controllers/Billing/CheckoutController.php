@@ -291,7 +291,7 @@ class CheckoutController extends Controller
         $completed = ($checkoutResult['type'] ?? null) === 'complete';
 
         if ($completed) {
-            AnalyticsGoals::queue(AnalyticsGoals::CHECKOUT_PAID);
+            AnalyticsGoals::queueCheckoutPaid((string) $intent->public_id);
         }
 
         if ($request->expectsJson()) {

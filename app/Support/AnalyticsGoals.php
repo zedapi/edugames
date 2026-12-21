@@ -12,6 +12,10 @@ class AnalyticsGoals
 
     private const KEY = 'analytics.goals';
 
+    private const COUNTED_INTENTS_KEY = 'analytics.checkout_paid_intents';
+
+    private const COUNTED_INTENTS_KEPT = 20;
+
     private const ALLOWED = [
         self::REGISTER_COMPLETE,
         self::CHECKOUT_PAID,
@@ -28,6 +32,30 @@ class AnalyticsGoals
         Session::flash(self::KEY, $queued);
     }
 
+    public static function queueCheckoutPaid(string $intentPublicId): void
+    {
+        if ($intentPublicId === '') {
+            return;
+        }
+
+        if (AdsVisibility::requestCarriesCredential()) {
+            return;
+        }
+
+        $counted = self::countedIntents();
+
+        if (in_array($intentPublicId, $counted, true)) {
+            return;
+        }
+
+        Session::put(
+            self::COUNTED_INTENTS_KEY,
+            array_slice([...$counted, $intentPublicId], -self::COUNTED_INTENTS_KEPT),
+        );
+
+        self::queue(self::CHECKOUT_PAID);
+    }
+
     /** @return list<string> */
     public static function pull(): array
     {
@@ -36,6 +64,21 @@ class AnalyticsGoals
         Session::forget(self::KEY);
 
         return $goals;
+    }
+
+    /** @return list<string> */
+    private static function countedIntents(): array
+    {
+        $counted = Session::get(self::COUNTED_INTENTS_KEY, []);
+
+        if (! is_array($counted)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $counted,
+            static fn ($intentPublicId): bool => is_string($intentPublicId) && $intentPublicId !== '',
+        ));
     }
 
     /** @return list<string> */
