@@ -44,6 +44,7 @@ export function createEngine(options = {}) {
         createWorker = (url) => new Worker(url),
         onProgress = () => {},
         loadTimeoutMs = 30000,
+        moveTimeoutMs = 15000,
     } = options;
 
     let worker = null;
@@ -137,7 +138,7 @@ export function createEngine(options = {}) {
         return ready;
     }
 
-    function analyse({fen = null, moves = [], depth, multipv = 1, movetime = null, newGame = false}) {
+    function analyse({fen = null, moves = [], depth = null, multipv = null, movetime = null, newGame = false}) {
         const run = async () => {
             await start();
             if (newGame) {
@@ -145,7 +146,9 @@ export function createEngine(options = {}) {
                 send('isready');
                 await waitFor((text) => (text === 'readyok' ? true : undefined));
             }
-            send(`setoption name MultiPV value ${multipv}`);
+            if (Number.isFinite(multipv)) {
+                send(`setoption name MultiPV value ${multipv}`);
+            }
             send(positionCommand(fen, moves));
             const collected = [];
             const finished = waitFor((text) => {
@@ -158,12 +161,15 @@ export function createEngine(options = {}) {
                     return parseBestMove(text) ?? false;
                 }
                 return undefined;
-            });
-            let go = `go depth ${depth}`;
-            if (movetime) {
-                go += ` movetime ${movetime}`;
+            }, moveTimeoutMs);
+            const limits = [];
+            if (Number.isFinite(depth)) {
+                limits.push(`depth ${depth}`);
             }
-            send(go);
+            if (Number.isFinite(movetime)) {
+                limits.push(`movetime ${movetime}`);
+            }
+            send(['go', ...limits].join(' '));
             const best = await finished;
             const lines = lastCompletedLines(collected, multipv);
             return {lines, best: best === false ? null : best};
