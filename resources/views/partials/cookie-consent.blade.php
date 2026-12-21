@@ -420,18 +420,34 @@
                 }, { passive: true });
             };
 
+            // `checkout_paid` is deliberately absent: a queued goal carries no transaction_id,
+            // so a mirrored purchase could not be de-duplicated against the server-side send.
+            var googleGoalNames = {
+                register_complete: 'sign_up',
+                game_start: 'game_start',
+                game_finish: 'game_finish'
+            };
+
             window.edugamesGoal = function(goal, params) {
                 var config = window.__EDUGAMES_ANALYTICS_CONFIG__ || {};
 
-                if (config.enabled !== true || !config.yandexMetrikaId || typeof goal !== 'string' || goal === '') {
+                if (config.enabled !== true || typeof goal !== 'string' || goal === '') {
                     return;
                 }
 
-                if (typeof window.ym !== 'function') {
+                if (config.yandexMetrikaId && typeof window.ym === 'function') {
+                    window.ym(config.yandexMetrikaId, 'reachGoal', goal, params || undefined);
+                }
+
+                if (!Object.prototype.hasOwnProperty.call(googleGoalNames, goal)
+                    || !config.googleMeasurementId || typeof window.gtag !== 'function') {
                     return;
                 }
 
-                window.ym(config.yandexMetrikaId, 'reachGoal', goal, params || undefined);
+                // Game code calls this through `?.()`, which does not catch a throw.
+                try {
+                    window.gtag('event', googleGoalNames[goal], params || {});
+                } catch (error) {}
             };
 
             var loadAnalytics = function() {
@@ -481,11 +497,13 @@
                     });
 
                     bindYandexHistoryTracking(config.yandexMetrikaId);
-
-                    (Array.isArray(config.goals) ? config.goals : []).forEach(function(goal) {
-                        window.edugamesGoal(goal);
-                    });
                 }
+
+                // Outside the Metrika block: a queued goal reaches whichever properties are
+                // configured, so it is not lost on an environment that carries only one.
+                (Array.isArray(config.goals) ? config.goals : []).forEach(function(goal) {
+                    window.edugamesGoal(goal);
+                });
             };
 
             var applyConsent = function(consent) {
