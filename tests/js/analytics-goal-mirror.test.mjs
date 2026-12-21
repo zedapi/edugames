@@ -16,9 +16,10 @@ function consentScript() {
     return match[1].replace(/@json\(.*\);/, "'2026-01-01';");
 }
 
-function run(config) {
+function run(config, { installSinks = true } = {}) {
     const goals = { yandex: [], google: [] };
     const listeners = {};
+    const scripts = [];
 
     const element = () => ({
         hidden: true,
@@ -59,7 +60,12 @@ function run(config) {
             head: element(),
             getElementById: () => null,
             querySelector: () => null,
-            createElement: () => element(),
+            createElement: () => {
+                const script = element();
+                scripts.push(script);
+
+                return script;
+            },
             getElementsByTagName: () => [element()],
             addEventListener(name, fn) {
                 listeners[name] = fn;
@@ -74,11 +80,17 @@ function run(config) {
     // keeps them and every mirrored call is recorded.
     // Params are copied into this realm: an object built inside the vm context carries a
     // foreign prototype and would fail a strict deep comparison that structurally matches.
-    if (config.googleMeasurementId) {
-        context.gtag = (action, name, params) => goals.google.push([action, name, { ...params }]);
+    if (installSinks && config.googleMeasurementId) {
+        // Only the events: `js` and `config` are issued through the same function at load
+        // time, and their order is asserted on the stub instead, below.
+        context.gtag = (action, name, params) => {
+            if (action === 'event') {
+                goals.google.push([action, name, { ...params }]);
+            }
+        };
     }
 
-    if (config.yandexMetrikaId) {
+    if (installSinks && config.yandexMetrikaId) {
         context.ym = (id, action, goal) => {
             if (action === 'reachGoal') {
                 goals.yandex.push(goal);
@@ -89,7 +101,15 @@ function run(config) {
     vm.createContext(context);
     vm.runInContext(consentScript(), context);
 
-    return { goals, context };
+    return { goals, context, scripts };
+}
+
+// Without the sinks the partial installs its own `gtag` stub and `dataLayer`, which is
+// the shape a browser loads: the order of the commands is then observable.
+function commandsOf(context) {
+    // Rebuilt in this realm: an array created inside the vm carries a foreign prototype
+    // and fails a strict comparison that structurally matches.
+    return Array.from(context.dataLayer || [], (entry) => Array.from(entry));
 }
 
 const bothRails = {
@@ -163,6 +183,21 @@ describe('analytics goal mirror', () => {
         context.edugamesGoal('toString');
 
         assert.deepEqual(goals.google, []);
+    });
+
+    it('queues the GA4 config command ahead of a server-queued goal', () => {
+        const { context } = run({
+            enabled: true,
+            googleMeasurementId: 'G-TESTID00',
+            yandexMetrikaId: '',
+            goals: ['register_complete'],
+        }, { installSinks: false });
+
+        const commands = commandsOf(context);
+
+        assert.deepEqual(commands.map((command) => command[0]), ['js', 'config', 'event']);
+        assert.equal(commands[1][1], 'G-TESTID00');
+        assert.equal(commands[2][1], 'sign_up');
     });
 
     it('sends nothing at all while analytics is disabled', () => {

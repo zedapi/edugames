@@ -465,10 +465,12 @@
                         window.dataLayer.push(arguments);
                     };
 
-                    appendScript('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(config.googleMeasurementId), function() {
-                        window.gtag('js', new Date());
-                        window.gtag('config', config.googleMeasurementId);
-                    });
+                    // Queued before the loader, not in its onload: gtag.js replays dataLayer when
+                    // it arrives, and an event pushed ahead of `config` is out of order.
+                    window.gtag('js', new Date());
+                    window.gtag('config', config.googleMeasurementId);
+
+                    appendScript('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(config.googleMeasurementId));
                 }
 
                 if (config.yandexMetrikaId) {
