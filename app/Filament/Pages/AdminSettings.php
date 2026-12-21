@@ -213,11 +213,6 @@ class AdminSettings extends Page implements HasForms
                                             ->numeric()
                                             ->minValue(0)
                                             ->maxValue(100),
-                                        TextInput::make('referral.credits_game_set')
-                                            ->label(__('admin.settings.referral.credits_game_set'))
-                                            ->numeric()
-                                            ->minValue(0)
-                                            ->maxValue(100),
                                     ]),
                                 Section::make(__('admin.settings.referral.plus_section'))
                                     ->icon('heroicon-o-star')

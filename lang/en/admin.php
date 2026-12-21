@@ -1679,7 +1679,6 @@ return [
             'credits_math_crossword' => 'Mathematical crosswords per invite',
             'credits_crossword' => 'Crosswords per invite',
             'credits_topic' => 'Topics per invite',
-            'credits_game_set' => 'Game sets per invite',
             'plus_section' => 'PLUS milestone and limits',
             'plus_hint' => 'A PLUS block is granted on every nth confirmed invite. The caps bound what one account can earn.',
             'plus_interval' => 'Invites per PLUS reward',
