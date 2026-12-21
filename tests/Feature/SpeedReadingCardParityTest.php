@@ -5,6 +5,8 @@ use App\Models\User;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Games\GamePlayStatsService;
 use App\Http\Controllers\SpeedReadingController;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
@@ -32,6 +34,72 @@ function cardPassage(array $overrides = []): ReadingPassage
 function readingProbeRun(string $publicId): array
 {
     return ['url' => '/uz/games/speed-reading/'.$publicId];
+}
+
+/**
+ * The ceiling's cache faults are not reachable through the configured store, so the
+ * default store becomes one that reproduces each of them on the ceiling key alone and
+ * behaves as the array store everywhere else.
+ */
+function readingCeilingCacheFault(string $mode): object
+{
+    $store = new class($mode) extends ArrayStore
+    {
+        public function __construct(private readonly string $mode)
+        {
+            parent::__construct();
+        }
+
+        public function add($key, $value, $seconds)
+        {
+            if (! $this->isCeilingKey($key)) {
+                return is_null($this->get($key)) ? $this->put($key, $value, $seconds) : false;
+            }
+
+            if ($this->mode === 'throw') {
+                throw new RuntimeException('cache unavailable');
+            }
+
+            // The key the evicted run reports as written is never stored, so the
+            // increment below lands on a missing key as it would after an eviction.
+            return $this->mode === 'evicted'
+                ? true
+                : (is_null($this->get($key)) ? $this->put($key, $value, $seconds) : false);
+        }
+
+        public function increment($key, $value = 1)
+        {
+            if ($this->isCeilingKey($key) && $this->mode === 'refuse') {
+                return false;
+            }
+
+            return parent::increment($key, $value);
+        }
+
+        public function ceilingExpiry(): float
+        {
+            foreach ($this->storage as $key => $record) {
+                if ($this->isCeilingKey($key)) {
+                    return (float) ($record['expiresAt'] ?? 0);
+                }
+            }
+
+            return -1.0;
+        }
+
+        private function isCeilingKey(string $key): bool
+        {
+            return str_contains($key, 'reading:play:address:');
+        }
+    };
+
+    Cache::extend('reading-ceiling-fault', fn (): Repository => new Repository($store));
+    config([
+        'cache.stores.reading-ceiling-fault' => ['driver' => 'reading-ceiling-fault'],
+        'cache.default' => 'reading-ceiling-fault',
+    ]);
+
+    return $store;
 }
 
 it('prints the author and the play count on a passage card', function (): void {
@@ -229,6 +297,46 @@ it('stops a rotating user agent at the address ceiling', function (): void {
     expect($counts[$passage->public_id] ?? 0)->toBe(60);
 });
 
+it('keeps the ceiling to the address that spent it', function (): void {
+    $passage = cardPassage();
+
+    $this->withoutMiddleware(ThrottleRequests::class);
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10']);
+
+    foreach (range(1, 61) as $attempt) {
+        $this->withHeaders(trustedBrowserContextHeaders(['User-Agent' => 'Mozilla/5.0 (Rotator '.$attempt.')']));
+
+        $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
+            ->assertOk()
+            ->json('data.play_token');
+
+        $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+            'play_token' => $start,
+            'marks' => [['index' => 0, 'state' => 'correct']],
+        ])->assertOk();
+    }
+
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.20']);
+    $this->withHeaders(trustedBrowserContextHeaders(['User-Agent' => 'Mozilla/5.0 (Other gateway)']));
+
+    $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
+        ->assertOk()
+        ->json('data.play_token');
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => $start,
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ])->assertOk();
+
+    $counts = app(GamePlayStatsService::class)->demoPlayCounts(
+        [$passage->public_id],
+        SpeedReadingController::GAME_KEY,
+        DailyAnalyticsService::CONTEXT_READING_PASSAGE,
+    );
+
+    expect($counts[$passage->public_id] ?? 0)->toBe(61);
+});
+
 it('counts every reader behind one shared address below the ceiling', function (): void {
     $passage = cardPassage();
 
@@ -253,6 +361,66 @@ it('counts every reader behind one shared address below the ceiling', function (
     );
 
     expect($counts[$passage->public_id] ?? 0)->toBe(3);
+});
+
+it('keeps the reader their score when the ceiling cache throws', function (): void {
+    $passage = cardPassage();
+    readingCeilingCacheFault('throw');
+
+    $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
+        ->assertOk()
+        ->json('data.play_token');
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => $start,
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ])->assertOk();
+
+    $counts = app(GamePlayStatsService::class)->demoPlayCounts(
+        [$passage->public_id],
+        SpeedReadingController::GAME_KEY,
+        DailyAnalyticsService::CONTEXT_READING_PASSAGE,
+    );
+
+    expect($counts[$passage->public_id] ?? 0)->toBe(0);
+});
+
+it('counts no round when the ceiling increment answers with no number', function (): void {
+    $passage = cardPassage();
+    readingCeilingCacheFault('refuse');
+
+    $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
+        ->assertOk()
+        ->json('data.play_token');
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => $start,
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ])->assertOk();
+
+    $counts = app(GamePlayStatsService::class)->demoPlayCounts(
+        [$passage->public_id],
+        SpeedReadingController::GAME_KEY,
+        DailyAnalyticsService::CONTEXT_READING_PASSAGE,
+    );
+
+    expect($counts[$passage->public_id] ?? 0)->toBe(0);
+});
+
+it('gives the hour its expiry back when the increment recreates the key', function (): void {
+    $passage = cardPassage();
+    $store = readingCeilingCacheFault('evicted');
+
+    $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
+        ->assertOk()
+        ->json('data.play_token');
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => $start,
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ])->assertOk();
+
+    expect($store->ceilingExpiry())->toBeGreaterThan(0.0);
 });
 
 it('gives the ownerless passages to the official account', function (): void {
