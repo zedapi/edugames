@@ -19,6 +19,7 @@ use App\Services\Auth\WelcomeMailService;
 use App\Services\Games\GuestRoundQuota;
 use App\Services\Legal\ConsentContext;
 use App\Services\Profile\AccountDeletionService;
+use App\Support\AnalyticsGoals;
 use App\Support\GoogleOneTap;
 use App\Support\Localization;
 use App\Support\QueryParam;
@@ -331,6 +332,7 @@ class GoogleAuthController extends Controller
 
         if ($created) {
             $this->guestQuota->recordRegistration($request);
+            AnalyticsGoals::queue(AnalyticsGoals::REGISTER_COMPLETE);
         }
 
         return redirect()->intended($this->users->afterLoginPath());
@@ -641,6 +643,7 @@ class GoogleAuthController extends Controller
 
         if ($created) {
             $this->guestQuota->recordRegistration($request);
+            AnalyticsGoals::queue(AnalyticsGoals::REGISTER_COMPLETE);
         }
 
         return redirect()->intended($this->users->afterLoginPath());

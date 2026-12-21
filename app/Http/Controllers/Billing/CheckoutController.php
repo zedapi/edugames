@@ -286,6 +286,14 @@ class CheckoutController extends Controller
             'status' => $intent->status,
         ]);
 
+        // Queued above the JSON branch: the dialog is the only pay surface and always posts
+        // as JSON, so a goal placed after that branch never runs.
+        $completed = ($checkoutResult['type'] ?? null) === 'complete';
+
+        if ($completed) {
+            AnalyticsGoals::queue(AnalyticsGoals::CHECKOUT_PAID);
+        }
+
         if ($request->expectsJson()) {
             return response()->json([
                 'intent' => [
@@ -293,15 +301,13 @@ class CheckoutController extends Controller
                     'status' => $intent->status,
                 ],
                 'checkout' => $checkoutResult,
-                'redirect_url' => ($checkoutResult['type'] ?? null) === 'complete'
+                'redirect_url' => $completed
                     ? route('payments.index', ['locale' => app()->getLocale()])
                     : null,
             ]);
         }
 
-        if (($checkoutResult['type'] ?? null) === 'complete') {
-            AnalyticsGoals::queue(AnalyticsGoals::CHECKOUT_PAID);
-
+        if ($completed) {
             return redirect()
                 ->route('payments.index', ['locale' => app()->getLocale()])
                 ->with('success', __('billing.messages.payment_completed'));
