@@ -957,6 +957,10 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->middleware(['auth', 'browser.api', 'speech.enabled', 'throttle:speech.token'])
         ->name('games.speech.token');
 
+    Route::post('/games/speech/release', [SpeechTokenController::class, 'destroy'])
+        ->middleware(['auth', 'browser.api', 'speech.enabled', 'throttle:speech.token'])
+        ->name('games.speech.release');
+
     Route::post('/games/speed-reading/{passage}/probes', [SpeedReadingController::class, 'storeProbe'])
         ->middleware(['games.refusals:speed-reading,result', 'throttle:games.play'])
         ->whereUuid('passage')

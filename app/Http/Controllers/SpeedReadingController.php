@@ -15,6 +15,7 @@ use App\Services\Reading\ReadingProbeSession;
 use App\Services\Reading\UzbekSyllableSplitter;
 use App\Services\Speech\ReadAloudAvailability;
 use App\Services\Speech\SpeechEndpoints;
+use App\Services\Speech\SpeechTokenService;
 use App\Support\ApiResponse;
 use App\Support\Localization;
 use App\Support\MediaAssetUrl;
@@ -42,6 +43,7 @@ class SpeedReadingController extends Controller
         private readonly ReadingProbeSession $probeSession,
         private readonly ReadingProbeScorer $scorer,
         private readonly GamePlayStatsService $playStats,
+        private readonly SpeechTokenService $speechTokens,
     ) {}
 
     public function hub(Request $request, string $locale): View
@@ -151,6 +153,10 @@ class SpeedReadingController extends Controller
 
         if ($run['elapsed'] > ReadingProbeSession::MAX_ELAPSED_SECONDS) {
             return ApiResponse::error('reading_run_too_long', 'speed_reading.errors.run_too_long', 422);
+        }
+
+        if ($user !== null) {
+            $this->speechTokens->spend($user, (string) $validated['play_token'], (int) $run['elapsed']);
         }
 
         $this->recordPlay($request, $passage);
