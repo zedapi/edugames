@@ -2,10 +2,12 @@
 
 namespace App\Services\Profile;
 
+use App\Exceptions\AccountNoLongerErasableException;
 use App\Models\PaymentReceipt;
 use App\Models\User;
 use App\Services\Admin\AdminAuditLogService;
 use App\Support\AccountDeletionWindow;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -29,7 +31,7 @@ class AccountErasureService
     /**
      * @return array<string, bool> the account's closed-window facts, for the caller's log line
      */
-    public function erase(User $user): array
+    public function erase(User $user, ?CarbonInterface $closedBefore = null): array
     {
         $userId = (int) $user->getKey();
 
@@ -41,21 +43,41 @@ class AccountErasureService
             throw new RuntimeException('This account was already erased.');
         }
 
-        $email = strtolower(trim((string) $user->getAttribute('email')));
-        $fingerprint = AccountDeletionWindow::fingerprint($email);
-
-        if ($fingerprint === null) {
+        if ((string) config('edugames.account_deletion.fingerprint_secret', '') === '') {
             // Fail closed: without the secret the fingerprint would be unmatchable, and the
             // erasure would hand the address a second one-time gift.
             throw new RuntimeException('No fingerprint secret is configured; the erasure wrote nothing.');
         }
 
-        $giftSpent = $this->lifetimeAllowanceSpent($userId);
         $mediaAssetIds = [];
+        $giftSpent = false;
 
-        DB::transaction(function () use ($userId, $fingerprint, $giftSpent, &$mediaAssetIds): void {
-            User::query()->withTrashed()->whereKey($userId)->lockForUpdate()->first(['id']);
+        DB::transaction(function () use ($userId, $closedBefore, &$giftSpent, &$mediaAssetIds): void {
+            // Every fact the caller selected on is re-read under the lock, its window cutoff
+            // included, and the address is taken from the locked row: a restore committing in
+            // between — with or without a fresh close behind it — would otherwise be
+            // overwritten and a live account erased with the identity the chunk read saw.
+            $locked = User::query()
+                ->withTrashed()
+                ->whereKey($userId)
+                ->lockForUpdate()
+                ->first(['id', 'email', 'deleted_at', 'self_erased_at', 'identity_erased_at']);
 
+            if ($locked === null
+                || $locked->deleted_at === null
+                || $locked->self_erased_at === null
+                || $locked->identity_erased_at !== null
+                || ($closedBefore !== null && $locked->deleted_at->greaterThan($closedBefore))) {
+                throw new AccountNoLongerErasableException;
+            }
+
+            $fingerprint = AccountDeletionWindow::fingerprint(strtolower(trim((string) $locked->getAttribute('email'))));
+
+            if ($fingerprint === null) {
+                throw new RuntimeException('No fingerprint secret is configured; the erasure wrote nothing.');
+            }
+
+            $giftSpent = $this->lifetimeAllowanceSpent($userId);
             $mediaAssetIds = $this->deletions->purgeDeferredContent($userId);
             $this->rememberGiftAddress($fingerprint, $giftSpent);
             $this->clearPaymentTraces($userId);
@@ -107,37 +129,37 @@ class AccountErasureService
     private function rememberGiftAddress(string $fingerprint, bool $giftSpent): void
     {
         if (! Schema::hasTable('gift_address_fingerprints')) {
-            return;
+            // Fail closed with the missing secret above: an erasure that destroys the identity
+            // without recording the address hands it a second one-time gift.
+            throw new RuntimeException('The gift fingerprint table is missing; the erasure wrote nothing.');
         }
 
         $keyVersion = AccountDeletionWindow::keyVersion();
 
-        $existing = DB::table('gift_address_fingerprints')
-            ->where('email_fingerprint', $fingerprint)
-            ->where('key_version', $keyVersion)
-            ->lockForUpdate()
-            ->first();
+        // The unique key arbitrates, so two erasures of one address cannot deadlock on a gap
+        // lock; gift_spent only ever turns on, so the second write cannot clear the first.
+        DB::table('gift_address_fingerprints')->insertOrIgnore([
+            'email_fingerprint' => $fingerprint,
+            'key_version' => $keyVersion,
+            'gift_spent' => $giftSpent,
+            'erased_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
-        if ($existing === null) {
-            DB::table('gift_address_fingerprints')->insert([
-                'email_fingerprint' => $fingerprint,
-                'key_version' => $keyVersion,
-                'gift_spent' => $giftSpent,
-                'erased_at' => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+        $update = [
+            'erased_at' => now(),
+            'updated_at' => now(),
+        ];
 
-            return;
+        if ($giftSpent) {
+            $update['gift_spent'] = true;
         }
 
         DB::table('gift_address_fingerprints')
-            ->where('id', $existing->id)
-            ->update([
-                'gift_spent' => (bool) $existing->gift_spent || $giftSpent,
-                'erased_at' => now(),
-                'updated_at' => now(),
-            ]);
+            ->where('email_fingerprint', $fingerprint)
+            ->where('key_version', $keyVersion)
+            ->update($update);
     }
 
     private function lifetimeAllowanceSpent(int $userId): bool
