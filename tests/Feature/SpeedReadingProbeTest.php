@@ -292,7 +292,7 @@ it('stores the server start time and refuses a run that ran past the ceiling', f
     Carbon::setTestNow();
 });
 
-it('carries the read-aloud mode from the start into the stored probe', function (): void {
+it('carries the read-aloud mode from the start, never from what the submit claims', function (): void {
     $user = readingUser();
     $passage = readingPassage();
 
@@ -306,9 +306,12 @@ it('carries the read-aloud mode from the start into the stored probe', function 
     $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
         'play_token' => (string) $start->json('data.play_token'),
         'marks' => [['index' => 0, 'state' => 'correct']],
+        'speech_request_id' => str_repeat('e5f6', 8),
+        // A submit cannot name its own mode: the field does not exist, and a start that
+        // declared tap stays tap however the client behaves afterwards.
+        'marking_mode' => 'tap',
     ])->assertOk();
 
-    // Written from the server's own start record, which the submit carried nothing about.
     expect(ReadingProbe::query()->firstOrFail()->marking_mode)
         ->toBe(\App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD);
 });
@@ -613,4 +616,87 @@ it('keeps the data when the retention number is absent, zero or below the floor'
 
     config()->set('speech.retention_days', 45);
     expect(\App\Services\Speech\SpeechRetention::days())->toBe(45);
+});
+
+it('stores the mode the reading actually used, not the one it opened with', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    $this->actingAs($user);
+
+    // The reader chose read-aloud, and openSpeech() then fell back to tapping: a refused
+    // microphone, a mint the service would not answer, a socket that never opened. The
+    // submit carries no recording id, which is the only proof the recognizer ran.
+    $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start', [
+        'marking_mode' => 'read_aloud',
+    ]);
+    $start->assertOk();
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => (string) $start->json('data.play_token'),
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ])->assertOk();
+
+    $probe = ReadingProbe::query()->firstOrFail();
+
+    expect($probe->marking_mode)->toBe(\App\Services\Reading\ReadingProbeSession::MODE_TAP)
+        ->and($probe->speech_request_id)->toBeNull()
+        ->and($probe->transcript)->toBeNull();
+});
+
+it('keeps the read-aloud mode for a reading the recognizer did run', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+    $requestId = str_repeat('c3d4', 8);
+
+    $this->actingAs($user);
+
+    $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start', [
+        'marking_mode' => 'read_aloud',
+    ]);
+    $start->assertOk();
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => (string) $start->json('data.play_token'),
+        'marks' => [['index' => 0, 'state' => 'correct']],
+        'speech_request_id' => $requestId,
+    ])->assertOk();
+
+    expect(ReadingProbe::query()->firstOrFail())
+        ->marking_mode->toBe(\App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD)
+        ->speech_request_id->toBe($requestId);
+});
+
+it('keeps a transcript no longer than its own retention when the account is deleted', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    app(\App\Services\Reading\ReadingPassageService::class)->storeProbe(
+        $passage,
+        $user,
+        [
+            'marks' => [], 'words_read' => 1, 'errors_count' => 0, 'correct_count' => 1,
+            'elapsed_seconds' => 10, 'wcpm' => 6, 'accuracy' => 100,
+        ],
+        now()->getTimestamp(),
+        null,
+        \App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD,
+        'bir kuni kichkina quyon',
+        str_repeat('d', 32),
+    );
+
+    // The account is soft-deleted and reading_probes is not on the erasure sweep's table
+    // list, so no foreign key cascade fires: the transcript outlives the deletion and the
+    // prune is the only thing that ends it. Asserted so the published clause is written
+    // against what the code does, not against what cascadeOnDelete suggests.
+    $user->delete();
+
+    expect(\App\Models\ReadingProbeTranscript::query()->count())->toBe(1);
+
+    Carbon::setTestNow(now()->addDays(31));
+    $this->artisan('reading:prune-probe-transcripts --apply')->assertSuccessful();
+    Carbon::setTestNow();
+
+    expect(\App\Models\ReadingProbeTranscript::query()->count())->toBe(0)
+        ->and(ReadingProbe::query()->count())->toBe(1);
 });
