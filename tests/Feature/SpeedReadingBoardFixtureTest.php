@@ -183,13 +183,13 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         'source' => ReadingPassage::SOURCE_MANUAL,
     ]);
 
-    // Two locales, because the row labels German and Russian carry are the longest the
-    // dialogs have to fit.
+    // Three locales: German and Russian carry the longest row labels the dialogs have to
+    // fit, and Russian is the first to clip at 320px.
     $boards = [];
     $consents = [];
     $scene = '';
 
-    foreach (['uz', 'de'] as $locale) {
+    foreach (['uz', 'de', 'ru'] as $locale) {
         $html = (string) $this->get('/'.$locale.'/games/speed-reading/'.$passage->public_id)->assertOk()->getContent();
         $boards[$locale] = readingBoardMarkup($html, url('/'));
         $scene = readingBoardSceneStyle($html, url('/'));
@@ -238,7 +238,7 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         'current_period_ends_at' => $now->copy()->addMonth()->endOfDay(),
     ]);
 
-    foreach (['uz', 'de'] as $locale) {
+    foreach (['uz', 'de', 'ru'] as $locale) {
         $boards[$locale.'_read_aloud'] = readingBoardMarkup(
             (string) $this->actingAs($reader)->get('/'.$locale.'/games/speed-reading/'.$passage->public_id)->assertOk()->getContent(),
             url('/'),
@@ -272,10 +272,13 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         ->and((string) ($stored['boards']['uz_syllables'] ?? ''))->toBe($boards['uz_syllables'])
         ->and((string) ($stored['boards']['uz_read_aloud'] ?? ''))->toBe($boards['uz_read_aloud'])
         ->and((string) ($stored['boards']['de_read_aloud'] ?? ''))->toBe($boards['de_read_aloud'])
+        ->and((string) ($stored['boards']['ru'] ?? ''))->toBe($boards['ru'])
+        ->and((string) ($stored['boards']['ru_read_aloud'] ?? ''))->toBe($boards['ru_read_aloud'])
         ->and($stored['entries'] ?? null)->toBe($fixture['entries'])
         ->and((string) ($stored['scene'] ?? ''))->toBe($scene)
         ->and((string) ($stored['consents']['uz'] ?? ''))->toBe($consents['uz'])
         ->and((string) ($stored['consents']['de'] ?? ''))->toBe($consents['de'])
+        ->and((string) ($stored['consents']['ru'] ?? ''))->toBe($consents['ru'])
         // the harness loads what the shipped page loads
         ->and($fixture['entries'])->toContain('resources/js/speed-reading.js')
         ->and($fixture['entries'])->toContain('resources/js/app.js');

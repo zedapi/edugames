@@ -428,6 +428,16 @@ html.dark .sread-board::before {
     color: var(--color-warning-300);
 }
 
+.sread-result__notice--info {
+    background-color: var(--color-gray-50);
+    color: var(--color-gray-600);
+}
+
+.dark .sread-result__notice--info {
+    background-color: color-mix(in srgb, var(--color-gray-400) 12%, transparent);
+    color: var(--color-gray-300);
+}
+
 .sread-result__notice {
     display: flex;
     align-items: center;
@@ -763,16 +773,14 @@ html.dark .sread-board::before {
     }
 }
 
-.sread-word:disabled {
+.sread-word--locked {
     border-style: dashed;
-    border-color: var(--color-gray-200);
-    color: var(--color-gray-400);
+    border-color: var(--color-gray-300);
     cursor: not-allowed;
 }
 
-.dark .sread-word:disabled {
-    border-color: var(--color-gray-700);
-    color: var(--color-gray-500);
+.dark .sread-word--locked {
+    border-color: var(--color-gray-600);
 }
 
 .sread-word:not(:disabled) {
