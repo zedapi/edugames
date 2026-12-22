@@ -40,6 +40,18 @@ class EraseClosedAccountsCommand extends Command
         $cutoff = AccountDeletionWindow::closedBefore();
         $effectiveFrom = AccountDeletionWindow::effectiveFrom();
 
+        if ($effectiveFrom === null) {
+            // D-5: without the cut-off the selection is every account its holder ever closed,
+            // and erasing those is an owner-approved change, never a sweep that runs on its own.
+            if ($apply) {
+                $this->error('No effective date is configured; erasing now would sweep every account closed before the window shipped.');
+
+                return self::FAILURE;
+            }
+
+            $this->warn('No effective date is configured: the preview below ignores it, and --apply refuses.');
+        }
+
         $query = User::onlyTrashed()
             ->whereNotNull('self_erased_at')
             ->whereNull('identity_erased_at')

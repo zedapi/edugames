@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -284,6 +285,8 @@ it('hands a re-registered address its free plan with the one-time allowance alre
 });
 
 it('erases only the accounts past the window, and only with --apply', function (): void {
+    config(['edugames.account_deletion.effective_from' => now()->subDays(90)->toDateString()]);
+
     $past = windowUser(['email' => 'past@example.test']);
     $recent = windowUser(['email' => 'recent@example.test']);
 
@@ -303,6 +306,40 @@ it('erases only the accounts past the window, and only with --apply', function (
 
     expect(User::onlyTrashed()->where('id', $past->getKey())->first()->identity_erased_at)->not->toBeNull()
         ->and(User::onlyTrashed()->where('id', $recent->getKey())->first()->identity_erased_at)->toBeNull();
+});
+
+it('refuses to erase at all without a parsable effective date', function (): void {
+    $closed = windowUser();
+    app(AccountDeletionService::class)->delete($closed->fresh());
+    User::onlyTrashed()->where('id', $closed->getKey())->update([
+        'deleted_at' => now()->subDays(400),
+        'self_erased_at' => now()->subDays(400),
+    ]);
+
+    $erased = fn (): ?string => User::onlyTrashed()->where('id', $closed->getKey())->first()->identity_erased_at;
+
+    config(['edugames.account_deletion.effective_from' => null]);
+
+    $this->artisan('profile:erase-closed-accounts --apply')->assertExitCode(1);
+    $this->artisan('profile:erase-closed-accounts')->assertExitCode(0);
+
+    expect($erased())->toBeNull();
+
+    config(['edugames.account_deletion.effective_from' => 'release-day']);
+
+    Log::spy();
+
+    $this->artisan('profile:erase-closed-accounts --apply')->assertExitCode(1);
+
+    Log::shouldHaveReceived('warning')->with('profile.account_deletion_effective_from_unparsable');
+
+    expect($erased())->toBeNull();
+
+    config(['edugames.account_deletion.effective_from' => now()->subDays(500)->toDateString()]);
+
+    $this->artisan('profile:erase-closed-accounts --apply')->assertExitCode(0);
+
+    expect($erased())->not->toBeNull();
 });
 
 it('leaves an account closed before the effective date to the owner', function (): void {
@@ -665,6 +702,8 @@ it('refuses to erase an account that was restored after the sweep selected it', 
 });
 
 it('counts an account restored mid-sweep as skipped, not failed', function (): void {
+    config(['edugames.account_deletion.effective_from' => now()->subDays(90)->toDateString()]);
+
     $user = windowUser();
 
     app(AccountDeletionService::class)->delete($user->fresh());
