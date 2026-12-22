@@ -697,6 +697,10 @@ class PremiumOfferService
 
     public function markShown(PremiumOffer $offer): void
     {
+        if ($this->analytics->isImpersonating()) {
+            return;
+        }
+
         if ($offer->status === PremiumOffer::STATUS_GRANTED) {
             $offer->forceFill(['status' => PremiumOffer::STATUS_SHOWN, 'first_shown_at' => now()])->save();
         }
