@@ -514,6 +514,16 @@ class AppServiceProvider extends ServiceProvider
             return $this->authLimit('games.create|'.$ip.'|'.$userKey, 10, 8, 'title');
         });
 
+        // The refusal screen this answers carries writes of its own: an offer sweep, a refused
+        // event row, a promo quote and two counters. Its ceiling must answer a plain 429 and never
+        // `games.create`, whose refusal flashes old input that hides the limit screen itself.
+        RateLimiter::for('games.create_view', function (Request $request) {
+            $ip = $request->ip() ?: 'unknown';
+            $userKey = (string) optional($request->user())->getAuthIdentifier() ?: 'guest';
+
+            return Limit::perMinute(30)->by('games.create_view|'.$ip.'|'.$userKey);
+        });
+
         RateLimiter::for('games.drafts', function (Request $request) {
             $ip = $request->ip() ?: 'unknown';
             $userKey = (string) optional($request->user())->getAuthIdentifier() ?: 'guest';
