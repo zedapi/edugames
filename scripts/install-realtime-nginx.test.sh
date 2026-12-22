@@ -74,6 +74,31 @@ else
     fail "the speech port has no default"
 fi
 
+# The ceiling is the service's own pool, so a classroom of six readers behind one
+# school gateway is served and only a loop is refused.
+if run "${EXPLICIT[@]}" --dry-run && grep -q 'limit_conn edugames_speech_live 6;' "$WORK/out"; then
+    pass "the connection ceiling defaults to the production pool's six slots"
+else
+    fail "the connection ceiling does not default to the pool's size"
+fi
+
+# Every refusal of ours is identified by the marker, so a probe on a path this vhost
+# must not proxy reads it; that is only true while both locations are exact.
+if [ "$(grep -cE '^location = /speech/' "$WORK/out")" -eq 2 ] \
+    && ! grep -nE '^location +[~^]' "$WORK/out" | grep -q 'speech'; then
+    pass "both speech locations are exact, so the mint endpoint is not proxied here"
+else
+    fail "a speech location is a prefix or regex match: this vhost would front every key the service holds"
+fi
+
+if [ "$(grep -c 'add_header X-Content-Type-Options "nosniff" always;' "$WORK/out")" -eq 2 ] \
+    && [ "$(grep -c 'add_header X-Frame-Options "SAMEORIGIN" always;' "$WORK/out")" -eq 2 ] \
+    && [ "$(grep -c 'add_header Strict-Transport-Security' "$WORK/out")" -eq 2 ]; then
+    pass "both speech locations repeat the three security headers a declaring level does not inherit"
+else
+    fail "a speech location declares add_header and so drops the three inherited security headers"
+fi
+
 if ! run "${EXPLICIT[@]}" --speech-live-conn=0 --dry-run && grep -q 'SPEECH_LIVE_CONN is not a connection ceiling' "$WORK/err"; then
     pass "a connection ceiling of 0 is refused"
 else

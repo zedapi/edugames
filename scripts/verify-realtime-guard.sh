@@ -187,6 +187,25 @@ for raw in "/speech//v1/tts" "/speech/v1/./tts"; do
     fi
 done
 
+tts_options="$(status -X OPTIONS "$BASE$SPEECH_TTS")"
+if [ "$tts_options" = "405" ]; then
+    report "ok" "$SPEECH_TTS refused a preflight with 405"
+else
+    report "FAIL" "$SPEECH_TTS answered a preflight with $tts_options: the service names its allowed origins before it authenticates, and this host would publish that answer"
+fi
+
+# The two locations are exact on purpose: the speech service answers for more than
+# one key and its mint endpoint sits on the same prefix. A later `^~ /speech/`
+# would proxy all of it, and only a probe on a path this vhost must NOT serve can
+# see that — the marker is the tell, because every refusal of ours carries it.
+for closed in "/speech/v1/tokens" "/speech/metrics" "/speech/v1/usage" "/speech/"; do
+    if guarded "$BASE$closed"; then
+        report "FAIL" "$closed answered with X-Edge-Guard: a speech location is serving a path this vhost must not proxy"
+    else
+        report "ok" "$closed is not served by a speech location"
+    fi
+done
+
 if [ -z "$KEY" ]; then
     report "skip" "no REVERB_APP_KEY given: the key's own checks did not run"
     [ "$FAILED" -eq 0 ] || { echo "verify-realtime-guard: FAILED"; exit 1; }

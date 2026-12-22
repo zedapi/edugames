@@ -157,7 +157,7 @@ fi
 [ -n "$SPEECH_PORT" ] || SPEECH_PORT=8770
 # Two live sockets per address: a reading is one, and the second covers the window
 # where a reconnect overlaps the socket it replaces.
-[ -n "$SPEECH_LIVE_CONN" ] || SPEECH_LIVE_CONN=2
+[ -n "$SPEECH_LIVE_CONN" ] || SPEECH_LIVE_CONN=6
 
 # The key lands inside an nginx `location =` prefix and inside a regex. Anything
 # outside this set could end the directive or add a second one, so a key that

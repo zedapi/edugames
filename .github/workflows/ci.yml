@@ -202,6 +202,15 @@ jobs:
             || { echo "::error file=deploy/nginx/realtime.conf.template::the rendered speech locations do not both carry the X-Edge-Guard marker"; exit 1; }
           grep -qE 'proxy_pass http://127\.0\.0\.1:[0-9]+/v1/stt/live;' "$RUNNER_TEMP/realtime.conf" \
             || { echo "::error file=deploy/nginx/realtime.conf.template::the live socket's proxy_pass carries no upstream path"; exit 1; }
+          # A prefix would make this vhost a front door for every key the speech
+          # service holds, its mint endpoint included. The probes above see that
+          # only while the mint endpoint is absent from the rendered file.
+          if grep -nE '^location +[~^]' "$RUNNER_TEMP/realtime.conf" | grep -q 'speech'; then
+            echo "::error file=deploy/nginx/realtime.conf.template::a speech location is a prefix or regex match, not an exact one"
+            exit 1
+          fi
+          [ "$(grep -cE '^location = /speech/' "$RUNNER_TEMP/realtime.conf")" = "2" ] \
+            || { echo "::error file=deploy/nginx/realtime.conf.template::the rendered file does not carry exactly two exact speech locations"; exit 1; }
           bash scripts/verify-dynamic-limit.sh http://127.0.0.1:8081 --host=edugames.uz
           bash scripts/verify-origin-default.sh 127.0.0.1 --control-host=www.edugames.uz
           sudo install -d /var/www/letsencrypt/.well-known/acme-challenge

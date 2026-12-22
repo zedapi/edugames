@@ -197,12 +197,17 @@ location ^~ __CHESS_SOCKET_PATH__/ {
 location = /speech/v1/stt/live {
     # Provable refusal, as in the Reverb block: without it a verifier cannot tell
     # this 404 from the front controller's own, and deleting the location leaves
-    # every check green.
+    # every check green. A level that declares add_header inherits none, so the
+    # three server-level security headers are repeated with it.
     add_header X-Edge-Guard "speech" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
 
     # `/speech/v1/./stt/live` and `/speech//v1/stt/live` normalise onto this
-    # location while `proxy_pass` forwards the raw line, so the exact match alone
-    # does not close the raw form. $request_uri is the untouched request line.
+    # location, and `proxy_pass` carries a URI, so without this test nginx would
+    # serve them as the live socket rather than refuse them. $request_uri is the
+    # untouched request line.
     if ($request_uri !~ "^/speech/v1/stt/live(\?|$)") {
         return 404;
     }
@@ -240,16 +245,24 @@ location = /speech/v1/stt/live {
 # Authorization header.
 location = /speech/v1/tts {
     add_header X-Edge-Guard "speech" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
 
     if ($request_uri !~ "^/speech/v1/tts(\?|$)") {
         return 404;
     }
 
-    # Anything but the POST the board sends, and the preflight a browser may send
-    # before it, is refused here rather than upstream.
-    if ($request_method !~ "^(POST|OPTIONS)$") {
+    # POST only. The board is same-origin and sends no preflight, and the service
+    # answers OPTIONS before it authenticates, naming the origins it allows — this
+    # host would otherwise publish that answer for every caller.
+    if ($request_method !~ "^POST$") {
         return 405;
     }
+
+    # One word of text. The vhost's 16m would have nginx buffer 250 times what the
+    # service reads before it refuses the body itself.
+    client_max_body_size 64k;
 
     proxy_pass http://127.0.0.1:__SPEECH_PORT__/v1/tts;
     proxy_http_version 1.1;
