@@ -264,25 +264,35 @@ it('returns to the intended localized page after login', function () {
     $this->assertAuthenticatedAs($user);
 });
 
-it('renders google one tap markup on login only and keeps the redirect button on register', function () {
+it('renders google one tap markup on both auth pages with their own context and legal notice', function () {
     config()->set('edugames.google.client_id', 'google-client-id.apps.googleusercontent.com');
 
-    $this->get('/uz/login')
+    $signin = $this->get('/uz/login')
         ->assertOk()
         ->assertSee('id="g_id_onload"', false)
         ->assertSee('data-context="signin"', false)
         ->assertSee('data-google-redirect', false)
         ->assertSee('data-google-redirect-url', false)
-        ->assertDontSee('data-google-signin-button', false);
+        ->assertDontSee('data-google-signin-button', false)
+        ->assertSee('id="signin-legal-consent"', false)
+        ->assertSee('href="/uz/public-offer"', false)
+        ->assertSee('href="/uz/terms"', false)
+        ->assertSee('href="/uz/privacy"', false);
 
-    // O-110: the sign-up page presents all three consent documents, which the One Tap card cannot.
-    $this->get('/uz/register')
+    $signup = $this->get('/uz/register')
         ->assertOk()
-        ->assertDontSee('id="g_id_onload"', false)
-        ->assertDontSee('data-context="signup"', false)
+        ->assertSee('id="g_id_onload"', false)
+        ->assertSee('data-context="signup"', false)
         ->assertSee('data-google-redirect', false)
         ->assertSee('data-google-redirect-url', false)
-        ->assertDontSee('data-google-signin-button', false);
+        ->assertDontSee('data-google-signin-button', false)
+        ->assertSee('id="signup-legal-consent"', false)
+        ->assertSee('href="/uz/public-offer"', false)
+        ->assertSee('href="/uz/terms"', false)
+        ->assertSee('href="/uz/privacy"', false);
+
+    expect(strpos($signin->getContent(), 'id="signin-legal-consent"'))->toBeLessThan(strpos($signin->getContent(), 'g_id_onload'))
+        ->and(strpos($signup->getContent(), 'id="signup-legal-consent"'))->toBeLessThan(strpos($signup->getContent(), 'g_id_onload'));
 });
 
 it('clears the account failure counter after a successful sign in', function () {
