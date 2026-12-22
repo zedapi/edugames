@@ -289,3 +289,14 @@ it('bounds the refusal screen renders across both creation entry points', functi
     $this->actingAs($buyer)->get('/uz/games/online-quiz/create')->assertStatus(429);
     $this->actingAs($buyer)->get('/uz/games/create?game=tug-of-war')->assertStatus(429);
 });
+
+it('names the plan and the stage body beside the price on the limit screen', function (): void {
+    $buyer = limitBuyer();
+
+    $response = $this->actingAs($buyer)->get('/uz/games/create?game=tug-of-war');
+
+    $response->assertOk();
+    $response->assertSee('data-creation-limit-offer="30"', false);
+    $response->assertSee(trans('premium_offer.plan_line', [], 'uz'));
+    $response->assertSee(trans('premium_offer.stages.30.body', [], 'uz'));
+});
