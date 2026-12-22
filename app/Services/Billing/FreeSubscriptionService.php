@@ -7,9 +7,12 @@ use App\Models\OrganizationMember;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\Materials\MaterialUsageService;
 use App\Services\Organizations\SeatService;
+use App\Support\AccountDeletionWindow;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class FreeSubscriptionService
 {
@@ -59,6 +62,38 @@ class FreeSubscriptionService
     public function restore(User $user): ?Subscription
     {
         return $this->provision($user, mayGrant: false);
+    }
+
+    /**
+     * Whether an erased account on this address already took its one-time allowances. Every key
+     * version is checked, because a rotated secret un-matches every fingerprint written under
+     * the old one — which would be a second gift for every address already erased.
+     */
+    private function giftAlreadySpent(User $user): bool
+    {
+        // SEC-01: the read is never gated on the flag. Turning the window off is the documented
+        // rollback, and a rollback that re-opens the one-time gift for every erased address is
+        // worse than the window itself; only the write belongs behind the flag.
+        if (! Schema::hasTable('gift_address_fingerprints')) {
+            return false;
+        }
+
+        $fingerprints = AccountDeletionWindow::fingerprints((string) $user->getAttribute('email'));
+
+        if ($fingerprints === []) {
+            return false;
+        }
+
+        return DB::table('gift_address_fingerprints')
+            ->where('gift_spent', true)
+            ->where(function ($match) use ($fingerprints): void {
+                foreach ($fingerprints as $version => $fingerprint) {
+                    $match->orWhere(fn ($pair) => $pair
+                        ->where('key_version', $version)
+                        ->where('email_fingerprint', $fingerprint));
+                }
+            })
+            ->exists();
     }
 
     private function provision(User $user, bool $mayGrant): ?Subscription
@@ -265,7 +300,20 @@ class FreeSubscriptionService
             'auto_renew' => false,
         ]);
 
-        return $subscription instanceof Subscription ? $subscription : null;
+        if (! $subscription instanceof Subscription) {
+            return null;
+        }
+
+        // O-134: the free plan is plain access and is never refused, but its one-time
+        // allowances are the gift, and the gift is once per address. This is the only read of
+        // the fingerprints, and only a first grant reaches it: `restore()` mints nothing.
+        if ($this->giftAlreadySpent($user)) {
+            $subscription->setRelation('plan', $plan);
+            // Resolved here, not injected: the meter is built on this service.
+            app(MaterialUsageService::class)->markLifetimeAllowancesSpent($user, $subscription);
+        }
+
+        return $subscription;
     }
 
     private function hasActiveSubscription(User $user): bool

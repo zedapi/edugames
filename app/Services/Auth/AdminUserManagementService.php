@@ -17,6 +17,7 @@ use App\Services\Admin\AdminAuditLogService;
 use App\Services\Games\FreeGameLeaderboardService;
 use App\Services\Mail\Auth\EmailRebindAlertService;
 use App\Services\Notifications\EmailAudienceResolver;
+use App\Services\Profile\AccountRestoreService;
 use App\Services\Notifications\TelegramLinkService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Arr;
@@ -41,6 +42,7 @@ class AdminUserManagementService
     public function __construct(
         private readonly DeviceSessionService $devices,
         private readonly AdminAuditLogService $audit,
+        private readonly AccountRestoreService $restores,
     ) {}
 
     public function roleOptionsFor(?User $actor): array
@@ -379,9 +381,34 @@ class AdminUserManagementService
         }
 
         if ($target->self_erased_at !== null) {
-            throw ValidationException::withMessages([
-                'restore' => __('admin.users.restore_self_erased_refused'),
-            ]);
+            // O-134: support is the third restore door, for a holder who cannot reach their
+            // mailbox. Outside the window, and after the erasure, the refusal stands: there is
+            // no identity left to restore and the address may already belong to someone else.
+            if (! $this->restores->restorable($target)) {
+                throw ValidationException::withMessages([
+                    'restore' => $target->identity_erased_at !== null
+                        ? __('admin.users.restore_erased_refused')
+                        : __('admin.users.restore_self_erased_refused'),
+                ]);
+            }
+
+            $deletedAt = $target->deleted_at;
+
+            if (! $this->restores->restore($target, AccountRestoreService::VIA_SUPPORT) instanceof User) {
+                return false;
+            }
+
+            $this->audit->record(
+                $actor,
+                $target,
+                'user.restored',
+                __('admin.audit.summaries.user_restored'),
+                before: ['deleted_at' => $deletedAt],
+                after: ['deleted_at' => null],
+                context: ['restored_via' => AccountRestoreService::VIA_SUPPORT],
+            );
+
+            return true;
         }
 
         return DB::transaction(function () use ($actor, $target): bool {

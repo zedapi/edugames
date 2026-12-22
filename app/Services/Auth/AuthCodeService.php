@@ -17,6 +17,8 @@ class AuthCodeService
 
     public const PURPOSE_EMAIL_CHANGE = 'email_change';
 
+    public const PURPOSE_ACCOUNT_RESTORE = 'account_restore';
+
     /**
      * Progressive resend cool-down (seconds) applied after each issued code:
      * 1st resend after 1 min, then 3 min, 5 min, and 10 min for every one after.

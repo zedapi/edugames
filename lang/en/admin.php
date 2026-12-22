@@ -816,6 +816,7 @@ return [
             'user_unbanned' => 'The user ban was removed.',
             'user_deleted' => 'The account was deleted by an administrator.',
             'user_restored' => 'The deleted account was restored.',
+            'user_erased' => 'The closed account was erased after its restore window.',
             'user_verified' => 'The user was verified.',
             'user_unverified' => 'The verification badge was removed.',
         ],
@@ -1508,6 +1509,7 @@ return [
         'roles_superadmin_only' => 'Only a superadmin can change roles.',
         'email_superadmin_only' => 'Only a superadmin can change the e-mail address.',
         'restore_self_erased_refused' => 'This account was erased by its owner and cannot be restored.',
+        'restore_erased_refused' => 'This account was erased and cannot be restored.',
         'google_unlink' => [
             'heading' => 'Unlink Google account',
             'description' => 'Only after support recovery for :user. Accept only evidence that existed before the dispute, is not public and does not depend on the disputed e-mail domain. Public sets, anything on that domain (including a school contact there) and details the requester gives about themselves never count. Without such evidence keep the link. All sessions of the account are ended.',

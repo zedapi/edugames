@@ -88,6 +88,17 @@ class AuthCodeMailService
                     __('auth.account_protection', [], $locale),
                 ],
             ],
+            AuthCodeService::PURPOSE_ACCOUNT_RESTORE => [
+                'subject' => __('auth.mail.account_restore_subject', [], $locale),
+                'headline' => __('auth.restore_account', [], $locale),
+                'intro' => __('auth.mail.account_restore_intro', [], $locale),
+                'badge' => __('auth.account_restore_badge', [], $locale),
+                'highlights' => [
+                    __('auth.one_time_secure_code', [], $locale),
+                    __('auth.account_protection', [], $locale),
+                    __('auth.security_check', [], $locale),
+                ],
+            ],
             AuthCodeService::PURPOSE_EMAIL_CHANGE => [
                 'subject' => __('auth.mail.email_change_subject', [], $locale),
                 'headline' => __('auth.confirm_new_email', [], $locale),

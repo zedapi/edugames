@@ -232,6 +232,13 @@ return Application::configure(basePath: dirname(__DIR__))
             ->dailyAt('04:25')
             ->withoutOverlapping(120);
 
+        // O-134: the restore window ends and the identity goes. Idempotent, and a no-op while
+        // the flag is off, so the schedule ships with the code rather than after it.
+        $schedule
+            ->command('profile:erase-closed-accounts --apply')
+            ->dailyAt('04:45')
+            ->withoutOverlapping(120);
+
         // Library reading events age out on their own window; the table grows with every
         // book opened, so the sweep ships with the table rather than after it.
         $schedule

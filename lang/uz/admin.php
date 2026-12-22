@@ -816,6 +816,7 @@ return [
             'user_unbanned' => 'Ban bekor qilindi.',
             'user_deleted' => 'Hisob administrator tomonidan o\'chirildi.',
             'user_restored' => 'O\'chirilgan hisob tiklandi.',
+            'user_erased' => "Yopilgan hisob tiklash muddati tugagach butunlay o'chirildi.",
             'user_verified' => 'Foydalanuvchi tasdiqlandi.',
             'user_unverified' => 'Tasdiq belgisi olib tashlandi.',
         ],
@@ -1509,6 +1510,7 @@ return [
         'roles_superadmin_only' => 'Rollarni faqat superadmin o\'zgartira oladi.',
         'email_superadmin_only' => 'Elektron pochta manzilini faqat superadmin o\'zgartira oladi.',
         'restore_self_erased_refused' => 'Bu hisobni egasining o\'zi o\'chirgan, uni tiklab bo\'lmaydi.',
+        'restore_erased_refused' => "Bu hisob butunlay o'chirilgan, uni tiklab bo'lmaydi.",
         'google_unlink' => [
             'heading' => 'Google akkauntni uzish',
             'description' => 'Faqat :user uchun qo\'llab-quvvatlash orqali tiklashda. Faqat nizodan oldin mavjud bo\'lgan, ommaviy bo\'lmagan va nizoli email domeniga bog\'liq bo\'lmagan dalil qabul qilinadi. Ommaviy to\'plamlar, shu domendagi har qanday narsa (u yerdagi maktab kontakti ham) va so\'rovchi o\'zi haqida bergan ma\'lumotlar hisobga olinmaydi. Bunday dalil bo\'lmasa, bog\'lanish qoladi. Hisobning barcha sessiyalari yakunlanadi.',

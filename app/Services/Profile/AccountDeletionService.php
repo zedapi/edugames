@@ -3,14 +3,23 @@
 namespace App\Services\Profile;
 
 use App\Models\MediaAsset;
+use App\Models\OrganizationJoinRequest;
+use App\Models\OrganizationMember;
+use App\Models\PaymentMethod;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Analytics\DailyAnalyticsService;
+use App\Services\Billing\Providers\ClickCardTokenGateway;
 use App\Services\Games\FreeGameLeaderboardService;
 use App\Services\Games\GameContentService;
 use App\Services\Games\GameHubCacheService;
 use App\Services\Games\OnlineGameService;
 use App\Services\Legal\ConsentService;
 use App\Services\Media\MediaUploadService;
+use App\Services\Organizations\SeatService;
+use App\Support\AccountDeletionWindow;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -22,12 +31,72 @@ use Throwable;
 
 class AccountDeletionService
 {
+    /**
+     * Public exposure, analytics and cool-downs: they end when the account closes, whether or
+     * not the restore window is live, and a restore never brings them back.
+     *
+     * `search_documents` is the account's own index rows; a restore re-indexes what survives.
+     * `library_book_events` and the quiz-deletion log are activity logs with their own
+     * retention. `premium_offer_suppressions` keeps its offer row (owner, 2026-12-04): the
+     * payments it is the discount evidence for are kept too. `user_attributions` is marketing
+     * attribution of this account, not evidence of anything the platform owes. Every row here
+     * outlives the soft-deleted account with its id attached unless it is deleted, because the
+     * foreign-key cascade never fires on a soft delete. `user_audit_logs` is deliberately
+     * absent: the row proving the holder asked for the deletion is written just before this
+     * service runs, and O-163's backfill reads it as that proof.
+     *
+     * @var array<string, string>
+     */
+    private const CLOSE_PURGE_TABLES = [
+        'daily_user_activity_stats' => 'user_id',
+        'daily_user_country_stats' => 'user_id',
+        'free_game_rankings' => 'user_id',
+        'search_documents' => 'owner_id',
+        'social_accounts' => 'user_id',
+        'telegram_connections' => 'user_id',
+        'telegram_link_challenges' => 'user_id',
+        'library_book_events' => 'user_id',
+        'online_quiz_subject_deletions' => 'user_id',
+        'premium_offer_suppressions' => 'user_id',
+        'user_attributions' => 'user_id',
+        'announcement_dismissals' => 'user_id',
+    ];
+
+    /**
+     * The account's own settings, entitlements and progress. With the restore window live they
+     * wait for the erasure sweep, because deleting the preference rows at close and then
+     * restoring the account would re-subscribe someone who had opted out, and because the
+     * referral credits are an entitlement a restored account still holds.
+     *
+     * `library_book_*` rows are deleted, never nulled: `identity_key` holds `u:<id>` and no
+     * foreign key reaches it, so nulling `user_id` leaves the row attributable anyway.
+     * `referrals` and `referral_rewards` are never here: they record what another account
+     * earned, and the unique key on `invitee_user_id` is what stops one mailbox being referred
+     * twice.
+     *
+     * @var array<string, string>
+     */
+    private const ERASURE_PURGE_TABLES = [
+        'user_email_preferences' => 'user_id',
+        'email_verification_reminders' => 'user_id',
+        'library_book_saves' => 'user_id',
+        'library_reading_progress' => 'user_id',
+        'feature_credits' => 'user_id',
+        'education_user_topics' => 'user_id',
+        'reading_probes' => 'user_id',
+        'baraban_rosters' => 'user_id',
+        'blog_post_reactions' => 'user_id',
+        'ai_material_attempts' => 'user_id',
+    ];
+
     public function __construct(
         private readonly MediaUploadService $mediaUploads,
         private readonly GameHubCacheService $gameHubCache,
         private readonly ConsentService $consents,
         private readonly FreeGameLeaderboardService $freeGameLeaderboards,
         private readonly DailyAnalyticsService $analytics,
+        private readonly ClickCardTokenGateway $cardTokens,
+        private readonly SeatService $seats,
     ) {}
 
     public function delete(User $user): void
@@ -47,20 +116,35 @@ class AccountDeletionService
         }
 
         $email = strtolower(trim((string) $user->getAttribute('email')));
-        $mediaAssetIds = $this->collectMediaAssetIds($userId);
+
+        // O-134: while the window is live the account is closed, not emptied — what only the
+        // account itself could see waits for the erasure sweep, so a restore inside the window
+        // returns a usable account. With the flag off the close purges what it always purged.
+        $defer = AccountDeletionWindow::enabled();
+        $closedAt = now();
+
+        $mediaAssetIds = $defer ? [] : $this->collectMediaAssetIds($userId);
+
+        // Before the transaction, because `SeatService::release()` opens its own and takes the
+        // invite/licence/member locks in an order this transaction must not sit inside. The seat
+        // is released, never deleted: it is the organization's own record, and the lifecycle it
+        // belongs to owns the paused plan behind it.
+        $this->releaseOrganizationSeats($userId);
 
         $rankingEntries = [];
+        $cardTokens = [];
 
-        DB::transaction(function () use ($userId, $email, &$rankingEntries): void {
+        DB::transaction(function () use ($userId, $email, $defer, $closedAt, &$rankingEntries, &$cardTokens): void {
             // The analytics flush takes a shared lock on this row before writing country rows.
             User::query()->withTrashed()->whereKey($userId)->lockForUpdate()->first(['id']);
 
-            $this->deleteOnlineQuizData($userId);
+            $this->deleteOnlineQuizData($userId, includeContent: ! $defer);
             $this->deleteOnlineGameData($userId);
-            $this->deleteChessData($userId);
+            $this->deleteChessData($userId, $defer);
             $rankingEntries = $this->collectFreeGameRankingEntries($userId);
-            $this->deleteUserScopedRows($userId, $email);
-            $this->trashUnpublishedSets($userId);
+            $this->deleteUserScopedRows($userId, $email, $defer);
+            $cardTokens = $this->closeExposureAndCredentials($userId, $email, $closedAt);
+            $this->trashUnpublishedSets($userId, $closedAt);
 
             // The consent rows stay as the evidence that acceptance was obtained; only the
             // network identifiers are cleared. Never add `user_consents` to the purge list.
@@ -68,7 +152,7 @@ class AccountDeletionService
 
             User::query()
                 ->whereKey($userId)
-                ->update(['self_erased_at' => now()]);
+                ->update(['self_erased_at' => $closedAt, 'remember_token' => null]);
 
             $deleted = User::query()
                 ->whereKey($userId)
@@ -87,6 +171,7 @@ class AccountDeletionService
             report($e);
         }
 
+        $this->forgetCardTokens($cardTokens, $userId);
         $this->deleteMediaAssets($mediaAssetIds, $userId);
 
         foreach ($rankingEntries as [$slug, $identityKey]) {
@@ -153,7 +238,7 @@ class AccountDeletionService
      * Terms §4 keeps only what the author had already published (ARCH-12): an unpublished set
      * goes to the trash with the account, and its images are purged with the other uploads.
      */
-    private function trashUnpublishedSets(int $userId): void
+    private function trashUnpublishedSets(int $userId, Carbon $closedAt): void
     {
         if (! $this->hasColumns('content_sets', ['owner_id', 'visibility', 'deleted_at'])) {
             return;
@@ -163,7 +248,9 @@ class AccountDeletionService
             ->where('owner_id', $userId)
             ->whereNull('deleted_at')
             ->where('visibility', '!=', GameContentService::VISIBILITY_PUBLIC)
-            ->update(['deleted_at' => now(), 'updated_at' => now()]);
+            // Stamped with the account's own close time: a restore un-trashes only rows carrying
+            // it, so a set the author had deleted weeks earlier stays deleted.
+            ->update(['deleted_at' => $closedAt, 'updated_at' => $closedAt]);
     }
 
     /**
@@ -203,7 +290,7 @@ class AccountDeletionService
             ->all(), true);
     }
 
-    private function deleteOnlineQuizData(int $userId): void
+    private function deleteOnlineQuizData(int $userId, bool $includeContent): void
     {
         if (! $this->hasColumns('online_quiz_subjects', ['id', 'user_id'])) {
             return;
@@ -261,7 +348,7 @@ class AccountDeletionService
             $this->deleteByIds('online_quiz_answers', 'room_id', $roomIds);
         }
 
-        if ($this->hasColumns('online_quiz_answers', ['question_id']) && $questionIds !== []) {
+        if ($includeContent && $this->hasColumns('online_quiz_answers', ['question_id']) && $questionIds !== []) {
             $this->deleteByIds('online_quiz_answers', 'question_id', $questionIds);
         }
 
@@ -269,7 +356,7 @@ class AccountDeletionService
             $this->deleteByIds('online_quiz_room_question_stats', 'room_id', $roomIds);
         }
 
-        if ($this->hasColumns('online_quiz_room_question_stats', ['question_id']) && $questionIds !== []) {
+        if ($includeContent && $this->hasColumns('online_quiz_room_question_stats', ['question_id']) && $questionIds !== []) {
             $this->deleteByIds('online_quiz_room_question_stats', 'question_id', $questionIds);
         }
 
@@ -282,8 +369,13 @@ class AccountDeletionService
         }
 
         $this->deleteByIds('online_quiz_rooms', 'id', $roomIds);
-        $this->deleteByIds('online_quiz_questions', 'subject_id', $subjectIds);
-        $this->deleteByIds('online_quiz_subjects', 'id', $subjectIds);
+
+        // The subject and its questions are teacher content: a live room ends with the close,
+        // the material it was built from waits for the erasure.
+        if ($includeContent) {
+            $this->deleteByIds('online_quiz_questions', 'subject_id', $subjectIds);
+            $this->deleteByIds('online_quiz_subjects', 'id', $subjectIds);
+        }
     }
 
     private function deleteOnlineGameData(int $userId): void
@@ -303,7 +395,7 @@ class AccountDeletionService
         }
     }
 
-    private function deleteChessData(int $userId): void
+    private function deleteChessData(int $userId, bool $defer): void
     {
         if ($this->hasColumns('chess_games', ['white_user_id', 'black_user_id'])) {
             DB::table('chess_games')->where('white_user_id', $userId)->update(['white_user_id' => null]);
@@ -324,7 +416,13 @@ class AccountDeletionService
                 ->delete();
         }
 
-        foreach (['chess_arena_players', 'chess_ratings', 'chess_lesson_progress'] as $table) {
+        // An arena seat is a live competition and ends at once; the rating and the lesson
+        // progress are the player's own record and wait for the erasure.
+        $tables = $defer
+            ? ['chess_arena_players']
+            : ['chess_arena_players', 'chess_ratings', 'chess_lesson_progress'];
+
+        foreach ($tables as $table) {
             if ($this->hasColumns($table, ['user_id'])) {
                 DB::table($table)->where('user_id', $userId)->delete();
             }
@@ -359,7 +457,7 @@ class AccountDeletionService
         }
     }
 
-    private function deleteUserScopedRows(int $userId, string $email): void
+    private function deleteUserScopedRows(int $userId, string $email, bool $defer): void
     {
         if ($this->hasColumns('sessions', ['user_id'])) {
             DB::table('sessions')->where('user_id', $userId)->delete();
@@ -383,41 +481,13 @@ class AccountDeletionService
             DB::table('password_reset_tokens')->where('email', $email)->delete();
         }
 
-        foreach ([
-            'daily_user_activity_stats' => 'user_id',
-            'daily_user_country_stats' => 'user_id',
-            'free_game_rankings' => 'user_id',
-            'search_documents' => 'owner_id',
-            'social_accounts' => 'user_id',
-            'telegram_connections' => 'user_id',
-            'telegram_link_challenges' => 'user_id',
-            // Account settings, not evidence: they go with the account. The
-            // account is soft-deleted, so the foreign key cascade never fires
-            // and these rows would otherwise outlive it with the id attached.
-            'user_email_preferences' => 'user_id',
-            'email_verification_reminders' => 'user_id',
-            // Deleted, never nulled: `identity_key` holds `u:<id>` and no foreign key
-            // reaches it, so nulling `user_id` leaves the row attributable anyway.
-            'library_book_events' => 'user_id',
-            'library_book_saves' => 'user_id',
-            'library_reading_progress' => 'user_id',
-            'online_quiz_subject_deletions' => 'user_id',
-            // The cooldown is settings and goes with the account; the foreign key never fires
-            // because the account is soft-deleted. The offer row itself is kept (owner,
-            // 2026-12-04): the payments and intents it is the discount evidence for are kept
-            // too, and it is the only record of which stage sold them.
-            'premium_offer_suppressions' => 'user_id',
-            // Marketing attribution of this account, not evidence of anything the platform
-            // owes: it goes with the account. The account is soft-deleted, so the foreign
-            // key cascade never fires and the row would otherwise outlive it with the id
-            // attached.
-            'user_attributions' => 'user_id',
-            // A live entitlement of this account, so it goes with it. `referrals` and
-            // `referral_rewards` stay: they are the record of what another account earned, and
-            // the unique key on `invitee_user_id` is what stops one mailbox being referred
-            // twice. The account is soft-deleted, so that key keeps holding.
-            'feature_credits' => 'user_id',
-        ] as $table => $column) {
+        $tables = self::CLOSE_PURGE_TABLES;
+
+        if (! $defer) {
+            $tables = array_merge($tables, self::ERASURE_PURGE_TABLES);
+        }
+
+        foreach ($tables as $table => $column) {
             if ($this->hasColumns($table, [$column])) {
                 DB::table($table)->where($column, $userId)->delete();
             }
@@ -455,6 +525,281 @@ class AccountDeletionService
                 ->where('sender_type', User::class)
                 ->where('sender_id', $userId)
                 ->delete();
+        }
+    }
+
+    private function releaseOrganizationSeats(int $userId): void
+    {
+        if (! $this->hasColumns('organization_members', ['user_id', 'seat_status'])) {
+            return;
+        }
+
+        // SEC-05: the member row is released below, but a request still `pending` can never be
+        // decided afterwards — `SeatService::activate()` resolves the member through a
+        // soft-delete-scoped lookup and the approval rolls back as a bare failure.
+        if ($this->hasColumns('organization_join_requests', ['user_id', 'status', 'decided_at'])) {
+            DB::table('organization_join_requests')
+                ->where('user_id', $userId)
+                ->where('status', OrganizationJoinRequest::STATUS_PENDING)
+                ->update([
+                    'status' => OrganizationJoinRequest::STATUS_WITHDRAWN,
+                    'decided_at' => now(),
+                    'updated_at' => now(),
+                ]);
+        }
+
+        OrganizationMember::query()
+            ->where('user_id', $userId)
+            ->get()
+            ->each(function (OrganizationMember $member): void {
+                try {
+                    $this->seats->release($member, OrganizationMember::RELEASE_MEMBER_LEFT);
+                } catch (Throwable $exception) {
+                    Log::warning('profile.account_close_seat_release_failed', [
+                        'member_id' => (int) $member->getKey(),
+                        'exception' => $exception::class,
+                    ]);
+                }
+            });
+    }
+
+    /**
+     * The content the close deferred, purged when the restore window ends. Runs inside the
+     * caller's transaction and returns the media ids to delete from disk after it commits; the
+     * keep-list is re-derived here, because an administrator may have unpublished a set while
+     * the account was closed.
+     *
+     * @return array<int, int>
+     */
+    public function purgeDeferredContent(int $userId): array
+    {
+        $mediaAssetIds = $this->collectMediaAssetIds($userId);
+
+        $this->deleteOnlineQuizData($userId, includeContent: true);
+
+        $tables = self::ERASURE_PURGE_TABLES + [
+            'chess_ratings' => 'user_id',
+            'chess_lesson_progress' => 'user_id',
+            'game_builder_drafts' => 'user_id',
+            'notification_recipients' => 'user_id',
+        ];
+
+        foreach ($tables as $table => $column) {
+            if ($this->hasColumns($table, [$column])) {
+                DB::table($table)->where($column, $userId)->delete();
+            }
+        }
+
+        $this->purgeTrashedSets($userId);
+        $this->purgePrivateReadingPassages($userId);
+
+        if ($this->hasColumns('saved_items', ['user_id'])) {
+            DB::table('saved_items')->where('user_id', $userId)->delete();
+        }
+
+        if ($this->hasColumns('profiles', ['user_id'])) {
+            DB::table('profiles')->where('user_id', $userId)->update([
+                'display_name' => null,
+                'bio' => null,
+                'avatar_media_id' => null,
+                'avatar_crop' => null,
+                'country_id' => null,
+            ]);
+        }
+
+        // The old handle builds public redirect paths, so it is retired with the username it
+        // redirects to.
+        if ($this->hasColumns('legacy_usernames', ['user_id'])) {
+            DB::table('legacy_usernames')->where('user_id', $userId)->delete();
+        }
+
+        return $mediaAssetIds;
+    }
+
+    /**
+     * A private passage is an unpublished draft and goes with the account's other content; a
+     * published one is kept, exactly as a published set is. The probes cascade from the passage,
+     * and another reader's probe on a private passage cannot exist.
+     */
+    private function purgePrivateReadingPassages(int $userId): void
+    {
+        if (! $this->hasColumns('reading_passages', ['id', 'user_id', 'visibility'])) {
+            return;
+        }
+
+        $passageIds = DB::table('reading_passages')
+            ->where('user_id', $userId)
+            ->where('visibility', '!=', 'public')
+            ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->filter()
+            ->values()
+            ->all();
+
+        if ($passageIds === []) {
+            return;
+        }
+
+        if ($this->hasColumns('reading_probes', ['reading_passage_id'])) {
+            $this->deleteByIds('reading_probes', 'reading_passage_id', $passageIds);
+        }
+
+        $this->deleteByIds('reading_passages', 'id', $passageIds);
+    }
+
+    /**
+     * @param  array<int, int>  $mediaAssetIds
+     */
+    public function purgeMediaAssets(array $mediaAssetIds, int $userId): void
+    {
+        $this->deleteMediaAssets($mediaAssetIds, $userId);
+    }
+
+    public function flushCaches(int $userId): void
+    {
+        $this->flushUserCaches($userId);
+    }
+
+    /**
+     * The sets the close trashed go for good, child rows first: `content_items` and
+     * `content_item_options` cascade, but the cascade never fires on a soft-deleted parent and
+     * `game_builder_drafts.content_set_id` is `SET NULL`, so the rows are deleted explicitly.
+     */
+    private function purgeTrashedSets(int $userId): void
+    {
+        if (! $this->hasColumns('content_sets', ['id', 'owner_id', 'deleted_at'])) {
+            return;
+        }
+
+        $setIds = DB::table('content_sets')
+            ->where('owner_id', $userId)
+            ->whereNotNull('deleted_at')
+            ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->filter()
+            ->values()
+            ->all();
+
+        if ($setIds === []) {
+            return;
+        }
+
+        if ($this->hasColumns('content_items', ['id', 'set_id'])) {
+            $itemIds = DB::table('content_items')
+                ->whereIn('set_id', $setIds)
+                ->pluck('id')
+                ->map(fn (mixed $id): int => (int) $id)
+                ->filter()
+                ->values()
+                ->all();
+
+            if ($this->hasColumns('content_item_options', ['item_id'])) {
+                $this->deleteByIds('content_item_options', 'item_id', $itemIds);
+            }
+
+            $this->deleteByIds('content_items', 'set_id', $setIds);
+        }
+
+        $this->deleteByIds('content_sets', 'id', $setIds);
+    }
+
+    /**
+     * What a closed account must stop being: a public page, a live credential and an outbound
+     * channel. `saved_items` is the exposure the public feed and the share links read without
+     * ever looking at the owner's state, so the rows are trashed with the account's own close
+     * time and a restore reverses exactly those. Returns the card tokens to delete at the
+     * provider after the transaction commits.
+     *
+     * @return array<int, string>
+     */
+    private function closeExposureAndCredentials(int $userId, string $email, Carbon $closedAt): array
+    {
+        if ($this->hasColumns('saved_items', ['user_id', 'deleted_at'])) {
+            DB::table('saved_items')
+                ->where('user_id', $userId)
+                ->whereNull('deleted_at')
+                ->update(['deleted_at' => $closedAt, 'updated_at' => $closedAt]);
+        }
+
+        // `user_known_devices` before `user_devices`: it points at the device row it last saw.
+        foreach ([
+            'saved_item_share_links' => 'user_id',
+            'auth_verification_codes' => 'user_id',
+            'browser_push_subscriptions' => 'user_id',
+            'user_recent_searches' => 'user_id',
+            'user_known_devices' => 'user_id',
+            'user_devices' => 'user_id',
+        ] as $table => $column) {
+            if ($this->hasColumns($table, [$column])) {
+                DB::table($table)->where($column, $userId)->delete();
+            }
+        }
+
+        if ($email !== '' && $this->hasColumns('auth_verification_codes', ['email'])) {
+            DB::table('auth_verification_codes')->where('email', $email)->delete();
+        }
+
+        return $this->closeSavedCards($userId);
+    }
+
+    /**
+     * The removal sequence `CardTokenController::destroy()` uses, per card: a provider-managed
+     * subscription keeps its flags, because clearing them drops it out of the provider-renewal
+     * query and reopens the ARCH-31 double purchase.
+     *
+     * @return array<int, string>
+     */
+    private function closeSavedCards(int $userId): array
+    {
+        if (! $this->hasColumns('payment_methods', ['user_id', 'status', 'card_token'])) {
+            return [];
+        }
+
+        $methods = PaymentMethod::query()->where('user_id', $userId)->get();
+
+        if ($methods->isEmpty()) {
+            return [];
+        }
+
+        Subscription::query()
+            ->whereIn('payment_method_id', $methods->modelKeys())
+            ->whereNot(fn (Builder $providerManaged) => $providerManaged->providerManaged())
+            ->update(['auto_renew' => false, 'payment_method_id' => null]);
+
+        $tokens = [];
+
+        foreach ($methods as $method) {
+            $token = (string) $method->card_token;
+
+            if ($token !== '') {
+                $tokens[] = $token;
+            }
+
+            $method->forceFill(['status' => PaymentMethod::STATUS_REMOVED])->save();
+            $method->delete();
+        }
+
+        return $tokens;
+    }
+
+    /**
+     * @param  array<int, string>  $tokens
+     */
+    private function forgetCardTokens(array $tokens, int $userId): void
+    {
+        foreach ($tokens as $token) {
+            try {
+                $deleted = $this->cardTokens->deleteToken($token);
+            } catch (Throwable) {
+                $deleted = false;
+            }
+
+            if (! $deleted) {
+                Log::warning('billing.payment_method.provider_delete_failed', [
+                    'user_id' => $userId,
+                    'reason' => 'account_closed',
+                ]);
+            }
         }
     }
 

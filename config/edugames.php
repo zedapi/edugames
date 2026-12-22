@@ -233,6 +233,25 @@ return [
         'remember_lifetime_cookie' => 'edugames_remember_lifetime',
     ],
 
+    // O-134: a deleted account closes at once, can be restored for 30 days, and is then erased.
+    // `enabled` gates the whole lifecycle: while it is false the deletion purges exactly what it
+    // purged before this build, no restore door opens and the sweep erases nothing, so the
+    // published privacy text stays true until the text and this flag ship together.
+    'account_deletion' => [
+        'enabled' => (bool) env('ACCOUNT_DELETION_WINDOW_ENABLED', false),
+        // The privacy text renders this number, and a published legal version is hashed, so it is
+        // frozen with the text once that version is published.
+        'window_days' => (int) env('ACCOUNT_DELETION_WINDOW_DAYS', 30),
+        // Accounts closed before this date are never swept: they were deleted under the old,
+        // irreversible promise, and erasing them is a mass change needing the owner's approval.
+        'effective_from' => env('ACCOUNT_DELETION_EFFECTIVE_FROM'),
+        'fingerprint_secret' => env('ACCOUNT_FINGERPRINT_SECRET'),
+        'fingerprint_key_version' => (int) env('ACCOUNT_FINGERPRINT_KEY_VERSION', 1),
+        // Rotation keeps the old secrets here as `<version>:<secret>` pairs: dropping one
+        // un-matches every fingerprint written under it, which is a second gift per address.
+        'fingerprint_retired_secrets' => env('ACCOUNT_FINGERPRINT_RETIRED_SECRETS'),
+    ],
+
     'recaptcha' => [
         // Security gate: stays in .env so it cannot be turned off from the admin UI.
         'enabled' => env('APP_ENV') !== 'testing' && (bool) env('RECAPTCHA_ENABLED', false),
