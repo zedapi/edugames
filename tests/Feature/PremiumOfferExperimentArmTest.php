@@ -293,3 +293,82 @@ it('still allows every other field to move on a running campaign', function (): 
 
     expect($campaign->fresh()->is_active)->toBeFalse();
 });
+
+function armAdmittedBuyer(array $overrides = []): ?User
+{
+    foreach (range(1, 40) as $ignored) {
+        $candidate = armBuyer($overrides);
+
+        if (armBucket((int) $candidate->getKey(), 'arm-test', 'salt-a') < 50) {
+            return $candidate;
+        }
+    }
+
+    return null;
+}
+
+it('tests eligibility once a day for the holder of an open offer', function (): void {
+    $buyer = armAdmittedBuyer();
+
+    expect($buyer)->not->toBeNull();
+    expect(armOffers()->offerFor($buyer))->toBeInstanceOf(PremiumOffer::class);
+
+    app()->forgetInstance(PremiumOfferService::class);
+
+    DB::enableQueryLog();
+    armOffers()->offerFor($buyer->fresh());
+    $queries = array_column(DB::getQueryLog(), 'query');
+    DB::disableQueryLog();
+
+    // `ai_material_attempts` is read by the activity probe and by nothing else on this path, so
+    // its absence is the eligibility test standing down on the holder's second render.
+    $probes = array_values(array_filter(
+        $queries,
+        fn (string $sql): bool => str_contains($sql, 'ai_material_attempts'),
+    ));
+
+    expect($probes)->toBe([]);
+    expect(armEvents($this->recorded, 'offer_arm_treatment'))->toHaveCount(1);
+});
+
+it('spends the treatment claim on a holder who does not yet qualify', function (): void {
+    $buyer = armAdmittedBuyer(['last_login_at' => now()->subDays(90)]);
+
+    expect($buyer)->not->toBeNull();
+
+    PremiumOffer::query()->create([
+        'public_id' => bin2hex(random_bytes(12)),
+        'user_id' => $buyer->getKey(),
+        'campaign_id' => $this->campaign->getKey(),
+        'plan_id' => $this->plan->getKey(),
+        'stage' => 1,
+        'attempt' => 1,
+        'discount_bps' => 3000,
+        'status' => PremiumOffer::STATUS_GRANTED,
+        'granted_at' => now()->subHour(),
+        'expires_at' => now()->addDay(),
+    ]);
+
+    expect(armOffers()->offerFor($buyer))->toBeInstanceOf(PremiumOffer::class);
+    expect(armEvents($this->recorded, 'offer_arm_treatment'))->toHaveCount(0);
+
+    $buyer->forceFill(['last_login_at' => now()])->save();
+    app()->forgetInstance(PremiumOfferService::class);
+
+    expect(armOffers()->offerFor($buyer->fresh()))->toBeInstanceOf(PremiumOffer::class);
+    expect(armEvents($this->recorded, 'offer_arm_treatment'))->toHaveCount(0);
+});
+
+it('spends the treatment claim before the grant path tests eligibility', function (): void {
+    $buyer = armAdmittedBuyer(['last_login_at' => now()->subDays(90)]);
+
+    expect($buyer)->not->toBeNull();
+    expect(armOffers()->offerFor($buyer))->toBeNull();
+    expect(armEvents($this->recorded, 'offer_arm_treatment'))->toHaveCount(0);
+
+    $buyer->forceFill(['last_login_at' => now()])->save();
+    app()->forgetInstance(PremiumOfferService::class);
+
+    expect(armOffers()->offerFor($buyer->fresh()))->toBeInstanceOf(PremiumOffer::class);
+    expect(armEvents($this->recorded, 'offer_arm_treatment'))->toHaveCount(0);
+});

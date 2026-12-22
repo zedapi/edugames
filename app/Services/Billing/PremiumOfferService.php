@@ -126,11 +126,16 @@ class PremiumOfferService
 
         $open = $this->openOfferFor($user, $campaign);
 
+        // Claimed before the eligibility test, as the control branch claims: it is what keeps the
+        // test off every render a holder makes, and it leaves both arms spending the day on the
+        // same first sighting rather than on the first sighting that qualifies.
+        $firstSightingToday = $this->firstArmSightingToday($user, $campaign, self::ARM_TREATMENT);
+
         if ($open instanceof PremiumOffer) {
             // The offer still renders for a holder who has since stopped qualifying, but the arm row
             // does not: the control arm is drawn through this same test every day, so recording the
             // holder unconditionally would compare two populations admitted under different rules.
-            if ($this->isEligible($user)) {
+            if ($firstSightingToday && $this->isEligible($user)) {
                 $this->recordTreatmentArm($user, $campaign);
             }
 
@@ -141,22 +146,22 @@ class PremiumOfferService
             return null;
         }
 
-        $this->recordTreatmentArm($user, $campaign);
+        if ($firstSightingToday) {
+            $this->recordTreatmentArm($user, $campaign);
+        }
 
         return $this->grant($user, $campaign);
     }
 
     private function recordTreatmentArm(User $user, PremiumOfferCampaign $campaign): void
     {
-        if ($this->firstArmSightingToday($user, $campaign, self::ARM_TREATMENT)) {
-            $this->analytics->recordUserEvent('offer_arm_'.self::ARM_TREATMENT, $user, $campaign->key);
-        }
+        $this->analytics->recordUserEvent('offer_arm_'.self::ARM_TREATMENT, $user, $campaign->key);
     }
 
     /**
      * One claim per buyer, arm and day. The daily fold already keys its rows on actor, event and
      * context, so a repeated increment cannot inflate the population a row count reads; the claim
-     * is what keeps the eligibility test behind the control arm off every page render. A store
+     * is what keeps the eligibility test behind both arms off every page render. A store
      * that refuses it counts nothing rather than counting an uneligible buyer.
      */
     private function firstArmSightingToday(User $user, PremiumOfferCampaign $campaign, string $arm): bool
