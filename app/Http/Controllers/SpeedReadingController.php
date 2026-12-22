@@ -112,7 +112,7 @@ class SpeedReadingController extends Controller
                 'speak_path' => SpeechEndpoints::speakPath(),
                 'voice' => (string) config('speech.voice'),
                 'matcher' => (array) config('speech.matcher'),
-                'pricing_url' => Localization::path('/pricing'),
+                'pricing_url' => $readAloud === ReadAloudAvailability::LOCKED ? Localization::path('/pricing') : null,
             ],
             'durations' => ReadingProbeSession::durations(),
             'languageName' => \App\Support\ContentLanguages::map()[$passage->language]['native']

@@ -74,6 +74,32 @@ it('offers the mode group to a paying reader with the socket it will open', func
     expect($html)->not->toContain(__('speed_reading.board.mode_locked'));
 });
 
+it('keeps the option out of the toggle group while it cannot be chosen', function (): void {
+    $passage = modePassage();
+
+    $locked = modeBoard($passage, modeReader('free'));
+    expect($locked)->toContain(__('speed_reading.board.mode_locked_action'));
+    expect($locked)->not->toContain('readAloudChosen ? \'true\' : \'false\'');
+
+    $open = modeBoard($passage, modeReader('premium'));
+    expect($open)->toContain('readAloudChosen ? \'true\' : \'false\'');
+    expect($open)->not->toContain(__('speed_reading.board.mode_locked_action'));
+});
+
+it('names the reader own allowance once today is spent', function (): void {
+    $reader = modeReader('premium');
+    $state = app(App\Services\Games\GameSessionState::class);
+    $scope = $state->userScope((int) $reader->getKey());
+    $state->putIn($scope, 'speech:day:'.now()->toDateString(), config('speech.daily_seconds_per_reader'), 3600);
+
+    $html = modeBoard(modePassage(), $reader);
+
+    expect($html)->toContain('data-sread-read-aloud="spent"');
+    expect($html)->toContain(__('speed_reading.board.mode_spent'));
+    expect($html)->toContain(__('speed_reading.board.mode_spent_action'));
+    expect($html)->not->toContain('/pricing');
+});
+
 it('locks the option and names the plan for a free reader and for a guest', function (): void {
     $passage = modePassage();
 

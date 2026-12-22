@@ -106,6 +106,9 @@ return [
         'mode_read_aloud' => 'En voz alta',
         'mode_read_aloud_description' => 'El niño lee en voz alta, las palabras que oímos se marcan en verde y usted señala los errores al terminar.',
         'mode_locked' => 'La lectura en voz alta forma parte de los planes de pago.',
+        'mode_locked_action' => 'En voz alta — forma parte de los planes de pago, abre la página de precios',
+        'mode_spent' => 'El tiempo de lectura en voz alta de hoy se ha agotado. Vuelve mañana.',
+        'mode_spent_action' => 'En voz alta — el tiempo de hoy se ha agotado',
         'guest_notice' => 'Inicie sesión para guardar el resultado de la lectura.',
     ],
 

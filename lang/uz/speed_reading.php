@@ -106,6 +106,9 @@ return [
         'mode_read_aloud' => 'Ovoz bilan',
         'mode_read_aloud_description' => 'Bola ovoz chiqarib o\'qiydi, eshitilgan so\'zlar yashil bo\'ladi, xatolarni esa o\'qish tugagach siz belgilaysiz.',
         'mode_locked' => 'Ovozli rejim pullik tariflarda ochiladi.',
+        'mode_locked_action' => 'Ovoz bilan — pullik tariflarda, narxlar sahifasini ochadi',
+        'mode_spent' => 'Bugungi ovozli o\'qish vaqti tugadi. Ertaga yangilanadi.',
+        'mode_spent_action' => 'Ovoz bilan — bugungi vaqt tugadi',
         'guest_notice' => 'Natijani saqlash uchun hisobingizga kiring.',
     ],
 

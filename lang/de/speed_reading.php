@@ -106,6 +106,9 @@ return [
         'mode_read_aloud' => 'Vorlesen',
         'mode_read_aloud_description' => 'Das Kind liest laut vor, gehörte Wörter werden grün, und die Fehler markieren Sie nach dem Lesen.',
         'mode_locked' => 'Das Vorlesen gehört zu den kostenpflichtigen Tarifen.',
+        'mode_locked_action' => 'Vorlesen — in den kostenpflichtigen Tarifen, öffnet die Preisseite',
+        'mode_spent' => 'Die Vorlesezeit für heute ist aufgebraucht. Morgen steht sie wieder zur Verfügung.',
+        'mode_spent_action' => 'Vorlesen — die Zeit für heute ist aufgebraucht',
         'guest_notice' => 'Melden Sie sich an, um das Ergebnis zu speichern.',
     ],
 

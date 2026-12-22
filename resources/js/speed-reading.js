@@ -150,6 +150,10 @@ window.speedReadingBoard = (config = {}) => ({
         return this.readAloudState === 'locked';
     },
 
+    get readAloudSpent() {
+        return this.readAloudState === 'spent';
+    },
+
     get markedCount() {
         return Object.keys(this.marks).length;
     },
@@ -278,6 +282,10 @@ window.speedReadingBoard = (config = {}) => ({
         if (mode !== 'read_aloud') {
             this.readAloudChosen = false;
 
+            return;
+        }
+
+        if (this.readAloudSpent) {
             return;
         }
 

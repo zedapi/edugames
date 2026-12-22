@@ -106,6 +106,9 @@ return [
         'mode_read_aloud' => 'Read aloud',
         'mode_read_aloud_description' => 'The child reads aloud, the words we hear turn green, and you mark the mistakes once the reading ends.',
         'mode_locked' => 'Read aloud is part of the paid plans.',
+        'mode_locked_action' => 'Read aloud — part of the paid plans, opens the pricing page',
+        'mode_spent' => 'The read-aloud time for today is used up. It returns tomorrow.',
+        'mode_spent_action' => 'Read aloud — the time for today is used up',
         'guest_notice' => 'Sign in to keep the result of this reading.',
     ],
 
