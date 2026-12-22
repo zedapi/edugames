@@ -26,6 +26,8 @@ use App\Services\Auth\WelcomeMailService;
 use App\Services\Billing\CheckoutService;
 use App\Services\Games\GuestRoundQuota;
 use App\Services\Legal\ConsentContext;
+use App\Services\Profile\AccountRestoreService;
+use App\Support\AccountDeletionWindow;
 use App\Support\AnalyticsGoals;
 use App\Support\Localization;
 use App\Support\QueryParam;
@@ -55,6 +57,7 @@ class AuthController extends Controller
         private readonly UserAuditLogService $audit,
         private readonly RegistrationAvailability $registration,
         private readonly GuestRoundQuota $guestQuota,
+        private readonly AccountRestoreService $restores,
     ) {}
 
     public function showSignIn(Request $request, CheckoutService $checkout): View
@@ -180,6 +183,18 @@ class AuthController extends Controller
             throw ValidationException::withMessages([
                 'username' => __('auth.messages.too_many_attempts', ['minutes' => 15]),
             ]);
+        }
+
+        if (! $user) {
+            // O-134: the resolver cannot see a closed account, so this is the only place the
+            // holder's own password can still open one. A wrong password falls through to the
+            // failure below and is recorded exactly as today, so the branch tells an attacker
+            // who does not hold the password nothing new.
+            $restore = $this->offerRestore($request, $login);
+
+            if ($restore instanceof RedirectResponse) {
+                return $restore;
+            }
         }
 
         if (! $user || ! Hash::check($request->string('password')->toString(), $user->password)) {
@@ -662,6 +677,160 @@ class AuthController extends Controller
             'count' => max(1, (int) ($state['count'] ?? 1)),
             'at' => (int) ($state['at'] ?? 0),
         ];
+    }
+
+    public function showAccountRestore(): RedirectResponse|View
+    {
+        $user = $this->pendingRestoreUser();
+
+        if (! $user instanceof User) {
+            return redirect()->to(Localization::path('/login'));
+        }
+
+        $viaGoogle = is_array(session('auth.pending_restore_google'));
+
+        return view('pages.auth.restore-account', [
+            'title' => __('auth.restore_account'),
+            'viaGoogle' => $viaGoogle,
+            'expiresAt' => $this->restores->expiresAt($user),
+            'resendAvailableAt' => $viaGoogle
+                ? 0
+                : $this->codes->nextResendAvailableAt($user, AuthCodeService::PURPOSE_ACCOUNT_RESTORE),
+        ]);
+    }
+
+    public function verifyAccountRestore(VerifyCodeRequest $request): RedirectResponse
+    {
+        $user = $this->pendingRestoreUser();
+
+        if (! $user instanceof User) {
+            return redirect()->to(Localization::path('/login'))
+                ->withErrors(['code' => __('auth.messages.verification_session_expired')]);
+        }
+
+        if (! $this->codes->consume($user, AuthCodeService::PURPOSE_ACCOUNT_RESTORE, $request->string('code')->toString())) {
+            return back()->withErrors(['code' => __('auth.messages.invalid_or_expired_code')]);
+        }
+
+        $restored = $this->restores->restore($user, AccountRestoreService::VIA_PASSWORD);
+
+        if (! $restored instanceof User) {
+            session()->forget(['auth.pending_restore_user_id', 'auth.pending_restore_google']);
+
+            return redirect()->to(Localization::path('/login'))
+                ->withErrors(['username' => __('auth.messages.account_restore_expired')]);
+        }
+
+        session()->forget(['auth.pending_restore_user_id', 'auth.pending_restore_google']);
+        $request->session()->regenerate();
+
+        $this->loginUser($request, $restored, false, 'password');
+        $this->audit->recordAction($restored, 'profile.account.restored', $request, [
+            'via' => AccountRestoreService::VIA_PASSWORD,
+        ]);
+
+        return redirect()->to($this->users->afterLoginPath())
+            ->with('status', __('auth.messages.account_restored'));
+    }
+
+    public function resendAccountRestoreCode(ResendVerificationCodeRequest $request): RedirectResponse
+    {
+        $user = $this->pendingRestoreUser();
+
+        if (! $user instanceof User) {
+            return redirect()->to(Localization::path('/login'));
+        }
+
+        if ($this->codes->secondsUntilResend($user, AuthCodeService::PURPOSE_ACCOUNT_RESTORE) > 0) {
+            return back()->with('status', __('auth.messages.resend_cooldown'));
+        }
+
+        $issued = $this->codes->issue($user, AuthCodeService::PURPOSE_ACCOUNT_RESTORE, app()->getLocale());
+
+        if (! $issued->isSent()) {
+            return back()->withErrors(['code' => __('auth.messages.mail_send_failed')]);
+        }
+
+        return back()->with('status', __('auth.messages.account_restore_code_sent'));
+    }
+
+    /**
+     * The Google door: the OAuth flow already proved control of the address, so the restore is
+     * confirmed here and the sign-in starts again, where the service that owns linking creates
+     * the `social_accounts` row the close removed.
+     */
+    public function confirmGoogleRestore(Request $request): RedirectResponse
+    {
+        $user = $this->pendingRestoreUser();
+
+        if (! $user instanceof User || ! is_array(session('auth.pending_restore_google'))) {
+            return redirect()->to(Localization::path('/login'));
+        }
+
+        $restored = $this->restores->restore($user, AccountRestoreService::VIA_GOOGLE);
+
+        session()->forget(['auth.pending_restore_user_id', 'auth.pending_restore_google']);
+
+        if (! $restored instanceof User) {
+            return redirect()->to(Localization::path('/login'))
+                ->withErrors(['username' => __('auth.messages.account_restore_expired')]);
+        }
+
+        $this->audit->recordAction($restored, 'profile.account.restored', $request, [
+            'via' => AccountRestoreService::VIA_GOOGLE,
+        ]);
+
+        return redirect()->to('/auth/google/redirect?action=login')
+            ->with('status', __('auth.messages.account_restored_sign_in'));
+    }
+
+    /**
+     * Issues a restore code when the login names a closed account inside its window and the
+     * password verifies. Null for every other case, so the caller's own failure path answers.
+     */
+    private function offerRestore(Request $request, string $login): ?RedirectResponse
+    {
+        if (! AccountDeletionWindow::enabled()) {
+            return null;
+        }
+
+        $closed = $this->users->findClosedLoginUser($login);
+
+        if (! $this->restores->restorable($closed)
+            || ! Hash::check($request->string('password')->toString(), (string) $closed?->password)) {
+            return null;
+        }
+
+        session(['auth.pending_restore_user_id' => $closed->getKey()]);
+        session()->forget('auth.pending_restore_google');
+
+        if ($this->codes->secondsUntilResend($closed, AuthCodeService::PURPOSE_ACCOUNT_RESTORE) > 0) {
+            return redirect()->to(Localization::path('/account/restore'))
+                ->with('status', __('auth.messages.resend_cooldown'));
+        }
+
+        $issued = $this->codes->issue($closed, AuthCodeService::PURPOSE_ACCOUNT_RESTORE, app()->getLocale());
+
+        if (! $issued->isSent()) {
+            return redirect()->to(Localization::path('/account/restore'))
+                ->withErrors(['code' => __('auth.messages.mail_send_failed')]);
+        }
+
+        return redirect()->to(Localization::path('/account/restore'))
+            ->with('status', __('auth.messages.account_restore_code_sent'));
+    }
+
+    private function pendingRestoreUser(): ?User
+    {
+        $id = (int) session('auth.pending_restore_user_id', 0);
+
+        if ($id < 1) {
+            return null;
+        }
+
+        $user = User::onlyTrashed()->whereKey($id)->first();
+
+        return $this->restores->restorable($user) ? $user : null;
     }
 
     private function loginUser(

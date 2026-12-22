@@ -121,6 +121,7 @@ return [
     'account_delete_warning_profile' => 'Profil und Inhalte werden gelöscht.',
     'account_delete_warning_content' => 'Hochgeladene Dateien werden bereinigt.',
     'account_delete_warning_sessions' => 'Aktive Sitzungen werden beendet.',
+    'account_delete_warning_window' => 'Sie können das Konto :days Tage lang mit Ihrem Passwort wiederherstellen; danach werden Name, E-Mail und private Materialien endgültig gelöscht.',
     'account_delete_password_text' => 'Geben Sie Ihr aktuelles Passwort ein.',
     'account_delete_google_text' => 'Bestätigen Sie mit demselben Google-Konto.',
     'account_delete_google_action' => 'Mit Google bestätigen',

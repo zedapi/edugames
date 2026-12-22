@@ -9,6 +9,7 @@ use App\Models\PlanFeature;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing\FreeSubscriptionService;
+use App\Services\Games\GameSetQuota;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -321,6 +322,75 @@ class MaterialUsageService
             'period_starts_at' => $bucket['period_starts_at'],
             'subscription' => $subscription,
         ];
+    }
+
+    /**
+     * O-134: the address behind this account already had its one-time gift, so the grant it was
+     * just handed opens with its lifetime allowances already spent. Written here rather than in
+     * the billing service, because the bucket key — and the per-surface partition a scoped plan
+     * meters on — belongs to this meter.
+     *
+     * Never lowers a counter: an existing row is raised to the limit and left alone above it.
+     */
+    public function markLifetimeAllowancesSpent(User $user, Subscription $grant): int
+    {
+        $marked = 0;
+
+        $features = PlanFeature::query()
+            ->where('plan_id', $grant->plan_id)
+            ->where('period', 'lifetime')
+            ->get();
+
+        foreach ($features as $feature) {
+            if ($feature->unlimited) {
+                continue;
+            }
+
+            $limit = max(0, (int) $feature->limit_value);
+
+            if ($limit < 1) {
+                continue;
+            }
+
+            foreach ($this->meteredScopesFor($grant, $feature) as $scope) {
+                // Through the same writer `consume()` uses, so the row carries the period
+                // columns and survives the same insert race.
+                $usage = $this->usageRecord($user, $grant, $feature, $scope);
+
+                if ((int) $usage->used_count >= $limit) {
+                    continue;
+                }
+
+                $usage->forceFill(['used_count' => $limit])->save();
+                $marked++;
+            }
+        }
+
+        return $marked;
+    }
+
+    /**
+     * Every bucket one feature can be metered on for this plan: the shared pool, or one per
+     * creation surface when the plan scopes the feature. The surface list is asked of
+     * `GameSetQuota` rather than repeated here, and resolved at call time because that service
+     * is built on this one.
+     *
+     * @return list<string>
+     */
+    private function meteredScopesFor(Subscription $grant, PlanFeature $feature): array
+    {
+        $planCode = (string) ($grant->plan->code ?? '');
+        $scoped = in_array(
+            (string) $feature->feature_key,
+            (array) config('plans.scoped_features.'.$planCode, []),
+            true,
+        );
+
+        if (! $scoped) {
+            return [''];
+        }
+
+        return app(GameSetQuota::class)->surfaces();
     }
 
     private function bucketSubscription(User $user, Subscription $subscription, PlanFeature $feature): Subscription

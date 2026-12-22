@@ -1,0 +1,206 @@
+<?php
+
+namespace App\Services\Profile;
+
+use App\Models\PaymentReceipt;
+use App\Models\User;
+use App\Services\Admin\AdminAuditLogService;
+use App\Support\AccountDeletionWindow;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
+use Throwable;
+
+/**
+ * O-134: when the restore window ends, the account's identity is erased for good. The row stays —
+ * eight RESTRICT keys reach `users` and the payments, consents and support history are kept — so
+ * erasure means overwriting what identifies the holder, not deleting the record.
+ */
+class AccountErasureService
+{
+    public function __construct(
+        private readonly AccountDeletionService $deletions,
+        private readonly AdminAuditLogService $audit,
+    ) {}
+
+    /**
+     * @return array<string, bool> the account's closed-window facts, for the caller's log line
+     */
+    public function erase(User $user): array
+    {
+        $userId = (int) $user->getKey();
+
+        if ($userId < 1 || ! $user->trashed() || $user->self_erased_at === null) {
+            throw new RuntimeException('Only a closed account its own holder deleted may be erased.');
+        }
+
+        if ($user->identity_erased_at !== null) {
+            throw new RuntimeException('This account was already erased.');
+        }
+
+        $email = strtolower(trim((string) $user->getAttribute('email')));
+        $fingerprint = AccountDeletionWindow::fingerprint($email);
+
+        if ($fingerprint === null) {
+            // Fail closed: without the secret the fingerprint would be unmatchable, and the
+            // erasure would hand the address a second one-time gift.
+            throw new RuntimeException('No fingerprint secret is configured; the erasure wrote nothing.');
+        }
+
+        $giftSpent = $this->lifetimeAllowanceSpent($userId);
+        $mediaAssetIds = [];
+
+        DB::transaction(function () use ($userId, $fingerprint, $giftSpent, &$mediaAssetIds): void {
+            User::query()->withTrashed()->whereKey($userId)->lockForUpdate()->first(['id']);
+
+            $mediaAssetIds = $this->deletions->purgeDeferredContent($userId);
+            $this->rememberGiftAddress($fingerprint, $giftSpent);
+            $this->clearPaymentTraces($userId);
+
+            User::query()->withTrashed()->whereKey($userId)->update([
+                'name' => 'erased',
+                'email' => sprintf('erased+%d@users.invalid', $userId),
+                'username' => null,
+                // Random characters, never random bytes: bcrypt refuses a NUL byte.
+                'password' => bcrypt(Str::random(64)),
+                'remember_token' => null,
+                'email_verified_at' => null,
+                'locale' => null,
+                'last_login_at' => null,
+                'password_changed_at' => null,
+                'referral_code' => null,
+                'identity_erased_at' => now(),
+            ]);
+        });
+
+        $this->deletions->purgeMediaAssets($mediaAssetIds, $userId);
+        $this->deleteReceiptFiles($userId);
+        $this->deletions->flushCaches($userId);
+
+        $this->audit->record(
+            null,
+            null,
+            'user.erased',
+            __('admin.audit.summaries.user_erased'),
+            context: ['user_id' => $userId, 'gift_spent' => $giftSpent],
+        );
+
+        Log::info('profile.account_erased', [
+            'user_id' => $userId,
+            'gift_spent' => $giftSpent,
+            'media_assets' => count($mediaAssetIds),
+        ]);
+
+        return ['gift_spent' => $giftSpent];
+    }
+
+    /**
+     * The one fact the fingerprint carries: whether this address already had its one-time gift.
+     * `gift_spent` only ever turns on — an address that took the gift, was erased, registered
+     * again, took nothing and was erased again must not fall back to a fresh gift.
+     */
+    private function rememberGiftAddress(string $fingerprint, bool $giftSpent): void
+    {
+        if (! Schema::hasTable('gift_address_fingerprints')) {
+            return;
+        }
+
+        $keyVersion = AccountDeletionWindow::keyVersion();
+
+        $existing = DB::table('gift_address_fingerprints')
+            ->where('email_fingerprint', $fingerprint)
+            ->where('key_version', $keyVersion)
+            ->lockForUpdate()
+            ->first();
+
+        if ($existing === null) {
+            DB::table('gift_address_fingerprints')->insert([
+                'email_fingerprint' => $fingerprint,
+                'key_version' => $keyVersion,
+                'gift_spent' => $giftSpent,
+                'erased_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return;
+        }
+
+        DB::table('gift_address_fingerprints')
+            ->where('id', $existing->id)
+            ->update([
+                'gift_spent' => (bool) $existing->gift_spent || $giftSpent,
+                'erased_at' => now(),
+                'updated_at' => now(),
+            ]);
+    }
+
+    private function lifetimeAllowanceSpent(int $userId): bool
+    {
+        if (! Schema::hasTable('feature_usages') || ! Schema::hasTable('plan_features')) {
+            return false;
+        }
+
+        return DB::table('feature_usages')
+            ->join('subscriptions', 'subscriptions.id', '=', 'feature_usages.subscription_id')
+            ->join('plan_features', function ($join): void {
+                $join->on('plan_features.plan_id', '=', 'subscriptions.plan_id')
+                    ->on('plan_features.feature_key', '=', 'feature_usages.feature_key');
+            })
+            ->where('feature_usages.user_id', $userId)
+            ->where('plan_features.period', 'lifetime')
+            ->where(fn ($spent) => $spent
+                ->where('feature_usages.used_count', '>', 0)
+                ->orWhere('feature_usages.credits_used', '>', 0))
+            ->exists();
+    }
+
+    /**
+     * D-4 keeps the amount, the date and the document number. The caller's IP and the geo
+     * context it was read with are neither, on the payment or on the intent that opened it.
+     */
+    private function clearPaymentTraces(int $userId): void
+    {
+        foreach (['payments', 'payment_intents'] as $table) {
+            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'client_ip')) {
+                continue;
+            }
+
+            $values = ['client_ip' => null];
+
+            if (Schema::hasColumn($table, 'geoip_context')) {
+                $values['geoip_context'] = null;
+            }
+
+            DB::table($table)->where('user_id', $userId)->update($values);
+        }
+    }
+
+    /**
+     * The rendered receipt names the buyer, so the file goes. The row stays as the payment's
+     * own evidence, and a re-render after erasure carries no buyer at all.
+     */
+    private function deleteReceiptFiles(int $userId): void
+    {
+        if (! Schema::hasTable('payment_receipts') || ! Schema::hasTable('payments')) {
+            return;
+        }
+
+        PaymentReceipt::query()
+            ->whereIn('payment_id', DB::table('payments')->where('user_id', $userId)->select('id'))
+            ->get()
+            ->each(function (PaymentReceipt $receipt): void {
+                try {
+                    Storage::disk((string) $receipt->disk)->delete((string) $receipt->path);
+                } catch (Throwable $exception) {
+                    Log::warning('profile.account_erasure_receipt_file_failed', [
+                        'receipt_id' => (int) $receipt->getKey(),
+                        'exception' => $exception::class,
+                    ]);
+                }
+            });
+    }
+}

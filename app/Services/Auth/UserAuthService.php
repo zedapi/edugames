@@ -11,6 +11,7 @@ use App\Services\Analytics\CampaignAttributionService;
 use App\Services\Billing\FreeSubscriptionService;
 use App\Services\Legal\ConsentContext;
 use App\Services\Legal\ConsentService;
+use App\Services\Profile\AccountRestoreService;
 use App\Services\Referrals\ReferralService;
 use App\Support\Localization;
 use Illuminate\Database\Eloquent\Collection;
@@ -31,6 +32,7 @@ class UserAuthService
         private readonly LoginUserResolver $loginUsers,
         private readonly CampaignAttributionService $attribution,
         private readonly ReferralService $referrals,
+        private readonly AccountRestoreService $restores,
     ) {}
 
     public function createPasswordUser(array $data, ConsentContext $consent): User
@@ -81,6 +83,11 @@ class UserAuthService
     public function findLoginUser(string $login): ?User
     {
         return $this->loginUsers->resolve($login);
+    }
+
+    public function findClosedLoginUser(string $login): ?User
+    {
+        return $this->loginUsers->resolveClosed($login);
     }
 
     public function ensureCanLogin(User $user): void
@@ -179,7 +186,23 @@ class UserAuthService
 
             // users_email_unique covers soft-deleted rows, so a deleted owner would turn the
             // INSERT below into a duplicate-key 500 instead of an answerable error.
-            if (User::onlyTrashed()->where('email', $email)->exists()) {
+            $closed = User::onlyTrashed()->where('email', $email)->first();
+
+            if ($closed instanceof User) {
+                // O-134: inside the window the refusal becomes the restore offer. The address is
+                // the only key left — the social link went with the close — so a Google account
+                // whose address has since changed does not reach this branch at all.
+                if ($this->restores->restorable($closed)) {
+                    session([
+                        'auth.pending_restore_user_id' => $closed->getKey(),
+                        'auth.pending_restore_google' => ['email' => $email],
+                    ]);
+
+                    throw ValidationException::withMessages([
+                        'google' => __('auth.messages.google_account_restore_offered'),
+                    ]);
+                }
+
                 throw ValidationException::withMessages([
                     'google' => __('auth.messages.google_account_deleted'),
                 ]);

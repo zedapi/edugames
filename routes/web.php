@@ -1205,6 +1205,10 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         Route::get('/forgot-password/reset', [AuthController::class, 'showForgotPasswordReset'])->name('forgot-password.reset');
         Route::post('/forgot-password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:auth.password-reset.update');
         Route::post('/forgot-password/resend', [AuthController::class, 'resendForgotPasswordCode'])->middleware('throttle:auth.password-reset.resend');
+        Route::get('/account/restore', [AuthController::class, 'showAccountRestore'])->name('account.restore');
+        Route::post('/account/restore', [AuthController::class, 'verifyAccountRestore'])->middleware('throttle:auth.account-restore.verify');
+        Route::post('/account/restore/resend', [AuthController::class, 'resendAccountRestoreCode'])->middleware('throttle:auth.account-restore.resend');
+        Route::post('/account/restore/google', [AuthController::class, 'confirmGoogleRestore'])->middleware('throttle:auth.account-restore.verify');
         Route::get('/register/verify', [AuthController::class, 'showRegisterVerify'])->name('register.verify');
         Route::post('/register/verify', [AuthController::class, 'verifyRegister'])->middleware('throttle:auth.register.verify');
         Route::post('/register/verify/resend', [AuthController::class, 'resendRegisterCode'])->middleware('throttle:auth.register.resend');
@@ -1404,6 +1408,7 @@ Route::get('/{path}', function (Request $request, string $path) use ($localeRedi
         'forgot-password/verify',
         'forgot-password/reset',
         'register/verify',
+        'account/restore',
     ];
 
     if (! LibrarySupport::isFrozen()) {
