@@ -132,6 +132,7 @@ return [
         'not_saved' => 'Natija saqlanmadi — saqlash uchun hisobingizga kiring.',
         'reader' => 'O\'quvchi',
         'title' => 'Natija',
+        'read_aloud' => 'So\'zlarni eshitgani bo\'yicha kompyuter belgiladi; xatolarni esa faqat sizning bosishlaringiz yozdi.',
         'wcpm' => 'Daqiqasiga to\'g\'ri so\'z',
         'accuracy' => 'Aniqlik',
         'words_read' => 'O\'qilgan so\'zlar',

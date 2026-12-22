@@ -132,6 +132,7 @@ return [
         'not_saved' => 'This result was not saved — sign in to keep it.',
         'reader' => 'Reader',
         'title' => 'Result',
+        'read_aloud' => 'The words were marked by the computer as it heard them; only your taps recorded errors.',
         'wcpm' => 'Words correct per minute',
         'accuracy' => 'Accuracy',
         'words_read' => 'Words read',

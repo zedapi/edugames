@@ -75,7 +75,6 @@ const shown = (target, selector) => target.evaluate((css) => {
     return box.width > 0 && box.height > 0;
 }, selector);
 
-const pillWithIcon = (name) => `.game-play-topbar__start [data-icon="${name}"]`;
 
 for (const viewport of [
     { name: 'desktop', width: 1280, height: 900 },
@@ -112,6 +111,49 @@ for (const viewport of [
 
                 expect(await shown(target, '.sread-controls .sread-button--error')).toBe(false);
                 expect(await shown(target, '.sread-credit')).toBe(true);
+            });
+
+            test('the brand stays centred while the microphone pill stands', async ({ page: target }) => {
+                await open(target, locale);
+
+                // The recording pill joins the start cell and the errors pill stands down from
+                // the end cell: the swing in that balance is what moves the brand column.
+                for (const state of [{ ...RUNNING, capturing: true, micOff: false }, { ...RUNNING, capturing: false, micOff: true }]) {
+                    await drive(target, state);
+
+                    const offset = await target.evaluate(() => {
+                        const brand = document.querySelector('.game-play-topbar__brand');
+                        const bar = document.querySelector('.game-play-topbar');
+
+                        if (! brand || ! bar) {
+                            return null;
+                        }
+
+                        const mark = brand.getBoundingClientRect();
+                        const row = bar.getBoundingClientRect();
+
+                        return Math.abs((mark.left + mark.width / 2) - (row.left + row.width / 2));
+                    });
+
+                    expect(offset).not.toBeNull();
+                    expect(offset).toBeLessThanOrEqual(20);
+                }
+            });
+
+            test('the microphone-off pill keeps its icon on the narrowest phone', async ({ page: target }) => {
+                await open(target, locale);
+                await drive(target, { ...RUNNING, capturing: false, micOff: true, refusal: 'socket_lost' });
+
+                // Below 360px an untoned pill hides its icon, which left the board's only
+                // answer to a closed microphone as a bare dot.
+                const visible = await target.evaluate(() => {
+                    const pill = document.querySelector('.game-play-topbar__pill--warning');
+                    const glyph = pill ? pill.querySelector('svg') : null;
+
+                    return glyph ? getComputedStyle(glyph).display !== 'none' && glyph.getBoundingClientRect().width > 0 : null;
+                });
+
+                expect(visible).toBe(true);
             });
 
             test('no read-aloud row scrolls sideways', async ({ page: target }) => {
