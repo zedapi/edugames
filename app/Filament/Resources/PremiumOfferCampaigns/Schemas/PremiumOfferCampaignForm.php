@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\PremiumOfferCampaigns\Schemas;
 
 use App\Models\Plan;
+use App\Models\PremiumOfferCampaign;
 use App\Support\Money;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
@@ -10,6 +11,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Str;
 
 class PremiumOfferCampaignForm
 {
@@ -54,6 +56,14 @@ class PremiumOfferCampaignForm
                             ->default(0)
                             ->required()
                             ->helperText(__('admin.premium_offer_campaigns.rollout_help')),
+                        TextInput::make('rollout_salt')
+                            ->label(__('admin.premium_offer_campaigns.rollout_salt'))
+                            ->prefixIcon('heroicon-o-lock-closed')
+                            ->maxLength(64)
+                            ->default(fn (): string => Str::random(24))
+                            ->disabled(fn (?PremiumOfferCampaign $record): bool => $record !== null)
+                            ->dehydrated()
+                            ->helperText(__('admin.premium_offer_campaigns.rollout_salt_help')),
                         TextInput::make('granted_cap')
                             ->label(__('admin.premium_offer_campaigns.cap'))
                             ->prefixIcon('heroicon-o-stop-circle')

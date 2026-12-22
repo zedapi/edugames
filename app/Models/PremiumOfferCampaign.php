@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use RuntimeException;
 
 /**
  * One run of the staged discount programme. The ladder it drives is fixed at 30/50/70 in
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon|null $starts_at
  * @property \Illuminate\Support\Carbon|null $ends_at
  * @property int $rollout_percentage
+ * @property string|null $rollout_salt
  * @property int $granted_cap
  * @property int $granted_count
  * @property int $offer_lifetime_hours
@@ -36,6 +38,7 @@ class PremiumOfferCampaign extends Model
         'starts_at',
         'ends_at',
         'rollout_percentage',
+        'rollout_salt',
         'granted_cap',
         'offer_lifetime_hours',
         'stage_gap_days',
@@ -58,6 +61,20 @@ class PremiumOfferCampaign extends Model
             'cooldown_days' => 'integer',
             'min_charge_minor' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(static function (self $campaign): void {
+            // A re-drawn salt moves buyers between the arms a run has already measured, and no
+            // recorded counter can be re-attributed afterwards. The admin form disables the
+            // field; this refuses the write whatever reaches the model.
+            if ($campaign->exists
+                && $campaign->isDirty('rollout_salt')
+                && $campaign->offers()->exists()) {
+                throw new RuntimeException('The bucket salt is fixed once a campaign has granted an offer: changing it re-draws every arm already measured.');
+            }
+        });
     }
 
     public function plan(): BelongsTo

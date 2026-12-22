@@ -1372,6 +1372,8 @@ return [
         'kill_switch_help' => 'Off means no offers are granted and none are displayed. Offers already carried into checkout stay redeemable until they expire.',
         'rollout' => 'Rollout',
         'rollout_help' => 'The share of eligible buyers admitted. Ships at zero.',
+        'rollout_salt' => 'Bucket salt',
+        'rollout_salt_help' => 'Fixes which buyers the rollout share admits. Set once, at creation, and never editable after: changing it re-draws every bucket and loses the arm a measured buyer was in.',
         'cap' => 'Offer cap',
         'cap_help' => 'The hard ceiling on offers this campaign may grant.',
         'min_charge' => 'Minimum charge',
