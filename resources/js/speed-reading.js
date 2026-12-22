@@ -773,6 +773,10 @@ window.speedReadingBoard = (config = {}) => ({
             return `${word} — ${config.messages?.[state] || state}`;
         }
 
+        if (this.isSpeaking(index)) {
+            return `${word} — ${config.messages?.speaking || ''}`.trim();
+        }
+
         return this.isCurrent(index) ? `${word} — ${config.messages?.current || ''}`.trim() : word;
     },
 

@@ -238,7 +238,7 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         'current_period_ends_at' => $now->copy()->addMonth()->endOfDay(),
     ]);
 
-    foreach (['uz', 'de', 'ru'] as $locale) {
+    foreach (['uz', 'de', 'ru', 'en', 'es'] as $locale) {
         $boards[$locale.'_read_aloud'] = readingBoardMarkup(
             (string) $this->actingAs($reader)->get('/'.$locale.'/games/speed-reading/'.$passage->public_id)->assertOk()->getContent(),
             url('/'),
@@ -274,6 +274,8 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         ->and((string) ($stored['boards']['de_read_aloud'] ?? ''))->toBe($boards['de_read_aloud'])
         ->and((string) ($stored['boards']['ru'] ?? ''))->toBe($boards['ru'])
         ->and((string) ($stored['boards']['ru_read_aloud'] ?? ''))->toBe($boards['ru_read_aloud'])
+        ->and((string) ($stored['boards']['en_read_aloud'] ?? ''))->toBe($boards['en_read_aloud'])
+        ->and((string) ($stored['boards']['es_read_aloud'] ?? ''))->toBe($boards['es_read_aloud'])
         ->and($stored['entries'] ?? null)->toBe($fixture['entries'])
         ->and((string) ($stored['scene'] ?? ''))->toBe($scene)
         ->and((string) ($stored['consents']['uz'] ?? ''))->toBe($consents['uz'])

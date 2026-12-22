@@ -94,6 +94,7 @@ return [
         'countdown_go' => 'Go',
         'remaining' => 'Time left',
         'state_current' => 'next',
+        'state_speaking' => 'the computer is reading it out',
         'font_smaller' => 'Smaller text',
         'font_larger' => 'Larger text',
         'fullscreen_enter' => 'Full screen',

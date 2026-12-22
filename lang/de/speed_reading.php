@@ -94,6 +94,7 @@ return [
         'countdown_go' => 'Los',
         'remaining' => 'Restzeit',
         'state_current' => 'nächstes',
+        'state_speaking' => 'der Computer liest es vor',
         'font_smaller' => 'Text verkleinern',
         'font_larger' => 'Text vergrößern',
         'fullscreen_enter' => 'Vollbild',

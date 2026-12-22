@@ -175,6 +175,19 @@ test('a spoken word carries the minted token and the voice', async () => {
     assert.ok(events.includes('speaking:kitob'));
 });
 
+test('the word is announced after the clearing announcement, never before it', async () => {
+    const {board, events} = harness();
+    await board.open(async () => 'tok');
+    await board.speak('bir');
+    events.length = 0;
+    await board.speak('ikki');
+
+    // The board keys its cue on the index it requested and clears on the empty
+    // announcement, so swapping these two blanks the cue for every word.
+    const speaking = events.filter((event) => event.startsWith('speaking:'));
+    assert.deepEqual(speaking, ['speaking:', 'speaking:ikki']);
+});
+
 test('a second tap replaces the audio instead of queueing it', async () => {
     const {board, stops, audio} = harness();
     await board.open(async () => 'tok');

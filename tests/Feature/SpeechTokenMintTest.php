@@ -295,3 +295,24 @@ it('frees the reading it holds so the next one can mint', function (): void {
 it('lets nobody but the signed-in reader free a reading', function (): void {
     $this->postJson('/uz/games/speech/release', ['play_token' => str_repeat('a', 40)])->assertStatus(401);
 });
+
+it('trues the day up for a reading whose claim was already freed before it was handed in', function (): void {
+    fakeMintOk();
+    $passage = speechPassage();
+    $this->actingAs($reader = speechReader());
+    $tokens = app(App\Services\Speech\SpeechTokenService::class);
+    $run = speechRun($passage);
+
+    mintSpeechToken($passage, $run)->assertOk();
+    expect($tokens->dailySecondsLeft($reader))->toBe(1620);
+
+    // The board's own order: Stop reading frees the claim, and the adult's review comes
+    // between that and the submit. The true-up keys on the charge, not on the claim.
+    $this->postJson('/uz/games/speech/release', ['play_token' => $run])->assertOk();
+    expect($tokens->dailySecondsLeft($reader))->toBe(1620);
+
+    $this->travel(60)->seconds();
+    submitProbe($passage, $run)->assertOk();
+
+    expect($tokens->dailySecondsLeft($reader))->toBe(1740);
+});
