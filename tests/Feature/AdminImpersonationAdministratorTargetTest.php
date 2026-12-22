@@ -85,17 +85,48 @@ it('forbids a superadmin from entering as the owner account', function (): void 
     expect(Auth::guard('web')->check())->toBeFalse();
 });
 
-it('leaves every administrator closed when no owner account is configured', function (): void {
+it('refuses every impersonation when no owner account is configured', function (): void {
     $superadmin = administratorTargetSuperadmin();
-    $target = User::factory()->admin()->create();
+    $administrator = User::factory()->admin()->create();
+    $ordinary = User::factory()->create();
 
     config()->set('admin.impersonation.administrator_actor_id', 0);
 
-    expect(app(AdminImpersonationService::class)->mayImpersonate($superadmin, $target))->toBeFalse();
+    $service = app(AdminImpersonationService::class);
 
-    expect(fn () => app(AdminImpersonationService::class)
-        ->start(administratorTargetRequest($target), $superadmin, $target))
+    expect($service->mayImpersonate($superadmin, $administrator))->toBeFalse()
+        ->and($service->mayImpersonate($superadmin, $ordinary))->toBeFalse();
+
+    expect(fn () => $service->start(administratorTargetRequest($administrator), $superadmin, $administrator))
         ->toThrow(AuthorizationException::class);
+
+    expect(fn () => $service->start(administratorTargetRequest($ordinary), $superadmin, $ordinary))
+        ->toThrow(AuthorizationException::class);
+});
+
+it('refuses a banned actor and a deleted target', function (): void {
+    $banned = administratorTargetSuperadmin();
+    $banned->forceFill(['is_ban' => true])->save();
+    $owner = administratorTargetSuperadmin();
+    $target = User::factory()->create();
+
+    config()->set('admin.impersonation.administrator_actor_id', $owner->getKey());
+
+    $service = app(AdminImpersonationService::class);
+
+    expect($service->mayImpersonate($banned, $target))->toBeFalse();
+
+    expect(fn () => $service->start(administratorTargetRequest($target), $banned, $target))
+        ->toThrow(AuthorizationException::class);
+
+    $target->delete();
+
+    expect($service->mayImpersonate($owner, $target))->toBeFalse();
+
+    expect(fn () => $service->start(administratorTargetRequest($target), $owner, $target))
+        ->toThrow(AuthorizationException::class);
+
+    expect(Auth::guard('web')->check())->toBeFalse();
 });
 
 it('still lets a superadmin who is not the owner account enter as an ordinary user', function (): void {

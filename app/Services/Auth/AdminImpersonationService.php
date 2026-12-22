@@ -109,13 +109,20 @@ class AdminImpersonationService
             throw new AuthorizationException;
         }
 
-        // Entering the site as another administrator belongs to one account, and that
-        // account is entered by nobody. An unset id leaves every administrator closed.
-        $ownerId = (int) config('admin.impersonation.administrator_actor_id');
-        $actorIsOwner = $ownerId > 0 && (int) $actor->getKey() === $ownerId;
-        $targetIsOwner = $ownerId > 0 && (int) $target->getKey() === $ownerId;
+        if ($actor->isBanned() || $target->trashed()) {
+            throw new AuthorizationException;
+        }
 
-        if ($targetIsOwner || ($target->hasAdminAccess() && ! $actorIsOwner)) {
+        // Entering the site as another administrator belongs to one account, and that
+        // account is entered by nobody. Without a configured id nobody is entered at all.
+        $ownerId = (int) config('admin.impersonation.administrator_actor_id');
+
+        if ($ownerId <= 0) {
+            throw new AuthorizationException;
+        }
+
+        if ((int) $target->getKey() === $ownerId
+            || ($target->hasAdminAccess() && (int) $actor->getKey() !== $ownerId)) {
             throw new AuthorizationException;
         }
     }
