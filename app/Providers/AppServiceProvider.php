@@ -286,6 +286,24 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('auth.account-restore.verify', function (Request $request) {
+            $ip = $request->ip() ?: 'unknown';
+            $sessionKey = (string) $request->session()->get('auth.pending_restore_user_id', 'guest');
+
+            return [
+                $this->authLimit('account-restore.verify|'.$ip.'|'.$sessionKey, 15, 3, 'code'),
+            ];
+        });
+
+        RateLimiter::for('auth.account-restore.resend', function (Request $request) {
+            $ip = $request->ip() ?: 'unknown';
+            $sessionKey = (string) $request->session()->get('auth.pending_restore_user_id', 'guest');
+
+            return [
+                $this->authLimit('account-restore.resend|'.$ip.'|'.$sessionKey, 60, 3, 'code'),
+            ];
+        });
+
         RateLimiter::for('auth.password-reset.update', function (Request $request) {
             $ip = $request->ip() ?: 'unknown';
             // The reset-link flow carries no session key, so the address it names separates the

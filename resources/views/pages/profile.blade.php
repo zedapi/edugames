@@ -1460,6 +1460,9 @@
                                 <p class="font-semibold">{{ __('profile.account_delete_warning_title') }}</p>
                                 <p>{{ __('profile.account_delete_warning_profile') }}</p>
                                 <p>{{ __('profile.account_delete_warning_sessions') }}</p>
+                                @if (\App\Support\AccountDeletionWindow::enabled())
+                                    <p>{{ __('profile.account_delete_warning_window', ['days' => \App\Support\AccountDeletionWindow::windowDays()]) }}</p>
+                                @endif
                             </div>
                         </div>
                     </div>

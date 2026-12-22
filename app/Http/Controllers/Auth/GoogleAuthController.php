@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Exceptions\GoogleAccountRestoreOfferedException;
 use App\Exceptions\GoogleIdentityMismatchException;
 use App\Exceptions\GoogleRegistrationRequiredException;
 use App\Exceptions\LegalArchiveUnavailableException;
@@ -244,6 +245,16 @@ class GoogleAuthController extends Controller
             }
 
             return $this->googleErrorRedirect($action, $exception->errors());
+        } catch (GoogleAccountRestoreOfferedException) {
+            $this->recordGoogleLoginFailure(
+                $request,
+                'google_oauth',
+                'account_restore_offered',
+                $auditUser,
+                $auditIdentifier,
+            );
+
+            return $this->accountRestoreRedirect();
         } catch (GoogleIdentityMismatchException $exception) {
             $this->recordGoogleLoginFailure(
                 $request,
@@ -452,6 +463,20 @@ class GoogleAuthController extends Controller
             );
 
             throw $exception;
+        } catch (GoogleAccountRestoreOfferedException) {
+            $this->recordGoogleLoginFailure(
+                $request,
+                'google_one_tap',
+                'account_restore_offered',
+                $auditUser,
+                $auditIdentifier,
+            );
+
+            return response()->json([
+                'code' => 'account_restore_offered',
+                'message' => __('auth.messages.google_account_restore_offered'),
+                'redirect' => Localization::path('/account/restore'),
+            ], 403);
         } catch (GoogleIdentityMismatchException $exception) {
             $this->recordGoogleLoginFailure(
                 $request,
@@ -715,6 +740,12 @@ class GoogleAuthController extends Controller
             'account_delete', 'reauth' => '/profile',
             default => '/login',
         };
+    }
+
+    private function accountRestoreRedirect(): RedirectResponse
+    {
+        return redirect()->to(Localization::path('/account/restore'))
+            ->with('info', __('auth.messages.google_account_restore_offered'));
     }
 
     private function googleErrorRedirect(string $action, array $errors): RedirectResponse

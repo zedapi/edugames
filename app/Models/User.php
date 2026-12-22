@@ -32,6 +32,8 @@ use Spatie\Permission\Traits\HasRoles;
  * @property \Illuminate\Support\Carbon|null $last_login_at
  * @property \Illuminate\Support\Carbon|null $password_changed_at
  * @property \Illuminate\Support\Carbon|null $deleted_at
+ * @property \Illuminate\Support\Carbon|null $self_erased_at
+ * @property \Illuminate\Support\Carbon|null $identity_erased_at
  * @property-read \App\Models\Profile|null $profile
  * @property-read \App\Models\Subscription|null $activeSubscription
  * @property-read \App\Models\OrganizationMember|null $heldSeat
@@ -86,6 +88,7 @@ class User extends Authenticatable implements FilamentUser, HasEmailAuthenticati
             'password_changed_at' => 'datetime',
             'deleted_at' => 'datetime',
             'self_erased_at' => 'datetime',
+            'identity_erased_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
