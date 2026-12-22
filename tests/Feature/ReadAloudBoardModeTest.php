@@ -128,3 +128,25 @@ it('leaves the board untouched while the feature is off', function (): void {
     expect($html)->not->toContain('data-sread-read-aloud');
     expect($html)->not->toContain('/v1/stt/live');
 });
+
+it('hands the board the passage, its language and the claim it must release', function (): void {
+    $passage = modePassage();
+    $html = modeBoard($passage, modeReader('premium'));
+
+    expect($html)->toContain('u0022passageu0022:u0022'.$passage->public_id.'u0022');
+    expect($html)->toContain('u0022languageu0022:u0022uzu0022');
+    expect($html)->toContain('/uz/games/speech/release');
+    expect($html)->toContain('u0022microphone_allowedu0022:true');
+    expect($html)->toContain('u0022Biru0022,u0022kuniu0022');
+});
+
+it('names the voice only where the mode exists, and keeps the review group everywhere', function (): void {
+    $withMode = modeBoard(modePassage(), modeReader('premium'));
+    expect($withMode)->toContain(__('speed_reading.board.voice_credit'));
+    expect($withMode)->toContain(__('speed_reading.board.review_correct'));
+    expect($withMode)->toContain(__('speed_reading.board.stop_reading'));
+
+    $withoutMode = modeBoard(modePassage('de'), modeReader('premium'));
+    expect($withoutMode)->not->toContain(__('speed_reading.board.voice_credit'));
+    expect($withoutMode)->toContain(__('speed_reading.board.review_correct'));
+});

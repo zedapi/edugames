@@ -232,3 +232,66 @@ it('opens the microphone on the reading board only while the feature is on', fun
     expect((string) $this->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->headers->get('Permissions-Policy'))
         ->toContain('microphone=(self)');
 });
+
+function submitProbe(ReadingPassage $passage, string $playToken)
+{
+    return test()->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => $playToken,
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ]);
+}
+
+it('gives the day back when the reading is handed in', function (): void {
+    fakeMintOk();
+    $passage = speechPassage();
+    $this->actingAs($reader = speechReader());
+    $tokens = app(App\Services\Speech\SpeechTokenService::class);
+    $run = speechRun($passage);
+
+    mintSpeechToken($passage, $run)->assertOk();
+    expect($tokens->dailySecondsLeft($reader))->toBe(1620);
+
+    $this->travel(60)->seconds();
+    submitProbe($passage, $run)->assertOk();
+
+    expect($tokens->dailySecondsLeft($reader))->toBe(1740);
+});
+
+it('returns no read-aloud time for a reading that never asked for the microphone', function (): void {
+    fakeMintOk();
+    $passage = speechPassage();
+    $this->actingAs($reader = speechReader());
+    $tokens = app(App\Services\Speech\SpeechTokenService::class);
+
+    $spoken = speechRun($passage);
+    mintSpeechToken($passage, $spoken)->assertOk();
+    $tokens->release($reader, $spoken);
+    expect($tokens->dailySecondsLeft($reader))->toBe(1620);
+
+    $tapped = speechRun($passage);
+    submitProbe($passage, $tapped)->assertOk();
+
+    expect($tokens->dailySecondsLeft($reader))->toBe(1620);
+});
+
+it('frees the reading it holds so the next one can mint', function (): void {
+    fakeMintOk();
+    $passage = speechPassage();
+    $this->actingAs(speechReader());
+    $first = speechRun($passage);
+
+    mintSpeechToken($passage, $first)->assertOk();
+
+    $second = speechRun($passage);
+    mintSpeechToken($passage, $second)->assertStatus(429);
+
+    $this->postJson('/uz/games/speech/release', ['play_token' => $first])
+        ->assertOk()
+        ->assertJsonPath('code', 'speech_run_released');
+
+    mintSpeechToken($passage, $second)->assertOk();
+});
+
+it('lets nobody but the signed-in reader free a reading', function (): void {
+    $this->postJson('/uz/games/speech/release', ['play_token' => str_repeat('a', 40)])->assertStatus(401);
+});

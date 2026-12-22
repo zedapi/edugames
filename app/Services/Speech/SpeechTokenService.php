@@ -48,12 +48,20 @@ final class SpeechTokenService
     {
         $scope = $this->state->userScope((int) $user->getKey());
         $reserved = $this->reservation();
+        $chargeKey = $this->chargeKey($runToken);
 
-        $this->state->exclusivelyIn($scope, $this->dayKey(), function () use ($scope, $reserved, $seconds): void {
+        $this->state->exclusivelyIn($scope, $this->dayKey(), function () use ($scope, $chargeKey, $reserved, $seconds): void {
+            // A run that reserved nothing refunds nothing: a tap reading reaching this
+            // path would otherwise return the time an earlier read-aloud run spent.
+            if ($this->state->getIn($scope, $chargeKey) === null) {
+                return;
+            }
+
             $spent = (int) $this->state->getIn($scope, $this->dayKey());
             $refund = max(0, $reserved - max(0, $seconds));
 
             $this->state->putIn($scope, $this->dayKey(), max(0, $spent - $refund), $this->secondsLeftToday());
+            $this->state->forgetIn($scope, $chargeKey);
         });
 
         $this->release($user, $runToken);
@@ -84,7 +92,7 @@ final class SpeechTokenService
     private function charge(User $user, string $runToken): void
     {
         $scope = $this->state->userScope((int) $user->getKey());
-        $chargeKey = 'speech:charged:'.hash('sha256', $runToken);
+        $chargeKey = $this->chargeKey($runToken);
         $reservation = $this->reservation();
         $limit = $this->dailyLimit();
         $dayKey = $this->dayKey();
@@ -139,6 +147,11 @@ final class SpeechTokenService
         }
 
         return ['token' => $token, 'expires_at' => $expiresAt];
+    }
+
+    private function chargeKey(string $runToken): string
+    {
+        return 'speech:charged:'.hash('sha256', $runToken);
     }
 
     private function dayKey(): string

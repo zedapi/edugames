@@ -1,7 +1,11 @@
 <?php
 
+use App\Models\Plan;
 use App\Models\ReadingPassage;
+use App\Models\Subscription;
+use App\Models\User;
 use App\Services\Reading\ReadingPassageText;
+use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 /**
@@ -211,6 +215,36 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         'syllable_split' => true,
     ]);
 
+    // The read-aloud board is a fourth rendering: its pills, its stop control and its
+    // review group are in the same two rows as the timer, and only a browser sees whether
+    // they still fit a 320px phone.
+    config()->set('speech.enabled', true);
+    config()->set('speech.languages', ['uz']);
+    config()->set('speech.socket_origin', 'https://speech.test-origin.uz');
+    $this->seed(PlansSeeder::class);
+
+    $reader = User::factory()->create();
+    $plan = Plan::query()->where('code', 'premium')->firstOrFail();
+    $now = now();
+
+    Subscription::query()->create([
+        'user_id' => $reader->id,
+        'plan_id' => $plan->id,
+        'status' => 'active',
+        'source' => 'fixture',
+        'starts_at' => $now,
+        'ends_at' => $now->copy()->addMonth()->endOfDay(),
+        'current_period_starts_at' => $now,
+        'current_period_ends_at' => $now->copy()->addMonth()->endOfDay(),
+    ]);
+
+    foreach (['uz', 'de'] as $locale) {
+        $boards[$locale.'_read_aloud'] = readingBoardMarkup(
+            (string) $this->actingAs($reader)->get('/'.$locale.'/games/speed-reading/'.$passage->public_id)->assertOk()->getContent(),
+            url('/'),
+        );
+    }
+
     $boards['uz_syllables'] = readingBoardMarkup(
         (string) $this->get('/uz/games/speed-reading/'.$split->public_id)->assertOk()->getContent(),
         url('/'),
@@ -236,6 +270,8 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
     expect((string) ($stored['boards']['uz'] ?? ''))->toBe($boards['uz'])
         ->and((string) ($stored['boards']['de'] ?? ''))->toBe($boards['de'])
         ->and((string) ($stored['boards']['uz_syllables'] ?? ''))->toBe($boards['uz_syllables'])
+        ->and((string) ($stored['boards']['uz_read_aloud'] ?? ''))->toBe($boards['uz_read_aloud'])
+        ->and((string) ($stored['boards']['de_read_aloud'] ?? ''))->toBe($boards['de_read_aloud'])
         ->and($stored['entries'] ?? null)->toBe($fixture['entries'])
         ->and((string) ($stored['scene'] ?? ''))->toBe($scene)
         ->and((string) ($stored['consents']['uz'] ?? ''))->toBe($consents['uz'])

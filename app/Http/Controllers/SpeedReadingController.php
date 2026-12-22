@@ -15,6 +15,7 @@ use App\Services\Reading\ReadingProbeSession;
 use App\Services\Reading\UzbekSyllableSplitter;
 use App\Services\Speech\ReadAloudAvailability;
 use App\Services\Speech\SpeechEndpoints;
+use App\Services\Speech\SpeechTokenService;
 use App\Support\ApiResponse;
 use App\Support\GuestBinding;
 use App\Support\Localization;
@@ -44,6 +45,7 @@ class SpeedReadingController extends Controller
         private readonly ReadingProbeSession $probeSession,
         private readonly ReadingProbeScorer $scorer,
         private readonly GamePlayStatsService $playStats,
+        private readonly SpeechTokenService $speechTokens,
     ) {}
 
     public function hub(Request $request, string $locale): View
@@ -110,12 +112,17 @@ class SpeedReadingController extends Controller
             'readAloud' => $readAloud,
             'readAloudConfig' => $readAloud === ReadAloudAvailability::ABSENT ? null : [
                 'token_url' => route('games.speech.token', ['locale' => $locale]),
+                'release_url' => route('games.speech.release', ['locale' => $locale]),
                 'socket_url' => SpeechEndpoints::socketUrl(),
                 'speak_path' => SpeechEndpoints::speakPath(),
+                'passage' => $passage->public_id,
+                'language' => strtolower((string) $passage->language),
                 'voice' => (string) config('speech.voice'),
                 'matcher' => (array) config('speech.matcher'),
+                'microphone_allowed' => (bool) config('speech.enabled'),
                 'pricing_url' => $readAloud === ReadAloudAvailability::LOCKED ? Localization::path('/pricing') : null,
             ],
+            'words' => ReadingPassageText::words($passage->body),
             'durations' => ReadingProbeSession::durations(),
             'languageName' => \App\Support\ContentLanguages::map()[$passage->language]['native']
                 ?? strtoupper((string) $passage->language),
@@ -153,6 +160,10 @@ class SpeedReadingController extends Controller
 
         if ($run['elapsed'] > ReadingProbeSession::MAX_ELAPSED_SECONDS) {
             return ApiResponse::error('reading_run_too_long', 'speed_reading.errors.run_too_long', 422);
+        }
+
+        if ($user !== null) {
+            $this->speechTokens->spend($user, (string) $validated['play_token'], (int) $run['elapsed']);
         }
 
         $this->recordPlay($request, $passage);

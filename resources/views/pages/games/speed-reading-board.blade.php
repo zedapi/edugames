@@ -30,6 +30,7 @@
             wordTotal: @js($passage->word_count),
             readAloudState: @js($readAloud),
             speech: @js($readAloudConfig),
+            words: @js($readAloudConfig === null ? [] : $words),
             durations: @js($durations),
             soundBase: @js(asset('assets/speed-reading/sound')),
             messages: {
@@ -40,10 +41,25 @@
                 error: @js(__('speed_reading.board.state_error')),
                 current: @js(__('speed_reading.board.state_current')),
                 go: @js(__('speed_reading.board.countdown_go')),
+                speechStopped: @js(__('speed_reading.speech.stopped')),
+                reviewOpened: @js(__('speed_reading.speech.review_opened')),
+                refusal_mic_denied: @js(__('speed_reading.speech.mic_denied')),
+                refusal_mic_blocked_by_policy: @js(__('speed_reading.speech.mic_blocked')),
+                refusal_mic_absent: @js(__('speed_reading.speech.mic_absent')),
+                refusal_speech_unavailable: @js(__('speed_reading.speech.unavailable')),
+                refusal_socket_lost: @js(__('speed_reading.speech.lost')),
+                refusal_speak_failed: @js(__('speed_reading.speech.speak_failed')),
+                refusal_speech_daily_limit: @js(__('speed_reading.speech.daily_limit')),
+                refusal_speech_session_in_use: @js(__('speed_reading.speech.session_in_use')),
+                refusal_token_failed: @js(__('speed_reading.speech.token_failed')),
+                continueTap: @js(__('speed_reading.speech.continue_tap')),
+                continueStop: @js(__('speed_reading.speech.continue_stop')),
             },
         })"
+        x-bind:data-speech-refusal="refusal !== '' ? refusal : null"
         x-on:beforeunload.window="destroy()"
-        x-on:click="if ((phase === 'running' || phase === 'countdown') && $event.target.closest('.game-play-topbar__brand')) { $event.preventDefault(); requestExit(); }"
+        x-on:pagehide.window="destroy()"
+        x-on:click="if ((phase === 'running' || phase === 'countdown' || phase === 'review') && $event.target.closest('.game-play-topbar__brand')) { $event.preventDefault(); requestExit(); }"
     >
         <x-games.play-topbar :brand-href="$hubUrl" :heading="$passage->title">
             <x-slot:start>
@@ -65,10 +81,31 @@
                     <strong x-text="markedCount">0</strong>
                 </x-games.play-topbar-pill>
 
+                <template x-if="capturing">
+                    <x-games.play-topbar-pill icon="microphone" tone="danger" :label="__('speed_reading.board.recording')">
+                        <span class="sread-recording-dot" aria-hidden="true"></span>
+                    </x-games.play-topbar-pill>
+                </template>
+
+                <template x-if="micOff && !capturing">
+                    <x-games.play-topbar-pill icon="microphone-off" :label="__('speed_reading.board.recording_off')">
+                        <span class="sread-recording-dot sread-recording-dot--off" aria-hidden="true"></span>
+                    </x-games.play-topbar-pill>
+                </template>
+
             </x-slot:start>
 
             <x-slot:end>
-                <x-games.play-topbar-pill icon="x" tone="danger" :label="__('speed_reading.board.errors')">
+                {{-- Nothing marks an error while the child is reading aloud: a tap speaks the
+                     word instead, so the counter stands down and leaves the narrowest phone
+                     the room the recording pill needs. --}}
+                <x-games.play-topbar-pill
+                    icon="x"
+                    tone="danger"
+                    :label="__('speed_reading.board.errors')"
+                    x-cloak
+                    x-show="!(phase === 'running' && readAloudRun)"
+                >
                     <strong x-text="errorCount">0</strong>
                 </x-games.play-topbar-pill>
 
@@ -132,7 +169,7 @@
             <p class="sread-notice" role="status" aria-live="polite" x-cloak x-show="message !== ''" x-text="message"></p>
 
             <section class="sread-surface" lang="{{ $passage->language }}">
-                <div class="sread-text">
+                <div class="sread-text" aria-live="off">
                     @foreach ($paragraphs as $paragraph)
                         <p class="sread-paragraph">
                             @foreach ($paragraph as $token)
@@ -147,6 +184,8 @@
                                             'sread-word--current': isCurrent({{ $token['index'] }}),
                                             'sread-word--correct': stateOf({{ $token['index'] }}) === 'correct',
                                             'sread-word--error': stateOf({{ $token['index'] }}) === 'error',
+                                            'sread-word--speaking': isSpeaking({{ $token['index'] }}),
+                                            'sread-word--stopped': isStopped({{ $token['index'] }}),
                                         }"
                                         x-bind:disabled="!isMarkable({{ $token['index'] }})"
                                         x-bind:aria-current="isCurrent({{ $token['index'] }}) ? 'true' : null"
@@ -160,10 +199,24 @@
                 </div>
             </section>
 
-            <p class="sread-hint" x-cloak x-show="phase === 'running'">
+            <p class="sread-hint" x-cloak x-show="phase === 'running' && !readAloudRun">
                 <x-menu.icon name="feather" class="h-4 w-4 shrink-0" aria-hidden="true" />
                 {{ __('speed_reading.board.mode_hint') }}
             </p>
+
+            <p class="sread-hint" x-cloak x-show="phase === 'running' && readAloudRun">
+                <x-menu.icon name="microphone" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                {{ __('speed_reading.board.mode_hint_read_aloud') }}
+            </p>
+
+            <p class="sread-hint" x-cloak x-show="phase === 'review'">
+                <x-menu.icon name="check" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                {{ __('speed_reading.board.review_hint') }}
+            </p>
+
+            @if ($readAloud !== \App\Services\Speech\ReadAloudAvailability::ABSENT)
+                <p class="sread-credit" x-cloak x-show="readAloudChosen || readAloudRun">{{ __('speed_reading.board.voice_credit') }}</p>
+            @endif
         </main>
 
         <div class="sread-controls">
@@ -171,7 +224,7 @@
                 type="button"
                 class="sread-button sread-button--brand"
                 x-cloak
-                x-show="phase !== 'running'"
+                x-show="phase !== 'running' && phase !== 'review'"
                 x-bind:disabled="starting || phase === 'countdown'"
                 x-on:click="openPrepare()"
             >
@@ -192,9 +245,75 @@
 
             <button
                 type="button"
+                class="sread-button"
+                x-cloak
+                x-show="phase === 'running' && readAloudRun"
+                x-on:click="stopReading()"
+            >
+                <x-menu.icon name="microphone-off" class="h-4 w-4" aria-hidden="true" />
+                {{ __('speed_reading.board.stop_reading') }}
+            </button>
+
+            <div class="sread-duration sread-duration--pair sread-review" x-cloak x-show="phase === 'review'" role="group" aria-label="{{ __('speed_reading.board.review_group') }}">
+                <button
+                    type="button"
+                    class="sread-duration__option"
+                    x-bind:aria-pressed="isChosenReviewState('correct') ? 'true' : 'false'"
+                    x-on:click="chooseReviewState('correct')"
+                >
+                    <x-menu.icon name="check" class="h-4 w-4" aria-hidden="true" />
+                    {{ __('speed_reading.board.review_correct') }}
+                </button>
+
+                <button
+                    type="button"
+                    class="sread-duration__option"
+                    x-bind:aria-pressed="isChosenReviewState('error') ? 'true' : 'false'"
+                    x-on:click="chooseReviewState('error')"
+                >
+                    <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
+                    {{ __('speed_reading.board.review_error') }}
+                </button>
+
+                <button
+                    type="button"
+                    class="sread-duration__option"
+                    x-bind:aria-pressed="isChosenReviewState('clear') ? 'true' : 'false'"
+                    x-on:click="chooseReviewState('clear')"
+                >
+                    <x-menu.icon name="undo" class="h-4 w-4" aria-hidden="true" />
+                    {{ __('speed_reading.board.review_clear') }}
+                </button>
+            </div>
+
+            <button
+                type="button"
+                class="sread-button"
+                x-cloak
+                x-show="phase === 'review'"
+                x-on:click="restart()"
+            >
+                <x-menu.icon name="play" class="h-4 w-4" aria-hidden="true" />
+                {{ __('speed_reading.board.restart') }}
+            </button>
+
+            <button
+                type="button"
+                class="sread-button sread-button--brand"
+                x-cloak
+                x-show="phase === 'review'"
+                x-bind:disabled="saving || markedCount === 0"
+                x-on:click="finish()"
+            >
+                <x-menu.icon name="check" class="h-4 w-4" aria-hidden="true" />
+                {{ __('speed_reading.board.finish') }}
+            </button>
+
+            <button
+                type="button"
                 class="sread-button sread-button--error"
                 x-cloak
-                x-show="phase === 'running'"
+                x-show="phase === 'running' && !readAloudRun"
                 x-on:click="markError()"
             >
                 <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
@@ -205,7 +324,7 @@
                 type="button"
                 class="sread-button sread-button--brand"
                 x-cloak
-                x-show="phase === 'running'"
+                x-show="phase === 'running' && !readAloudRun"
                 x-bind:disabled="saving || markedCount === 0"
                 x-on:click="finish()"
             >
@@ -262,7 +381,8 @@
                                 class="sread-duration__option"
                                 data-sread-read-aloud="{{ $readAloud }}"
                                 @if ($readAloudOpen)
-                                    x-bind:aria-pressed="readAloudChosen ? 'true' : 'false'"
+                                    x-bind:aria-pressed="micRefusedHere ? null : (readAloudChosen ? 'true' : 'false')"
+                                    x-bind:aria-label="micRefusedHere ? @js(__('speed_reading.board.mode_blocked_action')) : null"
                                 @else
                                     aria-label="{{ $readAloud === \App\Services\Speech\ReadAloudAvailability::SPENT
                                         ? __('speed_reading.board.mode_spent_action')
@@ -274,9 +394,17 @@
                                 {{ __('speed_reading.board.mode_read_aloud') }}
                                 @unless ($readAloudOpen)
                                     <x-menu.icon name="lock" class="h-3.5 w-3.5" aria-hidden="true" />
+                                @else
+                                    <span x-cloak x-show="micRefusedHere">
+                                        <x-menu.icon name="lock" class="h-3.5 w-3.5" aria-hidden="true" />
+                                    </span>
                                 @endunless
                             </button>
                         </div>
+
+                        @if ($readAloudOpen)
+                            <p class="sread-prepare__hint" x-cloak x-show="micRefusedHere">{{ __('speed_reading.board.mode_blocked') }}</p>
+                        @endif
 
                         @if ($readAloud === \App\Services\Speech\ReadAloudAvailability::LOCKED)
                             <p class="sread-prepare__hint">{{ __('speed_reading.board.mode_locked') }}</p>
@@ -435,15 +563,34 @@
             open="exitOpen"
             cancel="cancelExit()"
             :title="__('speed_reading.board.exit_confirm_title')"
-            :description="__('speed_reading.board.exit_confirm_body')"
             title-id="speed-reading-exit-modal-title"
         >
+            <p class="sread-prepare__hint" x-show="!reviewing">{{ __('speed_reading.board.exit_confirm_body') }}</p>
+            <p class="sread-prepare__hint" x-cloak x-show="reviewing">{{ __('speed_reading.board.exit_confirm_marks') }}</p>
+
             <x-slot:actions>
                 <button type="button" class="sread-button" data-modal-cancel x-on:click="cancelExit()">
                     {{ __('speed_reading.actions.cancel') }}
                 </button>
                 <button type="button" class="sread-button sread-button--brand" x-on:click="confirmExit()">
                     {{ __('speed_reading.board.exit_confirm_action') }}
+                </button>
+            </x-slot:actions>
+        </x-ui.confirm-modal>
+
+        <x-ui.confirm-modal
+            open="restartOpen"
+            cancel="cancelRestart()"
+            :title="__('speed_reading.board.restart_confirm_title')"
+            :description="__('speed_reading.board.restart_confirm_body')"
+            title-id="speed-reading-restart-modal-title"
+        >
+            <x-slot:actions>
+                <button type="button" class="sread-button" data-modal-cancel x-on:click="cancelRestart()">
+                    {{ __('speed_reading.actions.cancel') }}
+                </button>
+                <button type="button" class="sread-button sread-button--brand" x-on:click="confirmRestart()">
+                    {{ __('speed_reading.board.restart_confirm_action') }}
                 </button>
             </x-slot:actions>
         </x-ui.confirm-modal>
