@@ -109,6 +109,20 @@ return [
         'mode_locked_action' => 'Vorlesen — in den kostenpflichtigen Tarifen, öffnet die Preisseite',
         'mode_spent' => 'Die Vorlesezeit für heute ist aufgebraucht. Morgen steht sie wieder zur Verfügung.',
         'mode_spent_action' => 'Vorlesen — die Zeit für heute ist aufgebraucht',
+        'recording' => 'Aufnahme läuft',
+        'recording_off' => 'Mikrofon aus',
+        'stop_reading' => 'Lesen beenden',
+        'mode_hint_read_aloud' => 'Das Kind liest laut vor. Tippen Sie ein Wort an, um es zu hören, und beenden Sie das Lesen, wenn es vorbei ist.',
+        'review_hint' => 'Markieren Sie, was gefehlt hat, und speichern Sie das Lesen.',
+        'review_group' => 'Was ein Tippen setzt',
+        'review_correct' => 'Richtig',
+        'review_error' => 'Fehler',
+        'review_clear' => 'Entfernen',
+        'voice_credit' => 'Stimme: Gapiring v2 (islomov/gapi-uz-gapiring-v2), CC BY 4.0.',
+        'restart_confirm_title' => 'Neu beginnen?',
+        'restart_confirm_body' => 'Die Markierungen dieses Lesens werden verworfen und nichts wird gespeichert.',
+        'restart_confirm_action' => 'Neu beginnen',
+        'exit_confirm_marks' => 'Die Markierungen dieses Lesens werden verworfen und nichts wird gespeichert.',
         'guest_notice' => 'Melden Sie sich an, um das Ergebnis zu speichern.',
     ],
 
@@ -161,6 +175,17 @@ return [
         'saved' => 'Das Ergebnis ist gespeichert.',
         'passage_saved' => 'Der Text ist gespeichert.',
         'passage_deleted' => 'Der Text ist gelöscht.',
+    ],
+
+    'speech' => [
+        'stopped' => 'Das Mikrofon hat gestoppt. Markieren Sie weiter, indem Sie die Wörter antippen.',
+        'review_opened' => 'Das Lesen ist vorbei. Markieren Sie die Fehler und speichern Sie es.',
+        'mic_denied' => 'Das Mikrofon wurde nicht erlaubt, daher läuft dieses Lesen per Tippen weiter.',
+        'mic_blocked' => 'Der Browser sperrt das Mikrofon auf dieser Seite, daher läuft dieses Lesen per Tippen weiter.',
+        'mic_absent' => 'Es wurde kein Mikrofon gefunden, daher läuft dieses Lesen per Tippen weiter.',
+        'unavailable' => 'Das Vorlesen ist gerade nicht verfügbar, daher läuft dieses Lesen per Tippen weiter.',
+        'lost' => 'Die Verbindung ist abgebrochen, daher läuft dieses Lesen per Tippen weiter. Die bereits gehörten Wörter bleiben markiert.',
+        'speak_failed' => 'Dieses Wort konnte gerade nicht gesprochen werden.',
     ],
 
     'errors' => [

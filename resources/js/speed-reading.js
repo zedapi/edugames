@@ -1,4 +1,6 @@
 import '../css/speed-reading.css';
+import {createBoardSpeech} from './speech/board-speech.js';
+import speechWorkletUrl from './speech/pcm-worklet.js?url';
 
 const FONT_SCALES = [0.85, 1, 1.15, 1.35, 1.6];
 const FONT_STORAGE_KEY = 'edugames:speed-reading:font-step';
@@ -9,6 +11,8 @@ const DEFAULT_FONT_STEP = 1;
 // the spend names itself, and that reading is over.
 const RECOVERABLE_SUBMIT_STATUSES = [0, 422, 429];
 const SPENT_RUN_CODE = 'reading_run_too_long';
+const SCROLL_BAND = 0.6;
+const SCROLL_EVERY_WORDS = 3;
 const COUNTDOWN_FROM = 3;
 const COUNTDOWN_STEP_MS = 800;
 const GO_HOLD_MS = 500;
@@ -85,6 +89,7 @@ window.speedReadingBoard = (config = {}) => ({
     phase: 'ready',
     prepareOpen: true,
     exitOpen: false,
+    restartOpen: false,
     durations: Array.isArray(config.durations) && config.durations.length > 0 ? config.durations : [30, 60, 120, 180],
     durationSeconds: 0,
     readerName: '',
@@ -107,6 +112,15 @@ window.speedReadingBoard = (config = {}) => ({
     wordTotal: Number.isInteger(config.wordTotal) ? config.wordTotal : 0,
     readAloudState: typeof config.readAloudState === 'string' ? config.readAloudState : 'absent',
     readAloudChosen: false,
+    effectiveMode: 'tap',
+    capturing: false,
+    micOff: false,
+    refusal: '',
+    micRefusedHere: false,
+    reviewState: 'error',
+    speaking: '',
+    speech: null,
+    scrolledAt: 0,
     ticker: 0,
     countdownTimer: 0,
     fullscreenListener: null,
@@ -152,6 +166,22 @@ window.speedReadingBoard = (config = {}) => ({
 
     get readAloudSpent() {
         return this.readAloudState === 'spent';
+    },
+
+    get readAloudAvailable() {
+        return this.readAloudState === 'open' && ! this.micRefusedHere;
+    },
+
+    get readAloudRun() {
+        return this.effectiveMode === 'read_aloud';
+    },
+
+    get reviewing() {
+        return this.phase === 'review';
+    },
+
+    get holdsMarks() {
+        return (this.phase === 'running' || this.phase === 'review') && this.markedCount > 0;
     },
 
     get markedCount() {
@@ -299,6 +329,10 @@ window.speedReadingBoard = (config = {}) => ({
             return;
         }
 
+        if (this.micRefusedHere) {
+            return;
+        }
+
         this.readAloudChosen = this.readAloudOffered;
     },
 
@@ -318,6 +352,7 @@ window.speedReadingBoard = (config = {}) => ({
     resetRun() {
         this.stopTicker();
         this.stopCountdown();
+        this.abandonSpeech();
         this.phase = 'ready';
         this.cursor = 0;
         this.marks = {};
@@ -327,6 +362,11 @@ window.speedReadingBoard = (config = {}) => ({
         this.playToken = '';
         this.saving = false;
         this.starting = false;
+        this.effectiveMode = 'tap';
+        this.micOff = false;
+        this.refusal = '';
+        this.reviewState = 'error';
+        this.scrolledAt = 0;
         this.chooseDuration(this.durationSeconds);
     },
 
@@ -403,6 +443,10 @@ window.speedReadingBoard = (config = {}) => ({
         this.deadline = Date.now() + this.durationSeconds * 1000;
         this.phase = 'running';
         this.ticker = window.setInterval(() => this.tick(), 250);
+
+        if (this.readAloudChosen && this.readAloudAvailable) {
+            await this.openSpeech();
+        }
     },
 
     tick() {
@@ -415,8 +459,176 @@ window.speedReadingBoard = (config = {}) => ({
         this.remaining = Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000));
 
         if (this.remaining === 0) {
+            if (this.readAloudRun) {
+                this.stopReading();
+
+                return;
+            }
+
             this.finish();
         }
+    },
+
+    async mintSpeechToken() {
+        const { ok, payload } = await postJson(config.speech?.token_url || '', {
+            passage: config.speech?.passage || '',
+            play_token: this.playToken,
+            language: config.speech?.language || '',
+        });
+
+        if (! ok || typeof payload?.data?.token !== 'string') {
+            throw Object.assign(new Error('mint'), { code: payload?.code || 'speech_unavailable' });
+        }
+
+        return payload.data.token;
+    },
+
+    async openSpeech() {
+        this.speech = createBoardSpeech({
+            words: config.words || [],
+            speech: config.speech || {},
+            moduleUrl: speechWorkletUrl,
+            handlers: {
+                onMarks: (marks, cursor) => this.applyHeard(marks, cursor),
+                onCapture: (open) => {
+                    this.capturing = open;
+                },
+                onSpeaking: (word) => {
+                    this.speaking = word;
+                },
+                onRefused: (code) => this.speechRefused(code),
+            },
+        });
+
+        this.effectiveMode = 'read_aloud';
+        const opened = await this.speech.open(() => this.mintSpeechToken());
+
+        if (! opened) {
+            this.effectiveMode = 'tap';
+        }
+
+        return opened;
+    },
+
+    speechRefused(code) {
+        this.refusal = String(code || '');
+        this.message = config.messages?.[`refusal_${this.refusal}`] || config.messages?.speechStopped || '';
+
+        if (this.refusal === 'mic_denied' || this.refusal === 'mic_blocked_by_policy' || this.refusal === 'mic_absent') {
+            this.micRefusedHere = true;
+            this.readAloudChosen = false;
+        }
+
+        if (this.capturing || this.phase === 'running' || this.phase === 'review') {
+            this.micOff = true;
+        }
+
+        this.capturing = false;
+    },
+
+    applyHeard(marks, cursor) {
+        if (! this.readAloudRun || (this.phase !== 'running' && this.phase !== 'review')) {
+            return;
+        }
+
+        const next = {};
+
+        marks.forEach((index) => {
+            next[index] = { index, state: 'correct' };
+        });
+
+        this.marks = next;
+        this.cursor = this.wordTotal > 0 ? Math.min(cursor, this.wordTotal - 1) : cursor;
+        this.followCursor();
+    },
+
+    followCursor() {
+        const node = this.$el?.querySelector?.(`[data-sread-index="${this.cursor}"]`);
+        const rect = node?.getBoundingClientRect?.();
+
+        if (! rect) {
+            return;
+        }
+
+        const height = window.innerHeight || 0;
+        const margin = (height * (1 - SCROLL_BAND)) / 2;
+        const outsideBand = rect.top < margin || rect.bottom > height - margin;
+        const offScreen = rect.bottom < 0 || rect.top > height;
+
+        if (! outsideBand) {
+            return;
+        }
+
+        if (! offScreen && this.cursor - this.scrolledAt < SCROLL_EVERY_WORDS) {
+            return;
+        }
+
+        this.scrolledAt = this.cursor;
+        node.scrollIntoView?.({ block: 'center', behavior: this.reducedMotion ? 'auto' : 'smooth' });
+    },
+
+    get reducedMotion() {
+        return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+    },
+
+    stopReading() {
+        if (this.phase !== 'running') {
+            return;
+        }
+
+        this.stopTicker();
+
+        if (! this.readAloudRun) {
+            this.finish();
+
+            return;
+        }
+
+        this.speech?.stop();
+        this.capturing = false;
+        this.phase = 'review';
+        this.reviewState = 'error';
+        this.message = config.messages?.reviewOpened || '';
+        this.releaseSpeechRun();
+    },
+
+    releaseSpeechRun() {
+        const url = config.speech?.release_url || '';
+
+        if (url === '' || this.playToken === '') {
+            return;
+        }
+
+        // The mint holds the claim for the token's whole life, so a reading that is
+        // handed in later or not at all would refuse the reader's next one.
+        postJson(url, { play_token: this.playToken });
+    },
+
+    abandonSpeech() {
+        this.speech?.abandon();
+        this.speech = null;
+        this.capturing = false;
+        this.speaking = '';
+    },
+
+    chooseReviewState(state) {
+        if (state === 'correct' || state === 'error' || state === 'clear') {
+            this.reviewState = state;
+        }
+    },
+
+    isChosenReviewState(state) {
+        return this.reviewState === state;
+    },
+
+    async speakWord(index) {
+        const word = (config.words || [])[index];
+
+        if (typeof word !== 'string' || word === '') {
+            return;
+        }
+
+        await this.speech?.speak(word);
     },
 
     stateOf(index) {
@@ -427,9 +639,25 @@ window.speedReadingBoard = (config = {}) => ({
         return this.phase === 'running' && index === this.cursor;
     },
 
+    isStopped(index) {
+        return this.phase === 'review' && index === this.cursor;
+    },
+
+    isSpeaking(index) {
+        return this.speaking !== '' && (config.words || [])[index] === this.speaking;
+    },
+
     // Only the word the reader is on answers a tap: a probe is a sequence, so a click
     // on a word further down the page would score every word between as read.
     isMarkable(index) {
+        if (this.phase === 'review') {
+            return this.readAloudRun && index <= this.cursor;
+        }
+
+        if (this.phase === 'running' && this.readAloudRun) {
+            return index <= this.cursor + 3;
+        }
+
         return this.isCurrent(index);
     },
 
@@ -448,9 +676,34 @@ window.speedReadingBoard = (config = {}) => ({
             return;
         }
 
+        if (this.phase === 'running' && this.readAloudRun) {
+            this.speakWord(index);
+
+            return;
+        }
+
+        if (this.phase === 'review') {
+            this.writeReviewMark(index);
+
+            return;
+        }
+
         this.marks[index] = { index, state: 'correct' };
         this.play('puntos');
         this.advance();
+    },
+
+    // The index-addressed correction never moves the cursor: advancing from a word the
+    // reader left behind would submit the reading on the second tap.
+    writeReviewMark(index) {
+        if (this.reviewState === 'clear') {
+            const { [index]: removed, ...rest } = this.marks;
+            this.marks = rest;
+
+            return;
+        }
+
+        this.marks = { ...this.marks, [index]: { index, state: this.reviewState } };
     },
 
     markError() {
@@ -492,15 +745,17 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     async finish() {
-        if (this.phase !== 'running' || this.saving) {
+        if ((this.phase !== 'running' && this.phase !== 'review') || this.saving) {
             return;
         }
 
         this.stopTicker();
+        this.abandonSpeech();
         this.phase = 'finished';
         this.message = '';
 
         if (this.markedCount === 0) {
+            this.releaseSpeechRun();
             this.playToken = '';
             this.message = config.messages?.noWordsMarked || '';
 
@@ -527,7 +782,9 @@ window.speedReadingBoard = (config = {}) => ({
             // reading is handed in again rather than lost: only a spent or expired
             // run clears the token.
             if (RECOVERABLE_SUBMIT_STATUSES.includes(status) && payload?.code !== SPENT_RUN_CODE) {
-                this.phase = 'running';
+                // Returning a read-aloud run to `running` would re-mint its token and
+                // open the microphone while the adult is reading the error.
+                this.phase = this.readAloudRun ? 'review' : 'running';
 
                 return;
             }
@@ -552,6 +809,24 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     restart() {
+        if (this.reviewing && this.markedCount > 0) {
+            this.restartOpen = true;
+
+            return;
+        }
+
+        this.releaseSpeechRun();
+        this.resetRun();
+        this.prepareOpen = true;
+    },
+
+    cancelRestart() {
+        this.restartOpen = false;
+    },
+
+    confirmRestart() {
+        this.restartOpen = false;
+        this.releaseSpeechRun();
         this.resetRun();
         this.prepareOpen = true;
     },
@@ -567,12 +842,15 @@ window.speedReadingBoard = (config = {}) => ({
     confirmExit() {
         this.stopTicker();
         this.stopCountdown();
+        this.releaseSpeechRun();
+        this.abandonSpeech();
         window.location.assign(config.hubUrl);
     },
 
     destroy() {
         this.stopTicker();
         this.stopCountdown();
+        this.abandonSpeech();
 
         if (this.fullscreenListener) {
             document.removeEventListener('fullscreenchange', this.fullscreenListener);

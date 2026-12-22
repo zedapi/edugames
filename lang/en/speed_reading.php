@@ -109,6 +109,20 @@ return [
         'mode_locked_action' => 'Read aloud — part of the paid plans, opens the pricing page',
         'mode_spent' => 'The read-aloud time for today is used up. It returns tomorrow.',
         'mode_spent_action' => 'Read aloud — the time for today is used up',
+        'recording' => 'Recording',
+        'recording_off' => 'Microphone off',
+        'stop_reading' => 'Stop reading',
+        'mode_hint_read_aloud' => 'The child reads aloud. Tap a word to hear it, and stop the reading when it is over.',
+        'review_hint' => 'Mark what was missed, then save the reading.',
+        'review_group' => 'What a tap writes',
+        'review_correct' => 'Correct',
+        'review_error' => 'Mistake',
+        'review_clear' => 'Clear',
+        'voice_credit' => 'Voice: Gapiring v2 (islomov/gapi-uz-gapiring-v2), CC BY 4.0.',
+        'restart_confirm_title' => 'Start again?',
+        'restart_confirm_body' => 'The marks of this reading are thrown away and nothing is saved.',
+        'restart_confirm_action' => 'Start again',
+        'exit_confirm_marks' => 'The marks of this reading are thrown away and nothing is saved.',
         'guest_notice' => 'Sign in to keep the result of this reading.',
     ],
 
@@ -161,6 +175,17 @@ return [
         'saved' => 'The result is saved.',
         'passage_saved' => 'The passage is saved.',
         'passage_deleted' => 'The passage is deleted.',
+    ],
+
+    'speech' => [
+        'stopped' => 'The microphone stopped. Keep marking by tapping the words.',
+        'review_opened' => 'The reading is over. Mark the mistakes and save it.',
+        'mic_denied' => 'The microphone was not allowed, so this reading goes on by tapping.',
+        'mic_blocked' => 'The browser blocks the microphone on this page, so this reading goes on by tapping.',
+        'mic_absent' => 'No microphone was found, so this reading goes on by tapping.',
+        'unavailable' => 'Reading aloud is unavailable right now, so this reading goes on by tapping.',
+        'lost' => 'The connection was lost, so this reading goes on by tapping. The words already heard stay marked.',
+        'speak_failed' => 'That word could not be spoken right now.',
     ],
 
     'errors' => [

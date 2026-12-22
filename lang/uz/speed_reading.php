@@ -109,6 +109,20 @@ return [
         'mode_locked_action' => 'Ovoz bilan — pullik tariflarda, narxlar sahifasini ochadi',
         'mode_spent' => 'Bugungi ovozli o\'qish vaqti tugadi. Ertaga yangilanadi.',
         'mode_spent_action' => 'Ovoz bilan — bugungi vaqt tugadi',
+        'recording' => 'Yozilmoqda',
+        'recording_off' => 'Mikrofon o\'chiq',
+        'stop_reading' => 'O\'qishni tugatish',
+        'mode_hint_read_aloud' => 'Bola ovoz chiqarib o\'qiydi. So\'zni eshitish uchun unga bosing, o\'qish tugagach yakunlang.',
+        'review_hint' => 'E\'tibordan chetda qolganini belgilang, so\'ng o\'qishni saqlang.',
+        'review_group' => 'Bosish nimani yozadi',
+        'review_correct' => 'To\'g\'ri',
+        'review_error' => 'Xato',
+        'review_clear' => 'Tozalash',
+        'voice_credit' => 'Ovoz: Gapiring v2 (islomov/gapi-uz-gapiring-v2), CC BY 4.0.',
+        'restart_confirm_title' => 'Qaytadan boshlansinmi?',
+        'restart_confirm_body' => 'Bu o\'qishdagi belgilar o\'chib ketadi va hech narsa saqlanmaydi.',
+        'restart_confirm_action' => 'Qaytadan boshlash',
+        'exit_confirm_marks' => 'Bu o\'qishdagi belgilar o\'chib ketadi va hech narsa saqlanmaydi.',
         'guest_notice' => 'Natijani saqlash uchun hisobingizga kiring.',
     ],
 
@@ -161,6 +175,17 @@ return [
         'saved' => 'Natija saqlandi.',
         'passage_saved' => 'Matn saqlandi.',
         'passage_deleted' => 'Matn o\'chirildi.',
+    ],
+
+    'speech' => [
+        'stopped' => 'Mikrofon to\'xtadi. So\'zlarni bosib belgilashda davom eting.',
+        'review_opened' => 'O\'qish tugadi. Xatolarni belgilang va saqlang.',
+        'mic_denied' => 'Mikrofonga ruxsat berilmadi, shuning uchun bu o\'qish bosish orqali davom etadi.',
+        'mic_blocked' => 'Brauzer bu sahifada mikrofonni to\'sadi, shuning uchun bu o\'qish bosish orqali davom etadi.',
+        'mic_absent' => 'Mikrofon topilmadi, shuning uchun bu o\'qish bosish orqali davom etadi.',
+        'unavailable' => 'Hozir ovozli o\'qish ishlamayapti, shuning uchun bu o\'qish bosish orqali davom etadi.',
+        'lost' => 'Aloqa uzildi, shuning uchun bu o\'qish bosish orqali davom etadi. Eshitilgan so\'zlar belgilangan holicha qoladi.',
+        'speak_failed' => 'Bu so\'zni hozir aytib bo\'lmadi.',
     ],
 
     'errors' => [

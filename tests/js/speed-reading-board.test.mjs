@@ -2,13 +2,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import vm from 'node:vm';
+import { createBoardSpeech } from '../../resources/js/speech/board-speech.js';
 
 const source = readFileSync(new URL('../../resources/js/speed-reading.js', import.meta.url), 'utf8')
-    // the module imports its stylesheet, which only the bundler resolves
-    .replace(/^import .*$/m, '');
+    // the stylesheet and the worklet url only the bundler resolves; the modules the board
+    // imports are put in the context instead, because this harness runs it as a script
+    .replace(/^import .*$/gm, '');
 
-function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage = new Map(), now = { value: 1_000_000 }, offline = false, failure = null } = {}) {
+function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage = new Map(), now = { value: 1_000_000 }, offline = false, failure = null, speech = null } = {}) {
     const timers = [];
+    const posted = [];
     const context = {
         document: {
             querySelector: () => ({ getAttribute: () => 'csrf' }),
@@ -16,9 +19,15 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
             removeEventListener: () => {},
             fullscreenElement: null,
         },
-        fetch: async (url) => {
+        fetch: async (url, options) => {
+            posted.push({ url: String(url), body: options?.body ? JSON.parse(options.body) : null });
+
             if (offline) {
                 throw new TypeError('Failed to fetch');
+            }
+
+            if (String(url).includes('/speech/')) {
+                return { ok: true, status: 200, json: async () => ({ data: { token: 'speech-token' } }) };
             }
 
             if (failure && ! String(url).endsWith('/start')) {
@@ -38,6 +47,8 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
             };
         },
     };
+    context.createBoardSpeech = speech ? speech.factory : createBoardSpeech;
+    context.speechWorkletUrl = 'worklet.js';
     context.Date = { now: () => now.value };
     const played = [];
     context.Audio = class {
@@ -53,6 +64,9 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
         }
     };
     context.window = {
+        innerHeight: 800,
+        matchMedia: () => ({ matches: false }),
+        location: { assign: () => {} },
         localStorage: {
             getItem: (key) => storage.get(key) ?? null,
             setItem: (key, value) => storage.set(key, value),
@@ -95,7 +109,7 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
 
     board.init();
 
-    return { board, timers, storage, now, played };
+    return { board, timers, storage, now, played, posted };
 }
 
 async function startRun(board, seconds = 60) {
@@ -419,5 +433,208 @@ describe('speedReadingBoard', () => {
         assert.equal(board.prepareOpen, true);
         // the bar shows the reading it is about to time again, not a spent clock
         assert.equal(board.remainingLabel, '1:00');
+    });
+});
+
+function speechStub({ openFails = null } = {}) {
+    const calls = [];
+    let bound = null;
+    const stub = {
+        factory: ({ handlers }) => {
+            bound = handlers;
+
+            return {
+                open: async (mint) => {
+                    calls.push('open');
+                    await mint();
+
+                    if (openFails) {
+                        handlers.onRefused(openFails);
+
+                        return false;
+                    }
+
+                    handlers.onCapture(true);
+
+                    return true;
+                },
+                stop: () => calls.push('stop'),
+                abandon: () => calls.push('abandon'),
+                speak: async (word) => {
+                    calls.push(`speak:${word}`);
+
+                    return true;
+                },
+            };
+        },
+        get handlers() {
+            return bound;
+        },
+        calls,
+    };
+
+    return stub;
+}
+
+const READ_ALOUD = {
+    readAloudState: 'open',
+    words: ['Bir', 'ikki', 'uch', 'kitob'],
+    speech: {
+        token_url: '/uz/games/speech/token',
+        release_url: '/uz/games/speech/release',
+        socket_url: 'wss://example.test/speech/v1/stt/live',
+        speak_path: '/speech/v1/tts',
+        passage: 'passage-id',
+        language: 'uz',
+        voice: 'uz-m1',
+        matcher: { window: 4, span: 3, ratio: 0.75, stem_floor: 4, reanchor_after: 3, anchor: 2 },
+    },
+};
+
+async function startReadAloud(board, stub) {
+    board.chooseMode('read_aloud');
+    await board.beginRun();
+
+    return stub.handlers;
+}
+
+describe('speedReadingBoard read aloud', () => {
+    it('opens the microphone only for a reading that chose the mode', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await board.beginRun();
+        assert.deepEqual(stub.calls, []);
+        assert.equal(board.effectiveMode, 'tap');
+        assert.equal(board.capturing, false);
+    });
+
+    it('marks what it hears and moves the cursor with it', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        assert.equal(board.effectiveMode, 'read_aloud');
+        assert.equal(board.capturing, true);
+
+        handlers.onMarks([0, 1], 2);
+        assert.equal(board.markedCount, 2);
+        assert.equal(board.stateOf(0), 'correct');
+        assert.equal(board.cursor, 2);
+    });
+
+    it('stops a reading with no mark into the review, never into a submit', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await startReadAloud(board, stub);
+        board.stopReading();
+
+        assert.equal(board.phase, 'review');
+        assert.equal(board.markedCount, 0);
+        assert.ok(stub.calls.includes('stop'));
+        assert.ok(posted.some((call) => call.url.endsWith('/speech/release') && call.body.play_token === 'token'));
+        assert.ok(! posted.some((call) => call.url.endsWith('/probes')));
+    });
+
+    it('writes the chosen state behind the cursor without advancing or submitting', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0, 1, 2], 3);
+        board.stopReading();
+
+        assert.equal(board.reviewState, 'error');
+        board.mark(1);
+        assert.equal(board.stateOf(1), 'error');
+        assert.equal(board.cursor, 3);
+        assert.equal(board.phase, 'review');
+
+        board.chooseReviewState('clear');
+        board.mark(1);
+        assert.equal(board.stateOf(1), '');
+
+        board.chooseReviewState('correct');
+        board.mark(1);
+        assert.equal(board.stateOf(1), 'correct');
+        assert.ok(! posted.some((call) => call.url.endsWith('/probes')));
+    });
+
+    it('speaks the word a tap lands on while the reading runs', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0], 1);
+
+        board.mark(0);
+        assert.deepEqual(stub.calls.filter((call) => call.startsWith('speak')), ['speak:Bir']);
+        assert.equal(board.stateOf(0), 'correct');
+        assert.equal(board.cursor, 1);
+    });
+
+    it('keeps the reading on taps when the microphone is refused, and stops offering the mode', async () => {
+        const stub = speechStub({ openFails: 'mic_denied' });
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await startReadAloud(board, stub);
+
+        assert.equal(board.effectiveMode, 'tap');
+        assert.equal(board.refusal, 'mic_denied');
+        assert.equal(board.micRefusedHere, true);
+        assert.equal(board.readAloudAvailable, false);
+
+        board.chooseMode('read_aloud');
+        assert.equal(board.readAloudChosen, false);
+
+        board.mark(0);
+        assert.equal(board.stateOf(0), 'correct');
+    });
+
+    it('ends a timed-out reading in the review', async () => {
+        const stub = speechStub();
+        const { board, timers, now } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0, 1], 2);
+        now.value += 61_000;
+        timers.forEach((tick) => tick());
+
+        assert.equal(board.phase, 'review');
+        assert.equal(board.markedCount, 2);
+    });
+
+    it('returns a refused submit to the review rather than to the microphone', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub, failure: { status: 429, message: 'slow down' } });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0, 1], 2);
+        board.stopReading();
+        await board.finish();
+
+        assert.equal(board.phase, 'review');
+        assert.equal(board.message, 'slow down');
+        assert.equal(stub.calls.filter((call) => call === 'open').length, 1);
+    });
+
+    it('asks before a restart throws the marks away', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0, 1], 2);
+        board.stopReading();
+
+        board.restart();
+        assert.equal(board.restartOpen, true);
+        assert.equal(board.markedCount, 2);
+
+        board.confirmRestart();
+        assert.equal(board.restartOpen, false);
+        assert.equal(board.markedCount, 0);
+        assert.equal(board.phase, 'ready');
+        assert.equal(board.prepareOpen, true);
     });
 });

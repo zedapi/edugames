@@ -713,3 +713,75 @@ html.dark .sread-board::before {
         padding: 0;
     }
 }
+
+.sread-recording-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background-color: var(--color-error-500);
+    animation: sread-recording-pulse 1.4s ease-in-out infinite;
+}
+
+.sread-recording-dot--off {
+    background-color: var(--color-gray-400);
+    animation: none;
+}
+
+.dark .sread-recording-dot--off {
+    background-color: var(--color-gray-500);
+}
+
+@keyframes sread-recording-pulse {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 0.45;
+        transform: scale(0.75);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sread-recording-dot {
+        animation: none;
+    }
+}
+
+.sread-word--speaking {
+    border-color: var(--color-brand-400);
+    background-color: color-mix(in srgb, var(--color-brand-500) 12%, transparent);
+}
+
+.dark .sread-word--speaking {
+    border-color: color-mix(in srgb, var(--color-brand-400) 55%, transparent);
+    background-color: color-mix(in srgb, var(--color-brand-500) 22%, transparent);
+}
+
+.sread-word--stopped {
+    border-style: dashed;
+    border-color: var(--color-gray-400);
+}
+
+.dark .sread-word--stopped {
+    border-color: var(--color-gray-500);
+}
+
+.sread-credit {
+    align-self: center;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--color-gray-500);
+}
+
+.dark .sread-credit {
+    color: var(--color-gray-400);
+}
+
+.sread-review {
+    flex-wrap: wrap;
+}

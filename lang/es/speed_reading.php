@@ -109,6 +109,20 @@ return [
         'mode_locked_action' => 'En voz alta — forma parte de los planes de pago, abre la página de precios',
         'mode_spent' => 'El tiempo de lectura en voz alta de hoy se ha agotado. Vuelve mañana.',
         'mode_spent_action' => 'En voz alta — el tiempo de hoy se ha agotado',
+        'recording' => 'Grabando',
+        'recording_off' => 'Micrófono apagado',
+        'stop_reading' => 'Terminar la lectura',
+        'mode_hint_read_aloud' => 'El niño lee en voz alta. Toque una palabra para escucharla y termine la lectura cuando acabe.',
+        'review_hint' => 'Marque lo que faltó y guarde la lectura.',
+        'review_group' => 'Lo que escribe un toque',
+        'review_correct' => 'Correcta',
+        'review_error' => 'Error',
+        'review_clear' => 'Quitar',
+        'voice_credit' => 'Voz: Gapiring v2 (islomov/gapi-uz-gapiring-v2), CC BY 4.0.',
+        'restart_confirm_title' => '¿Empezar de nuevo?',
+        'restart_confirm_body' => 'Las marcas de esta lectura se descartan y no se guarda nada.',
+        'restart_confirm_action' => 'Empezar de nuevo',
+        'exit_confirm_marks' => 'Las marcas de esta lectura se descartan y no se guarda nada.',
         'guest_notice' => 'Inicie sesión para guardar el resultado de la lectura.',
     ],
 
@@ -161,6 +175,17 @@ return [
         'saved' => 'El resultado se ha guardado.',
         'passage_saved' => 'El texto se ha guardado.',
         'passage_deleted' => 'El texto se ha eliminado.',
+    ],
+
+    'speech' => [
+        'stopped' => 'El micrófono se detuvo. Siga marcando al tocar las palabras.',
+        'review_opened' => 'La lectura terminó. Marque los errores y guárdela.',
+        'mic_denied' => 'No se permitió el micrófono, así que esta lectura sigue con toques.',
+        'mic_blocked' => 'El navegador bloquea el micrófono en esta página, así que esta lectura sigue con toques.',
+        'mic_absent' => 'No se encontró ningún micrófono, así que esta lectura sigue con toques.',
+        'unavailable' => 'La lectura en voz alta no está disponible ahora, así que esta lectura sigue con toques.',
+        'lost' => 'Se perdió la conexión, así que esta lectura sigue con toques. Las palabras ya escuchadas siguen marcadas.',
+        'speak_failed' => 'Esa palabra no se pudo pronunciar ahora.',
     ],
 
     'errors' => [
