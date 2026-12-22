@@ -301,15 +301,16 @@ function mountGame(mount) {
     let slowTimer = null;
     let slowShown = false;
 
-    function noteSlow() {
+    function noteSlow(key = 'slow') {
         window.clearTimeout(slowTimer);
         slowTimer = window.setTimeout(() => {
             if (!thinking || !shell.coachBox.hidden) {
                 return;
             }
             slowShown = true;
-            showCard(coachCard({icon: 'info', title: t('bot.slow_title'), text: t('bot.slow_text')}));
-            shell.announce(t('bot.slow_title'));
+            const title = t(`bot.${key}_title`);
+            showCard(coachCard({icon: 'info', title, text: t(`bot.${key}_text`)}));
+            shell.announce(title);
         }, SLOW_MOVE_MS);
     }
 
@@ -351,7 +352,7 @@ function mountGame(mount) {
         const config = levelConfig(level);
         const legal = chess.moves({verbose: true}).map((move) => move.lan);
         let uci = null;
-        noteSlow();
+        noteSlow('slow');
         try {
             const {lines} = await engine.analyse({fen: chess.fen(), depth: config.depth, multipv: Math.min(config.multipv, legal.length), movetime: config.movetime});
             if (token !== generation) {
@@ -421,12 +422,13 @@ function mountGame(mount) {
             thinking = true;
             updateTurn();
             let danger = null;
-            noteSlow();
+            let guardFailed = false;
+            noteSlow('slow_guard');
             try {
                 danger = await measureLoss(fenBefore, uciBefore, chess.fen());
             } catch (error) {
                 danger = null;
-                shell.announce(t('bot.guard_failed'));
+                guardFailed = true;
             }
             clearSlow();
             thinking = false;
@@ -453,6 +455,26 @@ function mountGame(mount) {
                 shell.announce(t('bot.danger_title'));
                 keep.focus();
                 updateTurn();
+                return true;
+            }
+            if (guardFailed) {
+                // The check is the only thing that would have warned the player, so its
+                // own failure is said on the screen and not only in the live region.
+                const go = h('button', {type: 'button', class: 'chess-btn chess-btn--primary'}, icon('check'), t('bot.keep'));
+                go.addEventListener('click', () => {
+                    showCard(null);
+                    botMove();
+                });
+                showCard(coachCard({
+                    icon: 'info',
+                    title: t('bot.guard_failed_title'),
+                    text: t('bot.guard_failed'),
+                    buttons: [go],
+                }));
+                shell.announce(`${t('bot.guard_failed_title')}. ${t('bot.guard_failed')}`);
+                go.focus();
+                updateTurn();
+
                 return true;
             }
         }
@@ -506,7 +528,7 @@ function mountGame(mount) {
             updateTurn();
             const token = generation;
             let result = null;
-            noteSlow();
+            noteSlow('slow_hint');
             try {
                 if (!pre) {
                     startPrefetch();
