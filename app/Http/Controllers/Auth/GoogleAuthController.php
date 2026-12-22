@@ -7,6 +7,7 @@ use App\Exceptions\GoogleRegistrationRequiredException;
 use App\Exceptions\LegalArchiveUnavailableException;
 use App\Exceptions\RegistrationClosedException;
 use App\Http\Controllers\Controller;
+use App\Jobs\ImportGoogleProfileAvatar;
 use App\Models\User;
 use App\Services\Audit\UserAuditLogService;
 use App\Services\Auth\AuthenticatedSessionService;
@@ -233,8 +234,6 @@ class GoogleAuthController extends Controller
             );
             $created = $user->wasRecentlyCreated;
             $auditUser = $user;
-            $failureReason = 'google_avatar_sync_failed';
-            $this->avatars->sync($user, $profile);
         } catch (ValidationException $exception) {
             if (! $this->isAccountOwnerAction($action)) {
                 $this->recordGoogleLoginFailure(
@@ -326,6 +325,7 @@ class GoogleAuthController extends Controller
             if ($created) {
                 $this->welcomeMail->send($user->refresh(), app()->getLocale());
             }
+            ImportGoogleProfileAvatar::dispatch((int) $user->getKey(), $this->avatars->pictureUrlFromProfile($profile), $this->avatars->providerIdFromProfile($profile));
         } catch (Throwable $e) {
             Log::warning('google.oauth.post_login_side_effect_failed', ['user_id' => $user->getKey(), 'exception' => $e::class]);
         }
@@ -438,8 +438,6 @@ class GoogleAuthController extends Controller
             $failureReason = 'google_profile_invalid';
             $user = $this->users->findGoogleUserForSignIn($profile);
             $auditUser = $user;
-            $failureReason = 'google_avatar_sync_failed';
-            $this->avatars->sync($user, $profile);
         } catch (ValidationException $exception) {
             $this->recordGoogleLoginFailure(
                 $request,
@@ -533,6 +531,7 @@ class GoogleAuthController extends Controller
 
         try {
             $this->throttles->clearLogin($request, $user);
+            ImportGoogleProfileAvatar::dispatch((int) $user->getKey(), $this->avatars->pictureUrlFromProfile($profile), $this->avatars->providerIdFromProfile($profile));
         } catch (Throwable $e) {
             Log::warning('google.oauth.post_login_side_effect_failed', ['user_id' => $user->getKey(), 'exception' => $e::class]);
         }
@@ -592,7 +591,6 @@ class GoogleAuthController extends Controller
                 ConsentContext::fromRequest($request, 'google_one_tap'),
             );
             $created = $user->wasRecentlyCreated;
-            $this->avatars->sync($user, $profile);
         } catch (ValidationException $exception) {
             $this->recordGoogleLoginFailure($request, 'google_one_tap', 'google_profile_invalid', null, $identifier);
 
@@ -637,6 +635,7 @@ class GoogleAuthController extends Controller
             if ($created) {
                 $this->welcomeMail->send($user->refresh(), app()->getLocale());
             }
+            ImportGoogleProfileAvatar::dispatch((int) $user->getKey(), $this->avatars->pictureUrlFromProfile($profile), $this->avatars->providerIdFromProfile($profile));
         } catch (Throwable $e) {
             Log::warning('google.oauth.post_login_side_effect_failed', ['user_id' => $user->getKey(), 'exception' => $e::class]);
         }
