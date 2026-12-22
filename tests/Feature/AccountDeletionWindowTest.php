@@ -2,6 +2,7 @@
 
 use App\Models\ContentSet;
 use App\Enums\SubscriptionStatus;
+use App\Models\OrganizationJoinRequest;
 use App\Models\PaymentMethod;
 use App\Models\PaymentProvider;
 use App\Models\Plan;
@@ -556,4 +557,86 @@ it('offers the restore screen to a google sign-in and restores the account on co
     expect(User::query()->where('id', $user->getKey())->exists())->toBeTrue()
         ->and(User::query()->where('id', $user->getKey())->value('self_erased_at'))->toBeNull()
         ->and(ContentSet::query()->where('id', $set->getKey())->exists())->toBeTrue();
+});
+
+it('keeps the gift spent after the window is rolled back', function (): void {
+    $user = windowUser(['email' => 'rollback@example.test']);
+    app(App\Services\Billing\FreeSubscriptionService::class)->ensure($user->fresh());
+    app(App\Services\Materials\MaterialUsageService::class)->consume($user->fresh(), 'presentation');
+    app(AccountDeletionService::class)->delete($user->fresh());
+    app(AccountErasureService::class)->erase(User::onlyTrashed()->where('id', $user->getKey())->first());
+
+    // SEC-01: the §12 rollback turns the window off; the gift must stay spent.
+    config(['edugames.account_deletion.enabled' => false]);
+
+    $again = User::factory()->create(['email' => 'rollback@example.test']);
+    app(App\Services\Billing\FreeSubscriptionService::class)->ensure($again->fresh());
+
+    $usage = app(App\Services\Materials\MaterialUsageService::class);
+
+    expect($usage->snapshot($again->fresh(), 'presentation')['remaining'])->toBe(0)
+        ->and($usage->snapshot($again->fresh(), 'game_set', 'online_quiz')['remaining'])->toBe(0);
+});
+
+it('refuses a session to a banned account at the restore door', function (): void {
+    $user = windowUser(['email' => 'banned-restore@example.test']);
+    app(AccountDeletionService::class)->delete($user->fresh());
+
+    User::onlyTrashed()->where('id', $user->getKey())->update(['is_ban' => true]);
+
+    $closed = User::onlyTrashed()->where('id', $user->getKey())->first();
+    $code = '515151';
+
+    DB::table('auth_verification_codes')->insert([
+        'user_id' => $closed->getKey(),
+        'email' => $closed->email,
+        'purpose' => AuthCodeService::PURPOSE_ACCOUNT_RESTORE,
+        'code_hash' => Hash::make($code),
+        'attempts' => 0,
+        'expires_at' => now()->addMinutes(15),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $this->withSession(['auth.pending_restore_user_id' => $closed->getKey()])
+        ->post('/uz/account/restore', ['code' => $code])
+        ->assertRedirect();
+
+    $this->assertGuest();
+
+    // SEC-03: the account itself comes back; only the session is refused.
+    expect(User::query()->where('id', $user->getKey())->exists())->toBeTrue();
+});
+
+it('withdraws a pending join request when the account closes', function (): void {
+    $user = windowUser();
+    $owner = User::factory()->create();
+
+    $organizationId = DB::table('organizations')->insertGetId([
+        'uuid' => (string) Str::uuid(),
+        'owner_user_id' => $owner->getKey(),
+        'name' => 'Probe School',
+        'slug' => 'probe-school-'.Str::lower(Str::random(6)),
+        'region_label' => 'Toshkent',
+        'district_label' => 'Chilonzor',
+        'contact_phone' => '+998901112233',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $requestId = DB::table('organization_join_requests')->insertGetId([
+        'organization_id' => $organizationId,
+        'user_id' => $user->getKey(),
+        'status' => OrganizationJoinRequest::STATUS_PENDING,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    app(AccountDeletionService::class)->delete($user->fresh());
+
+    $row = DB::table('organization_join_requests')->where('id', $requestId)->first();
+
+    expect($row->status)->toBe(OrganizationJoinRequest::STATUS_WITHDRAWN)
+        ->and($row->decided_at)->not->toBeNull()
+        ->and($row->decided_by_user_id)->toBeNull();
 });

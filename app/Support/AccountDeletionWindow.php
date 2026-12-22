@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 
 class AccountDeletionWindow
 {
@@ -101,7 +102,15 @@ class AccountDeletionWindow
 
             if ($version > 0 && $secret !== '') {
                 $secrets[$version] = $secret;
+
+                continue;
             }
+
+            // SEC-02: a pair that does not parse would silently stop matching every fingerprint
+            // it wrote, so the rotation says so instead of failing quietly.
+            Log::warning('profile.gift_fingerprint_retired_secret_unparsable', [
+                'position' => count($secrets) + 1,
+            ]);
         }
 
         krsort($secrets);

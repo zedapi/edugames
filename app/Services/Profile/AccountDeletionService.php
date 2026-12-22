@@ -3,6 +3,7 @@
 namespace App\Services\Profile;
 
 use App\Models\MediaAsset;
+use App\Models\OrganizationJoinRequest;
 use App\Models\OrganizationMember;
 use App\Models\PaymentMethod;
 use App\Models\Subscription;
@@ -531,6 +532,20 @@ class AccountDeletionService
     {
         if (! $this->hasColumns('organization_members', ['user_id', 'seat_status'])) {
             return;
+        }
+
+        // SEC-05: the member row is released below, but a request still `pending` can never be
+        // decided afterwards — `SeatService::activate()` resolves the member through a
+        // soft-delete-scoped lookup and the approval rolls back as a bare failure.
+        if ($this->hasColumns('organization_join_requests', ['user_id', 'status', 'decided_at'])) {
+            DB::table('organization_join_requests')
+                ->where('user_id', $userId)
+                ->where('status', OrganizationJoinRequest::STATUS_PENDING)
+                ->update([
+                    'status' => OrganizationJoinRequest::STATUS_WITHDRAWN,
+                    'decided_at' => now(),
+                    'updated_at' => now(),
+                ]);
         }
 
         OrganizationMember::query()

@@ -71,7 +71,10 @@ class FreeSubscriptionService
      */
     private function giftAlreadySpent(User $user): bool
     {
-        if (! AccountDeletionWindow::enabled() || ! Schema::hasTable('gift_address_fingerprints')) {
+        // SEC-01: the read is never gated on the flag. Turning the window off is the documented
+        // rollback, and a rollback that re-opens the one-time gift for every erased address is
+        // worse than the window itself; only the write belongs behind the flag.
+        if (! Schema::hasTable('gift_address_fingerprints')) {
             return false;
         }
 

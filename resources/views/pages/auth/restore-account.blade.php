@@ -14,7 +14,7 @@
                             </h1>
                             <p class="text-sm text-gray-500 dark:text-gray-400">
                                 @if ($expiresAt)
-                                    {{ __('auth.restore_account_subtitle_until', ['date' => $expiresAt->translatedFormat('d MMMM yyyy')]) }}
+                                    {{ __('auth.restore_account_subtitle_until', ['date' => $expiresAt->locale(\App\Support\DateLocale::carbon())->translatedFormat('j F Y')]) }}
                                 @else
                                     {{ __('auth.restore_account_subtitle') }}
                                 @endif

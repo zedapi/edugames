@@ -722,6 +722,11 @@ class AuthController extends Controller
         }
 
         session()->forget(['auth.pending_restore_user_id', 'auth.pending_restore_google']);
+
+        // SEC-03: the account comes back either way, but a banned or unverified one gets no
+        // session from this door; `login()` refuses the same two states inline.
+        $this->users->ensureCanLogin($restored);
+
         $request->session()->regenerate();
 
         $this->loginUser($request, $restored, false, 'password');
@@ -801,6 +806,8 @@ class AuthController extends Controller
             return null;
         }
 
+        // SEC-04: a fixated session must not carry a grant that un-deletes someone's account.
+        session()->migrate(true);
         session(['auth.pending_restore_user_id' => $closed->getKey()]);
         session()->forget('auth.pending_restore_google');
 

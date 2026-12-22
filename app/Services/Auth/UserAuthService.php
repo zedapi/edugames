@@ -194,6 +194,8 @@ class UserAuthService
                 // the only key left — the social link went with the close — so a Google account
                 // whose address has since changed does not reach this branch at all.
                 if ($this->restores->restorable($closed)) {
+                    // SEC-04: the grant is written onto a fresh session id, as the one-tap claim is.
+                    session()->migrate(true);
                     session([
                         'auth.pending_restore_user_id' => $closed->getKey(),
                         'auth.pending_restore_google' => ['email' => $email],
