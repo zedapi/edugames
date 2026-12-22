@@ -27,6 +27,13 @@ return [
 
     'page_byte_budget' => (int) env('SPEECH_PAGE_BYTE_BUDGET', 1572864),
 
+    /*
+     * One number for the audio on the service and the transcript in this database, so the
+     * two cannot drift apart. Read through SpeechRetention::days(), never directly: an
+     * absent or zero value must fail to keeping the data, not to deleting today's.
+     */
+    'retention_days' => env('SPEECH_RETENTION_DAYS', 30),
+
     'matcher' => [
         'window' => 4,
         'span' => 3,

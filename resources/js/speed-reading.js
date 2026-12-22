@@ -855,6 +855,12 @@ window.speedReadingBoard = (config = {}) => ({
         }
 
         this.stopTicker();
+
+        // Read before abandonSpeech() drops the session, and sent only for a reading the
+        // server itself recorded as read-aloud: on a tap run the submit refuses either.
+        const transcript = this.readAloudRun ? (this.speech?.transcript || '') : '';
+        const requestId = this.readAloudRun ? (this.speech?.requestId || '') : '';
+
         this.abandonSpeech();
         this.phase = 'finished';
         this.setMessage('');
@@ -874,6 +880,8 @@ window.speedReadingBoard = (config = {}) => ({
             play_token: this.playToken,
             marks: Object.values(this.marks),
             reader_name: this.readerName.trim(),
+            ...(transcript === '' ? {} : { transcript }),
+            ...(requestId === '' ? {} : { speech_request_id: requestId }),
         });
 
         this.saving = false;

@@ -174,6 +174,15 @@ class SpeedReadingController extends Controller
             return ApiResponse::error('reading_run_too_long', 'speed_reading.errors.run_too_long', 422);
         }
 
+        $transcript = trim((string) ($validated['transcript'] ?? ''));
+        $requestId = trim((string) ($validated['speech_request_id'] ?? ''));
+
+        // A tap reading produces no recognition, so either field on one is the client
+        // claiming a reading it did not make: refused, not ignored.
+        if (($transcript !== '' || $requestId !== '') && $run['mode'] !== ReadingProbeSession::MODE_READ_ALOUD) {
+            return ApiResponse::error('transcript_not_expected', 'auth.messages.request_rejected', 422);
+        }
+
         if ($user !== null) {
             $this->speechTokens->spend($user, (string) $validated['play_token'], (int) $run['elapsed']);
         }
@@ -205,6 +214,8 @@ class SpeedReadingController extends Controller
             $run['started_at'],
             $validated['reader_name'] ?? null,
             $run['mode'],
+            $transcript === '' ? null : $transcript,
+            $requestId === '' ? null : $requestId,
         );
 
         return ApiResponse::success('reading_probe_stored', 'speed_reading.messages.saved', [
