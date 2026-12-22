@@ -76,13 +76,14 @@ it('schedules every recurring maintenance task with the expected cron expression
     'avatar cleanup ledger retention' => ['avatars:prune-cleanup-ledgers --apply', '0 5 * * *'],
     'e-mail domain verdict sweep' => ['mail:sweep-email-domains', '0 * * * *'],
     'verification reminders' => ['auth:send-verification-reminders', '0 * * * *'],
+    'closed account erasure' => ['profile:erase-closed-accounts --apply', '45 4 * * *'],
 ]);
 
 it('registers every scheduled task the application declares', function (): void {
     $registered = count(scheduledEvents());
 
     // Guards the dataset above against a task added without coverage.
-    expect($registered)->toBe(40);
+    expect($registered)->toBe(41);
 });
 
 /**
