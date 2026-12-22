@@ -46,6 +46,12 @@
                                             @endif
                                         </p>
                                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ $probe->submitted_at?->translatedFormat('d.m.Y H:i') }}</p>
+                                        @if ($readAloudMarker && $probe->marking_mode === \App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD)
+                                            <p class="mt-1 inline-flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300" title="{{ __('speed_reading.history.read_aloud_hint') }}">
+                                                <x-menu.icon name="microphone" class="h-3.5 w-3.5 text-brand-500" aria-hidden="true" />
+                                                <span>{{ __('speed_reading.history.read_aloud') }}</span>
+                                            </p>
+                                        @endif
                                         @if ($probe->reader_name)
                                             <p class="mt-1 inline-flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
                                                 <x-menu.icon name="user" class="h-3.5 w-3.5 text-brand-500" aria-hidden="true" />
@@ -76,6 +82,9 @@
                                     <th scope="col" class="{{ $cellClass }}">{{ __('speed_reading.history.date') }}</th>
                                     <th scope="col" class="{{ $cellClass }}">{{ __('speed_reading.history.passage') }}</th>
                                     <th scope="col" class="{{ $cellClass }}">{{ __('speed_reading.history.reader') }}</th>
+                                    @if ($readAloudMarker)
+                                        <th scope="col" class="{{ $cellClass }}">{{ __('speed_reading.history.read_aloud') }}</th>
+                                    @endif
                                     <th scope="col" class="{{ $cellClass }} text-right">{{ __('speed_reading.history.wcpm') }}</th>
                                     <th scope="col" class="{{ $cellClass }} text-right">{{ __('speed_reading.history.accuracy') }}</th>
                                 </tr>
@@ -99,6 +108,18 @@
                                         <td class="{{ $cellClass }} text-gray-600 dark:text-gray-300">
                                             {{ $probe->reader_name ?: '—' }}
                                         </td>
+                                        @if ($readAloudMarker)
+                                            <td class="{{ $cellClass }} text-gray-600 dark:text-gray-300">
+                                                @if ($probe->marking_mode === \App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD)
+                                                    <span class="inline-flex items-center gap-1.5" title="{{ __('speed_reading.history.read_aloud_hint') }}">
+                                                        <x-menu.icon name="microphone" class="h-3.5 w-3.5 text-brand-500" aria-hidden="true" />
+                                                        <span>{{ __('speed_reading.history.read_aloud') }}</span>
+                                                    </span>
+                                                @else
+                                                    —
+                                                @endif
+                                            </td>
+                                        @endif
                                         <td class="{{ $cellClass }} text-right font-semibold tabular-nums">{{ $probe->wcpm }}</td>
                                         <td class="{{ $cellClass }} text-right tabular-nums">{{ $probe->accuracy }}%</td>
                                     </tr>

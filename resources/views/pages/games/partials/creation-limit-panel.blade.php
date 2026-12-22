@@ -128,7 +128,11 @@
 
                     <h3 class="mt-3 break-words text-base font-semibold text-gray-900 [overflow-wrap:anywhere] dark:text-white/90">{{ $limitStage['headline'] }}</h3>
 
-                    <p class="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <p class="mt-1.5 break-words text-sm leading-6 text-gray-600 [overflow-wrap:anywhere] dark:text-gray-400">{{ $limitStage['body'] }}</p>
+
+                    <p class="mt-3 break-words text-sm font-semibold text-gray-900 [overflow-wrap:anywhere] dark:text-white/90">{{ __('premium_offer.plan_line') }}</p>
+
+                    <p class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                         <span class="sr-only">{{ __('premium_offer.price_was') }}</span>
                         <s class="text-sm text-gray-500 dark:text-gray-400">{{ \App\Support\Money::formatLocalized($limitAmounts['before_minor'], $limitCurrency) }}</s>
                         <span class="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{{ __('premium_offer.discount_chip', ['percent' => $limitOffer->discountPercent()]) }}</span>

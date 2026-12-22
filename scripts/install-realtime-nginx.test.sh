@@ -49,6 +49,68 @@ else
     fail "a placeholder survived: $(grep -oE '__[A-Z_]+__' "$WORK/out" | sort -u | tr '\n' ' ')"
 fi
 
+# The read-aloud locations: the upstream path is the line that decides whether a
+# handshake reaches the service's router or its 404, and the connection ceiling is
+# a directive argument, so an unusable value stops the install rather than writing
+# a configuration nginx refuses to load.
+if run "${EXPLICIT[@]}" --speech-port=8771 --speech-live-conn=3 --dry-run; then
+    if grep -q '^location = /speech/v1/stt/live {$' "$WORK/out" \
+        && grep -q '^location = /speech/v1/tts {$' "$WORK/out" \
+        && grep -q 'proxy_pass http://127.0.0.1:8771/v1/stt/live;' "$WORK/out" \
+        && grep -q 'proxy_pass http://127.0.0.1:8771/v1/tts;' "$WORK/out" \
+        && grep -q 'limit_conn edugames_speech_live 3;' "$WORK/out" \
+        && [ "$(grep -c 'add_header X-Edge-Guard "speech" always;' "$WORK/out")" -eq 2 ]; then
+        pass "renders both speech locations with their upstream paths, the connection ceiling and both guard markers"
+    else
+        fail "the rendered speech locations are missing one of their parts"
+    fi
+else
+    fail "valid speech values did not render: $(cat "$WORK/err")"
+fi
+
+if run "${EXPLICIT[@]}" --dry-run && grep -q 'proxy_pass http://127.0.0.1:8770/v1/stt/live;' "$WORK/out"; then
+    pass "the speech port falls back to the committed 8770"
+else
+    fail "the speech port has no default"
+fi
+
+# The ceiling is the service's own pool, so a classroom of six readers behind one
+# school gateway is served and only a loop is refused.
+if run "${EXPLICIT[@]}" --dry-run && grep -q 'limit_conn edugames_speech_live 6;' "$WORK/out"; then
+    pass "the connection ceiling defaults to the production pool's six slots"
+else
+    fail "the connection ceiling does not default to the pool's size"
+fi
+
+# Every refusal of ours is identified by the marker, so a probe on a path this vhost
+# must not proxy reads it; that is only true while both locations are exact.
+if [ "$(grep -cE '^location = /speech/' "$WORK/out")" -eq 2 ] \
+    && ! grep -nE '^location +[~^]' "$WORK/out" | grep -q 'speech'; then
+    pass "both speech locations are exact, so the mint endpoint is not proxied here"
+else
+    fail "a speech location is a prefix or regex match: this vhost would front every key the service holds"
+fi
+
+if [ "$(grep -c 'add_header X-Content-Type-Options "nosniff" always;' "$WORK/out")" -eq 2 ] \
+    && [ "$(grep -c 'add_header X-Frame-Options "SAMEORIGIN" always;' "$WORK/out")" -eq 2 ] \
+    && [ "$(grep -c 'add_header Strict-Transport-Security' "$WORK/out")" -eq 2 ]; then
+    pass "both speech locations repeat the three security headers a declaring level does not inherit"
+else
+    fail "a speech location declares add_header and so drops the three inherited security headers"
+fi
+
+if ! run "${EXPLICIT[@]}" --speech-live-conn=0 --dry-run && grep -q 'SPEECH_LIVE_CONN is not a connection ceiling' "$WORK/err"; then
+    pass "a connection ceiling of 0 is refused"
+else
+    fail "a connection ceiling of 0 rendered into limit_conn"
+fi
+
+if ! run "${EXPLICIT[@]}" --speech-port=0 --dry-run && grep -q 'SPEECH_PORT is not a port' "$WORK/err"; then
+    pass "a speech port of 0 is refused"
+else
+    fail "a speech port of 0 rendered into proxy_pass"
+fi
+
 # A key with a regex metacharacter must be escaped in the $request_uri test, or
 # the raw-form refusal silently accepts more than the key.
 if run --key='aa.bb-cc_dd0000' --dry-run \
@@ -112,6 +174,10 @@ fi
 grep -q 'socket\\.io-chess' "$REPO_DIR/deploy/nginx/canonical-path.conf" \
     && pass "canonical-path.conf exempts the chess prefix from the trailing-slash 301" \
     || fail "canonical-path.conf does not exempt /socket.io-chess/, so every chess handshake would be redirected"
+
+grep -qE '\^/\(socket\\.io\|socket\\.io-quiz\|socket\\.io-chess\|app\|speech\)/' "$REPO_DIR/deploy/nginx/canonical-path.conf" \
+    && pass "canonical-path.conf exempts the speech prefix, so its own locations issue the refusal" \
+    || fail "canonical-path.conf does not exempt /speech/, so a duplicate-slash handshake is answered 301 before either location is selected"
 
 cat > "$WORK/template" <<'TPL'
 location = /app/__REVERB_APP_KEY__ { proxy_pass http://127.0.0.1:__REVERB_PUBLISH_PORT__; }

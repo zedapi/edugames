@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\MintSpeechTokenRequest;
+use App\Http\Requests\ReleaseSpeechRunRequest;
 use App\Models\ReadingPassage;
 use App\Models\User;
 use App\Services\Billing\PaidSubscription;
@@ -58,5 +59,18 @@ class SpeechTokenController extends Controller
             'token' => $minted['token'],
             'expires_at' => $minted['expires_at'],
         ]);
+    }
+
+    public function destroy(string $locale, ReleaseSpeechRunRequest $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (! $user instanceof User) {
+            return ApiResponse::error('subscription_required', 'billing.subscription_required', 402);
+        }
+
+        $this->tokens->release($user, (string) $request->validated()['play_token']);
+
+        return ApiResponse::success('speech_run_released', 'speed_reading.messages.started', []);
     }
 }

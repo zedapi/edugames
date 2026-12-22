@@ -120,6 +120,92 @@ for path in "${SCANNER_PATHS[@]}" "$WRONG_KEY"; do
     fi
 done
 
+# The read-aloud locations of the same fragment. They carry their own
+# X-Edge-Guard value, so the Reverb marker above says nothing about them: with
+# `X-Edge-Guard "speech"` deleted these probes are the only thing that notices.
+SPEECH_LIVE="/speech/v1/stt/live"
+SPEECH_TTS="/speech/v1/tts"
+
+plain="$(status "$BASE$SPEECH_LIVE")"
+if [ "$plain" = "404" ] && guarded "$BASE$SPEECH_LIVE"; then
+    report "ok" "$SPEECH_LIVE without an Upgrade header refused 404 by the guard"
+else
+    report "FAIL" "$SPEECH_LIVE without an Upgrade header answered $plain, want a 404 carrying X-Edge-Guard"
+fi
+
+junk="$(status -H 'Connection: Upgrade' -H 'Upgrade: h2c' "$BASE$SPEECH_LIVE")"
+if [ "$junk" = "404" ]; then
+    report "ok" "$SPEECH_LIVE with a non-websocket Upgrade value refused 404"
+else
+    report "FAIL" "$SPEECH_LIVE with a non-websocket Upgrade value answered $junk, want 404"
+fi
+
+# Each of these normalises onto the exact location; only its $request_uri test
+# refuses them, and proxy_pass would otherwise forward the raw line upstream.
+for raw in "/speech//v1/stt/live" "/speech/v1/./stt/live" "/speech/v1/x/../stt/live"; do
+    raw_status="$(handshake_retry "$BASE$raw")"
+    if [ "$raw_status" = "404" ]; then
+        report "ok" "$raw refused 404 although it normalises onto the live socket"
+    else
+        report "FAIL" "$raw answered $raw_status, want 404"
+    fi
+done
+
+upgraded="$(handshake_retry "$BASE$SPEECH_LIVE")"
+case "$upgraded" in
+    101)
+        report "ok" "the live socket's handshake answered 101 from the speech service"
+        ;;
+    401|403|426)
+        report "ok" "the live socket's handshake reached the speech service, which refused it ($upgraded): the proxy hop works"
+        ;;
+    502|503|504)
+        if [ "$ALLOW_NO_UPSTREAM" -eq 1 ]; then
+            report "ok" "the live socket's handshake reached the proxy ($upgraded, no upstream listening, allowed)"
+        else
+            report "FAIL" "the live socket's handshake answered $upgraded: nothing is listening on the speech port"
+        fi
+        ;;
+    *)
+        report "FAIL" "the live socket's handshake answered $upgraded, want 101 or the service's own refusal"
+        ;;
+esac
+
+tts_get="$(status "$BASE$SPEECH_TTS")"
+if [ "$tts_get" = "405" ]; then
+    report "ok" "$SPEECH_TTS refused a GET with 405"
+else
+    report "FAIL" "$SPEECH_TTS answered a GET with $tts_get, want 405"
+fi
+
+for raw in "/speech//v1/tts" "/speech/v1/./tts"; do
+    raw_status="$(status -X POST "$BASE$raw")"
+    if [ "$raw_status" = "404" ]; then
+        report "ok" "$raw refused 404 although it normalises onto the speech endpoint"
+    else
+        report "FAIL" "$raw answered $raw_status, want 404"
+    fi
+done
+
+tts_options="$(status -X OPTIONS "$BASE$SPEECH_TTS")"
+if [ "$tts_options" = "405" ]; then
+    report "ok" "$SPEECH_TTS refused a preflight with 405"
+else
+    report "FAIL" "$SPEECH_TTS answered a preflight with $tts_options: the service names its allowed origins before it authenticates, and this host would publish that answer"
+fi
+
+# The two locations are exact on purpose: the speech service answers for more than
+# one key and its mint endpoint sits on the same prefix. A later `^~ /speech/`
+# would proxy all of it, and only a probe on a path this vhost must NOT serve can
+# see that — the marker is the tell, because every refusal of ours carries it.
+for closed in "/speech/v1/tokens" "/speech/metrics" "/speech/v1/usage" "/speech/"; do
+    if guarded "$BASE$closed"; then
+        report "FAIL" "$closed answered with X-Edge-Guard: a speech location is serving a path this vhost must not proxy"
+    else
+        report "ok" "$closed is not served by a speech location"
+    fi
+done
+
 if [ -z "$KEY" ]; then
     report "skip" "no REVERB_APP_KEY given: the key's own checks did not run"
     [ "$FAILED" -eq 0 ] || { echo "verify-realtime-guard: FAILED"; exit 1; }

@@ -15,6 +15,7 @@ use App\Services\Reading\ReadingProbeSession;
 use App\Services\Reading\UzbekSyllableSplitter;
 use App\Services\Speech\ReadAloudAvailability;
 use App\Services\Speech\SpeechEndpoints;
+use App\Services\Speech\SpeechTokenService;
 use App\Support\ApiResponse;
 use App\Support\GuestBinding;
 use App\Support\Localization;
@@ -26,6 +27,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -44,6 +46,7 @@ class SpeedReadingController extends Controller
         private readonly ReadingProbeSession $probeSession,
         private readonly ReadingProbeScorer $scorer,
         private readonly GamePlayStatsService $playStats,
+        private readonly SpeechTokenService $speechTokens,
     ) {}
 
     public function hub(Request $request, string $locale): View
@@ -110,12 +113,17 @@ class SpeedReadingController extends Controller
             'readAloud' => $readAloud,
             'readAloudConfig' => $readAloud === ReadAloudAvailability::ABSENT ? null : [
                 'token_url' => route('games.speech.token', ['locale' => $locale]),
+                'release_url' => route('games.speech.release', ['locale' => $locale]),
                 'socket_url' => SpeechEndpoints::socketUrl(),
                 'speak_path' => SpeechEndpoints::speakPath(),
+                'passage' => $passage->public_id,
+                'language' => strtolower((string) $passage->language),
                 'voice' => (string) config('speech.voice'),
                 'matcher' => (array) config('speech.matcher'),
+                'microphone_allowed' => (bool) config('speech.enabled'),
                 'pricing_url' => $readAloud === ReadAloudAvailability::LOCKED ? Localization::path('/pricing') : null,
             ],
+            'words' => ReadingPassageText::words($passage->body),
             'durations' => ReadingProbeSession::durations(),
             'languageName' => \App\Support\ContentLanguages::map()[$passage->language]['native']
                 ?? strtoupper((string) $passage->language),
@@ -126,7 +134,18 @@ class SpeedReadingController extends Controller
     {
         abort_unless($passage->isReadableBy($request->user()), 404);
 
-        $run = $this->probeSession->start($passage, $request->session(), $request->user());
+        // An unrecognised mode is refused at the boundary and never stored; an absent one
+        // is a cached older bundle, which resolves to tap rather than being refused.
+        $declared = $request->validate([
+            'marking_mode' => ['sometimes', 'nullable', Rule::in(ReadingProbeSession::MODES)],
+        ]);
+
+        $run = $this->probeSession->start(
+            $passage,
+            $request->session(),
+            $request->user(),
+            isset($declared['marking_mode']) ? (string) $declared['marking_mode'] : null,
+        );
 
         return ApiResponse::success('reading_probe_started', 'speed_reading.messages.started', [
             'play_token' => $run['token'],
@@ -155,6 +174,10 @@ class SpeedReadingController extends Controller
             return ApiResponse::error('reading_run_too_long', 'speed_reading.errors.run_too_long', 422);
         }
 
+        if ($user !== null) {
+            $this->speechTokens->spend($user, (string) $validated['play_token'], (int) $run['elapsed']);
+        }
+
         $this->recordPlay($request, $passage);
 
         $score = $this->scorer->score((array) $validated['marks'], $passage->word_count, $run['elapsed']);
@@ -181,6 +204,7 @@ class SpeedReadingController extends Controller
             $score,
             $run['started_at'],
             $validated['reader_name'] ?? null,
+            $run['mode'],
         );
 
         return ApiResponse::success('reading_probe_stored', 'speed_reading.messages.saved', [
@@ -304,6 +328,9 @@ class SpeedReadingController extends Controller
             'title' => __('speed_reading.history_title'),
             'probes' => $this->passages->history($request->user()),
             'locale' => $locale,
+            // The flag gates the marker, never the page: these rows pre-date the feature
+            // and a reader's whole history would otherwise disappear on the day it ships.
+            'readAloudMarker' => (bool) config('speech.enabled'),
         ]);
     }
 

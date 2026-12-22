@@ -47,6 +47,9 @@ const dynamicKeys = [
     'learn.groups.pieces',
     'learn.groups.rules',
     'learn.groups.first-mates',
+    // noteSlow() builds its pair from the wait it was armed for, so the regex above
+    // cannot see them.
+    ...['slow', 'slow_hint', 'slow_guard'].flatMap((key) => [`bot.${key}_title`, `bot.${key}_text`]),
 ];
 
 ['uz', 'en'].forEach((locale) => {
@@ -72,6 +75,31 @@ test('uz and en carry the same keys and the same placeholders', () => {
     assert.deepEqual([...uz.keys()].sort(), [...en.keys()].sort());
     const placeholders = (text) => (text.match(/:[a-z_]+/g) || []).sort().join(',');
     uz.forEach((text, key) => assert.equal(placeholders(text), placeholders(en.get(key)), key));
+});
+
+test('each wait the coach can be armed for says what it is waiting for', () => {
+    const strings = lang('en');
+    const titles = ['slow', 'slow_hint', 'slow_guard'].map((key) => strings.bot[`${key}_title`]);
+
+    // One pair over three waits told a player a move was coming while their own strip
+    // read "Your turn": the hint path is the player's move.
+    assert.equal(new Set(titles).size, 3);
+    assert.match(strings.bot.slow_hint_text, /hint/i);
+    assert.match(strings.bot.slow_guard_text, /check/i);
+    assert.ok(!/hint/i.test(strings.bot.slow_text));
+});
+
+test('every wait names the copy it arms, so none of them falls back to the move note', () => {
+    const source = readFileSync('resources/chess/bot.js', 'utf8');
+    const calls = [...source.matchAll(/noteSlow\(([^)]*)\)/g)]
+        .map((match) => match[1].trim())
+        .filter((argument) => !argument.startsWith('key ='));
+
+    // Static, because driving the three waits needs the served app and the QA kit; the
+    // card's own text is covered above. What this pins is the wiring: an unkeyed call
+    // silently prints the move note on the hint and guard paths.
+    assert.equal(calls.length, 3);
+    assert.deepEqual(calls.sort(), ["'slow'", "'slow_guard'", "'slow_hint'"]);
 });
 
 test('the scripts hold no console or debugger statement', () => {

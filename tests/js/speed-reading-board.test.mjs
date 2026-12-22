@@ -2,13 +2,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import vm from 'node:vm';
+import { SPEAK_FAILED, createBoardSpeech } from '../../resources/js/speech/board-speech.js';
 
 const source = readFileSync(new URL('../../resources/js/speed-reading.js', import.meta.url), 'utf8')
-    // the module imports its stylesheet, which only the bundler resolves
-    .replace(/^import .*$/m, '');
+    // the stylesheet and the worklet url only the bundler resolves; the modules the board
+    // imports are put in the context instead, because this harness runs it as a script
+    .replace(/^import .*$/gm, '');
 
-function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage = new Map(), now = { value: 1_000_000 }, offline = false, failure = null } = {}) {
+function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage = new Map(), now = { value: 1_000_000 }, offline = false, failure = null, speech = null } = {}) {
     const timers = [];
+    const posted = [];
     const context = {
         document: {
             querySelector: () => ({ getAttribute: () => 'csrf' }),
@@ -16,9 +19,19 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
             removeEventListener: () => {},
             fullscreenElement: null,
         },
-        fetch: async (url) => {
+        fetch: async (url, options) => {
+            posted.push({
+                url: String(url),
+                body: options?.body ? JSON.parse(options.body) : null,
+                keepalive: options?.keepalive === true,
+            });
+
             if (offline) {
                 throw new TypeError('Failed to fetch');
+            }
+
+            if (String(url).includes('/speech/')) {
+                return { ok: true, status: 200, json: async () => ({ data: { token: 'speech-token' } }) };
             }
 
             if (failure && ! String(url).endsWith('/start')) {
@@ -38,6 +51,9 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
             };
         },
     };
+    context.createBoardSpeech = speech ? speech.factory : createBoardSpeech;
+    context.speechWorkletUrl = 'worklet.js';
+    context.SPEAK_FAILED = SPEAK_FAILED;
     context.Date = { now: () => now.value };
     const played = [];
     context.Audio = class {
@@ -53,6 +69,9 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
         }
     };
     context.window = {
+        innerHeight: 800,
+        matchMedia: () => ({ matches: false }),
+        location: { assign: () => {} },
         localStorage: {
             getItem: (key) => storage.get(key) ?? null,
             setItem: (key, value) => storage.set(key, value),
@@ -95,7 +114,7 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
 
     board.init();
 
-    return { board, timers, storage, now, played };
+    return { board, timers, storage, now, played, posted };
 }
 
 async function startRun(board, seconds = 60) {
@@ -111,6 +130,13 @@ describe('speedReadingBoard', () => {
         assert.equal(board.phase, 'ready');
         assert.equal(board.durationSeconds, 60);
         assert.equal(board.remainingLabel, '1:00');
+    });
+
+    it('declares tap mode for a reading that chose no microphone', async () => {
+        const { board, posted } = loadBoard();
+        await startRun(board);
+
+        assert.deepEqual(posted.find((call) => call.url.endsWith('/start')).body, { marking_mode: 'tap' });
     });
 
     it('counts the chosen duration down and does not mark before the start', async () => {
@@ -419,5 +445,467 @@ describe('speedReadingBoard', () => {
         assert.equal(board.prepareOpen, true);
         // the bar shows the reading it is about to time again, not a spent clock
         assert.equal(board.remainingLabel, '1:00');
+    });
+});
+
+function speechStub({ openFails = null, acquireFails = null, onOpen = null } = {}) {
+    const calls = [];
+    let bound = null;
+    const stub = {
+        factory: ({ handlers }) => {
+            bound = handlers;
+
+            return {
+                acquire: async () => {
+                    calls.push('acquire');
+
+                    if (acquireFails) {
+                        handlers.onRefused(acquireFails);
+
+                        return false;
+                    }
+
+                    handlers.onCapture(true);
+
+                    return true;
+                },
+                open: async (mint) => {
+                    calls.push('open');
+                    await mint();
+
+                    if (openFails) {
+                        handlers.onRefused(openFails);
+
+                        return false;
+                    }
+
+                    if (onOpen) {
+                        onOpen();
+                    }
+
+                    handlers.onCapture(true);
+
+                    return true;
+                },
+                stop: () => calls.push('stop'),
+                abandon: () => calls.push('abandon'),
+                speak: async (word) => {
+                    calls.push(`speak:${word}`);
+
+                    return true;
+                },
+            };
+        },
+        get handlers() {
+            return bound;
+        },
+        calls,
+    };
+
+    return stub;
+}
+
+const READ_ALOUD = {
+    readAloudState: 'open',
+    words: ['Bir', 'ikki', 'uch', 'kitob'],
+    speech: {
+        token_url: '/uz/games/speech/token',
+        release_url: '/uz/games/speech/release',
+        socket_url: 'wss://example.test/speech/v1/stt/live',
+        speak_path: '/speech/v1/tts',
+        passage: 'passage-id',
+        language: 'uz',
+        voice: 'uz-m1',
+        matcher: { window: 4, span: 3, ratio: 0.75, stem_floor: 4, reanchor_after: 3, anchor: 2 },
+    },
+};
+
+async function startReadAloud(board, stub) {
+    board.chooseMode('read_aloud');
+    await board.beginRun();
+
+    return stub.handlers;
+}
+
+describe('speedReadingBoard read aloud', () => {
+    it('opens the microphone only for a reading that chose the mode', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await board.beginRun();
+        assert.deepEqual(stub.calls, []);
+        assert.equal(board.effectiveMode, 'tap');
+        assert.equal(board.capturing, false);
+    });
+
+    it('marks what it hears and moves the cursor with it', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        assert.equal(board.effectiveMode, 'read_aloud');
+        assert.equal(board.capturing, true);
+
+        handlers.onMarks([0, 1], 2);
+        assert.equal(board.markedCount, 2);
+        assert.equal(board.stateOf(0), 'correct');
+        assert.equal(board.cursor, 2);
+    });
+
+    it('stops a reading with no mark into the review, never into a submit', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await startReadAloud(board, stub);
+        board.stopReading();
+
+        assert.equal(board.phase, 'review');
+        assert.equal(board.markedCount, 0);
+        assert.ok(stub.calls.includes('stop'));
+        assert.ok(posted.some((call) => call.url.endsWith('/speech/release') && call.body.play_token === 'token'));
+        assert.ok(! posted.some((call) => call.url.endsWith('/probes')));
+    });
+
+    it('releases nothing for a tap-mode reading, which holds no claim', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await board.beginRun();
+        board.finish();
+
+        assert.deepEqual(stub.calls, []);
+        assert.ok(! posted.some((call) => call.url.endsWith('/speech/release')));
+    });
+
+    it('writes the chosen state behind the cursor without advancing or submitting', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0, 1, 2], 3);
+        board.stopReading();
+
+        assert.equal(board.reviewState, 'error');
+        board.mark(1);
+        assert.equal(board.stateOf(1), 'error');
+        assert.equal(board.cursor, 3);
+        assert.equal(board.phase, 'review');
+
+        board.chooseReviewState('clear');
+        board.mark(1);
+        assert.equal(board.stateOf(1), '');
+
+        board.chooseReviewState('correct');
+        board.mark(1);
+        assert.equal(board.stateOf(1), 'correct');
+        assert.ok(! posted.some((call) => call.url.endsWith('/probes')));
+    });
+
+    it('speaks the word a tap lands on while the reading runs', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0], 1);
+
+        board.mark(0);
+        assert.deepEqual(stub.calls.filter((call) => call.startsWith('speak')), ['speak:Bir']);
+        assert.equal(board.stateOf(0), 'correct');
+        assert.equal(board.cursor, 1);
+    });
+
+    it('keeps the reading on taps when the microphone is refused, and stops offering the mode', async () => {
+        const stub = speechStub({ openFails: 'mic_denied' });
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await startReadAloud(board, stub);
+
+        assert.equal(board.effectiveMode, 'tap');
+        assert.equal(board.refusal, 'mic_denied');
+        assert.equal(board.micRefusedHere, true);
+        assert.equal(board.readAloudAvailable, false);
+
+        board.chooseMode('read_aloud');
+        assert.equal(board.readAloudChosen, false);
+
+        board.mark(0);
+        assert.equal(board.stateOf(0), 'correct');
+    });
+
+    it('asks for the microphone in the confirm click, before the clock runs', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        board.chooseMode('read_aloud');
+        board.openPrepare();
+        await board.confirmPrepare();
+
+        assert.deepEqual(stub.calls, ['acquire']);
+        assert.equal(board.capturing, true);
+        assert.equal(board.prepareOpen, false);
+        assert.notEqual(board.phase, 'running');
+    });
+
+    it('keeps the dialog open and the clock unstarted when the permission is refused', async () => {
+        const stub = speechStub({ acquireFails: 'mic_denied' });
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        board.chooseMode('read_aloud');
+        board.openPrepare();
+        await board.confirmPrepare();
+
+        assert.deepEqual(stub.calls, ['acquire']);
+        assert.equal(board.prepareOpen, true);
+        assert.equal(board.phase, 'ready');
+        assert.equal(board.refusal, 'mic_denied');
+        assert.equal(board.micRefusedHere, true);
+        assert.equal(board.readAloudAvailable, false);
+    });
+
+    it('lights the word that was tapped, not every place the passage repeats it', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard({
+            ...READ_ALOUD,
+            words: ['kitob', 'yangi', 'kitob', 'uch'],
+        }, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        await board.speakWord(2);
+        handlers.onSpeaking('kitob');
+
+        assert.equal(board.isSpeaking(2), true);
+        assert.equal(board.isSpeaking(0), false);
+
+        handlers.onSpeaking('');
+        assert.equal(board.isSpeaking(2), false);
+    });
+
+    it('declares the marking mode in the start request', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await startReadAloud(board, stub);
+
+        // The mode is the server's fact from here on: the submit carries nothing about it.
+        const start = posted.find((call) => call.url.endsWith('/start'));
+        assert.deepEqual(start.body, { marking_mode: 'read_aloud' });
+
+        const submitted = posted.find((call) => call.url.endsWith('/probes'));
+        assert.equal(submitted, undefined);
+    });
+
+    it('releases the microphone when the server refuses the start', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub, startOk: false });
+
+        board.chooseMode('read_aloud');
+        board.openPrepare();
+        await board.confirmPrepare();
+        assert.equal(board.capturing, true);
+
+        // No reading follows the refusal, so nothing may hold the microphone open behind
+        // the dialog the reader is sent back to.
+        await board.beginRun();
+
+        assert.equal(board.prepareOpen, true);
+        assert.equal(board.phase, 'ready');
+        assert.equal(board.capturing, false);
+        assert.equal(board.effectiveMode, 'tap');
+        assert.deepEqual(stub.calls, ['acquire', 'abandon']);
+    });
+
+    it('releases the microphone when the dialog is closed after asking for it', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        board.chooseMode('read_aloud');
+        board.openPrepare();
+        await board.confirmPrepare();
+        board.openPrepare();
+        board.cancelPrepare();
+
+        assert.equal(board.capturing, false);
+        assert.ok(stub.calls.includes('abandon'));
+    });
+
+    it('names the control that ends the reading when the microphone fails mid-run', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard({
+            ...READ_ALOUD,
+            messages: { refusal_socket_lost: 'cause.', continueTap: 'tap-on.', continueStop: 'stop-first.' },
+        }, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+
+        // A reading stays read-aloud to its end, so copy that sends the adult to tapping
+        // names something the running board refuses.
+        handlers.onRefused('socket_lost');
+        assert.equal(board.message, 'cause. stop-first.');
+
+        board.stopReading();
+        handlers.onRefused('socket_lost');
+        assert.equal(board.message, 'cause. tap-on.');
+    });
+
+    it('sends the adult to tapping when the microphone never opened at all', async () => {
+        const stub = speechStub({ openFails: 'speech_daily_limit' });
+        const { board } = loadBoard({
+            ...READ_ALOUD,
+            messages: { refusal_speech_daily_limit: 'cause.', continueTap: 'tap-on.', continueStop: 'stop-first.' },
+        }, { speech: stub });
+
+        board.chooseMode('read_aloud');
+        await board.beginRun();
+
+        // The refusal fires inside open(), before the fallback: the copy may not name a
+        // Stop button the reading no longer has.
+        assert.equal(board.effectiveMode, 'tap');
+        assert.equal(board.message, 'cause. tap-on.');
+    });
+
+    it('speaks a word with the cue on that word, past the clearing announcement', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+
+        // speak() clears the previous word before announcing the new one, and that empty
+        // announcement must not leave the cue pointing at nothing.
+        board.speakWord(2);
+        handlers.onSpeaking('');
+        handlers.onSpeaking('uchinchi');
+
+        assert.equal(board.isSpeaking(2), true);
+        assert.equal(board.isSpeaking(1), false);
+    });
+
+    it('keeps a save failure in the failure tone and the review announcement neutral', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard({
+            ...READ_ALOUD,
+            messages: { reviewOpened: 'review.', noWordsMarked: 'nothing marked.' },
+        }, { speech: stub });
+
+        await startReadAloud(board, stub);
+        board.stopReading();
+        assert.equal(board.message, 'review.');
+        assert.equal(board.messageTone, 'info');
+
+        await board.finish();
+        assert.equal(board.message, 'nothing marked.');
+        assert.equal(board.messageTone, 'warning');
+    });
+
+    it('releases the claim when the page goes away mid-reading', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await startReadAloud(board, stub);
+        posted.length = 0;
+        board.destroy();
+
+        // The document is going: a request that cannot outlive it leaves the claim and
+        // the day's reservation standing until the token expires.
+        const release = posted.filter((call) => call.url.endsWith('/speech/release'));
+        assert.equal(release.length, 1);
+        assert.equal(release[0].keepalive, true);
+        assert.deepEqual(release[0].body, { play_token: 'token' });
+    });
+
+    it('releases a capture whose socket opened after the run stopped', async () => {
+        let stopDuringOpen = null;
+        const stub = speechStub({ onOpen: () => stopDuringOpen && stopDuringOpen() });
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        // The run ends while the handshake is still in flight: nothing will listen for
+        // what the microphone hears, so the capture must not survive the await.
+        stopDuringOpen = () => {
+            board.phase = 'review';
+        };
+
+        board.chooseMode('read_aloud');
+        await board.beginRun();
+
+        assert.ok(stub.calls.includes('abandon'));
+        assert.equal(board.effectiveMode, 'tap');
+    });
+
+    it('keeps the adult\'s corrections when the recognizer answers after the review opens', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+
+        handlers.onMarks([0, 1], 2);
+        board.stopReading();
+        board.chooseReviewState('error');
+        board.mark(1);
+        assert.equal(board.stateOf(1), 'error');
+
+        handlers.onMarks([0, 1, 2], 3);
+
+        assert.equal(board.stateOf(1), 'error');
+        assert.equal(board.stateOf(2), '');
+    });
+
+    it('leaves the recording pill standing when a word cannot be spoken', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        assert.equal(board.capturing, true);
+
+        handlers.onRefused('speak_failed');
+
+        assert.equal(board.capturing, true);
+        assert.equal(board.micOff, false);
+        assert.equal(board.micRefusedHere, false);
+        assert.equal(board.readAloudAvailable, true);
+    });
+
+    it('ends a timed-out reading in the review', async () => {
+        const stub = speechStub();
+        const { board, timers, now } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0, 1], 2);
+        now.value += 61_000;
+        timers.forEach((tick) => tick());
+
+        assert.equal(board.phase, 'review');
+        assert.equal(board.markedCount, 2);
+    });
+
+    it('returns a refused submit to the review rather than to the microphone', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub, failure: { status: 429, message: 'slow down' } });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0, 1], 2);
+        board.stopReading();
+        await board.finish();
+
+        assert.equal(board.phase, 'review');
+        assert.equal(board.message, 'slow down');
+        assert.equal(stub.calls.filter((call) => call === 'open').length, 1);
+    });
+
+    it('asks before a restart throws the marks away', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0, 1], 2);
+        board.stopReading();
+
+        board.restart();
+        assert.equal(board.restartOpen, true);
+        assert.equal(board.markedCount, 2);
+
+        board.confirmRestart();
+        assert.equal(board.restartOpen, false);
+        assert.equal(board.markedCount, 0);
+        assert.equal(board.phase, 'ready');
+        assert.equal(board.prepareOpen, true);
     });
 });
