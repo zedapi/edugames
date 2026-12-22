@@ -49,6 +49,43 @@ else
     fail "a placeholder survived: $(grep -oE '__[A-Z_]+__' "$WORK/out" | sort -u | tr '\n' ' ')"
 fi
 
+# The read-aloud locations: the upstream path is the line that decides whether a
+# handshake reaches the service's router or its 404, and the connection ceiling is
+# a directive argument, so an unusable value stops the install rather than writing
+# a configuration nginx refuses to load.
+if run "${EXPLICIT[@]}" --speech-port=8771 --speech-live-conn=3 --dry-run; then
+    if grep -q '^location = /speech/v1/stt/live {$' "$WORK/out" \
+        && grep -q '^location = /speech/v1/tts {$' "$WORK/out" \
+        && grep -q 'proxy_pass http://127.0.0.1:8771/v1/stt/live;' "$WORK/out" \
+        && grep -q 'proxy_pass http://127.0.0.1:8771/v1/tts;' "$WORK/out" \
+        && grep -q 'limit_conn edugames_speech_live 3;' "$WORK/out" \
+        && [ "$(grep -c 'add_header X-Edge-Guard "speech" always;' "$WORK/out")" -eq 2 ]; then
+        pass "renders both speech locations with their upstream paths, the connection ceiling and both guard markers"
+    else
+        fail "the rendered speech locations are missing one of their parts"
+    fi
+else
+    fail "valid speech values did not render: $(cat "$WORK/err")"
+fi
+
+if run "${EXPLICIT[@]}" --dry-run && grep -q 'proxy_pass http://127.0.0.1:8770/v1/stt/live;' "$WORK/out"; then
+    pass "the speech port falls back to the committed 8770"
+else
+    fail "the speech port has no default"
+fi
+
+if ! run "${EXPLICIT[@]}" --speech-live-conn=0 --dry-run && grep -q 'SPEECH_LIVE_CONN is not a connection ceiling' "$WORK/err"; then
+    pass "a connection ceiling of 0 is refused"
+else
+    fail "a connection ceiling of 0 rendered into limit_conn"
+fi
+
+if ! run "${EXPLICIT[@]}" --speech-port=0 --dry-run && grep -q 'SPEECH_PORT is not a port' "$WORK/err"; then
+    pass "a speech port of 0 is refused"
+else
+    fail "a speech port of 0 rendered into proxy_pass"
+fi
+
 # A key with a regex metacharacter must be escaped in the $request_uri test, or
 # the raw-form refusal silently accepts more than the key.
 if run --key='aa.bb-cc_dd0000' --dry-run \
