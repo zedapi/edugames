@@ -765,7 +765,7 @@ describe('speedReadingBoard read aloud', () => {
 
     it('speaks a word with the cue on that word, past the clearing announcement', async () => {
         const stub = speechStub();
-        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+        const { board } = loadBoard({ ...READ_ALOUD, messages: { speaking: 'being read.' } }, { speech: stub });
 
         const handlers = await startReadAloud(board, stub);
 
@@ -777,6 +777,10 @@ describe('speedReadingBoard read aloud', () => {
 
         assert.equal(board.isSpeaking(2), true);
         assert.equal(board.isSpeaking(1), false);
+
+        // The reader who cannot see the outline is told which word is being read.
+        assert.equal(board.wordLabel(2, 'uchinchi'), 'uchinchi — being read.');
+        assert.equal(board.wordLabel(1, 'ikkinchi'), 'ikkinchi');
     });
 
     it('keeps a save failure in the failure tone and the review announcement neutral', async () => {

@@ -40,6 +40,7 @@
                 correct: @js(__('speed_reading.board.state_correct')),
                 error: @js(__('speed_reading.board.state_error')),
                 current: @js(__('speed_reading.board.state_current')),
+                speaking: @js(__('speed_reading.board.state_speaking')),
                 go: @js(__('speed_reading.board.countdown_go')),
                 speechStopped: @js(__('speed_reading.speech.stopped')),
                 reviewOpened: @js(__('speed_reading.speech.review_opened')),
@@ -94,10 +95,12 @@
                     </x-games.play-topbar-pill>
                 </template>
 
-                {{-- Only while the reading is live: in review nothing is listening by design,
-                     and a second pill in this cell pushed the brand 53px off centre at 390px
-                     with the errors counter standing back up beside it. --}}
-                <template x-if="micOff && !capturing && phase === 'running'">
+                {{-- Exactly where the errors counter stands down, and nowhere else: this pill
+                     replaces it rather than joining it. Review listens to nothing by design, and
+                     a refusal at run open falls the reading back to tap, which stands the counter
+                     up again — either way a second pill here pushed the brand 53px off centre
+                     at 390px. --}}
+                <template x-if="micOff && !capturing && phase === 'running' && readAloudRun">
                     <x-games.play-topbar-pill icon="microphone-off" tone="warning" :label="__('speed_reading.board.recording_off')">
                         <span class="sread-recording-dot sread-recording-dot--off" aria-hidden="true"></span>
                     </x-games.play-topbar-pill>

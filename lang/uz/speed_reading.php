@@ -94,6 +94,7 @@ return [
         'countdown_go' => 'Boshlandi',
         'remaining' => 'Qolgan vaqt',
         'state_current' => 'navbatdagi',
+        'state_speaking' => 'kompyuter o\'qib bermoqda',
         'font_smaller' => 'Matnni kichraytirish',
         'font_larger' => 'Matnni kattalashtirish',
         'fullscreen_enter' => 'To\'liq ekran',

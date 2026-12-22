@@ -16,7 +16,7 @@ const ORIGIN = 'https://read-aloud-harness.test';
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp3': 'audio/mpeg' };
 const FIXTURE = JSON.parse(readFileSync(new URL('./support/speed-reading-board.fixture.json', import.meta.url), 'utf8'));
 
-const BOARD = { uz: 'uz_read_aloud', de: 'de_read_aloud', ru: 'ru_read_aloud' };
+const BOARD = { uz: 'uz_read_aloud', de: 'de_read_aloud', ru: 'ru_read_aloud', en: 'en_read_aloud', es: 'es_read_aloud' };
 const page = (locale, dark) => `<!doctype html><html lang="${locale}" class="h-full${dark ? ' dark' : ''}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="harness">
@@ -81,13 +81,15 @@ const shown = (target, selector) => target.evaluate((css) => {
 
 for (const viewport of [
     { name: 'desktop', width: 1280, height: 900 },
+    { name: 'laptop', width: 1024, height: 768 },
     { name: 'tablet', width: 768, height: 1024 },
     { name: 'phone', width: 390, height: 844 },
     { name: 'small phone', width: 360, height: 640 },
     { name: 'narrow phone', width: 320, height: 568 },
 ]) {
-    // ru is in the sweep because ui-rules.md names uz and ru as the first to clip.
-    for (const locale of ['uz', 'de', 'ru']) {
+    // AC-4 and AC-13 both say every locale: uz and ru clip first, and the other three are
+    // measured rather than assumed to be shorter.
+    for (const locale of ['uz', 'de', 'ru', 'en', 'es']) {
         test.describe(`${viewport.name} (${viewport.width}px) in ${locale}`, () => {
             test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
@@ -126,6 +128,8 @@ for (const viewport of [
                     { ...RUNNING, capturing: true, micOff: false },
                     { ...RUNNING, capturing: false, micOff: true },
                     { ...REVIEW, micOff: true, refusal: 'socket_lost' },
+                    // A refusal at run open leaves the reading in tap with micOff standing.
+                    { ...RUNNING, effectiveMode: 'tap', capturing: false, micOff: true, refusal: 'token_failed' },
                 ]) {
                     await drive(target, state);
 
@@ -148,7 +152,24 @@ for (const viewport of [
                 }
             });
 
-            test('the microphone-off pill keeps its icon on the narrowest phone', async ({ page: target }) => {
+            test('the end cell never holds the microphone pill and the errors counter at once', async ({ page: target }) => {
+        await open(target, locale);
+
+        for (const state of [
+            { ...RUNNING, capturing: false, micOff: true },
+            { ...RUNNING, effectiveMode: 'tap', capturing: false, micOff: true, refusal: 'token_failed' },
+            { ...REVIEW, micOff: true, refusal: 'socket_lost' },
+        ]) {
+            await drive(target, state);
+
+            const pills = await target.evaluate(() => [...document.querySelectorAll('.game-play-topbar__end .game-play-topbar__pill')]
+                .filter((node) => node.getBoundingClientRect().height > 0).length);
+
+            expect(pills).toBeLessThanOrEqual(1);
+        }
+    });
+
+    test('the microphone-off pill keeps its icon on the narrowest phone', async ({ page: target }) => {
                 await open(target, locale);
                 await drive(target, { ...RUNNING, capturing: false, micOff: true, refusal: 'socket_lost' });
 
@@ -167,7 +188,12 @@ for (const viewport of [
             test('no read-aloud row scrolls sideways', async ({ page: target }) => {
                 await open(target, locale);
 
-                for (const state of [{ ...RUNNING, capturing: true }, REVIEW, { ...REVIEW, micOff: true, refusal: 'socket_lost' }]) {
+                for (const state of [
+                    { ...RUNNING, capturing: true },
+                    REVIEW,
+                    { ...REVIEW, micOff: true, refusal: 'socket_lost' },
+                    { ...RUNNING, effectiveMode: 'tap', capturing: false, micOff: true, refusal: 'token_failed' },
+                ]) {
                     await drive(target, state);
 
                     const overflowing = await target.evaluate(() => [...document.querySelectorAll('.game-play-topbar, .game-play-topbar__start, .game-play-topbar__end, .sread-controls, .sread-review, .sread-credit, .sread-hint')]
@@ -232,6 +258,34 @@ test.describe('a tap reading keeps its passage readable', () => {
         expect(marked.slice(0, 5).every((locked) => locked === false)).toBe(true);
         expect(marked.slice(5).every((locked) => locked === true)).toBe(true);
     });
+});
+
+test.describe('the spoken word is marked apart from the word the reader is on', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    for (const dark of [false, true]) {
+        test(`the cue is a rendered difference, not a second brand tint, in ${dark ? 'dark' : 'light'}`, async ({ page: target }) => {
+            await open(target, 'uz', { dark });
+            await drive(target, { ...RUNNING, capturing: true, cursor: 3, speaking: 'uch', speakingIndex: 3 });
+
+            // The spoken word usually is the current word, so the cue has to differ from
+            // what that word already wears.
+            const pair = await target.evaluate(() => {
+                const words = [...document.querySelectorAll('.sread-word')];
+                const read = (node) => {
+                    const style = getComputedStyle(node);
+
+                    return `${style.outlineStyle}|${style.outlineWidth}|${style.backgroundColor}`;
+                };
+
+                return { spoken: read(words[3]), plain: read(words[5]), marked: words[3].classList.contains('sread-word--speaking') };
+            });
+
+            expect(pair.marked).toBe(true);
+            expect(pair.spoken).not.toBe(pair.plain);
+            expect(pair.spoken.startsWith('dashed|')).toBe(true);
+        });
+    }
 });
 
 test.describe('the refused mode option states its own state', () => {

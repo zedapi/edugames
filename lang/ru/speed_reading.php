@@ -94,6 +94,7 @@ return [
         'countdown_go' => 'Старт',
         'remaining' => 'Осталось',
         'state_current' => 'следующее',
+        'state_speaking' => 'компьютер читает вслух',
         'font_smaller' => 'Уменьшить текст',
         'font_larger' => 'Увеличить текст',
         'fullscreen_enter' => 'Во весь экран',
