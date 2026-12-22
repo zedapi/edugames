@@ -663,7 +663,7 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
 
     Route::middleware('auth')->group(function () {
         Route::get('/games/online-quiz/create', [OnlineQuizController::class, 'createSubject'])
-            ->middleware('subscription.active')
+            ->middleware('subscription.active', 'throttle:games.create_view')
             ->name('games.online-quiz.subjects.create');
 
         Route::get('/games/online-quiz/subjects', [OnlineQuizController::class, 'index'])
@@ -727,7 +727,7 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->name('games.free.show');
 
     Route::get('/games/create', [GameContentController::class, 'create'])
-        ->middleware('auth', 'subscription.active')
+        ->middleware('auth', 'subscription.active', 'throttle:games.create_view')
         ->name('games.create');
 
     Route::post('/games', [GameContentController::class, 'store'])

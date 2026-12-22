@@ -275,3 +275,17 @@ it('counts no surface while an administrator is impersonating the holder', funct
     $response->assertSee('data-creation-limit-offer="30"', false);
     expect(array_column($this->recorded, 0))->not->toContain('offer_surface_creation_limit');
 });
+
+it('bounds the refusal screen renders across both creation entry points', function (): void {
+    $buyer = limitBuyer();
+
+    for ($i = 0; $i < 30; $i++) {
+        $allowed = $this->actingAs($buyer)->get('/uz/games/create?game=tug-of-war');
+        $allowed->assertOk();
+    }
+
+    $allowed->assertSee('data-creation-limit="free_scoped_used"', false);
+
+    $this->actingAs($buyer)->get('/uz/games/online-quiz/create')->assertStatus(429);
+    $this->actingAs($buyer)->get('/uz/games/create?game=tug-of-war')->assertStatus(429);
+});
