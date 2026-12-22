@@ -57,7 +57,7 @@ class EraseClosedAccountsCommand extends Command
         $skipped = 0;
         $failed = 0;
 
-        $query->orderBy('id')->chunkById($chunk, function (Collection $users) use ($apply, $limit, &$seen, &$erased, &$skipped, &$failed): bool {
+        $query->orderBy('id')->chunkById($chunk, function (Collection $users) use ($apply, $cutoff, $limit, &$seen, &$erased, &$skipped, &$failed): bool {
             foreach ($users as $user) {
                 if ($limit !== null && $seen >= $limit) {
                     return false;
@@ -72,7 +72,10 @@ class EraseClosedAccountsCommand extends Command
                 }
 
                 try {
-                    app(AccountErasureService::class)->erase($user);
+                    // The cutoff this sweep selected on goes with the account: the erasure
+                    // re-asserts it under the lock, so a restore and a fresh close inside one
+                    // pass cannot erase a live account on day 0 of its new window.
+                    app(AccountErasureService::class)->erase($user, $cutoff);
                     $erased++;
                 } catch (AccountNoLongerErasableException $exception) {
                     // A restore committed between this chunk's read and the erasure's lock.

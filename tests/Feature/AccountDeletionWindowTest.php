@@ -11,6 +11,8 @@ use App\Models\Subscription;
 use App\Models\SavedItemShareLink;
 use App\Models\SavedItem;
 use App\Models\User;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Schema\Blueprint;
 use App\Services\Auth\AdminUserManagementService;
 use App\Services\Auth\AuthCodeService;
 use App\Services\Games\GameContentService;
@@ -676,7 +678,7 @@ it('counts an account restored mid-sweep as skipped, not failed', function (): v
     {
         public function __construct() {}
 
-        public function erase(User $user): array
+        public function erase(User $user, ?CarbonInterface $closedBefore = null): array
         {
             throw new AccountNoLongerErasableException;
         }
@@ -684,9 +686,102 @@ it('counts an account restored mid-sweep as skipped, not failed', function (): v
 
     $this->artisan('profile:erase-closed-accounts', ['--apply' => true])
         ->expectsOutputToContain('left the closed window')
+        ->expectsOutputToContain('1 restored meanwhile')
         ->assertExitCode(0);
 
     expect(User::withTrashed()->findOrFail($user->getKey())->identity_erased_at)->toBeNull();
+});
+
+it('refuses to erase an account restored and closed again inside one sweep pass', function (): void {
+    $user = windowUser(['email' => 'reclosed@example.test']);
+
+    app(AccountDeletionService::class)->delete($user->fresh());
+    User::withTrashed()->whereKey($user->getKey())->update(['deleted_at' => now()->subDays(40)]);
+
+    $selected = User::withTrashed()->findOrFail($user->getKey());
+
+    // Restored and closed again, so every fact the sweep selected on still holds and only
+    // the cutoff separates a day-0 account from one past its window. Written straight to
+    // the row, because every restore door refuses a self-erased account past the window:
+    // the cutoff clause is the guard, not the reachable path.
+    User::withTrashed()->whereKey($user->getKey())->update(['deleted_at' => now()]);
+
+    expect(fn () => app(AccountErasureService::class)->erase($selected, AccountDeletionWindow::closedBefore()))
+        ->toThrow(AccountNoLongerErasableException::class);
+
+    $row = User::withTrashed()->findOrFail($user->getKey());
+
+    expect($row->identity_erased_at)->toBeNull()
+        ->and($row->email)->toBe('reclosed@example.test');
+});
+
+it('refuses an account whose close was undone one fact at a time', function (): void {
+    $cases = [
+        ['deleted_at' => null],
+        ['self_erased_at' => null],
+        ['identity_erased_at' => now()],
+    ];
+
+    foreach ($cases as $index => $change) {
+        $user = windowUser(['email' => sprintf('clause%d@example.test', $index)]);
+
+        app(AccountDeletionService::class)->delete($user->fresh());
+
+        $selected = User::withTrashed()->findOrFail($user->getKey());
+
+        // Each clause of the locked refusal stands on its own: with the others left alone,
+        // reverting any one of them has to be enough to refuse.
+        User::withTrashed()->whereKey($user->getKey())->update($change);
+
+        expect(fn () => app(AccountErasureService::class)->erase($selected))
+            ->toThrow(AccountNoLongerErasableException::class);
+
+        expect(User::withTrashed()->findOrFail($user->getKey())->email)
+            ->toBe(sprintf('clause%d@example.test', $index));
+    }
+});
+
+it('raises the gift on a later erasure of an address that had spent nothing', function (): void {
+    $first = windowUser(['email' => 'upgrade@example.test']);
+    app(App\Services\Billing\FreeSubscriptionService::class)->ensure($first->fresh());
+
+    app(AccountDeletionService::class)->delete($first->fresh());
+    app(AccountErasureService::class)->erase(User::onlyTrashed()->where('id', $first->getKey())->first());
+
+    $fingerprint = AccountDeletionWindow::fingerprint('upgrade@example.test');
+
+    // Nothing was spent, so the address starts out unspent: the direction the second
+    // erasure has to move it in.
+    expect(DB::table('gift_address_fingerprints')->where('email_fingerprint', $fingerprint)->value('gift_spent'))
+        ->toEqual(0);
+
+    $second = User::factory()->create(['email' => 'upgrade@example.test']);
+    app(App\Services\Billing\FreeSubscriptionService::class)->ensure($second->fresh());
+    app(App\Services\Materials\MaterialUsageService::class)->consume($second->fresh(), 'presentation');
+
+    config(['edugames.account_deletion.enabled' => true]);
+    app(AccountDeletionService::class)->delete($second->fresh());
+    app(AccountErasureService::class)->erase(User::onlyTrashed()->where('id', $second->getKey())->first());
+
+    expect(DB::table('gift_address_fingerprints')->where('email_fingerprint', $fingerprint)->value('gift_spent'))
+        ->toEqual(1);
+});
+
+it('keeps the sweep index the selection reads, and puts it back when it is gone', function (): void {
+    expect(Schema::hasIndex('users', 'users_erasure_sweep_index'))->toBeTrue()
+        ->and(Schema::hasIndex('users', 'users_identity_erased_at_index'))->toBeFalse();
+
+    Schema::table('users', function (Blueprint $table): void {
+        $table->dropIndex('users_erasure_sweep_index');
+    });
+
+    expect(Schema::hasIndex('users', 'users_erasure_sweep_index'))->toBeFalse();
+
+    // The column is already there, so only the migration's second guard can restore this.
+    (require base_path('database/migrations/2026_12_22_120000_add_identity_erasure_to_users_table.php'))->up();
+
+    expect(Schema::hasIndex('users', 'users_erasure_sweep_index'))->toBeTrue()
+        ->and(Schema::hasColumn('users', 'identity_erased_at'))->toBeTrue();
 });
 
 it('refuses the erasure when the gift fingerprint table is missing', function (): void {

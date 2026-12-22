@@ -16,8 +16,11 @@ return new class extends Migration
         // back: one guard over both leaves a column behind a check that now returns early
         // and an index that is never retried (2026_12_21_120000 repaired exactly that).
         if (! Schema::hasColumn('users', 'identity_erased_at')) {
+            // algorithm=instant, so the server refuses the statement instead of copying the
+            // table while people are signing in; the secondary index below is in-place with
+            // no table copy on InnoDB by default.
             Schema::table('users', function (Blueprint $table): void {
-                $table->timestamp('identity_erased_at')->nullable();
+                $table->timestamp('identity_erased_at')->nullable()->instant();
             });
         }
 

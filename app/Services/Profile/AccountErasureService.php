@@ -7,6 +7,7 @@ use App\Models\PaymentReceipt;
 use App\Models\User;
 use App\Services\Admin\AdminAuditLogService;
 use App\Support\AccountDeletionWindow;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -30,7 +31,7 @@ class AccountErasureService
     /**
      * @return array<string, bool> the account's closed-window facts, for the caller's log line
      */
-    public function erase(User $user): array
+    public function erase(User $user, ?CarbonInterface $closedBefore = null): array
     {
         $userId = (int) $user->getKey();
 
@@ -42,35 +43,41 @@ class AccountErasureService
             throw new RuntimeException('This account was already erased.');
         }
 
-        $email = strtolower(trim((string) $user->getAttribute('email')));
-        $fingerprint = AccountDeletionWindow::fingerprint($email);
-
-        if ($fingerprint === null) {
+        if ((string) config('edugames.account_deletion.fingerprint_secret', '') === '') {
             // Fail closed: without the secret the fingerprint would be unmatchable, and the
             // erasure would hand the address a second one-time gift.
             throw new RuntimeException('No fingerprint secret is configured; the erasure wrote nothing.');
         }
 
-        $giftSpent = $this->lifetimeAllowanceSpent($userId);
         $mediaAssetIds = [];
+        $giftSpent = false;
 
-        DB::transaction(function () use ($userId, $fingerprint, $giftSpent, &$mediaAssetIds): void {
-            // The window's three facts are re-read under the lock, not carried in from the
-            // sweep's chunk: a restore committing in between would otherwise be overwritten
-            // and a live account erased.
+        DB::transaction(function () use ($userId, $closedBefore, &$giftSpent, &$mediaAssetIds): void {
+            // Every fact the caller selected on is re-read under the lock, its window cutoff
+            // included, and the address is taken from the locked row: a restore committing in
+            // between — with or without a fresh close behind it — would otherwise be
+            // overwritten and a live account erased with the identity the chunk read saw.
             $locked = User::query()
                 ->withTrashed()
                 ->whereKey($userId)
                 ->lockForUpdate()
-                ->first(['id', 'deleted_at', 'self_erased_at', 'identity_erased_at']);
+                ->first(['id', 'email', 'deleted_at', 'self_erased_at', 'identity_erased_at']);
 
             if ($locked === null
                 || $locked->deleted_at === null
                 || $locked->self_erased_at === null
-                || $locked->identity_erased_at !== null) {
+                || $locked->identity_erased_at !== null
+                || ($closedBefore !== null && $locked->deleted_at->greaterThan($closedBefore))) {
                 throw new AccountNoLongerErasableException;
             }
 
+            $fingerprint = AccountDeletionWindow::fingerprint(strtolower(trim((string) $locked->getAttribute('email'))));
+
+            if ($fingerprint === null) {
+                throw new RuntimeException('No fingerprint secret is configured; the erasure wrote nothing.');
+            }
+
+            $giftSpent = $this->lifetimeAllowanceSpent($userId);
             $mediaAssetIds = $this->deletions->purgeDeferredContent($userId);
             $this->rememberGiftAddress($fingerprint, $giftSpent);
             $this->clearPaymentTraces($userId);
