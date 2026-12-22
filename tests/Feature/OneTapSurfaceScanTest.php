@@ -1,9 +1,5 @@
 <?php
 
-use FilesystemIterator;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-
 it('offers the one tap prompt on the two pages that carry the legal notice and nowhere else', function (): void {
     $root = resource_path('views');
     $including = [];
