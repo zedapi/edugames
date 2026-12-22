@@ -303,7 +303,7 @@ class SpeedReadingController extends Controller
         $user = $request->user();
 
         if ($user !== null) {
-            return 'u'.$user->getKey();
+            return 'u';
         }
 
         $binding = GuestBinding::existingHash(
