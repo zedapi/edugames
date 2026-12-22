@@ -77,6 +77,7 @@ return [
             'google_request_invalid' => 'Google request invalid',
             'registration_conflict' => 'Registration conflicted with a parallel attempt',
             'registration_failed' => 'Registration could not be completed',
+            'registration_throttled' => 'Registration attempts came too fast',
             'unknown' => 'Other reason',
         ],
     ],

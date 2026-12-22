@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -414,6 +415,8 @@ class GoogleAuthController extends Controller
         $auditIdentifier = null;
         $failureReason = 'google_token_invalid';
         $registrationAllowed = (bool) config('edugames.google.one_tap_registration', false);
+        $registrationKey = 'google-one-tap.registrations|'.($request->ip() ?: 'unknown');
+        $registrationThrottled = $registrationAllowed && RateLimiter::tooManyAttempts($registrationKey, 60);
 
         try {
             $profile = $this->verifyGoogleIdToken($validated['credential'], $clientId);
@@ -434,7 +437,7 @@ class GoogleAuthController extends Controller
             }
 
             $failureReason = 'google_profile_invalid';
-            $user = $registrationAllowed
+            $user = $registrationAllowed && ! $registrationThrottled
                 ? $this->users->findOrCreateGoogleUser($profile, ConsentContext::fromRequest($request, 'google_one_tap'))
                 : $this->users->findGoogleUserForSignIn($profile);
             $created = $user->wasRecentlyCreated;
@@ -482,6 +485,24 @@ class GoogleAuthController extends Controller
                 'redirect' => $this->registration->closedRedirectUrl(),
             ], 403);
         } catch (GoogleRegistrationRequiredException) {
+            if ($registrationThrottled) {
+                $this->recordGoogleLoginFailure(
+                    $request,
+                    'google_one_tap',
+                    'registration_throttled',
+                    $auditUser,
+                    $auditIdentifier,
+                );
+
+                $retryAfter = RateLimiter::availableIn($registrationKey);
+                $message = (string) __('auth.messages.too_many_attempts', ['minutes' => max(1, (int) ceil($retryAfter / 60))]);
+
+                return response()->json([
+                    'message' => $message,
+                    'errors' => ['google' => [$message]],
+                ], 429, ['Retry-After' => $retryAfter]);
+            }
+
             $this->recordGoogleLoginFailure(
                 $request,
                 'google_one_tap',
@@ -594,6 +615,7 @@ class GoogleAuthController extends Controller
         }
 
         if ($created) {
+            RateLimiter::hit($registrationKey, 3600);
             $this->guestQuota->recordRegistration($request);
             AnalyticsGoals::queue(AnalyticsGoals::REGISTER_COMPLETE);
         }

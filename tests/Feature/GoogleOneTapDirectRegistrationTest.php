@@ -242,3 +242,72 @@ it('pauses the prompt on the registration page a refusal lands on', function ():
         ->assertOk()
         ->assertSee('data-auto_prompt="false"', false);
 });
+
+it('refuses the request after the twentieth from one address within a minute', function (): void {
+    $this->freezeTime();
+    fakeDirectOneTapToken();
+
+    $attempt = fn () => $this->postJson('/auth/google/one-tap', [
+        'credential' => 'google-one-tap-id-token',
+    ]);
+
+    foreach (range(1, 20) as $ignored) {
+        $attempt()->assertUnprocessable();
+    }
+
+    $attempt()->assertTooManyRequests();
+});
+
+it('stops creating accounts after sixty in an hour from one address and still signs existing ones in', function (): void {
+    $this->freezeTime();
+    config()->set('edugames.google.client_id', 'google-client-id.apps.googleusercontent.com');
+
+    Http::fake([
+        'https://www.googleapis.com/oauth2/v1/certs' => Http::response([], 200),
+        'https://oauth2.googleapis.com/tokeninfo*' => function ($request) {
+            $identity = $request['id_token'];
+
+            return Http::response([
+                'iss' => 'https://accounts.google.com',
+                'aud' => 'google-client-id.apps.googleusercontent.com',
+                'sub' => $identity,
+                'email' => $identity.'@example.com',
+                'email_verified' => 'true',
+                'name' => 'One Tap Newcomer',
+                'nonce' => 'one-tap-nonce',
+                'exp' => now()->addMinutes(5)->timestamp,
+                'iat' => now()->subMinute()->timestamp,
+            ], 200);
+        },
+    ]);
+
+    $attempt = function (string $identity) {
+        auth()->guard('web')->logout();
+
+        return $this->withSession([
+            'auth.google_one_tap_nonces' => ['one-tap-nonce' => now()->addMinutes(10)->timestamp],
+        ])->postJson('/auth/google/one-tap', ['credential' => $identity]);
+    };
+
+    foreach (range(1, 60) as $number) {
+        $attempt('newcomer-'.$number)->assertOk();
+
+        if ($number % 20 === 0) {
+            $this->travel(61)->seconds();
+        }
+    }
+
+    $attempt('newcomer-61')
+        ->assertTooManyRequests()
+        ->assertJsonMissingPath('redirect')
+        ->assertSessionMissing('google_one_tap_paused');
+
+    $this->assertGuest();
+
+    expect(User::withTrashed()->count())->toBe(60)
+        ->and(LoginEvent::query()->where('auth_method', 'google_one_tap')->where('successful', false)->sole()->failure_reason)->toBe('registration_throttled');
+
+    $attempt('newcomer-1')->assertOk();
+
+    $this->assertAuthenticatedAs(User::query()->where('email', 'newcomer-1@example.com')->sole());
+});

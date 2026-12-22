@@ -116,7 +116,7 @@ Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])
     ->name('auth.google.callback');
 
 Route::post('/auth/google/one-tap', [GoogleAuthController::class, 'oneTap'])
-    ->middleware(['guest', 'throttle:20,1'])
+    ->middleware(['guest', 'throttle:auth.google.one-tap'])
     ->name('auth.google.one-tap');
 
 require base_path('routes/payment_webhooks.php');

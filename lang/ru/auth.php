@@ -77,6 +77,7 @@ return [
             'google_request_invalid' => 'Запрос Google недействителен',
             'registration_conflict' => 'Регистрация совпала с параллельной попыткой',
             'registration_failed' => 'Не удалось завершить регистрацию',
+            'registration_throttled' => 'Попытки регистрации поступали слишком часто',
             'unknown' => 'Другая причина',
         ],
     ],

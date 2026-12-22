@@ -235,6 +235,14 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('auth.google.one-tap', function (Request $request) {
+            $ip = $request->ip() ?: 'unknown';
+
+            return [
+                $this->authLimit('google-one-tap.ip.minute|'.$ip, 1, 20, 'google'),
+            ];
+        });
+
         // The endpoint answers which logins are free, which is also an account-existence
         // oracle no version of the feature can hide (owner decision O-69). A registering
         // visitor types their name once, so ten a minute is generous and a harvester's

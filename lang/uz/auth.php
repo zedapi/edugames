@@ -77,6 +77,7 @@ return [
             'google_request_invalid' => 'Google so\'rovi yaroqsiz',
             'registration_conflict' => 'Ro\'yxatdan o\'tish parallel urinish bilan to\'qnashdi',
             'registration_failed' => 'Ro\'yxatdan o\'tishni yakunlab bo\'lmadi',
+            'registration_throttled' => 'Ro\'yxatdan o\'tish urinishlari juda tez-tez keldi',
             'unknown' => 'Boshqa sabab',
         ],
     ],
