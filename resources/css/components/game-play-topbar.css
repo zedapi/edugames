@@ -30,6 +30,9 @@
   --gpt-danger: var(--color-error-600, #d92d20);
   --gpt-danger-bg: rgba(240, 68, 56, 0.1);
   --gpt-danger-border: rgba(240, 68, 56, 0.28);
+  --gpt-warning: var(--color-warning-700, #b54708);
+  --gpt-warning-bg: rgba(247, 144, 9, 0.12);
+  --gpt-warning-border: rgba(247, 144, 9, 0.32);
   --gpt-shadow: 0 1px 3px rgba(16, 24, 40, 0.06);
   --gpt-gap: 8px;
   --gpt-pill-height: 32px;
@@ -77,6 +80,9 @@
   --gpt-danger: #fda29b;
   --gpt-danger-bg: rgba(240, 68, 56, 0.16);
   --gpt-danger-border: rgba(253, 162, 155, 0.3);
+  --gpt-warning: #fec84b;
+  --gpt-warning-bg: rgba(247, 144, 9, 0.18);
+  --gpt-warning-border: rgba(254, 200, 75, 0.32);
   --gpt-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
 }
 
@@ -222,8 +228,15 @@
   color: var(--gpt-danger);
 }
 
+.game-play-topbar__pill--warning {
+  border-color: var(--gpt-warning-border);
+  background: var(--gpt-warning-bg);
+  color: var(--gpt-warning);
+}
+
 .game-play-topbar__pill--success svg,
-.game-play-topbar__pill--danger svg {
+.game-play-topbar__pill--danger svg,
+.game-play-topbar__pill--warning svg {
   color: currentColor;
 }
 
@@ -313,7 +326,7 @@
 }
 
 @media (max-width: 359.98px) {
-  .game-play-topbar__pill:not(.game-play-topbar__pill--success, .game-play-topbar__pill--danger) svg {
+  .game-play-topbar__pill:not(.game-play-topbar__pill--success, .game-play-topbar__pill--danger, .game-play-topbar__pill--warning) svg {
     display: none;
   }
 }

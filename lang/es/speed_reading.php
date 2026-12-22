@@ -132,6 +132,7 @@ return [
         'not_saved' => 'Este resultado no se guardó: inicie sesión para conservarlo.',
         'reader' => 'Lector',
         'title' => 'Resultado',
+        'read_aloud' => 'Las palabras las marcó el ordenador según lo que oyó; solo sus toques registraron errores.',
         'wcpm' => 'Palabras correctas por minuto',
         'accuracy' => 'Precisión',
         'words_read' => 'Palabras leídas',

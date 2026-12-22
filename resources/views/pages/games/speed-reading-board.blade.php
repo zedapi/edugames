@@ -81,24 +81,28 @@
                     <strong x-text="markedCount">0</strong>
                 </x-games.play-topbar-pill>
 
+            </x-slot:start>
+
+            <x-slot:end>
+                {{-- The microphone pill stands where the errors counter stands down, in this
+                     same cell: nothing marks an error while the child reads aloud, and a pill
+                     that joined the other cell moved the brand column off centre by more than
+                     the topbar's contract allows at 320px. --}}
                 <template x-if="capturing">
                     <x-games.play-topbar-pill icon="microphone" tone="danger" :label="__('speed_reading.board.recording')">
                         <span class="sread-recording-dot" aria-hidden="true"></span>
                     </x-games.play-topbar-pill>
                 </template>
 
-                <template x-if="micOff && !capturing">
-                    <x-games.play-topbar-pill icon="microphone-off" :label="__('speed_reading.board.recording_off')">
+                {{-- Only while the reading is live: in review nothing is listening by design,
+                     and a second pill in this cell pushed the brand 53px off centre at 390px
+                     with the errors counter standing back up beside it. --}}
+                <template x-if="micOff && !capturing && phase === 'running'">
+                    <x-games.play-topbar-pill icon="microphone-off" tone="warning" :label="__('speed_reading.board.recording_off')">
                         <span class="sread-recording-dot sread-recording-dot--off" aria-hidden="true"></span>
                     </x-games.play-topbar-pill>
                 </template>
 
-            </x-slot:start>
-
-            <x-slot:end>
-                {{-- Nothing marks an error while the child is reading aloud: a tap speaks the
-                     word instead, so the counter stands down and leaves the narrowest phone
-                     the room the recording pill needs. --}}
                 <x-games.play-topbar-pill
                     icon="x"
                     tone="danger"
@@ -166,7 +170,15 @@
                 </p>
             @endif
 
-            <p class="sread-notice" role="status" aria-live="polite" x-cloak x-show="message !== ''" x-text="message"></p>
+            <p
+                class="sread-notice"
+                x-bind:class="messageTone === 'info' ? 'sread-notice--info' : null"
+                role="status"
+                aria-live="polite"
+                x-cloak
+                x-show="message !== ''"
+                x-text="message"
+            ></p>
 
             <section class="sread-surface" lang="{{ $passage->language }}">
                 <div class="sread-text" aria-live="off">
@@ -186,6 +198,7 @@
                                             'sread-word--error': stateOf({{ $token['index'] }}) === 'error',
                                             'sread-word--speaking': isSpeaking({{ $token['index'] }}),
                                             'sread-word--stopped': isStopped({{ $token['index'] }}),
+                                            'sread-word--locked': readAloudRun && ! isMarkable({{ $token['index'] }}),
                                         }"
                                         x-bind:disabled="!isMarkable({{ $token['index'] }})"
                                         x-bind:aria-current="isCurrent({{ $token['index'] }}) ? 'true' : null"
@@ -245,7 +258,7 @@
 
             <button
                 type="button"
-                class="sread-button"
+                class="sread-button sread-button--brand"
                 x-cloak
                 x-show="phase === 'running' && readAloudRun"
                 x-on:click="stopReading()"
@@ -381,7 +394,8 @@
                                 class="sread-duration__option"
                                 data-sread-read-aloud="{{ $readAloud }}"
                                 @if ($readAloudOpen)
-                                    x-bind:aria-pressed="micRefusedHere ? null : (readAloudChosen ? 'true' : 'false')"
+                                    x-bind:aria-pressed="readAloudChosen ? 'true' : 'false'"
+                                    x-bind:aria-disabled="micRefusedHere ? 'true' : 'false'"
                                     x-bind:aria-label="micRefusedHere ? @js(__('speed_reading.board.mode_blocked_action')) : null"
                                 @else
                                     aria-label="{{ $readAloud === \App\Services\Speech\ReadAloudAvailability::SPENT
@@ -512,6 +526,11 @@
                 <p class="sread-result__notice" x-cloak x-show="result?.saved === false">
                     <x-menu.icon name="info" class="h-4 w-4 shrink-0" aria-hidden="true" />
                     {{ __('speed_reading.result.not_saved') }}
+                </p>
+
+                <p class="sread-result__provenance" x-cloak x-show="readAloudRun">
+                    <x-menu.icon name="microphone" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ __('speed_reading.result.read_aloud') }}
                 </p>
 
                 <dl class="sread-result__list">

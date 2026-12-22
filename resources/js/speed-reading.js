@@ -119,8 +119,10 @@ window.speedReadingBoard = (config = {}) => ({
     refusal: '',
     micRefusedHere: false,
     reviewState: 'error',
+    messageTone: 'warning',
     speaking: '',
     speakingIndex: -1,
+    speakingRequest: -1,
     speech: null,
     scrolledAt: 0,
     ticker: 0,
@@ -361,7 +363,7 @@ window.speedReadingBoard = (config = {}) => ({
         this.marks = {};
         this.result = null;
         this.resultOpen = false;
-        this.message = '';
+        this.setMessage('');
         this.playToken = '';
         this.saving = false;
         this.starting = false;
@@ -446,7 +448,7 @@ window.speedReadingBoard = (config = {}) => ({
         }
 
         this.starting = true;
-        this.message = '';
+        this.setMessage('');
         // The mode is declared before the clock, and the server stores it with the token:
         // the submit cannot restate it afterwards.
         const { ok, payload } = await postJson(config.startUrl, {
@@ -458,7 +460,7 @@ window.speedReadingBoard = (config = {}) => ({
             this.phase = 'ready';
             this.prepareOpen = true;
             // The page notice sits under the dialog's dim, so the dialog states it too.
-            this.message = payload?.message || config.messages?.saveFailed || '';
+            this.setMessage(payload?.message || config.messages?.saveFailed || '');
             // The microphone was acquired in the confirm click: no reading follows this
             // answer, so nothing may keep it open behind the dialog.
             this.abandonSpeech();
@@ -531,10 +533,7 @@ window.speedReadingBoard = (config = {}) => ({
                 },
                 onSpeaking: (word) => {
                     this.speaking = word;
-
-                    if (word === '') {
-                        this.speakingIndex = -1;
-                    }
+                    this.speakingIndex = word === '' ? -1 : this.speakingRequest;
                 },
                 onRefused: (code) => this.speechRefused(code),
             },
@@ -548,6 +547,10 @@ window.speedReadingBoard = (config = {}) => ({
 
         if (! opened) {
             this.effectiveMode = 'tap';
+
+            if (this.refusal !== '') {
+                this.setMessage(this.refusalMessage(this.refusal));
+            }
 
             return false;
         }
@@ -566,7 +569,7 @@ window.speedReadingBoard = (config = {}) => ({
 
     speechRefused(code) {
         this.refusal = String(code || '');
-        this.message = this.refusalMessage(this.refusal);
+        this.setMessage(this.refusalMessage(this.refusal));
 
         // A word that could not be spoken says nothing about the microphone, which is
         // still open: the recording pill is the board's only true statement about it.
@@ -586,6 +589,13 @@ window.speedReadingBoard = (config = {}) => ({
         this.capturing = false;
     },
 
+    // The tone belongs to the message, not to whatever refusal the board was last left
+    // in: a save failure reads as a failure, and the review announcement stays neutral.
+    setMessage(message, tone = 'warning') {
+        this.message = message;
+        this.messageTone = tone;
+    },
+
     refusalMessage(code) {
         const cause = config.messages?.[`refusal_${code}`] || config.messages?.speechStopped || '';
 
@@ -595,7 +605,9 @@ window.speedReadingBoard = (config = {}) => ({
 
         // A reading stays read-aloud to its end, so a tap during the run speaks the word
         // and marks nothing: only the review that Stop opens takes the adult's marks.
-        const next = this.phase === 'running' || this.phase === 'countdown'
+        // Asked after the fallback has run: a refusal at run open leaves the reading in
+        // tap mode with no Stop button, so only a still-live read-aloud run names Stop.
+        const next = this.readAloudRun && this.phase === 'running'
             ? config.messages?.continueStop
             : config.messages?.continueTap;
 
@@ -666,7 +678,7 @@ window.speedReadingBoard = (config = {}) => ({
         this.capturing = false;
         this.phase = 'review';
         this.reviewState = 'error';
-        this.message = config.messages?.reviewOpened || '';
+        this.setMessage(config.messages?.reviewOpened || '', 'info');
         this.releaseSpeechRun();
     },
 
@@ -691,6 +703,7 @@ window.speedReadingBoard = (config = {}) => ({
         this.capturing = false;
         this.speaking = '';
         this.speakingIndex = -1;
+        this.speakingRequest = -1;
     },
 
     chooseReviewState(state) {
@@ -710,7 +723,9 @@ window.speedReadingBoard = (config = {}) => ({
             return;
         }
 
-        this.speakingIndex = index;
+        // speak() clears the previous word first, and that empty announcement resets the
+        // cue, so the index is handed to the handler rather than written before the call.
+        this.speakingRequest = index;
         await this.speech?.speak(word);
     },
 
@@ -842,12 +857,12 @@ window.speedReadingBoard = (config = {}) => ({
         this.stopTicker();
         this.abandonSpeech();
         this.phase = 'finished';
-        this.message = '';
+        this.setMessage('');
 
         if (this.markedCount === 0) {
             this.releaseSpeechRun();
             this.playToken = '';
-            this.message = config.messages?.noWordsMarked || '';
+            this.setMessage(config.messages?.noWordsMarked || '');
 
             return;
         }
@@ -864,9 +879,9 @@ window.speedReadingBoard = (config = {}) => ({
         this.saving = false;
 
         if (! ok || typeof payload?.data?.wcpm !== 'number') {
-            this.message = status === 401
+            this.setMessage(status === 401
                 ? (config.messages?.signInToSave || '')
-                : (payload?.message || config.messages?.saveFailed || '');
+                : (payload?.message || config.messages?.saveFailed || ''));
 
             // A dropped connection or a refused request never spent the run, so the
             // reading is handed in again rather than lost: only a spent or expired

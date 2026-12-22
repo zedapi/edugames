@@ -132,6 +132,7 @@ return [
         'not_saved' => 'Dieses Ergebnis wurde nicht gespeichert — melden Sie sich an, um es zu behalten.',
         'reader' => 'Lesende Person',
         'title' => 'Ergebnis',
+        'read_aloud' => 'Die Wörter hat der Computer markiert, während er sie gehört hat; Fehler haben nur Ihre Tipps erfasst.',
         'wcpm' => 'Richtige Wörter pro Minute',
         'accuracy' => 'Genauigkeit',
         'words_read' => 'Gelesene Wörter',

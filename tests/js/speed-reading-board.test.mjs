@@ -747,6 +747,55 @@ describe('speedReadingBoard read aloud', () => {
         assert.equal(board.message, 'cause. tap-on.');
     });
 
+    it('sends the adult to tapping when the microphone never opened at all', async () => {
+        const stub = speechStub({ openFails: 'speech_daily_limit' });
+        const { board } = loadBoard({
+            ...READ_ALOUD,
+            messages: { refusal_speech_daily_limit: 'cause.', continueTap: 'tap-on.', continueStop: 'stop-first.' },
+        }, { speech: stub });
+
+        board.chooseMode('read_aloud');
+        await board.beginRun();
+
+        // The refusal fires inside open(), before the fallback: the copy may not name a
+        // Stop button the reading no longer has.
+        assert.equal(board.effectiveMode, 'tap');
+        assert.equal(board.message, 'cause. tap-on.');
+    });
+
+    it('speaks a word with the cue on that word, past the clearing announcement', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+
+        // speak() clears the previous word before announcing the new one, and that empty
+        // announcement must not leave the cue pointing at nothing.
+        board.speakWord(2);
+        handlers.onSpeaking('');
+        handlers.onSpeaking('uchinchi');
+
+        assert.equal(board.isSpeaking(2), true);
+        assert.equal(board.isSpeaking(1), false);
+    });
+
+    it('keeps a save failure in the failure tone and the review announcement neutral', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard({
+            ...READ_ALOUD,
+            messages: { reviewOpened: 'review.', noWordsMarked: 'nothing marked.' },
+        }, { speech: stub });
+
+        await startReadAloud(board, stub);
+        board.stopReading();
+        assert.equal(board.message, 'review.');
+        assert.equal(board.messageTone, 'info');
+
+        await board.finish();
+        assert.equal(board.message, 'nothing marked.');
+        assert.equal(board.messageTone, 'warning');
+    });
+
     it('releases the claim when the page goes away mid-reading', async () => {
         const stub = speechStub();
         const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
