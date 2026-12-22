@@ -90,7 +90,7 @@ class AnalyticsGoals
         try {
             return Cache::has(self::intentKey($intentPublicId));
         } catch (Throwable $exception) {
-            report(new RuntimeException('analytics.checkout_paid_marker_read_failed: '.$exception::class));
+            self::reportFault('read', $exception);
 
             return false;
         }
@@ -108,8 +108,22 @@ class AnalyticsGoals
                 );
             }
         } catch (Throwable $exception) {
-            report(new RuntimeException('analytics.checkout_paid_marker_write_failed: '.$exception::class));
+            self::reportFault('write', $exception);
 
+            return;
+        }
+    }
+
+    /**
+     * A throw from inside a catch is not caught by the same try, and the stack channel
+     * rethrows when its target cannot be written, so an unguarded report() would 500 the
+     * billing page on the very fault the catch exists to absorb.
+     */
+    private static function reportFault(string $step, Throwable $exception): void
+    {
+        try {
+            report(new RuntimeException('analytics.checkout_paid_marker_'.$step.'_failed: '.$exception::class));
+        } catch (Throwable) {
             return;
         }
     }

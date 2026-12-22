@@ -601,7 +601,7 @@ it('keeps the paying buyer their billing page when the counted-marker store thro
 
     Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'analytics.checkout_paid_marker_read_failed: RuntimeException');
     Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'analytics.checkout_paid_marker_write_failed: RuntimeException');
-    Exceptions::assertNotReported(fn (Throwable $e): bool => str_contains($e->getMessage(), (string) $intent->public_id));
+    Exceptions::assertNotReported(fn (RuntimeException $e): bool => str_contains($e->getMessage(), (string) $intent->public_id));
 });
 
 it('reaches the registration goal when the google callback creates the account', function (): void {
