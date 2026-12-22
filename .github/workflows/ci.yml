@@ -61,6 +61,12 @@ jobs:
   deploy-artefacts:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # The shipped fragments this job parses and serves bind :443 on the runner host, so two
+    # runs at once leave the second with "Address already in use" and a red gate that says
+    # nothing about the change. One at a time across the repository, queued and not cancelled.
+    concurrency:
+      group: deploy-artefacts-nginx
+      cancel-in-progress: false
 
     steps:
       - name: Checkout
