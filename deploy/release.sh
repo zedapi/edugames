@@ -976,14 +976,25 @@ cmd_deploy() {
 
     local prev
     prev="$(current_id)"
+
+    # Before the symlink moves, not after. The installer writes its target, runs the
+    # host's own `nginx -t` and restores on failure, so its verdict costs nothing; run
+    # after activation it turned a safe edge failure into a whole-release rollback, which
+    # is how 20261222-201326-b590790 ended. The rendered fragment names no release path,
+    # so it is valid against either release while the symlink still points at the old one.
+    if ! install_realtime_nginx "$dir"; then
+        log "realtime nginx guard refused BEFORE activation; current stays at ${prev:-none} and nothing was reloaded"
+        log "if the test said \"unknown limit_conn_zone\" or \"unknown limit_req_zone\", the host's http context predates this release: install deploy/nginx/dynamic-limit-zone.conf and retry"
+        record "$id" "deploy-failed realtime-nginx-preflight not-activated current:${prev:-none}"
+        die "release $id failed its realtime nginx guard before activation"
+    fi
+
     DISCARD=""
     trap - EXIT
     activate "$id"
 
     local failed=""
-    if ! install_realtime_nginx "$dir"; then
-        failed="realtime nginx guard"
-    elif ! reload_runtime; then
+    if ! reload_runtime; then
         failed="runtime reload"
     elif ! smoke; then
         failed="smoke checks"

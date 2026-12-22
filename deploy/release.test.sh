@@ -1151,12 +1151,18 @@ sleep 1
 GUARD_PREV="$(rt_active)"
 put VERSION guard-fail
 touch "$STATE/guard-fail"
+: > "$STATE/units.log"
 rt deploy --ref=main
 check "guard: a failing renderer fails the deploy" test $? -ne 0
 rm -f "$STATE/guard-fail"
-check "guard: a failing renderer rolls the release back" test "$(rt_active)" = "$GUARD_PREV"
-check "guard: the failure names the step" said "failed its realtime nginx guard"
-check "guard: a renderer that fails again on the rollback is recorded" grep -q "deploy-failed rolled-back-to:$GUARD_PREV realtime-nginx-failed\$" "$RT_BASE/release.log"
+# The guard runs before the symlink moves, so a failure is a refusal rather than a
+# rollback: current never left the previous release and nothing was reloaded.
+check "guard: a failing renderer leaves current where it was" test "$(rt_active)" = "$GUARD_PREV"
+check "guard: the failure names the step and says it was before activation" said "failed its realtime nginx guard before activation"
+check "guard: the failure names the file to install" said "install deploy/nginx/dynamic-limit-zone.conf and retry"
+check "guard: a refused deploy reloads nothing" kept app-queue.service
+check "guard: the refusal is recorded as not activated" grep -q "deploy-failed realtime-nginx-preflight not-activated current:$GUARD_PREV\$" "$RT_BASE/release.log"
+check "guard: a refused deploy is not recorded as rolled back" test "$(grep -c "rolled-back-to:$GUARD_PREV realtime-nginx-failed" "$RT_BASE/release.log")" = 0
 
 # A release that predates the renderer carries no installer, and the installed
 # snippet does not depend on the release, so a rollback to it must still finish:
