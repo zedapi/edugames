@@ -1,4 +1,5 @@
-# Realtime reverse proxy: Reverb and the three Socket.IO servers.
+# Realtime reverse proxy: Reverb, the three Socket.IO servers and the read-aloud
+# speech service.
 #
 # A TEMPLATE, not an includable file. `scripts/install-realtime-nginx.sh`
 # renders the placeholders from a host's `shared/.env` and installs the result;
@@ -20,6 +21,10 @@
 # gzip.conf, realtime.conf, location / (docs/production-operations.md,
 # "Static assets and Cloudflare"). realip.conf is in the http context here.
 #
+# REQUIRES deploy/nginx/dynamic-limit-zone.conf in the http context as well, for
+# the read-aloud `limit_conn` zone: without it nginx refuses to start with
+# "unknown limit_conn_zone".
+#
 # REQUIRES deploy/nginx/realtime-upgrade-map.conf in the http context: without
 # it $connection_upgrade is empty and `nginx -t` passes while every handshake
 # fails. Check `nginx -T | grep connection_upgrade` after installing.
@@ -30,7 +35,8 @@
 #     REVERB_APP_KEY, REVERB_PUBLISH_PORT, REVERB_SERVER_PATH,
 #     GAME_ONLINE_PORT, GAME_ONLINE_SOCKET_PATH,
 #     ONLINE_QUIZ_PORT, ONLINE_QUIZ_SOCKET_PATH,
-#     CHESS_PORT, CHESS_SOCKET_PATH
+#     CHESS_PORT, CHESS_SOCKET_PATH,
+#     SPEECH_PORT, SPEECH_LIVE_CONN
 #
 # The matching endpoint keys — without them the pages render and only the
 # browser console shows the failure, because SetSecurityHeaders drops a loopback
@@ -175,5 +181,100 @@ location ^~ __CHESS_SOCKET_PATH__/ {
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_read_timeout 3600s;
     proxy_send_timeout 3600s;
+    proxy_buffering off;
+}
+
+# Read-aloud recognition (speech-api on SPEECH_PORT, a loopback service of this
+# host). The browser opens wss://<host>/speech/v1/stt/live; this vhost serves the
+# feature under /speech while the service itself routes at root, so the upstream
+# path is written out. A `proxy_pass` without the URI — the shape the Reverb block
+# above uses — forwards the request line unchanged and every handshake 404s.
+#
+# Exact locations, never a `^~ /speech/` prefix: the speech service answers for
+# more than one key, and a prefix would make this vhost a public front door for
+# all of them. nginx selects an `=` match before any prefix or regex location
+# whatever the include order, so position among the snippets does not matter.
+location = /speech/v1/stt/live {
+    # Provable refusal, as in the Reverb block: without it a verifier cannot tell
+    # this 404 from the front controller's own, and deleting the location leaves
+    # every check green. A level that declares add_header inherits none, so the
+    # three server-level security headers are repeated with it.
+    add_header X-Edge-Guard "speech" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+
+    # `/speech/v1/./stt/live` and `/speech//v1/stt/live` normalise onto this
+    # location, and `proxy_pass` carries a URI, so without this test nginx would
+    # serve them as the live socket rather than refuse them. $request_uri is the
+    # untouched request line.
+    if ($request_uri !~ "^/speech/v1/stt/live(\?|$)") {
+        return 404;
+    }
+
+    # The handshake is the only thing this URI can serve.
+    if ($http_upgrade !~* "^websocket$") {
+        return 404;
+    }
+
+    # One socket is one CPU-bound session upstream and the pool is single digits,
+    # so a client opening sockets in a loop would spend it before the service's own
+    # per-key refusal is reached. The zone is in dynamic-limit-zone.conf.
+    limit_conn edugames_speech_live __SPEECH_LIVE_CONN__;
+    limit_conn_status 429;
+
+    proxy_pass http://127.0.0.1:__SPEECH_PORT__/v1/stt/live;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_hide_header X-Powered-By;
+
+    # A reading is minutes of frames with 30 s pings between them; the nginx
+    # default of 60 s would close it mid-reading and the board would reconnect.
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_buffering off;
+}
+
+# Tap-a-word-to-hear. The same service, a plain POST, its own exact location: a
+# word is spoken only from the reading board, which sends the minted token in the
+# Authorization header.
+location = /speech/v1/tts {
+    add_header X-Edge-Guard "speech" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+
+    if ($request_uri !~ "^/speech/v1/tts(\?|$)") {
+        return 404;
+    }
+
+    # POST only. The board is same-origin and sends no preflight, and the service
+    # answers OPTIONS before it authenticates, naming the origins it allows — this
+    # host would otherwise publish that answer for every caller.
+    if ($request_method !~ "^POST$") {
+        return 405;
+    }
+
+    # One word of text. The vhost's 16m would have nginx buffer 250 times what the
+    # service reads before it refuses the body itself.
+    client_max_body_size 64k;
+
+    proxy_pass http://127.0.0.1:__SPEECH_PORT__/v1/tts;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_hide_header X-Powered-By;
+
+    # A short clip synthesised on demand: the wait is the synthesis, not the
+    # transfer, and the board replaces one clip with the next rather than queueing.
+    proxy_read_timeout 60s;
+    proxy_send_timeout 60s;
     proxy_buffering off;
 }

@@ -14,7 +14,8 @@ Where the values come from — one of:
                         renderer and the application cannot disagree about it
   --key=<key>           the values given explicitly; then --env is not used.
                         Optional with it: --reverb-port, --game-online-port,
-                        --online-quiz-port, --chess-port, --server-path
+                        --online-quiz-port, --chess-port, --speech-port,
+                        --speech-live-conn, --server-path
 
   --php=<bin>           PHP for the Dotenv read (default: php); needs the
                         repository's vendor/autoload.php
@@ -59,6 +60,8 @@ REVERB_SERVER_PATH=""
 GAME_ONLINE_PORT=""
 ONLINE_QUIZ_PORT=""
 CHESS_PORT=""
+SPEECH_PORT=""
+SPEECH_LIVE_CONN=""
 GAME_ONLINE_SOCKET_PATH=""
 ONLINE_QUIZ_SOCKET_PATH=""
 CHESS_SOCKET_PATH=""
@@ -73,6 +76,8 @@ for arg in "$@"; do
         --game-online-port=*) GAME_ONLINE_PORT="${arg#--game-online-port=}"; EXPLICIT=1 ;;
         --online-quiz-port=*) ONLINE_QUIZ_PORT="${arg#--online-quiz-port=}"; EXPLICIT=1 ;;
         --chess-port=*) CHESS_PORT="${arg#--chess-port=}"; EXPLICIT=1 ;;
+        --speech-port=*) SPEECH_PORT="${arg#--speech-port=}"; EXPLICIT=1 ;;
+        --speech-live-conn=*) SPEECH_LIVE_CONN="${arg#--speech-live-conn=}"; EXPLICIT=1 ;;
         --server-path=*) REVERB_SERVER_PATH="${arg#--server-path=}"; EXPLICIT=1 ;;
         --template=*) TEMPLATE_OVERRIDE="${arg#--template=}" ;;
         --target=*) TARGET="${arg#--target=}" ;;
@@ -116,7 +121,7 @@ if [ -n "$ENV_FILE" ] && [ "$EXPLICIT" -eq 0 ]; then
             ->immutable()
             ->make();
         Dotenv\Dotenv::create($repository, dirname($argv[2]), basename($argv[2]))->load();
-        foreach (["REVERB_APP_KEY", "REVERB_PUBLISH_PORT", "REVERB_SERVER_PATH", "GAME_ONLINE_PORT", "ONLINE_QUIZ_PORT", "CHESS_PORT", "GAME_ONLINE_SOCKET_PATH", "ONLINE_QUIZ_SOCKET_PATH", "CHESS_SOCKET_PATH"] as $name) {
+        foreach (["REVERB_APP_KEY", "REVERB_PUBLISH_PORT", "REVERB_SERVER_PATH", "GAME_ONLINE_PORT", "ONLINE_QUIZ_PORT", "CHESS_PORT", "SPEECH_PORT", "SPEECH_LIVE_CONN", "GAME_ONLINE_SOCKET_PATH", "ONLINE_QUIZ_SOCKET_PATH", "CHESS_SOCKET_PATH"] as $name) {
             $value = $repository->get($name);
             if (str_contains((string) $value, "\n")) {
                 fwrite(STDERR, $name." spans more than one line\n");
@@ -134,6 +139,8 @@ if [ -n "$ENV_FILE" ] && [ "$EXPLICIT" -eq 0 ]; then
             GAME_ONLINE_PORT) GAME_ONLINE_PORT="$value" ;;
             ONLINE_QUIZ_PORT) ONLINE_QUIZ_PORT="$value" ;;
             CHESS_PORT) CHESS_PORT="$value" ;;
+            SPEECH_PORT) SPEECH_PORT="$value" ;;
+            SPEECH_LIVE_CONN) SPEECH_LIVE_CONN="$value" ;;
             GAME_ONLINE_SOCKET_PATH) GAME_ONLINE_SOCKET_PATH="$value" ;;
             ONLINE_QUIZ_SOCKET_PATH) ONLINE_QUIZ_SOCKET_PATH="$value" ;;
             CHESS_SOCKET_PATH) CHESS_SOCKET_PATH="$value" ;;
@@ -145,6 +152,12 @@ fi
 [ -n "$GAME_ONLINE_PORT" ] || GAME_ONLINE_PORT=3100
 [ -n "$ONLINE_QUIZ_PORT" ] || ONLINE_QUIZ_PORT=3200
 [ -n "$CHESS_PORT" ] || CHESS_PORT=3300
+# The speech service listens on 8770 for both sites; config/speech.php carries the
+# same default, and a host that moves it sets SPEECH_PORT in shared/.env.
+[ -n "$SPEECH_PORT" ] || SPEECH_PORT=8770
+# Two live sockets per address: a reading is one, and the second covers the window
+# where a reconnect overlaps the socket it replaces.
+[ -n "$SPEECH_LIVE_CONN" ] || SPEECH_LIVE_CONN=6
 
 # The key lands inside an nginx `location =` prefix and inside a regex. Anything
 # outside this set could end the directive or add a second one, so a key that
@@ -155,11 +168,14 @@ printf '%s\n' "$REVERB_APP_KEY" | grep -qE '^[A-Za-z0-9._~-]{8,128}$' \
     || die "REVERB_APP_KEY is not renderable into an nginx location (allowed: 8-128 of A-Z a-z 0-9 . _ ~ -)"
 REVERB_APP_KEY_RE="$(printf '%s' "$REVERB_APP_KEY" | sed -e 's/[.]/\\./g' -e 's/[-]/\\-/g')"
 
-for pair in "REVERB_PUBLISH_PORT=$REVERB_PUBLISH_PORT" "GAME_ONLINE_PORT=$GAME_ONLINE_PORT" "ONLINE_QUIZ_PORT=$ONLINE_QUIZ_PORT" "CHESS_PORT=$CHESS_PORT"; do
+for pair in "REVERB_PUBLISH_PORT=$REVERB_PUBLISH_PORT" "GAME_ONLINE_PORT=$GAME_ONLINE_PORT" "ONLINE_QUIZ_PORT=$ONLINE_QUIZ_PORT" "CHESS_PORT=$CHESS_PORT" "SPEECH_PORT=$SPEECH_PORT"; do
     name="${pair%%=*}"; value="${pair#*=}"
     printf '%s\n' "$value" | grep -qE '^[1-9][0-9]{0,4}$' && [ "$value" -le 65535 ] \
         || die "$name is not a port: $value"
 done
+
+printf '%s\n' "$SPEECH_LIVE_CONN" | grep -qE '^[1-9][0-9]{0,2}$' \
+    || die "SPEECH_LIVE_CONN is not a connection ceiling: $SPEECH_LIVE_CONN"
 
 # deploy/nginx/canonical-path.conf hardcodes the trailing-slash exemption for
 # these four prefixes and is not rendered, so a host that moved one of them
@@ -189,6 +205,8 @@ RENDERED="${RENDERED//__ONLINE_QUIZ_PORT__/$ONLINE_QUIZ_PORT}"
 RENDERED="${RENDERED//__ONLINE_QUIZ_SOCKET_PATH__/$ONLINE_QUIZ_SOCKET_PATH}"
 RENDERED="${RENDERED//__CHESS_PORT__/$CHESS_PORT}"
 RENDERED="${RENDERED//__CHESS_SOCKET_PATH__/$CHESS_SOCKET_PATH}"
+RENDERED="${RENDERED//__SPEECH_PORT__/$SPEECH_PORT}"
+RENDERED="${RENDERED//__SPEECH_LIVE_CONN__/$SPEECH_LIVE_CONN}"
 
 # A placeholder the template gained and this script does not know would other-
 # wise install a literal `__NAME__` into a location and 404 the handshake.
