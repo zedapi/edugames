@@ -40,7 +40,7 @@ class FakeSocket {
     }
 }
 
-function harness({tokens = ['t1', 't2', 't3'], attempts = 2} = {}) {
+function harness({tokens = ['t1', 't2', 't3'], attempts = 2, socketThrows = false} = {}) {
     const made = [];
     const events = [];
     const minted = [];
@@ -58,6 +58,10 @@ function harness({tokens = ['t1', 't2', 't3'], attempts = 2} = {}) {
             return next;
         },
         socketFactory: (url) => {
+            if (socketThrows) {
+                throw new SyntaxError('insecure url');
+            }
+
             const socket = new FakeSocket(url);
             made.push(socket);
 
@@ -183,4 +187,13 @@ test('the end message closes without a refusal', async () => {
     assert.ok(events.includes('final'));
     assert.ok(!events.some((event) => event.startsWith('refused')));
     assert.equal(made.length, 1);
+});
+
+test('a socket the browser refuses to construct is a refusal, not a rejection', async () => {
+    // The policy or the scheme can make the constructor throw: an unhandled rejection
+    // would leave the microphone open with the run going and nothing said.
+    const {session, events} = harness({socketThrows: true});
+
+    assert.equal(await session.start(), false);
+    assert.deepEqual(events, [`refused:${SOCKET_LOST}`]);
 });

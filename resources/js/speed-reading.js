@@ -19,11 +19,12 @@ const GO_HOLD_MS = 500;
 
 const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-const postJson = async (url, body) => {
+const postJson = async (url, body, options) => {
     let response;
 
     try {
         response = await fetch(url, {
+            ...(options || {}),
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -119,6 +120,7 @@ window.speedReadingBoard = (config = {}) => ({
     micRefusedHere: false,
     reviewState: 'error',
     speaking: '',
+    speakingIndex: -1,
     speech: null,
     scrolledAt: 0,
     ticker: 0,
@@ -347,6 +349,7 @@ window.speedReadingBoard = (config = {}) => ({
 
     cancelPrepare() {
         this.prepareOpen = false;
+        this.abandonSpeech();
     },
 
     resetRun() {
@@ -452,6 +455,10 @@ window.speedReadingBoard = (config = {}) => ({
             this.prepareOpen = true;
             // The page notice sits under the dialog's dim, so the dialog states it too.
             this.message = payload?.message || config.messages?.saveFailed || '';
+            // The microphone was acquired in the confirm click: no reading follows this
+            // answer, so nothing may keep it open behind the dialog.
+            this.abandonSpeech();
+            this.effectiveMode = 'tap';
 
             return;
         }
@@ -520,6 +527,10 @@ window.speedReadingBoard = (config = {}) => ({
                 },
                 onSpeaking: (word) => {
                     this.speaking = word;
+
+                    if (word === '') {
+                        this.speakingIndex = -1;
+                    }
                 },
                 onRefused: (code) => this.speechRefused(code),
             },
@@ -551,7 +562,7 @@ window.speedReadingBoard = (config = {}) => ({
 
     speechRefused(code) {
         this.refusal = String(code || '');
-        this.message = config.messages?.[`refusal_${this.refusal}`] || config.messages?.speechStopped || '';
+        this.message = this.refusalMessage(this.refusal);
 
         // A word that could not be spoken says nothing about the microphone, which is
         // still open: the recording pill is the board's only true statement about it.
@@ -569,6 +580,22 @@ window.speedReadingBoard = (config = {}) => ({
         }
 
         this.capturing = false;
+    },
+
+    refusalMessage(code) {
+        const cause = config.messages?.[`refusal_${code}`] || config.messages?.speechStopped || '';
+
+        if (code === SPEAK_FAILED || cause === '') {
+            return cause;
+        }
+
+        // A reading stays read-aloud to its end, so a tap during the run speaks the word
+        // and marks nothing: only the review that Stop opens takes the adult's marks.
+        const next = this.phase === 'running' || this.phase === 'countdown'
+            ? config.messages?.continueStop
+            : config.messages?.continueTap;
+
+        return next ? `${cause} ${next}` : cause;
     },
 
     applyHeard(marks, cursor) {
@@ -639,7 +666,7 @@ window.speedReadingBoard = (config = {}) => ({
         this.releaseSpeechRun();
     },
 
-    releaseSpeechRun() {
+    releaseSpeechRun(keepalive = false) {
         const url = config.speech?.release_url || '';
 
         // Only a run that minted a token holds a claim. A tap-mode reading, a guest's
@@ -651,7 +678,7 @@ window.speedReadingBoard = (config = {}) => ({
 
         // The mint holds the claim for the token's whole life, so a reading that is
         // handed in later or not at all would refuse the reader's next one.
-        postJson(url, { play_token: this.playToken });
+        postJson(url, { play_token: this.playToken }, keepalive ? { keepalive: true } : null);
     },
 
     abandonSpeech() {
@@ -659,6 +686,7 @@ window.speedReadingBoard = (config = {}) => ({
         this.speech = null;
         this.capturing = false;
         this.speaking = '';
+        this.speakingIndex = -1;
     },
 
     chooseReviewState(state) {
@@ -678,6 +706,7 @@ window.speedReadingBoard = (config = {}) => ({
             return;
         }
 
+        this.speakingIndex = index;
         await this.speech?.speak(word);
     },
 
@@ -694,7 +723,8 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     isSpeaking(index) {
-        return this.speaking !== '' && (config.words || [])[index] === this.speaking;
+        // The word that was tapped, not every place the passage repeats it.
+        return this.speaking !== '' && this.speakingIndex === index;
     },
 
     // Only the word the reader is on answers a tap: a probe is a sequence, so a click
@@ -898,7 +928,9 @@ window.speedReadingBoard = (config = {}) => ({
     confirmExit() {
         this.stopTicker();
         this.stopCountdown();
-        this.releaseSpeechRun();
+        // The navigation starts before the answer arrives, so the request has to outlive
+        // the document that sent it.
+        this.releaseSpeechRun(true);
         this.abandonSpeech();
         window.location.assign(config.hubUrl);
     },
@@ -906,6 +938,7 @@ window.speedReadingBoard = (config = {}) => ({
     destroy() {
         this.stopTicker();
         this.stopCountdown();
+        this.releaseSpeechRun(true);
         this.abandonSpeech();
 
         if (this.fullscreenListener) {

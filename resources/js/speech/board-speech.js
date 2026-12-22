@@ -195,6 +195,7 @@ export function createBoardSpeech({
                         'Content-Type': 'application/json',
                         Accept: 'audio/mpeg',
                     },
+                    credentials: 'omit',
                     body: JSON.stringify({text: word, voice: String(speech.voice || '')}),
                 });
             } catch (error) {

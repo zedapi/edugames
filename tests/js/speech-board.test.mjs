@@ -199,3 +199,13 @@ test('a tap with no live token refuses rather than fetching', async () => {
     assert.equal(fetches.length, 0);
     assert.deepEqual(events, [`refused:${SPEAK_FAILED}`]);
 });
+
+test('the synthesis call carries the bearer and no session cookie', async () => {
+    const {board, fetches} = harness();
+    await board.open(async () => 'token');
+    await board.speak('kitob');
+
+    assert.equal(fetches.length, 1);
+    assert.equal(fetches[0].options.credentials, 'omit');
+    assert.equal(fetches[0].options.headers.Authorization, 'Bearer token');
+});

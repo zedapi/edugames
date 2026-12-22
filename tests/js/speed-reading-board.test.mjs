@@ -20,7 +20,11 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
             fullscreenElement: null,
         },
         fetch: async (url, options) => {
-            posted.push({ url: String(url), body: options?.body ? JSON.parse(options.body) : null });
+            posted.push({
+                url: String(url),
+                body: options?.body ? JSON.parse(options.body) : null,
+                keepalive: options?.keepalive === true,
+            });
 
             if (offline) {
                 throw new TypeError('Failed to fetch');
@@ -649,6 +653,93 @@ describe('speedReadingBoard read aloud', () => {
         assert.equal(board.refusal, 'mic_denied');
         assert.equal(board.micRefusedHere, true);
         assert.equal(board.readAloudAvailable, false);
+    });
+
+    it('lights the word that was tapped, not every place the passage repeats it', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard({
+            ...READ_ALOUD,
+            words: ['kitob', 'yangi', 'kitob', 'uch'],
+        }, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        await board.speakWord(2);
+        handlers.onSpeaking('kitob');
+
+        assert.equal(board.isSpeaking(2), true);
+        assert.equal(board.isSpeaking(0), false);
+
+        handlers.onSpeaking('');
+        assert.equal(board.isSpeaking(2), false);
+    });
+
+    it('releases the microphone when the server refuses the start', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub, startOk: false });
+
+        board.chooseMode('read_aloud');
+        board.openPrepare();
+        await board.confirmPrepare();
+        assert.equal(board.capturing, true);
+
+        // No reading follows the refusal, so nothing may hold the microphone open behind
+        // the dialog the reader is sent back to.
+        await board.beginRun();
+
+        assert.equal(board.prepareOpen, true);
+        assert.equal(board.phase, 'ready');
+        assert.equal(board.capturing, false);
+        assert.equal(board.effectiveMode, 'tap');
+        assert.deepEqual(stub.calls, ['acquire', 'abandon']);
+    });
+
+    it('releases the microphone when the dialog is closed after asking for it', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        board.chooseMode('read_aloud');
+        board.openPrepare();
+        await board.confirmPrepare();
+        board.openPrepare();
+        board.cancelPrepare();
+
+        assert.equal(board.capturing, false);
+        assert.ok(stub.calls.includes('abandon'));
+    });
+
+    it('names the control that ends the reading when the microphone fails mid-run', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard({
+            ...READ_ALOUD,
+            messages: { refusal_socket_lost: 'cause.', continueTap: 'tap-on.', continueStop: 'stop-first.' },
+        }, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+
+        // A reading stays read-aloud to its end, so copy that sends the adult to tapping
+        // names something the running board refuses.
+        handlers.onRefused('socket_lost');
+        assert.equal(board.message, 'cause. stop-first.');
+
+        board.stopReading();
+        handlers.onRefused('socket_lost');
+        assert.equal(board.message, 'cause. tap-on.');
+    });
+
+    it('releases the claim when the page goes away mid-reading', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await startReadAloud(board, stub);
+        posted.length = 0;
+        board.destroy();
+
+        // The document is going: a request that cannot outlive it leaves the claim and
+        // the day's reservation standing until the token expires.
+        const release = posted.filter((call) => call.url.endsWith('/speech/release'));
+        assert.equal(release.length, 1);
+        assert.equal(release[0].keepalive, true);
+        assert.deepEqual(release[0].body, { play_token: 'token' });
     });
 
     it('releases a capture whose socket opened after the run stopped', async () => {

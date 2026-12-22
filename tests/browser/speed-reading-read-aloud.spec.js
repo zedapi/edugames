@@ -8,7 +8,9 @@ import { BUILD_DIR, ROOT, viteTags } from './support/play-page.mjs';
  * (tests/browser/support/speed-reading-board.fixture.json, kept equal to the Blade render
  * by SpeedReadingBoardFixtureTest). The defects this guards: a recording pill and a review
  * group added to a row that already holds a timer and two counters, which overflows the
- * narrowest phone; and a board that announces every word it hears to a screen reader.
+ * narrowest phone; and a board that announces every word it hears to a screen reader. The
+ * cookie notice stands in every rendering, because a first-time visitor's board is the one
+ * the measurement has to hold for (retro-114).
  */
 const ORIGIN = 'https://read-aloud-harness.test';
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp3': 'audio/mpeg' };
@@ -20,7 +22,7 @@ const page = (locale, dark) => `<!doctype html><html lang="${locale}" class="h-f
 <meta name="csrf-token" content="harness">
 <title>read aloud harness</title>
 ${viteTags(FIXTURE.entries)}
-</head><body class="h-full">${FIXTURE.boards[BOARD[locale] ?? locale]}</body></html>`;
+</head><body class="h-full">${FIXTURE.consents[locale]}${FIXTURE.boards[BOARD[locale] ?? locale]}</body></html>`;
 
 const serve = (locale, dark) => (route) => {
     const url = new URL(route.request().url());
@@ -77,7 +79,9 @@ const pillWithIcon = (name) => `.game-play-topbar__start [data-icon="${name}"]`;
 
 for (const viewport of [
     { name: 'desktop', width: 1280, height: 900 },
+    { name: 'tablet', width: 768, height: 1024 },
     { name: 'phone', width: 390, height: 844 },
+    { name: 'small phone', width: 360, height: 640 },
     { name: 'narrow phone', width: 320, height: 568 },
 ]) {
     for (const locale of ['uz', 'de']) {

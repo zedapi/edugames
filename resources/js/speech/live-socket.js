@@ -149,12 +149,20 @@ export function createLiveSession({
 
             return false;
         }
-        socket = socketFactory(url);
-        socket.binaryType = 'arraybuffer';
-        socket.onopen = () => socket && socket.send(JSON.stringify({token, language, script, apostrophe}));
-        socket.onmessage = receive;
-        socket.onerror = () => {};
-        socket.onclose = dropped;
+        try {
+            socket = socketFactory(url);
+            socket.binaryType = 'arraybuffer';
+            socket.onopen = () => socket && socket.send(JSON.stringify({token, language, script, apostrophe}));
+            socket.onmessage = receive;
+            socket.onerror = () => {};
+            socket.onclose = dropped;
+        } catch (error) {
+            socket = null;
+            left = 0;
+            refuse(SOCKET_LOST);
+
+            return false;
+        }
 
         return true;
     }

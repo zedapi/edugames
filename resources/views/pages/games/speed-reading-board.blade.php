@@ -49,10 +49,16 @@
                 refusal_speech_unavailable: @js(__('speed_reading.speech.unavailable')),
                 refusal_socket_lost: @js(__('speed_reading.speech.lost')),
                 refusal_speak_failed: @js(__('speed_reading.speech.speak_failed')),
+                refusal_speech_daily_limit: @js(__('speed_reading.speech.daily_limit')),
+                refusal_speech_session_in_use: @js(__('speed_reading.speech.session_in_use')),
+                refusal_token_failed: @js(__('speed_reading.speech.token_failed')),
+                continueTap: @js(__('speed_reading.speech.continue_tap')),
+                continueStop: @js(__('speed_reading.speech.continue_stop')),
             },
         })"
         x-bind:data-speech-refusal="refusal !== '' ? refusal : null"
         x-on:beforeunload.window="destroy()"
+        x-on:pagehide.window="destroy()"
         x-on:click="if ((phase === 'running' || phase === 'countdown' || phase === 'review') && $event.target.closest('.game-play-topbar__brand')) { $event.preventDefault(); requestExit(); }"
     >
         <x-games.play-topbar :brand-href="$hubUrl" :heading="$passage->title">
@@ -375,7 +381,8 @@
                                 class="sread-duration__option"
                                 data-sread-read-aloud="{{ $readAloud }}"
                                 @if ($readAloudOpen)
-                                    x-bind:aria-pressed="readAloudChosen ? 'true' : 'false'"
+                                    x-bind:aria-pressed="micRefusedHere ? null : (readAloudChosen ? 'true' : 'false')"
+                                    x-bind:aria-label="micRefusedHere ? @js(__('speed_reading.board.mode_blocked_action')) : null"
                                 @else
                                     aria-label="{{ $readAloud === \App\Services\Speech\ReadAloudAvailability::SPENT
                                         ? __('speed_reading.board.mode_spent_action')
@@ -387,9 +394,17 @@
                                 {{ __('speed_reading.board.mode_read_aloud') }}
                                 @unless ($readAloudOpen)
                                     <x-menu.icon name="lock" class="h-3.5 w-3.5" aria-hidden="true" />
+                                @else
+                                    <span x-cloak x-show="micRefusedHere">
+                                        <x-menu.icon name="lock" class="h-3.5 w-3.5" aria-hidden="true" />
+                                    </span>
                                 @endunless
                             </button>
                         </div>
+
+                        @if ($readAloudOpen)
+                            <p class="sread-prepare__hint" x-cloak x-show="micRefusedHere">{{ __('speed_reading.board.mode_blocked') }}</p>
+                        @endif
 
                         @if ($readAloud === \App\Services\Speech\ReadAloudAvailability::LOCKED)
                             <p class="sread-prepare__hint">{{ __('speed_reading.board.mode_locked') }}</p>
