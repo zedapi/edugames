@@ -14,12 +14,14 @@ use App\Services\Reading\ReadingProbeScorer;
 use App\Services\Reading\ReadingProbeSession;
 use App\Services\Reading\UzbekSyllableSplitter;
 use App\Support\ApiResponse;
+use App\Support\GuestBinding;
 use App\Support\MediaAssetUrl;
 use App\Support\QueryParam;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use RuntimeException;
@@ -32,7 +34,7 @@ class SpeedReadingController extends Controller
 
     private const PLAY_COOLDOWN_SECONDS = 60;
 
-    private const PLAY_CEILING_PER_ADDRESS_HOUR = 60;
+    private const PLAY_CEILING_PER_ADDRESS_HOUR = 300;
 
     public function __construct(
         private readonly ReadingPassageService $passages,
@@ -189,10 +191,7 @@ class SpeedReadingController extends Controller
      */
     private function recordPlay(Request $request, ReadingPassage $passage): void
     {
-        $user = $request->user();
-        $identity = $user !== null
-            ? 'u'.$user->getKey()
-            : 'g'.sha1((string) $request->ip().'|'.(string) $request->userAgent());
+        $identity = $this->readerIdentity($request);
 
         try {
             $fresh = Cache::add(
@@ -220,12 +219,37 @@ class SpeedReadingController extends Controller
     }
 
     /**
-     * The guest identity hashes a client-chosen header, so a rotating `User-Agent` buys
-     * a fresh cooldown slot; the address is not the client's to choose. One passage takes
-     * at most this many counted plays an hour from one address, which carries a class
-     * behind a shared gateway. Every cache fault reads as over the ceiling: the caller
-     * has already spent the play token, so a lost counter tick is the cheap outcome and
-     * a thrown fault would cost the reader the score.
+     * The durable guest binding is the identity the free games and the daily counters
+     * already read, so a classmate behind one gateway is told apart by it and not by a
+     * header the visitor sends. A guest carrying no binding falls to the address alone:
+     * the narrowest slot there is, never a wider one.
+     */
+    private function readerIdentity(Request $request): string
+    {
+        $user = $request->user();
+
+        if ($user !== null) {
+            return 'u'.$user->getKey();
+        }
+
+        $binding = GuestBinding::existingHash(
+            $request->hasSession() ? $request->session() : null,
+        );
+
+        return $binding !== null
+            ? 'g'.$binding
+            : 'a'.sha1((string) ($request->ip() ?: 'unknown'));
+    }
+
+    /**
+     * A guest identity a visitor can discard is not a bound one, so the address carries
+     * the ceiling: it is not the client's to choose. One passage takes at most this many
+     * counted plays an hour from one address, which carries a class of thirty behind a
+     * shared gateway at ten counted rounds each. Every cache fault reads as over the
+     * ceiling: the caller has already spent the play token, so a lost counter tick is
+     * the cheap outcome and a thrown fault would cost the reader the score. The first
+     * refusal of an address-hour is logged without the address, so a truncated class
+     * is visible without storing who it was.
      */
     private function withinAddressCeiling(Request $request, ReadingPassage $passage): bool
     {
@@ -244,6 +268,14 @@ class SpeedReadingController extends Controller
             // An increment landing on an evicted key recreates it without the window's expiry.
             if ($taken === 1) {
                 Cache::put($key, $taken, now()->addHour());
+            }
+
+            if ($taken === self::PLAY_CEILING_PER_ADDRESS_HOUR + 1) {
+                Log::info('reading.play_ceiling_reached', [
+                    'passage' => (string) $passage->public_id,
+                    'hour' => now()->format('YmdH'),
+                    'ceiling' => self::PLAY_CEILING_PER_ADDRESS_HOUR,
+                ]);
             }
 
             return $taken <= self::PLAY_CEILING_PER_ADDRESS_HOUR;

@@ -4,18 +4,23 @@ use App\Models\ReadingPassage;
 use App\Models\User;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Games\GamePlayStatsService;
+use App\Support\GuestBinding;
 use App\Http\Controllers\SpeedReadingController;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->withHeaders(trustedBrowserContextHeaders());
+    // A JSON round carries no cookie without this, so the guest binding the counter
+    // reads would never reach it.
+    $this->withCredentials();
 });
 
 function cardPassage(array $overrides = []): ReadingPassage
@@ -278,14 +283,47 @@ it('counts one round per reader within the cooldown', function (): void {
     expect($counts[$passage->public_id] ?? 0)->toBe(1);
 });
 
-it('stops a rotating user agent at the address ceiling', function (): void {
+it('stops a rotating guest binding at the address ceiling', function (): void {
     $passage = cardPassage();
 
     // The subject is the counted-play ceiling, not the route limiter the finding
     // measured as too wide to be one.
     $this->withoutMiddleware(ThrottleRequests::class);
+    Log::spy();
 
-    foreach (range(1, 61) as $attempt) {
+    foreach (range(1, 301) as $attempt) {
+        $this->withCookie(GuestBinding::COOKIE, sprintf('%048x', $attempt));
+
+        $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
+            ->assertOk()
+            ->json('data.play_token');
+
+        $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+            'play_token' => $start,
+            'marks' => [['index' => 0, 'state' => 'correct']],
+        ])->assertOk();
+    }
+
+    $counts = app(GamePlayStatsService::class)->demoPlayCounts(
+        [$passage->public_id],
+        SpeedReadingController::GAME_KEY,
+        DailyAnalyticsService::CONTEXT_READING_PASSAGE,
+    );
+
+    expect($counts[$passage->public_id] ?? 0)->toBe(300);
+
+    Log::shouldHaveReceived('info')
+        ->once()
+        ->withArgs(fn (...$args): bool => ($args[0] ?? null) === 'reading.play_ceiling_reached');
+});
+
+it('gives an unbound guest one slot an address, whatever agent it sends', function (): void {
+    $passage = cardPassage();
+
+    $this->withoutMiddleware(ThrottleRequests::class);
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.40']);
+
+    foreach (range(1, 2) as $attempt) {
         $this->withHeaders(trustedBrowserContextHeaders(['User-Agent' => 'Mozilla/5.0 (Rotator '.$attempt.')']));
 
         $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
@@ -304,7 +342,7 @@ it('stops a rotating user agent at the address ceiling', function (): void {
         DailyAnalyticsService::CONTEXT_READING_PASSAGE,
     );
 
-    expect($counts[$passage->public_id] ?? 0)->toBe(60);
+    expect($counts[$passage->public_id] ?? 0)->toBe(1);
 });
 
 it('keeps the ceiling to the address that spent it', function (): void {
@@ -313,8 +351,8 @@ it('keeps the ceiling to the address that spent it', function (): void {
     $this->withoutMiddleware(ThrottleRequests::class);
     $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10']);
 
-    foreach (range(1, 61) as $attempt) {
-        $this->withHeaders(trustedBrowserContextHeaders(['User-Agent' => 'Mozilla/5.0 (Rotator '.$attempt.')']));
+    foreach (range(1, 301) as $attempt) {
+        $this->withCookie(GuestBinding::COOKIE, sprintf('%048x', $attempt));
 
         $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
             ->assertOk()
@@ -327,7 +365,7 @@ it('keeps the ceiling to the address that spent it', function (): void {
     }
 
     $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.20']);
-    $this->withHeaders(trustedBrowserContextHeaders(['User-Agent' => 'Mozilla/5.0 (Other gateway)']));
+    $this->withCookie(GuestBinding::COOKIE, sprintf('%048x', 999));
 
     $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
         ->assertOk()
@@ -344,7 +382,7 @@ it('keeps the ceiling to the address that spent it', function (): void {
         DailyAnalyticsService::CONTEXT_READING_PASSAGE,
     );
 
-    expect($counts[$passage->public_id] ?? 0)->toBe(61);
+    expect($counts[$passage->public_id] ?? 0)->toBe(301);
 });
 
 it('keeps the ceiling to the passage that spent it', function (): void {
@@ -354,8 +392,8 @@ it('keeps the ceiling to the passage that spent it', function (): void {
     $this->withoutMiddleware(ThrottleRequests::class);
     $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.30']);
 
-    foreach (range(1, 61) as $attempt) {
-        $this->withHeaders(trustedBrowserContextHeaders(['User-Agent' => 'Mozilla/5.0 (Rotator '.$attempt.')']));
+    foreach (range(1, 301) as $attempt) {
+        $this->withCookie(GuestBinding::COOKIE, sprintf('%048x', $attempt));
 
         $start = $this->postJson('/uz/games/speed-reading/'.$spent->public_id.'/start')
             ->assertOk()
@@ -367,7 +405,7 @@ it('keeps the ceiling to the passage that spent it', function (): void {
         ])->assertOk();
     }
 
-    $this->withHeaders(trustedBrowserContextHeaders(['User-Agent' => 'Mozilla/5.0 (Same gateway)']));
+    $this->withCookie(GuestBinding::COOKIE, sprintf('%048x', 999));
 
     $start = $this->postJson('/uz/games/speed-reading/'.$other->public_id.'/start')
         ->assertOk()
@@ -384,7 +422,7 @@ it('keeps the ceiling to the passage that spent it', function (): void {
         DailyAnalyticsService::CONTEXT_READING_PASSAGE,
     );
 
-    expect($counts[$spent->public_id] ?? 0)->toBe(60)
+    expect($counts[$spent->public_id] ?? 0)->toBe(300)
         ->and($counts[$other->public_id] ?? 0)->toBe(1);
 });
 
@@ -393,7 +431,7 @@ it('counts every reader behind one shared address below the ceiling', function (
 
     foreach (range(1, 3) as $reader) {
         $this->flushSession();
-        $this->withHeaders(trustedBrowserContextHeaders(['User-Agent' => 'Mozilla/5.0 (Class reader '.$reader.')']));
+        $this->withCookie(GuestBinding::COOKIE, sprintf('%048x', $reader));
 
         $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
             ->assertOk()
