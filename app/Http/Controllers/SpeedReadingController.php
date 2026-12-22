@@ -203,29 +203,27 @@ class SpeedReadingController extends Controller
         // A guest reads the passage like anyone else, so the reading is scored and shown;
         // only the row that would belong to an account is not written.
         if ($user === null) {
-            return ApiResponse::success('reading_probe_scored', 'speed_reading.messages.scored_not_saved', [
-                'saved' => false,
-                'probe_id' => null,
-                'wcpm' => $score['wcpm'],
-                'accuracy' => $score['accuracy'],
-                'words_read' => $score['words_read'],
-                'errors_count' => $score['errors_count'],
-                'correct_count' => $score['correct_count'],
-                'elapsed_seconds' => $score['elapsed_seconds'],
-                'reader_name' => null,
-            ]);
+            return $this->scoredNotSaved($score, null);
         }
 
-        $probe = $this->passages->storeProbe(
-            $passage,
-            $user,
-            $score,
-            $run['started_at'],
-            $validated['reader_name'] ?? null,
-            $markingMode,
-            $transcript === '' ? null : $transcript,
-            $requestId === '' ? null : $requestId,
-        );
+        // The play token is spent above, so a retry answers 403: a throwing insert must
+        // not cost the reader a round it already read.
+        try {
+            $probe = $this->passages->storeProbe(
+                $passage,
+                $user,
+                $score,
+                $run['started_at'],
+                $validated['reader_name'] ?? null,
+                $markingMode,
+                $transcript === '' ? null : $transcript,
+                $requestId === '' ? null : $requestId,
+            );
+        } catch (Throwable $exception) {
+            report(new RuntimeException('reading.probe_store_failed: '.$exception::class));
+
+            return $this->scoredNotSaved($score, $validated['reader_name'] ?? null);
+        }
 
         return ApiResponse::success('reading_probe_stored', 'speed_reading.messages.saved', [
             'saved' => true,
@@ -240,12 +238,28 @@ class SpeedReadingController extends Controller
         ]);
     }
 
+    /** @param array<string, float|int> $score */
+    private function scoredNotSaved(array $score, ?string $readerName): JsonResponse
+    {
+        return ApiResponse::success('reading_probe_scored', 'speed_reading.messages.scored_not_saved', [
+            'saved' => false,
+            'probe_id' => null,
+            'wcpm' => $score['wcpm'],
+            'accuracy' => $score['accuracy'],
+            'words_read' => $score['words_read'],
+            'errors_count' => $score['errors_count'],
+            'correct_count' => $score['correct_count'],
+            'elapsed_seconds' => $score['elapsed_seconds'],
+            'reader_name' => $readerName,
+        ]);
+    }
+
     /**
      * A scored round counts once, for a guest as for a signed-in reader. The probe
      * token is minted per run, so the floor against a farmed counter is a short
-     * per-reader cooldown on the same passage rather than the token itself. The round
-     * is scored and the token spent before this runs, so every cache fault here costs
-     * the counter tick and never the reader's result.
+     * per-reader cooldown on the same passage rather than the token itself. The token
+     * is spent before this runs, so every cache fault here costs the counter tick and
+     * never the reader's result.
      */
     private function recordPlay(Request $request, ReadingPassage $passage): void
     {
@@ -257,7 +271,9 @@ class SpeedReadingController extends Controller
                 1,
                 now()->addSeconds(self::PLAY_COOLDOWN_SECONDS),
             );
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            report(new RuntimeException('reading.play_cooldown_store_failed: '.$exception::class));
+
             return;
         }
 
@@ -279,8 +295,8 @@ class SpeedReadingController extends Controller
     /**
      * The durable guest binding is the identity the free games and the daily counters
      * already read, so a classmate behind one gateway is told apart by it and not by a
-     * header the visitor sends. A guest carrying no binding falls to the address alone:
-     * the narrowest slot there is, never a wider one.
+     * header the visitor sends. A guest carrying no binding falls to the address alone,
+     * the most shared slot there is, so a whole gateway then counts as one reader.
      */
     private function readerIdentity(Request $request): string
     {
@@ -306,8 +322,9 @@ class SpeedReadingController extends Controller
      * shared gateway at ten counted rounds each. Every cache fault reads as over the
      * ceiling: the caller has already spent the play token, so a lost counter tick is
      * the cheap outcome and a thrown fault would cost the reader the score. The first
-     * refusal of an address-hour is logged without the address, so a truncated class
-     * is visible without storing who it was.
+     * refusal of an address-hour is logged without the address, so a class the ceiling
+     * truncates is visible without storing who it was; one the cooldown cut never
+     * reaches this line.
      */
     private function withinAddressCeiling(Request $request, ReadingPassage $passage): bool
     {
@@ -329,7 +346,7 @@ class SpeedReadingController extends Controller
             }
 
             if ($taken === self::PLAY_CEILING_PER_ADDRESS_HOUR + 1) {
-                Log::info('reading.play_ceiling_reached', [
+                Log::warning('reading.play_ceiling_reached', [
                     'passage' => (string) $passage->public_id,
                     'hour' => now()->format('YmdH'),
                     'ceiling' => self::PLAY_CEILING_PER_ADDRESS_HOUR,

@@ -4,6 +4,7 @@ use App\Models\ReadingPassage;
 use App\Models\User;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Games\GamePlayStatsService;
+use App\Services\Reading\ReadingPassageService;
 use App\Support\GuestBinding;
 use App\Http\Controllers\SpeedReadingController;
 use Illuminate\Cache\ArrayStore;
@@ -11,6 +12,7 @@ use Illuminate\Cache\Repository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -317,7 +319,7 @@ it('stops a rotating guest binding at the address ceiling', function (): void {
     $this->withoutMiddleware(ThrottleRequests::class);
     Log::spy();
 
-    foreach (range(1, 301) as $attempt) {
+    foreach (range(1, 302) as $attempt) {
         $this->withCookie(GuestBinding::COOKIE, sprintf('%048x', $attempt));
 
         $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
@@ -338,9 +340,16 @@ it('stops a rotating guest binding at the address ceiling', function (): void {
 
     expect($counts[$passage->public_id] ?? 0)->toBe(300);
 
-    Log::shouldHaveReceived('info')
+    Log::shouldHaveReceived('warning')
         ->once()
-        ->withArgs(fn (...$args): bool => ($args[0] ?? null) === 'reading.play_ceiling_reached');
+        ->withArgs(fn (...$args): bool => ($args[0] ?? null) === 'reading.play_ceiling_reached'
+            && ($args[1] ?? null) === [
+                'passage' => (string) $passage->public_id,
+                'hour' => now()->format('YmdH'),
+                'ceiling' => 300,
+            ]);
+
+    Log::shouldNotHaveReceived('info', ['reading.play_ceiling_reached']);
 });
 
 it('gives an unbound guest one slot an address, whatever agent it sends', function (): void {
@@ -350,6 +359,7 @@ it('gives an unbound guest one slot an address, whatever agent it sends', functi
     $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.40']);
 
     foreach (range(1, 2) as $attempt) {
+        $this->flushSession();
         $this->withHeaders(trustedBrowserContextHeaders(['User-Agent' => 'Mozilla/5.0 (Rotator '.$attempt.')']));
 
         $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
@@ -362,13 +372,25 @@ it('gives an unbound guest one slot an address, whatever agent it sends', functi
         ])->assertOk();
     }
 
+    $this->flushSession();
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.41']);
+
+    $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
+        ->assertOk()
+        ->json('data.play_token');
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => $start,
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ])->assertOk();
+
     $counts = app(GamePlayStatsService::class)->demoPlayCounts(
         [$passage->public_id],
         SpeedReadingController::GAME_KEY,
         DailyAnalyticsService::CONTEXT_READING_PASSAGE,
     );
 
-    expect($counts[$passage->public_id] ?? 0)->toBe(1);
+    expect($counts[$passage->public_id] ?? 0)->toBe(2);
 });
 
 it('keeps the ceiling to the address that spent it', function (): void {
@@ -476,6 +498,36 @@ it('counts every reader behind one shared address below the ceiling', function (
     );
 
     expect($counts[$passage->public_id] ?? 0)->toBe(3);
+});
+
+it('keeps the reader their score when the probe row cannot be written', function (): void {
+    $passage = cardPassage();
+    $reader = User::factory()->create(['email_verified_at' => now()]);
+
+    $start = $this->actingAs($reader)
+        ->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
+        ->assertOk()
+        ->json('data.play_token');
+
+    Exceptions::fake();
+    $this->partialMock(
+        ReadingPassageService::class,
+        fn ($mock) => $mock->shouldReceive('storeProbe')->andThrow(new RuntimeException('insert failed')),
+    );
+
+    $this->actingAs($reader)
+        ->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+            'play_token' => $start,
+            'marks' => [['index' => 0, 'state' => 'correct']],
+            'reader_name' => 'Diyor',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.saved', false)
+        ->assertJsonPath('data.probe_id', null)
+        ->assertJsonPath('data.reader_name', 'Diyor')
+        ->assertJsonPath('data.words_read', 1);
+
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'reading.probe_store_failed: RuntimeException');
 });
 
 it('keeps the reader their score when the ceiling cache throws', function (): void {
