@@ -298,6 +298,18 @@ html.dark .sread-board::before {
     color: var(--color-warning-300);
 }
 
+.sread-notice--info {
+    border-color: var(--color-brand-200);
+    background-color: var(--color-brand-50);
+    color: var(--color-brand-700);
+}
+
+.dark .sread-notice--info {
+    border-color: color-mix(in srgb, var(--color-brand-500) 32%, var(--color-gray-900));
+    background-color: color-mix(in srgb, var(--color-brand-500) 16%, var(--color-gray-900));
+    color: var(--color-brand-200);
+}
+
 .sread-prepare {
     display: flex;
     flex-direction: column;
@@ -414,6 +426,24 @@ html.dark .sread-board::before {
 .dark .sread-prepare__note--warning {
     background-color: color-mix(in srgb, var(--color-warning-500) 16%, transparent);
     color: var(--color-warning-300);
+}
+
+/* The provenance line states a fact about how the marks were made, so it borrows the
+   notice's geometry and none of its warning palette. */
+.sread-result__provenance {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: var(--radius-lg);
+    background-color: var(--color-gray-50);
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--color-gray-600);
+}
+
+.dark .sread-result__provenance {
+    background-color: color-mix(in srgb, var(--color-gray-400) 12%, transparent);
+    color: var(--color-gray-300);
 }
 
 .sread-result__notice {
@@ -751,6 +781,20 @@ html.dark .sread-board::before {
     }
 }
 
+.sread-word--locked {
+    border-style: dashed;
+    border-color: var(--color-gray-300);
+    cursor: not-allowed;
+}
+
+.dark .sread-word--locked {
+    border-color: var(--color-gray-600);
+}
+
+.sread-word:not(:disabled) {
+    cursor: pointer;
+}
+
 .sread-word--speaking {
     border-color: var(--color-brand-400);
     background-color: color-mix(in srgb, var(--color-brand-500) 12%, transparent);
@@ -770,16 +814,23 @@ html.dark .sread-board::before {
     border-color: var(--color-gray-500);
 }
 
+/* The scene is a photograph, so this line needs the hint's plate to have a contrast
+   at all. */
 .sread-credit {
     align-self: center;
+    border-radius: var(--radius-lg);
+    background-color: var(--color-white);
+    padding: 4px 10px;
     text-align: center;
     font-size: 12px;
     line-height: 1.5;
-    color: var(--color-gray-500);
+    color: var(--color-gray-600);
+    box-shadow: var(--shadow-theme-xs);
 }
 
 .dark .sread-credit {
-    color: var(--color-gray-400);
+    background-color: var(--color-gray-800);
+    color: var(--color-gray-300);
 }
 
 .sread-review {
