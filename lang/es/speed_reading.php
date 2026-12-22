@@ -101,6 +101,11 @@ return [
         'sound_on' => 'Sí',
         'sound_off' => 'No',
         'sound' => 'Sonido',
+        'mode' => 'Modo',
+        'mode_tap' => 'Toque',
+        'mode_read_aloud' => 'En voz alta',
+        'mode_read_aloud_description' => 'El niño lee en voz alta, las palabras que oímos se marcan en verde y usted señala los errores al terminar.',
+        'mode_locked' => 'La lectura en voz alta forma parte de los planes de pago.',
         'guest_notice' => 'Inicie sesión para guardar el resultado de la lectura.',
     ],
 

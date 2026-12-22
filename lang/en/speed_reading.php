@@ -101,6 +101,11 @@ return [
         'sound_on' => 'On',
         'sound_off' => 'Off',
         'sound' => 'Sound',
+        'mode' => 'Mode',
+        'mode_tap' => 'Tap',
+        'mode_read_aloud' => 'Read aloud',
+        'mode_read_aloud_description' => 'The child reads aloud, the words we hear turn green, and you mark the mistakes once the reading ends.',
+        'mode_locked' => 'Read aloud is part of the paid plans.',
         'guest_notice' => 'Sign in to keep the result of this reading.',
     ],
 

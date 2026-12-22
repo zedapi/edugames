@@ -101,6 +101,11 @@ return [
         'sound_on' => 'Yoniq',
         'sound_off' => 'O\'chiq',
         'sound' => 'Ovoz',
+        'mode' => 'Rejim',
+        'mode_tap' => 'Bosish',
+        'mode_read_aloud' => 'Ovoz bilan',
+        'mode_read_aloud_description' => 'Bola ovoz chiqarib o\'qiydi, eshitilgan so\'zlar yashil bo\'ladi, xatolarni esa o\'qish tugagach siz belgilaysiz.',
+        'mode_locked' => 'Ovozli rejim pullik tariflarda ochiladi.',
         'guest_notice' => 'Natijani saqlash uchun hisobingizga kiring.',
     ],
 

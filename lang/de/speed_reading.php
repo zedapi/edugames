@@ -101,6 +101,11 @@ return [
         'sound_on' => 'An',
         'sound_off' => 'Aus',
         'sound' => 'Ton',
+        'mode' => 'Modus',
+        'mode_tap' => 'Tippen',
+        'mode_read_aloud' => 'Vorlesen',
+        'mode_read_aloud_description' => 'Das Kind liest laut vor, gehörte Wörter werden grün, und die Fehler markieren Sie nach dem Lesen.',
+        'mode_locked' => 'Das Vorlesen gehört zu den kostenpflichtigen Tarifen.',
         'guest_notice' => 'Melden Sie sich an, um das Ergebnis zu speichern.',
     ],
 
