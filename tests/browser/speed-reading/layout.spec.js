@@ -159,3 +159,84 @@ test.describe('the reading screen', () => {
         expect(await measure()).toBeGreaterThan(before);
     });
 });
+
+// AC-15 / retro-12: the board's cold-cache weight, counted as raw bytes against the one
+// number the application states it in (`speech.page_byte_budget`, 1.5 MB), through a real
+// origin that honours `Range`. A served harness cannot answer this: it rewrites every
+// response, so the figure it produces is the harness's, not the page's.
+//
+// Measured on lara.edugames.uz 2026-12-22: 958,930 bytes over 23 requests, 61 % of the
+// budget, and the media origin answered 206. That host was serving the release before the
+// read-aloud board, so the figure is the tap board's; re-run it after the board ships,
+// because the speech bundle is what the remaining 39 % has to hold.
+test.describe('the reading board stays inside its byte budget', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    const BUDGET = Number(process.env.SPEECH_PAGE_BYTE_BUDGET || 1572864);
+
+    test('loads under the budget on a cold cache, counting every request', async ({ page, context }) => {
+        const seen = new Map();
+
+        page.on('response', async (response) => {
+            const url = response.url();
+
+            if (seen.has(url)) {
+                return;
+            }
+
+            const length = Number(response.headers()['content-length'] || 0);
+            const body = length > 0 ? length : await response.body().then((buffer) => buffer.length, () => 0);
+
+            seen.set(url, body);
+        });
+
+        // Cold means cold: a warm cache answers from disk and counts nothing.
+        await context.clearCookies();
+        await page.goto('/uz/games/speed-reading');
+        await dismissConsent(page);
+
+        const firstCard = page.locator('article a[href*="/games/speed-reading/"]').first();
+        test.skip(await firstCard.count() === 0, 'no public passage on this host');
+
+        seen.clear();
+        await firstCard.click();
+        await page.waitForURL(/\/games\/speed-reading\/[^/]+$/);
+        await page.waitForLoadState('networkidle');
+
+        const total = [...seen.values()].reduce((sum, bytes) => sum + bytes, 0);
+        const heaviest = [...seen.entries()]
+            .sort((left, right) => right[1] - left[1])
+            .slice(0, 6)
+            .map(([url, bytes]) => `${Math.round(bytes / 1024)}KB ${new URL(url).pathname}`);
+
+        // Reported whether it passes or fails: the next change to this page needs the
+        // breakdown, not only the verdict.
+        console.log(`requests=${seen.size} bytes=${total} budget=${BUDGET}\n  ${heaviest.join('\n  ')}`);
+
+        expect(total, `cold-cache bytes over budget; heaviest: ${heaviest.join(', ')}`).toBeLessThanOrEqual(BUDGET);
+    });
+
+    test('serves its media through an origin that honours Range', async ({ page, request }) => {
+        await page.goto('/uz/games/speed-reading');
+        await dismissConsent(page);
+
+        const firstCard = page.locator('article a[href*="/games/speed-reading/"]').first();
+        test.skip(await firstCard.count() === 0, 'no public passage on this host');
+
+        await firstCard.click();
+        await page.waitForURL(/\/games\/speed-reading\/[^/]+$/);
+
+        const asset = await page.evaluate(() => performance.getEntriesByType('resource')
+            .map((entry) => entry.name)
+            .find((name) => /\.(mp3|webp|png|woff2)$/.test(name)));
+
+        test.skip(!asset, 'the board loaded no ranged media on this host');
+
+        // The budget is only meaningful on an origin that can serve a partial body: a
+        // 200 to a Range request means the whole file travels whatever the player asks.
+        const partial = await request.get(asset, { headers: { Range: 'bytes=0-15' } });
+
+        expect(partial.status(), `${asset} answered a Range request with ${partial.status()}`).toBe(206);
+        expect((await partial.body()).length).toBeLessThanOrEqual(16);
+    });
+});
