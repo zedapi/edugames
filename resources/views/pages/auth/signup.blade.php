@@ -26,6 +26,12 @@
                                 ->all();
                         @endphp
 
+                        <p id="signup-legal-consent" class="mb-4 text-xs leading-5 text-gray-500 dark:text-gray-400">
+                            @include('partials.auth.legal-consent-text', ['textKey' => 'auth.legal_consent'])
+                        </p>
+
+                        @include('partials.auth.google-one-tap', ['context' => 'signup'])
+
                         <form method="post" action="{{ \App\Support\Localization::path('/register') }}"
                             data-recaptcha-action="{{ config('edugames.recaptcha.actions.register', 'auth_register') }}"
                             x-data="signupForm(@js(__('auth.validation')), {
@@ -158,10 +164,6 @@
                                 </div>
                             </div>
                         </form>
-
-                        <p id="signup-legal-consent" class="mt-4 text-xs leading-5 text-gray-500 dark:text-gray-400">
-                            @include('partials.auth.legal-consent-text', ['textKey' => 'auth.legal_consent'])
-                        </p>
 
                         <div class="mt-4">
                             <p class="text-center text-sm font-normal text-gray-700 sm:text-start dark:text-gray-400">
