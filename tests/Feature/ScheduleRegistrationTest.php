@@ -56,7 +56,7 @@ it('schedules every recurring maintenance task with the expected cron expression
     'ai support log retention' => ['ai-support:prune --apply', '10 4 * * *'],
     'ai material generation sweeper' => ['ai-materials:sweep', '* * * * *'],
     'ai material attempt retention' => ['ai-materials:prune --apply', '15 4 * * *'],
-    'reading transcript retention' => ['reading:prune-probe-transcripts --apply', '25 4 * * *'],
+    'reading transcript retention' => ['reading:prune-probe-transcripts --apply', '35 4 * * *'],
     'verification code prune' => ['auth:prune-verification-codes', '0 0 * * *'],
     'consent identifier retention' => ['legal:scrub-consent-identifiers', '10 4 * * *'],
     'email suppression retention' => ['notifications:prune-email-suppressions', '25 4 * * *'],

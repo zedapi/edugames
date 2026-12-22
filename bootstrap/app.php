@@ -182,7 +182,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // deleting what it wrote.
         $schedule
             ->command('reading:prune-probe-transcripts --apply')
-            ->dailyAt('04:25')
+            ->dailyAt('04:35')
             ->withoutOverlapping(120);
 
         $schedule

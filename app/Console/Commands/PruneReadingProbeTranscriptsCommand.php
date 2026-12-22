@@ -19,7 +19,11 @@ class PruneReadingProbeTranscriptsCommand extends Command
         $days = SpeechRetention::days();
         $cutoff = now()->subDays($days);
 
-        $expired = ReadingProbeTranscript::query()->where('created_at', '<', $cutoff);
+        // A null created_at is swept too: NULL < cutoff is NULL, so the row would otherwise
+        // be immortal, and a retention promise fails closed to deleting, never to keeping.
+        $expired = ReadingProbeTranscript::query()->where(
+            fn ($query) => $query->whereNull('created_at')->orWhere('created_at', '<', $cutoff)
+        );
 
         if (! $this->option('apply')) {
             $this->info(sprintf('reading.transcript_prune_preview retention_days=%d transcripts=%d', $days, (clone $expired)->count()));

@@ -8,6 +8,9 @@ use App\Models\User;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -699,4 +702,119 @@ it('keeps a transcript no longer than its own retention when the account is dele
 
     expect(\App\Models\ReadingProbeTranscript::query()->count())->toBe(0)
         ->and(ReadingProbe::query()->count())->toBe(1);
+});
+
+it('never writes the transcript text into the log when the insert fails', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+    $secret = 'bir kuni kichkina quyon bogga chiqdi';
+
+    Log::spy();
+
+    // The real failure shape: QueryException carries the bindings interpolated into its
+    // message, so logging getMessage() would copy the whole transcript into laravel.log,
+    // where the prune cannot reach it.
+    Schema::drop('reading_probe_transcripts');
+
+    $probe = app(\App\Services\Reading\ReadingPassageService::class)->storeProbe(
+        $passage,
+        $user,
+        [
+            'marks' => [], 'words_read' => 1, 'errors_count' => 0, 'correct_count' => 1,
+            'elapsed_seconds' => 10, 'wcpm' => 6, 'accuracy' => 100,
+        ],
+        now()->getTimestamp(),
+        null,
+        \App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD,
+        $secret,
+        str_repeat('a', 32),
+    );
+
+    // The score still commits: a transcript that cannot be stored costs the reading nothing.
+    expect($probe->exists)->toBeTrue();
+
+    Log::shouldHaveReceived('warning')->once()->withArgs(function (string $message, array $context) use ($secret): bool {
+        return $message === 'reading.transcript_write_failed'
+            && ! str_contains(json_encode($context), $secret)
+            && ! array_key_exists('reason', $context)
+            && array_key_exists('exception', $context);
+    });
+});
+
+it('treats a recording id of the wrong shape as absent', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    foreach (['not-hex-at-all-not-hex-at-all-xx', str_repeat('f', 31), str_repeat('f', 33), 'ABCDEF0123456789abcdef0123456789'] as $candidate) {
+        $probe = app(\App\Services\Reading\ReadingPassageService::class)->storeProbe(
+            $passage,
+            $user,
+            [
+                'marks' => [], 'words_read' => 1, 'errors_count' => 0, 'correct_count' => 1,
+                'elapsed_seconds' => 10, 'wcpm' => 6, 'accuracy' => 100,
+            ],
+            now()->getTimestamp(),
+            null,
+            \App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD,
+            null,
+            $candidate,
+        );
+
+        // Stored as absent, never truncated into a key that resolves to no recording.
+        expect($probe->speech_request_id)->toBeNull();
+    }
+});
+
+it('sweeps a transcript whose created_at is null rather than keeping it forever', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    $probe = app(\App\Services\Reading\ReadingPassageService::class)->storeProbe(
+        $passage,
+        $user,
+        [
+            'marks' => [], 'words_read' => 1, 'errors_count' => 0, 'correct_count' => 1,
+            'elapsed_seconds' => 10, 'wcpm' => 6, 'accuracy' => 100,
+        ],
+        now()->getTimestamp(),
+        null,
+        \App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD,
+        'bir kuni',
+        str_repeat('b', 32),
+    );
+
+    DB::table('reading_probe_transcripts')
+        ->where('reading_probe_id', $probe->getKey())
+        ->update(['created_at' => null]);
+
+    $this->artisan('reading:prune-probe-transcripts --apply')->assertSuccessful();
+
+    // A retention promise fails closed to deleting: NULL < cutoff is NULL, so without the
+    // null branch this row would outlive every sweep.
+    expect(\App\Models\ReadingProbeTranscript::query()->count())->toBe(0);
+});
+
+it('keeps a transcript that has not reached the cutoff', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    app(\App\Services\Reading\ReadingPassageService::class)->storeProbe(
+        $passage,
+        $user,
+        [
+            'marks' => [], 'words_read' => 1, 'errors_count' => 0, 'correct_count' => 1,
+            'elapsed_seconds' => 10, 'wcpm' => 6, 'accuracy' => 100,
+        ],
+        now()->getTimestamp(),
+        null,
+        \App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD,
+        'bir kuni',
+        str_repeat('c', 32),
+    );
+
+    Carbon::setTestNow(now()->addDays(29));
+    $this->artisan('reading:prune-probe-transcripts --apply')->assertSuccessful();
+    Carbon::setTestNow();
+
+    expect(\App\Models\ReadingProbeTranscript::query()->count())->toBe(1);
 });

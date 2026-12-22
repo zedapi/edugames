@@ -301,11 +301,17 @@ class ReadingPassageService
         return $probe;
     }
 
+    /**
+     * The service mints uuid4().hex, lowercase, which is the shape the form request also
+     * enforces. A value of any other shape joins to no archived recording, so it is treated
+     * as absent and the stored mode falls back to tap rather than carrying a
+     * plausible-looking key nothing can resolve.
+     */
     private function requestId(?string $requestId): ?string
     {
         $value = trim((string) $requestId);
 
-        return $value === '' ? null : mb_substr($value, 0, 64);
+        return preg_match('/^[0-9a-f]{32}$/', $value) === 1 ? $value : null;
     }
 
     /**
@@ -326,9 +332,13 @@ class ReadingPassageService
                 'text' => $text,
             ]);
         } catch (Throwable $exception) {
+            // Never getMessage(): QueryException::formatMessage() interpolates the bindings
+            // into the message, so a failed insert would write the whole transcript into a
+            // log the prune cannot reach.
             Log::warning('reading.transcript_write_failed', [
                 'probe_id' => $probe->getKey(),
-                'reason' => $exception->getMessage(),
+                'exception' => $exception::class,
+                'code' => $exception->getCode(),
             ]);
         }
     }
