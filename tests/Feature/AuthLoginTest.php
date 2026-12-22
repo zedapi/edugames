@@ -267,7 +267,7 @@ it('returns to the intended localized page after login', function () {
 it('renders google one tap markup on both auth pages with their own context and legal notice', function () {
     config()->set('edugames.google.client_id', 'google-client-id.apps.googleusercontent.com');
 
-    $this->get('/uz/login')
+    $signin = $this->get('/uz/login')
         ->assertOk()
         ->assertSee('id="g_id_onload"', false)
         ->assertSee('data-context="signin"', false)
@@ -279,7 +279,7 @@ it('renders google one tap markup on both auth pages with their own context and 
         ->assertSee('href="/uz/terms"', false)
         ->assertSee('href="/uz/privacy"', false);
 
-    $this->get('/uz/register')
+    $signup = $this->get('/uz/register')
         ->assertOk()
         ->assertSee('id="g_id_onload"', false)
         ->assertSee('data-context="signup"', false)
@@ -290,6 +290,9 @@ it('renders google one tap markup on both auth pages with their own context and 
         ->assertSee('href="/uz/public-offer"', false)
         ->assertSee('href="/uz/terms"', false)
         ->assertSee('href="/uz/privacy"', false);
+
+    expect(strpos($signin->getContent(), 'id="signin-legal-consent"'))->toBeLessThan(strpos($signin->getContent(), 'g_id_onload'))
+        ->and(strpos($signup->getContent(), 'id="signup-legal-consent"'))->toBeLessThan(strpos($signup->getContent(), 'g_id_onload'));
 });
 
 it('clears the account failure counter after a successful sign in', function () {

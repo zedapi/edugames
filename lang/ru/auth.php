@@ -76,6 +76,7 @@ return [
             'google_not_configured' => 'Вход через Google не настроен',
             'google_request_invalid' => 'Запрос Google недействителен',
             'registration_conflict' => 'Регистрация совпала с параллельной попыткой',
+            'registration_failed' => 'Не удалось завершить регистрацию',
             'unknown' => 'Другая причина',
         ],
     ],

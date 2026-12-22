@@ -76,6 +76,7 @@ return [
             'google_not_configured' => 'Acceso con Google no configurado',
             'google_request_invalid' => 'Solicitud de Google no válida',
             'registration_conflict' => 'El registro entró en conflicto con un intento paralelo',
+            'registration_failed' => 'No se pudo completar el registro',
             'unknown' => 'Otro motivo',
         ],
     ],

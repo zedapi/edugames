@@ -535,7 +535,7 @@ class GoogleAuthController extends Controller
             $this->recordGoogleLoginFailure(
                 $request,
                 'google_one_tap',
-                'legal_archive_unavailable',
+                'registration_failed',
                 $auditUser,
                 $auditIdentifier,
             );

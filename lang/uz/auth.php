@@ -76,6 +76,7 @@ return [
             'google_not_configured' => 'Google kirish sozlanmagan',
             'google_request_invalid' => 'Google so\'rovi yaroqsiz',
             'registration_conflict' => 'Ro\'yxatdan o\'tish parallel urinish bilan to\'qnashdi',
+            'registration_failed' => 'Ro\'yxatdan o\'tishni yakunlab bo\'lmadi',
             'unknown' => 'Boshqa sabab',
         ],
     ],

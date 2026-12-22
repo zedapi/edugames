@@ -11,6 +11,7 @@ use App\Support\LegalDocuments;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
@@ -65,9 +66,14 @@ function directOneTapFailureReason(): ?string
 }
 
 it('creates the account and signs it in within the one tap request', function (): void {
+    $sessionId = Str::random(40);
+    keepBrowserSession($this, $sessionId);
+
     postDirectOneTap($this)
         ->assertOk()
         ->assertJsonStructure(['redirect']);
+
+    expect(session()->getId())->not->toBe($sessionId);
 
     $user = User::query()->sole();
     $consents = UserConsent::query()->get();
@@ -153,6 +159,60 @@ it('answers registration unavailable while a legal document is unpublished', fun
     expectNoDirectOneTapAccount();
 
     expect(directOneTapFailureReason())->toBe('legal_archive_unavailable');
+});
+
+it('answers an unexpected runtime fault with registration unavailable under its own reason', function (): void {
+    $this->partialMock(UserAuthService::class, function ($mock): void {
+        $mock->shouldReceive('findOrCreateGoogleUser')
+            ->once()
+            ->andThrow(new RuntimeException('unexpected'));
+    });
+
+    postDirectOneTap($this)
+        ->assertForbidden()
+        ->assertJsonPath('code', 'registration_unavailable')
+        ->assertSessionHas('error', __('auth.messages.registration_unavailable'))
+        ->assertSessionHas('google_one_tap_paused', true);
+
+    $this->assertGuest();
+    expectNoDirectOneTapAccount();
+
+    expect(directOneTapFailureReason())->toBe('registration_failed');
+});
+
+it('refuses the same credential a second time and records no second account or consent act', function (): void {
+    postDirectOneTap($this)->assertOk();
+
+    auth()->guard('web')->logout();
+
+    $this->postJson('/auth/google/one-tap', [
+        'credential' => 'google-one-tap-id-token',
+        'locale' => 'uz',
+    ])->assertUnprocessable()
+        ->assertJsonPath('errors.google.0.message', __('auth.messages.google_state_invalid'));
+
+    $this->assertGuest();
+
+    expect(User::withTrashed()->count())->toBe(1)
+        ->and(UserConsent::query()->pluck('consent_event_id')->unique())->toHaveCount(1)
+        ->and(LoginEvent::query()->where('auth_method', 'google_one_tap')->where('successful', false)->sole()->failure_reason)->toBe('google_nonce_invalid');
+});
+
+it('refuses a credential when the session holds no nonce and creates nothing', function (): void {
+    fakeDirectOneTapToken();
+
+    $this->withCookie('locale', 'uz')
+        ->postJson('/auth/google/one-tap', [
+            'credential' => 'google-one-tap-id-token',
+            'locale' => 'uz',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.google.0.message', __('auth.messages.google_state_invalid'));
+
+    $this->assertGuest();
+    expectNoDirectOneTapAccount();
+
+    expect(directOneTapFailureReason())->toBe('google_nonce_invalid');
 });
 
 it('answers a duplicate insert race with the generic google failure', function (): void {
