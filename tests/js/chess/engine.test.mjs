@@ -18,6 +18,7 @@ function stubWorker(respond) {
     const sent = [];
     const worker = {
         sent,
+        terminated: 0,
         onmessage: null,
         onerror: null,
         postMessage(command) {
@@ -27,7 +28,9 @@ function stubWorker(respond) {
             sent.push(command);
             respond(command, (text) => queueMicrotask(() => worker.onmessage({data: text})));
         },
-        terminate() {},
+        terminate() {
+            worker.terminated += 1;
+        },
     };
     return worker;
 }
@@ -54,6 +57,42 @@ function silentRespond(command, emit) {
     if (command === 'isready') {
         emit('readyok');
     }
+}
+
+function lateAnswerRespond() {
+    let goes = 0;
+    let owed = false;
+    const answerOwed = (emit) => {
+        if (!owed) {
+            return;
+        }
+        owed = false;
+        emit('bestmove a2a3');
+    };
+    return (command, emit) => {
+        if (command === 'uci') {
+            emit('uciok');
+            return;
+        }
+        if (command === 'isready') {
+            emit('readyok');
+            return;
+        }
+        if (command === 'stop') {
+            answerOwed(emit);
+            return;
+        }
+        if (command.startsWith('go')) {
+            goes += 1;
+            if (goes === 1) {
+                owed = true;
+                return;
+            }
+            answerOwed(emit);
+            emit('info depth 10 seldepth 12 multipv 1 score cp 15 nodes 500 pv e2e4 e7e5');
+            emit('bestmove e2e4 ponder e7e5');
+        }
+    };
 }
 
 function processWorker() {
@@ -121,7 +160,7 @@ test('no caller sends undefined or NaN in any UCI command', async () => {
 
 test('a worker that never answers bestmove rejects and releases the queue', async () => {
     const worker = stubWorker(silentRespond);
-    const engine = createEngine({createWorker: () => worker, moveTimeoutMs: 50});
+    const engine = createEngine({createWorker: () => worker, moveTimeoutMs: 50, stopTimeoutMs: 50});
     await assert.rejects(engine.analyse({fen: FEN, depth: 12, movetime: 500}), /timeout/);
     const second = engine.analyse({fen: FEN, depth: 4, movetime: 300});
     await assert.rejects(second, /timeout/);
@@ -138,13 +177,53 @@ test('the shipped worker answers a go line that carries no depth', async () => {
 });
 
 test('the shipped worker dying mid-search rejects instead of locking the queue', async () => {
-    const worker = processWorker();
-    const post = worker.postMessage;
-    worker.postMessage = (command) => post(typeof command === 'string' && command.startsWith('go') ? 'go depth undefined' : command);
-    const engine = createEngine({createWorker: () => worker, moveTimeoutMs: 2000});
+    const workers = [];
+    const engine = createEngine({
+        createWorker: () => {
+            const worker = processWorker();
+            const post = worker.postMessage;
+            worker.postMessage = (command) => post(typeof command === 'string' && command.startsWith('go') ? 'go depth undefined' : command);
+            workers.push(worker);
+            return worker;
+        },
+        moveTimeoutMs: 2000,
+        stopTimeoutMs: 500,
+    });
     await assert.rejects(engine.analyse({fen: FEN, depth: 12, movetime: 500}), /timeout/);
-    assert.ok(worker.received.some((line) => line.includes('CRITICAL ERROR')), worker.received.join(' | '));
+    assert.ok(workers[0].received.some((line) => line.includes('CRITICAL ERROR')), workers[0].received.join(' | '));
     await assert.rejects(engine.analyse({fen: FEN, depth: 4, movetime: 300}), /timeout/);
-    assert.equal(worker.sent.filter((command) => command.startsWith('position fen')).length, 2);
+    assert.equal(workers.length, 2);
+    assert.deepEqual(
+        workers.map((worker) => worker.sent.filter((command) => command.startsWith('position fen')).length),
+        [1, 1],
+    );
     engine.destroy();
+});
+
+test('a timed-out search is cancelled and its late bestmove never answers the next one', async () => {
+    const worker = stubWorker(lateAnswerRespond());
+    const engine = createEngine({createWorker: () => worker, moveTimeoutMs: 50, stopTimeoutMs: 500});
+    await assert.rejects(engine.analyse({fen: FEN, depth: 12, movetime: 500}), /timeout/);
+    assert.ok(worker.sent.includes('stop'), worker.sent.join(' | '));
+    const second = await engine.analyse({fen: FEN, depth: 4, movetime: 300});
+    assert.equal(second.best, 'e2e4');
+    assert.equal(worker.terminated, 0);
+});
+
+test('a worker that will not answer its stop is replaced before the next search', async () => {
+    const workers = [];
+    const engine = createEngine({
+        createWorker: () => {
+            const worker = stubWorker(silentRespond);
+            workers.push(worker);
+            return worker;
+        },
+        moveTimeoutMs: 50,
+        stopTimeoutMs: 50,
+    });
+    await assert.rejects(engine.analyse({fen: FEN, depth: 4}), /timeout/);
+    assert.ok(workers[0].sent.includes('stop'), workers[0].sent.join(' | '));
+    assert.equal(workers[0].terminated, 1);
+    await assert.rejects(engine.analyse({fen: FEN, depth: 4}), /timeout/);
+    assert.equal(workers.length, 2);
 });

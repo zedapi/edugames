@@ -277,9 +277,14 @@ function mountGame(mount) {
     }
 
     function offerRetry(action) {
+        updateTurn();
         const retry = h('button', {type: 'button', class: 'chess-btn chess-btn--soft'}, icon('refresh'), t('bot.retry'));
-        retry.addEventListener('click', action);
+        retry.addEventListener('click', () => {
+            showCard(null);
+            action();
+        });
         showCard(coachCard({icon: 'warning', variant: 'warn', title: t('bot.engine_failed_title'), text: t('bot.engine_failed_text'), buttons: [retry]}));
+        shell.announce(`${t('bot.engine_failed_title')}. ${t('bot.engine_failed_text')}`);
     }
 
     async function startPrefetch() {
@@ -294,7 +299,7 @@ function mountGame(mount) {
     }
 
     async function botMove() {
-        if (over) {
+        if (over || chess.turn() === mine) {
             return;
         }
         const token = ++generation;
