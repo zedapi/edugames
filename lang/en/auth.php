@@ -141,7 +141,7 @@ return [
     'restore_account_subtitle_until' => 'Your account is closed and can be restored until :date.',
     'restore_account_confirm' => 'Restore',
     'restore_account_keeps_title' => 'What comes back',
-    'restore_account_loses_body' => 'Your materials, saved items and plan return. Sign-in sessions, devices, saved cards, automatic renewal, the Telegram link, leaderboard entries and live rooms do not.',
+    'restore_account_loses_body' => 'Your materials, saved items and plan return. Sign-in sessions, devices, saved cards, automatic renewal, the Telegram and Google connections, leaderboard entries and live rooms do not.',
     'restore_account_aside' => 'A closed account waits :days days before anything is erased.',
     'account_restore_badge' => 'Account restore',
     'code' => 'Code',

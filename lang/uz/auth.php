@@ -141,7 +141,7 @@ return [
     'restore_account_subtitle_until' => 'Akkauntingiz yopilgan va :date sanasigacha tiklanadi.',
     'restore_account_confirm' => 'Tiklash',
     'restore_account_keeps_title' => 'Nimalar qaytadi',
-    'restore_account_loses_body' => 'Materiallaringiz, saqlangan narsalaringiz va tarifingiz qaytadi. Kirish seanslari, qurilmalar, saqlangan kartalar, avtomatik yangilanish, Telegram ulanishi, reyting yozuvlari va jonli xonalar qaytmaydi.',
+    'restore_account_loses_body' => 'Materiallaringiz, saqlangan narsalaringiz va tarifingiz qaytadi. Kirish seanslari, qurilmalar, saqlangan kartalar, avtomatik yangilanish, Telegram va Google ulanishlari, reyting yozuvlari va jonli xonalar qaytmaydi.',
     'restore_account_aside' => "Yopilgan akkaunt o'chirilgunga qadar :days kun saqlanadi.",
     'account_restore_badge' => 'Akkauntni tiklash',
     'code' => 'Kod',

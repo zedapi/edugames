@@ -141,7 +141,7 @@ return [
     'restore_account_subtitle_until' => 'Ihr Konto ist geschlossen und kann bis :date wiederhergestellt werden.',
     'restore_account_confirm' => 'Wiederherstellen',
     'restore_account_keeps_title' => 'Was zurückkommt',
-    'restore_account_loses_body' => 'Ihre Materialien, gespeicherten Elemente und Ihr Tarif kommen zurück. Anmeldesitzungen, Geräte, gespeicherte Karten, die automatische Verlängerung, die Telegram-Verknüpfung, Bestenlisten-Einträge und laufende Räume nicht.',
+    'restore_account_loses_body' => 'Ihre Materialien, gespeicherten Elemente und Ihr Tarif kommen zurück. Anmeldesitzungen, Geräte, gespeicherte Karten, die automatische Verlängerung, die Telegram- und Google-Verknüpfungen, Bestenlisten-Einträge und laufende Räume nicht.',
     'restore_account_aside' => 'Ein geschlossenes Konto wartet :days Tage, bevor etwas gelöscht wird.',
     'account_restore_badge' => 'Kontowiederherstellung',
     'code' => 'Code',

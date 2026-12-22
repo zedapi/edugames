@@ -141,7 +141,7 @@ return [
     'restore_account_subtitle_until' => 'Su cuenta está cerrada y puede restaurarse hasta el :date.',
     'restore_account_confirm' => 'Restaurar',
     'restore_account_keeps_title' => 'Qué vuelve',
-    'restore_account_loses_body' => 'Sus materiales, elementos guardados y su plan vuelven. Las sesiones de inicio, los dispositivos, las tarjetas guardadas, la renovación automática, el enlace de Telegram, los registros de clasificación y las salas activas no.',
+    'restore_account_loses_body' => 'Sus materiales, elementos guardados y su plan vuelven. Las sesiones de inicio, los dispositivos, las tarjetas guardadas, la renovación automática, los enlaces de Telegram y Google, los registros de clasificación y las salas activas no.',
     'restore_account_aside' => 'Una cuenta cerrada espera :days días antes de que se borre algo.',
     'account_restore_badge' => 'Restauración de cuenta',
     'code' => 'Código',
