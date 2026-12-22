@@ -463,6 +463,20 @@ class GoogleAuthController extends Controller
             );
 
             throw $exception;
+        } catch (GoogleAccountRestoreOfferedException) {
+            $this->recordGoogleLoginFailure(
+                $request,
+                'google_one_tap',
+                'account_restore_offered',
+                $auditUser,
+                $auditIdentifier,
+            );
+
+            return response()->json([
+                'code' => 'account_restore_offered',
+                'message' => __('auth.messages.google_account_restore_offered'),
+                'redirect' => Localization::path('/account/restore'),
+            ], 403);
         } catch (GoogleIdentityMismatchException $exception) {
             $this->recordGoogleLoginFailure(
                 $request,
@@ -494,20 +508,6 @@ class GoogleAuthController extends Controller
                 'code' => 'registration_closed',
                 'message' => $message,
                 'redirect' => $this->registration->closedRedirectUrl(),
-            ], 403);
-        } catch (GoogleAccountRestoreOfferedException) {
-            $this->recordGoogleLoginFailure(
-                $request,
-                'google_one_tap',
-                'account_restore_offered',
-                $auditUser,
-                $auditIdentifier,
-            );
-
-            return response()->json([
-                'code' => 'account_restore_offered',
-                'message' => __('auth.messages.google_account_restore_offered'),
-                'redirect' => Localization::path('/account/restore'),
             ], 403);
         } catch (GoogleRegistrationRequiredException) {
             if ($registrationThrottled) {
@@ -631,111 +631,6 @@ class GoogleAuthController extends Controller
 
         try {
             $this->throttles->clearLogin($request, $user);
-        } catch (Throwable $e) {
-            Log::warning('google.oauth.post_login_side_effect_failed', ['user_id' => $user->getKey(), 'exception' => $e::class]);
-        }
-
-        return response()->json([
-            'redirect' => session()->pull('url.intended', $this->users->afterLoginPath()),
-        ]);
-    }
-
-    public function showOneTapRegistration(Request $request): View|RedirectResponse
-    {
-        $claim = $this->currentOneTapClaim($request);
-
-        if ($claim === null) {
-            return redirect()->to(Localization::path('/register'));
-        }
-
-        return view('pages.auth.google-one-tap-register', [
-            'title' => __('auth.one_tap_register_title'),
-            'claimId' => $claim['id'],
-            'googleEmail' => $claim['profile']['email'],
-        ]);
-    }
-
-    public function completeOneTapRegistration(Request $request): RedirectResponse
-    {
-        $claimId = $request->input('claim');
-        $claim = $this->currentOneTapClaim($request);
-        $request->session()->forget(self::ONE_TAP_CLAIM_KEY);
-        $request->session()->migrate(true);
-
-        if ($claim === null
-            || ! is_string($claimId)
-            || $claimId === ''
-            || ! hash_equals($claim['id'], $claimId)
-            || ! Cache::add('one-tap-claim-used:'.hash('sha256', $claim['id']), true, now()->addMinutes(self::ONE_TAP_CLAIM_MINUTES + 1))) {
-            $this->recordGoogleLoginFailure($request, 'google_one_tap', 'google_state_invalid');
-
-            return redirect()->to(Localization::path('/register'))
-                ->withErrors(['google' => __('auth.messages.google_state_invalid')]);
-        }
-
-        $profile = $claim['profile'];
-        $identifier = (string) $profile['email'];
-        $lock = Cache::lock('one-tap-register:'.$profile['sub'], 10);
-
-        if (! $lock->get()) {
-            $this->recordGoogleLoginFailure($request, 'google_one_tap', 'google_state_invalid', null, $identifier);
-
-            return redirect()->to(Localization::path('/register'))
-                ->withErrors(['google' => __('auth.messages.google_state_invalid')]);
-        }
-
-        try {
-            $user = $this->users->findOrCreateGoogleUser(
-                $profile,
-                ConsentContext::fromRequest($request, 'google_one_tap'),
-            );
-            $created = $user->wasRecentlyCreated;
-            $this->avatars->sync($user, $profile);
-        } catch (ValidationException $exception) {
-            $this->recordGoogleLoginFailure($request, 'google_one_tap', 'google_profile_invalid', null, $identifier);
-
-            return redirect()->to(Localization::path('/register'))->withErrors($exception->errors());
-        } catch (GoogleAccountRestoreOfferedException) {
-            $this->recordGoogleLoginFailure($request, 'google_one_tap', 'account_restore_offered', null, $identifier);
-
-            return $this->accountRestoreRedirect();
-        } catch (GoogleIdentityMismatchException $exception) {
-            $this->recordGoogleLoginFailure($request, 'google_one_tap', 'google_identity_mismatch', $exception->user, $identifier);
-
-            return $this->googleIdentityMismatchRedirect($request);
-        } catch (RegistrationClosedException) {
-            $this->recordGoogleLoginFailure($request, 'google_one_tap', 'registration_closed', null, $identifier);
-
-            return redirect()
-                ->to($this->registration->closedRedirectUrl())
-                ->withErrors(['google' => __('auth.messages.registration_closed')]);
-        } catch (LegalArchiveUnavailableException $e) {
-            $this->recordGoogleLoginFailure($request, 'google_one_tap', 'legal_archive_unavailable', null, $identifier);
-            Log::warning('google.one_tap.registration_failed', ['exception' => $e::class]);
-
-            return redirect()->to(Localization::path('/register'))
-                ->withErrors(['google' => __('auth.messages.registration_unavailable')]);
-        } catch (Throwable $e) {
-            $this->recordGoogleLoginFailure($request, 'google_one_tap', 'google_callback_failed', null, $identifier);
-            Log::warning('google.one_tap.registration_failed', ['exception' => $e::class]);
-
-            return redirect()->to(Localization::path('/register'))
-                ->withErrors(['google' => __('auth.messages.google_failed')]);
-        } finally {
-            $lock->release();
-        }
-
-        if ($user->isBanned()) {
-            $this->events->loginAttempt($request, $user, $user->email, false, 'account_banned', 'google_one_tap');
-
-            return redirect()->to(Localization::path('/login'))
-                ->withErrors(['google' => __('auth.messages.account_banned')]);
-        }
-
-        $this->authenticatedSessions->login($request, $user, false, 'google_one_tap', $created);
-
-        try {
-            $this->throttles->clearLogin($request, $user);
             if ($created) {
                 $this->welcomeMail->send($user->refresh(), app()->getLocale());
             }
@@ -847,15 +742,15 @@ class GoogleAuthController extends Controller
         };
     }
 
-    private function googleErrorRedirect(string $action, array $errors): RedirectResponse
-    {
-        return redirect()->to(Localization::path($this->googleRedirectPath($action)))->withErrors($errors);
-    }
-
     private function accountRestoreRedirect(): RedirectResponse
     {
         return redirect()->to(Localization::path('/account/restore'))
             ->with('info', __('auth.messages.google_account_restore_offered'));
+    }
+
+    private function googleErrorRedirect(string $action, array $errors): RedirectResponse
+    {
+        return redirect()->to(Localization::path($this->googleRedirectPath($action)))->withErrors($errors);
     }
 
     private function googleIdentityMismatchRedirect(Request $request): RedirectResponse
