@@ -32,6 +32,10 @@ class PremiumOfferService
 
     public const ARM_TREATMENT = 'treatment';
 
+    public const SURFACE_OVERLAY = 'overlay';
+
+    public const SURFACE_CREATION_LIMIT = 'creation_limit';
+
     private const CODE_BYTES = 12;
 
     /**
@@ -673,6 +677,21 @@ class PremiumOfferService
         });
 
         $this->recordOnce($offer, PremiumOfferEvent::PURCHASED);
+    }
+
+    /**
+     * Which surface put the offer in front of the buyer. The impression stays one row per offer,
+     * because `premium_offer_events` is deliberately unique on that pair, so a second surface
+     * showing the same offer cannot be told from the first there; this is a separate daily
+     * counter rather than a context added to `offer_shown`, whose shape the fold already reads.
+     */
+    public function recordSurface(PremiumOffer $offer, string $surface): void
+    {
+        if (! in_array($surface, [self::SURFACE_OVERLAY, self::SURFACE_CREATION_LIMIT], true)) {
+            return;
+        }
+
+        $this->analytics->recordUserEvent('offer_surface_'.$surface, $offer->user, 'stage:'.$offer->stage);
     }
 
     public function markShown(PremiumOffer $offer): void

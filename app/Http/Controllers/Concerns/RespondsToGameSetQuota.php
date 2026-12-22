@@ -4,14 +4,18 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Models\ContentSet;
 use App\Models\OnlineQuizSubject;
+use App\Models\PremiumOffer;
 use App\Models\User;
 use App\Services\Audit\UserAuditLogService;
+use App\Services\Billing\PremiumOfferService;
 use App\Services\Games\CreationGate;
 use App\Services\Games\GameSetQuota;
 use App\Support\GameCreationLog;
 use App\Support\Localization;
+use App\Support\SafeExternalFailure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 trait RespondsToGameSetQuota
@@ -109,7 +113,41 @@ trait RespondsToGameSetQuota
             'gameMeta' => $gameMeta,
             'creationGate' => $gate,
             'creationLimit' => $this->creationLimitData($gate),
+            ...$this->creationLimitOffer($user),
         ]);
+    }
+
+    /**
+     * The refusal screen is where the buyer has just been told they are out of room, and the
+     * owner put the staged discount on it (2026-12-22). It is an addition to the screen and never
+     * the screen itself: a failure inside the programme here would hide the limit the buyer came
+     * for, not only the offer.
+     *
+     * @return array{premiumOffer: PremiumOffer|null, premiumAmounts: array<string, int|string>|null}
+     */
+    private function creationLimitOffer(User $user): array
+    {
+        $absent = ['premiumOffer' => null, 'premiumAmounts' => null];
+
+        try {
+            $offers = app(PremiumOfferService::class);
+            $offer = $offers->offerFor($user);
+            $amounts = $offer === null ? null : $offers->displayAmounts($user, $offer);
+
+            if ($offer === null || $amounts === null) {
+                return $absent;
+            }
+
+            $offers->markShown($offer);
+            $offers->recordSurface($offer, PremiumOfferService::SURFACE_CREATION_LIMIT);
+
+            return ['premiumOffer' => $offer, 'premiumAmounts' => $amounts];
+        } catch (\Throwable $failure) {
+            // Never getMessage(): a QueryException interpolates its bindings, one of which is the code.
+            Log::error('offer.creation_limit_render_failed', SafeExternalFailure::context($failure));
+
+            return $absent;
+        }
     }
 
     /**
