@@ -150,6 +150,10 @@ grep -q 'socket\\.io-chess' "$REPO_DIR/deploy/nginx/canonical-path.conf" \
     && pass "canonical-path.conf exempts the chess prefix from the trailing-slash 301" \
     || fail "canonical-path.conf does not exempt /socket.io-chess/, so every chess handshake would be redirected"
 
+grep -qE '\^/\(socket\\.io\|socket\\.io-quiz\|socket\\.io-chess\|app\|speech\)/' "$REPO_DIR/deploy/nginx/canonical-path.conf" \
+    && pass "canonical-path.conf exempts the speech prefix, so its own locations issue the refusal" \
+    || fail "canonical-path.conf does not exempt /speech/, so a duplicate-slash handshake is answered 301 before either location is selected"
+
 cat > "$WORK/template" <<'TPL'
 location = /app/__REVERB_APP_KEY__ { proxy_pass http://127.0.0.1:__REVERB_PUBLISH_PORT__; }
 location = /__A_NEW_PLACEHOLDER__ { return 404; }
