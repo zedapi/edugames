@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
+use App\Services\Speech\SpeechEndpoints;
 
 class SetSecurityHeaders
 {
@@ -467,7 +468,8 @@ class SetSecurityHeaders
     /**
      * The read-aloud socket is first-party, and `'self'` has not reliably covered a
      * `wss://` connection to the page's own origin, so the origin is named while the
-     * feature is on and named nowhere while it is off.
+     * feature is on and named nowhere while it is off. `SpeechEndpoints` owns the
+     * authority the board's script opens, so the two cannot drift apart.
      *
      * @return array<int, string>
      */
@@ -477,19 +479,9 @@ class SetSecurityHeaders
             return [];
         }
 
-        $configured = trim((string) config('speech.socket_origin', ''));
-        $parts = parse_url($configured !== '' ? $configured : (string) config('app.url'));
+        $origin = SpeechEndpoints::socketOrigin();
 
-        if ($parts === false || ! isset($parts['host'])) {
-            return [];
-        }
-
-        $host = strtolower((string) $parts['host']);
-        $port = (int) ($parts['port'] ?? 0);
-        $secure = strtolower((string) ($parts['scheme'] ?? 'https')) !== 'http';
-        $authority = $port > 0 && $port !== ($secure ? 443 : 80) ? $host.':'.$port : $host;
-
-        return [($secure ? 'wss://' : 'ws://').$authority];
+        return $origin === '' ? [] : [$origin];
     }
 
     /**
