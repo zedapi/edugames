@@ -201,33 +201,6 @@ it('answers one tap with a 403 the sign-in script follows and flashes the messag
     expect(identityMismatchRunOneTapScript((string) $page->getContent(), 403, $response->json()))->toBe('/uz/login');
 })->with('linked account states');
 
-it('refuses a different google identity when one tap registration completes', function (): void {
-    config()->set('edugames.google.one_tap_registration', true);
-    config()->set('edugames.google.client_id', 'google-client-id.apps.googleusercontent.com');
-    $user = identityMismatchLinkedAccount();
-    Log::spy();
-
-    $this->withSession([
-        'auth.one_tap_claim' => [
-            'id' => str_repeat('c', 64),
-            'expires_at' => now()->addMinutes(5)->timestamp,
-            'profile' => [
-                'sub' => 'google-intruder-sub',
-                'email' => 'teacher@school.example',
-                'email_verified' => true,
-                'name' => 'Google Holder',
-            ],
-        ],
-    ])->withCookie('locale', 'uz')
-        ->post('/uz/register/google-one-tap', ['claim' => str_repeat('c', 64)])
-        ->assertRedirect('/uz/login');
-
-    identityMismatchAssertFlashed();
-    identityMismatchAssertUntouched($user);
-    identityMismatchAssertLogged($user);
-    identityMismatchAssertLoginPage($this);
-});
-
 it('keeps signing the same google identity in', function (): void {
     $user = identityMismatchLinkedAccount(providerId: 'google-original-sub');
     identityMismatchGoogleAnswers('google-original-sub', 'teacher@school.example');

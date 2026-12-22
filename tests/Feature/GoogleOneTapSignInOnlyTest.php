@@ -35,9 +35,8 @@ function fakeSignInOnlyOneTapToken(string $providerId, string $email): void
 }
 
 /**
- * O-110: the One Tap card carries at most a privacy and a terms link, so an account registered
- * through it could only ever record two of the three documents. The unknown identity is refused
- * and sent to the registration form, where all three are presented.
+ * Sign-in only is the `GOOGLE_ONE_TAP_REGISTRATION=false` branch of the kill switch, not a legal
+ * position: the unknown identity is refused and sent to the registration form.
  */
 it('refuses an unknown google identity through one tap and sends it to registration', function (): void {
     fakeSignInOnlyOneTapToken('one-tap-stranger-1', 'one-tap-stranger@example.com');

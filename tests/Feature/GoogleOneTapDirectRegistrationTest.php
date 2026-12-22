@@ -67,8 +67,7 @@ function directOneTapFailureReason(): ?string
 it('creates the account and signs it in within the one tap request', function (): void {
     postDirectOneTap($this)
         ->assertOk()
-        ->assertJsonStructure(['redirect'])
-        ->assertSessionMissing('auth.one_tap_claim');
+        ->assertJsonStructure(['redirect']);
 
     $user = User::query()->sole();
     $consents = UserConsent::query()->get();
@@ -99,6 +98,29 @@ it('refuses an unknown identity without creating anything while the switch is of
 
     $this->assertGuest();
     expectNoDirectOneTapAccount();
+});
+
+it('refuses the e-mail of a soft-deleted account without creating anything', function (): void {
+    User::factory()->create([
+        'email' => 'one-tap-direct@example.com',
+        'username' => 'deleted_owner',
+        'registered_via' => 'google',
+    ])->delete();
+
+    $counts = fn (): array => [
+        User::withTrashed()->count(),
+        Profile::query()->count(),
+        SocialAccount::query()->count(),
+        UserConsent::query()->count(),
+    ];
+    $before = $counts();
+
+    postDirectOneTap($this)
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.google.0.message', __('auth.messages.google_account_deleted'));
+
+    $this->assertGuest();
+    expect($counts())->toBe($before);
 });
 
 it('answers registration closed and audits it under that reason', function (): void {

@@ -133,8 +133,8 @@ class UserAuthService
     }
 
     /**
-     * Sign-in only: the One Tap card presents fewer consent documents than registration requires,
-     * so an unknown identity is refused here instead of being registered on a partial acceptance.
+     * Sign-in only: the path One Tap takes while `GOOGLE_ONE_TAP_REGISTRATION` is off, where an
+     * unknown identity is refused instead of registered.
      */
     public function findGoogleUserForSignIn(array $profile): User
     {

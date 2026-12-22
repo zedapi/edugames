@@ -173,9 +173,8 @@ it('records acceptance for an account an admin creates in the panel', function (
 });
 
 /**
- * O-110: the One Tap card presents fewer documents than registration requires, so it signs an
- * existing account in and records nothing, and an unknown identity is refused rather than
- * registered on a partial acceptance.
+ * The sign-in-only path signs an existing account in and records nothing, and an unknown identity
+ * is refused rather than registered.
  */
 it('records no consent on the One Tap sign-in path and refuses to register there', function (): void {
     $existing = User::factory()->create(['email' => 'one-tap@example.com', 'registered_via' => 'email']);
@@ -294,8 +293,8 @@ it('refuses a hard delete of an account rather than taking its consent evidence 
 
 /**
  * SEC-01: the account-creating paths must accept the whole configured set. A narrowed
- * context is the shape the One Tap card produced before O-110 removed it, so it is
- * refused at the entry point rather than left to whichever caller remembers.
+ * context is a partial acceptance, so it is refused at the entry point rather than left
+ * to whichever caller remembers.
  */
 it('refuses a registration acceptance that covers fewer than every configured document', function (): void {
     $user = User::factory()->create();

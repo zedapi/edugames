@@ -1196,8 +1196,6 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         Route::get('/register', [AuthController::class, 'showSignUp'])->name('register');
         Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:auth.login');
         Route::post('/register', [AuthController::class, 'register'])->middleware(['registration.open', 'throttle:auth.register']);
-        Route::get('/register/google-one-tap', [GoogleAuthController::class, 'showOneTapRegistration'])->name('register.google-one-tap');
-        Route::post('/register/google-one-tap', [GoogleAuthController::class, 'completeOneTapRegistration'])->middleware(['registration.open', 'throttle:auth.register']);
         Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('forgot-password');
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth.password-reset.request');
         Route::get('/forgot-password/verify', [AuthController::class, 'showForgotPasswordVerify'])->name('forgot-password.verify');
