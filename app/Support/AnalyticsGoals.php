@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Session;
+use Throwable;
 
 class AnalyticsGoals
 {
@@ -12,9 +14,9 @@ class AnalyticsGoals
 
     private const KEY = 'analytics.goals';
 
-    private const COUNTED_INTENTS_KEY = 'analytics.checkout_paid_intents';
+    private const PENDING_INTENTS_KEY = 'analytics.checkout_paid_pending';
 
-    private const COUNTED_INTENTS_KEPT = 20;
+    private const COUNTED_INTENT_DAYS = 30;
 
     private const ALLOWED = [
         self::REGISTER_COMPLETE,
@@ -42,41 +44,86 @@ class AnalyticsGoals
             return;
         }
 
-        $counted = self::countedIntents();
-
-        if (in_array($intentPublicId, $counted, true)) {
+        if (self::intentCounted($intentPublicId)) {
             return;
         }
 
-        Session::put(
-            self::COUNTED_INTENTS_KEY,
-            array_slice([...$counted, $intentPublicId], -self::COUNTED_INTENTS_KEPT),
+        Session::flash(
+            self::PENDING_INTENTS_KEY,
+            array_values(array_unique([...self::pendingIntents(), $intentPublicId])),
         );
 
         self::queue(self::CHECKOUT_PAID);
     }
 
-    /** @return list<string> */
+    /**
+     * The goal is marked counted here and not where it was queued: a request that
+     * queues one may never render the partial that delivers it, and a marker written
+     * ahead of delivery refuses every later request that would have delivered it.
+     *
+     * @return list<string>
+     */
     public static function pull(): array
     {
         $goals = self::read();
 
         Session::forget(self::KEY);
 
+        if (in_array(self::CHECKOUT_PAID, $goals, true)) {
+            self::markIntentsCounted(self::pendingIntents());
+        }
+
+        Session::forget(self::PENDING_INTENTS_KEY);
+
         return $goals;
     }
 
-    /** @return list<string> */
-    private static function countedIntents(): array
+    /**
+     * The marker outlives the session the purchase was made in, so reopening a paid
+     * intent from a new browser does not count it again. A store that cannot answer
+     * reads as uncounted: a goal counted twice is cheaper than a failed billing page.
+     */
+    private static function intentCounted(string $intentPublicId): bool
     {
-        $counted = Session::get(self::COUNTED_INTENTS_KEY, []);
+        try {
+            return Cache::has(self::intentKey($intentPublicId));
+        } catch (Throwable) {
+            return false;
+        }
+    }
 
-        if (! is_array($counted)) {
+    /** @param list<string> $intentPublicIds */
+    private static function markIntentsCounted(array $intentPublicIds): void
+    {
+        try {
+            foreach ($intentPublicIds as $intentPublicId) {
+                Cache::put(
+                    self::intentKey($intentPublicId),
+                    true,
+                    now()->addDays(self::COUNTED_INTENT_DAYS),
+                );
+            }
+        } catch (Throwable) {
+            return;
+        }
+    }
+
+    private static function intentKey(string $intentPublicId): string
+    {
+        return 'analytics:checkout_paid:'.$intentPublicId;
+    }
+
+    /** @return list<string> */
+    private static function pendingIntents(): array
+    {
+        $pending = Session::get(self::PENDING_INTENTS_KEY, []);
+
+        if (! is_array($pending)) {
             return [];
         }
 
         return array_values(array_filter(
-            $counted,
+            $pending,
             static fn ($intentPublicId): bool => is_string($intentPublicId) && $intentPublicId !== '',
         ));
     }

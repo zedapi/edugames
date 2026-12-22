@@ -37,9 +37,10 @@ function readingProbeRun(string $publicId): array
 }
 
 /**
- * The ceiling's cache faults are not reachable through the configured store, so the
- * default store becomes one that reproduces each of them on the ceiling key alone and
- * behaves as the array store everywhere else.
+ * The counter's cache faults are not reachable through the configured store, so the
+ * default store becomes one that reproduces each of them on the ceiling key alone, or
+ * on the cooldown key in the `throw-cooldown` mode, and behaves as the array store
+ * everywhere else.
  */
 function readingCeilingCacheFault(string $mode): object
 {
@@ -52,6 +53,10 @@ function readingCeilingCacheFault(string $mode): object
 
         public function add($key, $value, $seconds)
         {
+            if ($this->mode === 'throw-cooldown' && $this->isCooldownKey($key)) {
+                throw new RuntimeException('cache unavailable');
+            }
+
             if (! $this->isCeilingKey($key)) {
                 return is_null($this->get($key)) ? $this->put($key, $value, $seconds) : false;
             }
@@ -90,6 +95,11 @@ function readingCeilingCacheFault(string $mode): object
         private function isCeilingKey(string $key): bool
         {
             return str_contains($key, 'reading:play:address:');
+        }
+
+        private function isCooldownKey(string $key): bool
+        {
+            return str_starts_with($key, 'reading:play:') && ! $this->isCeilingKey($key);
         }
     };
 
@@ -337,6 +347,47 @@ it('keeps the ceiling to the address that spent it', function (): void {
     expect($counts[$passage->public_id] ?? 0)->toBe(61);
 });
 
+it('keeps the ceiling to the passage that spent it', function (): void {
+    $spent = cardPassage();
+    $other = cardPassage();
+
+    $this->withoutMiddleware(ThrottleRequests::class);
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.30']);
+
+    foreach (range(1, 61) as $attempt) {
+        $this->withHeaders(trustedBrowserContextHeaders(['User-Agent' => 'Mozilla/5.0 (Rotator '.$attempt.')']));
+
+        $start = $this->postJson('/uz/games/speed-reading/'.$spent->public_id.'/start')
+            ->assertOk()
+            ->json('data.play_token');
+
+        $this->postJson('/uz/games/speed-reading/'.$spent->public_id.'/probes', [
+            'play_token' => $start,
+            'marks' => [['index' => 0, 'state' => 'correct']],
+        ])->assertOk();
+    }
+
+    $this->withHeaders(trustedBrowserContextHeaders(['User-Agent' => 'Mozilla/5.0 (Same gateway)']));
+
+    $start = $this->postJson('/uz/games/speed-reading/'.$other->public_id.'/start')
+        ->assertOk()
+        ->json('data.play_token');
+
+    $this->postJson('/uz/games/speed-reading/'.$other->public_id.'/probes', [
+        'play_token' => $start,
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ])->assertOk();
+
+    $counts = app(GamePlayStatsService::class)->demoPlayCounts(
+        [$spent->public_id, $other->public_id],
+        SpeedReadingController::GAME_KEY,
+        DailyAnalyticsService::CONTEXT_READING_PASSAGE,
+    );
+
+    expect($counts[$spent->public_id] ?? 0)->toBe(60)
+        ->and($counts[$other->public_id] ?? 0)->toBe(1);
+});
+
 it('counts every reader behind one shared address below the ceiling', function (): void {
     $passage = cardPassage();
 
@@ -366,6 +417,28 @@ it('counts every reader behind one shared address below the ceiling', function (
 it('keeps the reader their score when the ceiling cache throws', function (): void {
     $passage = cardPassage();
     readingCeilingCacheFault('throw');
+
+    $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
+        ->assertOk()
+        ->json('data.play_token');
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => $start,
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ])->assertOk();
+
+    $counts = app(GamePlayStatsService::class)->demoPlayCounts(
+        [$passage->public_id],
+        SpeedReadingController::GAME_KEY,
+        DailyAnalyticsService::CONTEXT_READING_PASSAGE,
+    );
+
+    expect($counts[$passage->public_id] ?? 0)->toBe(0);
+});
+
+it('keeps the reader their score when the cooldown cache throws', function (): void {
+    $passage = cardPassage();
+    readingCeilingCacheFault('throw-cooldown');
 
     $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
         ->assertOk()

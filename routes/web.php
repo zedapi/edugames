@@ -54,6 +54,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\Chess\ChessPageController;
+use App\Http\Controllers\SpeechTokenController;
 use App\Http\Controllers\SpeedReadingController;
 use App\Http\Controllers\SupportController;
 use App\Http\Controllers\SupportRefundRequestController;
@@ -951,6 +952,10 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->middleware(['games.refusals:speed-reading,start', 'throttle:games.play'])
         ->whereUuid('passage')
         ->name('games.speed-reading.start');
+
+    Route::post('/games/speech/token', [SpeechTokenController::class, 'store'])
+        ->middleware(['auth', 'browser.api', 'speech.enabled', 'throttle:speech.token'])
+        ->name('games.speech.token');
 
     Route::post('/games/speed-reading/{passage}/probes', [SpeedReadingController::class, 'storeProbe'])
         ->middleware(['games.refusals:speed-reading,result', 'throttle:games.play'])

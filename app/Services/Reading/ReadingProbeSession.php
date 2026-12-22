@@ -92,6 +92,26 @@ final class ReadingProbeSession
     }
 
     /**
+     * Whether the run is still outstanding, without spending it: the read-aloud mint is
+     * asked for a credential while the run it belongs to is still open, and a reconnect
+     * asks again for the same run.
+     */
+    public function holds(ReadingPassage $passage, string $token, Session $session, User $user): bool
+    {
+        if ($token === '') {
+            return false;
+        }
+
+        foreach ($this->runs($this->scope($session, $user), $this->key($passage)) as $run) {
+            if (hash_equals((string) ($run['token'] ?? ''), $token)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The token is spent on the first read that matches it: a second submit of the same
      * run finds nothing and writes nothing.
      *

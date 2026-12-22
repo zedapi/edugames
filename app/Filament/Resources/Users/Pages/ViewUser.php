@@ -291,8 +291,8 @@ class ViewUser extends ViewRecord
                         $this->reloadRecordState();
                     }),
                 Action::make('login_as_user')
-                    ->authorize(fn (): bool => (bool) auth()->user()?->isSuperAdmin()
-                        && UserResource::canEdit($this->getRecord()))
+                    ->authorize(fn (): bool => app(AdminImpersonationService::class)
+                        ->mayImpersonate(auth()->user(), $this->getRecord()))
                     ->visible(fn (): bool => auth()->id() !== $this->getRecord()->getKey())
                     ->label(__('admin.actions.login_as_user'))
                     ->icon('heroicon-o-arrow-right-circle')

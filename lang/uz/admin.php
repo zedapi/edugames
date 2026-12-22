@@ -1372,6 +1372,8 @@ return [
         'kill_switch_help' => 'O\'chiq bo\'lsa hech kimga taklif berilmaydi va ko\'rsatilmaydi. Checkoutga olib o\'tilgan takliflar muddati tugaguncha amal qiladi.',
         'rollout' => 'Qamrov',
         'rollout_help' => 'Mos foydalanuvchilarning qancha ulushi kiritiladi. Noldan boshlanadi.',
+        'rollout_salt' => 'Taqsimlash tuzi',
+        'rollout_salt_help' => 'Qamrov ulushiga qaysi xaridorlar tushishini belgilaydi. Faqat yaratishda bir marta kiritiladi va keyin o\'zgartirilmaydi: o\'zgartirilsa barcha guruhlar qaytadan tortiladi va o\'lchangan xaridor qaysi guruhda bo\'lgani yo\'qoladi.',
         'cap' => 'Taklif chegarasi',
         'cap_help' => 'Bu kampaniya bera oladigan takliflarning qat\'iy yuqori chegarasi.',
         'min_charge' => 'Eng kam summa',

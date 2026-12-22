@@ -28,6 +28,7 @@
 
         if ($premiumOffer && $premiumAmounts) {
             $offerService->markShown($premiumOffer);
+            $offerService->recordSurface($premiumOffer, \App\Services\Billing\PremiumOfferService::SURFACE_OVERLAY);
         }
     } catch (\Throwable $premiumOfferFailure) {
         // Never getMessage(): a QueryException interpolates its bindings, one of which is the code.

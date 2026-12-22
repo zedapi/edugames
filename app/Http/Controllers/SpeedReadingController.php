@@ -13,7 +13,10 @@ use App\Services\Reading\ReadingPassageText;
 use App\Services\Reading\ReadingProbeScorer;
 use App\Services\Reading\ReadingProbeSession;
 use App\Services\Reading\UzbekSyllableSplitter;
+use App\Services\Speech\ReadAloudAvailability;
+use App\Services\Speech\SpeechEndpoints;
 use App\Support\ApiResponse;
+use App\Support\Localization;
 use App\Support\MediaAssetUrl;
 use App\Support\QueryParam;
 use Illuminate\Http\JsonResponse;
@@ -90,6 +93,8 @@ class SpeedReadingController extends Controller
 
         $passage->loadMissing('grade');
 
+        $readAloud = ReadAloudAvailability::for($passage, $request->user());
+
         return view('pages.games.speed-reading-board', [
             'title' => $passage->title,
             'passage' => $passage,
@@ -100,6 +105,15 @@ class SpeedReadingController extends Controller
             'hubUrl' => route('games.speed-reading.hub', ['locale' => $locale]),
             'historyUrl' => route('games.speed-reading.history', ['locale' => $locale]),
             'isGuest' => $request->user() === null,
+            'readAloud' => $readAloud,
+            'readAloudConfig' => $readAloud === ReadAloudAvailability::ABSENT ? null : [
+                'token_url' => route('games.speech.token', ['locale' => $locale]),
+                'socket_url' => SpeechEndpoints::socketUrl(),
+                'speak_path' => SpeechEndpoints::speakPath(),
+                'voice' => (string) config('speech.voice'),
+                'matcher' => (array) config('speech.matcher'),
+                'pricing_url' => $readAloud === ReadAloudAvailability::LOCKED ? Localization::path('/pricing') : null,
+            ],
             'durations' => ReadingProbeSession::durations(),
             'languageName' => \App\Support\ContentLanguages::map()[$passage->language]['native']
                 ?? strtoupper((string) $passage->language),
@@ -183,7 +197,9 @@ class SpeedReadingController extends Controller
     /**
      * A scored round counts once, for a guest as for a signed-in reader. The probe
      * token is minted per run, so the floor against a farmed counter is a short
-     * per-reader cooldown on the same passage rather than the token itself.
+     * per-reader cooldown on the same passage rather than the token itself. The round
+     * is scored and the token spent before this runs, so every cache fault here costs
+     * the counter tick and never the reader's result.
      */
     private function recordPlay(Request $request, ReadingPassage $passage): void
     {
@@ -192,11 +208,15 @@ class SpeedReadingController extends Controller
             ? 'u'.$user->getKey()
             : 'g'.sha1((string) $request->ip().'|'.(string) $request->userAgent());
 
-        $fresh = Cache::add(
-            'reading:play:'.$passage->public_id.':'.$identity,
-            1,
-            now()->addSeconds(self::PLAY_COOLDOWN_SECONDS),
-        );
+        try {
+            $fresh = Cache::add(
+                'reading:play:'.$passage->public_id.':'.$identity,
+                1,
+                now()->addSeconds(self::PLAY_COOLDOWN_SECONDS),
+            );
+        } catch (Throwable) {
+            return;
+        }
 
         if (! $fresh) {
             return;

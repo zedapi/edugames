@@ -49,6 +49,7 @@ it('keeps an explicit inventory of application HTTP clients', function (): void 
         'app/Services/Notifications/TelegramBotApiClient.php',
         'app/Services/Presentation/DeckProviderClient.php',
         'app/Services/Security/RecaptchaVerifier.php',
+        'app/Services/Speech/SpeechTokenService.php',
         'app/Services/Support/Ai/AiSupportProviderClient.php',
         'app/Services/VideoLesson/YouTubeOEmbedService.php',
     ]);

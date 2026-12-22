@@ -12,7 +12,10 @@ use App\Services\Auth\AuthCodeService;
 use App\Support\AnalyticsGoals;
 use App\Support\Money;
 use Database\Seeders\PlansSeeder;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -26,6 +29,46 @@ function analyticsGoalsOf(string $html): array
     preg_match('/\bgoals:\s*(\[[^\]]*\])/', $html, $matches);
 
     return $matches === [] ? [] : json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR);
+}
+
+/**
+ * The marker's store faults are not reachable through the configured store, so the
+ * default store becomes one that throws on the counted-intent key for both the read
+ * and the write, and behaves as the array store everywhere else.
+ */
+function analyticsGoalMarkerStoreFault(): void
+{
+    $store = new class extends ArrayStore
+    {
+        public function get($key)
+        {
+            if ($this->isMarkerKey((string) $key)) {
+                throw new RuntimeException('cache unavailable');
+            }
+
+            return parent::get($key);
+        }
+
+        public function put($key, $value, $seconds)
+        {
+            if ($this->isMarkerKey((string) $key)) {
+                throw new RuntimeException('cache unavailable');
+            }
+
+            return parent::put($key, $value, $seconds);
+        }
+
+        private function isMarkerKey(string $key): bool
+        {
+            return str_contains($key, 'analytics:checkout_paid:');
+        }
+    };
+
+    Cache::extend('marker-fault', fn (): Repository => new Repository($store));
+    config([
+        'cache.stores.marker-fault' => ['driver' => 'marker-fault'],
+        'cache.default' => 'marker-fault',
+    ]);
 }
 
 it('reaches the registration goal on the page the verified user lands on', function (): void {
@@ -481,6 +524,80 @@ it('counts a zero-amount purchase once across the pages the buyer opens next', f
         ->and(analyticsGoalsOf($history))->toBe([]);
 });
 
+it('counts a purchase whose delivery a credential-bearing page swallowed', function (): void {
+    publishLegalArchive();
+    $this->seed(PlansSeeder::class);
+    activeLocalPaymentProviders();
+
+    $user = User::factory()->create();
+    $plan = Plan::query()->where('code', 'premium')->firstOrFail();
+
+    $promo = PromoCode::query()->create([
+        'code' => 'FREEONCE',
+        'type' => 'percent',
+        'value_minor' => 10000,
+        'currency' => 'UZS',
+        'max_uses' => 10,
+        'per_user_limit' => 1,
+        'is_active' => true,
+    ]);
+    $promo->plans()->attach($plan);
+
+    $this->actingAs($user)
+        ->withHeader('X-Requested-With', 'XMLHttpRequest')
+        ->postJson('/uz/checkout', [
+            'plan_code' => 'premium',
+            'payment_method' => 'paynet',
+            'promo_code' => 'FREEONCE',
+        ])
+        ->assertOk();
+
+    // The partial prints no goals array on a credential-bearing url, so this page
+    // delivers nothing and the flash behind it ages out unread.
+    $suppressed = $this->actingAs($user)->get('/uz/dashboard?code=provider-callback-code')->assertOk();
+
+    expect(analyticsGoalsOf($suppressed->getContent()))->toBe([]);
+
+    $history = $this->actingAs($user)->get('/uz/payments')->assertOk();
+
+    expect(analyticsGoalsOf($history->getContent()))->toBe([AnalyticsGoals::CHECKOUT_PAID]);
+});
+
+it('counts a purchase once when the buyer opens it again in a new session', function (): void {
+    publishLegalArchive();
+    $this->seed(PlansSeeder::class);
+
+    $user = User::factory()->create(['email_verified_at' => now(), 'username' => 'goal_new_session']);
+    $intent = paidGoalIntent($user);
+    $returnUrl = goalReturnUrl('click', (string) $intent->public_id);
+
+    $landing = $this->actingAs($user)->get($returnUrl)->assertOk();
+
+    expect(analyticsGoalsOf($landing->getContent()))->toBe([AnalyticsGoals::CHECKOUT_PAID]);
+
+    $this->flushSession();
+    $this->travel(29)->days();
+
+    $returning = $this->actingAs($user)->get($returnUrl)->assertOk();
+
+    expect(analyticsGoalsOf($returning->getContent()))->toBe([]);
+});
+
+it('keeps the paying buyer their billing page when the counted-marker store throws', function (): void {
+    publishLegalArchive();
+    $this->seed(PlansSeeder::class);
+
+    $user = User::factory()->create(['email_verified_at' => now(), 'username' => 'goal_marker_fault']);
+    $intent = paidGoalIntent($user);
+    $returnUrl = goalReturnUrl('click', (string) $intent->public_id);
+
+    analyticsGoalMarkerStoreFault();
+
+    $landing = $this->actingAs($user)->get($returnUrl)->assertOk();
+
+    expect(analyticsGoalsOf($landing->getContent()))->toBe([AnalyticsGoals::CHECKOUT_PAID]);
+});
+
 it('reaches the registration goal when the google callback creates the account', function (): void {
     publishLegalArchive();
     config()->set('edugames.google.client_id', 'google-client-id.apps.googleusercontent.com');
@@ -549,7 +666,7 @@ it('leaves the purchase goal unqueued while an admin impersonates the payer', fu
 
     expect(analyticsGoalsOf($result->getContent()))->toBe([]);
 
-    $result->assertSessionMissing('analytics.checkout_paid_intents');
+    $result->assertSessionMissing('analytics.checkout_paid_pending');
 
     $history = $this->actingAs($payer)
         ->withSession($impersonated)
@@ -558,7 +675,7 @@ it('leaves the purchase goal unqueued while an admin impersonates the payer', fu
 
     expect(analyticsGoalsOf($history->getContent()))->toBe([]);
 
-    $history->assertSessionMissing('analytics.checkout_paid_intents');
+    $history->assertSessionMissing('analytics.checkout_paid_pending');
 });
 
 it('withholds the counted marker on the view whose url suppresses the goals array', function (): void {
@@ -573,7 +690,7 @@ it('withholds the counted marker on the view whose url suppresses the goals arra
 
     expect(analyticsGoalsOf($suppressed->getContent()))->toBe([]);
 
-    $suppressed->assertSessionMissing('analytics.checkout_paid_intents');
+    $suppressed->assertSessionMissing('analytics.checkout_paid_pending');
 
     $dashboard = $this->actingAs($user)->get('/uz/dashboard')->assertOk();
     $landing = $this->actingAs($user)->get($returnUrl)->assertOk();
