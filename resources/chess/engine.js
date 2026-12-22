@@ -45,6 +45,7 @@ export function createEngine(options = {}) {
         onProgress = () => {},
         loadTimeoutMs = 30000,
         moveTimeoutMs = 15000,
+        stopTimeoutMs = 2000,
     } = options;
 
     let worker = null;
@@ -170,7 +171,13 @@ export function createEngine(options = {}) {
                 limits.push(`movetime ${movetime}`);
             }
             send(['go', ...limits].join(' '));
-            const best = await finished;
+            let best = null;
+            try {
+                best = await finished;
+            } catch (error) {
+                await abandonSearch();
+                throw error;
+            }
             const lines = lastCompletedLines(collected, multipv);
             return {lines, best: best === false ? null : best};
         };
@@ -182,6 +189,30 @@ export function createEngine(options = {}) {
     function stop() {
         if (worker) {
             send('stop');
+        }
+    }
+
+    function discardWorker() {
+        if (worker) {
+            worker.terminate();
+            worker = null;
+        }
+        ready = null;
+    }
+
+    // A search the wait gave up on keeps running, and its bestmove would answer the
+    // next `go` for a position it never saw. Cancelling it and consuming that one
+    // answer leaves the worker clean; a worker that will not answer is dropped,
+    // because no later wait can tell its bestmove from its own.
+    async function abandonSearch() {
+        if (!worker) {
+            return;
+        }
+        stop();
+        try {
+            await waitFor((text) => (text.startsWith('bestmove') ? true : undefined), stopTimeoutMs);
+        } catch (error) {
+            discardWorker();
         }
     }
 
