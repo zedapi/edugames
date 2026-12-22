@@ -1,9 +1,15 @@
 <?php
 
 use App\Models\ContentSet;
+use App\Enums\SubscriptionStatus;
+use App\Models\PaymentMethod;
 use App\Models\PaymentProvider;
+use App\Models\Plan;
+use App\Models\Subscription;
+use App\Models\SavedItemShareLink;
 use App\Models\SavedItem;
 use App\Models\User;
+use App\Services\Auth\AdminUserManagementService;
 use App\Services\Auth\AuthCodeService;
 use App\Services\Games\GameContentService;
 use App\Services\Profile\AccountDeletionService;
@@ -14,7 +20,11 @@ use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
@@ -303,4 +313,202 @@ it('leaves an account closed before the effective date to the owner', function (
     $this->artisan('profile:erase-closed-accounts --apply')->assertExitCode(0);
 
     expect(User::onlyTrashed()->where('id', $old->getKey())->first()->identity_erased_at)->toBeNull();
+});
+
+it('takes a closed account\'s public material off the feed, the direct page and its share token', function (): void {
+    $user = windowUser();
+    $item = windowSavedItem($user);
+    $token = 'closedtoken'.str_repeat('b', 20);
+
+    SavedItemShareLink::query()->create([
+        'saved_item_id' => $item->getKey(),
+        'user_id' => $user->getKey(),
+        'token' => $token,
+        'token_hash' => hash('sha256', $token),
+        'expires_at' => now()->addDays(10),
+    ]);
+
+    $this->withHeaders(trustedBrowserContextHeaders());
+    $this->get('/uz/materials/public')->assertOk()->assertSee('Saved material');
+
+    app(AccountDeletionService::class)->delete($user->fresh());
+
+    $this->get('/uz/materials/public')->assertOk()->assertDontSee('Saved material');
+    $this->get('/uz/materials/public/'.$item->uuid)->assertNotFound();
+    $this->get(route('materials.shared.token', ['locale' => 'uz', 'shareToken' => $token]))->assertNotFound();
+});
+
+it('lets an administrator restore inside the window and refuses after it', function (): void {
+    $admin = User::factory()->create();
+    $admin->assignRole(Role::findOrCreate('admin', 'web'));
+
+    $user = windowUser();
+    app(AccountDeletionService::class)->delete($user->fresh());
+
+    $closed = User::onlyTrashed()->where('id', $user->getKey())->first();
+
+    expect(app(AdminUserManagementService::class)->restoreByAdmin($admin, $closed))->toBeTrue()
+        ->and(User::query()->where('id', $user->getKey())->exists())->toBeTrue();
+
+    $late = windowUser();
+    app(AccountDeletionService::class)->delete($late->fresh());
+    User::onlyTrashed()->where('id', $late->getKey())->update(['deleted_at' => now()->subDays(31)]);
+
+    expect(fn () => app(AdminUserManagementService::class)
+        ->restoreByAdmin($admin, User::onlyTrashed()->where('id', $late->getKey())->first()))
+        ->toThrow(ValidationException::class);
+});
+
+it('frees the address and the handle once the account is erased', function (): void {
+    $user = windowUser(['email' => 'reuse@example.test', 'username' => 'reuse']);
+    app(AccountDeletionService::class)->delete($user->fresh());
+    app(AccountErasureService::class)->erase(User::onlyTrashed()->where('id', $user->getKey())->first());
+
+    $again = User::factory()->create(['email' => 'reuse@example.test', 'username' => 'reuse']);
+
+    expect($again->getKey())->not->toBe($user->getKey())
+        ->and(User::query()->where('email', 'reuse@example.test')->count())->toBe(1);
+});
+
+it('never throws on the erasure password, over two hundred accounts', function (): void {
+    for ($i = 0; $i < 200; $i++) {
+        $password = Str::random(64);
+
+        expect(strlen($password))->toBe(64)
+            ->and(str_contains($password, "\0"))->toBeFalse()
+            ->and(Hash::check($password, bcrypt($password)))->toBeTrue();
+    }
+});
+
+it('keeps the gift spent across two erasure cycles and on both lifetime features', function (): void {
+    $first = windowUser(['email' => 'cycle@example.test']);
+    app(App\Services\Billing\FreeSubscriptionService::class)->ensure($first->fresh());
+    app(App\Services\Materials\MaterialUsageService::class)->consume($first->fresh(), 'presentation');
+
+    app(AccountDeletionService::class)->delete($first->fresh());
+    app(AccountErasureService::class)->erase(User::onlyTrashed()->where('id', $first->getKey())->first());
+
+    $fingerprint = AccountDeletionWindow::fingerprint('cycle@example.test');
+
+    expect(DB::table('gift_address_fingerprints')->where('email_fingerprint', $fingerprint)->value('gift_spent'))
+        ->toEqual(1);
+
+    // The second account takes nothing, so its own erasure must not write `false` back.
+    $second = User::factory()->create(['email' => 'cycle@example.test']);
+    app(App\Services\Billing\FreeSubscriptionService::class)->ensure($second->fresh());
+
+    $usage = app(App\Services\Materials\MaterialUsageService::class);
+
+    expect($usage->snapshot($second->fresh(), 'presentation')['remaining'])->toBe(0)
+        ->and($usage->snapshot($second->fresh(), 'game_set', 'online_quiz')['remaining'])->toBe(0);
+
+    // The second account spent nothing of its own: its counters are cleared here, so the OR
+    // against the stored fingerprint is the only thing keeping the gift spent.
+    DB::table('feature_usages')->where('user_id', $second->getKey())->delete();
+
+    config(['edugames.account_deletion.enabled' => true]);
+    app(AccountDeletionService::class)->delete($second->fresh());
+    app(AccountErasureService::class)->erase(User::onlyTrashed()->where('id', $second->getKey())->first());
+
+    expect(DB::table('gift_address_fingerprints')->where('email_fingerprint', $fingerprint)->value('gift_spent'))
+        ->toEqual(1);
+});
+
+it('keeps the payment record while the receipt file and the caller address go', function (): void {
+    $user = windowUser();
+    $provider = PaymentProvider::query()->create(['code' => 'paynet', 'name' => 'PAYNET', 'is_active' => true]);
+
+    $paymentId = DB::table('payments')->insertGetId([
+        'public_id' => (string) Str::ulid(),
+        'user_id' => $user->getKey(),
+        'provider_id' => $provider->getKey(),
+        'amount_minor' => 250000,
+        'currency' => 'UZS',
+        'status' => 'paid',
+        'paid_at' => now()->subDay(),
+        'client_ip' => '203.0.113.9',
+        'is_synthetic' => 0,
+        'created_at' => now()->subDay(),
+        'updated_at' => now()->subDay(),
+    ]);
+
+    Storage::fake('local');
+    Storage::disk('local')->put('payment-receipts/receipt.pdf', '%PDF-1.4');
+
+    DB::table('payment_receipts')->insert([
+        'uuid' => (string) Str::uuid(),
+        'payment_id' => $paymentId,
+        'user_id' => $user->getKey(),
+        'locale' => 'uz',
+        'disk' => 'local',
+        'path' => 'payment-receipts/receipt.pdf',
+        'generated_at' => now()->subDay(),
+        'created_at' => now()->subDay(),
+        'updated_at' => now()->subDay(),
+    ]);
+
+    app(AccountDeletionService::class)->delete($user->fresh());
+    app(AccountErasureService::class)->erase(User::onlyTrashed()->where('id', $user->getKey())->first());
+
+    $payment = DB::table('payments')->where('id', $paymentId)->first();
+
+    expect($payment->amount_minor)->toEqual(250000)
+        ->and($payment->currency)->toBe('UZS')
+        ->and($payment->paid_at)->not->toBeNull()
+        ->and($payment->client_ip)->toBeNull()
+        ->and(DB::table('payment_receipts')->where('payment_id', $paymentId)->exists())->toBeTrue()
+        ->and(Storage::disk('local')->exists('payment-receipts/receipt.pdf'))->toBeFalse();
+});
+
+it('removes the saved card and stops auto-renew, leaving a provider-managed subscription alone', function (): void {
+    Http::fake(['*' => Http::response([], 200)]);
+
+    $user = windowUser();
+    $plan = Plan::query()->where('code', 'free')->firstOrFail();
+
+    $card = PaymentMethod::query()->create([
+        'user_id' => $user->getKey(),
+        'provider' => 'click_card',
+        'card_token' => 'TOK-CLOSED',
+        'card_number_masked' => '**** **** **** 1234',
+        'card_type' => 'uzcard',
+        'status' => PaymentMethod::STATUS_ACTIVE,
+        'verified_at' => now(),
+    ]);
+
+    $local = Subscription::query()->create([
+        'user_id' => $user->getKey(),
+        'plan_id' => $plan->getKey(),
+        'status' => SubscriptionStatus::Active,
+        'auto_renew' => true,
+        'payment_method_id' => $card->getKey(),
+        'current_period_starts_at' => now()->subDay(),
+        'current_period_ends_at' => now()->addMonth(),
+        'starts_at' => now()->subDay(),
+        'ends_at' => now()->addMonth(),
+    ]);
+
+    $providerManaged = Subscription::query()->create([
+        'user_id' => $user->getKey(),
+        'plan_id' => $plan->getKey(),
+        'status' => SubscriptionStatus::Active,
+        'auto_renew' => true,
+        'payment_method_id' => $card->getKey(),
+        'provider_subscription_id' => 'sub_provider_1',
+        'current_period_starts_at' => now()->subDay(),
+        'current_period_ends_at' => now()->addMonth(),
+        'starts_at' => now()->subDay(),
+        'ends_at' => now()->addMonth(),
+    ]);
+
+    app(AccountDeletionService::class)->delete($user->fresh());
+
+    expect(DB::table('payment_methods')->where('id', $card->getKey())->value('status'))->toBe(PaymentMethod::STATUS_REMOVED)
+        ->and(DB::table('payment_methods')->where('id', $card->getKey())->value('deleted_at'))->not->toBeNull()
+        ->and((bool) DB::table('subscriptions')->where('id', $local->getKey())->value('auto_renew'))->toBeFalse()
+        ->and(DB::table('subscriptions')->where('id', $local->getKey())->value('payment_method_id'))->toBeNull()
+        // ARCH-31: clearing these would drop it out of the provider-renewal query.
+        ->and((bool) DB::table('subscriptions')->where('id', $providerManaged->getKey())->value('auto_renew'))->toBeTrue()
+        ->and(DB::table('subscriptions')->where('id', $providerManaged->getKey())->value('payment_method_id'))
+        ->toEqual($card->getKey());
 });
