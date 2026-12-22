@@ -534,3 +534,25 @@ it('keeps the ad origins out of the admin panel policy', function () {
 
     expect($csp)->not->toContain('googlesyndication.com');
 });
+
+it('names the read-aloud socket origin only while the feature is on', function () {
+    config()->set('speech.socket_origin', 'https://speech.test-origin.uz');
+    config()->set('speech.enabled', false);
+
+    $off = cspDirectives((string) $this->get('/uz/login')->assertOk()->headers->get('Content-Security-Policy'));
+
+    expect($off['connect-src'] ?? '')->not->toContain('wss://speech.test-origin.uz');
+
+    config()->set('speech.enabled', true);
+
+    $on = cspDirectives((string) $this->get('/uz/login')->assertOk()->headers->get('Content-Security-Policy'));
+
+    expect($on['connect-src'] ?? '')->toContain('wss://speech.test-origin.uz');
+});
+
+it('keeps the microphone closed on every route the reading board is not', function () {
+    config()->set('speech.enabled', true);
+
+    expect((string) $this->get('/uz/login')->assertOk()->headers->get('Permissions-Policy'))
+        ->toContain('microphone=()');
+});

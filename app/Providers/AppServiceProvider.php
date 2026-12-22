@@ -444,6 +444,13 @@ class AppServiceProvider extends ServiceProvider
             return $this->apiLimit('session-token|'.$ip.'|'.$userKey, 1, 30);
         });
 
+        RateLimiter::for('speech.token', function (Request $request) {
+            $ip = $request->ip() ?: 'unknown';
+            $userKey = (string) optional($request->user())->getAuthIdentifier() ?: 'guest';
+
+            return $this->apiLimit('speech.token|'.$ip.'|'.$userKey, 1, 20);
+        });
+
         RateLimiter::for('support.create', function (Request $request) {
             $ip = $request->ip() ?: 'unknown';
             $userKey = (string) optional($request->user())->getAuthIdentifier() ?: 'guest';

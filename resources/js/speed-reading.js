@@ -105,6 +105,8 @@ window.speedReadingBoard = (config = {}) => ({
     isFullscreen: false,
     sounds: {},
     wordTotal: Number.isInteger(config.wordTotal) ? config.wordTotal : 0,
+    readAloudState: typeof config.readAloudState === 'string' ? config.readAloudState : 'absent',
+    readAloudChosen: false,
     ticker: 0,
     countdownTimer: 0,
     fullscreenListener: null,
@@ -138,6 +140,18 @@ window.speedReadingBoard = (config = {}) => ({
 
     get running() {
         return this.phase === 'running';
+    },
+
+    get readAloudOffered() {
+        return this.readAloudState !== 'absent';
+    },
+
+    get readAloudLocked() {
+        return this.readAloudState === 'locked';
+    },
+
+    get readAloudSpent() {
+        return this.readAloudState === 'spent';
     },
 
     get markedCount() {
@@ -262,6 +276,30 @@ window.speedReadingBoard = (config = {}) => ({
 
     isChosenDuration(seconds) {
         return this.durationSeconds === seconds;
+    },
+
+    chooseMode(mode) {
+        if (mode !== 'read_aloud') {
+            this.readAloudChosen = false;
+
+            return;
+        }
+
+        if (this.readAloudSpent) {
+            return;
+        }
+
+        if (this.readAloudLocked) {
+            const pricing = config.speech?.pricing_url || '';
+
+            if (pricing !== '') {
+                window.location.assign(pricing);
+            }
+
+            return;
+        }
+
+        this.readAloudChosen = this.readAloudOffered;
     },
 
     openPrepare() {
