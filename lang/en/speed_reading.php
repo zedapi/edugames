@@ -160,6 +160,8 @@ return [
         'wcpm' => 'Words per minute',
         'accuracy' => 'Accuracy',
         'deleted_passage' => 'Deleted passage',
+        'read_aloud' => 'Read aloud',
+        'read_aloud_hint' => 'Marked by the computer as it listened',
     ],
 
     'list' => [

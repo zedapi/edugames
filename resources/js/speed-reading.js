@@ -449,7 +449,11 @@ window.speedReadingBoard = (config = {}) => ({
 
         this.starting = true;
         this.setMessage('');
-        const { ok, payload } = await postJson(config.startUrl);
+        // The mode is declared before the clock, and the server stores it with the token:
+        // the submit cannot restate it afterwards.
+        const { ok, payload } = await postJson(config.startUrl, {
+            marking_mode: this.readAloudChosen && this.readAloudAvailable ? 'read_aloud' : 'tap',
+        });
         this.starting = false;
 
         if (! ok || ! payload?.data?.play_token) {

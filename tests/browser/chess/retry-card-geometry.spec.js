@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 import { BASE, QA, dismissConsent } from './support.js';
 
 const SIZES = [[320, 568], [360, 640], [390, 844]];
-const LOCALES = ['uz', 'de'];
+// ru joins uz as the locale ui-rules.md names as the first to clip.
+const LOCALES = ['uz', 'de', 'ru'];
 const USER = process.env.CHESS_CLEARANCE_USER || 'temur_a';
 
 async function boardWithRetryCard(browser, locale, width, height, { notice }) {
@@ -77,6 +78,18 @@ test('the retry card leaves the action row reachable with the notice standing', 
                 .map((node) => node.textContent.trim()));
 
             expect(blocked, `${label} unreachable controls at maximum scroll`).toEqual([]);
+
+            // Reachability is not wrapping: ui-rules.md asks for scrollWidth against
+            // clientWidth per element, which a document-level reading never sees.
+            const clipped = await page.evaluate(() => [...document.querySelectorAll('.chess-coach, .chess-coach__buttons, .chess-play__actions, .chess-play__strip, .chess-btn')]
+                .filter((node) => {
+                    const box = node.getBoundingClientRect();
+
+                    return box.width > 0 && node.scrollWidth > node.clientWidth + 1;
+                })
+                .map((node) => `${node.className}:${node.scrollWidth}>${node.clientWidth}`));
+
+            expect(clipped, `${label} clipped content`).toEqual([]);
 
             for (const button of row.buttons) {
                 expect(button.h, `${label} control height`).toBeGreaterThanOrEqual(40);

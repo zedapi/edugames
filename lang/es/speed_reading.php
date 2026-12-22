@@ -160,6 +160,8 @@ return [
         'wcpm' => 'Palabras por minuto',
         'accuracy' => 'Precisión',
         'deleted_passage' => 'Texto eliminado',
+        'read_aloud' => 'En voz alta',
+        'read_aloud_hint' => 'Marcado por el ordenador al escuchar',
     ],
 
     'list' => [

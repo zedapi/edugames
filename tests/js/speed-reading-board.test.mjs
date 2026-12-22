@@ -132,6 +132,13 @@ describe('speedReadingBoard', () => {
         assert.equal(board.remainingLabel, '1:00');
     });
 
+    it('declares tap mode for a reading that chose no microphone', async () => {
+        const { board, posted } = loadBoard();
+        await startRun(board);
+
+        assert.deepEqual(posted.find((call) => call.url.endsWith('/start')).body, { marking_mode: 'tap' });
+    });
+
     it('counts the chosen duration down and does not mark before the start', async () => {
         const { board, now } = loadBoard();
 
@@ -671,6 +678,20 @@ describe('speedReadingBoard read aloud', () => {
 
         handlers.onSpeaking('');
         assert.equal(board.isSpeaking(2), false);
+    });
+
+    it('declares the marking mode in the start request', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await startReadAloud(board, stub);
+
+        // The mode is the server's fact from here on: the submit carries nothing about it.
+        const start = posted.find((call) => call.url.endsWith('/start'));
+        assert.deepEqual(start.body, { marking_mode: 'read_aloud' });
+
+        const submitted = posted.find((call) => call.url.endsWith('/probes'));
+        assert.equal(submitted, undefined);
     });
 
     it('releases the microphone when the server refuses the start', async () => {

@@ -266,6 +266,7 @@ class ReadingPassageService
         array $score,
         int $startedAtTimestamp,
         ?string $readerName = null,
+        string $markingMode = ReadingProbeSession::MODE_TAP,
     ): ReadingProbe {
         $reader = trim((string) $readerName);
 
@@ -281,6 +282,7 @@ class ReadingPassageService
             'wcpm' => $score['wcpm'],
             'accuracy' => $score['accuracy'],
             'marks' => $score['marks'],
+            'marking_mode' => ReadingProbeSession::mode($markingMode),
             'started_at' => now()->setTimestamp($startedAtTimestamp),
             'submitted_at' => now(),
         ]);
