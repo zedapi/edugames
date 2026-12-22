@@ -6,6 +6,7 @@ use App\Models\ContentSet;
 use App\Models\OnlineQuizSubject;
 use App\Models\User;
 use App\Services\Billing\FreeSubscriptionService;
+use App\Services\Billing\PaidSubscription;
 use App\Services\Materials\MaterialUsageService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -226,11 +227,7 @@ class GameSetQuota
 
         // Absent entitlement fails closed to the free tier: a spent free grant, a
         // lapsed paid plan, or a released seat mirror must never read as paid.
-        $subscription = $user->loadMissing('activeSubscription.plan')->activeSubscription;
-
-        return $subscription === null
-            || $subscription->plan === null
-            || $subscription->plan->code === FreeSubscriptionService::PLAN_CODE;
+        return ! PaidSubscription::held($user);
     }
 
     /**

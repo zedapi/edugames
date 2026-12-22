@@ -133,7 +133,7 @@ class PremiumOfferService
             return false;
         }
 
-        if ($this->holdsPaidSubscription($user)) {
+        if (PaidSubscription::held($user)) {
             return false;
         }
 
@@ -178,18 +178,6 @@ class PremiumOfferService
                 DailyAnalyticsService::EVENT_GAMEPLAY_SUBMIT,
             ])
             ->exists();
-    }
-
-    /**
-     * The free plan is the only priced-at-zero plan a buyer may hold here. `gift` is also priced
-     * at zero and is a plan somebody was given, so its holder is a customer and not a target.
-     */
-    private function holdsPaidSubscription(User $user): bool
-    {
-        $active = $user->activeSubscription()->with('plan:id,code')->first();
-
-        return $active !== null
-            && strtolower((string) $active->plan?->code) !== FreeSubscriptionService::PLAN_CODE;
     }
 
     private function hasEverPaid(User $user): bool
