@@ -5,6 +5,7 @@ use App\Models\Plan;
 use App\Models\PremiumOffer;
 use App\Models\PremiumOfferCampaign;
 use App\Models\User;
+use App\Services\Auth\AdminImpersonationService;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Billing\PremiumOfferCheckoutContext;
 use App\Services\Billing\PremiumOfferService;
@@ -168,4 +169,109 @@ it('leaves the inline alert variant without a priced call to action', function (
 
     expect($rendered)->not->toContain('data-creation-limit-offer');
     expect($rendered)->toContain('data-creation-limit-variant="alert"');
+});
+
+it('states one price while the offer is on the screen', function (): void {
+    $buyer = limitBuyer();
+
+    $response = $this->actingAs($buyer)->get('/uz/games/create?game=tug-of-war');
+
+    $response->assertOk();
+    $response->assertSee('data-creation-limit-offer="30"', false);
+    // The label is escaped in the markup, so the action anchors are counted instead.
+    expect(substr_count((string) $response->getContent(), 'data-creation-limit-action'))->toBe(0);
+});
+
+it('keeps the plans action when no offer renders', function (): void {
+    $this->campaign->forceFill(['rollout_percentage' => 0])->save();
+
+    $buyer = limitBuyer();
+
+    $response = $this->actingAs($buyer)->get('/uz/games/create?game=tug-of-war');
+
+    $response->assertOk();
+    $response->assertDontSee('data-creation-limit-offer', false);
+    expect(substr_count((string) $response->getContent(), 'data-creation-limit-action'))->toBe(1);
+    $response->assertSee(e((string) __('games.creation_gate.actions.see_plans', [], 'uz')), false);
+});
+
+it('withholds the treatment arm from a holder who no longer qualifies', function (): void {
+    $buyer = limitBuyer();
+
+    // The holder must already exist before the day's first render, or the daily claim key alone
+    // would explain a missing arm row and the case would pass without the gate.
+    DB::table('premium_offers')->insert([
+        'public_id' => bin2hex(random_bytes(12)),
+        'user_id' => $buyer->getKey(),
+        'campaign_id' => $this->campaign->getKey(),
+        'plan_id' => $this->plan->getKey(),
+        'stage' => 1,
+        'attempt' => 1,
+        'discount_bps' => 3000,
+        'status' => PremiumOffer::STATUS_GRANTED,
+        'granted_at' => now()->subHour(),
+        'expires_at' => now()->addDay(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    DB::table('payment_intents')->insert([
+        'user_id' => $buyer->getKey(),
+        'plan_id' => $this->plan->getKey(),
+        'public_id' => bin2hex(random_bytes(12)),
+        'amount_minor' => 19_900_000,
+        'currency' => 'UZS',
+        'status' => 'pending',
+        'expires_at' => now()->addHour(),
+        'provider_id' => DB::table('payment_providers')->value('id'),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $this->actingAs($buyer)->get('/uz/games/create?game=tug-of-war')->assertOk();
+
+    expect(array_column($this->recorded, 0))->not->toContain('offer_arm_treatment');
+});
+
+it('records the treatment arm for a holder who still qualifies', function (): void {
+    $buyer = limitBuyer();
+
+    DB::table('premium_offers')->insert([
+        'public_id' => bin2hex(random_bytes(12)),
+        'user_id' => $buyer->getKey(),
+        'campaign_id' => $this->campaign->getKey(),
+        'plan_id' => $this->plan->getKey(),
+        'stage' => 1,
+        'attempt' => 1,
+        'discount_bps' => 3000,
+        'status' => PremiumOffer::STATUS_GRANTED,
+        'granted_at' => now()->subHour(),
+        'expires_at' => now()->addDay(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $this->actingAs($buyer)->get('/uz/games/create?game=tug-of-war')->assertOk();
+
+    expect(array_column($this->recorded, 0))->toContain('offer_arm_treatment');
+});
+
+it('counts no surface while an administrator is impersonating the holder', function (): void {
+    $buyer = limitBuyer();
+    $admin = User::factory()->create();
+
+    // The offer is granted by the buyer's own first render, because a hand-inserted row has no
+    // minted code and would not be rendered at all, which would pass this case vacuously.
+    $this->actingAs($buyer)->get('/uz/games/create?game=tug-of-war')
+        ->assertSee('data-creation-limit-offer="30"', false);
+
+    $this->recorded = [];
+
+    $response = $this->withSession([AdminImpersonationService::SESSION_IMPERSONATOR_ID => $admin->getKey()])
+        ->actingAs($buyer)
+        ->get('/uz/games/create?game=tug-of-war');
+
+    $response->assertOk();
+    $response->assertSee('data-creation-limit-offer="30"', false);
+    expect(array_column($this->recorded, 0))->not->toContain('offer_surface_creation_limit');
 });

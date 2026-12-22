@@ -108,12 +108,14 @@ trait RespondsToGameSetQuota
     {
         GameCreationLog::gateShown($gate, $user);
 
+        $offer = $this->creationLimitOffer($user);
+
         return view('pages.games.create-limit', [
             'title' => $title,
             'gameMeta' => $gameMeta,
             'creationGate' => $gate,
-            'creationLimit' => $this->creationLimitData($gate),
-            ...$this->creationLimitOffer($user),
+            'creationLimit' => $this->creationLimitData($gate, $offer['premiumOffer'] !== null),
+            ...$offer,
         ]);
     }
 
@@ -153,7 +155,7 @@ trait RespondsToGameSetQuota
     /**
      * @return array{reason: string, title: string, message: string, renewal: string|null, actions: list<array{label: string, url: string, icon: string}>, freeGames: list<array{label: string, image: string, url: string}>}|null
      */
-    private function creationLimitData(CreationGate $gate): ?array
+    private function creationLimitData(CreationGate $gate, bool $offerShown = false): ?array
     {
         if ($gate->allowed || $gate->reason === null) {
             return null;
@@ -171,9 +173,13 @@ trait RespondsToGameSetQuota
             $actions[] = ['label' => (string) __('games.creation_gate.actions.edit_existing'), 'url' => route('games.online-quiz.subjects.edit', ['locale' => $locale, 'subject' => $set]), 'icon' => 'edit'];
         }
 
-        $actions[] = $gate->reason === CreationGate::REASON_FAIR_USE
-            ? ['label' => (string) __('games.creation_gate.actions.contact_support'), 'url' => route('support.create', ['locale' => $locale]), 'icon' => 'support']
-            : ['label' => (string) __('games.creation_gate.actions.see_plans'), 'url' => Localization::path('/pricing'), 'icon' => 'crown'];
+        if ($gate->reason === CreationGate::REASON_FAIR_USE) {
+            $actions[] = ['label' => (string) __('games.creation_gate.actions.contact_support'), 'url' => route('support.create', ['locale' => $locale]), 'icon' => 'support'];
+        } elseif (! $offerShown) {
+            // The plans page quotes the list price, because the discount lives in the session the
+            // offer's own post writes. Both on one screen would state two prices for one plan.
+            $actions[] = ['label' => (string) __('games.creation_gate.actions.see_plans'), 'url' => Localization::path('/pricing'), 'icon' => 'crown'];
+        }
 
         return [
             'reason' => $gate->reason,

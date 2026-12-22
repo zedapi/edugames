@@ -127,8 +127,12 @@ class PremiumOfferService
         $open = $this->openOfferFor($user, $campaign);
 
         if ($open instanceof PremiumOffer) {
-            // An open offer is proof the buyer passed the same test on the day it was granted.
-            $this->recordTreatmentArm($user, $campaign);
+            // The offer still renders for a holder who has since stopped qualifying, but the arm row
+            // does not: the control arm is drawn through this same test every day, so recording the
+            // holder unconditionally would compare two populations admitted under different rules.
+            if ($this->isEligible($user)) {
+                $this->recordTreatmentArm($user, $campaign);
+            }
 
             return $this->conflictFree($open) ? $open : null;
         }
@@ -688,6 +692,10 @@ class PremiumOfferService
     public function recordSurface(PremiumOffer $offer, string $surface): void
     {
         if (! in_array($surface, [self::SURFACE_OVERLAY, self::SURFACE_CREATION_LIMIT], true)) {
+            return;
+        }
+
+        if ($this->analytics->isImpersonating()) {
             return;
         }
 
