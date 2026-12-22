@@ -131,10 +131,12 @@ for (const viewport of [
             expect(metrics.offCentre, 'the body is centred in the panel').toBeLessThanOrEqual(8);
             expect(metrics.overflowsRight, 'the body stays inside the panel').toBe(false);
 
-            // four reading lengths and the two sound choices share the chip class
-            await expect(page.locator('.sread-duration__option')).toHaveCount(6);
+            // four reading lengths and the two sound choices share the chip class; the
+            // review group on the board behind the dialog carries it too, so the count is
+            // taken inside the dialog
+            await expect(dialog.locator('.sread-duration__option')).toHaveCount(6);
 
-            for (const control of await page.locator('.sread-duration__option').all()) {
+            for (const control of await dialog.locator('.sread-duration__option').all()) {
                 await expect(control).toBeVisible();
             }
 

@@ -90,7 +90,16 @@
             </x-slot:start>
 
             <x-slot:end>
-                <x-games.play-topbar-pill icon="x" tone="danger" :label="__('speed_reading.board.errors')">
+                {{-- Nothing marks an error while the child is reading aloud: a tap speaks the
+                     word instead, so the counter stands down and leaves the narrowest phone
+                     the room the recording pill needs. --}}
+                <x-games.play-topbar-pill
+                    icon="x"
+                    tone="danger"
+                    :label="__('speed_reading.board.errors')"
+                    x-cloak
+                    x-show="!(phase === 'running' && readAloudRun)"
+                >
                     <strong x-text="errorCount">0</strong>
                 </x-games.play-topbar-pill>
 
