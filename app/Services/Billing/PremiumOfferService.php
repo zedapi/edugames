@@ -14,6 +14,7 @@ use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +27,14 @@ use Illuminate\Validation\ValidationException;
 class PremiumOfferService
 {
     public const RAIL = 'click';
+
+    public const ARM_CONTROL = 'control';
+
+    public const ARM_TREATMENT = 'treatment';
+
+    public const SURFACE_OVERLAY = 'overlay';
+
+    public const SURFACE_CREATION_LIMIT = 'creation_limit';
 
     private const CODE_BYTES = 12;
 
@@ -95,7 +104,21 @@ class PremiumOfferService
     {
         $campaign = $this->liveCampaign();
 
-        if ($campaign === null || ! $this->passesRollout($user, $campaign)) {
+        // A campaign parked at zero admits nobody, so there is no split to measure and the
+        // control arm's eligibility test must not run against every signed-in visitor.
+        if ($campaign === null || $campaign->rollout_percentage <= 0) {
+            return null;
+        }
+
+        if (! $this->passesRollout($user, $campaign)) {
+            // The arm the programme never recorded. The control population is drawn through the
+            // same eligibility test the treatment arm runs below, so the two differ by the offer
+            // and by nothing else, and neither can be reconstructed from the rollout hash once
+            // its salt moves.
+            if ($this->firstArmSightingToday($user, $campaign, self::ARM_CONTROL) && $this->isEligible($user)) {
+                $this->analytics->recordUserEvent('offer_arm_'.self::ARM_CONTROL, $user, $campaign->key);
+            }
+
             return null;
         }
 
@@ -104,6 +127,13 @@ class PremiumOfferService
         $open = $this->openOfferFor($user, $campaign);
 
         if ($open instanceof PremiumOffer) {
+            // The offer still renders for a holder who has since stopped qualifying, but the arm row
+            // does not: the control arm is drawn through this same test every day, so recording the
+            // holder unconditionally would compare two populations admitted under different rules.
+            if ($this->isEligible($user)) {
+                $this->recordTreatmentArm($user, $campaign);
+            }
+
             return $this->conflictFree($open) ? $open : null;
         }
 
@@ -111,7 +141,35 @@ class PremiumOfferService
             return null;
         }
 
+        $this->recordTreatmentArm($user, $campaign);
+
         return $this->grant($user, $campaign);
+    }
+
+    private function recordTreatmentArm(User $user, PremiumOfferCampaign $campaign): void
+    {
+        if ($this->firstArmSightingToday($user, $campaign, self::ARM_TREATMENT)) {
+            $this->analytics->recordUserEvent('offer_arm_'.self::ARM_TREATMENT, $user, $campaign->key);
+        }
+    }
+
+    /**
+     * One claim per buyer, arm and day. The daily fold already keys its rows on actor, event and
+     * context, so a repeated increment cannot inflate the population a row count reads; the claim
+     * is what keeps the eligibility test behind the control arm off every page render. A store
+     * that refuses it counts nothing rather than counting an uneligible buyer.
+     */
+    private function firstArmSightingToday(User $user, PremiumOfferCampaign $campaign, string $arm): bool
+    {
+        try {
+            return (bool) Cache::add(
+                'offer-arm:'.$campaign->key.':'.$arm.':'.((int) $user->getKey()).':'.now()->format('Ymd'),
+                true,
+                now()->copy()->endOfDay(),
+            );
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /**
@@ -222,9 +280,23 @@ class PremiumOfferService
             return false;
         }
 
-        $salt = (string) config('edugames.payments.premium_offer.rollout_salt', 'premium-offer');
+        return $this->bucketFor($user, $campaign) < $campaign->rollout_percentage;
+    }
 
-        return (crc32(((int) $user->getKey()).'|'.$campaign->key.'|'.$salt) % 100) < $campaign->rollout_percentage;
+    /**
+     * The campaign's own salt is the anchor, and the environment value is only what a campaign
+     * created before this column was added falls back to: an env change re-draws every bucket,
+     * and the arm a buyer was already measured in cannot be recovered from a re-drawn hash.
+     */
+    private function bucketFor(User $user, PremiumOfferCampaign $campaign): int
+    {
+        $salt = trim((string) $campaign->rollout_salt);
+
+        if ($salt === '') {
+            $salt = (string) config('edugames.payments.premium_offer.rollout_salt', 'premium-offer');
+        }
+
+        return crc32(((int) $user->getKey()).'|'.$campaign->key.'|'.$salt) % 100;
     }
 
     private function openOfferFor(User $user, PremiumOfferCampaign $campaign): ?PremiumOffer
@@ -609,6 +681,25 @@ class PremiumOfferService
         });
 
         $this->recordOnce($offer, PremiumOfferEvent::PURCHASED);
+    }
+
+    /**
+     * Which surface put the offer in front of the buyer. The impression stays one row per offer,
+     * because `premium_offer_events` is deliberately unique on that pair, so a second surface
+     * showing the same offer cannot be told from the first there; this is a separate daily
+     * counter rather than a context added to `offer_shown`, whose shape the fold already reads.
+     */
+    public function recordSurface(PremiumOffer $offer, string $surface): void
+    {
+        if (! in_array($surface, [self::SURFACE_OVERLAY, self::SURFACE_CREATION_LIMIT], true)) {
+            return;
+        }
+
+        if ($this->analytics->isImpersonating()) {
+            return;
+        }
+
+        $this->analytics->recordUserEvent('offer_surface_'.$surface, $offer->user, 'stage:'.$offer->stage);
     }
 
     public function markShown(PremiumOffer $offer): void
