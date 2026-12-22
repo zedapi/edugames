@@ -222,7 +222,7 @@ class SpeedReadingController extends Controller
         } catch (Throwable $exception) {
             report(new RuntimeException('reading.probe_store_failed: '.$exception::class));
 
-            return $this->scoredNotSaved($score, $validated['reader_name'] ?? null);
+            return $this->scoredNotSaved($score, $validated['reader_name'] ?? null, 'reading_probe_not_stored');
         }
 
         return ApiResponse::success('reading_probe_stored', 'speed_reading.messages.saved', [
@@ -238,10 +238,20 @@ class SpeedReadingController extends Controller
         ]);
     }
 
-    /** @param array<string, float|int> $score */
-    private function scoredNotSaved(array $score, ?string $readerName): JsonResponse
+    /**
+     * @param  array{
+     *     marks: list<array{index: int, state: string, label: string|null}>,
+     *     words_read: int,
+     *     errors_count: int,
+     *     correct_count: int,
+     *     elapsed_seconds: int,
+     *     wcpm: int,
+     *     accuracy: int
+     * }  $score
+     */
+    private function scoredNotSaved(array $score, ?string $readerName, string $code = 'reading_probe_scored'): JsonResponse
     {
-        return ApiResponse::success('reading_probe_scored', 'speed_reading.messages.scored_not_saved', [
+        return ApiResponse::success($code, 'speed_reading.messages.scored_not_saved', [
             'saved' => false,
             'probe_id' => null,
             'wcpm' => $score['wcpm'],
@@ -250,7 +260,7 @@ class SpeedReadingController extends Controller
             'errors_count' => $score['errors_count'],
             'correct_count' => $score['correct_count'],
             'elapsed_seconds' => $score['elapsed_seconds'],
-            'reader_name' => $readerName,
+            'reader_name' => $readerName === null || trim($readerName) === '' ? null : trim($readerName),
         ]);
     }
 
@@ -303,7 +313,7 @@ class SpeedReadingController extends Controller
         $user = $request->user();
 
         if ($user !== null) {
-            return 'u';
+            return 'u'.$user->getKey();
         }
 
         $binding = GuestBinding::existingHash(

@@ -349,7 +349,7 @@ it('stops a rotating guest binding at the address ceiling', function (): void {
                 'ceiling' => 300,
             ]);
 
-    Log::shouldNotHaveReceived('info', ['reading.play_ceiling_reached']);
+    Log::shouldNotHaveReceived('info');
 });
 
 it('gives an unbound guest one slot an address, whatever agent it sends', function (): void {
@@ -383,6 +383,33 @@ it('gives an unbound guest one slot an address, whatever agent it sends', functi
         'play_token' => $start,
         'marks' => [['index' => 0, 'state' => 'correct']],
     ])->assertOk();
+
+    $counts = app(GamePlayStatsService::class)->demoPlayCounts(
+        [$passage->public_id],
+        SpeedReadingController::GAME_KEY,
+        DailyAnalyticsService::CONTEXT_READING_PASSAGE,
+    );
+
+    expect($counts[$passage->public_id] ?? 0)->toBe(2);
+});
+
+it('gives two signed-in readers a slot each behind one address', function (): void {
+    $passage = cardPassage();
+
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.60']);
+
+    foreach ([User::factory()->create(), User::factory()->create()] as $reader) {
+        $start = $this->actingAs($reader)
+            ->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
+            ->assertOk()
+            ->json('data.play_token');
+
+        $this->actingAs($reader)
+            ->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+                'play_token' => $start,
+                'marks' => [['index' => 0, 'state' => 'correct']],
+            ])->assertOk();
+    }
 
     $counts = app(GamePlayStatsService::class)->demoPlayCounts(
         [$passage->public_id],
@@ -522,6 +549,7 @@ it('keeps the reader their score when the probe row cannot be written', function
             'reader_name' => 'Diyor',
         ])
         ->assertOk()
+        ->assertJsonPath('code', 'reading_probe_not_stored')
         ->assertJsonPath('data.saved', false)
         ->assertJsonPath('data.probe_id', null)
         ->assertJsonPath('data.reader_name', 'Diyor')
