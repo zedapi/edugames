@@ -64,6 +64,7 @@ it('rejects raw external failure text outside narrow business-data reads', funct
         'app/Http/Controllers/EmailEventWebhookController.php',
         'app/Http/Controllers/GameMediaController.php',
         'app/Http/Controllers/TelegramWebhookController.php',
+        'app/Jobs/ImportGoogleProfileAvatar.php',
         'app/Jobs/SendContactMessageAlertJob.php',
         'app/Services/Library/LibraryBookDirectoryImporter.php',
         'app/Services/Library/LibraryCoverAttacher.php',

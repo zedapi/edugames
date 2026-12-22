@@ -28,8 +28,11 @@ class GoogleProfileAvatarService
 
     public function sync(User $user, array $profile): bool
     {
-        $pictureUrl = $this->pictureUrlFromProfile($profile);
+        return $this->syncFromUrl($user, $this->pictureUrlFromProfile($profile), $this->providerIdFromProfile($profile));
+    }
 
+    public function syncFromUrl(User $user, string $pictureUrl, string $providerId): bool
+    {
         try {
             if ($pictureUrl === '' || ! $this->shouldImport($user, $pictureUrl)) {
                 return false;
@@ -41,7 +44,7 @@ class GoogleProfileAvatarService
                 return false;
             }
 
-            $this->store($user, $pictureUrl, $this->providerIdFromProfile($profile), $picture);
+            $this->store($user, $pictureUrl, $providerId, $picture);
 
             return true;
         } catch (CdnMediaRefused $e) {
@@ -119,7 +122,7 @@ class GoogleProfileAvatarService
         return 'profile:google-avatar-refused:'.$user->getKey();
     }
 
-    private function pictureUrlFromProfile(array $profile): string
+    public function pictureUrlFromProfile(array $profile): string
     {
         return $this->firstProfileValue($profile, [
             'picture',
@@ -129,7 +132,7 @@ class GoogleProfileAvatarService
         ]);
     }
 
-    private function providerIdFromProfile(array $profile): string
+    public function providerIdFromProfile(array $profile): string
     {
         return $this->firstProfileValue($profile, [
             'sub',
