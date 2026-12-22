@@ -16,6 +16,7 @@ use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -592,10 +593,15 @@ it('keeps the paying buyer their billing page when the counted-marker store thro
     $returnUrl = goalReturnUrl('click', (string) $intent->public_id);
 
     analyticsGoalMarkerStoreFault();
+    Exceptions::fake();
 
     $landing = $this->actingAs($user)->get($returnUrl)->assertOk();
 
     expect(analyticsGoalsOf($landing->getContent()))->toBe([AnalyticsGoals::CHECKOUT_PAID]);
+
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'analytics.checkout_paid_marker_read_failed: RuntimeException');
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'analytics.checkout_paid_marker_write_failed: RuntimeException');
+    Exceptions::assertNotReported(fn (Throwable $e): bool => str_contains($e->getMessage(), (string) $intent->public_id));
 });
 
 it('reaches the registration goal when the google callback creates the account', function (): void {
@@ -664,18 +670,16 @@ it('leaves the purchase goal unqueued while an admin impersonates the payer', fu
         ->get(goalReturnUrl('click', (string) $intent->public_id))
         ->assertOk();
 
-    expect(analyticsGoalsOf($result->getContent()))->toBe([]);
-
-    $result->assertSessionMissing('analytics.checkout_paid_pending');
+    expect(analyticsGoalsOf($result->getContent()))->toBe([])
+        ->and(Cache::has('analytics:checkout_paid:'.$intent->public_id))->toBeFalse();
 
     $history = $this->actingAs($payer)
         ->withSession($impersonated)
         ->get('/uz/payments')
         ->assertOk();
 
-    expect(analyticsGoalsOf($history->getContent()))->toBe([]);
-
-    $history->assertSessionMissing('analytics.checkout_paid_pending');
+    expect(analyticsGoalsOf($history->getContent()))->toBe([])
+        ->and(Cache::has('analytics:checkout_paid:'.$intent->public_id))->toBeFalse();
 });
 
 it('withholds the counted marker on the view whose url suppresses the goals array', function (): void {
