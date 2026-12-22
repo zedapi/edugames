@@ -128,6 +128,12 @@ html.dark {
     background: var(--chess-brand-fill-hover);
 }
 
+/* The dark fill sits on the warn plate at 2.83:1, under WCAG 1.4.11's 3:1 for a component
+   boundary; the lighter brand on the edge reads 3.45:1 and leaves the white label alone. */
+html.dark .chess-btn--primary {
+    border-color: var(--chess-brand);
+}
+
 .chess-btn--soft {
     border-color: transparent;
     background: var(--chess-brand-soft);
