@@ -4,6 +4,7 @@ use App\Models\Plan;
 use App\Models\PremiumOffer;
 use App\Models\PremiumOfferCampaign;
 use App\Models\User;
+use App\Services\Auth\AdminImpersonationService;
 use App\Services\Billing\PremiumOfferService;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -397,4 +398,33 @@ it('loads the payment panel stylesheet on every page that carries the dialog', f
     }
 
     expect($checked)->toBeGreaterThanOrEqual(3);
+});
+
+it('leaves the offer in granted while an administrator is impersonating the holder', function (): void {
+    $admin = User::factory()->create();
+
+    // Granted through the service rather than a render, so the offer carries its minted code and
+    // has not been shown yet: the state in which the two writes are not idempotent.
+    $offer = app(PremiumOfferService::class)->offerFor($this->buyer);
+
+    expect($offer)->toBeInstanceOf(PremiumOffer::class)
+        ->and($offer->status)->toBe(PremiumOffer::STATUS_GRANTED);
+
+    $this->withSession([AdminImpersonationService::SESSION_IMPERSONATOR_ID => $admin->getKey()])
+        ->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'uz']))
+        ->assertOk()
+        ->assertSee(__('premium_offer.stages.30.headline'));
+
+    expect($offer->fresh()->status)->toBe(PremiumOffer::STATUS_GRANTED)
+        ->and($offer->fresh()->first_shown_at)->toBeNull()
+        ->and($offer->events()->where('event', 'shown')->count())->toBe(0);
+
+    // The holder's own render still advances it, so the refusal is the impersonated session and
+    // not an offer this page could never show.
+    $this->flushSession();
+    $this->actingAs($this->buyer)->get(route('dashboard', ['locale' => 'uz']))->assertOk();
+
+    expect($offer->fresh()->status)->toBe(PremiumOffer::STATUS_SHOWN)
+        ->and($offer->fresh()->first_shown_at)->not->toBeNull();
 });
