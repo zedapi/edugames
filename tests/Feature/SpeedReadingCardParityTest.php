@@ -283,6 +283,32 @@ it('counts one round per reader within the cooldown', function (): void {
     expect($counts[$passage->public_id] ?? 0)->toBe(1);
 });
 
+it('keeps a bound reader to one slot when its agent rotates', function (): void {
+    $passage = cardPassage();
+
+    foreach (range(1, 5) as $attempt) {
+        $this->withCookie(GuestBinding::COOKIE, sprintf('%048x', 7));
+        $this->withHeaders(trustedBrowserContextHeaders(['User-Agent' => 'Mozilla/5.0 (Rotator '.$attempt.')']));
+
+        $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start')
+            ->assertOk()
+            ->json('data.play_token');
+
+        $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+            'play_token' => $start,
+            'marks' => [['index' => 0, 'state' => 'correct']],
+        ])->assertOk();
+    }
+
+    $counts = app(GamePlayStatsService::class)->demoPlayCounts(
+        [$passage->public_id],
+        SpeedReadingController::GAME_KEY,
+        DailyAnalyticsService::CONTEXT_READING_PASSAGE,
+    );
+
+    expect($counts[$passage->public_id] ?? 0)->toBe(1);
+});
+
 it('stops a rotating guest binding at the address ceiling', function (): void {
     $passage = cardPassage();
 
