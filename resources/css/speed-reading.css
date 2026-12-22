@@ -795,13 +795,16 @@ html.dark .sread-board::before {
     cursor: pointer;
 }
 
+/* The spoken word usually is the current word, whose border is already brand, so a
+   second brand tint reads as no change at all: the cue is an outline outside the box. */
 .sread-word--speaking {
-    border-color: var(--color-brand-400);
+    outline: 2px dashed var(--color-brand-500);
+    outline-offset: 3px;
     background-color: color-mix(in srgb, var(--color-brand-500) 12%, transparent);
 }
 
 .dark .sread-word--speaking {
-    border-color: color-mix(in srgb, var(--color-brand-400) 55%, transparent);
+    outline-color: var(--color-brand-400);
     background-color: color-mix(in srgb, var(--color-brand-500) 22%, transparent);
 }
 

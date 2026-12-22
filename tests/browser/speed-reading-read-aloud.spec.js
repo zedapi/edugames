@@ -126,6 +126,8 @@ for (const viewport of [
                     { ...RUNNING, capturing: true, micOff: false },
                     { ...RUNNING, capturing: false, micOff: true },
                     { ...REVIEW, micOff: true, refusal: 'socket_lost' },
+                    // A refusal at run open leaves the reading in tap with micOff standing.
+                    { ...RUNNING, effectiveMode: 'tap', capturing: false, micOff: true, refusal: 'token_failed' },
                 ]) {
                     await drive(target, state);
 
@@ -148,7 +150,24 @@ for (const viewport of [
                 }
             });
 
-            test('the microphone-off pill keeps its icon on the narrowest phone', async ({ page: target }) => {
+            test('the end cell never holds the microphone pill and the errors counter at once', async ({ page: target }) => {
+        await open(target, locale);
+
+        for (const state of [
+            { ...RUNNING, capturing: false, micOff: true },
+            { ...RUNNING, effectiveMode: 'tap', capturing: false, micOff: true, refusal: 'token_failed' },
+            { ...REVIEW, micOff: true, refusal: 'socket_lost' },
+        ]) {
+            await drive(target, state);
+
+            const pills = await target.evaluate(() => [...document.querySelectorAll('.game-play-topbar__end .game-play-topbar__pill')]
+                .filter((node) => node.getBoundingClientRect().height > 0).length);
+
+            expect(pills).toBeLessThanOrEqual(1);
+        }
+    });
+
+    test('the microphone-off pill keeps its icon on the narrowest phone', async ({ page: target }) => {
                 await open(target, locale);
                 await drive(target, { ...RUNNING, capturing: false, micOff: true, refusal: 'socket_lost' });
 
@@ -167,7 +186,12 @@ for (const viewport of [
             test('no read-aloud row scrolls sideways', async ({ page: target }) => {
                 await open(target, locale);
 
-                for (const state of [{ ...RUNNING, capturing: true }, REVIEW, { ...REVIEW, micOff: true, refusal: 'socket_lost' }]) {
+                for (const state of [
+                    { ...RUNNING, capturing: true },
+                    REVIEW,
+                    { ...REVIEW, micOff: true, refusal: 'socket_lost' },
+                    { ...RUNNING, effectiveMode: 'tap', capturing: false, micOff: true, refusal: 'token_failed' },
+                ]) {
                     await drive(target, state);
 
                     const overflowing = await target.evaluate(() => [...document.querySelectorAll('.game-play-topbar, .game-play-topbar__start, .game-play-topbar__end, .sread-controls, .sread-review, .sread-credit, .sread-hint')]
@@ -232,6 +256,34 @@ test.describe('a tap reading keeps its passage readable', () => {
         expect(marked.slice(0, 5).every((locked) => locked === false)).toBe(true);
         expect(marked.slice(5).every((locked) => locked === true)).toBe(true);
     });
+});
+
+test.describe('the spoken word is marked apart from the word the reader is on', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    for (const dark of [false, true]) {
+        test(`the cue is a rendered difference, not a second brand tint, in ${dark ? 'dark' : 'light'}`, async ({ page: target }) => {
+            await open(target, 'uz', { dark });
+            await drive(target, { ...RUNNING, capturing: true, cursor: 3, speaking: 'uch', speakingIndex: 3 });
+
+            // The spoken word usually is the current word, so the cue has to differ from
+            // what that word already wears.
+            const pair = await target.evaluate(() => {
+                const words = [...document.querySelectorAll('.sread-word')];
+                const read = (node) => {
+                    const style = getComputedStyle(node);
+
+                    return `${style.outlineStyle}|${style.outlineWidth}|${style.backgroundColor}`;
+                };
+
+                return { spoken: read(words[3]), plain: read(words[5]), marked: words[3].classList.contains('sread-word--speaking') };
+            });
+
+            expect(pair.marked).toBe(true);
+            expect(pair.spoken).not.toBe(pair.plain);
+            expect(pair.spoken.startsWith('dashed|')).toBe(true);
+        });
+    }
 });
 
 test.describe('the refused mode option states its own state', () => {

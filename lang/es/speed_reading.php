@@ -94,6 +94,7 @@ return [
         'countdown_go' => 'Ya',
         'remaining' => 'Tiempo restante',
         'state_current' => 'siguiente',
+        'state_speaking' => 'el ordenador lo está leyendo',
         'font_smaller' => 'Texto más pequeño',
         'font_larger' => 'Texto más grande',
         'fullscreen_enter' => 'Pantalla completa',
