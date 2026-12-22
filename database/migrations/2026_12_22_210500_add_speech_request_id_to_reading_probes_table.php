@@ -21,14 +21,16 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (! Schema::hasColumn('reading_probes', 'speech_request_id')) {
-            return;
+        // The driver is read before the schema, so the refusal needs no connection: a
+        // rollback on a real host must stop here, not after a metadata query.
+        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
+            // Dropping this severs every stored reading from its recording on the service,
+            // and the live release still writes the column.
+            throw new RuntimeException('speech_request_id down() is for sqlite/:memory: only; a forward migration repairs production.');
         }
 
-        // Dropping this severs every stored reading from its recording on the service, and
-        // the live release still writes the column. sqlite/:memory: only.
-        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
-            throw new RuntimeException('speech_request_id down() is for sqlite/:memory: only; a forward migration repairs production.');
+        if (! Schema::hasColumn('reading_probes', 'speech_request_id')) {
+            return;
         }
 
         Schema::table('reading_probes', function (Blueprint $table): void {

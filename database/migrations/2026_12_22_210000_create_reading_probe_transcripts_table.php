@@ -12,8 +12,11 @@ return new class extends Migration
         // returns, so one guard over the block would let a retry after a partial failure
         // return early and leave the table marked Ran without its 1:1 key or its cascade.
         // Each object is guarded on its own, and every guard matches on the column rather
-        // than the index name: a host that ran an earlier spelling of this file carries the
-        // same objects under other names, and a name-only guard would add a second one.
+        // than the index name, because a host that ran an earlier spelling of this file
+        // carries the same objects under Laravel's own derived names. For the same reason
+        // no name is passed here: a host built by this file must end up with the names
+        // dropUnique(['reading_probe_id']) and dropForeign(['reading_probe_id']) derive,
+        // which is what the host that ran the earlier body already has.
         if (! Schema::hasTable('reading_probe_transcripts')) {
             Schema::create('reading_probe_transcripts', function (Blueprint $table): void {
                 $table->id();
@@ -26,9 +29,8 @@ return new class extends Migration
             });
         }
 
-        $indexes = collect(Schema::getIndexes('reading_probe_transcripts'));
-
-        $indexesOn = fn (string $column): \Illuminate\Support\Collection => $indexes
+        // Re-read inside each guard: the ALTERs below change this metadata.
+        $indexesOn = fn (string $column): \Illuminate\Support\Collection => collect(Schema::getIndexes('reading_probe_transcripts'))
             ->filter(fn (array $index): bool => in_array($column, (array) ($index['columns'] ?? []), true));
 
         // The unique key precedes the foreign key: InnoDB requires an index on the
@@ -36,7 +38,7 @@ return new class extends Migration
         // leaves a fresh host with two indexes where this one leaves it with one.
         if ($indexesOn('reading_probe_id')->doesntContain(fn (array $index): bool => (bool) ($index['unique'] ?? false))) {
             Schema::table('reading_probe_transcripts', function (Blueprint $table): void {
-                $table->unique('reading_probe_id', 'reading_probe_transcripts_probe_id_unique');
+                $table->unique('reading_probe_id');
             });
         }
 
@@ -49,7 +51,7 @@ return new class extends Migration
                 // profile:erase-closed-accounts hard-deletes the probe rows of a closed
                 // account, so RESTRICT would fail that sweep instead of carrying the
                 // transcript out with the probe.
-                $table->foreign('reading_probe_id', 'reading_probe_transcripts_probe_id_foreign')
+                $table->foreign('reading_probe_id')
                     ->references('id')
                     ->on('reading_probes')
                     ->cascadeOnDelete();

@@ -47,14 +47,14 @@ it('re-runs over the table, the foreign key, the unique key and the index withou
     // exist, with the migration marked Ran.
     expect(Schema::hasTable('reading_probe_transcripts'))->toBeTrue()
         ->and(transcriptForeignKeys())->toHaveCount(1)
-        ->and(transcriptIndexNames())->toContain('reading_probe_transcripts_probe_id_unique')
+        ->and(transcriptUniqueKeysOnProbeId())->toHaveCount(1)
         ->and(transcriptIndexNames())->toContain('reading_probe_transcripts_created_index');
 
     transcriptMigration()->up();
     transcriptMigration()->up();
 
     expect(transcriptForeignKeys())->toHaveCount(1)
-        ->and(collect(transcriptIndexNames())->filter(fn (string $name): bool => $name === 'reading_probe_transcripts_probe_id_unique'))->toHaveCount(1)
+        ->and(transcriptUniqueKeysOnProbeId())->toHaveCount(1)
         ->and(collect(transcriptIndexNames())->filter(fn (string $name): bool => $name === 'reading_probe_transcripts_created_index'))->toHaveCount(1);
 });
 
@@ -70,12 +70,12 @@ it('rebuilds every object a partial failure left behind', function (): void {
 
     // The state the first statement leaves when the second never runs.
     expect(transcriptForeignKeys())->toHaveCount(0)
-        ->and(transcriptIndexNames())->not->toContain('reading_probe_transcripts_probe_id_unique');
+        ->and(transcriptUniqueKeysOnProbeId())->toHaveCount(0);
 
     transcriptMigration()->up();
 
     expect(transcriptForeignKeys())->toHaveCount(1)
-        ->and(transcriptIndexNames())->toContain('reading_probe_transcripts_probe_id_unique')
+        ->and(transcriptUniqueKeysOnProbeId())->toHaveCount(1)
         ->and(transcriptIndexNames())->toContain('reading_probe_transcripts_created_index');
 });
 
@@ -106,9 +106,11 @@ it('adds no second unique key on a host that spelled the first one differently',
         ->and(transcriptForeignKeys())->toHaveCount(1);
 });
 
-it('refuses down() on a driver that is not sqlite', function (): void {
-    // An unreachable host: if the guard were gone, dropIfExists would fail to connect
-    // rather than reach any database. No server answers on port 1.
+it('refuses down() on a driver that is not sqlite', function (string $file): void {
+    // The host must be unreachable, not merely wrong: if the guard were gone,
+    // dropIfExists runs, and it must stop at TCP before any database is named.
+    // Nothing answers on port 1, the schema name does not exist and the credentials
+    // are empty. Never point this at a connection that resolves.
     config([
         'database.connections.not_sqlite' => [
             'driver' => 'mysql',
@@ -121,17 +123,30 @@ it('refuses down() on a driver that is not sqlite', function (): void {
         'database.default' => 'not_sqlite',
     ]);
 
-    expect(Schema::getConnection()->getDriverName())->toBe('mysql');
+    try {
+        expect(Schema::getConnection()->getDriverName())->toBe('mysql');
 
-    expect(fn () => transcriptMigration()->down())
-        ->toThrow(RuntimeException::class, 'sqlite/:memory: only');
+        expect(fn () => require base_path('database/migrations/'.$file))
+            ->not->toThrow(Throwable::class);
 
-    config(['database.default' => 'sqlite']);
-});
+        expect(fn () => (require base_path('database/migrations/'.$file))->down())
+            ->toThrow(RuntimeException::class, 'forward migration');
+    } finally {
+        // Restored in finally, not after the expectation: RefreshDatabase's teardown
+        // rolls back whatever is default then, and a non-sqlite default leaves the
+        // :memory: transaction open for every later test in the process.
+        config(['database.default' => 'sqlite']);
+    }
+})->with([
+    '2026_12_22_210000_create_reading_probe_transcripts_table.php',
+    '2026_12_22_210500_add_speech_request_id_to_reading_probes_table.php',
+    '2026_12_22_230000_widen_reading_probe_transcript_text.php',
+]);
 
-it('leaves a wide transcript column and an absent table alone', function (): void {
-    // text and mediumtext compile to the same sqlite type, so the widening itself cannot
-    // be proved here; what is proved is that the step is idempotent and never throws.
+it('runs the widening twice and over an absent table without throwing', function (): void {
+    // SQLite compiles text and mediumtext to one type, so the narrow-column branch is
+    // unreachable here and the widening itself has no red proof: this pins only that
+    // the step is idempotent and that an absent table is left alone.
     widenTranscriptTextMigration()->up();
     widenTranscriptTextMigration()->up();
 
