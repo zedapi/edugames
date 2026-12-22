@@ -29,6 +29,10 @@ class SetSecurityHeaders
             $permissionsPolicy = 'accelerometer=(), camera=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), payment=(), usb=(), browsing-topics=()';
         }
 
+        if ($this->speechEnabled() && $request->routeIs('games.speed-reading.play')) {
+            $permissionsPolicy = 'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), payment=(), usb=(), browsing-topics=()';
+        }
+
         $headers = [
             'X-Content-Type-Options' => 'nosniff',
             'X-Frame-Options' => 'SAMEORIGIN',
@@ -267,6 +271,7 @@ class SetSecurityHeaders
             'https://accounts.google.com',
             ...$this->localRealtimeConnectSources(),
             ...$this->configuredRealtimeConnectSources(),
+            ...$this->speechConnectSources(),
             ...$this->localViteConnectSources(),
             ...$this->assetOriginSources(),
             ...$this->adsenseConnectSources(),
@@ -452,6 +457,39 @@ class SetSecurityHeaders
     private function chessEnabled(): bool
     {
         return (bool) config('chess.enabled', false);
+    }
+
+    private function speechEnabled(): bool
+    {
+        return (bool) config('speech.enabled', false);
+    }
+
+    /**
+     * The read-aloud socket is first-party, and `'self'` has not reliably covered a
+     * `wss://` connection to the page's own origin, so the origin is named while the
+     * feature is on and named nowhere while it is off.
+     *
+     * @return array<int, string>
+     */
+    private function speechConnectSources(): array
+    {
+        if (! $this->speechEnabled()) {
+            return [];
+        }
+
+        $configured = trim((string) config('speech.socket_origin', ''));
+        $parts = parse_url($configured !== '' ? $configured : (string) config('app.url'));
+
+        if ($parts === false || ! isset($parts['host'])) {
+            return [];
+        }
+
+        $host = strtolower((string) $parts['host']);
+        $port = (int) ($parts['port'] ?? 0);
+        $secure = strtolower((string) ($parts['scheme'] ?? 'https')) !== 'http';
+        $authority = $port > 0 && $port !== ($secure ? 443 : 80) ? $host.':'.$port : $host;
+
+        return [($secure ? 'wss://' : 'ws://').$authority];
     }
 
     /**

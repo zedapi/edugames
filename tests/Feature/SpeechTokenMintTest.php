@@ -220,3 +220,15 @@ it('gives the day back when a reading is shorter than the reservation', function
     $tokens->spend($reader, $run, 40);
     expect($tokens->dailySecondsLeft($reader))->toBe(1760);
 });
+
+it('opens the microphone on the reading board only while the feature is on', function (): void {
+    $passage = speechPassage();
+
+    config()->set('speech.enabled', false);
+    expect((string) $this->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->headers->get('Permissions-Policy'))
+        ->toContain('microphone=()');
+
+    config()->set('speech.enabled', true);
+    expect((string) $this->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->headers->get('Permissions-Policy'))
+        ->toContain('microphone=(self)');
+});
