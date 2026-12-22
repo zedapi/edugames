@@ -183,7 +183,9 @@ class SpeedReadingController extends Controller
     /**
      * A scored round counts once, for a guest as for a signed-in reader. The probe
      * token is minted per run, so the floor against a farmed counter is a short
-     * per-reader cooldown on the same passage rather than the token itself.
+     * per-reader cooldown on the same passage rather than the token itself. The round
+     * is scored and the token spent before this runs, so every cache fault here costs
+     * the counter tick and never the reader's result.
      */
     private function recordPlay(Request $request, ReadingPassage $passage): void
     {
@@ -192,11 +194,15 @@ class SpeedReadingController extends Controller
             ? 'u'.$user->getKey()
             : 'g'.sha1((string) $request->ip().'|'.(string) $request->userAgent());
 
-        $fresh = Cache::add(
-            'reading:play:'.$passage->public_id.':'.$identity,
-            1,
-            now()->addSeconds(self::PLAY_COOLDOWN_SECONDS),
-        );
+        try {
+            $fresh = Cache::add(
+                'reading:play:'.$passage->public_id.':'.$identity,
+                1,
+                now()->addSeconds(self::PLAY_COOLDOWN_SECONDS),
+            );
+        } catch (Throwable) {
+            return;
+        }
 
         if (! $fresh) {
             return;
