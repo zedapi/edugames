@@ -13,6 +13,10 @@ use Illuminate\Support\Facades\Log;
 
 uses(RefreshDatabase::class);
 
+beforeEach(function (): void {
+    config()->set('admin.impersonation.administrator_actor_id', 9_999_999);
+});
+
 const HANDOFF_PANEL_HOST = 'admin.edugames.test';
 
 function splitHostLayout(): void

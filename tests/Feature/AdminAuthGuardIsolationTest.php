@@ -10,6 +10,10 @@ use Illuminate\Support\Facades\Auth;
 
 uses(RefreshDatabase::class);
 
+beforeEach(function (): void {
+    config()->set('admin.impersonation.administrator_actor_id', 9_999_999);
+});
+
 function impersonationRequest(User $target): Request
 {
     $request = Request::create('/admin/users/'.$target->getKey());
