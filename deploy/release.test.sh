@@ -143,6 +143,11 @@ case "${!#}" in
         ;;
     *check-runs*)
         [ ! -f "$STATE/ci-down" ] || exit 1
+        if [ -f "$STATE/swap-artifact" ]; then
+            read -r from to < "$STATE/swap-artifact"
+            cp "$from" "$to"
+            rm -f "$STATE/swap-artifact"
+        fi
         if [ -f "$STATE/ci-fail" ]; then
             cat <<'JSON'
 {"total_count":5,"check_runs":[{"id":1,"name":"deploy-artefacts","status":"completed","conclusion":"success"},{"id":2,"name":"checks","status":"completed","conclusion":"success"},{"id":3,"name":"browser","status":"completed","conclusion":"success"},{"id":4,"name":"tests","status":"completed","conclusion":"success"},{"id":9,"name":"tests","status":"completed","conclusion":"failure"}]}
@@ -153,7 +158,13 @@ JSON
 {"total_count":5,"check_runs":[{"id":1,"name":"tests","status":"completed","conclusion":"failure"},{"id":2,"name":"deploy-artefacts","status":"completed","conclusion":"success"},{"id":3,"name":"checks","status":"completed","conclusion":"success"},{"id":4,"name":"browser","status":"completed","conclusion":"success"},{"id":5,"name":"tests","status":"completed","conclusion":"success"}]}
 JSON
         ;;
-    *) [ ! -f "$STATE/smoke-fail" ] ;;
+    *)
+        [ ! -f "$STATE/peek-log" ] || cp "$(cat "$STATE/peek-log")" "$STATE/peeked.log"
+        [ ! -f "$STATE/smoke-fail" ] || exit 1
+        [ -f "$STATE/smoke-healthy-only" ] || exit 0
+        read -r base id < "$STATE/smoke-healthy-only"
+        [ "$(readlink "$base/current")" = "releases/$id" ]
+        ;;
 esac
 STUB
 
@@ -235,7 +246,7 @@ UNITS_BEFORE="$(wc -l < "$STATE/units.log")"
 release deploy --ref=main
 check "failed unit restart exits non-zero" test $? -ne 0
 check "failed unit restart rolls back to the previous release" test "$(active)" = "$ID_B"
-check "failed unit restart is logged" test "$(grep -c "deploy-failed rolled-back-to:$ID_B" "$BASE/release.log")" = 2
+check "failed unit restart is logged" test "$(grep -c "deploy-failed rolled-back-to:$ID_B ref:main\$" "$BASE/release.log")" = 2
 check "rolled-back units restarted on the previous release" test "$(tail -n +"$((UNITS_BEFORE + 1))" "$STATE/units.log" | tail -n 2)" = "$(printf 'restart app-queue.service\nrestart app-reverb.service')"
 
 check "rollback succeeds" release rollback
@@ -298,6 +309,7 @@ ART="$WORK/release-${SHA_E:0:7}.tar.gz"
 mkdir -p "$WORK/art" && git -C "$REMOTE" archive HEAD | tar -x -C "$WORK/art"
 mkdir -p "$WORK/art/vendor" "$WORK/art/public/build"
 touch "$WORK/art/vendor/autoload.php" && echo '{}' > "$WORK/art/public/build/manifest.json"
+echo "$SHA_E" > "$WORK/art/RELEASE_COMMIT"
 tar -czf "$ART" -C "$WORK/art" .
 : > "$STATE/build.log"
 touch "$STATE/ci-fail"
@@ -446,6 +458,331 @@ chmod 0666 "$CONFIG"
 release status
 check "a world-writable config is refused" test $? -ne 0
 chmod 0644 "$CONFIG"
+
+PV_BASE="$WORK/pv"
+PV_CONFIG="$WORK/proven-staging.conf"
+PR_BASE="$WORK/pr"
+PR_CONFIG="$WORK/proven-production.conf"
+pv_config() {
+    local file="$1" base="$2" proof="$3"
+    mkdir -p "$base/shared/storage/app/public" "$base/shared/acme"
+    echo "APP_ENV=testing" > "$base/shared/.env"
+    sed "s|^APP_BASE=.*|APP_BASE=\"$base\"|; s|^FPM_RELOAD=.*|FPM_RELOAD=\"test ! -f $STATE/fpm-fail\"|" "$CONFIG" > "$file"
+    [ -z "$proof" ] || echo "REQUIRE_RELEASED_IN=\"$proof\"" >> "$file"
+    chmod 0644 "$file"
+}
+pv() { bash "$SCRIPT" --config="$PV_CONFIG" "$@" > "$STATE/last.out" 2>&1; }
+pr() { bash "$SCRIPT" --config="$PR_CONFIG" "$@" > "$STATE/last.out" 2>&1; }
+pv_active() { basename "$(readlink "$PV_BASE/current")"; }
+pr_active() { basename "$(readlink "$PR_BASE/current")"; }
+releases_in() { find "$1/releases" -mindepth 1 -maxdepth 1 -type d | wc -l; }
+printed() { grep -qF -- "$1" "$STATE/last.out"; }
+logged() { grep -q -- "$1\$" "$2/release.log"; }
+pv_config "$PV_CONFIG" "$PV_BASE" ""
+
+check "proven: first deploy succeeds" pv deploy --ref=main
+PV_A="$(pv_active)"
+sleep 1
+commit pv-b > /dev/null
+echo "$PV_BASE $PV_A" > "$STATE/smoke-healthy-only"
+pv deploy --ref=main
+check "auto-rollback: an unhealthy new release exits non-zero" test $? -ne 0
+rm -f "$STATE/smoke-healthy-only"
+PV_B="$(find "$PV_BASE/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | tail -1)"
+check "auto-rollback: a healthy previous release is recorded with the source" logged " $PV_B deploy-failed rolled-back-to:$PV_A ref:main" "$PV_BASE"
+check "auto-rollback: a healthy previous release gets one line" test "$(grep -c " $PV_B deploy-failed " "$PV_BASE/release.log")" = 1
+sleep 1
+commit pv-c > /dev/null
+check "proven: third deploy succeeds" pv deploy --ref=main
+PV_C="$(pv_active)"
+check "default rollback succeeds after a failed release" pv rollback
+check "default rollback skips the failed release" test "$(pv_active)" = "$PV_A"
+check "explicit rollback to a failed release succeeds" pv rollback "$PV_B"
+check "explicit rollback activates the failed release" test "$(pv_active)" = "$PV_B"
+pv rollback "$PV_C"
+
+sleep 1
+commit pv-d > /dev/null
+touch "$STATE/smoke-fail"
+pv deploy --ref=main
+check "auto-rollback: a failing smoke after it exits non-zero" test $? -ne 0
+rm -f "$STATE/smoke-fail"
+PV_D="$(find "$PV_BASE/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | tail -1)"
+check "auto-rollback: a failing smoke after it leaves the previous release active" test "$(pv_active)" = "$PV_C"
+check "auto-rollback: the failure line precedes the checks' result" logged " $PV_D deploy-failed rolled-back-to:$PV_C ref:main" "$PV_BASE"
+check "auto-rollback: a failing smoke is recorded" logged " $PV_D deploy-failed rolled-back-to:$PV_C smoke-failed" "$PV_BASE"
+check "auto-rollback: a failing smoke is reported" printed "smoke checks after rollback FAILED; the previous release is not healthy either"
+check "auto-rollback: the deploy still names its own failure" printed "release: release $PV_D failed its smoke checks"
+
+sleep 1
+commit pv-e > /dev/null
+touch "$STATE/smoke-fail" "$STATE/fpm-fail"
+pv deploy --ref=main
+check "auto-rollback: a failing reload and smoke exit non-zero" test $? -ne 0
+rm -f "$STATE/smoke-fail" "$STATE/fpm-fail"
+PV_E="$(find "$PV_BASE/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | tail -1)"
+check "auto-rollback: every failure after it is recorded" logged " $PV_E deploy-failed rolled-back-to:$PV_C reload-failed,smoke-failed" "$PV_BASE"
+
+SHORT_E="${SHA_E:0:7}"
+artifact() {
+    local out="$WORK/art-$1/release-${3:0:7}.tar.gz"
+    mkdir -p "$WORK/art-$1"
+    rm -f "$WORK/art/RELEASE_COMMIT"
+    [ -z "$2" ] || printf "$2" > "$WORK/art/RELEASE_COMMIT"
+    tar -czf "$out" -C "$WORK/art" .
+    printf '%s' "$out"
+}
+sum_of() { sha256sum "$1" | cut -d' ' -f1; }
+ART_NONE="$(artifact none "" "$SHA_E")"
+ART_OTHER="$(artifact other "$SHA_A\n" "$SHA_E")"
+ART_SHORT="$(artifact short "${SHA_E:0:39}\n" "$SHA_E")"
+ART_LINES="$(artifact lines "$SHA_E\n\n" "$SHA_E")"
+ART_TAIL="$(artifact tail "$SHA_E extra\n" "$SHA_E")"
+ART_GOOD="$(artifact good "$SHA_E\n" "$SHA_E")"
+ART_BARE="$(artifact bare "$SHA_E" "$SHA_E")"
+ART_NEXT="$(artifact next "$SHA_A\n" "$SHA_A")"
+echo changed > "$WORK/art/VERSION"
+ART_CHANGED="$(artifact changed "$SHA_E\n" "$SHA_E")"
+
+PV_ACTIVE="$(pv_active)"
+BEFORE="$(releases_in "$PV_BASE")"
+for case in none:"$ART_NONE" other:"$ART_OTHER" short:"$ART_SHORT" lines:"$ART_LINES" tail:"$ART_TAIL"; do
+    name="${case%%:*}"
+    sleep 1
+    pv deploy --artifact="${case#*:}"
+    check "commit: '$name' RELEASE_COMMIT is refused" test $? -ne 0
+    check "commit: '$name' refusal names the sha and the rebuild" printed "release: the artifact is named for $SHORT_E but its RELEASE_COMMIT is missing, malformed or another commit's; rebuild it with the Release workflow, or deploy a commit older than this check with --ref=<sha>, adding --unproven=<reason> where a release log is required"
+    check "commit: '$name' leaves current alone" test "$(pv_active)" = "$PV_ACTIVE"
+    check "commit: '$name' leaves no release" test "$(releases_in "$PV_BASE")" = "$BEFORE"
+    check "commit: '$name' leaves no partial directory" test -z "$(find "$PV_BASE/releases" -maxdepth 1 -name '*.partial')"
+done
+
+sleep 1
+check "commit: RELEASE_COMMIT without a trailing newline deploys" pv deploy --artifact="$ART_BARE"
+sleep 1
+check "digest: artifact deploy succeeds" pv deploy --artifact="$ART_GOOD"
+PV_GOOD="$(pv_active)"
+GOOD_SOURCE="artifact:release-$SHORT_E.tar.gz sha256:$(sum_of "$ART_GOOD")"
+check "digest: the success line carries the artifact sha256" logged " $PV_GOOD deployed $GOOD_SOURCE" "$PV_BASE"
+check "digest: .release carries the same source" grep -qx "source=$GOOD_SOURCE" "$PV_BASE/current/.release"
+pv status
+check "digest: status prints the source" printed "$PV_GOOD  $GOOD_SOURCE"
+
+pv_config "$PR_CONFIG" "$PR_BASE" "$PV_BASE/release.log"
+check "proof: a released artifact deploys" pr deploy --artifact="$ART_GOOD"
+PR_FIRST="$(pr_active)"
+check "proof: a proven deploy is not marked unproven" logged " $PR_FIRST deployed $GOOD_SOURCE" "$PR_BASE"
+
+refused() {
+    local label="$1" message="$2" before active
+    shift 2
+    sleep 1
+    before="$(releases_in "$PR_BASE")"
+    active="$(pr_active)"
+    pr "$@"
+    check "$label is refused" test $? -ne 0
+    check "$label says why" printed "$message"
+    check "$label leaves current alone" test "$(pr_active)" = "$active"
+    check "$label leaves no release" test "$(releases_in "$PR_BASE")" = "$before"
+}
+touch "$STATE/ci-down"
+pr deploy --artifact="$ART_NEXT"
+check "proof: the refusal comes before CI is asked" printed "has no deploy of release-${SHA_A:0:7}.tar.gz"
+rm -f "$STATE/ci-down"
+refused "proof: --ref" "production takes the artifact staging ran, not --ref; nothing was deployed" deploy --ref=main
+refused "proof: an artifact staging never ran" "has no deploy of release-${SHA_A:0:7}.tar.gz with sha256:$(sum_of "$ART_NEXT"); nothing was deployed" deploy --artifact="$ART_NEXT"
+refused "proof: the same name with another sha256" "has no deploy of release-$SHORT_E.tar.gz with sha256:$(sum_of "$ART_CHANGED"); nothing was deployed" deploy --artifact="$ART_CHANGED"
+pv_config "$PR_CONFIG" "$PR_BASE" "$WORK/missing.log"
+refused "proof: an unreadable release log" "cannot read the release log $WORK/missing.log; nothing was deployed" deploy --artifact="$ART_GOOD"
+
+sleep 1
+check "proof: rollback setup deploys a second release" pr deploy --artifact="$ART_GOOD" --unproven=missing-log
+PR_SECOND="$(pr_active)"
+check "proof: rollback ignores a missing release log" pr rollback
+check "proof: rollback moved current with a missing release log" test "$(pr_active)" = "$PR_FIRST"
+check "proof: status ignores a missing release log" pr status
+pv_config "$PR_CONFIG" "$PR_BASE" "relative/release.log"
+refused "proof: a relative release log path" "REQUIRE_RELEASED_IN must be an absolute path; nothing was deployed" deploy --artifact="$ART_GOOD"
+check "proof: status ignores a relative release log path" pr status
+check "proof: rollback ignores a relative release log path" pr rollback "$PR_SECOND"
+check "proof: rollback back to the first release" pr rollback "$PR_FIRST"
+pv_config "$PR_CONFIG" "$PR_BASE" "$PV_BASE/release.log"
+
+sleep 1
+check "proof: staging deploys the next artifact" pv deploy --artifact="$ART_NEXT"
+PV_NEXT="$(pv_active)"
+check "proof: staging rolls it back" pv rollback
+refused "proof: a release later rolled back" "release $PV_NEXT of release-${SHA_A:0:7}.tar.gz failed or was rolled back in $PV_BASE/release.log; nothing was deployed" deploy --artifact="$ART_NEXT"
+sleep 1
+check "proof: staging deploys it again" pv deploy --artifact="$ART_NEXT"
+sleep 1
+check "proof: an artifact deployed again after a rollback deploys" pr deploy --artifact="$ART_NEXT"
+
+sleep 1
+check "unproven: a valid reason deploys an unproven artifact" pr deploy --artifact="$ART_CHANGED" --unproven=owner:hotfix-1
+check "unproven: the reason is logged" logged " $(pr_active) deployed artifact:release-$SHORT_E.tar.gz sha256:$(sum_of "$ART_CHANGED") unproven:owner:hotfix-1" "$PR_BASE"
+sleep 1
+check "unproven: a proven artifact deploys with the option" pr deploy --artifact="$ART_GOOD" --unproven=owner:hotfix-2
+check "unproven: the option is logged even when not needed" logged " $(pr_active) deployed $GOOD_SOURCE unproven:owner:hotfix-2" "$PR_BASE"
+sleep 1
+check "unproven: --ref deploys with a reason" pr deploy --ref=main --unproven=owner:hotfix-3
+check "unproven: the --ref reason is logged" logged " $(pr_active) deployed ref:main unproven:owner:hotfix-3" "$PR_BASE"
+sleep 1
+check "unproven: staging accepts the option" pv deploy --artifact="$ART_GOOD" --unproven=owner:hotfix-4
+check "unproven: a host without the requirement logs it too" logged " $(pv_active) deployed $GOOD_SOURCE unproven:owner:hotfix-4" "$PV_BASE"
+check "notice: a host without the requirement says it checks nothing" printed "REQUIRE_RELEASED_IN is not set; not checking what another host released"
+sleep 1
+check "notice: a proven deploy succeeds" pr deploy --artifact="$ART_GOOD"
+check "notice: a host with the requirement does not say it" test -z "$(grep -F "REQUIRE_RELEASED_IN is not set" "$STATE/last.out")"
+
+for bad in "" short "has space in it" -leading-dash "$(printf 'x%.0s' $(seq 1 81))"; do
+    refused "unproven: reason '$bad'" "release: --unproven takes a reason of 8 to 80 characters" deploy --artifact="$ART_CHANGED" --unproven="$bad"
+done
+pr rollback --unproven=owner:hotfix-5
+check "unproven: refused on rollback" printed "release: --unproven applies to deploy only"
+pr status --unproven=owner:hotfix-5
+check "unproven: refused on status" printed "release: --unproven applies to deploy only"
+sleep 1
+touch "$STATE/ci-fail"
+refused "unproven: a failed CI" "release: refusing $SHORT_E: CI tests is completed/failure; nothing was deployed" deploy --artifact="$ART_CHANGED" --unproven=owner:hotfix-6
+rm -f "$STATE/ci-fail"
+refused "unproven: an artifact without RELEASE_COMMIT" "rebuild it with the Release workflow" deploy --artifact="$ART_NONE" --unproven=owner:hotfix-7
+
+newest_in() { find "$1/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | tail -1; }
+staging_host() {
+    PV_BASE="$WORK/$1"
+    PV_CONFIG="$WORK/$1.conf"
+    pv_config "$PV_CONFIG" "$PV_BASE" ""
+    sed -i 's/^KEEP_RELEASES=.*/KEEP_RELEASES=10/' "$PV_CONFIG"
+}
+pv_next() {
+    sleep 1
+    pv deploy --ref=main
+}
+pv_broken() {
+    sleep 1
+    echo "$PV_BASE $(pv_active)" > "$STATE/smoke-healthy-only"
+    pv deploy "$@"
+    local status=$?
+    rm -f "$STATE/smoke-healthy-only"
+    return "$status"
+}
+
+staging_host fit-a
+check "fit: first deploy" pv_next
+FIT_A="$(pv_active)"
+check "fit: second deploy" pv_next
+FIT_B="$(pv_active)"
+check "fit: rollback to the first" pv rollback "$FIT_A"
+check "fit: third deploy" pv_next
+check "fit: bare rollback after a rollback succeeds" pv rollback
+check "fit: bare rollback skips the release rolled back earlier" test "$(pv_active)" = "$FIT_A"
+
+staging_host fit-b
+check "forward: first deploy" pv_next
+FIT_A="$(pv_active)"
+check "forward: second deploy" pv_next
+FIT_B="$(pv_active)"
+check "forward: rollback to the first" pv rollback "$FIT_A"
+check "forward: move forward to the second" pv rollback "$FIT_B"
+check "forward: bare rollback succeeds" pv rollback
+check "forward: a release left by a move forward is still a default target" test "$(pv_active)" = "$FIT_A"
+
+staging_host fit-c
+check "cleared: first deploy" pv_next
+pv_broken --ref=main
+FIT_B="$(newest_in "$PV_BASE")"
+check "cleared: explicit rollback to the failed release" pv rollback "$FIT_B"
+check "cleared: next deploy" pv_next
+check "cleared: bare rollback succeeds" pv rollback
+check "cleared: a clean explicit rollback makes a failed release a default target" test "$(pv_active)" = "$FIT_B"
+pv_broken --ref=main
+FIT_D="$(newest_in "$PV_BASE")"
+touch "$STATE/smoke-fail"
+pv rollback "$FIT_D"
+check "cleared: explicit rollback with failing smoke exits non-zero" test $? -ne 0
+rm -f "$STATE/smoke-fail"
+check "cleared: deploy after the failed rollback" pv_next
+check "cleared: bare rollback after it succeeds" pv rollback
+check "cleared: a release whose rollback failed smoke is not a default target" test "$(pv_active)" = "$FIT_B"
+
+staging_host fit-d
+check "unfit: first deploy" pv_next
+FIT_A="$(pv_active)"
+pv_broken --ref=main
+FIT_B="$(newest_in "$PV_BASE")"
+check "unfit: third deploy" pv_next
+FIT_C="$(pv_active)"
+touch "$STATE/smoke-fail"
+pv rollback "$FIT_A"
+rm -f "$STATE/smoke-fail"
+check "unfit: move forward again" pv rollback "$FIT_C"
+pv rollback
+check "unfit: bare rollback with only unfit older releases is refused" test $? -ne 0
+check "unfit: the refusal names the older releases" printed "release: no release before $FIT_C is fit: every older one failed or was rolled back; name one: $FIT_A $FIT_B"
+check "unfit: the refusal leaves current alone" test "$(pv_active)" = "$FIT_C"
+
+staging_host oldest
+check "oldest: first deploy" pv_next
+pv rollback
+check "oldest: with no older release the refusal is unchanged" grep -qx "release: no release before $(pv_active)" "$STATE/last.out"
+
+staging_host first-fails
+touch "$STATE/smoke-fail"
+pv deploy --ref=main --unproven=owner:first-1
+rm -f "$STATE/smoke-fail"
+check "failed line: without a previous release it carries the source" logged " $(newest_in "$PV_BASE") deploy-failed no-previous-release ref:main unproven:owner:first-1" "$PV_BASE"
+
+staging_host proof-staging
+pv_config "$PR_CONFIG" "$PR_BASE" "$PV_BASE/release.log"
+sleep 1
+check "forward proof: staging deploys the older artifact" pv deploy --artifact="$ART_GOOD"
+STAGE_OLD="$(pv_active)"
+sleep 1
+check "forward proof: staging deploys the newer artifact" pv deploy --artifact="$ART_NEXT"
+STAGE_NEW="$(pv_active)"
+check "forward proof: staging rolls back" pv rollback "$STAGE_OLD"
+refused "forward proof: the rolled-back artifact" "release $STAGE_NEW of release-${SHA_A:0:7}.tar.gz failed or was rolled back in $PV_BASE/release.log; nothing was deployed" deploy --artifact="$ART_NEXT"
+check "forward proof: staging moves forward again" pv rollback "$STAGE_NEW"
+sleep 1
+check "forward proof: the artifact deploys again" pr deploy --artifact="$ART_NEXT"
+touch "$STATE/smoke-fail"
+pv rollback "$STAGE_OLD"
+rm -f "$STATE/smoke-fail"
+refused "forward proof: a rollback that failed smoke" "release $STAGE_OLD of release-$SHORT_E.tar.gz failed or was rolled back" deploy --artifact="$ART_GOOD"
+check "forward proof: staging returns to the newer artifact" pv rollback "$STAGE_NEW"
+
+mkdir -p "$WORK/art-renamed"
+ART_RENAMED="$WORK/art-renamed/release-${SHA_E:0:12}.tar.gz"
+cp "$ART_GOOD" "$ART_RENAMED"
+check "name proof: staging redeploys the artifact" pv deploy --artifact="$ART_GOOD"
+refused "name proof: the same bytes under another name" "has no deploy of release-${SHA_E:0:12}.tar.gz with sha256:$(sum_of "$ART_GOOD"); nothing was deployed" deploy --artifact="$ART_RENAMED"
+
+printf '2026-01-01T00:00:00+0000 20260101-000000-%s deployed artifact:release-%s.tar.gz\n' "$SHORT_E" "$SHORT_E" > "$WORK/old-format.log"
+pv_config "$PR_CONFIG" "$PR_BASE" "$WORK/old-format.log"
+refused "old format: a line without sha256" "has no deploy of release-$SHORT_E.tar.gz with sha256:$(sum_of "$ART_GOOD"); nothing was deployed" deploy --artifact="$ART_GOOD"
+pv_config "$PR_CONFIG" "$PR_BASE" "$PV_BASE/release.log"
+
+STAGE_PREV="$(pv_active)"
+echo "$PV_BASE/release.log" > "$STATE/peek-log"
+pv_broken --artifact="$ART_CHANGED" --unproven=owner:broken-1
+check "failed line: the staging deploy fails" test $? -ne 0
+rm -f "$STATE/peek-log"
+STAGE_BAD="$(newest_in "$PV_BASE")"
+FAILED_LINE=" $STAGE_BAD deploy-failed rolled-back-to:$STAGE_PREV artifact:release-$SHORT_E.tar.gz sha256:$(sum_of "$ART_CHANGED") unproven:owner:broken-1"
+check "failed line: it carries the artifact, sha256 and reason" logged "$FAILED_LINE" "$PV_BASE"
+check "failed line: it is written before the checks after the rollback" grep -q -- "$FAILED_LINE\$" "$STATE/peeked.log"
+refused "failed proof: an artifact that failed on staging" "release $STAGE_BAD of release-$SHORT_E.tar.gz failed or was rolled back in $PV_BASE/release.log; nothing was deployed" deploy --artifact="$ART_CHANGED"
+
+mkdir -p "$WORK/art-swap"
+ART_SWAP="$WORK/art-swap/release-$SHORT_E.tar.gz"
+cp "$ART_GOOD" "$ART_SWAP"
+echo "$ART_CHANGED $ART_SWAP" > "$STATE/swap-artifact"
+refused "swap: an artifact replaced before the unpack" "release: the artifact changed while it was being unpacked" deploy --artifact="$ART_SWAP"
+check "swap: the artifact was replaced" cmp -s "$ART_SWAP" "$ART_CHANGED"
+check "swap: no partial directory" test -z "$(find "$PR_BASE/releases" -maxdepth 1 -name '*.partial')"
+
+check "config: production requires the staging release log" grep -qx 'REQUIRE_RELEASED_IN="/www/wwwroot/lara-edugames/release.log"' deploy/release/edugames.uz.conf
 
 put() {
     mkdir -p "$(dirname "$REMOTE/$1")"
@@ -819,6 +1156,7 @@ check "guard: a failing renderer fails the deploy" test $? -ne 0
 rm -f "$STATE/guard-fail"
 check "guard: a failing renderer rolls the release back" test "$(rt_active)" = "$GUARD_PREV"
 check "guard: the failure names the step" said "failed its realtime nginx guard"
+check "guard: a renderer that fails again on the rollback is recorded" grep -q "deploy-failed rolled-back-to:$GUARD_PREV realtime-nginx-failed\$" "$RT_BASE/release.log"
 
 # A release that predates the renderer carries no installer, and the installed
 # snippet does not depend on the release, so a rollback to it must still finish:

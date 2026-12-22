@@ -79,6 +79,7 @@ jobs:
 
       - name: Package release
         run: |
+          printf '%s\n' "$GITHUB_SHA" > RELEASE_COMMIT
           # `./storage` ships as the empty directory skeleton Laravel needs to boot and
           # nothing else. The exclude for `app` is the whole subtree rather than `public`
           # alone: `private`, `tmp`, `backups` and `geoip` live beside it, and a build step
@@ -106,7 +107,7 @@ jobs:
             ./app ./bootstrap ./config ./database ./deploy ./lang ./public ./realtime \
             ./resources/views ./resources/data ./routes ./scripts ./storage \
             ./node_modules ./vendor \
-            ./artisan ./composer.json ./composer.lock ./package.json ./package-lock.json
+            ./artisan ./composer.json ./composer.lock ./package.json ./package-lock.json ./RELEASE_COMMIT
 
       # Names one file per runtime surface the include list is easy to drop: a Socket.IO
       # entrypoint, one of its local requires, a production Node dependency, and each of the
@@ -138,7 +139,8 @@ jobs:
             ./deploy/nginx/realtime.conf.template \
             ./deploy/systemd/edugames-backup.service \
             ./deploy/php/opcache.ini \
-            ./package.json
+            ./package.json \
+            ./RELEASE_COMMIT
           do
             tar --list --file "$archive" "$path" > /dev/null \
               || { echo "Missing from the release artifact: $path"; exit 1; }
