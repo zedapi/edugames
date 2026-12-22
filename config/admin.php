@@ -41,6 +41,12 @@ return [
         'path' => trim((string) env('ADMIN_PATH', 'admin'), '/'),
     ],
 
+    'impersonation' => [
+        // Entering the site as another administrator is the owner's own capability, so the
+        // account that holds it is a constant rather than something an operator can set.
+        'administrator_actor_id' => 2,
+    ],
+
     'second_factor' => [
         'email_enabled' => match (env('ADMIN_EMAIL_SECOND_FACTOR_ENABLED')) {
             null, '' => true,
