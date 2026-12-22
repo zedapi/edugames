@@ -12,7 +12,10 @@ use App\Services\Auth\AuthCodeService;
 use App\Support\AnalyticsGoals;
 use App\Support\Money;
 use Database\Seeders\PlansSeeder;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -26,6 +29,46 @@ function analyticsGoalsOf(string $html): array
     preg_match('/\bgoals:\s*(\[[^\]]*\])/', $html, $matches);
 
     return $matches === [] ? [] : json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR);
+}
+
+/**
+ * The marker's store faults are not reachable through the configured store, so the
+ * default store becomes one that throws on the counted-intent key for both the read
+ * and the write, and behaves as the array store everywhere else.
+ */
+function analyticsGoalMarkerStoreFault(): void
+{
+    $store = new class extends ArrayStore
+    {
+        public function get($key)
+        {
+            if ($this->isMarkerKey((string) $key)) {
+                throw new RuntimeException('cache unavailable');
+            }
+
+            return parent::get($key);
+        }
+
+        public function put($key, $value, $seconds)
+        {
+            if ($this->isMarkerKey((string) $key)) {
+                throw new RuntimeException('cache unavailable');
+            }
+
+            return parent::put($key, $value, $seconds);
+        }
+
+        private function isMarkerKey(string $key): bool
+        {
+            return str_contains($key, 'analytics:checkout_paid:');
+        }
+    };
+
+    Cache::extend('marker-fault', fn (): Repository => new Repository($store));
+    config([
+        'cache.stores.marker-fault' => ['driver' => 'marker-fault'],
+        'cache.default' => 'marker-fault',
+    ]);
 }
 
 it('reaches the registration goal on the page the verified user lands on', function (): void {
@@ -536,10 +579,26 @@ it('counts a purchase once when the buyer opens it again in a new session', func
     expect(analyticsGoalsOf($landing->getContent()))->toBe([AnalyticsGoals::CHECKOUT_PAID]);
 
     $this->flushSession();
+    $this->travel(29)->days();
 
     $returning = $this->actingAs($user)->get($returnUrl)->assertOk();
 
     expect(analyticsGoalsOf($returning->getContent()))->toBe([]);
+});
+
+it('keeps the paying buyer their billing page when the counted-marker store throws', function (): void {
+    publishLegalArchive();
+    $this->seed(PlansSeeder::class);
+
+    $user = User::factory()->create(['email_verified_at' => now(), 'username' => 'goal_marker_fault']);
+    $intent = paidGoalIntent($user);
+    $returnUrl = goalReturnUrl('click', (string) $intent->public_id);
+
+    analyticsGoalMarkerStoreFault();
+
+    $landing = $this->actingAs($user)->get($returnUrl)->assertOk();
+
+    expect(analyticsGoalsOf($landing->getContent()))->toBe([AnalyticsGoals::CHECKOUT_PAID]);
 });
 
 it('reaches the registration goal when the google callback creates the account', function (): void {
