@@ -512,3 +512,48 @@ it('removes the saved card and stops auto-renew, leaving a provider-managed subs
         ->and(DB::table('subscriptions')->where('id', $providerManaged->getKey())->value('payment_method_id'))
         ->toEqual($card->getKey());
 });
+
+it('offers the restore screen to a google sign-in and restores the account on confirmation', function (): void {
+    $user = windowUser(['email' => 'google-closed@example.test']);
+    $set = windowSet($user, 'private', 'Closed holder set');
+    app(AccountDeletionService::class)->delete($user->fresh());
+
+    config()->set('edugames.google.client_id', 'google-client-id.apps.googleusercontent.com');
+
+    Http::fake([
+        'https://oauth2.googleapis.com/tokeninfo*' => Http::response([
+            'iss' => 'https://accounts.google.com',
+            'aud' => 'google-client-id.apps.googleusercontent.com',
+            'sub' => 'google-closed-subject',
+            'email' => 'google-closed@example.test',
+            'email_verified' => 'true',
+            'name' => 'Closed Holder',
+            'nonce' => 'restore-nonce',
+            'exp' => now()->addMinutes(5)->timestamp,
+            'iat' => now()->subMinute()->timestamp,
+        ], 200),
+        '*' => Http::response([], 200),
+    ]);
+
+    $this->withSession(['auth.google_one_tap_nonces' => ['restore-nonce' => now()->addMinutes(10)->timestamp]])
+        ->postJson('/auth/google/one-tap', ['credential' => 'google-id-token', 'locale' => 'uz'])
+        ->assertForbidden()
+        ->assertJsonPath('code', 'account_restore_offered')
+        ->assertJsonPath('redirect', '/uz/account/restore');
+
+    $this->assertGuest();
+
+    expect(session('auth.pending_restore_user_id'))->toBe($user->getKey())
+        ->and(session('auth.pending_restore_google'))->toMatchArray(['email' => 'google-closed@example.test']);
+
+    $this->get('/uz/account/restore')
+        ->assertOk()
+        ->assertSee('action="/uz/account/restore/google"', false)
+        ->assertDontSee('name="code"', false);
+
+    $this->post('/uz/account/restore/google')->assertRedirect();
+
+    expect(User::query()->where('id', $user->getKey())->exists())->toBeTrue()
+        ->and(User::query()->where('id', $user->getKey())->value('self_erased_at'))->toBeNull()
+        ->and(ContentSet::query()->where('id', $set->getKey())->exists())->toBeTrue();
+});

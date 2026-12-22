@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Exceptions\GoogleAccountRestoreOfferedException;
 use App\Exceptions\GoogleIdentityMismatchException;
 use App\Exceptions\GoogleRegistrationRequiredException;
 use App\Exceptions\LegalArchiveUnavailableException;
@@ -247,6 +248,16 @@ class GoogleAuthController extends Controller
             }
 
             return $this->googleErrorRedirect($action, $exception->errors());
+        } catch (GoogleAccountRestoreOfferedException) {
+            $this->recordGoogleLoginFailure(
+                $request,
+                'google_oauth',
+                'account_restore_offered',
+                $auditUser,
+                $auditIdentifier,
+            );
+
+            return $this->accountRestoreRedirect();
         } catch (GoogleIdentityMismatchException $exception) {
             $this->recordGoogleLoginFailure(
                 $request,
@@ -478,6 +489,20 @@ class GoogleAuthController extends Controller
                 'message' => __('auth.messages.registration_closed'),
                 'redirect' => $this->registration->closedRedirectUrl(),
             ], 403);
+        } catch (GoogleAccountRestoreOfferedException) {
+            $this->recordGoogleLoginFailure(
+                $request,
+                'google_one_tap',
+                'account_restore_offered',
+                $auditUser,
+                $auditIdentifier,
+            );
+
+            return response()->json([
+                'code' => 'account_restore_offered',
+                'message' => __('auth.messages.google_account_restore_offered'),
+                'redirect' => Localization::path('/account/restore'),
+            ], 403);
         } catch (GoogleRegistrationRequiredException) {
             $this->recordGoogleLoginFailure(
                 $request,
@@ -597,6 +622,10 @@ class GoogleAuthController extends Controller
             $this->recordGoogleLoginFailure($request, 'google_one_tap', 'google_profile_invalid', null, $identifier);
 
             return redirect()->to(Localization::path('/register'))->withErrors($exception->errors());
+        } catch (GoogleAccountRestoreOfferedException) {
+            $this->recordGoogleLoginFailure($request, 'google_one_tap', 'account_restore_offered', null, $identifier);
+
+            return $this->accountRestoreRedirect();
         } catch (GoogleIdentityMismatchException $exception) {
             $this->recordGoogleLoginFailure($request, 'google_one_tap', 'google_identity_mismatch', $exception->user, $identifier);
 
@@ -779,6 +808,12 @@ class GoogleAuthController extends Controller
     private function googleErrorRedirect(string $action, array $errors): RedirectResponse
     {
         return redirect()->to(Localization::path($this->googleRedirectPath($action)))->withErrors($errors);
+    }
+
+    private function accountRestoreRedirect(): RedirectResponse
+    {
+        return redirect()->to(Localization::path('/account/restore'))
+            ->with('info', __('auth.messages.google_account_restore_offered'));
     }
 
     private function googleIdentityMismatchRedirect(Request $request): RedirectResponse

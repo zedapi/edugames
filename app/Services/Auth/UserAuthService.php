@@ -3,6 +3,7 @@
 namespace App\Services\Auth;
 
 use App\Exceptions\GoogleIdentityMismatchException;
+use App\Exceptions\GoogleAccountRestoreOfferedException;
 use App\Exceptions\GoogleRegistrationRequiredException;
 use App\Models\Profile;
 use App\Models\SocialAccount;
@@ -198,9 +199,7 @@ class UserAuthService
                         'auth.pending_restore_google' => ['email' => $email],
                     ]);
 
-                    throw ValidationException::withMessages([
-                        'google' => __('auth.messages.google_account_restore_offered'),
-                    ]);
+                    throw new GoogleAccountRestoreOfferedException;
                 }
 
                 throw ValidationException::withMessages([
