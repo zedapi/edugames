@@ -11,6 +11,7 @@ import {bootData, closeDialog, h, icon, learningStrings, openDialog, translator}
 import {createEvalBar} from './evalbar.js';
 
 const DANGER_LOSS = 200;
+const SLOW_MOVE_MS = 5000;
 const EVAL = {depth: 11, movetime: 400};
 const strings = learningStrings();
 const t = translator(strings);
@@ -121,9 +122,16 @@ function mountGame(mount) {
             const result = await engine.analyse({fen, depth: EVAL.depth, multipv: 1, movetime: EVAL.movetime});
             lines = result.lines;
         } catch (error) {
+            if (token === evalGeneration) {
+                evalBar.setMaterial(fen);
+            }
             return;
         }
-        if (token !== evalGeneration || lines.length === 0) {
+        if (token !== evalGeneration) {
+            return;
+        }
+        if (lines.length === 0) {
+            evalBar.setMaterial(fen);
             return;
         }
         evalBar.set({cp: lines[0].cp, mate: lines[0].mate}, fen.split(' ')[1] === 'b' ? 'b' : 'w');
@@ -276,15 +284,42 @@ function mountGame(mount) {
         showCard(null);
     }
 
-    function offerRetry(action) {
+    function offerRetry(action, copy = null) {
         updateTurn();
-        const retry = h('button', {type: 'button', class: 'chess-btn chess-btn--soft'}, icon('refresh'), t('bot.retry'));
+        clearSlow();
+        const title = copy ? copy.title : t('bot.engine_failed_title');
+        const text = copy ? copy.text : t('bot.engine_failed_text');
+        const retry = h('button', {type: 'button', class: 'chess-btn chess-btn--primary'}, icon('refresh'), t('bot.retry'));
         retry.addEventListener('click', () => {
             showCard(null);
             action();
         });
-        showCard(coachCard({icon: 'warning', variant: 'warn', title: t('bot.engine_failed_title'), text: t('bot.engine_failed_text'), buttons: [retry]}));
-        shell.announce(`${t('bot.engine_failed_title')}. ${t('bot.engine_failed_text')}`);
+        showCard(coachCard({icon: 'warning', variant: 'warn', title, text, buttons: [retry]}));
+        shell.announce(`${title}. ${text}`);
+    }
+
+    let slowTimer = null;
+    let slowShown = false;
+
+    function noteSlow() {
+        window.clearTimeout(slowTimer);
+        slowTimer = window.setTimeout(() => {
+            if (!thinking || !shell.coachBox.hidden) {
+                return;
+            }
+            slowShown = true;
+            showCard(coachCard({icon: 'info', title: t('bot.slow_title'), text: t('bot.slow_text')}));
+            shell.announce(t('bot.slow_title'));
+        }, SLOW_MOVE_MS);
+    }
+
+    function clearSlow() {
+        window.clearTimeout(slowTimer);
+        slowTimer = null;
+        if (slowShown) {
+            slowShown = false;
+            showCard(null);
+        }
     }
 
     async function startPrefetch() {
@@ -316,13 +351,17 @@ function mountGame(mount) {
         const config = levelConfig(level);
         const legal = chess.moves({verbose: true}).map((move) => move.lan);
         let uci = null;
+        noteSlow();
         try {
             const {lines} = await engine.analyse({fen: chess.fen(), depth: config.depth, multipv: Math.min(config.multipv, legal.length), movetime: config.movetime});
             if (token !== generation) {
+                clearSlow();
                 return;
             }
+            clearSlow();
             uci = chooseMove({level, lines, legalMoves: legal, random: Math.random});
         } catch (error) {
+            clearSlow();
             if (token !== generation) {
                 return;
             }
@@ -382,11 +421,14 @@ function mountGame(mount) {
             thinking = true;
             updateTurn();
             let danger = null;
+            noteSlow();
             try {
                 danger = await measureLoss(fenBefore, uciBefore, chess.fen());
             } catch (error) {
                 danger = null;
+                shell.announce(t('bot.guard_failed'));
             }
+            clearSlow();
             thinking = false;
             if (token !== generation) {
                 return true;
@@ -464,6 +506,7 @@ function mountGame(mount) {
             updateTurn();
             const token = generation;
             let result = null;
+            noteSlow();
             try {
                 if (!pre) {
                     startPrefetch();
@@ -472,8 +515,17 @@ function mountGame(mount) {
             } catch (error) {
                 result = null;
             }
+            clearSlow();
             thinking = false;
-            if (token !== generation || !result || result.fen !== chess.fen() || result.lines.length === 0) {
+            if (token !== generation) {
+                updateTurn();
+                return;
+            }
+            if (!result || result.lines.length === 0) {
+                offerRetry(() => showHint(), {title: t('bot.hint_failed_title'), text: t('bot.hint_failed_text')});
+                return;
+            }
+            if (result.fen !== chess.fen()) {
                 updateTurn();
                 return;
             }
