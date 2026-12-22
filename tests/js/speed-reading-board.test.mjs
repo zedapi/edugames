@@ -555,6 +555,17 @@ describe('speedReadingBoard read aloud', () => {
         assert.ok(! posted.some((call) => call.url.endsWith('/probes')));
     });
 
+    it('releases nothing for a tap-mode reading, which holds no claim', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await board.beginRun();
+        board.finish();
+
+        assert.deepEqual(stub.calls, []);
+        assert.ok(! posted.some((call) => call.url.endsWith('/speech/release')));
+    });
+
     it('writes the chosen state behind the cursor without advancing or submitting', async () => {
         const stub = speechStub();
         const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });

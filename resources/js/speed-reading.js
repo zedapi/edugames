@@ -642,7 +642,10 @@ window.speedReadingBoard = (config = {}) => ({
     releaseSpeechRun() {
         const url = config.speech?.release_url || '';
 
-        if (url === '' || this.playToken === '') {
+        // Only a run that minted a token holds a claim. A tap-mode reading, a guest's
+        // among them, has nothing to release and the route it would post to needs a
+        // session.
+        if (url === '' || this.playToken === '' || ! this.speech || this.speech.token === '') {
             return;
         }
 
@@ -696,13 +699,19 @@ window.speedReadingBoard = (config = {}) => ({
 
     // Only the word the reader is on answers a tap: a probe is a sequence, so a click
     // on a word further down the page would score every word between as read.
+    get lookAhead() {
+        const span = Number(config.speech?.matcher?.span);
+
+        return Number.isFinite(span) && span > 0 ? span : 3;
+    },
+
     isMarkable(index) {
         if (this.phase === 'review') {
             return this.readAloudRun && index <= this.cursor;
         }
 
         if (this.phase === 'running' && this.readAloudRun) {
-            return index <= this.cursor + 3;
+            return index <= this.cursor + this.lookAhead;
         }
 
         return this.isCurrent(index);
