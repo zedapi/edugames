@@ -158,6 +158,8 @@ return [
         'wcpm' => 'Wörter pro Minute',
         'accuracy' => 'Genauigkeit',
         'deleted_passage' => 'Gelöschter Text',
+        'read_aloud' => 'Vorgelesen',
+        'read_aloud_hint' => 'Vom Computer beim Zuhören markiert',
     ],
 
     'list' => [

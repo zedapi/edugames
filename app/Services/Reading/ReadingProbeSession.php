@@ -17,6 +17,23 @@ final class ReadingProbeSession
 {
     public const MAX_ELAPSED_SECONDS = 3600;
 
+    public const MODE_TAP = 'tap';
+
+    public const MODE_READ_ALOUD = 'read_aloud';
+
+    /**
+     * The marking modes a start may declare. An unrecognised one is refused at the route;
+     * an absent one resolves to the tap value, which claims no recognizer involvement.
+     *
+     * @var list<string>
+     */
+    public const MODES = [self::MODE_TAP, self::MODE_READ_ALOUD];
+
+    public static function mode(?string $declared): string
+    {
+        return in_array($declared, self::MODES, true) ? (string) $declared : self::MODE_TAP;
+    }
+
     /**
      * The reading lengths the start dialog offers, in seconds, when the configuration
      * names none.
@@ -56,13 +73,16 @@ final class ReadingProbeSession
     ) {}
 
     /**
-     * @return array{token: string, started_at: int}
+     * @return array{token: string, started_at: int, mode: string}
      */
-    public function start(ReadingPassage $passage, Session $session, ?User $user = null): array
+    public function start(ReadingPassage $passage, Session $session, ?User $user = null, ?string $mode = null): array
     {
+        // The mode joins the token and the start time in the same server-written record:
+        // the submit can no more restate how the reading was marked than how long it ran.
         $run = [
             'token' => bin2hex(random_bytes(20)),
             'started_at' => now()->getTimestamp(),
+            'mode' => self::mode($mode),
         ];
 
         if (! $user instanceof User) {
@@ -115,7 +135,7 @@ final class ReadingProbeSession
      * The token is spent on the first read that matches it: a second submit of the same
      * run finds nothing and writes nothing.
      *
-     * @return array{started_at: int, elapsed: int}|null
+     * @return array{started_at: int, elapsed: int, mode: string}|null
      */
     public function spend(ReadingPassage $passage, string $token, Session $session, ?User $user = null): ?array
     {
@@ -155,12 +175,13 @@ final class ReadingProbeSession
             return [
                 'started_at' => $startedAt,
                 'elapsed' => max(1, now()->getTimestamp() - $startedAt),
+                'mode' => self::mode(isset($spent['mode']) ? (string) $spent['mode'] : null),
             ];
         });
     }
 
     /**
-     * @return array{started_at: int, elapsed: int}|null
+     * @return array{started_at: int, elapsed: int, mode: string}|null
      */
     private function spendGuestRun(ReadingPassage $passage, string $token): ?array
     {
@@ -180,6 +201,7 @@ final class ReadingProbeSession
             return [
                 'started_at' => $startedAt,
                 'elapsed' => max(1, now()->getTimestamp() - $startedAt),
+                'mode' => self::mode(isset($run['mode']) ? (string) $run['mode'] : null),
             ];
         });
     }

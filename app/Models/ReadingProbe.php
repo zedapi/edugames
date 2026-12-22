@@ -37,6 +37,7 @@ class ReadingProbe extends Model
         'wcpm',
         'accuracy',
         'marks',
+        'marking_mode',
         'started_at',
         'submitted_at',
     ];

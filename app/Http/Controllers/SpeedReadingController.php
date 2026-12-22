@@ -27,6 +27,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -133,7 +134,18 @@ class SpeedReadingController extends Controller
     {
         abort_unless($passage->isReadableBy($request->user()), 404);
 
-        $run = $this->probeSession->start($passage, $request->session(), $request->user());
+        // An unrecognised mode is refused at the boundary and never stored; an absent one
+        // is a cached older bundle, which resolves to tap rather than being refused.
+        $declared = $request->validate([
+            'marking_mode' => ['sometimes', 'nullable', Rule::in(ReadingProbeSession::MODES)],
+        ]);
+
+        $run = $this->probeSession->start(
+            $passage,
+            $request->session(),
+            $request->user(),
+            isset($declared['marking_mode']) ? (string) $declared['marking_mode'] : null,
+        );
 
         return ApiResponse::success('reading_probe_started', 'speed_reading.messages.started', [
             'play_token' => $run['token'],
@@ -192,6 +204,7 @@ class SpeedReadingController extends Controller
             $score,
             $run['started_at'],
             $validated['reader_name'] ?? null,
+            $run['mode'],
         );
 
         return ApiResponse::success('reading_probe_stored', 'speed_reading.messages.saved', [
@@ -315,6 +328,9 @@ class SpeedReadingController extends Controller
             'title' => __('speed_reading.history_title'),
             'probes' => $this->passages->history($request->user()),
             'locale' => $locale,
+            // The flag gates the marker, never the page: these rows pre-date the feature
+            // and a reader's whole history would otherwise disappear on the day it ships.
+            'readAloudMarker' => (bool) config('speech.enabled'),
         ]);
     }
 
