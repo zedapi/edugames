@@ -159,6 +159,8 @@ return [
         'wcpm' => 'Слов в минуту',
         'accuracy' => 'Точность',
         'deleted_passage' => 'Удалённый текст',
+        'read_aloud' => 'Вслух',
+        'read_aloud_hint' => 'Отмечено компьютером на слух',
     ],
 
     'list' => [

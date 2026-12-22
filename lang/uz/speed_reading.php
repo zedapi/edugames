@@ -159,6 +159,8 @@ return [
         'wcpm' => 'Daqiqasiga so\'z',
         'accuracy' => 'Aniqlik',
         'deleted_passage' => 'O\'chirilgan matn',
+        'read_aloud' => 'Ovoz bilan',
+        'read_aloud_hint' => 'Eshitgani bo\'yicha kompyuter belgilagan',
     ],
 
     'list' => [

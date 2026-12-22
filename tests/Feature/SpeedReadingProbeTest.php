@@ -291,3 +291,132 @@ it('stores the server start time and refuses a run that ran past the ceiling', f
 
     Carbon::setTestNow();
 });
+
+it('carries the read-aloud mode from the start into the stored probe', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    $this->actingAs($user);
+
+    $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start', [
+        'marking_mode' => 'read_aloud',
+    ]);
+    $start->assertOk();
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => (string) $start->json('data.play_token'),
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ])->assertOk();
+
+    // Written from the server's own start record, which the submit carried nothing about.
+    expect(ReadingProbe::query()->firstOrFail()->marking_mode)
+        ->toBe(\App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD);
+});
+
+it('stores a start that declared nothing as tap, and refuses one that declared a third mode', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    $this->actingAs($user);
+
+    // A cached older bundle posts no mode at all: it reads as tap rather than 422.
+    $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start');
+    $start->assertOk();
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => (string) $start->json('data.play_token'),
+        'marks' => [['index' => 0, 'state' => 'correct']],
+    ])->assertOk();
+
+    expect(ReadingProbe::query()->firstOrFail()->marking_mode)
+        ->toBe(\App\Services\Reading\ReadingProbeSession::MODE_TAP);
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start', [
+        'marking_mode' => 'recognizer',
+    ])->assertStatus(422);
+});
+
+it('returns the mode to a guest reading without writing a row for it', function (): void {
+    $passage = readingPassage();
+
+    $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start', [
+        'marking_mode' => 'tap',
+    ]);
+    $start->assertOk();
+
+    $spent = app(\App\Services\Reading\ReadingProbeSession::class)->spend(
+        $passage,
+        (string) $start->json('data.play_token'),
+        session()->driver(),
+        null,
+    );
+
+    // Both branches of one seam: the guest branch carries the mode and stores nothing.
+    expect($spent)->toBeArray()
+        ->and($spent['mode'])->toBe(\App\Services\Reading\ReadingProbeSession::MODE_TAP)
+        ->and(ReadingProbe::query()->count())->toBe(0);
+});
+
+it('keeps the marking mode column on the probes table, defaulting a row written without it to tap', function (): void {
+    expect(\Illuminate\Support\Facades\Schema::hasColumn('reading_probes', 'marking_mode'))->toBeTrue();
+
+    $user = readingUser();
+    $passage = readingPassage();
+
+    // The executed default is what backfills every row written before the column existed.
+    $id = \Illuminate\Support\Facades\DB::table('reading_probes')->insertGetId([
+        'public_id' => (string) Str::uuid(),
+        'reading_passage_id' => $passage->getKey(),
+        'user_id' => $user->getKey(),
+        'words_read' => 1,
+        'errors_count' => 0,
+        'correct_count' => 1,
+        'elapsed_seconds' => 10,
+        'wcpm' => 6,
+        'accuracy' => 100,
+        'marks' => json_encode([]),
+        'started_at' => now(),
+        'submitted_at' => now(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    expect(ReadingProbe::query()->findOrFail($id)->marking_mode)
+        ->toBe(\App\Services\Reading\ReadingProbeSession::MODE_TAP);
+});
+
+it('shows the read-aloud marker in both history layouts only while the flag is on', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    foreach ([\App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD, \App\Services\Reading\ReadingProbeSession::MODE_TAP] as $mode) {
+        app(\App\Services\Reading\ReadingPassageService::class)->storeProbe(
+            $passage,
+            $user,
+            [
+                'marks' => [], 'words_read' => 1, 'errors_count' => 0, 'correct_count' => 1,
+                'elapsed_seconds' => 10, 'wcpm' => 6, 'accuracy' => 100,
+            ],
+            now()->getTimestamp(),
+            null,
+            $mode,
+        );
+    }
+
+    $this->actingAs($user);
+
+    // The page serves rows that pre-date the feature, so the flag gates the marker and
+    // never the history itself.
+    config(['speech.enabled' => false]);
+    $dark = $this->get('/uz/games/speed-reading/history');
+    $dark->assertOk();
+    $dark->assertDontSee(__('speed_reading.history.read_aloud'), false);
+
+    config(['speech.enabled' => true]);
+    $lit = $this->get('/uz/games/speed-reading/history');
+    $lit->assertOk();
+
+    // Three renderings of the same pair: the card layout and the table's head and body.
+    expect(substr_count($lit->getContent(), __('speed_reading.history.read_aloud')))->toBeGreaterThanOrEqual(3);
+    expect(substr_count($lit->getContent(), e(__('speed_reading.history.read_aloud_hint'))))->toBeGreaterThanOrEqual(2);
+});
