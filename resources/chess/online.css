@@ -1885,6 +1885,29 @@ html.dark .chess-clock--running {
     }
 }
 
+@media (min-width: 1024px) and (min-height: 560px) and (max-height: 819.98px) {
+    .chess-play--online .chess-btn {
+        min-height: 2.5rem;
+        padding-inline: 0.5rem;
+        font-size: 0.8125rem;
+    }
+
+    .chess-play--online .chess-phrases {
+        display: flex;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .chess-play--online .chess-notes .chess-note {
+        padding: 0.375rem 0.625rem;
+    }
+
+    .chess-play--online .chess-note__text,
+    .chess-play--online .chess-note__title {
+        font-size: 0.8125rem;
+    }
+}
+
 @media (orientation: landscape) and (max-height: 559.98px) {
     .chess-play--online .chess-play__moves {
         align-self: start;
@@ -2185,6 +2208,12 @@ html.dark .chess-clock--running {
         display: block;
         max-height: 14rem;
         overflow-y: auto;
+    }
+}
+
+@media (min-width: 1024px) and (min-height: 560px) and (max-height: 819.98px) {
+    .chess-online-rows {
+        max-height: 100%;
     }
 }
 
