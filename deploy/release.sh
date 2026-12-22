@@ -14,6 +14,7 @@ commands:
          [--legal-effective-at=<YYYY-MM-DD>]
                                   their effective date when it is not the version label
          [--no-drain]             restart changed REALTIME_UNITS without waiting for live rooms
+         [--unproven=<reason>]    skip the REQUIRE_RELEASED_IN proof and log the reason
   rollback [<release-id>]         activate <release-id>, or the release before the current one
          [--no-drain]             as for deploy
   status                          print the active release and the retained ones
@@ -41,6 +42,8 @@ NO_DRAIN=0
 PUBLISH_LEGAL=""
 LEGAL_EFFECTIVE_AT=""
 TARGET=""
+UNPROVEN=""
+UNPROVEN_GIVEN=0
 
 for arg in "$@"; do
     case "$arg" in
@@ -49,6 +52,7 @@ for arg in "$@"; do
         --artifact=*) ARTIFACT="${arg#--artifact=}" ;;
         --no-backup) NO_BACKUP=1 ;;
         --no-drain) NO_DRAIN=1 ;;
+        --unproven=*) UNPROVEN="${arg#--unproven=}"; UNPROVEN_GIVEN=1 ;;
         --publish-legal=*) PUBLISH_LEGAL="${arg#--publish-legal=}" ;;
         --legal-effective-at=*) LEGAL_EFFECTIVE_AT="${arg#--legal-effective-at=}" ;;
         -h|--help) usage; exit 0 ;;
@@ -73,6 +77,10 @@ if [ -n "$LEGAL_EFFECTIVE_AT" ]; then
     [ -n "$PUBLISH_LEGAL" ] || die "--legal-effective-at needs --publish-legal"
     [[ "$LEGAL_EFFECTIVE_AT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "--legal-effective-at takes a YYYY-MM-DD date: $LEGAL_EFFECTIVE_AT"
     [ "$(date -d "$LEGAL_EFFECTIVE_AT" +%F 2>/dev/null)" = "$LEGAL_EFFECTIVE_AT" ] || die "--legal-effective-at is not a calendar date: $LEGAL_EFFECTIVE_AT"
+fi
+if [ "$UNPROVEN_GIVEN" = 1 ]; then
+    [ "$COMMAND" = deploy ] || die "--unproven applies to deploy only"
+    [[ "$UNPROVEN" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$ ]] || die "--unproven takes a reason of 8 to 80 characters from letters, digits, . _ : - without spaces: $UNPROVEN"
 fi
 [ -f "$CONFIG" ] || die "config not found: $CONFIG"
 
@@ -111,6 +119,7 @@ REALTIME_NGINX_TEST=""
 REALTIME_NGINX_RELOAD=""
 REALTIME_NGINX_VERIFY_URL=""
 REALTIME_NGINX_VERIFY_HOST=""
+REQUIRE_RELEASED_IN=""
 
 . "$CONFIG"
 
@@ -300,11 +309,20 @@ release_ids() {
     find "$RELEASES" -mindepth 1 -maxdepth 1 -type d ! -name '*.partial' -printf '%f\n' | sort
 }
 
+unfit_release() {
+    [ -f "$APP_BASE/release.log" ] || return 1
+    awk -v id="$1" '
+        $2 == id { bad = ($3 == "deploy-failed" || (index($3, "rollback-from:") == 1 && NF > 3)) }
+        $3 == "rollback-from:" id && ($2 "") < (id "") { bad = 1 }
+        END { exit !bad }
+    ' "$APP_BASE/release.log"
+}
+
 previous_id() {
     local active="$1" prev="" id
     while IFS= read -r id; do
         [ "$id" = "$active" ] && break
-        prev="$id"
+        unfit_release "$id" || prev="$id"
     done < <(release_ids)
     printf '%s' "$prev"
 }
@@ -849,6 +867,51 @@ for name in required:
 ')" || die "refusing $sha: ${verdict:-unreadable CI}; nothing was deployed"
 }
 
+require_released() {
+    local digest="$1" name verdict
+    case "$REQUIRE_RELEASED_IN" in
+        /*) ;;
+        *) die "REQUIRE_RELEASED_IN must be an absolute path; nothing was deployed" ;;
+    esac
+    [ -n "$ARTIFACT" ] || die "REQUIRE_RELEASED_IN is set: production takes the artifact staging ran, not --ref; nothing was deployed"
+    [ -f "$REQUIRE_RELEASED_IN" ] && [ -r "$REQUIRE_RELEASED_IN" ] || die "cannot read the release log $REQUIRE_RELEASED_IN; nothing was deployed"
+    name="$(basename "$ARTIFACT")"
+    verdict="$(awk -v name="artifact:$name" -v sum="sha256:$digest" '
+        $3 == "deployed" || $3 == "deploy-failed" {
+            named = 0
+            summed = 0
+            for (i = 4; i <= NF; i++) {
+                if ($i == name) named = 1
+                if ($i == sum) summed = 1
+            }
+            if (named && summed) { ran[$2] = 1; seen = 1; bad = ($3 == "deployed" ? "" : $2) }
+            next
+        }
+        index($3, "rollback-from:") == 1 {
+            from = substr($3, length("rollback-from:") + 1)
+            if ($2 in ran) bad = (NF == 3 ? "" : $2)
+            else if (from in ran && ($2 "") < (from "")) bad = from
+        }
+        END { print (!seen ? "absent" : (bad == "" ? "released" : "unfit " bad)) }
+    ' "$REQUIRE_RELEASED_IN")" || die "cannot read the release log $REQUIRE_RELEASED_IN; nothing was deployed"
+    case "$verdict" in
+        released) ;;
+        absent) die "$REQUIRE_RELEASED_IN has no deploy of $name with sha256:$digest; nothing was deployed" ;;
+        *) die "release ${verdict#unfit } of $name failed or was rolled back in $REQUIRE_RELEASED_IN; nothing was deployed" ;;
+    esac
+}
+
+verify_release_commit() {
+    local file="$1/RELEASE_COMMIT" sha="$2" commit=""
+    if [ -f "$file" ] && ! IFS= read -r -d '' commit < "$file"; then
+        commit="${commit%$'\n'}"
+    else
+        commit=""
+    fi
+    [[ "$commit" =~ ^[0-9a-f]{40}$ ]] && [[ "$commit" == "$sha"* ]] ||
+        die "the artifact is named for $sha but its RELEASE_COMMIT is missing, malformed or another commit's; rebuild it with the Release workflow, or deploy a commit older than this check with --ref=<sha>, adding --unproven=<reason> where a release log is required"
+}
+
 cmd_deploy() {
     [ -n "$REF" ] || [ -n "$ARTIFACT" ] || die "deploy needs --ref=<git-ref> or --artifact=<file>"
     [ -z "$REF" ] || [ -z "$ARTIFACT" ] || die "use --ref or --artifact, not both"
@@ -856,7 +919,7 @@ cmd_deploy() {
     mkdir -p "$RELEASES" "$BUILD_CACHE/home" "$BUILD_CACHE/composer" "$BUILD_CACHE/npm"
     [ "$(id -u)" != "0" ] || chown -R "$APP_USER:$APP_GROUP" "$BUILD_CACHE"
 
-    local sha source
+    local sha source digest=""
     if [ -n "$REF" ]; then
         sha="$(resolve_ref)"
         source="ref:$REF"
@@ -864,7 +927,16 @@ cmd_deploy() {
         [ -f "$ARTIFACT" ] || die "artifact not found: $ARTIFACT"
         sha="$(basename "$ARTIFACT" | sed -nE 's/^release-([0-9a-f]{7,40})\.tar\.gz$/\1/p')"
         [ -n "$sha" ] || die "artifact name must be release-<sha>.tar.gz"
-        source="artifact:$(basename "$ARTIFACT")"
+        digest="$(sha256sum < "$ARTIFACT" | cut -d' ' -f1)"
+        source="artifact:$(basename "$ARTIFACT") sha256:$digest"
+    fi
+
+    local unproven=""
+    [ "$UNPROVEN_GIVEN" != 1 ] || unproven=" unproven:$UNPROVEN"
+    if [ -z "$REQUIRE_RELEASED_IN" ]; then
+        log "REQUIRE_RELEASED_IN is not set; not checking what another host released"
+    elif [ "$UNPROVEN_GIVEN" != 1 ]; then
+        require_released "$digest"
     fi
 
     require_successful_ci "$sha"
@@ -883,8 +955,10 @@ cmd_deploy() {
         git --git-dir="$APP_BASE/repo.git" archive --format=tar "$sha" | tar -x -C "$staging"
     else
         tar -xzf "$ARTIFACT" -C "$staging"
+        [ "$(sha256sum < "$ARTIFACT" | cut -d' ' -f1)" = "$digest" ] || die "the artifact changed while it was being unpacked"
     fi
     [ -f "$staging/artisan" ] || die "the source has no artisan file"
+    [ -z "$ARTIFACT" ] || verify_release_commit "$staging" "$sha"
 
     link_shared "$staging"
     [ "$(id -u)" != "0" ] || chown -R "$APP_USER:$APP_GROUP" "$staging"
@@ -919,17 +993,20 @@ cmd_deploy() {
         if [ -n "$prev" ]; then
             log "rolling back to $prev; applied migrations stay applied"
             activate "$prev"
+            record "$id" "deploy-failed rolled-back-to:$prev $source$unproven"
             plan_realtime "$prev"
-            install_realtime_nginx "$RELEASES/$prev" optional || log "realtime nginx guard after rollback FAILED; run scripts/install-realtime-nginx.sh by hand"
-            reload_runtime || log "runtime reload after rollback FAILED; run scripts/verify-units.sh"
-            record "$id" "deploy-failed rolled-back-to:$prev"
+            local broken=""
+            install_realtime_nginx "$RELEASES/$prev" optional || { log "realtime nginx guard after rollback FAILED; run scripts/install-realtime-nginx.sh by hand"; broken="$broken,realtime-nginx-failed"; }
+            reload_runtime || { log "runtime reload after rollback FAILED; run scripts/verify-units.sh"; broken="$broken,reload-failed"; }
+            smoke || { log "smoke checks after rollback FAILED; the previous release is not healthy either"; broken="$broken,smoke-failed"; }
+            [ -z "$broken" ] || record "$id" "deploy-failed rolled-back-to:$prev ${broken#,}"
         else
-            record "$id" "deploy-failed no-previous-release"
+            record "$id" "deploy-failed no-previous-release $source$unproven"
         fi
         die "release $id failed its $failed"
     fi
 
-    record "$id" "deployed $source"
+    record "$id" "deployed $source$unproven"
     prune "$id" "$prev"
     log "release $id is live"
 }
@@ -939,7 +1016,15 @@ cmd_rollback() {
     active="$(current_id)"
     [ -n "$active" ] || die "no active release"
     target="${TARGET:-$(previous_id "$active")}"
-    [ -n "$target" ] || die "no release before $active"
+    if [ -z "$target" ]; then
+        local id older=""
+        while IFS= read -r id; do
+            [ "$id" = "$active" ] && break
+            older="$older $id"
+        done < <(release_ids)
+        [ -z "$older" ] || die "no release before $active is fit: every older one failed or was rolled back; name one:$older"
+        die "no release before $active"
+    fi
     [ "$target" != "$active" ] || die "$target is already active"
     [[ "$target" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7}$ ]] || die "not a release id: $target"
     [ -d "$RELEASES/$target" ] || die "no such release: $target"
