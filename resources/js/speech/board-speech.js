@@ -92,6 +92,29 @@ export function createBoardSpeech({
             return token;
         },
 
+        async acquire() {
+            if (capture !== null) {
+                return true;
+            }
+
+            try {
+                capture = await startCapture({
+                    frameMs: 100,
+                    policyAllowed: speech.microphone_allowed !== false,
+                    moduleUrl,
+                    onFrame: (frame) => live && live.send(frame),
+                });
+            } catch (error) {
+                announce('onRefused', (error && error.code) || 'mic_absent');
+
+                return false;
+            }
+
+            announce('onCapture', true);
+
+            return true;
+        },
+
         async open(mint) {
             matcher = createMatcher({words, limits, language});
             live = createLiveSession({
@@ -121,22 +144,15 @@ export function createBoardSpeech({
                 return false;
             }
 
-            try {
-                capture = await startCapture({
-                    frameMs: 100,
-                    policyAllowed: speech.microphone_allowed !== false,
-                    moduleUrl,
-                    onFrame: (frame) => live && live.send(frame),
-                });
-            } catch (error) {
+            // The microphone is acquired in the confirm click, before the clock, so that a
+            // permission prompt cannot run while the reading does. A run that opens without
+            // one is a run whose capture was released meanwhile.
+            if (capture === null && !(await this.acquire())) {
                 live.stop();
                 live = null;
-                announce('onRefused', (error && error.code) || 'mic_absent');
 
                 return false;
             }
-
-            announce('onCapture', true);
 
             return true;
         },

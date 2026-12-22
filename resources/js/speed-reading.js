@@ -1,5 +1,5 @@
 import '../css/speed-reading.css';
-import {createBoardSpeech} from './speech/board-speech.js';
+import {SPEAK_FAILED, createBoardSpeech} from './speech/board-speech.js';
 import speechWorkletUrl from './speech/pcm-worklet.js?url';
 
 const FONT_SCALES = [0.85, 1, 1.15, 1.35, 1.6];
@@ -370,14 +370,35 @@ window.speedReadingBoard = (config = {}) => ({
         this.chooseDuration(this.durationSeconds);
     },
 
-    confirmPrepare() {
+    async confirmPrepare() {
         if (this.phase === 'countdown' || this.phase === 'running') {
             return;
         }
 
-        this.prepareOpen = false;
         this.unlockSounds();
+
+        if (this.readAloudChosen && this.readAloudAvailable) {
+            // Before the clock, not after it: a permission prompt that opens while the
+            // reading runs costs the child the seconds it is shown for, and a run stopped
+            // during the prompt would have left the microphone open behind it.
+            this.preparing = true;
+            const acquired = await this.acquireSpeech();
+            this.preparing = false;
+
+            if (! acquired) {
+                return;
+            }
+        }
+
+        this.prepareOpen = false;
         this.runCountdown();
+    },
+
+    async acquireSpeech() {
+        this.buildSpeech();
+        this.refusal = '';
+
+        return this.speech.acquire();
     },
 
     runCountdown() {
@@ -483,7 +504,11 @@ window.speedReadingBoard = (config = {}) => ({
         return payload.data.token;
     },
 
-    async openSpeech() {
+    buildSpeech() {
+        if (this.speech) {
+            return;
+        }
+
         this.speech = createBoardSpeech({
             words: config.words || [],
             speech: config.speech || {},
@@ -499,20 +524,40 @@ window.speedReadingBoard = (config = {}) => ({
                 onRefused: (code) => this.speechRefused(code),
             },
         });
+    },
 
+    async openSpeech() {
+        this.buildSpeech();
         this.effectiveMode = 'read_aloud';
         const opened = await this.speech.open(() => this.mintSpeechToken());
 
         if (! opened) {
             this.effectiveMode = 'tap';
+
+            return false;
         }
 
-        return opened;
+        // The run may have stopped while the socket was opening: nothing listens for
+        // what it would hear, so the capture it holds is released here.
+        if (this.phase !== 'running') {
+            this.abandonSpeech();
+            this.effectiveMode = 'tap';
+
+            return false;
+        }
+
+        return true;
     },
 
     speechRefused(code) {
         this.refusal = String(code || '');
         this.message = config.messages?.[`refusal_${this.refusal}`] || config.messages?.speechStopped || '';
+
+        // A word that could not be spoken says nothing about the microphone, which is
+        // still open: the recording pill is the board's only true statement about it.
+        if (this.refusal === SPEAK_FAILED) {
+            return;
+        }
 
         if (this.refusal === 'mic_denied' || this.refusal === 'mic_blocked_by_policy' || this.refusal === 'mic_absent') {
             this.micRefusedHere = true;
@@ -527,7 +572,9 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     applyHeard(marks, cursor) {
-        if (! this.readAloudRun || (this.phase !== 'running' && this.phase !== 'review')) {
+        // Running only: in review the marks are the adult's, and a recognizer event
+        // landing late would replace the corrections wholesale.
+        if (! this.readAloudRun || this.phase !== 'running') {
             return;
         }
 
