@@ -309,16 +309,20 @@ release_ids() {
     find "$RELEASES" -mindepth 1 -maxdepth 1 -type d ! -name '*.partial' -printf '%f\n' | sort
 }
 
-failed_deploy() {
+unfit_release() {
     [ -f "$APP_BASE/release.log" ] || return 1
-    awk -v id="$1" '$2 == id { last = $3 } END { exit last != "deploy-failed" }' "$APP_BASE/release.log"
+    awk -v id="$1" '
+        $2 == id { bad = ($3 == "deploy-failed" || (index($3, "rollback-from:") == 1 && NF > 3)) }
+        $3 == "rollback-from:" id && ($2 "") < (id "") { bad = 1 }
+        END { exit !bad }
+    ' "$APP_BASE/release.log"
 }
 
 previous_id() {
     local active="$1" prev="" id
     while IFS= read -r id; do
         [ "$id" = "$active" ] && break
-        failed_deploy "$id" || prev="$id"
+        unfit_release "$id" || prev="$id"
     done < <(release_ids)
     printf '%s' "$prev"
 }
@@ -873,23 +877,27 @@ require_released() {
     [ -f "$REQUIRE_RELEASED_IN" ] && [ -r "$REQUIRE_RELEASED_IN" ] || die "cannot read the release log $REQUIRE_RELEASED_IN; nothing was deployed"
     name="$(basename "$ARTIFACT")"
     verdict="$(awk -v name="artifact:$name" -v sum="sha256:$digest" '
-        $3 == "deployed" {
+        $3 == "deployed" || $3 == "deploy-failed" {
             named = 0
             summed = 0
             for (i = 4; i <= NF; i++) {
                 if ($i == name) named = 1
                 if ($i == sum) summed = 1
             }
-            if (named && summed) { id = $2; rolled = 0 }
+            if (named && summed) { ran[$2] = 1; seen = 1; bad = ($3 == "deployed" ? "" : $2) }
             next
         }
-        id != "" && $3 == "rollback-from:" id { rolled = 1 }
-        END { print (id == "" ? "absent" : (rolled ? "rolled-back " id : "released")) }
+        index($3, "rollback-from:") == 1 {
+            from = substr($3, length("rollback-from:") + 1)
+            if ($2 in ran) bad = (NF == 3 ? "" : $2)
+            else if (from in ran && ($2 "") < (from "")) bad = from
+        }
+        END { print (!seen ? "absent" : (bad == "" ? "released" : "unfit " bad)) }
     ' "$REQUIRE_RELEASED_IN")" || die "cannot read the release log $REQUIRE_RELEASED_IN; nothing was deployed"
     case "$verdict" in
         released) ;;
         absent) die "$REQUIRE_RELEASED_IN has no deploy of $name with sha256:$digest; nothing was deployed" ;;
-        *) die "release ${verdict#rolled-back } of $name was rolled back in $REQUIRE_RELEASED_IN; nothing was deployed" ;;
+        *) die "release ${verdict#unfit } of $name failed or was rolled back in $REQUIRE_RELEASED_IN; nothing was deployed" ;;
     esac
 }
 
@@ -901,7 +909,7 @@ verify_release_commit() {
         commit=""
     fi
     [[ "$commit" =~ ^[0-9a-f]{40}$ ]] && [[ "$commit" == "$sha"* ]] ||
-        die "the artifact is named for $sha but its RELEASE_COMMIT is missing, malformed or another commit's; rebuild it with the Release workflow"
+        die "the artifact is named for $sha but its RELEASE_COMMIT is missing, malformed or another commit's; rebuild it with the Release workflow, or deploy a commit older than this check with --ref=<sha>, adding --unproven=<reason> where a release log is required"
 }
 
 cmd_deploy() {
@@ -924,12 +932,11 @@ cmd_deploy() {
     fi
 
     local unproven=""
-    if [ -n "$REQUIRE_RELEASED_IN" ]; then
-        if [ "$UNPROVEN_GIVEN" = 1 ]; then
-            unproven=" unproven:$UNPROVEN"
-        else
-            require_released "$digest"
-        fi
+    [ "$UNPROVEN_GIVEN" != 1 ] || unproven=" unproven:$UNPROVEN"
+    if [ -z "$REQUIRE_RELEASED_IN" ]; then
+        log "REQUIRE_RELEASED_IN is not set; not checking what another host released"
+    elif [ "$UNPROVEN_GIVEN" != 1 ]; then
+        require_released "$digest"
     fi
 
     require_successful_ci "$sha"
@@ -948,6 +955,7 @@ cmd_deploy() {
         git --git-dir="$APP_BASE/repo.git" archive --format=tar "$sha" | tar -x -C "$staging"
     else
         tar -xzf "$ARTIFACT" -C "$staging"
+        [ "$(sha256sum < "$ARTIFACT" | cut -d' ' -f1)" = "$digest" ] || die "the artifact changed while it was being unpacked"
     fi
     [ -f "$staging/artisan" ] || die "the source has no artisan file"
     [ -z "$ARTIFACT" ] || verify_release_commit "$staging" "$sha"
@@ -985,14 +993,15 @@ cmd_deploy() {
         if [ -n "$prev" ]; then
             log "rolling back to $prev; applied migrations stay applied"
             activate "$prev"
+            record "$id" "deploy-failed rolled-back-to:$prev $source$unproven"
             plan_realtime "$prev"
             local broken=""
             install_realtime_nginx "$RELEASES/$prev" optional || { log "realtime nginx guard after rollback FAILED; run scripts/install-realtime-nginx.sh by hand"; broken="$broken,realtime-nginx-failed"; }
             reload_runtime || { log "runtime reload after rollback FAILED; run scripts/verify-units.sh"; broken="$broken,reload-failed"; }
             smoke || { log "smoke checks after rollback FAILED; the previous release is not healthy either"; broken="$broken,smoke-failed"; }
-            record "$id" "deploy-failed rolled-back-to:$prev${broken:+ ${broken#,}}"
+            [ -z "$broken" ] || record "$id" "deploy-failed rolled-back-to:$prev ${broken#,}"
         else
-            record "$id" "deploy-failed no-previous-release"
+            record "$id" "deploy-failed no-previous-release $source$unproven"
         fi
         die "release $id failed its $failed"
     fi
@@ -1007,7 +1016,15 @@ cmd_rollback() {
     active="$(current_id)"
     [ -n "$active" ] || die "no active release"
     target="${TARGET:-$(previous_id "$active")}"
-    [ -n "$target" ] || die "no release before $active"
+    if [ -z "$target" ]; then
+        local id older=""
+        while IFS= read -r id; do
+            [ "$id" = "$active" ] && break
+            older="$older $id"
+        done < <(release_ids)
+        [ -z "$older" ] || die "no release before $active is fit: every older one failed or was rolled back; name one:$older"
+        die "no release before $active"
+    fi
     [ "$target" != "$active" ] || die "$target is already active"
     [[ "$target" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7}$ ]] || die "not a release id: $target"
     [ -d "$RELEASES/$target" ] || die "no such release: $target"
