@@ -183,6 +183,15 @@ class SpeedReadingController extends Controller
             return ApiResponse::error('transcript_not_expected', 'auth.messages.request_rejected', 422);
         }
 
+        // DB-01: the start records the mode the reader *chose*, and openSpeech() can still
+        // fall back to tapping afterwards — a refused microphone, a token the service would
+        // not mint, a socket that never opened. A reading the recognizer never ran carries
+        // no request id, so the stored mode is downgraded to what actually marked it rather
+        // than badging a hand-tapped reading as recognizer-marked for good.
+        $markingMode = $run['mode'] === ReadingProbeSession::MODE_READ_ALOUD && $requestId === ''
+            ? ReadingProbeSession::MODE_TAP
+            : $run['mode'];
+
         if ($user !== null) {
             $this->speechTokens->spend($user, (string) $validated['play_token'], (int) $run['elapsed']);
         }
@@ -213,7 +222,7 @@ class SpeedReadingController extends Controller
             $score,
             $run['started_at'],
             $validated['reader_name'] ?? null,
-            $run['mode'],
+            $markingMode,
             $transcript === '' ? null : $transcript,
             $requestId === '' ? null : $requestId,
         );

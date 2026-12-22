@@ -19,10 +19,13 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int $wcpm
  * @property int $accuracy
  * @property array<int, array<string, mixed>> $marks
+ * @property string $marking_mode
+ * @property string|null $speech_request_id
  * @property \Illuminate\Support\Carbon $started_at
  * @property \Illuminate\Support\Carbon $submitted_at
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property-read ReadingPassage|null $passage
+ * @property-read ReadingProbeTranscript|null $transcript
  */
 class ReadingProbe extends Model
 {
