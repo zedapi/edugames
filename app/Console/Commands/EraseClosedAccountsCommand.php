@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Exceptions\AccountNoLongerErasableException;
 use App\Models\User;
 use App\Services\Profile\AccountErasureService;
 use App\Support\AccountDeletionWindow;
@@ -53,9 +54,10 @@ class EraseClosedAccountsCommand extends Command
 
         $seen = 0;
         $erased = 0;
+        $skipped = 0;
         $failed = 0;
 
-        $query->orderBy('id')->chunkById($chunk, function (Collection $users) use ($apply, $limit, &$seen, &$erased, &$failed): bool {
+        $query->orderBy('id')->chunkById($chunk, function (Collection $users) use ($apply, $limit, &$seen, &$erased, &$skipped, &$failed): bool {
             foreach ($users as $user) {
                 if ($limit !== null && $seen >= $limit) {
                     return false;
@@ -72,6 +74,10 @@ class EraseClosedAccountsCommand extends Command
                 try {
                     app(AccountErasureService::class)->erase($user);
                     $erased++;
+                } catch (AccountNoLongerErasableException $exception) {
+                    // A restore committed between this chunk's read and the erasure's lock.
+                    $skipped++;
+                    $this->line(sprintf('#%d left the closed window and was not erased', $user->getKey()));
                 } catch (Throwable $exception) {
                     $failed++;
                     report($exception);
@@ -83,11 +89,12 @@ class EraseClosedAccountsCommand extends Command
         });
 
         $this->info(sprintf(
-            '%s: %d account(s) past the %d-day window, %d erased, %d failed.',
+            '%s: %d account(s) past the %d-day window, %d erased, %d restored meanwhile, %d failed.',
             $apply ? 'Erased' : 'Preview',
             $seen,
             AccountDeletionWindow::windowDays(),
             $erased,
+            $skipped,
             $failed,
         ));
 
@@ -95,6 +102,7 @@ class EraseClosedAccountsCommand extends Command
             Log::info('profile.erase_closed_accounts', [
                 'seen' => $seen,
                 'erased' => $erased,
+                'skipped' => $skipped,
                 'failed' => $failed,
             ]);
         }

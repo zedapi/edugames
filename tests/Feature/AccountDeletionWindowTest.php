@@ -2,6 +2,7 @@
 
 use App\Models\ContentSet;
 use App\Enums\SubscriptionStatus;
+use App\Exceptions\AccountNoLongerErasableException;
 use App\Models\OrganizationJoinRequest;
 use App\Models\PaymentMethod;
 use App\Models\PaymentProvider;
@@ -21,6 +22,7 @@ use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -639,4 +641,65 @@ it('withdraws a pending join request when the account closes', function (): void
     expect($row->status)->toBe(OrganizationJoinRequest::STATUS_WITHDRAWN)
         ->and($row->decided_at)->not->toBeNull()
         ->and($row->decided_by_user_id)->toBeNull();
+});
+
+it('refuses to erase an account that was restored after the sweep selected it', function (): void {
+    $user = windowUser();
+
+    app(AccountDeletionService::class)->delete($user->fresh());
+
+    $selected = User::withTrashed()->findOrFail($user->getKey());
+
+    app(AccountRestoreService::class)->restore($selected->fresh(), AccountRestoreService::VIA_SUPPORT);
+
+    expect(fn () => app(AccountErasureService::class)->erase($selected))
+        ->toThrow(AccountNoLongerErasableException::class);
+
+    $row = User::withTrashed()->findOrFail($user->getKey());
+
+    expect($row->identity_erased_at)->toBeNull()
+        ->and($row->deleted_at)->toBeNull()
+        ->and($row->email)->toBe($user->email);
+});
+
+it('counts an account restored mid-sweep as skipped, not failed', function (): void {
+    $user = windowUser();
+
+    app(AccountDeletionService::class)->delete($user->fresh());
+
+    // The row the sweep selects: past the window, closed by its holder, not yet erased. The
+    // restore commits between that read and the erasure's lock, which the service sees and
+    // this process cannot interleave, so the refusal it raises stands in for it here.
+    User::withTrashed()->whereKey($user->getKey())->update(['deleted_at' => now()->subDays(40)]);
+
+    $this->instance(AccountErasureService::class, new class extends AccountErasureService
+    {
+        public function __construct()
+        {
+        }
+
+        public function erase(User $user): array
+        {
+            throw new AccountNoLongerErasableException();
+        }
+    });
+
+    $this->artisan('profile:erase-closed-accounts', ['--apply' => true])
+        ->expectsOutputToContain('left the closed window')
+        ->assertExitCode(0);
+
+    expect(User::withTrashed()->findOrFail($user->getKey())->identity_erased_at)->toBeNull();
+});
+
+it('refuses the erasure when the gift fingerprint table is missing', function (): void {
+    $user = windowUser();
+
+    app(AccountDeletionService::class)->delete($user->fresh());
+
+    Schema::drop('gift_address_fingerprints');
+
+    expect(fn () => app(AccountErasureService::class)->erase(User::withTrashed()->findOrFail($user->getKey())))
+        ->toThrow(RuntimeException::class);
+
+    expect(User::withTrashed()->findOrFail($user->getKey())->identity_erased_at)->toBeNull();
 });
