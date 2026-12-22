@@ -54,6 +54,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\Chess\ChessPageController;
+use App\Http\Controllers\SpeechTokenController;
 use App\Http\Controllers\SpeedReadingController;
 use App\Http\Controllers\SupportController;
 use App\Http\Controllers\SupportRefundRequestController;
@@ -116,7 +117,7 @@ Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])
     ->name('auth.google.callback');
 
 Route::post('/auth/google/one-tap', [GoogleAuthController::class, 'oneTap'])
-    ->middleware(['guest', 'throttle:20,1'])
+    ->middleware(['guest', 'throttle:auth.google.one-tap'])
     ->name('auth.google.one-tap');
 
 require base_path('routes/payment_webhooks.php');
@@ -952,6 +953,10 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->whereUuid('passage')
         ->name('games.speed-reading.start');
 
+    Route::post('/games/speech/token', [SpeechTokenController::class, 'store'])
+        ->middleware(['auth', 'browser.api', 'speech.enabled', 'throttle:speech.token'])
+        ->name('games.speech.token');
+
     Route::post('/games/speed-reading/{passage}/probes', [SpeedReadingController::class, 'storeProbe'])
         ->middleware(['games.refusals:speed-reading,result', 'throttle:games.play'])
         ->whereUuid('passage')
@@ -1196,8 +1201,6 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         Route::get('/register', [AuthController::class, 'showSignUp'])->name('register');
         Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:auth.login');
         Route::post('/register', [AuthController::class, 'register'])->middleware(['registration.open', 'throttle:auth.register']);
-        Route::get('/register/google-one-tap', [GoogleAuthController::class, 'showOneTapRegistration'])->name('register.google-one-tap');
-        Route::post('/register/google-one-tap', [GoogleAuthController::class, 'completeOneTapRegistration'])->middleware(['registration.open', 'throttle:auth.register']);
         Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('forgot-password');
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth.password-reset.request');
         Route::get('/forgot-password/verify', [AuthController::class, 'showForgotPasswordVerify'])->name('forgot-password.verify');

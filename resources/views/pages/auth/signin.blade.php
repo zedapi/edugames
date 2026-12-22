@@ -35,6 +35,9 @@
                                 @endif
                             </div>
                         @endif
+                        <p id="signin-legal-consent" class="mb-4 text-xs leading-5 text-gray-500 dark:text-gray-400">
+                            @include('partials.auth.legal-consent-text', ['textKey' => 'auth.legal_consent'])
+                        </p>
                         @include('partials.auth.google-one-tap', ['context' => 'signin'])
 
                         <div>
@@ -152,10 +155,6 @@
                                     </div>
                                 </div>
                             </form>
-
-                            <p id="signin-legal-consent" class="mt-4 text-xs leading-5 text-gray-500 dark:text-gray-400">
-                                @include('partials.auth.legal-consent-text', ['textKey' => 'auth.legal_consent'])
-                            </p>
 
                             <div class="mt-4">
                                 @if ($registrationEnabled)

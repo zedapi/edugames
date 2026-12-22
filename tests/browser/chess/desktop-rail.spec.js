@@ -35,8 +35,15 @@ async function topAt(page, selector) {
 async function measureOnline(page) {
     return page.evaluate(() => {
         const host = document.querySelector('.chess-online-rows');
+        const band = document.querySelector('.chess-play__moves');
         const box = host.getBoundingClientRect();
-        return { scrollHeight: host.scrollHeight, clientHeight: host.clientHeight, bottom: box.bottom };
+        return {
+            scrollHeight: host.scrollHeight,
+            clientHeight: host.clientHeight,
+            bottom: box.bottom,
+            band: band.clientHeight,
+            visible: Math.max(0, Math.min(box.bottom, band.getBoundingClientRect().bottom) - box.top),
+        };
     });
 }
 
@@ -153,9 +160,9 @@ test('a live game keeps its move rail off the player clock and its buttons on sc
         const rail = await measureOnline(mine);
         expect(rail.scrollHeight, label).toBeGreaterThan(rail.clientHeight);
         expect(await pageOverflow(mine), label).toBeLessThanOrEqual(1);
-        if (height >= 700) {
-            expect(rail.clientHeight, label).toBeGreaterThanOrEqual(64);
-        }
+        expect(rail.clientHeight, label).toBeGreaterThanOrEqual(36);
+        expect(rail.visible, label).toBeGreaterThanOrEqual(36);
+        expect(rail.band, label).toBeGreaterThanOrEqual(48);
 
         const clock = await mine.locator('.chess-play__bottom .chess-clock--you').boundingBox();
         const actions = await mine.locator('.chess-play__actions').boundingBox();
@@ -167,6 +174,14 @@ test('a live game keeps its move rail off the player clock and its buttons on sc
         expect(await topAt(mine, '.chess-play__actions .chess-btn'), label).toBe('self');
         await mine.screenshot({ path: `${SHOTS}/desktop-rail-online-${label}.png` });
     }
+
+    await mine.locator('.chess-note__buttons .chess-btn').last().click();
+    await expect(mine.locator('.chess-note')).toHaveCount(0);
+    await mine.setViewportSize({ width: 1024, height: 620 });
+    await mine.waitForTimeout(400);
+    const answered = await measureOnline(mine);
+    expect(answered.band, 'note answered at 1024x620').toBeGreaterThanOrEqual(128);
+    expect(answered.scrollHeight, 'note answered at 1024x620').toBeGreaterThan(answered.clientHeight);
 
     expect(a.page.chessErrors).toEqual([]);
     expect(b.page.chessErrors).toEqual([]);

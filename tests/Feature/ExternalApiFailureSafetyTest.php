@@ -49,6 +49,7 @@ it('keeps an explicit inventory of application HTTP clients', function (): void 
         'app/Services/Notifications/TelegramBotApiClient.php',
         'app/Services/Presentation/DeckProviderClient.php',
         'app/Services/Security/RecaptchaVerifier.php',
+        'app/Services/Speech/SpeechTokenService.php',
         'app/Services/Support/Ai/AiSupportProviderClient.php',
         'app/Services/VideoLesson/YouTubeOEmbedService.php',
     ]);
@@ -64,6 +65,7 @@ it('rejects raw external failure text outside narrow business-data reads', funct
         'app/Http/Controllers/EmailEventWebhookController.php',
         'app/Http/Controllers/GameMediaController.php',
         'app/Http/Controllers/TelegramWebhookController.php',
+        'app/Jobs/ImportGoogleProfileAvatar.php',
         'app/Jobs/SendContactMessageAlertJob.php',
         'app/Services/Library/LibraryBookDirectoryImporter.php',
         'app/Services/Library/LibraryCoverAttacher.php',

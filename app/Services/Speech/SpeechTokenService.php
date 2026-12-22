@@ -1,0 +1,173 @@
+<?php
+
+namespace App\Services\Speech;
+
+use App\Models\User;
+use App\Services\Games\GameSessionState;
+use App\Services\Reading\ReadingProbeSession;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+final class SpeechTokenService
+{
+    private const RUN_KEY = 'speech:run';
+
+    public function __construct(private readonly GameSessionState $state) {}
+
+    /**
+     * @return array{token: string, expires_at: int}
+     */
+    public function mint(User $user, string $runToken): array
+    {
+        $ttl = $this->ttl();
+
+        if (max(ReadingProbeSession::durations()) >= $ttl) {
+            Log::warning('speech.token.ttl_below_run', ['ttl' => $ttl]);
+
+            throw new SpeechRefused('speech_unavailable', 503);
+        }
+
+        $this->claimRun($user, $runToken, $ttl);
+        $this->charge($user, $runToken);
+
+        return $this->issue($ttl);
+    }
+
+    public function release(User $user, string $runToken): void
+    {
+        $scope = $this->state->userScope((int) $user->getKey());
+        $held = $this->state->getIn($scope, self::RUN_KEY);
+
+        if (is_string($held) && hash_equals($held, $runToken)) {
+            $this->state->forgetIn($scope, self::RUN_KEY);
+        }
+    }
+
+    public function spend(User $user, string $runToken, int $seconds): void
+    {
+        $scope = $this->state->userScope((int) $user->getKey());
+        $reserved = $this->reservation();
+
+        $this->state->exclusivelyIn($scope, $this->dayKey(), function () use ($scope, $reserved, $seconds): void {
+            $spent = (int) $this->state->getIn($scope, $this->dayKey());
+            $refund = max(0, $reserved - max(0, $seconds));
+
+            $this->state->putIn($scope, $this->dayKey(), max(0, $spent - $refund), $this->secondsLeftToday());
+        });
+
+        $this->release($user, $runToken);
+    }
+
+    public function dailySecondsLeft(User $user): int
+    {
+        $scope = $this->state->userScope((int) $user->getKey());
+
+        return max(0, $this->dailyLimit() - (int) $this->state->getIn($scope, $this->dayKey()));
+    }
+
+    private function claimRun(User $user, string $runToken, int $ttl): void
+    {
+        $scope = $this->state->userScope((int) $user->getKey());
+
+        $this->state->exclusivelyIn($scope, self::RUN_KEY, function () use ($scope, $runToken, $ttl): void {
+            $held = $this->state->getIn($scope, self::RUN_KEY);
+
+            if (is_string($held) && $held !== '' && ! hash_equals($held, $runToken)) {
+                throw new SpeechRefused('speech_session_in_use', 429, 10);
+            }
+
+            $this->state->putIn($scope, self::RUN_KEY, $runToken, $ttl);
+        });
+    }
+
+    private function charge(User $user, string $runToken): void
+    {
+        $scope = $this->state->userScope((int) $user->getKey());
+        $chargeKey = 'speech:charged:'.hash('sha256', $runToken);
+        $reservation = $this->reservation();
+        $limit = $this->dailyLimit();
+        $dayKey = $this->dayKey();
+
+        $this->state->exclusivelyIn($scope, $dayKey, function () use ($scope, $chargeKey, $reservation, $limit, $dayKey): void {
+            $spent = (int) $this->state->getIn($scope, $dayKey);
+
+            if ($this->state->getIn($scope, $chargeKey) !== null) {
+                return;
+            }
+
+            if ($spent + $reservation > $limit) {
+                throw new SpeechRefused('speech_daily_limit', 429, $this->secondsLeftToday());
+            }
+
+            $this->state->putIn($scope, $dayKey, $spent + $reservation, $this->secondsLeftToday());
+            $this->state->putIn($scope, $chargeKey, true, ReadingProbeSession::MAX_ELAPSED_SECONDS);
+        });
+    }
+
+    /**
+     * @return array{token: string, expires_at: int}
+     */
+    private function issue(int $ttl): array
+    {
+        $key = trim((string) config('speech.key'));
+        $url = trim((string) config('speech.mint_url'));
+
+        if ($key === '' || $url === '') {
+            throw new SpeechRefused('speech_unavailable', 503);
+        }
+
+        try {
+            $response = Http::withToken($key)
+                ->acceptJson()
+                ->connectTimeout(max(1, (int) ceil($this->timeout())))
+                ->timeout($this->timeout())
+                ->post($url, ['scopes' => ['stt', 'tts'], 'ttl' => $ttl]);
+        } catch (Throwable $exception) {
+            Log::warning('speech.token.mint_failed', ['reason' => class_basename($exception)]);
+
+            throw new SpeechRefused('speech_unavailable', 503);
+        }
+
+        $token = (string) $response->json('token', '');
+        $expiresAt = (int) $response->json('expires_at', 0);
+
+        if (! $response->successful() || $token === '' || $expiresAt <= 0) {
+            Log::warning('speech.token.mint_refused', ['status' => $response->status()]);
+
+            throw new SpeechRefused('speech_unavailable', 503);
+        }
+
+        return ['token' => $token, 'expires_at' => $expiresAt];
+    }
+
+    private function dayKey(): string
+    {
+        return 'speech:day:'.now()->toDateString();
+    }
+
+    private function dailyLimit(): int
+    {
+        return max(0, (int) config('speech.daily_seconds_per_reader'));
+    }
+
+    private function reservation(): int
+    {
+        return max(ReadingProbeSession::durations());
+    }
+
+    private function ttl(): int
+    {
+        return max(60, (int) config('speech.token_ttl_seconds'));
+    }
+
+    private function timeout(): float
+    {
+        return max(0.2, ((int) config('speech.mint_timeout_ms')) / 1000);
+    }
+
+    private function secondsLeftToday(): int
+    {
+        return max(60, now()->endOfDay()->getTimestamp() - now()->getTimestamp() + 1);
+    }
+}

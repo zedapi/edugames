@@ -108,6 +108,38 @@ class AdminImpersonationService
         if ($actor->is($target) || ! $actor->isSuperAdmin() || ! $actor->can('update', $target)) {
             throw new AuthorizationException;
         }
+
+        if ($actor->isBanned() || $target->trashed()) {
+            throw new AuthorizationException;
+        }
+
+        // Entering the site as another administrator belongs to one account, and that
+        // account is entered by nobody. Without a configured id nobody is entered at all.
+        $ownerId = (int) config('admin.impersonation.administrator_actor_id');
+
+        if ($ownerId <= 0) {
+            throw new AuthorizationException;
+        }
+
+        if ((int) $target->getKey() === $ownerId
+            || ($target->hasAdminAccess() && (int) $actor->getKey() !== $ownerId)) {
+            throw new AuthorizationException;
+        }
+    }
+
+    public function mayImpersonate(?User $actor, User $target): bool
+    {
+        if (! $actor instanceof User) {
+            return false;
+        }
+
+        try {
+            $this->assertMayImpersonate($actor, $target);
+        } catch (AuthorizationException) {
+            return false;
+        }
+
+        return true;
     }
 
     private function issueHandoff(User $actor, User $target, ?string $returnUrl): string

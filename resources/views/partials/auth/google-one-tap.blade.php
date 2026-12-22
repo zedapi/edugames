@@ -55,7 +55,7 @@
                                 return;
                             }
 
-                            const redirectCodes = ['registration_closed', 'registration_required', 'google_identity_mismatch'];
+                            const redirectCodes = ['registration_closed', 'registration_required', 'registration_unavailable', 'google_identity_mismatch'];
 
                             if (result.status === 403 && redirectCodes.includes(payload.code) && payload.redirect) {
                                 window.location.assign(payload.redirect);
