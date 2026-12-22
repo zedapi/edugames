@@ -336,6 +336,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'library.enabled' => \App\Http\Middleware\EnsureLibraryEnabled::class,
             'library.preview' => \App\Http\Middleware\EnsureLibraryPreviewViewer::class,
             'registration.open' => \App\Http\Middleware\EnsureRegistrationIsOpen::class,
+            'speech.enabled' => \App\Http\Middleware\EnsureSpeechEnabled::class,
             'subscription.active' => \App\Http\Middleware\RequireActiveSubscription::class,
             'support.headers' => \App\Http\Middleware\ValidateSupportRequestHeaders::class,
             'impersonation.critical' => \App\Http\Middleware\RejectCriticalActionsDuringImpersonation::class,

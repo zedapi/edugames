@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
+use App\Services\Speech\SpeechEndpoints;
 
 class SetSecurityHeaders
 {
@@ -27,6 +28,10 @@ class SetSecurityHeaders
 
         if ($request->routeIs('games.online', 'games.online.watch')) {
             $permissionsPolicy = 'accelerometer=(), camera=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), payment=(), usb=(), browsing-topics=()';
+        }
+
+        if ($this->speechEnabled() && $request->routeIs('games.speed-reading.play')) {
+            $permissionsPolicy = 'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), payment=(), usb=(), browsing-topics=()';
         }
 
         $headers = [
@@ -267,6 +272,7 @@ class SetSecurityHeaders
             'https://accounts.google.com',
             ...$this->localRealtimeConnectSources(),
             ...$this->configuredRealtimeConnectSources(),
+            ...$this->speechConnectSources(),
             ...$this->localViteConnectSources(),
             ...$this->assetOriginSources(),
             ...$this->adsenseConnectSources(),
@@ -452,6 +458,30 @@ class SetSecurityHeaders
     private function chessEnabled(): bool
     {
         return (bool) config('chess.enabled', false);
+    }
+
+    private function speechEnabled(): bool
+    {
+        return (bool) config('speech.enabled', false);
+    }
+
+    /**
+     * The read-aloud socket is first-party, and `'self'` has not reliably covered a
+     * `wss://` connection to the page's own origin, so the origin is named while the
+     * feature is on and named nowhere while it is off. `SpeechEndpoints` owns the
+     * authority the board's script opens, so the two cannot drift apart.
+     *
+     * @return array<int, string>
+     */
+    private function speechConnectSources(): array
+    {
+        if (! $this->speechEnabled()) {
+            return [];
+        }
+
+        $origin = SpeechEndpoints::socketOrigin();
+
+        return $origin === '' ? [] : [$origin];
     }
 
     /**

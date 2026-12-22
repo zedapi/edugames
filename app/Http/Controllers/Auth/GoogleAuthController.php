@@ -8,6 +8,7 @@ use App\Exceptions\GoogleRegistrationRequiredException;
 use App\Exceptions\LegalArchiveUnavailableException;
 use App\Exceptions\RegistrationClosedException;
 use App\Http\Controllers\Controller;
+use App\Jobs\ImportGoogleProfileAvatar;
 use App\Models\User;
 use App\Services\Audit\UserAuditLogService;
 use App\Services\Auth\AuthenticatedSessionService;
@@ -25,6 +26,7 @@ use App\Support\GoogleOneTap;
 use App\Support\Localization;
 use App\Support\QueryParam;
 use App\Support\RecentAuthentication;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,19 +34,16 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
+use RuntimeException;
 use Throwable;
 
 class GoogleAuthController extends Controller
 {
-    private const ONE_TAP_CLAIM_KEY = 'auth.one_tap_claim';
-
-    private const ONE_TAP_CLAIM_MINUTES = 5;
-
     private const ACCOUNT_DELETE_INTENT = 'auth.google_delete_intent';
 
     public function __construct(
@@ -234,8 +233,6 @@ class GoogleAuthController extends Controller
             );
             $created = $user->wasRecentlyCreated;
             $auditUser = $user;
-            $failureReason = 'google_avatar_sync_failed';
-            $this->avatars->sync($user, $profile);
         } catch (ValidationException $exception) {
             if (! $this->isAccountOwnerAction($action)) {
                 $this->recordGoogleLoginFailure(
@@ -337,6 +334,7 @@ class GoogleAuthController extends Controller
             if ($created) {
                 $this->welcomeMail->send($user->refresh(), app()->getLocale());
             }
+            ImportGoogleProfileAvatar::dispatch((int) $user->getKey(), $this->avatars->pictureUrlFromProfile($profile), $this->avatars->providerIdFromProfile($profile));
         } catch (Throwable $e) {
             Log::warning('google.oauth.post_login_side_effect_failed', ['user_id' => $user->getKey(), 'exception' => $e::class]);
         }
@@ -427,6 +425,9 @@ class GoogleAuthController extends Controller
         $auditUser = null;
         $auditIdentifier = null;
         $failureReason = 'google_token_invalid';
+        $registrationAllowed = (bool) config('edugames.google.one_tap_registration', false);
+        $registrationKey = 'google-one-tap.registrations|'.($request->ip() ?: 'unknown');
+        $registrationThrottled = $registrationAllowed && RateLimiter::tooManyAttempts($registrationKey, 60);
 
         try {
             $profile = $this->verifyGoogleIdToken($validated['credential'], $clientId);
@@ -447,10 +448,11 @@ class GoogleAuthController extends Controller
             }
 
             $failureReason = 'google_profile_invalid';
-            $user = $this->users->findGoogleUserForSignIn($profile);
+            $user = $registrationAllowed && ! $registrationThrottled
+                ? $this->users->findOrCreateGoogleUser($profile, ConsentContext::fromRequest($request, 'google_one_tap'))
+                : $this->users->findGoogleUserForSignIn($profile);
+            $created = $user->wasRecentlyCreated;
             $auditUser = $user;
-            $failureReason = 'google_avatar_sync_failed';
-            $this->avatars->sync($user, $profile);
         } catch (ValidationException $exception) {
             $this->recordGoogleLoginFailure(
                 $request,
@@ -484,9 +486,13 @@ class GoogleAuthController extends Controller
                 $auditIdentifier,
             );
 
+            $message = __('auth.messages.registration_closed');
+            $request->session()->flash('error', $message);
+            $request->session()->flash('google_one_tap_paused', true);
+
             return response()->json([
                 'code' => 'registration_closed',
-                'message' => __('auth.messages.registration_closed'),
+                'message' => $message,
                 'redirect' => $this->registration->closedRedirectUrl(),
             ], 403);
         } catch (GoogleAccountRestoreOfferedException) {
@@ -504,6 +510,24 @@ class GoogleAuthController extends Controller
                 'redirect' => Localization::path('/account/restore'),
             ], 403);
         } catch (GoogleRegistrationRequiredException) {
+            if ($registrationThrottled) {
+                $this->recordGoogleLoginFailure(
+                    $request,
+                    'google_one_tap',
+                    'registration_throttled',
+                    $auditUser,
+                    $auditIdentifier,
+                );
+
+                $retryAfter = RateLimiter::availableIn($registrationKey);
+                $message = (string) __('auth.messages.too_many_attempts', ['minutes' => max(1, (int) ceil($retryAfter / 60))]);
+
+                return response()->json([
+                    'message' => $message,
+                    'errors' => ['google' => [$message]],
+                ], 429, ['Retry-After' => $retryAfter]);
+            }
+
             $this->recordGoogleLoginFailure(
                 $request,
                 'google_one_tap',
@@ -512,18 +536,66 @@ class GoogleAuthController extends Controller
                 $auditIdentifier,
             );
 
-            $redirect = Localization::path('/register');
-
-            if ((bool) config('edugames.google.one_tap_registration', false) && is_array($profile ?? null)) {
-                $request->session()->migrate(true);
-                $this->storeOneTapClaim($request, $profile);
-                $redirect = Localization::path('/register/google-one-tap');
-            }
+            $message = __('auth.messages.google_registration_required');
+            $request->session()->flash('error', $message);
+            $request->session()->flash('google_one_tap_paused', true);
 
             return response()->json([
                 'code' => 'registration_required',
-                'message' => __('auth.messages.google_registration_required'),
-                'redirect' => $redirect,
+                'message' => $message,
+                'redirect' => Localization::path('/register'),
+            ], 403);
+        } catch (LegalArchiveUnavailableException $e) {
+            $this->recordGoogleLoginFailure(
+                $request,
+                'google_one_tap',
+                'legal_archive_unavailable',
+                $auditUser,
+                $auditIdentifier,
+            );
+
+            Log::warning('google.one_tap.registration_failed', ['exception' => $e::class]);
+
+            $message = __('auth.messages.registration_unavailable');
+            $request->session()->flash('error', $message);
+            $request->session()->flash('google_one_tap_paused', true);
+
+            return response()->json([
+                'code' => 'registration_unavailable',
+                'message' => $message,
+                'redirect' => Localization::path('/register'),
+            ], 403);
+        } catch (UniqueConstraintViolationException) {
+            $this->recordGoogleLoginFailure(
+                $request,
+                'google_one_tap',
+                'registration_conflict',
+                $auditUser,
+                $auditIdentifier,
+            );
+
+            throw ValidationException::withMessages([
+                'google' => __('auth.messages.google_failed'),
+            ]);
+        } catch (RuntimeException $e) {
+            $this->recordGoogleLoginFailure(
+                $request,
+                'google_one_tap',
+                'registration_failed',
+                $auditUser,
+                $auditIdentifier,
+            );
+
+            Log::warning('google.one_tap.registration_failed', ['exception' => $e::class]);
+
+            $message = __('auth.messages.registration_unavailable');
+            $request->session()->flash('error', $message);
+            $request->session()->flash('google_one_tap_paused', true);
+
+            return response()->json([
+                'code' => 'registration_unavailable',
+                'message' => $message,
+                'redirect' => Localization::path('/register'),
             ], 403);
         } catch (Throwable $e) {
             $this->recordGoogleLoginFailure(
@@ -554,6 +626,7 @@ class GoogleAuthController extends Controller
             $user,
             false,
             'google_one_tap',
+            $created,
         );
 
         try {
@@ -666,51 +739,20 @@ class GoogleAuthController extends Controller
             if ($created) {
                 $this->welcomeMail->send($user->refresh(), app()->getLocale());
             }
+            ImportGoogleProfileAvatar::dispatch((int) $user->getKey(), $this->avatars->pictureUrlFromProfile($profile), $this->avatars->providerIdFromProfile($profile));
         } catch (Throwable $e) {
             Log::warning('google.oauth.post_login_side_effect_failed', ['user_id' => $user->getKey(), 'exception' => $e::class]);
         }
 
         if ($created) {
+            RateLimiter::hit($registrationKey, 3600);
             $this->guestQuota->recordRegistration($request);
             AnalyticsGoals::queue(AnalyticsGoals::REGISTER_COMPLETE);
         }
 
-        return redirect()->intended($this->users->afterLoginPath());
-    }
-
-    /**
-     * @param  array<string, mixed>  $profile
-     */
-    private function storeOneTapClaim(Request $request, array $profile): void
-    {
-        $request->session()->put(self::ONE_TAP_CLAIM_KEY, [
-            'id' => Str::random(64),
-            'expires_at' => now()->addMinutes(self::ONE_TAP_CLAIM_MINUTES)->timestamp,
-            'profile' => array_intersect_key($profile, array_flip(['sub', 'email', 'email_verified', 'name', 'given_name', 'family_name', 'picture'])),
+        return response()->json([
+            'redirect' => session()->pull('url.intended', $this->users->afterLoginPath()),
         ]);
-    }
-
-    /**
-     * @return array{id: string, expires_at: int, profile: array<string, mixed>}|null
-     */
-    private function currentOneTapClaim(Request $request): ?array
-    {
-        if (! (bool) config('edugames.google.one_tap_registration', false)) {
-            return null;
-        }
-
-        $claim = $request->session()->get(self::ONE_TAP_CLAIM_KEY);
-
-        if (! is_array($claim)
-            || ! is_string($claim['id'] ?? null)
-            || (int) ($claim['expires_at'] ?? 0) <= now()->timestamp
-            || ! is_array($claim['profile'] ?? null)
-            || trim((string) ($claim['profile']['sub'] ?? '')) === ''
-            || trim((string) ($claim['profile']['email'] ?? '')) === '') {
-            return null;
-        }
-
-        return $claim;
     }
 
     /**

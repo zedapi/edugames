@@ -27,10 +27,9 @@ class ConsentService
     }
 
     /**
-     * The act that creates an account, which may only ever be the whole configured set: a narrowed
-     * context here would register somebody on a partial acceptance, the act O-110 removed from the
-     * One Tap card. A caller with a legitimate subset — a renewal re-acceptance — uses
-     * `recordAcceptance()` instead.
+     * The act that creates an account, which may only ever be the whole configured set: a partial
+     * acceptance never registers anybody. A caller with a legitimate subset — a renewal
+     * re-acceptance — uses `recordAcceptance()` instead.
      */
     public function recordRegistrationAcceptance(User $user, ConsentContext $context): void
     {

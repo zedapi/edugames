@@ -22,6 +22,7 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     config()->set('broadcasting.default', 'null');
+    config()->set('admin.impersonation.administrator_actor_id', 9_999_999);
 });
 
 function impersonationStartRequest(User $target): Request

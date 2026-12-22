@@ -1,0 +1,234 @@
+<?php
+
+use App\Models\Plan;
+use App\Models\ReadingPassage;
+use App\Models\Subscription;
+use App\Models\User;
+use App\Services\Reading\ReadingPassageText;
+use Database\Seeders\PlansSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    $this->withHeaders(trustedBrowserContextHeaders());
+    $this->seed(PlansSeeder::class);
+    config()->set('speech.enabled', true);
+    config()->set('speech.key', 'sk_speech_00000001_'.str_repeat('a', 43));
+    config()->set('speech.languages', ['uz']);
+    config()->set('speech.daily_seconds_per_reader', 1800);
+
+    Http::preventStrayRequests();
+});
+
+function fakeMintOk(): void
+{
+    Http::fake([
+        '*/v1/tokens' => Http::response([
+            'token' => 'st_speech_'.str_repeat('p', 40).'.'.str_repeat('s', 43),
+            'expires_at' => now()->addMinutes(5)->getTimestamp(),
+        ]),
+    ]);
+}
+
+function speechReader(string $planCode = 'premium'): User
+{
+    $user = User::factory()->create();
+    $plan = Plan::query()->where('code', $planCode)->firstOrFail();
+    $now = now();
+
+    Subscription::query()->create([
+        'user_id' => $user->id,
+        'plan_id' => $plan->id,
+        'status' => 'active',
+        'source' => 'test',
+        'starts_at' => $now,
+        'ends_at' => $now->copy()->addMonth()->endOfDay(),
+        'current_period_starts_at' => $now,
+        'current_period_ends_at' => $now->copy()->addMonth()->endOfDay(),
+    ]);
+
+    $user->unsetRelation('activeSubscription');
+
+    return $user;
+}
+
+function speechPassage(array $overrides = []): ReadingPassage
+{
+    $body = 'Bir kuni kichkina quyon ormonga chiqdi va katta daraxtni kordi';
+
+    return ReadingPassage::query()->create(array_merge([
+        'public_id' => (string) Str::uuid(),
+        'user_id' => null,
+        'title' => 'Quyon',
+        'language' => 'uz',
+        'body' => $body,
+        'word_count' => ReadingPassageText::wordCount($body),
+        'visibility' => ReadingPassage::VISIBILITY_PUBLIC,
+        'source' => ReadingPassage::SOURCE_MANUAL,
+    ], $overrides));
+}
+
+function speechRun(ReadingPassage $passage): string
+{
+    $response = test()->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start');
+    $response->assertOk();
+
+    return (string) $response->json('data.play_token');
+}
+
+function mintSpeechToken(ReadingPassage $passage, string $playToken, array $overrides = [])
+{
+    return test()->postJson('/uz/games/speech/token', array_merge([
+        'passage' => $passage->public_id,
+        'play_token' => $playToken,
+        'language' => 'uz',
+    ], $overrides));
+}
+
+it('mints a short-lived token for a paying reader and never returns the key', function (): void {
+    fakeMintOk();
+    $passage = speechPassage();
+    $this->actingAs(speechReader());
+
+    $response = mintSpeechToken($passage, speechRun($passage));
+
+    $response->assertOk();
+    expect((string) $response->json('data.token'))->toStartWith('st_speech_');
+    expect((int) $response->json('data.expires_at'))->toBeGreaterThan(now()->getTimestamp());
+    expect($response->getContent())->not->toContain('sk_speech_');
+    expect($response->headers->get('Cache-Control'))->toContain('no-store');
+});
+
+it('refuses a free account at the mint, not only in the markup', function (): void {
+    $passage = speechPassage();
+    $this->actingAs(speechReader('free'));
+
+    mintSpeechToken($passage, speechRun($passage))
+        ->assertStatus(402)
+        ->assertJsonPath('code', 'subscription_required');
+
+    Http::assertNothingSent();
+});
+
+it('refuses a guest before any run exists', function (): void {
+    $passage = speechPassage();
+
+    mintSpeechToken($passage, str_repeat('a', 40))->assertStatus(401);
+
+    Http::assertNothingSent();
+});
+
+it('is absent while the flag is off', function (): void {
+    config()->set('speech.enabled', false);
+    $passage = speechPassage();
+    $this->actingAs(speechReader());
+
+    mintSpeechToken($passage, speechRun($passage))->assertStatus(404);
+
+    Http::assertNothingSent();
+});
+
+it('refuses a passage in a language that was never measured', function (): void {
+    $passage = speechPassage(['language' => 'de']);
+    $this->actingAs(speechReader());
+
+    mintSpeechToken($passage, speechRun($passage), ['language' => 'de'])->assertStatus(422);
+
+    Http::assertNothingSent();
+});
+
+it('refuses a play token the reader never started', function (): void {
+    $passage = speechPassage();
+    $this->actingAs(speechReader());
+
+    mintSpeechToken($passage, str_repeat('b', 40))
+        ->assertStatus(403)
+        ->assertJsonPath('code', 'invalid_play_token');
+
+    Http::assertNothingSent();
+});
+
+it('lets the same run mint again after a dropped socket', function (): void {
+    fakeMintOk();
+    $passage = speechPassage();
+    $this->actingAs(speechReader());
+    $run = speechRun($passage);
+
+    mintSpeechToken($passage, $run)->assertOk();
+    mintSpeechToken($passage, $run)->assertOk();
+});
+
+it('refuses a second reading while one is still open', function (): void {
+    fakeMintOk();
+    $passage = speechPassage();
+    $this->actingAs(speechReader());
+    $first = speechRun($passage);
+    $second = speechRun($passage);
+
+    mintSpeechToken($passage, $first)->assertOk();
+    mintSpeechToken($passage, $second)
+        ->assertStatus(429)
+        ->assertJsonPath('code', 'speech_session_in_use');
+});
+
+it('refuses once the day is spent and charges a run once', function (): void {
+    fakeMintOk();
+    config()->set('speech.daily_seconds_per_reader', 360);
+    $passage = speechPassage();
+    $this->actingAs($reader = speechReader());
+    $tokens = app(App\Services\Speech\SpeechTokenService::class);
+
+    $first = speechRun($passage);
+    mintSpeechToken($passage, $first)->assertOk();
+    mintSpeechToken($passage, $first)->assertOk();
+    expect($tokens->dailySecondsLeft($reader))->toBe(180);
+
+    $tokens->release($reader, $first);
+    $second = speechRun($passage);
+    mintSpeechToken($passage, $second)->assertOk();
+    expect($tokens->dailySecondsLeft($reader))->toBe(0);
+
+    $tokens->release($reader, $second);
+    mintSpeechToken($passage, speechRun($passage))
+        ->assertStatus(429)
+        ->assertJsonPath('code', 'speech_daily_limit');
+});
+
+it('falls back to Tap when the service does not answer', function (): void {
+    Http::fake(['*/v1/tokens' => Http::response(['code' => 'NOT_READY'], 503)]);
+    $passage = speechPassage();
+    $this->actingAs(speechReader());
+
+    mintSpeechToken($passage, speechRun($passage))
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'speech_unavailable');
+});
+
+it('gives the day back when a reading is shorter than the reservation', function (): void {
+    fakeMintOk();
+    $passage = speechPassage();
+    $this->actingAs($reader = speechReader());
+    $tokens = app(App\Services\Speech\SpeechTokenService::class);
+    $run = speechRun($passage);
+
+    mintSpeechToken($passage, $run)->assertOk();
+    expect($tokens->dailySecondsLeft($reader))->toBe(1620);
+
+    $tokens->spend($reader, $run, 40);
+    expect($tokens->dailySecondsLeft($reader))->toBe(1760);
+});
+
+it('opens the microphone on the reading board only while the feature is on', function (): void {
+    $passage = speechPassage();
+
+    config()->set('speech.enabled', false);
+    expect((string) $this->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->headers->get('Permissions-Policy'))
+        ->toContain('microphone=()');
+
+    config()->set('speech.enabled', true);
+    expect((string) $this->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->headers->get('Permissions-Policy'))
+        ->toContain('microphone=(self)');
+});

@@ -28,6 +28,8 @@
             submitUrl: @js($submitUrl),
             hubUrl: @js($hubUrl),
             wordTotal: @js($passage->word_count),
+            readAloudState: @js($readAloud),
+            speech: @js($readAloudConfig),
             durations: @js($durations),
             soundBase: @js(asset('assets/speed-reading/sound')),
             messages: {
@@ -240,6 +242,51 @@
                         </span>
                     </span>
                 </div>
+
+                @if ($readAloud !== \App\Services\Speech\ReadAloudAvailability::ABSENT)
+                    <div>
+                        <p class="sread-prepare__label" id="speed-reading-mode-label">{{ __('speed_reading.board.mode') }}</p>
+                        <div class="sread-duration sread-duration--pair" role="group" aria-labelledby="speed-reading-mode-label">
+                            <button
+                                type="button"
+                                class="sread-duration__option"
+                                x-bind:aria-pressed="readAloudChosen ? 'false' : 'true'"
+                                x-on:click="chooseMode('tap')"
+                            >
+                                <x-menu.icon name="feather" class="h-4 w-4" aria-hidden="true" />
+                                {{ __('speed_reading.board.mode_tap') }}
+                            </button>
+                            @php($readAloudOpen = $readAloud === \App\Services\Speech\ReadAloudAvailability::OPEN)
+                            <button
+                                type="button"
+                                class="sread-duration__option"
+                                data-sread-read-aloud="{{ $readAloud }}"
+                                @if ($readAloudOpen)
+                                    x-bind:aria-pressed="readAloudChosen ? 'true' : 'false'"
+                                @else
+                                    aria-label="{{ $readAloud === \App\Services\Speech\ReadAloudAvailability::SPENT
+                                        ? __('speed_reading.board.mode_spent_action')
+                                        : __('speed_reading.board.mode_locked_action') }}"
+                                @endif
+                                x-on:click="chooseMode('read_aloud')"
+                            >
+                                <x-menu.icon name="microphone" class="h-4 w-4" aria-hidden="true" />
+                                {{ __('speed_reading.board.mode_read_aloud') }}
+                                @unless ($readAloudOpen)
+                                    <x-menu.icon name="lock" class="h-3.5 w-3.5" aria-hidden="true" />
+                                @endunless
+                            </button>
+                        </div>
+
+                        @if ($readAloud === \App\Services\Speech\ReadAloudAvailability::LOCKED)
+                            <p class="sread-prepare__hint">{{ __('speed_reading.board.mode_locked') }}</p>
+                        @elseif ($readAloud === \App\Services\Speech\ReadAloudAvailability::SPENT)
+                            <p class="sread-prepare__hint">{{ __('speed_reading.board.mode_spent') }}</p>
+                        @else
+                            <p class="sread-prepare__hint" x-cloak x-show="readAloudChosen">{{ __('speed_reading.board.mode_read_aloud_description') }}</p>
+                        @endif
+                    </div>
+                @endif
 
                 <div>
                     <p class="sread-prepare__label" id="speed-reading-duration-label">{{ __('speed_reading.board.duration') }}</p>

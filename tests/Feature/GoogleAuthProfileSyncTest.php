@@ -1,9 +1,13 @@
 <?php
 
+use App\Enums\MailSendResult;
+use App\Jobs\ImportGoogleProfileAvatar;
 use App\Models\User;
+use App\Services\Auth\GoogleProfileAvatarService;
 use App\Services\Auth\WelcomeMailService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
@@ -16,7 +20,7 @@ it('creates the google user from google profile data, stores the avatar locally,
     Storage::fake('local');
 
     $this->mock(WelcomeMailService::class, function ($mock) {
-        $mock->shouldReceive('send')->once()->andReturnTrue();
+        $mock->shouldReceive('send')->once()->andReturn(MailSendResult::Sent);
     });
 
     Http::fake([
@@ -44,10 +48,15 @@ it('creates the google user from google profile data, stores the avatar locally,
         ),
     ]);
 
+    Queue::fake();
+
     $this->withSession(['auth.google_state' => 'google-state'])
         ->withCookie('locale', 'uz')
         ->get('/auth/google/callback?state=google-state&code=google-code')
         ->assertRedirect('/uz/dashboard');
+
+    Queue::assertPushed(ImportGoogleProfileAvatar::class, 1);
+    Queue::pushed(ImportGoogleProfileAvatar::class)->first()->handle(app(GoogleProfileAvatarService::class));
 
     $user = User::query()
         ->with('profile.avatar')
@@ -122,7 +131,7 @@ it('skips avatar sync when google returns a non googleusercontent image host', f
     Http::preventStrayRequests();
 
     $this->mock(WelcomeMailService::class, function ($mock) {
-        $mock->shouldReceive('send')->once()->andReturnTrue();
+        $mock->shouldReceive('send')->once()->andReturn(MailSendResult::Sent);
     });
 
     Http::fake([
