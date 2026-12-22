@@ -33,6 +33,10 @@ class AccountDeletionWindow
         try {
             return Carbon::parse($value)->startOfDay();
         } catch (\Throwable) {
+            // An unparsable date reads as no date at all, and no date drops the cut-off that
+            // keeps the accounts closed before the window out of the sweep.
+            Log::warning('profile.account_deletion_effective_from_unparsable');
+
             return null;
         }
     }
