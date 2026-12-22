@@ -448,7 +448,7 @@ describe('speedReadingBoard', () => {
     });
 });
 
-function speechStub({ openFails = null, acquireFails = null, onOpen = null } = {}) {
+function speechStub({ openFails = null, acquireFails = null, onOpen = null, transcript = '', requestId = '' } = {}) {
     const calls = [];
     let bound = null;
     const stub = {
@@ -489,6 +489,8 @@ function speechStub({ openFails = null, acquireFails = null, onOpen = null } = {
                 },
                 stop: () => calls.push('stop'),
                 abandon: () => calls.push('abandon'),
+                transcript,
+                requestId,
                 speak: async (word) => {
                     calls.push(`speak:${word}`);
 
@@ -692,6 +694,39 @@ describe('speedReadingBoard read aloud', () => {
 
         const submitted = posted.find((call) => call.url.endsWith('/probes'));
         assert.equal(submitted, undefined);
+    });
+
+    it('hands in the recognized text and the recording id, and neither on a tap reading', async () => {
+        const stub = speechStub({ transcript: 'bir ikki uch', requestId: 'a'.repeat(32) });
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await startReadAloud(board, stub);
+        board.stopReading();
+        board.chooseReviewState('error');
+        board.mark(0);
+        await board.finish();
+
+        // finish() drops the speech session before it posts, so the two values are read
+        // ahead of it or they are gone.
+        const submitted = posted.find((call) => call.url.endsWith('/probes'));
+        assert.equal(submitted.body.transcript, 'bir ikki uch');
+        assert.equal(submitted.body.speech_request_id, 'a'.repeat(32));
+    });
+
+    it('sends no transcript for a reading the recognizer never ran', async () => {
+        const stub = speechStub({ transcript: 'bir ikki uch', requestId: 'b'.repeat(32) });
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        // Tap chosen on the same page: the fields would be refused by the submit, and the
+        // board does not send what the server recorded no recognition for.
+        board.chooseMode('tap');
+        await board.beginRun();
+        board.mark(0);
+        await board.finish();
+
+        const submitted = posted.find((call) => call.url.endsWith('/probes'));
+        assert.equal('transcript' in submitted.body, false);
+        assert.equal('speech_request_id' in submitted.body, false);
     });
 
     it('releases the microphone when the server refuses the start', async () => {

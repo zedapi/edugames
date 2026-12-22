@@ -420,3 +420,197 @@ it('shows the read-aloud marker in both history layouts only while the flag is o
     expect(substr_count($lit->getContent(), __('speed_reading.history.read_aloud')))->toBeGreaterThanOrEqual(3);
     expect(substr_count($lit->getContent(), e(__('speed_reading.history.read_aloud_hint'))))->toBeGreaterThanOrEqual(2);
 });
+
+it('stores the transcript and the recording id beside a read-aloud reading', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+    $requestId = str_repeat('a1b2', 8);
+
+    $this->actingAs($user);
+
+    $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start', [
+        'marking_mode' => 'read_aloud',
+    ]);
+    $start->assertOk();
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => (string) $start->json('data.play_token'),
+        'marks' => [['index' => 0, 'state' => 'correct']],
+        'transcript' => 'bir kuni kichkina quyon',
+        'speech_request_id' => $requestId,
+    ])->assertOk();
+
+    $probe = ReadingProbe::query()->firstOrFail();
+
+    expect($probe->speech_request_id)->toBe($requestId)
+        ->and($probe->transcript)->not->toBeNull()
+        ->and($probe->transcript->text)->toBe('bir kuni kichkina quyon');
+});
+
+it('refuses a transcript or a recording id on a tap reading instead of dropping it', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    $this->actingAs($user);
+
+    foreach ([['transcript' => 'bir kuni'], ['speech_request_id' => str_repeat('f', 32)]] as $extra) {
+        $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start');
+        $start->assertOk();
+
+        $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', array_merge([
+            'play_token' => (string) $start->json('data.play_token'),
+            'marks' => [['index' => 0, 'state' => 'correct']],
+        ], $extra))
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'transcript_not_expected');
+    }
+
+    expect(ReadingProbe::query()->count())->toBe(0)
+        ->and(\App\Models\ReadingProbeTranscript::query()->count())->toBe(0);
+});
+
+it('refuses a recording id that is not the service\'s own shape', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    $this->actingAs($user);
+
+    $start = $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start', [
+        'marking_mode' => 'read_aloud',
+    ]);
+    $start->assertOk();
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/probes', [
+        'play_token' => (string) $start->json('data.play_token'),
+        'marks' => [['index' => 0, 'state' => 'correct']],
+        'speech_request_id' => 'not-a-uuid4-hex',
+    ])->assertStatus(422);
+});
+
+it('keeps the reading when the transcript cannot be written', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    // The score commits first and the transcript is best-effort beside it, so a child
+    // table that cannot take the row costs the child nothing.
+    \Illuminate\Support\Facades\Schema::drop('reading_probe_transcripts');
+
+    $probe = app(\App\Services\Reading\ReadingPassageService::class)->storeProbe(
+        $passage,
+        $user,
+        [
+            'marks' => [], 'words_read' => 1, 'errors_count' => 0, 'correct_count' => 1,
+            'elapsed_seconds' => 10, 'wcpm' => 6, 'accuracy' => 100,
+        ],
+        now()->getTimestamp(),
+        null,
+        \App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD,
+        'bir kuni kichkina quyon',
+        str_repeat('b', 32),
+    );
+
+    expect($probe->exists)->toBeTrue()
+        ->and(ReadingProbe::query()->count())->toBe(1)
+        ->and($probe->wcpm)->toBe(6);
+});
+
+it('cascades the transcript when the reading is deleted, and keeps the probe table addressable', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    expect(\Illuminate\Support\Facades\Schema::hasTable('reading_probe_transcripts'))->toBeTrue()
+        ->and(\Illuminate\Support\Facades\Schema::hasColumn('reading_probes', 'speech_request_id'))->toBeTrue();
+
+    $probe = app(\App\Services\Reading\ReadingPassageService::class)->storeProbe(
+        $passage,
+        $user,
+        [
+            'marks' => [], 'words_read' => 1, 'errors_count' => 0, 'correct_count' => 1,
+            'elapsed_seconds' => 10, 'wcpm' => 6, 'accuracy' => 100,
+        ],
+        now()->getTimestamp(),
+        null,
+        \App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD,
+        'bir kuni kichkina quyon',
+    );
+
+    expect(\App\Models\ReadingProbeTranscript::query()->count())->toBe(1);
+
+    // The executed cascade, not the declaration, at both levels a deletion travels:
+    // deleting the probe takes the transcript, and deleting the passage takes both.
+    // The users row itself is held by other tables under RESTRICT, so the account path
+    // is covered by the deletion window's own suite, not here.
+    $probe->delete();
+    expect(\App\Models\ReadingProbeTranscript::query()->count())->toBe(0);
+
+    $second = app(\App\Services\Reading\ReadingPassageService::class)->storeProbe(
+        $passage,
+        $user,
+        [
+            'marks' => [], 'words_read' => 1, 'errors_count' => 0, 'correct_count' => 1,
+            'elapsed_seconds' => 10, 'wcpm' => 6, 'accuracy' => 100,
+        ],
+        now()->getTimestamp(),
+        null,
+        \App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD,
+        'ikkinchi o\'qish',
+    );
+
+    expect($second->transcript()->exists())->toBeTrue();
+
+    $passage->forceDelete();
+
+    expect(ReadingProbe::query()->count())->toBe(0)
+        ->and(\App\Models\ReadingProbeTranscript::query()->count())->toBe(0);
+});
+
+it('prunes a transcript past the retention and keeps one inside it', function (): void {
+    $user = readingUser();
+    $passage = readingPassage();
+
+    $store = function (int $daysAgo) use ($passage, $user): \App\Models\ReadingProbeTranscript {
+        Carbon::setTestNow(now()->subDays($daysAgo));
+
+        $probe = app(\App\Services\Reading\ReadingPassageService::class)->storeProbe(
+            $passage,
+            $user,
+            [
+                'marks' => [], 'words_read' => 1, 'errors_count' => 0, 'correct_count' => 1,
+                'elapsed_seconds' => 10, 'wcpm' => 6, 'accuracy' => 100,
+            ],
+            now()->getTimestamp(),
+            null,
+            \App\Services\Reading\ReadingProbeSession::MODE_READ_ALOUD,
+            'bir kuni kichkina quyon',
+        );
+
+        Carbon::setTestNow();
+
+        return $probe->transcript()->firstOrFail();
+    };
+
+    $old = $store(31);
+    $fresh = $store(29);
+
+    // Counting first, because the command's own preview must not delete anything.
+    $this->artisan('reading:prune-probe-transcripts')->assertSuccessful();
+    expect(\App\Models\ReadingProbeTranscript::query()->count())->toBe(2);
+
+    $this->artisan('reading:prune-probe-transcripts --apply')->assertSuccessful();
+
+    expect(\App\Models\ReadingProbeTranscript::query()->whereKey($old->getKey())->exists())->toBeFalse()
+        ->and(\App\Models\ReadingProbeTranscript::query()->whereKey($fresh->getKey())->exists())->toBeTrue()
+        ->and(ReadingProbe::query()->count())->toBe(2);
+});
+
+it('keeps the data when the retention number is absent, zero or below the floor', function (): void {
+    foreach ([null, 0, '', 'nonsense', 7] as $value) {
+        config()->set('speech.retention_days', $value);
+
+        // An absent or small value must fail to keeping the data, never to deleting today's.
+        expect(\App\Services\Speech\SpeechRetention::days())->toBe(30);
+    }
+
+    config()->set('speech.retention_days', 45);
+    expect(\App\Services\Speech\SpeechRetention::days())->toBe(45);
+});

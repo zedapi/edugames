@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
@@ -38,6 +39,7 @@ class ReadingProbe extends Model
         'accuracy',
         'marks',
         'marking_mode',
+        'speech_request_id',
         'started_at',
         'submitted_at',
     ];
@@ -55,6 +57,14 @@ class ReadingProbe extends Model
             'started_at' => 'datetime',
             'submitted_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return HasOne<ReadingProbeTranscript, $this>
+     */
+    public function transcript(): HasOne
+    {
+        return $this->hasOne(ReadingProbeTranscript::class, 'reading_probe_id');
     }
 
     /**

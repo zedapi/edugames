@@ -6,6 +6,7 @@ use App\Models\EducationGrade;
 use App\Models\MediaAsset;
 use App\Models\ReadingPassage;
 use App\Models\ReadingProbe;
+use App\Models\ReadingProbeTranscript;
 use App\Models\User;
 use App\Services\Media\ImageUploadService;
 use App\Services\Media\MediaUploadService;
@@ -14,8 +15,10 @@ use App\Support\UploadPolicy;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Throwable;
 
 class ReadingPassageService
 {
@@ -267,10 +270,13 @@ class ReadingPassageService
         int $startedAtTimestamp,
         ?string $readerName = null,
         string $markingMode = ReadingProbeSession::MODE_TAP,
+        ?string $transcript = null,
+        ?string $speechRequestId = null,
     ): ReadingProbe {
         $reader = trim((string) $readerName);
+        $mode = ReadingProbeSession::mode($markingMode);
 
-        return ReadingProbe::query()->create([
+        $probe = ReadingProbe::query()->create([
             'reader_name' => $reader === '' ? null : mb_substr($reader, 0, 80),
             'public_id' => (string) Str::uuid(),
             'reading_passage_id' => $passage->getKey(),
@@ -282,10 +288,49 @@ class ReadingPassageService
             'wcpm' => $score['wcpm'],
             'accuracy' => $score['accuracy'],
             'marks' => $score['marks'],
-            'marking_mode' => ReadingProbeSession::mode($markingMode),
+            'marking_mode' => $mode,
+            'speech_request_id' => $mode === ReadingProbeSession::MODE_READ_ALOUD
+                ? $this->requestId($speechRequestId)
+                : null,
             'started_at' => now()->setTimestamp($startedAtTimestamp),
             'submitted_at' => now(),
         ]);
+
+        $this->storeTranscript($probe, $mode, $transcript);
+
+        return $probe;
+    }
+
+    private function requestId(?string $requestId): ?string
+    {
+        $value = trim((string) $requestId);
+
+        return $value === '' ? null : mb_substr($value, 0, 64);
+    }
+
+    /**
+     * The score is already committed. A transcript that cannot be written is logged
+     * without its text and costs the reading nothing.
+     */
+    private function storeTranscript(ReadingProbe $probe, string $mode, ?string $transcript): void
+    {
+        $text = trim((string) $transcript);
+
+        if ($mode !== ReadingProbeSession::MODE_READ_ALOUD || $text === '') {
+            return;
+        }
+
+        try {
+            ReadingProbeTranscript::query()->create([
+                'reading_probe_id' => $probe->getKey(),
+                'text' => $text,
+            ]);
+        } catch (Throwable $exception) {
+            Log::warning('reading.transcript_write_failed', [
+                'probe_id' => $probe->getKey(),
+                'reason' => $exception->getMessage(),
+            ]);
+        }
     }
 
     public function cardImageUrl(ReadingPassage $passage, string $locale): string

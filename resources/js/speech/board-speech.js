@@ -40,6 +40,8 @@ export function createBoardSpeech({
     let playingUrl = '';
     let spoken = '';
     let token = '';
+    let committed = '';
+    let requestId = '';
 
     const announce = (name, ...payload) => {
         if (typeof handlers[name] === 'function') {
@@ -80,6 +82,16 @@ export function createBoardSpeech({
             return capture !== null;
         },
 
+        // What the recognizer committed, and the id of the recording it committed from.
+        // Read at submit; a reading that never opened a socket reports neither.
+        get transcript() {
+            return committed;
+        },
+
+        get requestId() {
+            return requestId;
+        },
+
         get speaking() {
             return spoken;
         },
@@ -117,6 +129,8 @@ export function createBoardSpeech({
 
         async open(mint) {
             matcher = createMatcher({words, limits, language});
+            committed = '';
+            requestId = '';
             live = createLiveSession({
                 url: String(speech.socket_url || ''),
                 language,
@@ -127,8 +141,14 @@ export function createBoardSpeech({
                 },
                 attempts: 2,
                 handlers: {
+                    onReady: (body) => {
+                        requestId = typeof body?.request_id === 'string' ? body.request_id : '';
+                    },
                     onPartial: (text) => publish(matcher.partial(text)),
-                    onCommit: (text) => publish(matcher.commit(text)),
+                    onCommit: (text) => {
+                        committed = committed === '' ? text : `${committed} ${text}`;
+                        publish(matcher.commit(text));
+                    },
                     onReplace: (text) => publish(matcher.replace(text)),
                     onDropped: () => matcher.seal(),
                     onRefused: (code) => {

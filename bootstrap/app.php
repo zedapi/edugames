@@ -178,6 +178,13 @@ return Application::configure(basePath: dirname(__DIR__))
             ->dailyAt('04:10')
             ->withoutOverlapping(120);
 
+        // Never gated by speech.enabled: a feature switched off must still finish
+        // deleting what it wrote.
+        $schedule
+            ->command('reading:prune-probe-transcripts --apply')
+            ->dailyAt('04:25')
+            ->withoutOverlapping(120);
+
         $schedule
             ->command('billing:prune-premium-offers --apply')
             ->dailyAt('04:20')
