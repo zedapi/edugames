@@ -702,6 +702,8 @@ it('refuses to erase an account that was restored after the sweep selected it', 
 });
 
 it('counts an account restored mid-sweep as skipped, not failed', function (): void {
+    config(['edugames.account_deletion.effective_from' => now()->subDays(90)->toDateString()]);
+
     $user = windowUser();
 
     app(AccountDeletionService::class)->delete($user->fresh());
