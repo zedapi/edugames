@@ -16,7 +16,7 @@ const ORIGIN = 'https://read-aloud-harness.test';
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp3': 'audio/mpeg' };
 const FIXTURE = JSON.parse(readFileSync(new URL('./support/speed-reading-board.fixture.json', import.meta.url), 'utf8'));
 
-const BOARD = { uz: 'uz_read_aloud', de: 'de_read_aloud', ru: 'ru_read_aloud' };
+const BOARD = { uz: 'uz_read_aloud', de: 'de_read_aloud', ru: 'ru_read_aloud', en: 'en_read_aloud', es: 'es_read_aloud' };
 const page = (locale, dark) => `<!doctype html><html lang="${locale}" class="h-full${dark ? ' dark' : ''}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="harness">
@@ -81,13 +81,15 @@ const shown = (target, selector) => target.evaluate((css) => {
 
 for (const viewport of [
     { name: 'desktop', width: 1280, height: 900 },
+    { name: 'laptop', width: 1024, height: 768 },
     { name: 'tablet', width: 768, height: 1024 },
     { name: 'phone', width: 390, height: 844 },
     { name: 'small phone', width: 360, height: 640 },
     { name: 'narrow phone', width: 320, height: 568 },
 ]) {
-    // ru is in the sweep because ui-rules.md names uz and ru as the first to clip.
-    for (const locale of ['uz', 'de', 'ru']) {
+    // AC-4 and AC-13 both say every locale: uz and ru clip first, and the other three are
+    // measured rather than assumed to be shorter.
+    for (const locale of ['uz', 'de', 'ru', 'en', 'es']) {
         test.describe(`${viewport.name} (${viewport.width}px) in ${locale}`, () => {
             test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
