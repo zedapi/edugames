@@ -674,13 +674,11 @@ it('counts an account restored mid-sweep as skipped, not failed', function (): v
 
     $this->instance(AccountErasureService::class, new class extends AccountErasureService
     {
-        public function __construct()
-        {
-        }
+        public function __construct() {}
 
         public function erase(User $user): array
         {
-            throw new AccountNoLongerErasableException();
+            throw new AccountNoLongerErasableException;
         }
     });
 

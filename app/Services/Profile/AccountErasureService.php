@@ -68,7 +68,7 @@ class AccountErasureService
                 || $locked->deleted_at === null
                 || $locked->self_erased_at === null
                 || $locked->identity_erased_at !== null) {
-                throw new AccountNoLongerErasableException();
+                throw new AccountNoLongerErasableException;
             }
 
             $mediaAssetIds = $this->deletions->purgeDeferredContent($userId);
