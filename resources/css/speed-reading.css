@@ -428,12 +428,20 @@ html.dark .sread-board::before {
     color: var(--color-warning-300);
 }
 
-.sread-result__notice--info {
+/* The provenance line states a fact about how the marks were made, so it borrows the
+   notice's geometry and none of its warning palette. */
+.sread-result__provenance {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: var(--radius-lg);
     background-color: var(--color-gray-50);
+    padding: 10px 12px;
+    font-size: 13px;
     color: var(--color-gray-600);
 }
 
-.dark .sread-result__notice--info {
+.dark .sread-result__provenance {
     background-color: color-mix(in srgb, var(--color-gray-400) 12%, transparent);
     color: var(--color-gray-300);
 }

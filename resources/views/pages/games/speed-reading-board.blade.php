@@ -528,7 +528,7 @@
                     {{ __('speed_reading.result.not_saved') }}
                 </p>
 
-                <p class="sread-result__notice sread-result__notice--info" x-cloak x-show="readAloudRun">
+                <p class="sread-result__provenance" x-cloak x-show="readAloudRun">
                     <x-menu.icon name="microphone" class="h-4 w-4 shrink-0" aria-hidden="true" />
                     {{ __('speed_reading.result.read_aloud') }}
                 </p>

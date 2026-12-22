@@ -292,6 +292,17 @@ test.describe('dark mode keeps the new surfaces readable', () => {
         expect(credit.opacity).toBeGreaterThan(0.5);
     });
 
+    test('the result states who marked the words, on its own neutral plate', async ({ page: target }) => {
+        await open(target, 'uz');
+        await drive(target, { ...REVIEW, phase: 'finished', resultOpen: true, result: { saved: true, wcpm: 60, accuracy: 90, words_read: 10, errors_count: 1, correct_count: 9, elapsed_seconds: 30, reader_name: null } });
+
+        // The guest notice is a warning and keeps its own selector; this one is a fact.
+        const note = target.locator('.sread-result__provenance');
+        await expect(note).toBeVisible();
+        await expect(target.locator('.sread-result__notice')).toHaveCount(1);
+        expect((await note.textContent()).trim().length).toBeGreaterThan(10);
+    });
+
     for (const dark of [false, true]) {
         test(`the credit line carries its own ground in ${dark ? 'dark' : 'light'}`, async ({ page: target }) => {
             await open(target, 'uz', { dark });
