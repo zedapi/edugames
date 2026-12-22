@@ -80,12 +80,14 @@ class AccountErasureService
         $this->deleteReceiptFiles($userId);
         $this->deletions->flushCaches($userId);
 
+        // No actor: the sweep runs on a schedule. The target stays linked, because support needs
+        // to see what happened to the account, and the row it points at no longer names anyone.
         $this->audit->record(
             null,
-            null,
+            $user,
             'user.erased',
             __('admin.audit.summaries.user_erased'),
-            context: ['user_id' => $userId, 'gift_spent' => $giftSpent],
+            context: ['gift_spent' => $giftSpent],
         );
 
         Log::info('profile.account_erased', [
