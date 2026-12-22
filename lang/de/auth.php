@@ -78,6 +78,7 @@ return [
             'google_nonce_invalid' => 'Google-Anfrage wiederholt',
             'google_not_configured' => 'Google-Anmeldung nicht eingerichtet',
             'google_request_invalid' => 'Google-Anfrage ungültig',
+            'registration_conflict' => 'Registrierung kollidierte mit einem parallelen Versuch',
             'unknown' => 'Anderer Grund',
         ],
     ],

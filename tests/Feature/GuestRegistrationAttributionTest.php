@@ -152,6 +152,8 @@ it('attributes a new Google one-tap registration from the original guest session
         ], 200),
     ]);
 
+    Redis::spy();
+
     $this->withSession([
         'free_games.session_binding' => $binding,
         'auth.google_one_tap_nonces' => [
@@ -160,19 +162,7 @@ it('attributes a new Google one-tap registration from the original guest session
     ])->postJson('/auth/google/one-tap', [
         'credential' => 'google-one-tap-id-token',
         'locale' => 'uz',
-    ])->assertForbidden()
-        ->assertJsonPath('redirect', '/uz/register/google-one-tap');
-
-    preg_match(
-        '/name="claim" value="([^"]+)"/',
-        $this->get('/uz/register/google-one-tap')->getContent(),
-        $match,
-    );
-
-    Redis::spy();
-
-    $this->post('/uz/register/google-one-tap', ['claim' => $match[1] ?? 'none'])
-        ->assertRedirect();
+    ])->assertOk();
 
     $variant = app(GuestPlayExperiment::class)->variantFor(sha1($binding));
 

@@ -78,6 +78,7 @@ return [
             'google_nonce_invalid' => 'Google request replayed',
             'google_not_configured' => 'Google sign-in not configured',
             'google_request_invalid' => 'Google request invalid',
+            'registration_conflict' => 'Registration conflicted with a parallel attempt',
             'unknown' => 'Other reason',
         ],
     ],

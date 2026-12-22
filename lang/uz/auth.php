@@ -78,6 +78,7 @@ return [
             'google_nonce_invalid' => 'Google so\'rovi takrorlangan',
             'google_not_configured' => 'Google kirish sozlanmagan',
             'google_request_invalid' => 'Google so\'rovi yaroqsiz',
+            'registration_conflict' => 'Ro\'yxatdan o\'tish parallel urinish bilan to\'qnashdi',
             'unknown' => 'Boshqa sabab',
         ],
     ],

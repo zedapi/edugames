@@ -78,6 +78,7 @@ return [
             'google_nonce_invalid' => 'Повторный запрос Google',
             'google_not_configured' => 'Вход через Google не настроен',
             'google_request_invalid' => 'Запрос Google недействителен',
+            'registration_conflict' => 'Регистрация совпала с параллельной попыткой',
             'unknown' => 'Другая причина',
         ],
     ],

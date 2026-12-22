@@ -115,10 +115,7 @@ it('reaches the registration goal when google one tap creates the account', func
         ->postJson('/auth/google/one-tap', [
             'credential' => 'google-one-tap-id-token',
             'locale' => 'uz',
-        ])->assertForbidden();
-
-    $this->post('/uz/register/google-one-tap', ['claim' => (string) session('auth.one_tap_claim.id')])
-        ->assertRedirect();
+        ])->assertOk();
 
     $landing = $this->get('/uz/dashboard')->assertOk()->getContent();
 
