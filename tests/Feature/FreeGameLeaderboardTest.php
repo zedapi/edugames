@@ -5,8 +5,13 @@ use App\Models\Profile;
 use App\Models\User;
 use App\Services\Games\FreeGameLeaderboardService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Redis;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    rescue(fn () => Redis::del('free-games:memory:leaders', 'free-games:colors:leaders'), null, false);
+});
 
 it('stores a personal best even when the score is outside the top ten', function () {
     $service = app(FreeGameLeaderboardService::class);
