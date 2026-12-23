@@ -37,7 +37,16 @@ final class SpeechTokenService
         $this->claimRun($user, $runToken, $ttl);
         $this->charge($user, $runToken, $reserved);
 
-        return $this->issue($ttl);
+        try {
+            return $this->issue($ttl);
+        } catch (SpeechRefused $refused) {
+            // Nothing was handed to the reader, so this returns time that bought no
+            // credential; the run keeps its claim, because a mint whose answer was lost
+            // may still have left one behind.
+            $this->uncharge($user, $runToken);
+
+            throw $refused;
+        }
     }
 
     public function release(User $user, string $runToken): void
@@ -55,6 +64,25 @@ final class SpeechTokenService
         $scope = $this->state->userScope((int) $user->getKey());
 
         return max(0, $this->dailyLimit() - (int) $this->state->getIn($scope, $this->dayKey()));
+    }
+
+    private function uncharge(User $user, string $runToken): void
+    {
+        $scope = $this->state->userScope((int) $user->getKey());
+        $chargeKey = $this->chargeKey($runToken);
+
+        $this->state->exclusivelyIn($scope, $this->dayKey(), function () use ($scope, $chargeKey): void {
+            $reserved = (int) $this->state->getIn($scope, $chargeKey);
+
+            if ($reserved <= 0) {
+                return;
+            }
+
+            $spent = (int) $this->state->getIn($scope, $this->dayKey());
+
+            $this->state->putIn($scope, $this->dayKey(), max(0, $spent - $reserved), $this->secondsLeftToday());
+            $this->state->forgetIn($scope, $chargeKey);
+        });
     }
 
     private function claimRun(User $user, string $runToken, int $ttl): void

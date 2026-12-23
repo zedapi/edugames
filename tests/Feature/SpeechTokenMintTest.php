@@ -203,11 +203,37 @@ it('refuses once the day is spent and charges a run once', function (): void {
 it('falls back to Tap when the service does not answer', function (): void {
     Http::fake(['*/v1/tokens' => Http::response(['code' => 'NOT_READY'], 503)]);
     $passage = speechPassage();
-    $this->actingAs(speechReader());
+    $this->actingAs($reader = speechReader());
+    $tokens = app(App\Services\Speech\SpeechTokenService::class);
 
     mintSpeechToken($passage, speechRun($passage))
         ->assertStatus(503)
         ->assertJsonPath('code', 'speech_unavailable');
+
+    // The service answers `NOT_READY` on every restart, and no credential reached the
+    // reader, so the day it reserved is not spent.
+    expect($tokens->dailySecondsLeft($reader))->toBe(1800);
+});
+
+it('returns only what the refused mint reserved, not the reader\'s whole day', function (): void {
+    Http::fakeSequence('*/v1/tokens')
+        ->push([
+            'token' => 'st_speech_'.str_repeat('p', 40).'.'.str_repeat('s', 43),
+            'expires_at' => now()->addMinutes(5)->getTimestamp(),
+        ])
+        ->pushStatus(503);
+    $passage = speechPassage();
+    $this->actingAs($reader = speechReader());
+    $tokens = app(App\Services\Speech\SpeechTokenService::class);
+
+    $read = speechRun($passage, 60);
+    mintSpeechToken($passage, $read)->assertOk();
+    $tokens->release($reader, $read);
+    expect($tokens->dailySecondsLeft($reader))->toBe(1740);
+
+    mintSpeechToken($passage, speechRun($passage, 180))->assertStatus(503);
+
+    expect($tokens->dailySecondsLeft($reader))->toBe(1740);
 });
 
 it('keeps what a reading reserved when the run is freed', function (): void {

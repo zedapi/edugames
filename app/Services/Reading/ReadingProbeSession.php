@@ -35,9 +35,10 @@ final class ReadingProbeSession
     }
 
     /**
-     * The reading length a start declared. One the dialog does not offer, and an absent one
-     * from a cached older bundle, resolve to the longest: the mint reserves this number
-     * against the day's budget, so an unreadable choice must over-reserve, never under.
+     * The reading length a start declared. The route refuses a length the dialog does not
+     * offer, so only an absent one reaches this fallback — a cached older bundle, or a run
+     * recorded before the field existed — and it resolves to the longest, because the mint
+     * reserves this number against the day's budget and must over-reserve, never under.
      */
     public static function duration(mixed $declared): int
     {
