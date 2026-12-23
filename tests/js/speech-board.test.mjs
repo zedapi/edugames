@@ -48,9 +48,10 @@ function harness({captureFails = null, speech = {}} = {}) {
             ...speech,
         },
         moduleUrl: 'worklet.js',
-        createLiveSession: ({mint, handlers}) => {
+        createLiveSession: ({mint, handlers, attempts}) => {
             session.mint = mint;
             session.handlers = handlers;
+            session.attempts = attempts;
 
             return session;
         },
@@ -310,4 +311,10 @@ test('warming is refused without a token, so a tap-mode reading asks the service
     assert.equal(await board.warm(0, 4), 0);
     assert.equal(await board.speak('bir'), false);
     assert.equal(fetches.length, 0);
+});
+
+test('a dropped socket may reconnect twice, because every credential is charged', async () => {
+    const {board, session} = harness();
+    assert.ok(await board.open(async () => 'tok'));
+    assert.equal(session.attempts, 2);
 });
