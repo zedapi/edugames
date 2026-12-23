@@ -154,14 +154,20 @@ it('refuses a play token the reader never started', function (): void {
     Http::assertNothingSent();
 });
 
-it('lets the same run mint again after a dropped socket', function (): void {
+it('lets the same run mint again after a dropped socket, and charges the second credential', function (): void {
     fakeMintOk();
     $passage = speechPassage();
-    $this->actingAs(speechReader());
+    $this->actingAs($reader = speechReader());
+    $tokens = app(App\Services\Speech\SpeechTokenService::class);
     $run = speechRun($passage);
 
     mintSpeechToken($passage, $run)->assertOk();
+    expect($tokens->dailySecondsLeft($reader))->toBe(1620);
+
+    // The second credential opens a live session of its own, which no revoke reaches,
+    // so a run that re-mints without end cannot do it for free.
     mintSpeechToken($passage, $run)->assertOk();
+    expect($tokens->dailySecondsLeft($reader))->toBe(1440);
 });
 
 it('refuses a second reading while one is still open', function (): void {
@@ -177,7 +183,7 @@ it('refuses a second reading while one is still open', function (): void {
         ->assertJsonPath('code', 'speech_session_in_use');
 });
 
-it('refuses once the day is spent and charges a run once', function (): void {
+it('refuses once the day is spent, re-mints of one run included', function (): void {
     fakeMintOk();
     config()->set('speech.daily_seconds_per_reader', 360);
     $passage = speechPassage();
@@ -186,15 +192,16 @@ it('refuses once the day is spent and charges a run once', function (): void {
 
     $first = speechRun($passage);
     mintSpeechToken($passage, $first)->assertOk();
-    mintSpeechToken($passage, $first)->assertOk();
     expect($tokens->dailySecondsLeft($reader))->toBe(180);
 
-    $tokens->release($reader, $first);
-    $second = speechRun($passage);
-    mintSpeechToken($passage, $second)->assertOk();
+    mintSpeechToken($passage, $first)->assertOk();
     expect($tokens->dailySecondsLeft($reader))->toBe(0);
 
-    $tokens->release($reader, $second);
+    mintSpeechToken($passage, $first)
+        ->assertStatus(429)
+        ->assertJsonPath('code', 'speech_daily_limit');
+
+    $tokens->release($reader, $first);
     mintSpeechToken($passage, speechRun($passage))
         ->assertStatus(429)
         ->assertJsonPath('code', 'speech_daily_limit');

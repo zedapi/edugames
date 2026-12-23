@@ -107,12 +107,10 @@ final class SpeechTokenService
         $limit = $this->dailyLimit();
         $dayKey = $this->dayKey();
 
+        // Every credential is charged, re-mints of one run included: each opens its own
+        // live session on the service, which no revoke reaches.
         $this->state->exclusivelyIn($scope, $dayKey, function () use ($scope, $chargeKey, $reservation, $limit, $dayKey): void {
             $spent = (int) $this->state->getIn($scope, $dayKey);
-
-            if ($this->state->getIn($scope, $chargeKey) !== null) {
-                return;
-            }
 
             if ($spent + $reservation > $limit) {
                 throw new SpeechRefused('speech_daily_limit', 429, $this->secondsLeftToday());
