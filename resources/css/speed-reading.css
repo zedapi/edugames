@@ -35,7 +35,6 @@ html.dark .sread-board::before {
     }
 }
 
-
 .sread-stage {
     position: relative;
     z-index: 1;
@@ -827,19 +826,3 @@ html.dark .sread-board::before {
 
 /* The scene is a photograph, so this line needs the hint's plate to have a contrast
    at all. */
-.sread-credit {
-    align-self: center;
-    border-radius: var(--radius-lg);
-    background-color: var(--color-white);
-    padding: 4px 10px;
-    text-align: center;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--color-gray-600);
-    box-shadow: var(--shadow-theme-xs);
-}
-
-.dark .sread-credit {
-    background-color: var(--color-gray-800);
-    color: var(--color-gray-300);
-}

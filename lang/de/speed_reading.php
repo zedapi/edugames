@@ -120,7 +120,6 @@ return [
         'review_correct' => 'Richtig',
         'review_error' => 'Fehler',
         'review_clear' => 'Entfernen',
-        'voice_credit' => 'Stimme: Gapiring v2 (islomov/gapi-uz-gapiring-v2), CC BY 4.0.',
         'restart_confirm_title' => 'Neu beginnen?',
         'restart_confirm_body' => 'Die Markierungen dieses Lesens werden verworfen und nichts wird gespeichert.',
         'restart_confirm_action' => 'Neu beginnen',

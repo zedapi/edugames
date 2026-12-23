@@ -120,7 +120,6 @@ return [
         'review_correct' => 'To\'g\'ri',
         'review_error' => 'Xato',
         'review_clear' => 'Tozalash',
-        'voice_credit' => 'Ovoz: Gapiring v2 (islomov/gapi-uz-gapiring-v2), CC BY 4.0.',
         'restart_confirm_title' => 'Qaytadan boshlansinmi?',
         'restart_confirm_body' => 'Bu o\'qishdagi belgilar o\'chib ketadi va hech narsa saqlanmaydi.',
         'restart_confirm_action' => 'Qaytadan boshlash',

@@ -225,9 +225,6 @@
                 {{ __('speed_reading.board.mode_hint_read_aloud') }}
             </p>
 
-            @if ($readAloud !== \App\Services\Speech\ReadAloudAvailability::ABSENT)
-                <p class="sread-credit" x-cloak x-show="readAloudChosen || readAloudRun">{{ __('speed_reading.board.voice_credit') }}</p>
-            @endif
         </main>
 
         <div class="sread-controls">
