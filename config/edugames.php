@@ -127,7 +127,7 @@ return [
     'guest_round_quota' => [
         'counting_enabled' => (bool) env('GUEST_ROUND_QUOTA_COUNTING_ENABLED', false),
         'gate_enabled' => (bool) env('GUEST_ROUND_QUOTA_GATE_ENABLED', false),
-        'limit' => max(1, (int) env('GUEST_ROUND_QUOTA_LIMIT', 3)),
+        'limit' => $envInt('GUEST_ROUND_QUOTA_LIMIT', 3),
         'unbound_behaviour' => env('GUEST_ROUND_QUOTA_UNBOUND', 'allow'),
         'soft_reshow_every' => (int) env('GUEST_ROUND_QUOTA_SOFT_RESHOW_EVERY', 6),
         'soft_max_shows_per_day' => (int) env('GUEST_ROUND_QUOTA_SOFT_MAX_SHOWS', 3),
@@ -401,8 +401,8 @@ return [
             // of thousands is what earns a 4.7.0 rate deferral from Gmail and
             // costs the domain the transactional mail it also carries. Both
             // ceilings are per-process-safe counters, not advisory.
-            'per_minute' => max(1, (int) env('BROADCAST_EMAIL_PER_MINUTE', 60)),
-            'daily_limit' => max(1, (int) env('BROADCAST_EMAIL_DAILY_LIMIT', 500)),
+            'per_minute' => $envInt('BROADCAST_EMAIL_PER_MINUTE', 60),
+            'daily_limit' => $envInt('BROADCAST_EMAIL_DAILY_LIMIT', 500),
             // A suppression is kept this long after it was recorded; the sweep
             // drops older rows so the hash list does not grow without a bound.
             'suppression_retention_days' => max(30, (int) env('BROADCAST_EMAIL_SUPPRESSION_RETENTION_DAYS', 730)),
