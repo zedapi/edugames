@@ -790,9 +790,15 @@ sleep 1
 check "swap: an artifact replaced after its digest is read still deploys" pr deploy --artifact="$ART_SWAP"
 check "swap: the artifact at the path was replaced" cmp -s "$ART_SWAP" "$ART_CHANGED"
 check "swap: the release holds the hashed bytes, not the replacement" test "$(cat "$PR_BASE/current/VERSION" 2>/dev/null)" != changed
-check "swap: the recorded sha256 is the hashed one" logged " $(pr_active) deployed artifact:release-$SHORT_E.tar.gz sha256:$(sum_of "$ART_GOOD")" "$PR_BASE"
+check "swap: the recorded sha256 is the hashed one" logged " $(pr_active) deployed artifact:release-$SHORT_E.tar.gz sha256:$(sum_of "$ART_GOOD") artifact-swapped" "$PR_BASE"
+check "swap: the deploy names the path that no longer holds those bytes" printed "the bytes at $ART_SWAP are no longer the ones this release unpacked"
 check "swap: no hashed copy is left behind" test -z "$(find "$PR_BASE" -maxdepth 1 -name '.artifact.*')"
 check "swap: no partial directory" test -z "$(find "$PR_BASE/releases" -maxdepth 1 -name '*.partial')"
+
+sleep 1
+check "swap: a deploy whose artifact nothing touched succeeds" pr deploy --artifact="$ART_GOOD"
+check "swap: an untouched artifact is not recorded as swapped" logged " $(pr_active) deployed artifact:release-$SHORT_E.tar.gz sha256:$(sum_of "$ART_GOOD")" "$PR_BASE"
+check "swap: it says nothing about a swap" test "$(grep -c 'no longer the ones this release unpacked' "$STATE/last.out")" = 0
 
 sleep 1
 STAGE_HELD="$(pv_active)"

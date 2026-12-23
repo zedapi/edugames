@@ -938,7 +938,7 @@ cmd_deploy() {
         source="artifact:$(basename "$ARTIFACT") sha256:$digest"
     fi
 
-    local unproven=""
+    local unproven="" swapped=""
     [ "$UNPROVEN_GIVEN" != 1 ] || unproven=" unproven:$UNPROVEN"
     if [ -z "$REQUIRE_RELEASED_IN" ]; then
         log "REQUIRE_RELEASED_IN is not set; not checking what another host released"
@@ -969,6 +969,12 @@ cmd_deploy() {
     [ -f "$staging/artisan" ] || die "the source has no artisan file"
     [ -z "$ARTIFACT" ] || verify_release_commit "$staging" "$sha"
     if [ -n "$ARTIFACT_COPY" ]; then
+        # The release carries the hashed copy either way; a path that no longer holds those
+        # bytes is a swap the operator has to see, not a silent success.
+        if [ "$(sha256sum < "$ARTIFACT" 2>/dev/null | cut -d' ' -f1)" != "$digest" ]; then
+            swapped=" artifact-swapped"
+            log "the bytes at $ARTIFACT are no longer the ones this release unpacked; it carries sha256:$digest and the swap is recorded"
+        fi
         rm -rf -- "$ARTIFACT_COPY"
         ARTIFACT_COPY=""
     fi
@@ -1017,7 +1023,7 @@ cmd_deploy() {
         if [ -n "$prev" ]; then
             log "rolling back to $prev; applied migrations stay applied"
             activate "$prev"
-            record "$id" "deploy-failed rolled-back-to:$prev $source$unproven"
+            record "$id" "deploy-failed rolled-back-to:$prev $source$unproven$swapped"
             plan_realtime "$prev"
             local broken=""
             install_realtime_nginx "$RELEASES/$prev" optional || { log "realtime nginx guard after rollback FAILED; run scripts/install-realtime-nginx.sh by hand"; broken="$broken,realtime-nginx-failed"; }
@@ -1025,12 +1031,12 @@ cmd_deploy() {
             smoke || { log "smoke checks after rollback FAILED; the previous release is not healthy either"; broken="$broken,smoke-failed"; }
             [ -z "$broken" ] || record "$prev" "rollback-from:$id ${broken#,}"
         else
-            record "$id" "deploy-failed no-previous-release $source$unproven"
+            record "$id" "deploy-failed no-previous-release $source$unproven$swapped"
         fi
         die "release $id failed its $failed"
     fi
 
-    record "$id" "deployed $source$unproven"
+    record "$id" "deployed $source$unproven$swapped"
     prune "$id" "$prev"
     log "release $id is live"
 }
