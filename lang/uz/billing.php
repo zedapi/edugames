@@ -456,6 +456,7 @@ return [
         'recurring_temporarily_unavailable' => "Avtomatik to'lovni hozir sozlab bo'lmaydi. Birozdan keyin qayta urinib ko'ring.",
         'card_request_failed' => "Karta ma'lumotlari qabul qilinmadi. Iltimos, tekshirib qayta urinib ko'ring.",
         'card_scheme_unsupported' => "Bu to'lov usuli faqat Uzcard va Humo kartalarini qabul qiladi. Visa yoki Mastercard uchun boshqa to'lov usulini tanlang.",
+        'card_limit_reached' => "Bu hisob uchun ruxsat etilgan har xil kartalar soni to'ldi. Avval saqlangan kartalardan birini ishlating yoki qo'llab-quvvatlashga murojaat qiling.",
         'card_sms_unavailable' => "Karta saqlanmadi, chunki tasdiqlash SMS kodi yuborilmadi — amal qilish muddatini tekshirib qayta urinib ko'ring yoki boshqa to'lov usulini tanlang.",
         'card_verify_failed' => "SMS kod noto'g'ri yoki muddati tugagan.",
         'card_charge_failed' => "Kartadan to'lov amalga oshmadi. Boshqa karta yoki usulni tanlang.",

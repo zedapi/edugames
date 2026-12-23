@@ -711,6 +711,7 @@ return [
             // Stays in .env: enabling it without verified card_token credentials breaks billing.
             'recurring_enabled' => (bool) env('CLICK_RECURRING_ENABLED', false),
             'recurring_user_ids' => (string) env('CLICK_RECURRING_USER_IDS', ''),
+            'recurring_card_limit' => max(1, (int) env('CLICK_RECURRING_CARD_LIMIT', 8)),
             'recurring_renew_before_days' => 1,
             // Offer §4: the first attempt plus three retries (O-137).
             'recurring_max_failures' => 4,

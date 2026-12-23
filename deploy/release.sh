@@ -797,7 +797,7 @@ publish_legal() {
         log "legal: publishing $doc${LEGAL_EFFECTIVE_AT:+ effective $LEGAL_EFFECTIVE_AT}"
         if ! out="$(artisan "$dir" legal:publish-version "$doc" --apply "${effective[@]}" 2>&1)"; then
             printf '%s\n' "$out" | log_lines "legal: "
-            die "legal:publish-version $doc --apply failed; releases/$id was not activated"
+            die "legal:publish-version $doc --apply failed; releases/$id was not activated and is discarded, but applied migrations stay applied"
         fi
         printf '%s\n' "$out" | log_lines "legal: "
     done
@@ -812,12 +812,14 @@ publish_legal() {
             log "legal: $doc is not published; publish it with: php artisan legal:publish-version $doc --apply (in releases/$id), or redeploy with --publish-legal=$unpublished"
         done
     fi
-    die "legal:publish-version --check failed; releases/$id was not activated and is discarded"
+    die "legal:publish-version --check failed; releases/$id was not activated and is discarded, but applied migrations stay applied"
 }
 
 DISCARD=""
+ARTIFACT_COPY=""
 discard_unactivated() {
     [ -z "$DISCARD" ] || rm -rf -- "$DISCARD"
+    [ -z "$ARTIFACT_COPY" ] || rm -rf -- "$ARTIFACT_COPY"
 }
 
 require_successful_ci() {
@@ -874,7 +876,6 @@ require_released() {
         *) die "REQUIRE_RELEASED_IN must be an absolute path; nothing was deployed" ;;
     esac
     [ -n "$ARTIFACT" ] || die "REQUIRE_RELEASED_IN is set: production takes the artifact staging ran, not --ref; nothing was deployed"
-    [ -f "$REQUIRE_RELEASED_IN" ] && [ -r "$REQUIRE_RELEASED_IN" ] || die "cannot read the release log $REQUIRE_RELEASED_IN; nothing was deployed"
     name="$(basename "$ARTIFACT")"
     verdict="$(awk -v name="artifact:$name" -v sum="sha256:$digest" '
         $3 == "deployed" || $3 == "deploy-failed" {
@@ -919,7 +920,7 @@ cmd_deploy() {
     mkdir -p "$RELEASES" "$BUILD_CACHE/home" "$BUILD_CACHE/composer" "$BUILD_CACHE/npm"
     [ "$(id -u)" != "0" ] || chown -R "$APP_USER:$APP_GROUP" "$BUILD_CACHE"
 
-    local sha source digest=""
+    local sha source digest="" unpack=""
     if [ -n "$REF" ]; then
         sha="$(resolve_ref)"
         source="ref:$REF"
@@ -927,7 +928,13 @@ cmd_deploy() {
         [ -f "$ARTIFACT" ] || die "artifact not found: $ARTIFACT"
         sha="$(basename "$ARTIFACT" | sed -nE 's/^release-([0-9a-f]{7,40})\.tar\.gz$/\1/p')"
         [ -n "$sha" ] || die "artifact name must be release-<sha>.tar.gz"
-        digest="$(sha256sum < "$ARTIFACT" | cut -d' ' -f1)"
+        # The digest must describe the bytes tar unpacks, so everything after this copy
+        # reads the copy: a writer at the artifact path cannot swap it back mid-deploy.
+        ARTIFACT_COPY="$(mktemp -d "$APP_BASE/.artifact.XXXXXX")"
+        trap discard_unactivated EXIT
+        unpack="$ARTIFACT_COPY/release.tar.gz"
+        cp -- "$ARTIFACT" "$unpack"
+        digest="$(sha256sum < "$unpack" | cut -d' ' -f1)"
         source="artifact:$(basename "$ARTIFACT") sha256:$digest"
     fi
 
@@ -935,7 +942,10 @@ cmd_deploy() {
     [ "$UNPROVEN_GIVEN" != 1 ] || unproven=" unproven:$UNPROVEN"
     if [ -z "$REQUIRE_RELEASED_IN" ]; then
         log "REQUIRE_RELEASED_IN is not set; not checking what another host released"
-    elif [ "$UNPROVEN_GIVEN" != 1 ]; then
+        [ -n "$unproven" ] || unproven=" unproven:no-release-log"
+    elif [ "$UNPROVEN_GIVEN" = 1 ]; then
+        log "--unproven=$UNPROVEN; not checking $REQUIRE_RELEASED_IN for what another host released"
+    else
         require_released "$digest"
     fi
 
@@ -954,11 +964,14 @@ cmd_deploy() {
     if [ -n "$REF" ]; then
         git --git-dir="$APP_BASE/repo.git" archive --format=tar "$sha" | tar -x -C "$staging"
     else
-        tar -xzf "$ARTIFACT" -C "$staging"
-        [ "$(sha256sum < "$ARTIFACT" | cut -d' ' -f1)" = "$digest" ] || die "the artifact changed while it was being unpacked"
+        tar -xzf "$unpack" -C "$staging"
     fi
     [ -f "$staging/artisan" ] || die "the source has no artisan file"
     [ -z "$ARTIFACT" ] || verify_release_commit "$staging" "$sha"
+    if [ -n "$ARTIFACT_COPY" ]; then
+        rm -rf -- "$ARTIFACT_COPY"
+        ARTIFACT_COPY=""
+    fi
 
     link_shared "$staging"
     [ "$(id -u)" != "0" ] || chown -R "$APP_USER:$APP_GROUP" "$staging"
@@ -1010,7 +1023,7 @@ cmd_deploy() {
             install_realtime_nginx "$RELEASES/$prev" optional || { log "realtime nginx guard after rollback FAILED; run scripts/install-realtime-nginx.sh by hand"; broken="$broken,realtime-nginx-failed"; }
             reload_runtime || { log "runtime reload after rollback FAILED; run scripts/verify-units.sh"; broken="$broken,reload-failed"; }
             smoke || { log "smoke checks after rollback FAILED; the previous release is not healthy either"; broken="$broken,smoke-failed"; }
-            [ -z "$broken" ] || record "$id" "deploy-failed rolled-back-to:$prev ${broken#,}"
+            [ -z "$broken" ] || record "$prev" "rollback-from:$id ${broken#,}"
         else
             record "$id" "deploy-failed no-previous-release $source$unproven"
         fi

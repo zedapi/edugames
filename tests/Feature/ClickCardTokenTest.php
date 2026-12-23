@@ -1017,3 +1017,69 @@ it('floors the frozen renewal amount, so an unattended charge stays payable', fu
         ->and((int) $intent->amount_minor % 100)->toBe(0)
         ->and((int) data_get($intent->metadata, 'amount_after_minor'))->toBe(9_519_800);
 });
+
+function savedCardMasked(User $user, string $masked): PaymentMethod
+{
+    return PaymentMethod::query()->create([
+        'user_id' => $user->getKey(),
+        'provider' => 'click_card',
+        'card_token' => 'TOK-'.$masked,
+        'card_number_masked' => $masked,
+        'card_type' => 'uzcard',
+        'status' => PaymentMethod::STATUS_ACTIVE,
+        'verified_at' => now(),
+    ]);
+}
+
+it('refuses a further card number once the account has sent as many as the limit allows', function (): void {
+    fakeClickCard();
+    config(['edugames.payments.click.recurring_card_limit' => 2]);
+    $user = User::factory()->create();
+    savedCardMasked($user, '860011******1111');
+    savedCardMasked($user, '860022******2222');
+
+    $this->actingAs($user)
+        ->postJson(route('checkout.card.request', ['locale' => 'uz']), [
+            'card_number' => '8600 3333 3333 3333',
+            'expire_date' => '12/29',
+        ])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.card_number.0.message', __('billing.errors.card_limit_reached'));
+
+    // The refusal is the point: the provider is never asked, so no stranger is texted a code.
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'card_token/request'));
+    expect(PaymentMethod::withTrashed()->where('user_id', $user->getKey())->count())->toBe(2);
+});
+
+it('still accepts a card number the account has already sent when the limit is reached', function (): void {
+    fakeClickCard();
+    config(['edugames.payments.click.recurring_card_limit' => 2]);
+    $user = User::factory()->create();
+    savedCardMasked($user, '860011******1111');
+    savedCardMasked($user, '860022******2222');
+
+    $this->actingAs($user)
+        ->postJson(route('checkout.card.request', ['locale' => 'uz']), [
+            'card_number' => '8600 1100 0011 1111',
+            'expire_date' => '12/29',
+        ])
+        ->assertOk()
+        ->assertJsonPath('card_masked', '860011******1111');
+});
+
+it('counts a removed card against the limit', function (): void {
+    fakeClickCard();
+    config(['edugames.payments.click.recurring_card_limit' => 2]);
+    $user = User::factory()->create();
+    savedCardMasked($user, '860011******1111');
+    savedCardMasked($user, '860022******2222')->delete();
+
+    $this->actingAs($user)
+        ->postJson(route('checkout.card.request', ['locale' => 'uz']), [
+            'card_number' => '8600 3333 3333 3333',
+            'expire_date' => '12/29',
+        ])
+        ->assertStatus(422);
+
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'card_token/request'));
+});
