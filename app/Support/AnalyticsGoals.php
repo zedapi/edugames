@@ -4,6 +4,7 @@ namespace App\Support;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Session;
+use RuntimeException;
 use Throwable;
 
 class AnalyticsGoals
@@ -81,13 +82,16 @@ class AnalyticsGoals
     /**
      * The marker outlives the session the purchase was made in, so reopening a paid
      * intent from a new browser does not count it again. A store that cannot answer
-     * reads as uncounted: a goal counted twice is cheaper than a failed billing page.
+     * reads as uncounted, so a standing fault counts the goal on every open rather
+     * than failing the billing page; the fault is reported so that it is visible.
      */
     private static function intentCounted(string $intentPublicId): bool
     {
         try {
             return Cache::has(self::intentKey($intentPublicId));
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            self::reportFault('read', $exception);
+
             return false;
         }
     }
@@ -103,6 +107,22 @@ class AnalyticsGoals
                     now()->addDays(self::COUNTED_INTENT_DAYS),
                 );
             }
+        } catch (Throwable $exception) {
+            self::reportFault('write', $exception);
+
+            return;
+        }
+    }
+
+    /**
+     * A throw from inside a catch is not caught by the same try, and the stack channel
+     * rethrows when its target cannot be written, so an unguarded report() would 500 the
+     * billing page on the very fault the catch exists to absorb.
+     */
+    private static function reportFault(string $step, Throwable $exception): void
+    {
+        try {
+            report(new RuntimeException('analytics.checkout_paid_marker_'.$step.'_failed: '.$exception::class));
         } catch (Throwable) {
             return;
         }
