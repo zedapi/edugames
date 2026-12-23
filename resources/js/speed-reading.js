@@ -630,6 +630,14 @@ window.speedReadingBoard = (config = {}) => ({
         this.marks = next;
         this.cursor = this.wordTotal > 0 ? Math.min(cursor, this.wordTotal - 1) : cursor;
         this.followCursor();
+
+        // The passage is the run's own end. Past its last word there is nothing left to
+        // recognise, so the run stops itself and hands its marks to the adult's review
+        // instead of holding the microphone open and the clock running on a child who
+        // has finished reading.
+        if (this.wordTotal > 0 && cursor >= this.wordTotal) {
+            this.stopReading();
+        }
     },
 
     followCursor() {
