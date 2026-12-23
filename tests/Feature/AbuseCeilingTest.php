@@ -60,12 +60,12 @@ function ceilingCardRequest(object $test, User $user, string $number, string $ad
         ->postJson(route('checkout.card.request', ['locale' => 'uz']), ['card_number' => $number, 'expire_date' => '12/29']);
 }
 
-it('holds the daily card ceiling across accounts and keeps the masked phone', function (): void {
+it('holds the daily card ceiling across accounts and names no SMS destination', function (): void {
     ceilingCardSetUp($this, 1, 50);
 
     ceilingCardRequest($this, User::factory()->create(), '8600 1234 1234 1234')
         ->assertOk()
-        ->assertJsonPath('phone_masked', '+9989******12');
+        ->assertJsonMissingPath('phone_masked');
 
     ceilingCardRequest($this, User::factory()->create(), '8600 1234 1234 1234', '198.51.100.8')
         ->assertStatus(422)

@@ -176,7 +176,7 @@ return [
         'auto_renew' => 'Avtomatik uzaytirish',
         'auto_renew_note' => "Karta saqlanadi va tarif muddati tugashidan bir kun oldin shu kartadan avtomatik yechiladi. Avtomatik uzaytirishni to'lovlar sahifasida istalgan vaqt o'chirishingiz mumkin.",
         'connect' => 'Kartani ulash',
-        'otp_sent' => 'SMS kod yuborildi:',
+        'otp_sent' => 'Kartaga bog\'langan telefon raqamiga SMS kod yuborildi.',
         'otp_card' => 'Karta:',
         'otp_label' => 'SMS kod',
         'back' => 'Orqaga',

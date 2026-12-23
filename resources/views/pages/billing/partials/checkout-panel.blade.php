@@ -395,7 +395,7 @@
                 </div>
 
                 <div x-show="cardStep === 'otp'" x-cloak class="mt-4 space-y-3">
-                    <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('billing.card.otp_sent') }} <span class="font-semibold" x-text="cardPhoneMasked"></span></p>
+                    <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('billing.card.otp_sent') }}</p>
                     <p x-show="cardMasked" x-cloak class="flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-300">
                         <x-menu.icon name="credit-card" class="h-4 w-4 shrink-0 text-brand-500" aria-hidden="true" />
                         {{ __('billing.card.otp_card') }} <span class="font-semibold" x-text="cardMasked"></span>
