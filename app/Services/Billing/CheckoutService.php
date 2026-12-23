@@ -1094,6 +1094,27 @@ class CheckoutService
             throw ValidationException::withMessages(['card_number' => __('billing.errors.card_scheme_unsupported')]);
         }
 
+        // The provider texts the code to whoever holds the card, not to the account submitting it, so
+        // an unbounded rail texts strangers. The count excludes this mask, so re-adding a known card
+        // is never refused, and reads trashed rows, so removing a card does not clear the tally.
+        $masked = $this->maskCard($digits);
+        $alreadySent = PaymentMethod::withTrashed()
+            ->where('user_id', $user->getKey())
+            ->where('provider', 'click_card')
+            ->whereNotNull('card_number_masked')
+            ->where('card_number_masked', '!=', $masked)
+            ->distinct()
+            ->count('card_number_masked');
+
+        if ($alreadySent >= (int) config('edugames.payments.click.recurring_card_limit', 8)) {
+            Log::warning('billing.card_token.distinct_card_limit', [
+                'user_id' => (int) $user->getKey(),
+                'distinct' => $alreadySent,
+            ]);
+
+            throw ValidationException::withMessages(['card_number' => __('billing.errors.card_limit_reached')]);
+        }
+
         $result = $this->cardTokenGateway->requestToken($digits, $expireDigits);
 
         if (! $result['ok'] || ! $result['card_token']) {
@@ -1132,7 +1153,7 @@ class CheckoutService
             'provider_id' => $this->resolveProviderRow('click_card')->getKey(),
             'provider' => 'click_card',
             'card_token' => $result['card_token'],
-            'card_number_masked' => $this->maskCard($digits),
+            'card_number_masked' => $masked,
             'card_type' => $this->detectCardType($digits),
             'phone_masked' => $phoneMasked,
             'status' => PaymentMethod::STATUS_PENDING,

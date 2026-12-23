@@ -456,6 +456,7 @@ return [
         'recurring_temporarily_unavailable' => 'Automatic payment cannot be set up right now. Please try again shortly.',
         'card_request_failed' => 'The card details were not accepted. Please check them and try again.',
         'card_scheme_unsupported' => 'This payment method takes Uzcard and Humo cards only. Choose another payment method for a Visa or Mastercard.',
+        'card_limit_reached' => 'You have added as many different cards as this account allows. Use a card you have already saved, or contact support.',
         'card_sms_unavailable' => 'The card was not saved because the confirmation SMS could not be sent — check the expiry date and try again, or choose another payment method.',
         'card_verify_failed' => 'The SMS code is incorrect or has expired.',
         'card_charge_failed' => 'The card charge did not go through. Choose another card or method.',

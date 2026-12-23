@@ -456,6 +456,7 @@ return [
         'recurring_temporarily_unavailable' => 'El pago automático no se puede configurar ahora mismo. Inténtelo de nuevo en breve.',
         'card_request_failed' => 'Los datos de la tarjeta no se aceptaron. Verifícalos e inténtalo de nuevo.',
         'card_scheme_unsupported' => 'Este método de pago solo acepta tarjetas Uzcard y Humo. Para Visa o Mastercard, elige otro método de pago.',
+        'card_limit_reached' => 'Has añadido tantas tarjetas distintas como permite esta cuenta. Usa una tarjeta que ya tengas guardada o contacta con soporte.',
         'card_sms_unavailable' => 'La tarjeta no se guardó porque no se pudo enviar el SMS de confirmación: revisa la fecha de caducidad e inténtalo de nuevo o elige otro método de pago.',
         'card_verify_failed' => 'El código SMS es incorrecto o caducó.',
         'card_charge_failed' => 'El cobro a la tarjeta no se completó. Elige otra tarjeta o método.',
