@@ -65,6 +65,11 @@
             ];
         }
 
+        if ($eligibility instanceof \App\Services\Billing\Refunds\RefundEligibility
+            && $eligibility->code === \App\Services\Billing\Refunds\RefundEligibility::CODE_CARRIED_INTO_UPGRADE) {
+            return ['mode' => 'refused', 'message' => $eligibility->message()];
+        }
+
         return ['mode' => 'none'];
     };
     $hasRefundAction = $payments->getCollection()->contains(
@@ -566,6 +571,17 @@
                                         <x-menu.icon :name="$refundTones[$refund['status']]['icon']" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                                         {{ __('billing.refund_request.status.'.$refund['status']) }}
                                     </p>
+                                @endif
+
+                                @if ($status === 'paid' && data_get($payment->intent?->metadata, \App\Services\Billing\CheckoutService::ACTIVATION_WITHHELD) === true)
+                                    <p class="col-span-2 flex items-start gap-1.5 border-t border-gray-200 pt-2 text-xs font-semibold text-error-600 dark:border-gray-800 dark:text-error-400 md:order-6 md:col-span-4" data-activation-withheld>
+                                        <x-menu.icon name="warning" class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                        <span class="min-w-0">{{ __('billing.result.withheld.message') }}</span>
+                                    </p>
+                                @endif
+
+                                @if ($refund['mode'] === 'refused')
+                                    <p class="col-span-2 border-t border-gray-200 pt-2 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400 md:order-6 md:col-span-4" data-refund-refused>{{ $refund['message'] }}</p>
                                 @endif
 
                                 <p class="min-w-0 self-center break-all font-mono text-xs text-gray-500 dark:text-gray-400 md:order-2">

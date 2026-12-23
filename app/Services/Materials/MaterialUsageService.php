@@ -3,6 +3,7 @@
 namespace App\Services\Materials;
 
 use App\Exceptions\MaterialLimitException;
+use App\Models\AiMaterialAttempt;
 use App\Models\FeatureCredit;
 use App\Models\FeatureUsage;
 use App\Models\PlanFeature;
@@ -142,6 +143,14 @@ class MaterialUsageService
      */
     public function consume(User $user, string $featureKey, string $scope = ''): array
     {
+        return $this->reserve($user, $featureKey, $scope)['usage'];
+    }
+
+    /**
+     * @return array{usage: array<string, mixed>, feature_usage_id: int, usage_unit: string}
+     */
+    public function reserve(User $user, string $featureKey, string $scope = ''): array
+    {
         return DB::transaction(function () use ($user, $featureKey, $scope): array {
             $snapshot = $this->snapshot($user, $featureKey, $scope);
 
@@ -192,7 +201,44 @@ class MaterialUsageService
                 $snapshot['remaining'] = max(0, (int) $snapshot['limit'] - $snapshot['used']) + $snapshot['credits'];
             }
 
-            return $snapshot;
+            return [
+                'usage' => $snapshot,
+                'feature_usage_id' => (int) $usage->getKey(),
+                'usage_unit' => $planExhausted ? 'credit' : 'plan',
+            ];
+        });
+    }
+
+    public function refundAttempt(User $user, AiMaterialAttempt $attempt): bool
+    {
+        $feature = AiMaterialAttempt::featureKeyFor($attempt->kind);
+
+        if ($attempt->feature_usage_id === null || $attempt->usage_unit === null) {
+            return $this->rollback($user, $feature);
+        }
+
+        return (bool) DB::transaction(function () use ($user, $attempt, $feature): bool {
+            $row = FeatureUsage::query()
+                ->whereKey($attempt->feature_usage_id)
+                ->where('user_id', $user->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if ($attempt->usage_unit === 'credit') {
+                if ($row instanceof FeatureUsage && (int) $row->credits_used > 0) {
+                    $row->decrement('credits_used');
+                }
+
+                return $this->refundCredit($user, $feature);
+            }
+
+            if (! $row instanceof FeatureUsage || (int) $row->used_count <= 0) {
+                return false;
+            }
+
+            $row->decrement('used_count');
+
+            return true;
         });
     }
 

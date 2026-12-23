@@ -45,6 +45,11 @@ class SupportRefundRequestService
      */
     private array $openRequestCache = [];
 
+    /**
+     * @var array<int, bool>
+     */
+    private array $carriedCache = [];
+
     public function __construct(
         private readonly RefundService $refunds,
         private readonly SupportTicketService $tickets,
@@ -67,6 +72,7 @@ class SupportRefundRequestService
             $this->loadedRefundRequest($payment),
             fn (): bool => $this->allowanceSpentCache[$this->allowanceCacheKey($user, $payment)] ??= RefundRules::allowanceIsSpent($payment),
             fn (): bool => $this->openRequestCache[(int) $user->getKey()] ??= $this->hasOpenRequest($user, locked: false),
+            fn (): bool => $this->carriedCache[(int) $payment->getKey()] ??= RefundRules::carriedIntoUpgrade($payment),
         );
     }
 
@@ -98,6 +104,7 @@ class SupportRefundRequestService
                 $existing,
                 fn (): bool => RefundRules::allowanceIsSpent($payment),
                 fn (): bool => $this->hasOpenRequest($user, locked: false),
+                fn (): bool => RefundRules::carriedIntoUpgrade($payment),
             );
 
             if (! $eligibility->allowed) {
@@ -385,6 +392,7 @@ class SupportRefundRequestService
      *
      * @param  Closure(): bool  $allowanceIsSpent
      * @param  Closure(): bool  $hasOpenRequest
+     * @param  Closure(): bool  $carriedIntoUpgrade
      */
     private function evaluate(
         int $userId,
@@ -392,6 +400,7 @@ class SupportRefundRequestService
         ?RefundRequest $existingRequest,
         Closure $allowanceIsSpent,
         Closure $hasOpenRequest,
+        Closure $carriedIntoUpgrade,
     ): RefundEligibility {
         $paidAt = $payment->paid_at;
         // The published policy counts calendar days and includes the seventh, so the window
@@ -420,6 +429,10 @@ class SupportRefundRequestService
 
         if ($existingRequest instanceof RefundRequest) {
             return RefundEligibility::refuse(RefundEligibility::CODE_ALREADY_REQUESTED, $deadline);
+        }
+
+        if ($carriedIntoUpgrade()) {
+            return RefundEligibility::refuse(RefundEligibility::CODE_CARRIED_INTO_UPGRADE, $deadline);
         }
 
         // Reached only after the status check above, so this payment is Paid and can
@@ -479,6 +492,10 @@ class SupportRefundRequestService
 
         if ($code !== null) {
             $this->refuse($code);
+        }
+
+        if (RefundRules::carriedIntoUpgrade($payment)) {
+            $this->refuse(RefundEligibility::CODE_CARRIED_INTO_UPGRADE);
         }
 
         // The allowance can be spent between intake and review. Refusing here keeps the

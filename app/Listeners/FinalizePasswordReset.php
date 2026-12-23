@@ -4,6 +4,7 @@ namespace App\Listeners;
 
 use App\Models\User;
 use App\Services\Audit\UserAuditLogService;
+use App\Services\Auth\AuthCodeService;
 use App\Services\Auth\DeviceSessionService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class FinalizePasswordReset
         private readonly DeviceSessionService $devices,
         private readonly UserAuditLogService $audit,
         private readonly Request $request,
+        private readonly AuthCodeService $codes,
     ) {}
 
     public function handle(PasswordReset $event): void
@@ -31,12 +33,19 @@ class FinalizePasswordReset
             return;
         }
 
+        $promoted = $user->email_verified_at === null;
+
         $user->forceFill([
             'password_changed_at' => now(),
             'email_verified_at' => $user->email_verified_at ?: now(),
         ])->save();
 
         $this->devices->revokeAllSessionsForUser($user);
+        $this->codes->voidRecovery($user);
+
+        if ($promoted) {
+            $this->codes->voidEmailVerification($user);
+        }
 
         $this->audit->recordAction($user, 'auth.password.changed', $this->request, [
             'flow' => 'panel_reset_link',

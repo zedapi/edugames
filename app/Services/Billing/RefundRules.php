@@ -87,6 +87,74 @@ class RefundRules
             ->count() >= self::RENEWAL_REFUNDS_PER_YEAR;
     }
 
+    public static function hasOpenClaim(int $paymentId, bool $locked = false): bool
+    {
+        $refunds = PaymentTransaction::query()
+            ->where('payment_id', $paymentId)
+            ->where('type', 'refund')
+            ->whereIn('status', self::OPEN_REFUND_STATUSES);
+        $requests = RefundRequest::query()
+            ->where('payment_id', $paymentId)
+            ->whereIn('status', [RefundRequest::STATUS_PENDING, RefundRequest::STATUS_APPROVED]);
+
+        if ($locked) {
+            $refunds->getQuery()->lockForUpdate();
+            $requests->getQuery()->lockForUpdate();
+        }
+
+        return $refunds->exists() || $requests->exists();
+    }
+
+    public static function carriedIntoUpgrade(Payment $payment, bool $locked = false): bool
+    {
+        if ($payment->subscription_id === null) {
+            return false;
+        }
+
+        $query = Payment::query()
+            ->with('intent:id,metadata')
+            ->where('subscription_id', $payment->subscription_id)
+            ->whereKeyNot($payment->getKey())
+            ->where('status', PaymentStatus::Paid);
+
+        if ($locked) {
+            $query->getQuery()->lockForUpdate();
+        }
+
+        return $query->get()->contains(function (Payment $upgrade) use ($payment, $locked): bool {
+            if ((int) data_get($upgrade->intent?->metadata, 'proration_credit_minor', 0) <= 0) {
+                return false;
+            }
+
+            $basisId = (int) data_get($upgrade->intent?->metadata, 'proration_basis_payment_id')
+                ?: (int) self::settledBefore($upgrade, $locked)?->getKey();
+
+            return $basisId === (int) $payment->getKey();
+        });
+    }
+
+    private static function settledBefore(Payment $upgrade, bool $locked = false): ?Payment
+    {
+        $query = Payment::query()
+            ->where('subscription_id', $upgrade->subscription_id)
+            ->whereKeyNot($upgrade->getKey())
+            ->whereIn('status', [PaymentStatus::Paid, PaymentStatus::Refunded])
+            ->withdrawalBalanceEligible()
+            ->where(fn (Builder $earlier): Builder => $earlier
+                ->where('paid_at', '<', $upgrade->paid_at)
+                ->orWhere(fn (Builder $tied): Builder => $tied
+                    ->where('paid_at', $upgrade->paid_at)
+                    ->where('id', '<', $upgrade->getKey())))
+            ->orderByDesc('paid_at')
+            ->orderByDesc('id');
+
+        if ($locked) {
+            $query->getQuery()->lockForUpdate();
+        }
+
+        return $query->first();
+    }
+
     public static function hasEarlierOpenRequest(Payment $payment, ?int $exceptRequestId): bool
     {
         $query = RefundRequest::query()->where('open_user_id', $payment->user_id);

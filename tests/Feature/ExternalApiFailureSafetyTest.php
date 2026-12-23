@@ -32,6 +32,7 @@ it('keeps an explicit inventory of application HTTP clients', function (): void 
         'app/Console/Commands/SeedPlatformBlogPosts.php',
         'app/Console/Commands/SendTestEmailsCommand.php',
         'app/Http/Controllers/Auth/GoogleAuthController.php',
+        'app/Jobs/DeleteSpeechRecording.php',
         'app/Services/Admin/AdminTranslationAutofillService.php',
         'app/Services/Auth/GoogleProfileAvatarService.php',
         'app/Services/Billing/PaymentReceiptMailService.php',

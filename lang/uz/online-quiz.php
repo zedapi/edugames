@@ -163,7 +163,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-quiz.php', [
         'edit_subject_title' => "Savol to'plamini tahrirlash: :title",
         'edit_subject_description' => "To'plam nomi va qisqa izohini yangilang.",
         'delete_subject_title' => "Savol to'plami o'chirilsinmi?",
-        'delete_subject_text' => "Bu savol to'plami va unga tegishli barcha savollar butunlay o'chiriladi.",
+        'delete_subject_text' => 'Bu savol to\'plami, undagi barcha savollar va o\'yinlar natijalari (o\'yinchilarning taxalluslari, ballari va javoblari) butunlay o\'chiriladi.',
         'delete_subject_confirm' => "O'chirish",
         'questions_title' => 'Savollar: :title',
         'questions_description' => "4 variantli savollarni qo'shing va to'g'ri javobni belgilang.",

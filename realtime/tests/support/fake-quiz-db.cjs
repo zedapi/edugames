@@ -1,7 +1,7 @@
 "use strict";
 
 function fakeDatabase() {
-  const db = { rooms: [], children: [], locks: new Set(), commits: 0, failCommitAfterWrite: false, sql: [], erasedUsers: new Set() };
+  const db = { rooms: [], children: [], locks: new Set(), commits: 0, failCommitAfterWrite: false, sql: [], erasedUsers: new Set(), deletedSubjects: new Set() };
   db.connection = () => {
     let pending = null;
     return {
@@ -30,6 +30,9 @@ function fakeDatabase() {
             (row) => row[0] === params[0] && row[8] === params[1] && row[9] === params[2],
           );
           return [match ? [{ id: match.id }] : []];
+        }
+        if (sql === "SELECT id FROM online_quiz_subjects WHERE id = ? LOCK IN SHARE MODE") {
+          return [db.deletedSubjects.has(params[0]) ? [] : [{ id: params[0] }]];
         }
         if (sql.startsWith("INSERT INTO online_quiz_rooms ")) {
           const row = params.slice();

@@ -122,6 +122,7 @@ it('verifies the pending email and returns a minimal email change payload', func
     $user = eligibleEmailChangeUser();
 
     $this->mock(AuthCodeService::class, function ($mock) {
+        $mock->shouldReceive('voidRecovery');
         $mock->shouldReceive('consume')->once()->andReturnTrue();
     });
 
@@ -157,6 +158,7 @@ it('alerts the previous address once and masks the new one when the account emai
     $user = eligibleEmailChangeUser();
 
     $this->mock(AuthCodeService::class, function ($mock) {
+        $mock->shouldReceive('voidRecovery');
         $mock->shouldReceive('consume')->once()->andReturnTrue();
     });
 
@@ -217,6 +219,7 @@ it('still rebinds the account email when the alert mail cannot be queued', funct
     $user = eligibleEmailChangeUser();
 
     $this->mock(AuthCodeService::class, function ($mock) {
+        $mock->shouldReceive('voidRecovery');
         $mock->shouldReceive('consume')->once()->andReturnTrue();
     });
 

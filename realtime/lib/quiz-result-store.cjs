@@ -130,6 +130,16 @@ async function storeQuizResult(connection, payload) {
         return { stored: false, roomId: existing[0].id };
       }
 
+      if (room.subject_id != null) {
+        const [subject] = await connection.execute("SELECT id FROM online_quiz_subjects WHERE id = ? LOCK IN SHARE MODE", [
+          room.subject_id,
+        ]);
+        if (!subject || subject.length === 0) {
+          await connection.commit();
+          return { stored: false, roomId: 0 };
+        }
+      }
+
       const [result] = await connection.execute(
         insertSql("online_quiz_rooms", ROOM_COLUMNS, ["created_at", "updated_at"]),
         valuesOf(room, ROOM_COLUMNS),

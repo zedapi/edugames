@@ -31,6 +31,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $cancel_at_period_end
  * @property \Illuminate\Support\Carbon|null $cancel_requested_at
  * @property string|null $cancellation_reason
+ * @property \Illuminate\Support\Carbon|null $provider_cancel_requested_at
+ * @property \Illuminate\Support\Carbon|null $provider_cancel_confirmed_at
  * @property string|null $renewal_claimed_period
  * @property \Illuminate\Support\Carbon|null $renewal_claimed_at
  * @property string|null $provider_subscription_id
@@ -55,6 +57,14 @@ class Subscription extends Model
     public const RENEWAL_MANUAL = 'manual';
 
     public const PROVIDER_SUSPENDED_REASON = 'provider_suspended';
+
+    public const PROVIDER_DUPLICATE_REASON = 'provider_duplicate_purchase';
+
+    public const PROVIDER_CLOSED_ACCOUNT_REASON = 'provider_closed_account';
+
+    public const PROVIDER_UNLINKED_REASON = 'provider_unlinked_subscription';
+
+    public const PROVIDER_HELD_REASONS = [self::PROVIDER_DUPLICATE_REASON, self::PROVIDER_CLOSED_ACCOUNT_REASON, self::PROVIDER_UNLINKED_REASON];
 
     protected $fillable = [
         'user_id',
@@ -99,6 +109,8 @@ class Subscription extends Model
             'cancelled_at' => 'datetime',
             'cancel_at_period_end' => 'boolean',
             'cancel_requested_at' => 'datetime',
+            'provider_cancel_requested_at' => 'datetime',
+            'provider_cancel_confirmed_at' => 'datetime',
             'auto_renew' => 'boolean',
             'renewal_amount_minor' => 'integer',
             'auto_renew_failures' => 'integer',
@@ -155,6 +167,11 @@ class Subscription extends Model
     public function isProviderManaged(): bool
     {
         return trim((string) $this->provider_subscription_id) !== '';
+    }
+
+    public function isProviderHeld(): bool
+    {
+        return in_array($this->cancellation_reason, self::PROVIDER_HELD_REASONS, true);
     }
 
     public function renewsWithProvider(): bool

@@ -678,6 +678,38 @@ function buildQuestionStats(room) {
   };
 }
 
+function snapshotStandings(room) {
+  return new Map(
+    buildRanking(room).map((player) => [
+      player.participantId,
+      {
+        score: player.score,
+        correctCount: player.correctCount,
+        answerCount: player.answerCount,
+        avgResponseMs: player.avgResponseMs,
+        rank: player.rank,
+      },
+    ]),
+  );
+}
+
+function visibleStandings(room, participant, ranking) {
+  if (participant.role === "host" || room.status !== "question") return ranking;
+  const unranked = {
+    score: 0,
+    correctCount: 0,
+    answerCount: 0,
+    avgResponseMs: 0,
+    rank: ranking.length,
+  };
+  return ranking
+    .map((player) => ({
+      ...player,
+      ...(room.boardSnapshot.get(player.participantId) || unranked),
+    }))
+    .sort((a, b) => a.rank - b.rank);
+}
+
 function makeParticipantState(room, participant, ranking) {
   const question = room.currentQuestion;
   const questionStats = buildQuestionStats(room);
@@ -750,7 +782,7 @@ function makeParticipantState(room, participant, ranking) {
     statusReason: room.statusReason || "",
     statusLimitMinutes: lifetimeLimitMinutes(room.statusReason),
     endedAt: toInt(room.endedAt, 0, 0),
-    players: ranking.map((player) => ({
+    players: visibleStandings(room, participant, ranking).map((player) => ({
       participantId: player.participantId,
       nickname: player.nickname,
       avatar: player.avatar,
@@ -1234,6 +1266,9 @@ function makeRoom(pin, hostSession, hostName, subjectData) {
     host: hostParticipant,
     players: new Map(),
     participantsById: new Map(),
+    removedIdentities: new Set(),
+    removedUserIds: new Set(),
+    boardSnapshot: new Map(),
     status: "waiting",
     statusReason: "",
     questionIndex: -1,
@@ -1286,6 +1321,14 @@ function findPlayerByIdentity(room, identityId) {
     if (player.identityId === identityId) return player;
   }
   return null;
+}
+
+function isRemovedFromRoom(room, session) {
+  const uid = toInt(session.uid, 0, 0);
+  return (
+    room.removedIdentities.has(session.identityId) ||
+    (uid > 0 && room.removedUserIds.has(uid))
+  );
 }
 
 function isLiveRoom(room) {
@@ -1581,6 +1624,7 @@ function nextQuestion(room) {
     startedAt: nowMs(),
     endsAt: nowMs() + baseQuestion.timeLimitSec * 1000,
   };
+  room.boardSnapshot = snapshotStandings(room);
   room.status = "question";
   room.resultStage = "answers";
   room.mediaVisible = String(baseQuestion.imageUrl || "") !== "";
@@ -2292,6 +2336,11 @@ io.on("connection", (socket) => {
       return;
     }
 
+    if (isRemovedFromRoom(room, session)) {
+      reply({ ok: false, error: "Boshlovchi sizni sessiyadan chiqardi." });
+      return;
+    }
+
     const existing = findPlayerByIdentity(room, session.identityId);
     if (room.status !== "waiting" && !existing) {
       reply({
@@ -2342,6 +2391,11 @@ io.on("connection", (socket) => {
     }
     if (room.status === "finished") {
       reply({ ok: false, error: "Room yakunlangan." });
+      return;
+    }
+
+    if (isRemovedFromRoom(room, session)) {
+      reply({ ok: false, error: "Boshlovchi sizni sessiyadan chiqardi." });
       return;
     }
 
@@ -2730,6 +2784,10 @@ io.on("connection", (socket) => {
       } catch (_) {}
     }
 
+    room.removedIdentities.add(target.identityId);
+    if (toInt(target.userId, 0, 0) > 0) {
+      room.removedUserIds.add(toInt(target.userId, 0, 0));
+    }
     room.players.delete(target.participantId);
     room.participantsById.delete(target.participantId);
     room.updatedAt = nowMs();

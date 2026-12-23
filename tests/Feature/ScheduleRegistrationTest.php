@@ -40,6 +40,8 @@ it('schedules every recurring maintenance task with the expected cron expression
     'billing expire pending' => ['billing:expire-pending', '*/5 * * * *'],
     'billing subscription reminders' => ['billing:send-subscription-reminders', '0 9 * * *'],
     'billing charge renewals' => ['billing:charge-renewals', '0 8 * * *'],
+    'billing deferred webhooks' => ['billing:settle-deferred-webhooks', '*/10 * * * *'],
+    'billing provider cancellation retry' => ['billing:retry-provider-cancellations', '0 * * * *'],
     'billing stale refund reconciliation' => ['billing:reconcile-stale-refunds', '0 * * * *'],
     'billing invariant monitoring' => ['billing:check-invariants', '*/10 * * * *'],
     'lemon squeezy store currency probe' => ['billing:open-rail --check', '0 * * * *'],
@@ -78,13 +80,14 @@ it('schedules every recurring maintenance task with the expected cron expression
     'e-mail domain verdict sweep' => ['mail:sweep-email-domains', '0 * * * *'],
     'verification reminders' => ['auth:send-verification-reminders', '0 * * * *'],
     'closed account erasure' => ['profile:erase-closed-accounts --apply', '45 4 * * *'],
+    'contact message retention' => ['contact:prune-messages --apply', '30 4 * * *'],
 ]);
 
 it('registers every scheduled task the application declares', function (): void {
     $registered = count(scheduledEvents());
 
     // Guards the dataset above against a task added without coverage.
-    expect($registered)->toBe(42);
+    expect($registered)->toBe(45);
 });
 
 /**

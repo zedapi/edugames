@@ -79,6 +79,16 @@ return Application::configure(basePath: dirname(__DIR__))
             ->hourly()
             ->withoutOverlapping(60);
 
+        $schedule
+            ->command('billing:settle-deferred-webhooks')
+            ->everyTenMinutes()
+            ->withoutOverlapping(20);
+
+        $schedule
+            ->command('billing:retry-provider-cancellations')
+            ->hourly()
+            ->withoutOverlapping(60);
+
         // Refunds stuck in `processing` (crash between provider call and local
         // finalize) must become visible quickly: alert + manual-review state.
         $schedule
@@ -224,6 +234,12 @@ return Application::configure(basePath: dirname(__DIR__))
             ->dailyAt('04:10')
             ->withoutOverlapping(120);
 
+        $schedule
+            ->command('contact:prune-messages --apply')
+            ->dailyAt('04:30')
+            ->when(fn (): bool => (bool) config('edugames.contact.prune_enabled', false))
+            ->withoutOverlapping(120);
+
         // Read-only. The seal on a consent row is the whole of its evidentiary value and nothing
         // else ever reads it, so a row that stops agreeing with the archive would be discovered
         // in a dispute rather than on the day it happened.
@@ -308,6 +324,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 | Request::HEADER_X_FORWARDED_PREFIX
                 | Request::HEADER_X_FORWARDED_AWS_ELB,
         );
+
+        $middleware->trustHosts(at: static fn (): array => \App\Support\TrustedHosts::patterns(), subdomains: false);
 
         // Global, not per group: an authorization denial raised before a route group
         // runs still has to reach the audit trail (ASVS 16.3.2).

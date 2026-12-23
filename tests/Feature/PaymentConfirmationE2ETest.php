@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PaymentStatus;
+use App\Exceptions\Billing\UpgradeCreditChangedException;
 use App\Jobs\SendPaymentReceiptEmailJob;
 use App\Models\Payment;
 use App\Models\PaymentIntent;
@@ -46,6 +47,7 @@ function makeIntent(User $user, Plan $plan, PaymentProvider $provider): PaymentI
             'change_type' => $proration['change_type'],
             'previous_plan_id' => $proration['previous_plan_id'],
             'proration_credit_minor' => $proration['credit_minor'],
+            'proration_basis_payment_id' => $proration['basis_payment_id'] ?? null,
         ],
         'expires_at' => now()->addHour(),
     ]);
@@ -161,7 +163,7 @@ it('stacks a second checkout quoted as new onto the period the first one bought'
         ->and($row->current_period_starts_at->toDateTimeString())->toBe('2026-06-01 12:00:00');
 });
 
-it('stacks a second credited upgrade onto the period the first upgrade started', function (): void {
+it('refuses a second credited upgrade once the first has spent the basis', function (): void {
     $now = Carbon::parse('2026-06-01 12:00:00');
     $this->travelTo($now);
 
@@ -205,13 +207,14 @@ it('stacks a second credited upgrade onto the period the first upgrade started',
 
     app(CheckoutService::class)->confirmPaid($first, 'ext-tx-first-upgrade', []);
     $this->travelTo($now->copy()->addMinutes(10));
-    app(CheckoutService::class)->confirmPaid($second, 'ext-tx-second-upgrade', []);
+    expect(fn () => app(CheckoutService::class)->confirmPaid($second, 'ext-tx-second-upgrade', []))
+        ->toThrow(UpgradeCreditChangedException::class);
 
     $row = $subscription->fresh();
 
     expect(Subscription::query()->where('user_id', $user->getKey())->count())->toBe(1)
         ->and((int) $row->plan_id)->toBe((int) $vip->getKey())
-        ->and($row->current_period_ends_at->toDateTimeString())->toBe('2028-06-01 12:00:00')
+        ->and($row->current_period_ends_at->toDateTimeString())->toBe('2027-06-01 12:00:00')
         ->and($row->current_period_starts_at->toDateTimeString())->toBe('2026-06-01 12:00:00');
 });
 

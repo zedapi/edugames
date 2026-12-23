@@ -103,6 +103,17 @@ class PaymentReceiptService
         $amount = Money::fromMinor((int) $payment->amount_minor, (string) $payment->currency);
         $currencyLabel = $this->currencyLabel($payment, $locale);
 
+        $withheld = data_get($intentMetadata, CheckoutService::ACTIVATION_WITHHELD) === true;
+        $withheldNotice = $this->translated('billing.receipt.activation_withheld', $locale, fallbackLiteral: 'Payment received, but the plan was not activated. Please contact support.');
+        $security = $this->security($payment, $locale, $isActivation);
+
+        if ($withheld) {
+            $periodStartsAt = null;
+            $endDate = null;
+            $duration = '';
+            $security['points'][0] = $withheldNotice;
+        }
+
         return [
             'locale' => $locale,
             'isActivation' => $isActivation,
@@ -114,7 +125,9 @@ class PaymentReceiptService
             'documentStatus' => $isActivation
                 ? $this->translated('billing.receipt.activation_status', $locale, fallbackLiteral: 'Activated')
                 : (string) __('billing.statuses.paid', [], $locale),
-            'documentSubtitle' => $this->translated('billing.receipt.plan_activated', $locale, ['plan' => $planName], $planName.' activated'),
+            'documentSubtitle' => $withheld
+                ? $withheldNotice
+                : $this->translated('billing.receipt.plan_activated', $locale, ['plan' => $planName], $planName.' activated'),
             'sandboxBadge' => $this->translated('billing.receipt.sandbox_badge', $locale, fallbackLiteral: 'Sandbox test'),
             'seller' => $this->seller($payment, $locale, $isActivation),
             'buyer' => $this->buyer($user, $locale, $isActivation),
@@ -123,7 +136,7 @@ class PaymentReceiptService
             'currencyLabel' => $currencyLabel,
             'priceLine' => $amount.' '.$currencyLabel,
             'periodStarts' => $periodStartsAt?->format('d.m.Y') ?: '',
-            'security' => $this->security($payment, $locale, $isActivation),
+            'security' => $security,
             'footerNote' => $this->cardRail($payment)
                 ? $this->translated('billing.receipt.security_copy', $locale, fallbackLiteral: 'This payment is securely protected.')
                 : null,

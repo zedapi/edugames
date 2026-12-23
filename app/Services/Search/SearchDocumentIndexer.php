@@ -236,8 +236,8 @@ class SearchDocumentIndexer
             ])),
             'keywords' => implode(' ', array_filter([
                 $item->item_type,
-                $item->folder,
-                implode(' ', array_map('strval', $tags)),
+                $isPublic ? null : $item->folder,
+                $isPublic ? null : implode(' ', array_map('strval', $tags)),
                 implode(' ', array_map(fn ($value): string => is_scalar($value) ? (string) $value : '', $metadata)),
                 $this->savedItemInnerText($item),
             ])),

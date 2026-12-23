@@ -9,6 +9,7 @@ use App\Services\Analytics\DailyAnalyticsService;
 use App\Support\ApiResponse;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -27,12 +28,15 @@ class GamePlayStatsService
     public function __construct(
         private readonly DailyAnalyticsService $analytics,
         private readonly GameSessionState $state,
+        private readonly PlayCooldown $cooldown,
     ) {}
 
     public function tryRecordDemoPlay(
         string $demoSlug,
         string $gameKey,
         string $context = DailyAnalyticsService::CONTEXT_DEMO,
+        ?Closure $admit = null,
+        ?string $unboundGuest = null,
     ): bool {
         $slug = trim($demoSlug);
 
@@ -40,10 +44,14 @@ class GamePlayStatsService
             return true;
         }
 
-        return $this->analytics->tryRecordGamePlay(
-            $context,
-            $gameKey,
-            $slug,
+        return $this->countOnce(
+            'demo:'.$context.':'.$gameKey.':'.$slug,
+            fn (): bool => ($admit !== null && ! $admit()) || $this->analytics->tryRecordGamePlay(
+                $context,
+                $gameKey,
+                $slug,
+            ),
+            $unboundGuest,
         );
     }
 
@@ -121,7 +129,7 @@ class GamePlayStatsService
     {
         $setId = (int) $set->getKey();
 
-        if ($setId <= 0 || $this->requestedByCrawler()) {
+        if ($setId <= 0 || $this->requestedByCrawler() || ! $this->cooldown->claim('set:'.$setId)) {
             return;
         }
 
@@ -141,12 +149,12 @@ class GamePlayStatsService
             return true;
         }
 
-        return $this->analytics->tryRecordGamePlay(
+        return $this->countOnce('set:'.$setId, fn (): bool => $this->analytics->tryRecordGamePlay(
             DailyAnalyticsService::CONTEXT_CONTENT_SET,
             $gameKey,
             (string) $setId,
             $setId,
-        );
+        ));
     }
 
     public function issuePlayToken(ContentSet $set, string $gameKey, Session $session): string
@@ -207,6 +215,24 @@ class GamePlayStatsService
 
             return true;
         });
+    }
+
+    /**
+     * @param  Closure(): bool  $record
+     */
+    private function countOnce(string $subject, Closure $record, ?string $unboundGuest = null): bool
+    {
+        if (! $this->cooldown->claim($subject, $unboundGuest)) {
+            return true;
+        }
+
+        if ($record()) {
+            return true;
+        }
+
+        $this->cooldown->release($subject, $unboundGuest);
+
+        return false;
     }
 
     private function requestedByCrawler(): bool

@@ -10,6 +10,7 @@ use App\Models\PaymentTransaction;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\Billing\ProviderCancellationService;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PaymentEventRecorder;
 use App\Services\Billing\Providers\LemonSqueezyClient;
@@ -285,6 +286,19 @@ function driveEventStoreScenario(object $test, string $scenario): void
             ))->assertOk()->assertJsonPath('result', 'renewal_recorded');
         })(),
 
+        'provider_cancel_failed' => (function (): void {
+            Http::fake(['api.lemonsqueezy.com/*' => Http::response([], 500)]);
+            $intent = eventStorePaidIntent('order-closure-1');
+            LemonSqueezyTestSupport::linkProviderSubscription(
+                Subscription::query()->where('user_id', $intent->user_id)->firstOrFail(),
+                'sub-closure-1',
+            );
+
+            rescue(fn () => DB::transaction(
+                fn () => app(ProviderCancellationService::class)->request((int) $intent->user_id),
+            ), report: false);
+        })(),
+
         'refund_stale_processing' => (function (): void {
             $payment = eventStoreRefundablePayment();
 
@@ -441,6 +455,7 @@ it('records every curated payment event through the path that raises it', functi
     'a provider that could not be reached' => ['api_call_unreachable', PaymentEvent::PROVIDER_CALL_UNREACHABLE, PaymentEvent::SEVERITY_WARNING, 'lemon_squeezy'],
     'a bound price that renews at another amount' => ['price_binding_drift', PaymentEvent::PRICE_BINDING_DRIFT, PaymentEvent::SEVERITY_ERROR, 'lemon_squeezy'],
     'a renewal charged at another amount' => ['renewal_amount_discrepancy', PaymentEvent::RENEWAL_AMOUNT_DISCREPANCY, PaymentEvent::SEVERITY_ERROR, 'lemon_squeezy'],
+    'a provider cancellation that ran out of retries' => ['provider_cancel_failed', PaymentEvent::PROVIDER_CANCEL_FAILED, PaymentEvent::SEVERITY_ERROR, 'lemon_squeezy'],
     'a refund stuck in processing' => ['refund_stale_processing', PaymentEvent::REFUND_STALE_PROCESSING, PaymentEvent::SEVERITY_ERROR, null],
     'a provider refund clamped to the remaining amount' => ['refund_provider_amount_truncated', PaymentEvent::REFUND_PROVIDER_AMOUNT_TRUNCATED, PaymentEvent::SEVERITY_ERROR, null],
     'an invariant the check found broken' => ['invariant_violation', PaymentEvent::INVARIANT_VIOLATION, PaymentEvent::SEVERITY_ERROR, null],

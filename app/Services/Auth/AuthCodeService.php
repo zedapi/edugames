@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 
 class AuthCodeService
 {
@@ -152,8 +153,82 @@ class AuthCodeService
         );
     }
 
-    public function consume(User $user, string $purpose, string $code, ?string $email = null): bool
+    public function voidRecovery(User $user): void
     {
+        Password::broker()->deleteToken($user);
+
+        AuthVerificationCode::query()
+            ->where('user_id', $user->getKey())
+            ->where('purpose', self::PURPOSE_PASSWORD_RESET)
+            ->whereNull('consumed_at')
+            ->update(['consumed_at' => now()]);
+    }
+
+    public function voidEmailVerification(User $user): void
+    {
+        AuthVerificationCode::query()
+            ->where('user_id', $user->getKey())
+            ->where('purpose', self::PURPOSE_EMAIL_VERIFICATION)
+            ->whereNull('consumed_at')
+            ->update(['consumed_at' => now()]);
+    }
+
+    public function recoveryAddressKey(string $email): string
+    {
+        return hash('sha256', strtolower(trim($email)));
+    }
+
+    public function secondsUntilRecoveryRequest(string $addressKey): int
+    {
+        $state = $this->recoveryRequestState($addressKey);
+
+        return $this->secondsUntilResendFromState($state['count'], $state['at']);
+    }
+
+    public function claimRecoveryRequest(string $addressKey): bool
+    {
+        $key = $this->recoveryRequestCacheKey($addressKey);
+
+        return (bool) Cache::lock($key.':lock', 5)->get(function () use ($addressKey, $key): bool {
+            if ($this->secondsUntilRecoveryRequest($addressKey) > 0) {
+                return false;
+            }
+
+            Cache::put(
+                $key,
+                ['count' => $this->recoveryRequestState($addressKey)['count'] + 1, 'at' => now()->timestamp],
+                now()->addMinutes(30),
+            );
+
+            return true;
+        });
+    }
+
+    private function recoveryRequestCacheKey(string $addressKey): string
+    {
+        return 'auth_recovery_request:'.$addressKey;
+    }
+
+    /**
+     * @return array{count: int, at: int}
+     */
+    private function recoveryRequestState(string $addressKey): array
+    {
+        $state = Cache::get($this->recoveryRequestCacheKey($addressKey));
+
+        return is_array($state) ? $state : ['count' => 0, 'at' => 0];
+    }
+
+    public function consume(User $user, string $purpose, string $code, ?string $email = null, ?string $absentHash = null): bool
+    {
+        $unusable = static function () use ($code, $absentHash): bool {
+            if ($absentHash !== null) {
+                Hash::check($code, $absentHash);
+            }
+
+            return false;
+        };
+
         $query = AuthVerificationCode::query()
             ->where('user_id', $user->id)
             ->where('purpose', $purpose)
@@ -167,12 +242,12 @@ class AuthCodeService
         $record = $query->latest('id')->first();
 
         if (! $record) {
-            return false;
+            return $unusable();
         }
 
         // One-time credential: re-read the row under a lock so parallel requests
         // with the same code serialize and exactly one consumption succeeds.
-        return DB::transaction(function () use ($record, $code): bool {
+        return DB::transaction(function () use ($record, $code, $purpose, $unusable): bool {
             $locked = AuthVerificationCode::query()
                 ->whereKey($record->getKey())
                 ->whereNull('consumed_at')
@@ -180,12 +255,14 @@ class AuthCodeService
                 ->first();
 
             if (! $locked || $locked->expires_at->isPast()) {
-                return false;
+                return $unusable();
             }
 
-            $maxAttempts = (int) config('edugames.auth.verification_code_max_attempts', 5);
+            $maxAttempts = $purpose === self::PURPOSE_PASSWORD_RESET
+                ? (int) config('edugames.auth.password_reset_code_max_attempts', 20)
+                : (int) config('edugames.auth.verification_code_max_attempts', 5);
             if ($locked->attempts >= max(1, $maxAttempts)) {
-                return false;
+                return $unusable();
             }
 
             $locked->forceFill(['attempts' => $locked->attempts + 1])->save();

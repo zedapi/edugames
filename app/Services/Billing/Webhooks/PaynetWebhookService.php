@@ -3,7 +3,9 @@
 namespace App\Services\Billing\Webhooks;
 
 use App\Enums\PaymentStatus;
+use App\Exceptions\Billing\AccountClosedException;
 use App\Exceptions\Billing\PromoLimitReachedException;
+use App\Exceptions\Billing\UpgradeCreditChangedException;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\PaymentIntent;
@@ -397,10 +399,10 @@ class PaynetWebhookService
 
             try {
                 $confirmedIntent = $this->checkout->confirmPaid($lockedIntent, $transactionId, $this->checkout->safeProviderPayload($params));
-            } catch (PromoLimitReachedException) {
-                // The promo attached to this intent ran out between quote time and this
-                // confirmation. Refuse to perform the transaction so no over-limit
-                // entitlement is granted; the order is no longer payable.
+            } catch (PromoLimitReachedException|UpgradeCreditChangedException|AccountClosedException) {
+                // The promo or upgrade credit on this intent stopped standing between quote
+                // time and this confirmation. Refuse to perform the transaction; the order
+                // is no longer payable.
                 $payment?->forceFill(['status' => PaymentStatus::Cancelled])->save();
                 $lockedIntent->forceFill(['status' => 'cancelled'])->save();
 

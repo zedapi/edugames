@@ -142,17 +142,6 @@ class EducationCatalogService
             ->first();
 
         if ($existing) {
-            $this->ensureCanonicalTopic(
-                $subjectId,
-                $gradeId,
-                (int) ($grade->number ?? $grade->id),
-                $quarter ?: null,
-                $week ?: null,
-                $name,
-                $normalizedLocale,
-                $existing->slug,
-            );
-
             return $this->mapUserTopic($existing, $normalizedLocale);
         }
 
@@ -188,68 +177,7 @@ class EducationCatalogService
             'sort_order' => max(0, $sortOrder) + 1,
         ]);
 
-        $this->ensureCanonicalTopic(
-            $subjectId,
-            $gradeId,
-            (int) ($grade->number ?? $grade->id),
-            $quarter ?: null,
-            $week ?: null,
-            $name,
-            $normalizedLocale,
-            $slug,
-        );
-
         return $this->mapUserTopic($topic->refresh(), $normalizedLocale);
-    }
-
-    private function ensureCanonicalTopic(
-        int $subjectId,
-        int $gradeId,
-        int $gradeNumber,
-        ?int $quarter,
-        ?int $week,
-        string $name,
-        string $locale,
-        string $slug,
-    ): void {
-        $topic = EducationTopic::query()->firstOrNew([
-            'user_id' => null,
-            'subject_id' => $subjectId,
-            'grade_id' => $gradeId,
-            'slug' => $slug,
-        ]);
-
-        if ($topic->exists) {
-            $dirty = false;
-
-            if ($locale === 'ru' && ! $topic->name_ru) {
-                $topic->name_ru = $name;
-                $dirty = true;
-            }
-
-            if ($dirty) {
-                $topic->save();
-            }
-
-            return;
-        }
-
-        $sortOrder = (int) EducationTopic::query()
-            ->catalog()
-            ->where('subject_id', $subjectId)
-            ->where('grade_id', $gradeId)
-            ->max('sort_order');
-
-        $topic->forceFill([
-            'source_uuid' => (string) Str::uuid(),
-            'grade_number' => $gradeNumber,
-            'quarter' => $quarter,
-            'week' => $week,
-            'name' => $name,
-            'name_ru' => $locale === 'ru' ? $name : null,
-            'is_active' => true,
-            'sort_order' => max(0, $sortOrder) + 1,
-        ])->save();
     }
 
     private function hasColumn(string $table, string $column): bool

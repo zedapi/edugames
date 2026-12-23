@@ -6608,10 +6608,18 @@
           state.pendingInviteToken = "";
           state.pendingInviteMeta = null;
           setJoinCodeLock(false, "");
-          showAlert("error", "Taklif havolasi yaroqsiz yoki band.", els.joinAlertBox);
+          showAlert(
+            "error",
+            (res && res.error) || "Taklif havolasi yaroqsiz yoki band.",
+            els.joinAlertBox,
+          );
           return;
         }
-        showAlert("error", "Roomga kirib bo'lmadi.", els.joinAlertBox);
+        showAlert(
+          "error",
+          (res && res.error) || "Roomga kirib bo'lmadi.",
+          els.joinAlertBox,
+        );
         return;
       }
       setYouSide(res.youSide || "");

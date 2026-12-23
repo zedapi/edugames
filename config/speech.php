@@ -7,6 +7,7 @@ return [
     'mint_url' => env('SPEECH_MINT_URL', 'http://127.0.0.1:8770/v1/tokens'),
     'mint_timeout_ms' => (int) env('SPEECH_MINT_TIMEOUT_MS', 1500),
     'token_ttl_seconds' => (int) env('SPEECH_TOKEN_TTL_SECONDS', 300),
+    'records_url' => env('SPEECH_RECORDS_URL', 'http://127.0.0.1:8770/v1/records'),
 
     'socket_origin' => env('SPEECH_SOCKET_ORIGIN', ''),
     'socket_path' => env('SPEECH_SOCKET_PATH', '/speech/v1/stt/live'),

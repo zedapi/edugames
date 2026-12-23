@@ -198,6 +198,8 @@ class SavedMaterialService
         $this->validatePayload($type, $payload, $submittedWords);
         $metadata = $this->metadataFor($type, $payload);
 
+        $previousStatus = $record->exists ? (string) $record->status : null;
+
         $record->fill([
             'uuid' => $record->uuid ?: (string) Str::uuid(),
             'user_id' => $user->getKey(),
@@ -219,7 +221,17 @@ class SavedMaterialService
             'language' => $this->nullableString($metadata['language'] ?? $record->language),
         ]);
         $this->syncLifecycleColumns($record, $record->status);
+
+        if ($record->status === SavedItem::STATUS_ARCHIVED
+            || ($previousStatus === SavedItem::STATUS_PUBLISHED && $record->status === SavedItem::STATUS_DRAFT)) {
+            $record->visibility = SavedItem::VISIBILITY_PRIVATE;
+        }
+
         $record->save();
+
+        if ($previousStatus !== null && $record->visibility === SavedItem::VISIBILITY_PRIVATE) {
+            $this->revokeShareLinks($record);
+        }
 
         $this->analytics->recordUserEvent(
             DailyAnalyticsService::EVENT_CONTENT_SAVE,
@@ -398,6 +410,27 @@ class SavedMaterialService
             ]);
     }
 
+    private function revokeShareLinksOfUnshared(array $savedItemIds): void
+    {
+        if (! $this->shareLinksTableAvailable()) {
+            return;
+        }
+
+        foreach (array_chunk($savedItemIds, 500) as $chunk) {
+            SavedItemShareLink::query()
+                ->whereIn('saved_item_id', $chunk)
+                ->whereNull('revoked_at')
+                ->whereNotIn('saved_item_id', SavedItem::query()
+                    ->select('id')
+                    ->whereIn('id', $chunk)
+                    ->where('visibility', SavedItem::VISIBILITY_PUBLIC))
+                ->update([
+                    'revoked_at' => now(),
+                    'updated_at' => now(),
+                ]);
+        }
+    }
+
     public function bulkAction(User $user, string $action, array $selection = [], array $options = []): array
     {
         if (! in_array($action, self::BULK_ACTIONS, true)) {
@@ -424,6 +457,10 @@ class SavedMaterialService
                 'set_tags' => $this->bulkUpdateTags(clone $query, $options['tags'] ?? []),
                 'clear_tags' => $this->bulkUpdateTags(clone $query, []),
             };
+
+            if (in_array($action, ['delete', 'archive', 'unpublish', 'make_private', 'make_public'], true)) {
+                $this->revokeShareLinksOfUnshared($touchedIds);
+            }
 
             foreach ($touchedIds as $touchedId) {
                 RefreshSearchDocumentJob::dispatch(SavedItem::class, (int) $touchedId)->afterCommit();
@@ -926,6 +963,10 @@ class SavedMaterialService
             'published_at' => $status === SavedItem::STATUS_PUBLISHED ? now() : null,
             'archived_at' => $status === SavedItem::STATUS_ARCHIVED ? now() : null,
         ];
+
+        if ($status !== SavedItem::STATUS_PUBLISHED) {
+            $payload['visibility'] = SavedItem::VISIBILITY_PRIVATE;
+        }
 
         return $query
             ->whereNull('deleted_at')

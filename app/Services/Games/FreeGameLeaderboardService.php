@@ -63,6 +63,13 @@ class FreeGameLeaderboardService
 
     private ?array $badWordsCache = null;
 
+    public const TEXT_FIELD_RULES = [
+        'play_token' => ['nullable', 'string'],
+        'username' => ['nullable', 'string'],
+        'round_token' => ['nullable', 'string'],
+        'result_token' => ['nullable', 'string'],
+    ];
+
     public function __construct(
         private readonly DailyAnalyticsService $analytics,
         private readonly GameSessionState $state,

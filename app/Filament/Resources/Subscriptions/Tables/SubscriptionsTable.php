@@ -9,15 +9,20 @@ use App\Filament\Support\BillingPresentation;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Models\User;
+use App\Services\Admin\AdminAuditLogService;
+use App\Services\Billing\ProviderCancellationService;
 use App\Services\Organizations\SeatService;
 use App\Support\AdminIcon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 
 class SubscriptionsTable
@@ -189,11 +194,50 @@ class SubscriptionsTable
                     ->url(fn (Subscription $record): ?string => $record->user !== null
                         ? UserResource::getUrl('view', ['record' => $record->user])
                         : null),
+                Action::make('cancel_at_provider')
+                    ->label(__('admin.actions.cancel_at_provider'))
+                    ->icon('heroicon-o-no-symbol')
+                    ->color('danger')
+                    ->authorize(fn (Subscription $record): bool => Gate::allows('cancel', self::withOwner($record)))
+                    ->visible(fn (Subscription $record): bool => app(ProviderCancellationService::class)->isCancellable($record))
+                    ->requiresConfirmation()
+                    ->modalHeading(__('admin.subscriptions.provider_cancel_heading'))
+                    ->modalDescription(__('admin.subscriptions.provider_cancel_description'))
+                    ->modalSubmitActionLabel(__('admin.actions.cancel_at_provider'))
+                    ->modalCancelActionLabel(__('admin.actions.cancel'))
+                    ->action(fn (Subscription $record) => self::cancelAtProvider($record)),
             ])
             ->toolbarActions([])
             ->emptyStateHeading(__('admin.subscriptions.empty'))
             ->emptyStateDescription(__('admin.subscriptions.empty_description'))
             ->emptyStateIcon('heroicon-o-arrow-path');
+    }
+
+    private static function withOwner(Subscription $record): Subscription
+    {
+        return (clone $record)->setRelation('user', $record->user()->withTrashed()->first());
+    }
+
+    private static function cancelAtProvider(Subscription $record): void
+    {
+        $owner = self::withOwner($record)->user;
+        $actor = Auth::guard('admin')->user() ?? Auth::user();
+        $cancelled = app(ProviderCancellationService::class)->cancelNow((clone $record)->unsetRelations());
+
+        app(AdminAuditLogService::class)->record(
+            $actor instanceof User ? $actor : null,
+            $owner,
+            'subscription.provider_cancel_requested',
+            __('admin.audit.summaries.subscription_provider_cancel_requested'),
+            context: ['subscription_id' => $record->getKey(), 'confirmed' => $cancelled],
+        );
+
+        $notification = Notification::make()
+            ->title(__($cancelled
+                ? 'admin.subscriptions.provider_cancel_success'
+                : 'admin.subscriptions.provider_cancel_failed'));
+
+        ($cancelled ? $notification->success() : $notification->danger())->send();
     }
 
     /**

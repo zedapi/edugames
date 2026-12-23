@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\Subscription;
 use Carbon\CarbonImmutable;
@@ -143,11 +144,17 @@ final class SubscriptionQueue
     /**
      * @return list<array{subscription_id: int, from_start: ?string, from_end: ?string, to_start: ?string, to_end: ?string}>
      */
-    public static function reflow(Subscription $row, ?CarbonInterface $oldEnd, ?CarbonInterface $newEnd): array
+    public static function reflow(Subscription $row, ?CarbonInterface $oldEnd, ?CarbonInterface $newEnd, bool $lapsed = false): array
     {
         $now = CarbonImmutable::now();
 
-        if ($oldEnd === null || $newEnd === null || ! $oldEnd->greaterThan($now)) {
+        if ($oldEnd === null || $newEnd === null) {
+            return [];
+        }
+
+        $elapsed = ! $oldEnd->greaterThan($now);
+
+        if ($elapsed && ! ($lapsed && $newEnd->greaterThan($oldEnd) && $newEnd->greaterThan($now))) {
             return [];
         }
 
@@ -163,6 +170,11 @@ final class SubscriptionQueue
         foreach (self::queuedBehind($row, $oldEnd, lock: true) as $queued) {
             $start = $queued->current_period_starts_at;
             $end = $queued->effectivePeriodEndsAt();
+
+            if ($elapsed && $end?->greaterThan($now) !== true) {
+                continue;
+            }
+
             $attributes = [
                 'current_period_starts_at' => $start?->copy()->addSeconds($delta),
                 'current_period_ends_at' => $queued->current_period_ends_at?->copy()->addSeconds($delta),
@@ -174,6 +186,7 @@ final class SubscriptionQueue
             }
 
             $queued->forceFill($attributes)->save();
+            self::movePaidPeriods((int) $queued->getKey(), $delta);
             $moves[] = [
                 'subscription_id' => (int) $queued->getKey(),
                 'from_start' => $start?->toDateTimeString(),
@@ -193,6 +206,22 @@ final class SubscriptionQueue
         }
 
         return $moves;
+    }
+
+    private static function movePaidPeriods(int $subscriptionId, int $delta): void
+    {
+        $query = Payment::query()
+            ->where('subscription_id', $subscriptionId)
+            ->whereNotNull('period_starts_at');
+        $query->getQuery()->lockForUpdate();
+        $payments = $query->get(['id', 'period_starts_at', 'period_ends_at']);
+
+        foreach ($payments as $payment) {
+            Payment::query()->whereKey($payment->getKey())->update([
+                'period_starts_at' => $payment->period_starts_at?->copy()->addSeconds($delta),
+                'period_ends_at' => $payment->period_ends_at?->copy()->addSeconds($delta),
+            ]);
+        }
     }
 
     /**

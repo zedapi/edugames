@@ -33,6 +33,8 @@ use Illuminate\Support\Str;
  * @property bool $is_synthetic
  * @property \Illuminate\Support\Carbon|null $paid_at
  * @property \Illuminate\Support\Carbon|null $refunded_at
+ * @property \Illuminate\Support\Carbon|null $period_starts_at
+ * @property \Illuminate\Support\Carbon|null $period_ends_at
  * @property string|null $external_transaction_id
  * @property string|null $note
  * @property string|null $client_ip
@@ -81,6 +83,8 @@ class Payment extends Model
         'is_synthetic',
         'paid_at',
         'refunded_at',
+        'period_starts_at',
+        'period_ends_at',
         'external_transaction_id',
         'note',
         'client_ip',
@@ -103,6 +107,8 @@ class Payment extends Model
             'is_synthetic' => 'boolean',
             'paid_at' => 'datetime',
             'refunded_at' => 'datetime',
+            'period_starts_at' => 'datetime',
+            'period_ends_at' => 'datetime',
             'geoip_context' => 'array',
         ];
     }

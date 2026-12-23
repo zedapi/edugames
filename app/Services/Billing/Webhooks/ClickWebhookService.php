@@ -3,7 +3,9 @@
 namespace App\Services\Billing\Webhooks;
 
 use App\Enums\PaymentStatus;
+use App\Exceptions\Billing\AccountClosedException;
 use App\Exceptions\Billing\PromoLimitReachedException;
+use App\Exceptions\Billing\UpgradeCreditChangedException;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\PaymentIntent;
@@ -167,6 +169,10 @@ class ClickWebhookService
             return $this->ignored($auditId, $payload, -4, 'Already paid', $ids);
         }
 
+        if ($this->checkout->refusesUpgradeCredit($intent)) {
+            return $this->ignored($auditId, $payload, -9, 'Transaction cancelled', $ids);
+        }
+
         $transaction = DB::transaction(function () use ($intent, $payload): PaymentTransaction {
             // Same lock order as complete(): transaction, payment, intent.
             $existing = PaymentTransaction::query()
@@ -316,10 +322,10 @@ class ClickWebhookService
                     (string) $payload['click_trans_id'],
                     $this->checkout->safeProviderPayload($payload),
                 );
-            } catch (PromoLimitReachedException) {
-                // The promo attached to this intent ran out between quote time and this
-                // confirmation. Reject the completion so Click reverses the charge and no
-                // over-limit entitlement is granted.
+            } catch (PromoLimitReachedException|UpgradeCreditChangedException|AccountClosedException) {
+                // The promo or upgrade credit on this intent stopped standing between quote
+                // time and this confirmation. Reject the completion so Click reverses the
+                // charge and no such entitlement is granted.
                 $transaction->forceFill([
                     'status' => 'cancelled',
                     'payload' => $this->checkout->safeProviderPayload($payload),

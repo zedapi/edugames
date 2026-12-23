@@ -74,6 +74,7 @@ function countryPricedStableHtml(string $html): string
 {
     $html = (string) preg_replace('/<!-- Livewire Styles -->.*?(?=<\/head>)/s', '', $html);
     $html = (string) preg_replace('/<!-- Livewire Scripts -->.*?(?=<\/body>)/s', '', $html);
+    $html = (string) preg_replace('/<script src="[^"]*\/livewire[^"]*"[^>]*><\/script>\s*/', '', $html);
     $html = (string) preg_replace('/nonce="[^"]*"/', 'nonce=""', $html);
 
     return (string) preg_replace('/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/', 'uuid', $html);

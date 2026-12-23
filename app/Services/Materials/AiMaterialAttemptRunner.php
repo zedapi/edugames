@@ -3,6 +3,7 @@
 namespace App\Services\Materials;
 
 use App\Events\AiMaterialAttemptUpdated;
+use App\Exceptions\AiAttemptFenceLostException;
 use App\Exceptions\MaterialGenerationException;
 use App\Exceptions\MaterialLimitException;
 use App\Exceptions\PresentationUpstreamException;
@@ -30,7 +31,6 @@ class AiMaterialAttemptRunner
         private readonly CrosswordGeneratorService $crosswords,
         private readonly TopicGeneratorService $topics,
         private readonly SavedMaterialService $savedMaterials,
-        private readonly CrosswordUsageService $crosswordUsage,
         private readonly MaterialUsageService $materialUsage,
         private readonly UserAuditLogService $audit,
         private readonly DailyAnalyticsService $analytics,
@@ -217,7 +217,20 @@ class AiMaterialAttemptRunner
             // grid build inside generateData().
             $data = $this->generateData($attempt, $input);
             $this->spendMeter($attempt);
-            $generated = $this->persist($attempt, $user, $data, $input, $context);
+            $generated = DB::transaction(function () use ($attempt, $token, $user, $data, $input, $context): SavedItem|ReadingPassage {
+                $generated = $this->persist($attempt, $user, $data, $input, $context);
+                $this->completeWith($attempt, $token, $generated);
+
+                return $generated;
+            });
+        } catch (AiAttemptFenceLostException) {
+            Log::warning('materials.ai.attempt_fence_lost', [
+                'attempt_id' => $attempt->public_id,
+                'user_id' => $attempt->user_id,
+                'kind' => $attempt->kind,
+            ]);
+
+            return;
         } catch (PresentationUpstreamException $exception) {
             $this->spendMeter($attempt);
             $message = trim($exception->getMessage());
@@ -234,7 +247,7 @@ class AiMaterialAttemptRunner
             $restore();
         }
 
-        $this->completeWith($attempt, $token, $generated);
+        $this->announceCompletion($attempt, $generated);
     }
 
     /**
@@ -410,14 +423,17 @@ class AiMaterialAttemptRunner
             ]) === 1;
 
         if (! $won) {
-            return;
+            throw new AiAttemptFenceLostException;
         }
+    }
 
+    private function announceCompletion(AiMaterialAttempt $attempt, SavedItem|ReadingPassage $generated): void
+    {
         Log::info('materials.ai.attempt_completed', [
             'attempt_id' => $attempt->public_id,
             'user_id' => $attempt->user_id,
             'kind' => $attempt->kind,
-            'saved_item_id' => $saved?->getKey(),
+            'saved_item_id' => $generated instanceof SavedItem ? $generated->getKey() : null,
             'reading_passage_id' => $generated instanceof ReadingPassage ? $generated->getKey() : null,
         ]);
 
@@ -534,15 +550,7 @@ class AiMaterialAttemptRunner
             'provider_incomplete' => $this->attemptState->providerResponseIncomplete(),
         ]);
 
-        if ($attempt->kind === AiMaterialAttempt::KIND_PRESENTATION) {
-            return $this->materialUsage->rollback($user, PresentationAllowance::FEATURE);
-        }
-
-        if ($attempt->kind === AiMaterialAttempt::KIND_TOPIC) {
-            return $this->materialUsage->rollback($user, 'topic');
-        }
-
-        return $this->crosswordUsage->rollback($user);
+        return $this->materialUsage->refundAttempt($user, $attempt);
     }
 
     /**

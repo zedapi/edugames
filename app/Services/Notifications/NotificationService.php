@@ -469,10 +469,11 @@ class NotificationService
         // language switch even when a newer row already stored its original rendering.
         $params['thanks'] = __($this->gratitudeKeyForMessage($messageKey), [], $locale);
 
-        $message = __($messageKey, $params, $locale);
+        $markupParams = $this->escapeReplacements($params);
+        $message = __($messageKey, $markupParams, $locale);
 
         if ($message === $messageKey) {
-            $message = __($messageKey, $params, 'en');
+            $message = __($messageKey, $markupParams, 'en');
         }
 
         if ($message === $messageKey) {
@@ -544,7 +545,7 @@ class NotificationService
 
             return [
                 'title' => trans_choice($titleKey, $count, $ticketParams, $locale),
-                'message' => trans_choice($messageKey, $count, $ticketParams, $locale),
+                'message' => trans_choice($messageKey, $count, $this->escapeReplacements($ticketParams), $locale),
             ];
         }
 
@@ -557,7 +558,7 @@ class NotificationService
 
         return [
             'title' => __($titleKey, [], $locale),
-            'message' => __($messageKey, $ticketParams, $locale),
+            'message' => __($messageKey, $this->escapeReplacements($ticketParams), $locale),
         ];
     }
 
@@ -635,7 +636,7 @@ class NotificationService
             return null;
         }
 
-        $translated = __($messageKey, $this->translationReplacements($notification, app()->getLocale()));
+        $translated = __($messageKey, $this->escapeReplacements($this->translationReplacements($notification, app()->getLocale())));
 
         return $translated === $messageKey ? null : $this->normalizeMessageFormatting($translated);
     }
@@ -672,6 +673,18 @@ class NotificationService
         return $params;
     }
 
+    /**
+     * @param  array<string, scalar>  $replacements
+     * @return array<string, scalar>
+     */
+    private function escapeReplacements(array $replacements): array
+    {
+        return array_map(
+            static fn ($value) => is_string($value) ? htmlspecialchars($value, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8') : $value,
+            $replacements,
+        );
+    }
+
     private function gratitudeKeyForMessage(string $messageKey): string
     {
         return match (true) {
@@ -691,7 +704,7 @@ class NotificationService
         }
 
         if ($message) {
-            return Str::limit($this->plainText($message), 80);
+            return Str::limit($this->decodeEntities($this->plainText($message)), 80);
         }
 
         return __('notifications.untitled');
@@ -704,7 +717,7 @@ class NotificationService
         }
 
         $lines = collect(preg_split('/\\n/u', $this->normalizeMessageFormatting($message)) ?: [])
-            ->map(fn (string $line): string => $this->plainText($line))
+            ->map(fn (string $line): string => $this->decodeEntities($this->plainText($line)))
             ->filter()
             ->values();
 
@@ -764,7 +777,7 @@ class NotificationService
         }
 
         $lines = collect(preg_split("/\n/u", $this->normalizeMessageFormatting($message)) ?: [])
-            ->map(fn (string $line): string => $this->plainTextWithLinks($line))
+            ->map(fn (string $line): string => $this->decodeEntities($this->plainTextWithLinks($line)))
             ->filter()
             ->values()
             ->all();
@@ -775,6 +788,11 @@ class NotificationService
     private function plainText(string $value): string
     {
         return trim((string) preg_replace('/\s+/u', ' ', strip_tags($value)));
+    }
+
+    private function decodeEntities(string $value): string
+    {
+        return html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     private function plainTextWithLinks(string $value): string

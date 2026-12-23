@@ -2,14 +2,17 @@
 
 namespace App\Support;
 
+use PDOException;
 use Throwable;
 
 final class SafeExternalFailure
 {
     private const REASON_PATTERN = '/^[a-z0-9_.-]{1,64}$/';
 
+    private const SQLSTATE_PATTERN = '/^[0-9A-Z]{5}$/';
+
     /**
-     * @return array{exception: class-string, code?: int, reason?: string}
+     * @return array{exception: class-string, code?: int, sqlstate?: string, reason?: string}
      */
     public static function context(Throwable $exception): array
     {
@@ -18,6 +21,10 @@ final class SafeExternalFailure
 
         if ($code !== 0 && $code >= -2147483648 && $code <= 2147483647) {
             $context['code'] = $code;
+        }
+
+        if ($exception instanceof PDOException && preg_match(self::SQLSTATE_PATTERN, (string) $code) === 1) {
+            $context['sqlstate'] = (string) $code;
         }
 
         $reason = self::reason($exception);

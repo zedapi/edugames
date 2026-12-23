@@ -22,6 +22,7 @@ beforeEach(function (): void {
     Cache::flush();
     keepBrowserSession($this);
     $this->analyticsRedis = fakeAnalyticsRedis();
+    config(['edugames.games.play_cooldown_seconds' => 0]);
 });
 
 dataset('tug-of-war guest round paths', [

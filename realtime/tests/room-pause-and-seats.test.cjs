@@ -1,0 +1,206 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { loadGameServer, waitingRoom } = require("./support/game-server-harness.cjs");
+
+const GRACE_MS = 45 * 1000;
+
+async function pausedRoom(harness) {
+  const { host, code } = await waitingRoom(harness);
+  const guest = harness.connect({ uid: 9, sid: "guest-session" });
+  assert.equal((await guest.call("room:join", { code, teamName: "Guest" })).ok, true);
+  assert.equal((await host.call("room:start", {})).ok, true);
+  await harness.settle();
+  guest.drop();
+  return { host };
+}
+
+function returningGuest(harness) {
+  return harness.connect({ uid: 9, sid: "guest-session" });
+}
+
+async function stateOf(client) {
+  return (await client.call("room:sync", {})).state;
+}
+
+async function withServer(run) {
+  const harness = loadGameServer();
+  try {
+    await run(harness);
+  } finally {
+    harness.dispose();
+  }
+}
+
+test("a pause ends by itself once both sides are back and the deadline passes", () =>
+  withServer(async (harness) => {
+    const { host } = await pausedRoom(harness);
+    returningGuest(harness);
+    const paused = await stateOf(host);
+    assert.equal(paused.status, "paused");
+
+    harness.advance(GRACE_MS - 1);
+    harness.tick(1000);
+    assert.equal((await stateOf(host)).status, "paused");
+
+    harness.advance(1);
+    harness.tick(1000);
+    const resumed = await stateOf(host);
+    assert.equal(resumed.status, "active");
+    assert.equal(resumed.winner, "");
+    assert.equal(resumed.players.host.score, paused.players.host.score);
+    assert.equal(resumed.players.guest.score, paused.players.guest.score);
+  }));
+
+test("attaching again does not push the pause deadline back", () =>
+  withServer(async (harness) => {
+    const { host } = await pausedRoom(harness);
+    returningGuest(harness);
+    harness.advance(GRACE_MS - 1000);
+    returningGuest(harness);
+    harness.advance(1000);
+    harness.tick(1000);
+    assert.equal((await stateOf(host)).status, "active");
+  }));
+
+test("a side that leaves again cancels the pause deadline", () =>
+  withServer(async (harness) => {
+    const { host } = await pausedRoom(harness);
+    const guest = returningGuest(harness);
+    guest.drop();
+    harness.advance(GRACE_MS * 2);
+    harness.tick(1000);
+    assert.equal((await stateOf(host)).status, "paused");
+  }));
+
+async function finishedMatch(harness) {
+  const { host, code } = await waitingRoom(harness);
+  const guest = harness.connect({ uid: 9 });
+  assert.equal((await guest.call("room:join", { code, teamName: "Guest" })).ok, true);
+  assert.equal((await host.call("room:start", {})).ok, true);
+  for (let second = 0; second < 60; second += 1) harness.tick(1000);
+  await harness.settle();
+  assert.equal((await stateOf(host)).status, "finished");
+  return { host, guest, code };
+}
+
+test("a second rematch request is refused while the first one waits", () =>
+  withServer(async (harness) => {
+    const { host } = await finishedMatch(harness);
+    const [first, second] = await Promise.all([
+      host.call("room:rematch", {}),
+      host.call("room:rematch", {}),
+    ]);
+    assert.equal(first.ok, true);
+    assert.equal(second.ok, false);
+    assert.equal(second.error, "Qayta o'ynash boshlanmoqda.");
+  }));
+
+test("a rematch does not start when the guest leaves during the wait", () =>
+  withServer(async (harness) => {
+    const { host, guest } = await finishedMatch(harness);
+    const pending = host.call("room:rematch", {});
+    guest.drop();
+    assert.equal((await pending).ok, false);
+    assert.equal((await stateOf(host)).status, "finished");
+  }));
+
+async function withSubjectFetch(run) {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    async json() {
+      return {
+        subject: { id: 3, name: "Subject", language: "uz" },
+        questions: [1, 2].map((id) => ({
+          id,
+          question_text: "Question " + id,
+          options: ["yes", "no"],
+          correct: "yes",
+        })),
+      };
+    },
+  });
+  try {
+    await withServer(run);
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+const SUBJECT_ROOM = {
+  mode: "subject",
+  subjectId: 3,
+  visibility: "private",
+  teamName: "Host",
+  timeLimitSec: 60,
+};
+
+function createdRooms(harness) {
+  return new Set(harness.roomUpserts().map((row) => row.room_code)).size;
+}
+
+test("two create requests that overlap open one room", () =>
+  withSubjectFetch(async (harness) => {
+    const host = harness.connect({ uid: 7 });
+    const replies = await Promise.all([
+      host.call("room:create", SUBJECT_ROOM),
+      host.call("room:create", SUBJECT_ROOM),
+    ]);
+    await harness.settle();
+    assert.deepEqual(replies.map((reply) => reply.ok).sort(), [false, true]);
+    assert.equal(createdRooms(harness), 1);
+  }));
+
+test("two sockets of one session that create at once open one room", () =>
+  withSubjectFetch(async (harness) => {
+    const first = harness.connect({ uid: 7, sid: "one" });
+    const second = harness.connect({ uid: 7, sid: "one" });
+    const replies = await Promise.all([
+      first.call("room:create", SUBJECT_ROOM),
+      second.call("room:create", SUBJECT_ROOM),
+    ]);
+    await harness.settle();
+    assert.deepEqual(replies.map((reply) => reply.ok).sort(), [false, true]);
+    assert.equal(createdRooms(harness), 1);
+  }));
+
+test("a socket that closes while the set loads gets no room", () =>
+  withSubjectFetch(async (harness) => {
+    const host = harness.connect({ uid: 7 });
+    const pending = host.call("room:create", SUBJECT_ROOM);
+    host.drop();
+    assert.equal((await pending).ok, false);
+    await harness.settle();
+    assert.equal(createdRooms(harness), 0);
+  }));
+
+const SAME_ACCOUNT = "Bu room sizning hisobingizda ochilgan. Raqib boshqa hisobdan kirsin.";
+
+test("the host account cannot take the guest seat by code", () =>
+  withServer(async (harness) => {
+    const { code } = await waitingRoom(harness);
+    const second = harness.connect({ uid: 7 });
+    const reply = await second.call("room:join", { code, teamName: "Guest" });
+    assert.equal(reply.ok, false);
+    assert.equal(reply.error, SAME_ACCOUNT);
+  }));
+
+test("the host account cannot take the guest seat by invite", () =>
+  withServer(async (harness) => {
+    const { host } = await waitingRoom(harness);
+    const invite = await host.call("room:invite:create", {});
+    assert.equal(invite.ok, true);
+    const second = harness.connect({ uid: 7 });
+    const reply = await second.call("room:joinByInvite", { token: invite.token, teamName: "Guest" });
+    assert.equal(reply.ok, false);
+    assert.equal(reply.error, SAME_ACCOUNT);
+  }));
+
+test("a guest at the same address as the host still takes the seat", () =>
+  withServer(async (harness) => {
+    const { code } = await waitingRoom(harness);
+    const guest = harness.connect({ ip: "203.0.113.10" });
+    assert.equal((await guest.call("room:join", { code, teamName: "Guest" })).ok, true);
+  }));

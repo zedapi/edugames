@@ -188,10 +188,10 @@ class AiSupportGate
 
     private function dailyCount(User $user): int
     {
-        $start = Carbon::now(AiSupportConfig::timezone())->startOfDay()->utc();
+        $start = Carbon::now(AiSupportConfig::timezone())->startOfDay()->setTimezone((string) config('app.timezone'));
 
         return AiSupportAttempt::query()
-            ->whereIn('ticket_id', SupportTicket::query()->select('id')->where('user_id', $user->getKey()))
+            ->whereIn('ticket_id', SupportTicket::withTrashed()->select('id')->where('user_id', $user->getKey()))
             ->where('created_at', '>=', $start)
             ->count();
     }

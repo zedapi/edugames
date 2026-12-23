@@ -7,6 +7,7 @@ use App\Services\Auth\GooglePlaceholderAvatarDetector;
 use App\Services\Auth\GoogleProfileAvatarService;
 use App\Services\Profile\ProfileAvatarService;
 use App\Support\GoogleAvatarUrl;
+use App\Support\SafeExternalFailure;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -221,7 +222,7 @@ class CleanUpGoogleAvatarsCommand extends Command
         } catch (Throwable $e) {
             Log::warning('google avatar cleanup failed', [
                 'profile_id' => $profile->getKey(),
-                'message' => $e->getMessage(),
+                ...SafeExternalFailure::context($e),
             ]);
 
             return self::OUTCOME_FAILED;

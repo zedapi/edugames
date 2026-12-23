@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Support\GuestBinding;
 use App\Support\Localization;
+use App\Support\SafeExternalFailure;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -126,8 +127,7 @@ class RecordVisitorAnalytics
         $this->reported = true;
 
         Log::warning('analytics.page_view_write_failed', [
-            'exception' => $exception::class,
-            'message' => $exception->getMessage(),
+            ...SafeExternalFailure::context($exception),
         ]);
     }
 }

@@ -39,6 +39,7 @@ class FreeGameRankingController extends Controller
     {
         $this->freeGames->config($game);
         $this->ensureTrustedBrowserRequest($request);
+        $request->validate(FreeGameLeaderboardService::TEXT_FIELD_RULES);
 
         return response()
             ->json(
@@ -58,6 +59,7 @@ class FreeGameRankingController extends Controller
     {
         $this->freeGames->config($game);
         $this->ensureTrustedBrowserRequest($request);
+        $request->validate(FreeGameLeaderboardService::TEXT_FIELD_RULES);
 
         return response()
             ->json(

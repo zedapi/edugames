@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\Enums\MailSendResult;
 use App\Exceptions\LegalArchiveUnavailableException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ChangePendingEmailRequest;
@@ -13,6 +12,7 @@ use App\Http\Requests\Auth\ResendVerificationCodeRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Http\Requests\Auth\VerifyCodeRequest;
 use App\Jobs\CheckEmailDomainJob;
+use App\Jobs\SendPasswordResetCodeJob;
 use App\Models\User;
 use App\Services\Audit\UserAuditLogService;
 use App\Services\Auth\AuthCodeService;
@@ -37,6 +37,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
@@ -109,11 +110,7 @@ class AuthController extends Controller
             return redirect()->to(Localization::path('/forgot-password'));
         }
 
-        // The decoy (unknown-email) flow has no user; mimic a freshly-issued
-        // code's cooldown so the page is indistinguishable from a real attempt.
-        $resendAvailableAt = $user
-            ? $this->codes->nextResendAvailableAt($user, AuthCodeService::PURPOSE_PASSWORD_RESET)
-            : now()->timestamp + $this->codes->secondsUntilResendFromState($decoy['count'], $decoy['at']);
+        $resendAvailableAt = now()->timestamp + $this->secondsUntilRecoveryResend($user, $decoy);
 
         return view('pages.auth.verify-code', [
             'title' => __('auth.verify_code'),
@@ -152,17 +149,19 @@ class AuthController extends Controller
             }
 
             session(['auth.pending_verification_user_id' => $authUser->id]);
+            session()->forget('auth.pending_verification_via_google');
 
             return view('pages.auth.register-verify', [
                 'title' => __('auth.verify_email'),
                 'pendingEmail' => $authUser->email,
+                'canChangeEmail' => true,
                 'resendAvailableAt' => $this->codes->nextResendAvailableAt($authUser, AuthCodeService::PURPOSE_EMAIL_VERIFICATION),
             ]);
         }
 
         $pendingUser = $this->pendingUser('auth.pending_verification_user_id');
         if (! $pendingUser || $pendingUser->email_verified_at !== null) {
-            session()->forget('auth.pending_verification_user_id');
+            $this->forgetPendingVerification();
 
             return redirect()->to(Localization::path('/register'));
         }
@@ -170,6 +169,7 @@ class AuthController extends Controller
         return view('pages.auth.register-verify', [
             'title' => __('auth.verify_email'),
             'pendingEmail' => $this->pendingVerificationEmail($pendingUser),
+            'canChangeEmail' => ! session('auth.pending_verification_via_google'),
             'resendAvailableAt' => $this->codes->nextResendAvailableAt($pendingUser, AuthCodeService::PURPOSE_EMAIL_VERIFICATION),
         ]);
     }
@@ -185,19 +185,21 @@ class AuthController extends Controller
             ]);
         }
 
-        if (! $user) {
-            // O-134: the resolver cannot see a closed account, so this is the only place the
-            // holder's own password can still open one. A wrong password falls through to the
-            // failure below and is recorded exactly as today, so the branch tells an attacker
-            // who does not hold the password nothing new.
-            $restore = $this->offerRestore($request, $login);
+        // O-134: the resolver cannot see a closed account, so this is the only place the
+        // holder's own password can still open one. A wrong password falls through to the
+        // failure below and is recorded exactly as today, so the branch tells an attacker
+        // who does not hold the password nothing new.
+        $closed = $user ? null : $this->restorableClosedUser($login);
+        $passwordMatches = Hash::check(
+            $request->string('password')->toString(),
+            (string) (($user ?? $closed)->password ?? $this->absentAccountHash()),
+        );
 
-            if ($restore instanceof RedirectResponse) {
-                return $restore;
-            }
+        if ($closed && $passwordMatches) {
+            return $this->offerRestore($closed);
         }
 
-        if (! $user || ! Hash::check($request->string('password')->toString(), $user->password)) {
+        if (! $user || ! $passwordMatches) {
             $this->throttles->recordFailedLogin($login);
             $this->events->loginAttempt(
                 $request,
@@ -223,7 +225,7 @@ class AuthController extends Controller
 
         if ($user->email_verified_at === null) {
             session(['auth.pending_verification_user_id' => $user->id]);
-            session()->forget('auth.pending_email_candidate');
+            session()->forget(['auth.pending_email_candidate', 'auth.pending_verification_via_google']);
 
             if ($this->codes->secondsUntilResend($user, AuthCodeService::PURPOSE_EMAIL_VERIFICATION) > 0) {
                 $this->events->loginAttempt($request, $user, $user->email, false, 'email_not_verified', 'password');
@@ -292,7 +294,7 @@ class AuthController extends Controller
         }
 
         session(['auth.pending_verification_user_id' => $user->id]);
-        session()->forget('auth.pending_email_candidate');
+        session()->forget(['auth.pending_email_candidate', 'auth.pending_verification_via_google']);
 
         CheckEmailDomainJob::dispatchFor((string) $user->email);
 
@@ -350,6 +352,10 @@ class AuthController extends Controller
             return redirect()->to(Localization::path('/register'));
         }
 
+        if (session('auth.pending_verification_via_google')) {
+            return back()->withErrors(['email' => __('auth.messages.change_email_google')]);
+        }
+
         $candidate = $request->string('email')->toString();
 
         $wait = $this->codes->secondsUntilResend($user, AuthCodeService::PURPOSE_EMAIL_VERIFICATION);
@@ -387,41 +393,28 @@ class AuthController extends Controller
     public function resendForgotPasswordCode(ResendVerificationCodeRequest $request): RedirectResponse
     {
         $user = $this->pendingUser('auth.password_reset_user_id');
+        $decoy = $this->decoyResendState();
 
-        if (! $user) {
-            $decoy = $this->decoyResendState();
+        if (! $user && ! $decoy) {
+            return redirect()->to(Localization::path('/forgot-password'));
+        }
 
-            if (! $decoy) {
-                return redirect()->to(Localization::path('/forgot-password'));
-            }
+        $wait = $this->secondsUntilRecoveryResend($user, $decoy);
+        $addressKey = $this->recoveryAddressKey($user);
 
-            // Decoy resend: enforce the same progressive cooldown and reply with
-            // the same neutral "code sent" message as the real flow, but without
-            // sending anything — the resend step must not leak email existence.
-            $wait = $this->codes->secondsUntilResendFromState($decoy['count'], $decoy['at']);
-            if ($wait > 0) {
-                return back()
-                    ->with('auth_resend_until', now()->addSeconds($wait)->timestamp)
-                    ->withErrors(['code' => __('auth.messages.resend_cooldown')]);
-            }
+        if ($wait > 0 || ($addressKey !== null && ! $this->codes->claimRecoveryRequest($addressKey))) {
+            return back()
+                ->with('auth_resend_until', now()->addSeconds(max(1, $wait))->timestamp)
+                ->withErrors(['code' => __('auth.messages.resend_cooldown')]);
+        }
 
+        if ($user) {
+            SendPasswordResetCodeJob::dispatch((int) $user->getKey(), app()->getLocale());
+        } else {
             session(['auth.password_reset_decoy' => [
                 'count' => $decoy['count'] + 1,
                 'at' => now()->timestamp,
             ]]);
-
-            return back()->with('status', __('auth.messages.password_reset_code_sent'));
-        }
-
-        $wait = $this->codes->secondsUntilResend($user, AuthCodeService::PURPOSE_PASSWORD_RESET);
-        if ($wait > 0) {
-            return back()
-                ->with('auth_resend_until', now()->addSeconds($wait)->timestamp)
-                ->withErrors(['code' => __('auth.messages.resend_cooldown')]);
-        }
-
-        if ($this->codes->issue($user, AuthCodeService::PURPOSE_PASSWORD_RESET, app()->getLocale()) === MailSendResult::Failed) {
-            return back()->withErrors(['code' => __('auth.messages.mail_send_failed')]);
         }
 
         return back()->with('status', __('auth.messages.password_reset_code_sent'));
@@ -436,19 +429,47 @@ class AuthController extends Controller
                 ->withErrors(['code' => __('auth.messages.verification_session_expired')]);
         }
 
-        $email = $this->pendingVerificationEmail($user);
-        $previousEmail = strtolower((string) $user->email);
+        [$outcome, $user, $email, $previousEmail] = DB::transaction(function () use ($request, $user): array {
+            $user = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $email = $this->pendingVerificationEmail($user);
+            $previousEmail = strtolower((string) $user->email);
+            $result = fn (string $outcome): array => [$outcome, $user, $email, $previousEmail];
 
-        if (! $this->codes->consume($user, AuthCodeService::PURPOSE_EMAIL_VERIFICATION, $request->string('code')->toString(), $email)) {
+            if ($user->email_verified_at !== null) {
+                return $result('verified');
+            }
+
+            if (! $this->codes->consume($user, AuthCodeService::PURPOSE_EMAIL_VERIFICATION, $request->string('code')->toString(), $email)) {
+                return $result('invalid');
+            }
+
+            if ($email !== $previousEmail) {
+                $this->codes->voidRecovery($user);
+            }
+
+            try {
+                $user->forceFill([
+                    'email' => $email,
+                    'email_verified_at' => now(),
+                ])->save();
+            } catch (QueryException) {
+                return $result('taken');
+            }
+
+            return $result('done');
+        });
+
+        if ($outcome === 'verified') {
+            $this->forgetPendingVerification();
+
+            return redirect()->to(Localization::path('/register'));
+        }
+
+        if ($outcome === 'invalid') {
             return back()->withErrors(['code' => __('auth.messages.invalid_or_expired_code')]);
         }
 
-        try {
-            $user->forceFill([
-                'email' => $email,
-                'email_verified_at' => now(),
-            ])->save();
-        } catch (QueryException) {
+        if ($outcome === 'taken') {
             session()->forget('auth.pending_email_candidate');
 
             return back()->withErrors(['email' => __('auth.validation.email_taken_at_verify')]);
@@ -461,7 +482,7 @@ class AuthController extends Controller
             ]);
         }
 
-        session()->forget(['auth.pending_verification_user_id', 'auth.pending_email_candidate']);
+        $this->forgetPendingVerification();
 
         $this->loginUser($request, $user, false, 'registration', true);
         $this->throttles->clearRegister($request, $user);
@@ -480,17 +501,22 @@ class AuthController extends Controller
             'auth.password_reset_user_id',
             'auth.password_reset_verified_user_id',
             'auth.password_reset_decoy',
+            'auth.password_reset_address',
         ]);
 
-        $user = $this->users->findPasswordResetUser($request->string('email')->toString());
+        $email = $request->string('email')->toString();
+        $addressKey = $this->codes->recoveryAddressKey($email);
+        $user = $this->users->findPasswordResetUser($email);
+        $claimed = $this->codes->claimRecoveryRequest($addressKey);
+
+        session(['auth.password_reset_address' => $addressKey]);
 
         if ($user) {
             session(['auth.password_reset_user_id' => $user->id]);
 
-            // Best-effort delivery. A failure is deliberately NOT surfaced to the
-            // client so the response is byte-for-byte identical whether or not the
-            // account exists — this is what prevents account enumeration.
-            $this->codes->issue($user, AuthCodeService::PURPOSE_PASSWORD_RESET, app()->getLocale());
+            if ($claimed) {
+                SendPasswordResetCodeJob::dispatch((int) $user->getKey(), app()->getLocale());
+            }
         } else {
             // Unknown email: walk an identical-looking decoy flow (same redirect,
             // message, verify page, cooldown and "invalid code" behaviour) so a
@@ -511,6 +537,8 @@ class AuthController extends Controller
             // outcome never discloses whether the email is registered. A decoy can
             // never produce a verified user, so a reset is impossible here.
             if ($this->decoyResendState()) {
+                Hash::check($request->string('code')->toString(), $this->absentAccountHash());
+
                 return back()->withErrors(['code' => __('auth.messages.invalid_or_expired_code')]);
             }
 
@@ -518,7 +546,7 @@ class AuthController extends Controller
                 ->withErrors(['code' => __('auth.messages.verification_session_expired')]);
         }
 
-        if (! $this->codes->consume($user, AuthCodeService::PURPOSE_PASSWORD_RESET, $request->string('code')->toString())) {
+        if (! $this->codes->consume($user, AuthCodeService::PURPOSE_PASSWORD_RESET, $request->string('code')->toString(), (string) $user->email, $this->absentAccountHash())) {
             return back()->withErrors(['code' => __('auth.messages.invalid_or_expired_code')]);
         }
 
@@ -529,6 +557,7 @@ class AuthController extends Controller
             'auth.password_reset_verified_user_id' => $user->id,
             'auth.password_reset_grant' => [
                 'nonce' => Str::random(40),
+                'account' => $this->passwordResetAccountFingerprint($user),
                 'expires_at' => now()->addMinutes($this->passwordResetGrantTtlMinutes())->getTimestamp(),
             ],
         ]);
@@ -551,7 +580,7 @@ class AuthController extends Controller
                     'password' => $request->string('password')->toString(),
                 ],
                 function (User $user, string $password) use ($request): void {
-                    $this->users->updatePassword($user, $password);
+                    $this->users->updatePassword($user, $password, provesAddress: true);
                     $this->devices->revokeAllSessionsForUser($user);
                     $this->audit->recordAction($user, 'auth.password.changed', $request, [
                         'flow' => 'reset_link',
@@ -572,7 +601,7 @@ class AuthController extends Controller
 
             $user = User::query()->where('email', $resetEmail)->firstOrFail();
 
-            session()->forget(['auth.password_reset_user_id', 'auth.password_reset_verified_user_id']);
+            session()->forget(['auth.password_reset_user_id', 'auth.password_reset_verified_user_id', 'auth.password_reset_address']);
             $this->loginUser($request, $user->refresh(), false, 'password_reset_link');
             $this->throttles->clearPasswordReset($request, $user);
 
@@ -582,19 +611,19 @@ class AuthController extends Controller
 
         $user = $this->pendingUser('auth.password_reset_verified_user_id');
 
-        if (! $user || ! $this->consumePasswordResetGrant()) {
+        if (! $user || ! $this->consumePasswordResetGrant($user)) {
             session()->forget(['auth.password_reset_user_id', 'auth.password_reset_verified_user_id', 'auth.password_reset_grant']);
 
             return redirect()->to(Localization::path('/forgot-password'))
                 ->withErrors(['password' => __('auth.messages.verification_session_expired')]);
         }
 
-        $this->users->updatePassword($user, $request->string('password')->toString());
+        $this->users->updatePassword($user, $request->string('password')->toString(), provesAddress: true);
         $this->devices->revokeAllSessionsForUser($user);
         $this->audit->recordAction($user, 'auth.password.changed', $request, [
             'flow' => 'reset_code',
         ]);
-        session()->forget(['auth.password_reset_user_id', 'auth.password_reset_verified_user_id', 'auth.password_reset_grant']);
+        session()->forget(['auth.password_reset_user_id', 'auth.password_reset_verified_user_id', 'auth.password_reset_grant', 'auth.password_reset_address']);
 
         // Do NOT auto-login after a self-service reset — send the user to the login
         // page so they sign in with the new password.
@@ -610,6 +639,11 @@ class AuthController extends Controller
 
         return redirect()->to(Localization::path('/login'))
             ->with('status', __('auth.messages.logged_out'));
+    }
+
+    private function forgetPendingVerification(): void
+    {
+        session()->forget(['auth.pending_verification_user_id', 'auth.pending_email_candidate', 'auth.pending_verification_via_google']);
     }
 
     private function pendingVerificationEmail(User $user): string
@@ -643,7 +677,7 @@ class AuthController extends Controller
      * for exactly one caller per nonce, so a replayed or parallel reset request
      * (even reusing a hijacked session) cannot pass twice.
      */
-    private function consumePasswordResetGrant(): bool
+    private function consumePasswordResetGrant(User $user): bool
     {
         $grant = session('auth.password_reset_grant');
         $nonce = is_array($grant) ? (string) ($grant['nonce'] ?? '') : '';
@@ -653,11 +687,43 @@ class AuthController extends Controller
             return false;
         }
 
+        if (! hash_equals($this->passwordResetAccountFingerprint($user), (string) ($grant['account'] ?? ''))) {
+            return false;
+        }
+
         return Cache::add(
             'auth.password_reset_grant:'.$nonce,
             1,
             now()->addMinutes($this->passwordResetGrantTtlMinutes()),
         );
+    }
+
+    private function passwordResetAccountFingerprint(User $user): string
+    {
+        return hash('sha256', strtolower((string) $user->email).'|'.$user->password);
+    }
+
+    private function recoveryAddressKey(?User $user): ?string
+    {
+        $key = session('auth.password_reset_address');
+
+        if (is_string($key) && $key !== '') {
+            return $key;
+        }
+
+        return $user ? $this->codes->recoveryAddressKey((string) $user->email) : null;
+    }
+
+    /**
+     * @param  array{count:int,at:int}|null  $decoy
+     */
+    private function secondsUntilRecoveryResend(?User $user, ?array $decoy): int
+    {
+        $addressKey = $this->recoveryAddressKey($user);
+
+        return $addressKey !== null
+            ? $this->codes->secondsUntilRecoveryRequest($addressKey)
+            : $this->codes->secondsUntilResendFromState($decoy['count'] ?? 0, $decoy['at'] ?? 0);
     }
 
     /**
@@ -793,7 +859,7 @@ class AuthController extends Controller
      * Issues a restore code when the login names a closed account inside its window and the
      * password verifies. Null for every other case, so the caller's own failure path answers.
      */
-    private function offerRestore(Request $request, string $login): ?RedirectResponse
+    private function restorableClosedUser(string $login): ?User
     {
         if (! AccountDeletionWindow::enabled()) {
             return null;
@@ -801,11 +867,19 @@ class AuthController extends Controller
 
         $closed = $this->users->findClosedLoginUser($login);
 
-        if (! $this->restores->restorable($closed)
-            || ! Hash::check($request->string('password')->toString(), (string) $closed?->password)) {
-            return null;
-        }
+        return $this->restores->restorable($closed) ? $closed : null;
+    }
 
+    private function absentAccountHash(): string
+    {
+        return Cache::rememberForever(
+            'auth.absent_account_hash:'.config('hashing.driver').':'.config('hashing.bcrypt.rounds'),
+            static fn (): string => Hash::make(Str::random(40)),
+        );
+    }
+
+    private function offerRestore(User $closed): RedirectResponse
+    {
         // SEC-04: a fixated session must not carry a grant that un-deletes someone's account.
         session()->migrate(true);
         session(['auth.pending_restore_user_id' => $closed->getKey()]);

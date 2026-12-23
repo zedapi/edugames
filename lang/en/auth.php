@@ -244,6 +244,7 @@ return [
         'mail_send_failed' => 'The email could not be sent. Please try again later.',
         'email_cannot_receive_mail' => 'This address cannot receive mail — change it.',
         'registration_unavailable' => 'Registration is temporarily unavailable. Please try again shortly.',
+        'change_email_google' => 'This sign-up started with Google, so the address cannot be changed here.',
         'resend_cooldown' => 'Please wait before requesting a new code.',
         'too_many_attempts' => 'Too many attempts. Please try again in :minutes minutes.',
         'request_rejected' => 'The request was rejected by the security policy.',

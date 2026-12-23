@@ -270,7 +270,8 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('auth.password-reset.verify', function (Request $request) {
             $ip = $request->ip() ?: 'unknown';
-            $sessionKey = (string) $request->session()->get('auth.password_reset_user_id', 'guest');
+            $sessionKey = (string) ($request->session()->get('auth.password_reset_address')
+                ?? $request->session()->get('auth.password_reset_user_id', 'guest'));
 
             return [
                 $this->authLimit('password-reset.verify|'.$ip.'|'.$sessionKey, 15, 3, 'code'),
@@ -279,7 +280,8 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('auth.password-reset.resend', function (Request $request) {
             $ip = $request->ip() ?: 'unknown';
-            $sessionKey = (string) $request->session()->get('auth.password_reset_user_id', 'guest');
+            $sessionKey = (string) ($request->session()->get('auth.password_reset_address')
+                ?? $request->session()->get('auth.password_reset_user_id', 'guest'));
 
             return [
                 $this->authLimit('password-reset.resend|'.$ip.'|'.$sessionKey, 60, 3, 'code'),

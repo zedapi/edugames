@@ -7,6 +7,7 @@ use App\Models\MediaAsset;
 use App\Models\Profile;
 use App\Models\User;
 use App\Services\Media\MediaUploadService;
+use App\Support\ImageMemoryBudget;
 use App\Support\UploadPolicy;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
@@ -152,7 +153,7 @@ class ProfileAvatarService
             ]);
         }
 
-        $this->assertDecodableDimensions((int) $imageInfo[0], (int) $imageInfo[1]);
+        $this->assertDecodableDimensions((int) $imageInfo[0], (int) $imageInfo[1], (int) $file->getSize());
 
         return [
             'mime' => $mime,
@@ -186,7 +187,7 @@ class ProfileAvatarService
             ]);
         }
 
-        $this->assertDecodableDimensions((int) $imageInfo[0], (int) $imageInfo[1]);
+        $this->assertDecodableDimensions((int) $imageInfo[0], (int) $imageInfo[1], strlen($binary));
 
         return [
             'mime' => $mime,
@@ -195,9 +196,10 @@ class ProfileAvatarService
         ];
     }
 
-    private function assertDecodableDimensions(int $width, int $height): void
+    private function assertDecodableDimensions(int $width, int $height, int $bytes): void
     {
-        if (! UploadPolicy::imageDimensionsWithinLimits($width, $height)) {
+        if (! UploadPolicy::imageDimensionsWithinLimits($width, $height)
+            || ($this->imageProcessingAvailable() && ! ImageMemoryBudget::decodeFits($width, $height, $bytes))) {
             throw ValidationException::withMessages([
                 'avatar' => __('profile.avatar_image_invalid'),
             ]);

@@ -106,7 +106,7 @@ function readingCeilingCacheFault(string $mode): object
 
         private function isCooldownKey(string $key): bool
         {
-            return str_starts_with($key, 'reading:play:') && ! $this->isCeilingKey($key);
+            return str_starts_with($key, 'games:play-cooldown:');
         }
     };
 

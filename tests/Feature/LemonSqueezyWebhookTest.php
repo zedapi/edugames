@@ -1448,6 +1448,12 @@ it('refuses a renewal and skips the failed-renewal notice when the subscriber wa
         'inv-deleted-1',
     ))->assertOk()->assertJsonPath('result', 'renewal_context_incomplete');
 
+    expect(PaymentEvent::query()->latest('id')->firstOrFail())
+        ->event->toBe(PaymentEvent::WEBHOOK_REFUSED_LEMON_SQUEEZY)
+        ->severity->toBe(PaymentEvent::SEVERITY_ERROR)
+        ->subscription_id->toBe($subscription->getKey())
+        ->context->toMatchArray(['reason' => 'renewal_context_incomplete']);
+
     $notificationsBefore = Notification::query()->count();
 
     LemonSqueezyTestSupport::post($this, LemonSqueezyTestSupport::invoiceEvent(
@@ -1462,6 +1468,34 @@ it('refuses a renewal and skips the failed-renewal notice when the subscriber wa
         ->and(Notification::query()->count())->toBe($notificationsBefore)
         ->and($subscription->fresh()->statusValue())->toBe(SubscriptionStatus::PastDue->value);
 });
+
+it('raises the severity of a terminal-row renewal only when the account is closed', function (bool $closed, string $severity): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = LemonSqueezyTestSupport::startCheckout($user, 'premium');
+    LemonSqueezyTestSupport::post($this, LemonSqueezyTestSupport::orderCreated($intent))->assertOk();
+    $subscription = LemonSqueezyTestSupport::linkProviderSubscription(
+        Subscription::query()->where('user_id', $user->getKey())->firstOrFail(),
+    );
+    $subscription->forceFill(['status' => SubscriptionStatus::Cancelled->value])->save();
+
+    if ($closed) {
+        $user->delete();
+    }
+
+    LemonSqueezyTestSupport::post($this, LemonSqueezyTestSupport::invoiceEvent(
+        'subscription_payment_success',
+        (string) $subscription->provider_subscription_id,
+        ['billing_reason' => 'renewal', 'total' => (int) $intent->amount_minor, 'identifier' => 'INV-terminal'],
+        'inv-terminal-1',
+    ))->assertOk()->assertJsonPath('result', 'subscription_terminal');
+
+    expect(PaymentEvent::query()->latest('id')->firstOrFail())
+        ->severity->toBe($severity)
+        ->subscription_id->toBe($subscription->getKey());
+})->with([
+    'closed account' => [true, PaymentEvent::SEVERITY_ERROR],
+    'open account' => [false, PaymentEvent::SEVERITY_WARNING],
+]);
 
 /**
  * CR-06: the in-app notice may not publish "access continues until" over a period end that
@@ -1701,7 +1735,7 @@ it('refuses a creation event that would re-link an already linked subscription t
         ->and($after->provider_customer_id)->toBe('555001')
         ->and($after->renews_at->equalTo($linked->renews_at))->toBeTrue()
         ->and($after->updated_at->equalTo($linked->updated_at))->toBeTrue()
-        ->and(Subscription::query()->where('provider_subscription_id', 'sub-second-1')->count())->toBe(0)
+        ->and(Subscription::query()->where('provider_subscription_id', 'sub-second-1')->sole()->grantsAccess())->toBeFalse()
         ->and(WebhookEvent::query()->latest('id')->firstOrFail()->status)->toBe('refused')
         ->and(PaymentEvent::query()
             ->where('event', PaymentEvent::WEBHOOK_REFUSED_LEMON_SQUEEZY)

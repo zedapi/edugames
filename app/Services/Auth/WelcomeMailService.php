@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Mail\BrevoTransactionalMailService;
 use App\Support\BrandAssets;
 use App\Support\Localization;
+use App\Support\SafeExternalFailure;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -65,7 +66,7 @@ class WelcomeMailService
         } catch (Throwable $e) {
             Log::warning('welcome mail send failed', [
                 'user_id' => $user->getKey(),
-                'message' => $e->getMessage(),
+                ...SafeExternalFailure::context($e),
             ]);
 
             return MailSendResult::Failed;

@@ -2,6 +2,7 @@
 
 namespace App\Services\Media;
 
+use App\Jobs\DeleteCdnObject;
 use App\Models\MediaAsset;
 use App\Models\User;
 use App\Support\CdnAssetMetadata;
@@ -268,6 +269,8 @@ class MediaUploadService
             if ($this->cdn->enabled()) {
                 try {
                     $this->cdn->delete($asset);
+
+                    return;
                 } catch (Throwable $e) {
                     Log::warning('cdn media delete failed', [
                         'media_id' => $asset->getKey(),
@@ -276,6 +279,8 @@ class MediaUploadService
                     ]);
                 }
             }
+
+            $this->queueCdnDelete($asset, $keepBlocked);
 
             return;
         }
@@ -295,6 +300,26 @@ class MediaUploadService
         return $asset instanceof MediaAsset
             && is_string(data_get($asset->metadata, 'cdn.uuid'))
             && (string) $asset->disk === 'cdn';
+    }
+
+    private function queueCdnDelete(MediaAsset $asset, bool $keepBlocked): void
+    {
+        $uuid = $this->cdn->cdnUuid($asset);
+
+        if ($uuid === null) {
+            return;
+        }
+
+        try {
+            DeleteCdnObject::dispatch($uuid, (int) $asset->user_id, $keepBlocked)
+                ->delay(60)
+                ->afterCommit();
+        } catch (Throwable $e) {
+            Log::warning('cdn media delete retry not queued', [
+                'cdn_uuid' => $uuid,
+                'exception' => $e::class,
+            ]);
+        }
     }
 
     private function uploadFailure(Throwable $e): RuntimeException

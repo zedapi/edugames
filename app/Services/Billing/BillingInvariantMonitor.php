@@ -84,6 +84,11 @@ class BillingInvariantMonitor
                 ->where('status', 'refunded')
                 ->whereHas('subscription', fn ($query) => $query->whereIn('status', SubscriptionStatus::accessGrantingValues()))
                 ->whereDoesntHave('intent', fn ($query) => $query->where('metadata->renewal_origin', true))
+                ->whereNotIn('subscription_id', Payment::query()
+                    ->select('subscription_id')
+                    ->whereNotNull('subscription_id')
+                    ->where('status', PaymentStatus::Paid->value)
+                    ->withdrawalBalanceEligible())
                 ->count(),
             'duplicate_paid_renewal_periods' => $duplicatePaidRenewalPeriods,
             // A renewal charge whose named subscription could not be renewed fails
@@ -225,10 +230,9 @@ class BillingInvariantMonitor
             ->whereIn('plan_id', $planIds)
             ->get(['plan_id', 'markup_minor'])
             ->groupBy('plan_id');
-        $campaignsByPlan = PlanPriceCampaign::query()
-            ->liveAt(now())
+        $campaignsByPlan = app(PlanPriceCampaignService::class)
+            ->resolvableCampaigns()
             ->whereIn('plan_id', $planIds)
-            ->get(['plan_id', 'amount_minor'])
             ->groupBy('plan_id');
 
         $amounts = [];

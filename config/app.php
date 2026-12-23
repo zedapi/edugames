@@ -56,6 +56,8 @@ return [
 
     'public_url' => env('PUBLIC_APP_URL'),
 
+    'trusted_hosts' => env('TRUSTED_HOSTS'),
+
     /*
     |--------------------------------------------------------------------------
     | Asset URL

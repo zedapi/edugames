@@ -489,10 +489,10 @@ class CheckoutController extends Controller
         $plan = $checkout->paidPlans()->firstWhere('code', strtolower((string) $validated['plan_code']));
         abort_unless($plan, 404);
 
-        if ($restart) {
-            $checkout->campaigns()->restartHold($request->user(), $plan);
-        } else {
-            $checkout->campaigns()->startHold($request->user(), $plan);
+        if ($checkout->campaignServes($plan, $validated['payment_method'] ?? null)) {
+            $restart
+                ? $checkout->campaigns()->restartHold($request->user(), $plan)
+                : $checkout->campaigns()->startHold($request->user(), $plan);
         }
 
         $quote = $checkout->quote($plan, $request->user(), null, $validated['payment_method'] ?? null, true);

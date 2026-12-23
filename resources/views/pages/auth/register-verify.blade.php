@@ -58,22 +58,24 @@
                             ])
                         </div>
 
-                        <details class="mt-4 rounded-lg border border-gray-200 p-4 text-sm dark:border-gray-800" @if ($errors->has('email')) open @endif>
-                            <summary class="min-h-11 cursor-pointer content-center font-medium text-gray-800 dark:text-white/90">{{ __('auth.change_email') }}</summary>
-                            <form method="post" action="{{ \App\Support\Localization::path('/register/verify/email') }}" data-recaptcha-action="{{ config('edugames.recaptcha.actions.register_resend', 'auth_register_resend') }}" class="mt-3 space-y-3">
-                                @csrf
-                                @include('partials.auth.recaptcha-field')
-                                <p class="text-gray-500 dark:text-gray-400">{{ __('auth.change_email_hint') }}</p>
-                                <label for="change-email" class="sr-only">{{ __('auth.email') }}</label>
-                                <input type="email" id="change-email" name="email" value="{{ old('email') }}" required autocomplete="email" placeholder="{{ __('auth.enter_email') }}"
-                                    @error('email') aria-invalid="true" aria-describedby="change-email-error" @enderror
-                                    class="dark:bg-dark-900 shadow-theme-xs focus:border-brand-300 focus:ring-brand-500/10 dark:focus:border-brand-800 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:ring-3 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30" />
-                                @error('email')
-                                    <p id="change-email-error" class="text-xs text-error-600 dark:text-error-400">{{ $message }}</p>
-                                @enderror
-                                <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-800 transition hover:bg-gray-50 dark:border-gray-700 dark:text-white/90 dark:hover:bg-white/[0.04]"><x-menu.icon name="mail" class="h-4 w-4" aria-hidden="true" />{{ __('auth.change_email_submit') }}</button>
-                            </form>
-                        </details>
+                        @if ($canChangeEmail)
+                            <details class="mt-4 rounded-lg border border-gray-200 p-4 text-sm dark:border-gray-800" @if ($errors->has('email')) open @endif>
+                                <summary class="min-h-11 cursor-pointer content-center font-medium text-gray-800 dark:text-white/90">{{ __('auth.change_email') }}</summary>
+                                <form method="post" action="{{ \App\Support\Localization::path('/register/verify/email') }}" data-recaptcha-action="{{ config('edugames.recaptcha.actions.register_resend', 'auth_register_resend') }}" class="mt-3 space-y-3">
+                                    @csrf
+                                    @include('partials.auth.recaptcha-field')
+                                    <p class="text-gray-500 dark:text-gray-400">{{ __('auth.change_email_hint') }}</p>
+                                    <label for="change-email" class="sr-only">{{ __('auth.email') }}</label>
+                                    <input type="email" id="change-email" name="email" value="{{ old('email') }}" required autocomplete="email" placeholder="{{ __('auth.enter_email') }}"
+                                        @error('email') aria-invalid="true" aria-describedby="change-email-error" @enderror
+                                        class="dark:bg-dark-900 shadow-theme-xs focus:border-brand-300 focus:ring-brand-500/10 dark:focus:border-brand-800 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:ring-3 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30" />
+                                    @error('email')
+                                        <p id="change-email-error" class="text-xs text-error-600 dark:text-error-400">{{ $message }}</p>
+                                    @enderror
+                                    <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-800 transition hover:bg-gray-50 dark:border-gray-700 dark:text-white/90 dark:hover:bg-white/[0.04]"><x-menu.icon name="mail" class="h-4 w-4" aria-hidden="true" />{{ __('auth.change_email_submit') }}</button>
+                                </form>
+                            </details>
+                        @endif
                         <div class="mt-2">
                             <x-auth.back-link :href="\App\Support\Localization::path('/register')" :label="__('auth.back_to_signup')" />
                         </div>

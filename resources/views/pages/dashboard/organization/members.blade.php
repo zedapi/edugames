@@ -20,7 +20,7 @@
     $actionError = 'border-error-200 bg-error-50 text-error-600 hover:bg-error-100 dark:border-error-500/40 dark:bg-error-500/10 dark:text-error-300 dark:hover:bg-error-500/20';
     $actionNeutral = 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/[0.06]';
 
-    $memberRows = $members->map(static function ($row): array {
+    $memberRows = $members->map(static function ($row) use ($member): array {
         $status = SeatStatus::normalize($row->seat_status);
         $isOwner = $row->role->value === 'owner';
         $name = trim((string) $row->user?->name) ?: __('organization.console.members.deleted_user');
@@ -38,7 +38,8 @@
             'update_url' => Localization::path('/dashboard/organization/members/'.$row->id),
             'can_suspend' => ! $isOwner && $status === SeatStatus::Active,
             'can_resume' => ! $isOwner && $status === SeatStatus::Suspended,
-            'can_remove' => ! $isOwner && $status !== SeatStatus::Removed,
+            'can_remove' => ! $isOwner && $status !== SeatStatus::Removed
+                && ($row->role->value !== 'admin' || $member->role->value === 'owner' || $row->user_id === $member->user_id),
             'can_readd' => ! $isOwner && $status === SeatStatus::Removed && $email !== '',
             'show_pending_hint' => $status === SeatStatus::PendingPersonalExpiry,
             'muted' => $status === SeatStatus::Removed,

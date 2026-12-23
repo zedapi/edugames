@@ -457,6 +457,11 @@ class UsersTable
                             $records->each(function (User $record) use ($action, $service): void {
                                 try {
                                     $service->softDeleteByAdmin(auth()->user(), $record) || $action->reportBulkProcessingFailure();
+                                } catch (ValidationException $exception) {
+                                    $action->reportBulkProcessingFailure(
+                                        'validation',
+                                        (string) collect($exception->errors())->flatten()->first(),
+                                    );
                                 } catch (Throwable $exception) {
                                     $action->reportBulkProcessingFailure();
                                     report($exception);

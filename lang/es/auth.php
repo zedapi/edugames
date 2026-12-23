@@ -244,6 +244,7 @@ return [
         'mail_send_failed' => 'No se pudo enviar el email. Inténtelo de nuevo más tarde.',
         'email_cannot_receive_mail' => 'Esta dirección no puede recibir correo: cámbiela.',
         'registration_unavailable' => 'El registro no está disponible temporalmente. Inténtelo de nuevo en breve.',
+        'change_email_google' => 'Este registro se inició con Google, por lo que la dirección no se puede cambiar aquí.',
         'resend_cooldown' => 'Espera antes de solicitar un nuevo código.',
         'too_many_attempts' => 'Demasiados intentos. Vuelva a intentarlo en :minutes minutos.',
         'request_rejected' => 'La solicitud fue rechazada por la política de seguridad.',

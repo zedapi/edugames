@@ -8,6 +8,7 @@ use App\Models\NotificationDeliveryAttempt;
 use App\Models\NotificationRecipient;
 use App\Models\User;
 use App\Models\UserDevice;
+use App\Rules\PublicHttpsEndpoint;
 use App\Services\Notifications\BrowserPushDeliveryService;
 use App\Services\Notifications\BrowserWebPush;
 use GuzzleHttp\Handler\MockHandler;
@@ -52,6 +53,17 @@ function pushTestSubscriberKeys(): array
 }
 
 beforeEach(function (): void {
+    app()->instance(PublicHttpsEndpoint::class, new class extends PublicHttpsEndpoint
+    {
+        protected function resolve(string $host): array
+        {
+            return match ($host) {
+                'push.example.test' => ['8.8.8.8'],
+                'changed.example.test' => ['100.64.0.10'],
+                default => [],
+            };
+        }
+    });
     // Creating a recipient queues its own delivery job; faking keeps each test to
     // the single explicit service call it asserts on.
     Queue::fake();
@@ -70,15 +82,16 @@ beforeEach(function (): void {
 function fakePushDelivery(array $statuses): void
 {
     app()->bind(BrowserPushDeliveryService::class, function ($app) use ($statuses) {
-        return new class($app->make(App\Services\Notifications\BrowserPushSubscriptionService::class), $app->make(App\Services\Notifications\NotificationService::class), $statuses) extends BrowserPushDeliveryService
+        return new class($app->make(App\Services\Notifications\BrowserPushSubscriptionService::class), $app->make(App\Services\Notifications\NotificationService::class), $app->make(PublicHttpsEndpoint::class), $statuses) extends BrowserPushDeliveryService
         {
             /** @param array<int, int> $statuses */
             public function __construct(
                 App\Services\Notifications\BrowserPushSubscriptionService $subscriptions,
                 App\Services\Notifications\NotificationService $notifications,
+                PublicHttpsEndpoint $endpoints,
                 private readonly array $statuses,
             ) {
-                parent::__construct($subscriptions, $notifications);
+                parent::__construct($subscriptions, $notifications, $endpoints);
             }
 
             protected function makeWebPush(Notification $notification): BrowserWebPush
@@ -337,4 +350,37 @@ it('keeps a broadcast out of browser push while a one-account notification still
         ->where('channel', NotificationDeliveryAttempt::CHANNEL_BROWSER_PUSH)
         ->sole()
         ->state)->toBe(NotificationDeliveryAttempt::STATE_SENT);
+});
+
+it('revokes a subscription whose endpoint no longer resolves to a public address', function (): void {
+    $user = User::factory()->create(['locale' => 'en']);
+    $public = pushSubscriptionFor($user, 'public');
+    $changed = pushSubscriptionFor($user, 'changed');
+    $changed->forceFill([
+        'endpoint' => 'https://changed.example.test/changed',
+        'endpoint_hash' => hash('sha256', 'https://changed.example.test/changed'),
+    ])->save();
+
+    fakePushDelivery([201]);
+    app(BrowserPushDeliveryService::class)->sendForRecipient(pushBillingRecipient($user));
+
+    expect($changed->fresh()->revoked_at)->not->toBeNull()
+        ->and($changed->fresh()->last_success_at)->toBeNull()
+        ->and($public->fresh()->revoked_at)->toBeNull()
+        ->and($public->fresh()->last_success_at)->not->toBeNull();
+});
+
+it('keeps a subscription whose endpoint does not resolve right now', function (): void {
+    $user = User::factory()->create(['locale' => 'en']);
+    $subscription = pushSubscriptionFor($user, 'silent');
+    $subscription->forceFill([
+        'endpoint' => 'https://silent.example.test/silent',
+        'endpoint_hash' => hash('sha256', 'https://silent.example.test/silent'),
+    ])->save();
+
+    fakePushDelivery([]);
+
+    expect(fn () => app(BrowserPushDeliveryService::class)->sendForRecipient(pushBillingRecipient($user)))
+        ->toThrow(RuntimeException::class, 'browser_push_delivery_failed');
+    expect($subscription->fresh()->revoked_at)->toBeNull();
 });

@@ -76,6 +76,7 @@ async function replayDeadLetters(file, connect, store) {
           }
           const outcome = await store(connection, entry.payload);
           if (outcome.stored) summary.stored += 1;
+          else if (outcome.roomId === 0) summary.discarded += 1;
           else summary.duplicate += 1;
         } catch (err) {
           summary.failed += 1;

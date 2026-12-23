@@ -542,6 +542,10 @@ class OnlineQuizService
             ->values();
 
         DB::transaction(function () use ($subject): void {
+            OnlineQuizSubject::query()->whereKey($subject->getKey())->lockForUpdate()->first(['id']);
+
+            $this->deleteSessionResults($subject);
+
             OnlineQuizQuestion::query()
                 ->where('subject_id', $subject->getKey())
                 ->delete();
@@ -559,6 +563,17 @@ class OnlineQuizService
         $questionImages->each(fn (MediaAsset $asset) => $this->deleteQuestionImageAsset($asset));
 
         $this->flushSubjectCacheByUserId($userId);
+    }
+
+    private function deleteSessionResults(OnlineQuizSubject $subject): void
+    {
+        $rooms = DB::table('online_quiz_rooms')->where('subject_id', $subject->getKey());
+
+        foreach (['online_quiz_answers', 'online_quiz_room_question_stats', 'online_quiz_room_players'] as $table) {
+            DB::table($table)->whereIn('room_id', (clone $rooms)->select('id'))->delete();
+        }
+
+        $rooms->delete();
     }
 
     public function saveQuestion(OnlineQuizSubject $subject, array $payload): OnlineQuizQuestion

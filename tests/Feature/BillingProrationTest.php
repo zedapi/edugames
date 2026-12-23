@@ -330,6 +330,7 @@ it('resets the subscription period on a credited upgrade instead of stacking', f
             'change_type' => $quote['change_type'],
             'previous_plan_id' => $quote['previous_plan_id'],
             'proration_credit_minor' => $quote['proration_credit_minor'],
+            'proration_basis_payment_id' => $quote['proration_basis_payment_id'],
         ],
         'expires_at' => $now->copy()->addHour(),
     ]);
@@ -525,6 +526,7 @@ it('counts the credit an upgrade carried when the same period is upgraded again'
             'change_type' => $first['change_type'],
             'previous_plan_id' => $first['previous_plan_id'],
             'proration_credit_minor' => $first['proration_credit_minor'],
+            'proration_basis_payment_id' => $first['proration_basis_payment_id'],
         ],
         'expires_at' => $now->copy()->addHour(),
     ]);

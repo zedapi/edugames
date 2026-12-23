@@ -137,7 +137,7 @@ class ProfileSettingsController extends Controller
 
         $users->updatePassword($user, $request->string('password')->toString());
         $devices->revokeOtherSessions($user, $request);
-        $request->session()->regenerate();
+        $request->session()->regenerate(true);
 
         $user = $user->fresh();
         $this->analytics->recordUserEvent(
@@ -172,6 +172,10 @@ class ProfileSettingsController extends Controller
                 'profile.account_delete_google_required',
                 409
             );
+        }
+
+        if ($accounts->ownsOrganization((int) $user->getKey())) {
+            return ApiResponse::error('account_delete_organization_owner', 'profile.account_delete_organization_owner', 409);
         }
 
         $this->logAccountDeletionEvent($request, 'profile.account_deletion.confirmed');
@@ -293,6 +297,8 @@ class ProfileSettingsController extends Controller
 
             return ApiResponse::error('invalid_or_expired_code', 'auth.messages.invalid_or_expired_code', 422);
         }
+
+        $this->codes->voidRecovery($user);
 
         try {
             $user->forceFill([

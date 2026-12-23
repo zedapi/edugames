@@ -10,15 +10,20 @@ use App\Models\FreeGameRanking;
 use App\Models\Notification;
 use App\Models\NotificationRecipient;
 use App\Models\SocialAccount;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Models\UserEmailPreference;
 use App\Notifications\Auth\AdminPasswordResetLinkNotification;
 use App\Services\Admin\AdminAuditLogService;
+use App\Services\Billing\CheckoutService;
+use App\Services\Billing\ProviderCancellationService;
 use App\Services\Games\FreeGameLeaderboardService;
 use App\Services\Mail\Auth\EmailRebindAlertService;
 use App\Services\Notifications\EmailAudienceResolver;
-use App\Services\Profile\AccountRestoreService;
+use App\Services\Profile\AccountDeletionService;
 use App\Services\Notifications\TelegramLinkService;
+use App\Services\Profile\AccountRestoreService;
+use App\Support\SafeExternalFailure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -85,6 +90,7 @@ class AdminUserManagementService
 
             if ($isBanned) {
                 $this->devices->revokeAllSessionsForUser($target);
+                $this->stopRenewals((int) $target->getKey());
             }
 
             $this->audit->record(
@@ -109,6 +115,17 @@ class AdminUserManagementService
 
             return $isBanned;
         });
+    }
+
+    private function stopRenewals(int $userId): void
+    {
+        Subscription::query()
+            ->where('user_id', $userId)
+            ->locallyRenewed()
+            ->where('auto_renew', true)
+            ->update(['auto_renew' => false]);
+
+        app(ProviderCancellationService::class)->request($userId);
     }
 
     public function toggleVerify(User $actor, User $target): bool
@@ -228,6 +245,7 @@ class AdminUserManagementService
             ])->save();
 
             $this->devices->revokeAllSessionsForUser($target);
+            app(AuthCodeService::class)->voidRecovery($target);
 
             $this->audit->record(
                 $actor,
@@ -275,6 +293,11 @@ class AdminUserManagementService
         return DB::transaction(function () use ($actor, $target, $data): array {
             $before = $this->identityOf($target);
             $previousVerifiedAt = $target->email_verified_at;
+
+            if (array_key_exists('email', $data)
+                && $this->normalizedIdentity('email', $data['email']) !== $this->normalizedIdentity('email', $target->email)) {
+                app(AuthCodeService::class)->voidRecovery($target);
+            }
 
             $target->fill(Arr::except($data, ['password']));
 
@@ -336,6 +359,9 @@ class AdminUserManagementService
             return false;
         }
 
+        $this->assertOwnsNoOrganization($target);
+        app(CheckoutService::class)->expireOrdersFor((int) $target->getKey());
+
         return DB::transaction(function () use ($actor, $target): bool {
             $this->devices->revokeAllSessionsForUser($target);
             app(TelegramLinkService::class)->revokeByUser($target);
@@ -343,6 +369,8 @@ class AdminUserManagementService
             if (! $target->delete()) {
                 return false;
             }
+
+            app(ProviderCancellationService::class)->request((int) $target->getKey());
 
             $rankingEntries = FreeGameRanking::query()
                 ->where('user_id', $target->getKey())
@@ -368,6 +396,15 @@ class AdminUserManagementService
 
             return true;
         });
+    }
+
+    private function assertOwnsNoOrganization(User $target): void
+    {
+        if (app(AccountDeletionService::class)->ownsOrganization((int) $target->getKey())) {
+            throw ValidationException::withMessages([
+                'account' => __('admin.users.delete_organization_owner_refused'),
+            ]);
+        }
     }
 
     public function restoreByAdmin(User $actor, User $target): bool
@@ -769,7 +806,7 @@ class AdminUserManagementService
             Log::warning('admin password changed mail send failed', [
                 'actor_user_id' => $actor->getKey(),
                 'target_user_id' => $target->getKey(),
-                'message' => $e->getMessage(),
+                ...SafeExternalFailure::context($e),
             ]);
         }
     }

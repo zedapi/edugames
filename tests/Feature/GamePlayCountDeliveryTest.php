@@ -19,6 +19,7 @@ beforeEach(function (): void {
     Storage::fake('local');
     Cache::flush();
     keepBrowserSession($this);
+    config(['edugames.games.play_cooldown_seconds' => 0]);
 });
 
 dataset('play count pages', [

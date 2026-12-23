@@ -89,6 +89,18 @@ test("a replay interrupted after claiming the file is finished by the next one",
   assert.deepEqual(fs.readdirSync(path.dirname(file)), []);
 });
 
+test("a result of a deleted question set is discarded by the replay", async () => {
+  const file = tempFile();
+  const db = fakeDatabase();
+  db.deletedSubjects.add(3);
+  appendDeadLetter(file, "abandoned", payload("111111"));
+
+  const summary = await replayDeadLetters(file, async () => db.connection(), storeQuizResult);
+
+  assert.deepEqual([summary.stored, summary.duplicate, summary.discarded, summary.failed], [0, 0, 1, 0]);
+  assert.equal(fs.existsSync(file), false);
+});
+
 test("a game dead-letter line is replayed once through the game store", async () => {
   const file = tempFile();
   const db = fakeGameDatabase();
