@@ -4023,6 +4023,7 @@ class CheckoutService
             || ! $this->isProviderAvailable($code)
             || $this->resumeReference($intent) === null
             || $this->purchaseSettledSince($intent)
+            || $this->refusesUpgradeCredit($intent)
             || $this->campaignIntentOutsideHold($intent)
             || $this->purchaseRefusedNow($intent)) {
             return false;
@@ -4075,7 +4076,9 @@ class CheckoutService
         return Payment::query()
             ->where('user_id', $intent->user_id)
             ->where('status', 'paid')
-            ->where('created_at', '>=', $openedAt)
+            ->where(fn (Builder $query) => $query
+                ->where('created_at', '>=', $openedAt)
+                ->orWhere('paid_at', '>=', $openedAt))
             ->exists();
     }
 
