@@ -195,7 +195,7 @@ class SpeedReadingController extends Controller
             : $run['mode'];
 
         if ($user !== null) {
-            $this->speechTokens->spend($user, (string) $validated['play_token'], (int) $run['elapsed']);
+            $this->speechTokens->release($user, (string) $validated['play_token']);
         }
 
         $this->recordPlay($request, $passage);

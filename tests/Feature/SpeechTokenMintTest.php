@@ -210,7 +210,7 @@ it('falls back to Tap when the service does not answer', function (): void {
         ->assertJsonPath('code', 'speech_unavailable');
 });
 
-it('gives the day back when a reading is shorter than the reservation', function (): void {
+it('keeps what a reading reserved when the run is freed', function (): void {
     fakeMintOk();
     $passage = speechPassage();
     $this->actingAs($reader = speechReader());
@@ -220,8 +220,10 @@ it('gives the day back when a reading is shorter than the reservation', function
     mintSpeechToken($passage, $run)->assertOk();
     expect($tokens->dailySecondsLeft($reader))->toBe(1620);
 
-    $tokens->spend($reader, $run, 40);
-    expect($tokens->dailySecondsLeft($reader))->toBe(1760);
+    // The credential the mint issued is still good for its one live session whatever the
+    // board does next, so freeing the run returns the claim and never the day.
+    $tokens->release($reader, $run);
+    expect($tokens->dailySecondsLeft($reader))->toBe(1620);
 });
 
 it('opens the microphone on the reading board only while the feature is on', function (): void {
@@ -244,7 +246,7 @@ function submitProbe(ReadingPassage $passage, string $playToken)
     ]);
 }
 
-it('gives the day back when the reading is handed in', function (): void {
+it('charges the reading it reserved, however early it is handed in', function (): void {
     fakeMintOk();
     $passage = speechPassage();
     $this->actingAs($reader = speechReader());
@@ -254,10 +256,11 @@ it('gives the day back when the reading is handed in', function (): void {
     mintSpeechToken($passage, $run)->assertOk();
     expect($tokens->dailySecondsLeft($reader))->toBe(1620);
 
-    $this->travel(60)->seconds();
+    // A submit one second into a reading would otherwise buy a usable credential for a
+    // second of the day: the reservation stands and only the claim is freed.
     submitProbe($passage, $run)->assertOk();
 
-    expect($tokens->dailySecondsLeft($reader))->toBe(1740);
+    expect($tokens->dailySecondsLeft($reader))->toBe(1620);
 });
 
 it('returns no read-aloud time for a reading that never asked for the microphone', function (): void {
@@ -299,7 +302,7 @@ it('lets nobody but the signed-in reader free a reading', function (): void {
     $this->postJson('/uz/games/speech/release', ['play_token' => str_repeat('a', 40)])->assertStatus(401);
 });
 
-it('trues the day up for a reading whose claim was already freed before it was handed in', function (): void {
+it('charges a reading once when its claim was freed before it was handed in', function (): void {
     fakeMintOk();
     $passage = speechPassage();
     $this->actingAs($reader = speechReader());
@@ -310,14 +313,14 @@ it('trues the day up for a reading whose claim was already freed before it was h
     expect($tokens->dailySecondsLeft($reader))->toBe(1620);
 
     // The board's own order: Stop reading frees the claim, and the adult's review comes
-    // between that and the submit. The true-up keys on the charge, not on the claim.
+    // between that and the submit. Neither step touches the day a second time.
     $this->postJson('/uz/games/speech/release', ['play_token' => $run])->assertOk();
     expect($tokens->dailySecondsLeft($reader))->toBe(1620);
 
     $this->travel(60)->seconds();
     submitProbe($passage, $run)->assertOk();
 
-    expect($tokens->dailySecondsLeft($reader))->toBe(1740);
+    expect($tokens->dailySecondsLeft($reader))->toBe(1620);
 });
 
 it('reserves the length the run declared, not the longest the board offers', function (): void {
@@ -361,7 +364,7 @@ it('leaves an abandoned short reading the rest of its day', function (): void {
         ->toBe(App\Services\Speech\ReadAloudAvailability::OPEN);
 });
 
-it('trues a declared reading up from the seconds it ran', function (): void {
+it('charges a declared reading the length it declared', function (): void {
     fakeMintOk();
     $passage = speechPassage();
     $this->actingAs($reader = speechReader());
@@ -374,7 +377,7 @@ it('trues a declared reading up from the seconds it ran', function (): void {
     $this->travel(20)->seconds();
     submitProbe($passage, $run)->assertOk();
 
-    expect($tokens->dailySecondsLeft($reader))->toBe(1780);
+    expect($tokens->dailySecondsLeft($reader))->toBe(1740);
 });
 
 it('refuses a start whose length the dialog never offered', function (): void {

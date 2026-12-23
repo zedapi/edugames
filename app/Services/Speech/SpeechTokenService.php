@@ -50,30 +50,6 @@ final class SpeechTokenService
         }
     }
 
-    public function spend(User $user, string $runToken, int $seconds): void
-    {
-        $scope = $this->state->userScope((int) $user->getKey());
-        $chargeKey = $this->chargeKey($runToken);
-
-        $this->state->exclusivelyIn($scope, $this->dayKey(), function () use ($scope, $chargeKey, $seconds): void {
-            // A run that reserved nothing refunds nothing: a tap reading reaching this
-            // path would otherwise return the time an earlier read-aloud run spent.
-            $reserved = (int) $this->state->getIn($scope, $chargeKey);
-
-            if ($reserved <= 0) {
-                return;
-            }
-
-            $spent = (int) $this->state->getIn($scope, $this->dayKey());
-            $refund = max(0, $reserved - max(0, $seconds));
-
-            $this->state->putIn($scope, $this->dayKey(), max(0, $spent - $refund), $this->secondsLeftToday());
-            $this->state->forgetIn($scope, $chargeKey);
-        });
-
-        $this->release($user, $runToken);
-    }
-
     public function dailySecondsLeft(User $user): int
     {
         $scope = $this->state->userScope((int) $user->getKey());
