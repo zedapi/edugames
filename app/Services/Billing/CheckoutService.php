@@ -44,6 +44,7 @@ use App\Support\Localization;
 use App\Support\Money;
 use App\Support\PayloadEncoding;
 use App\Support\RequestCountry;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\App;
@@ -116,6 +117,14 @@ class CheckoutService
     private const UNSENT_RECONCILE_MAX_ATTEMPTS = 288;
 
     private const CARD_CHARGE_STALE_AFTER_HOURS = 48;
+
+    /**
+     * Longer than the provider call it spans (30s read plus 10s connect), so the lock cannot
+     * expire while a token request is still in flight and let a second submission through.
+     */
+    private const CARD_REGISTER_LOCK_SECONDS = 60;
+
+    private const CARD_REGISTER_LOCK_WAIT_SECONDS = 3;
 
     /**
      * Per-request memo of each user's current access-granting subscription, so proration
@@ -1183,10 +1192,38 @@ class CheckoutService
             throw ValidationException::withMessages(['card_number' => __('billing.errors.card_scheme_unsupported')]);
         }
 
+        $masked = $this->maskCard($digits);
+
+        // The ceiling is read from stored rows and the provider texts the code before any row is
+        // written, so two parallel submissions both pass it and both text a stranger. The lock
+        // spans the count, the provider call and the insert for one account.
+        try {
+            return Cache::lock('billing.card-register:'.$user->getKey(), self::CARD_REGISTER_LOCK_SECONDS)
+                ->block(
+                    self::CARD_REGISTER_LOCK_WAIT_SECONDS,
+                    fn (): PaymentMethod => $this->registerCardWithinCeiling($user, $digits, $expireDigits, $expiry, $masked),
+                );
+        } catch (LockTimeoutException) {
+            throw ValidationException::withMessages([
+                'card_number' => __('billing.errors.card_registration_in_progress'),
+            ]);
+        }
+    }
+
+    /**
+     * Runs under the per-account registration lock: the distinct-card ceiling is counted, the
+     * provider is asked for a token, and the row carrying the mask is written.
+     */
+    private function registerCardWithinCeiling(
+        User $user,
+        string $digits,
+        string $expireDigits,
+        \Illuminate\Support\Carbon $expiry,
+        string $masked,
+    ): PaymentMethod {
         // The provider texts the code to whoever holds the card, not to the account submitting it, so
         // an unbounded rail texts strangers. The count excludes this mask, so re-adding a known card
         // is never refused, and reads trashed rows, so removing a card does not clear the tally.
-        $masked = $this->maskCard($digits);
         $alreadySent = PaymentMethod::withTrashed()
             ->where('user_id', $user->getKey())
             ->where('provider', 'click_card')
