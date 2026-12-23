@@ -457,6 +457,7 @@ return [
         'card_request_failed' => 'Los datos de la tarjeta no se aceptaron. Verifícalos e inténtalo de nuevo.',
         'card_scheme_unsupported' => 'Este método de pago solo acepta tarjetas Uzcard y Humo. Para Visa o Mastercard, elige otro método de pago.',
         'card_limit_reached' => 'Esta cuenta ha alcanzado el número máximo de tarjetas distintas, y eliminar una tarjeta no libera ninguna. Introduce un número de tarjeta que ya hayas usado aquí o contacta con soporte.',
+        'card_registration_in_progress' => 'Ya se está añadiendo una tarjeta en esta cuenta. Espera un momento e inténtalo de nuevo.',
         'card_sms_unavailable' => 'La tarjeta no se guardó porque no se pudo enviar el SMS de confirmación: revisa la fecha de caducidad e inténtalo de nuevo o elige otro método de pago.',
         'card_verify_failed' => 'El código SMS es incorrecto o caducó.',
         'card_charge_failed' => 'El cobro a la tarjeta no se completó. Elige otra tarjeta o método.',

@@ -457,6 +457,7 @@ return [
         'card_request_failed' => 'The card details were not accepted. Please check them and try again.',
         'card_scheme_unsupported' => 'This payment method takes Uzcard and Humo cards only. Choose another payment method for a Visa or Mastercard.',
         'card_limit_reached' => 'This account has reached its limit for different card numbers, and removing a card does not free one. Enter a card number you have used here before, or contact support.',
+        'card_registration_in_progress' => 'A card is already being added on this account. Wait a moment and try again.',
         'card_sms_unavailable' => 'The card was not saved because the confirmation SMS could not be sent — check the expiry date and try again, or choose another payment method.',
         'card_verify_failed' => 'The SMS code is incorrect or has expired.',
         'card_charge_failed' => 'The card charge did not go through. Choose another card or method.',

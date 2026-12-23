@@ -13,6 +13,7 @@ use App\Support\LegalDocuments;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -1083,3 +1084,72 @@ it('counts a removed card against the limit', function (): void {
 
     Http::assertNotSent(fn ($request) => str_contains($request->url(), 'card_token/request'));
 });
+
+it('refuses a parallel submission while the account is already registering a card', function (): void {
+    fakeClickCard();
+    config(['edugames.payments.click.recurring_card_limit' => 8]);
+    $user = User::factory()->create();
+    $lock = Cache::lock('billing.card-register:'.$user->getKey(), 60);
+
+    expect($lock->get())->toBeTrue();
+
+    try {
+        $this->actingAs($user)
+            ->postJson(route('checkout.card.request', ['locale' => 'uz']), [
+                'card_number' => '8600 3333 3333 3333',
+                'expire_date' => '12/29',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.card_number.0.message', __('billing.errors.card_registration_in_progress'));
+    } finally {
+        $lock->release();
+    }
+
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'card_token/request'));
+    expect(PaymentMethod::withTrashed()->where('user_id', $user->getKey())->count())->toBe(0);
+});
+
+function clickCardConfigWithLimitEnv(?string $value): array
+{
+    $key = 'CLICK_RECURRING_CARD_LIMIT';
+    $saved = [$_SERVER[$key] ?? null, $_ENV[$key] ?? null, getenv($key)];
+
+    unset($_SERVER[$key], $_ENV[$key]);
+    putenv($key);
+
+    if ($value !== null) {
+        $_SERVER[$key] = $value;
+        $_ENV[$key] = $value;
+        putenv($key.'='.$value);
+    }
+
+    try {
+        return require config_path('edugames.php');
+    } finally {
+        unset($_SERVER[$key], $_ENV[$key]);
+        putenv($key);
+
+        if ($saved[0] !== null) {
+            $_SERVER[$key] = $saved[0];
+        }
+
+        if ($saved[1] !== null) {
+            $_ENV[$key] = $saved[1];
+        }
+
+        if ($saved[2] !== false) {
+            putenv($key.'='.$saved[2]);
+        }
+    }
+}
+
+it('reads the card ceiling from the environment without collapsing to one card', function (?string $value, int $limit): void {
+    expect(data_get(clickCardConfigWithLimitEnv($value), 'payments.click.recurring_card_limit'))->toBe($limit);
+})->with([
+    'unset' => [null, 8],
+    'blank' => ['', 8],
+    'spaces' => ['   ', 8],
+    'junk' => ['many', 8],
+    'numeric' => ['3', 3],
+    'zero' => ['0', 1],
+]);
