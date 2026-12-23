@@ -132,11 +132,11 @@ describe('speedReadingBoard', () => {
         assert.equal(board.remainingLabel, '1:00');
     });
 
-    it('declares tap mode for a reading that chose no microphone', async () => {
+    it('declares tap mode and the chosen length for a reading that chose no microphone', async () => {
         const { board, posted } = loadBoard();
-        await startRun(board);
+        await startRun(board, 30);
 
-        assert.deepEqual(posted.find((call) => call.url.endsWith('/start')).body, { marking_mode: 'tap' });
+        assert.deepEqual(posted.find((call) => call.url.endsWith('/start')).body, { marking_mode: 'tap', duration: 30 });
     });
 
     it('counts the chosen duration down and does not mark before the start', async () => {
@@ -688,15 +688,16 @@ describe('speedReadingBoard read aloud', () => {
         assert.equal(board.isSpeaking(2), false);
     });
 
-    it('declares the marking mode in the start request', async () => {
+    it('declares the marking mode and the chosen length in the start request', async () => {
         const stub = speechStub();
         const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
 
         await startReadAloud(board, stub);
 
-        // The mode is the server's fact from here on: the submit carries nothing about it.
+        // The mode and the length are the server's facts from here on: the submit carries
+        // nothing about either, and the mint reserves the length this request declared.
         const start = posted.find((call) => call.url.endsWith('/start'));
-        assert.deepEqual(start.body, { marking_mode: 'read_aloud' });
+        assert.deepEqual(start.body, { marking_mode: 'read_aloud', duration: 60 });
 
         const submitted = posted.find((call) => call.url.endsWith('/probes'));
         assert.equal(submitted, undefined);

@@ -13,25 +13,40 @@ final class SpeechTokenService
 {
     private const RUN_KEY = 'speech:run';
 
+    // A minted token cannot be revoked and opens one live session ever, which the service
+    // bounds by its own ceiling rather than by this value: the margin is the window in
+    // which the run may open or reopen that socket, not a bound on the audio it carries.
+    private const TOKEN_MARGIN_SECONDS = 60;
+
     public function __construct(private readonly GameSessionState $state) {}
 
     /**
      * @return array{token: string, expires_at: int}
      */
-    public function mint(User $user, string $runToken): array
+    public function mint(User $user, string $runToken, int $duration): array
     {
-        $ttl = $this->ttl();
+        $reserved = $this->reservation($duration);
+        $ttl = $this->ttl($reserved);
 
-        if (max(ReadingProbeSession::durations()) >= $ttl) {
+        if ($reserved >= $ttl) {
             Log::warning('speech.token.ttl_below_run', ['ttl' => $ttl]);
 
             throw new SpeechRefused('speech_unavailable', 503);
         }
 
         $this->claimRun($user, $runToken, $ttl);
-        $this->charge($user, $runToken);
+        $this->charge($user, $runToken, $reserved);
 
-        return $this->issue($ttl);
+        try {
+            return $this->issue($ttl);
+        } catch (SpeechRefused $refused) {
+            // Nothing was handed to the reader, so this returns time that bought no
+            // credential; the run keeps its claim, because a mint whose answer was lost
+            // may still have left one behind.
+            $this->uncharge($user, $runToken);
+
+            throw $refused;
+        }
     }
 
     public function release(User $user, string $runToken): void
@@ -44,34 +59,30 @@ final class SpeechTokenService
         }
     }
 
-    public function spend(User $user, string $runToken, int $seconds): void
-    {
-        $scope = $this->state->userScope((int) $user->getKey());
-        $reserved = $this->reservation();
-        $chargeKey = $this->chargeKey($runToken);
-
-        $this->state->exclusivelyIn($scope, $this->dayKey(), function () use ($scope, $chargeKey, $reserved, $seconds): void {
-            // A run that reserved nothing refunds nothing: a tap reading reaching this
-            // path would otherwise return the time an earlier read-aloud run spent.
-            if ($this->state->getIn($scope, $chargeKey) === null) {
-                return;
-            }
-
-            $spent = (int) $this->state->getIn($scope, $this->dayKey());
-            $refund = max(0, $reserved - max(0, $seconds));
-
-            $this->state->putIn($scope, $this->dayKey(), max(0, $spent - $refund), $this->secondsLeftToday());
-            $this->state->forgetIn($scope, $chargeKey);
-        });
-
-        $this->release($user, $runToken);
-    }
-
     public function dailySecondsLeft(User $user): int
     {
         $scope = $this->state->userScope((int) $user->getKey());
 
         return max(0, $this->dailyLimit() - (int) $this->state->getIn($scope, $this->dayKey()));
+    }
+
+    private function uncharge(User $user, string $runToken): void
+    {
+        $scope = $this->state->userScope((int) $user->getKey());
+        $chargeKey = $this->chargeKey($runToken);
+
+        $this->state->exclusivelyIn($scope, $this->dayKey(), function () use ($scope, $chargeKey): void {
+            $reserved = (int) $this->state->getIn($scope, $chargeKey);
+
+            if ($reserved <= 0) {
+                return;
+            }
+
+            $spent = (int) $this->state->getIn($scope, $this->dayKey());
+
+            $this->state->putIn($scope, $this->dayKey(), max(0, $spent - $reserved), $this->secondsLeftToday());
+            $this->state->forgetIn($scope, $chargeKey);
+        });
     }
 
     private function claimRun(User $user, string $runToken, int $ttl): void
@@ -89,11 +100,10 @@ final class SpeechTokenService
         });
     }
 
-    private function charge(User $user, string $runToken): void
+    private function charge(User $user, string $runToken, int $reservation): void
     {
         $scope = $this->state->userScope((int) $user->getKey());
         $chargeKey = $this->chargeKey($runToken);
-        $reservation = $this->reservation();
         $limit = $this->dailyLimit();
         $dayKey = $this->dayKey();
 
@@ -109,7 +119,7 @@ final class SpeechTokenService
             }
 
             $this->state->putIn($scope, $dayKey, $spent + $reservation, $this->secondsLeftToday());
-            $this->state->putIn($scope, $chargeKey, true, ReadingProbeSession::MAX_ELAPSED_SECONDS);
+            $this->state->putIn($scope, $chargeKey, $reservation, ReadingProbeSession::MAX_ELAPSED_SECONDS);
         });
     }
 
@@ -164,14 +174,14 @@ final class SpeechTokenService
         return max(0, (int) config('speech.daily_seconds_per_reader'));
     }
 
-    private function reservation(): int
+    private function reservation(int $duration): int
     {
-        return max(ReadingProbeSession::durations());
+        return ReadingProbeSession::duration($duration);
     }
 
-    private function ttl(): int
+    private function ttl(int $reserved): int
     {
-        return max(60, (int) config('speech.token_ttl_seconds'));
+        return min(max(60, (int) config('speech.token_ttl_seconds')), $reserved + self::TOKEN_MARGIN_SECONDS);
     }
 
     private function timeout(): float
