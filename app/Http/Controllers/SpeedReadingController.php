@@ -138,6 +138,7 @@ class SpeedReadingController extends Controller
         // is a cached older bundle, which resolves to tap rather than being refused.
         $declared = $request->validate([
             'marking_mode' => ['sometimes', 'nullable', Rule::in(ReadingProbeSession::MODES)],
+            'duration' => ['sometimes', 'nullable', 'integer', Rule::in(ReadingProbeSession::durations())],
         ]);
 
         $run = $this->probeSession->start(
@@ -145,6 +146,7 @@ class SpeedReadingController extends Controller
             $request->session(),
             $request->user(),
             isset($declared['marking_mode']) ? (string) $declared['marking_mode'] : null,
+            $declared['duration'] ?? null,
         );
 
         return ApiResponse::success('reading_probe_started', 'speed_reading.messages.started', [
@@ -193,7 +195,7 @@ class SpeedReadingController extends Controller
             : $run['mode'];
 
         if ($user !== null) {
-            $this->speechTokens->spend($user, (string) $validated['play_token'], (int) $run['elapsed']);
+            $this->speechTokens->release($user, (string) $validated['play_token']);
         }
 
         $this->recordPlay($request, $passage);

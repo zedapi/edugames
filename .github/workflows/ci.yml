@@ -61,6 +61,9 @@ jobs:
   deploy-artefacts:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      # The port the served copy binds in place of :443; see "Check nginx snippets".
+      CI_TLS_PORT: 8443
     # The shipped fragments this job parses and serves bind :443 on the runner host, so two
     # runs at once leave the second with "Address already in use" and a red gate that says
     # nothing about the change. One at a time across the repository, queued and not cancelled.
@@ -97,6 +100,9 @@ jobs:
 
       - name: Realtime nginx renderer cases
         run: bash scripts/install-realtime-nginx.test.sh
+
+      - name: Port wait cases
+        run: bash scripts/wait-for-port-free.test.sh
 
       - name: Log-retention verifier cases
         run: bash deploy/logrotate/verify-log-retention.test.sh
@@ -184,11 +190,37 @@ jobs:
           grep -qF "$RUNNER_TEMP/realtime.conf;" "$RUNNER_TEMP/nginx.conf" \
             || { echo "::error file=deploy/nginx/realtime.conf.template::the rendered template is not included in the nginx -t wrapper"; exit 1; }
           sudo nginx -t -c "$RUNNER_TEMP/nginx.conf"
+          # The runner's own outbound proxy listens on 127.0.0.2:443, so a wildcard
+          # :443 bind cannot succeed on this host however long anything waits. The
+          # test above read the shipped bytes; what the next step serves is a copy
+          # with only the :443 listen lines moved, and no probe there uses :443.
+          mkdir -p "$RUNNER_TEMP/serve"
+          cp deploy/nginx/*.conf "$RUNNER_TEMP/serve/"
+          sed -i -E "s/^([[:space:]]*listen[[:space:]]+)(\[::\]:)?443([[:space:]]|;)/\1\2$CI_TLS_PORT\3/" "$RUNNER_TEMP/serve"/*.conf
+          # A remap that matched nothing would serve the shipped ports and prove
+          # nothing about them, so both directions are measured.
+          grep -rqE "^[[:space:]]*listen[[:space:]]+(\[::\]:)?$CI_TLS_PORT([[:space:]]|;)" "$RUNNER_TEMP/serve" \
+            || { echo "::error file=deploy/nginx/default-server.conf::no shipped :443 listener was moved into the served copy"; exit 1; }
+          if grep -rnE "^[[:space:]]*listen[[:space:]]+(\[::\]:)?443([[:space:]]|;)" "$RUNNER_TEMP/serve"; then
+            echo "::error file=deploy/nginx/default-server.conf::a served fragment still binds :443, which the runner's proxy holds"
+            exit 1
+          fi
+          sed "s#$GITHUB_WORKSPACE/deploy/nginx/#$RUNNER_TEMP/serve/#g" "$RUNNER_TEMP/nginx.conf" > "$RUNNER_TEMP/nginx-serve.conf"
+          if grep -qF "$GITHUB_WORKSPACE/deploy/nginx/" "$RUNNER_TEMP/nginx-serve.conf"; then
+            echo "::error::the served wrapper still includes a shipped fragment, so the remap is bypassed"
+            exit 1
+          fi
+          sudo nginx -t -c "$RUNNER_TEMP/nginx-serve.conf"
 
       - name: Legacy path redirects
         run: |
           install -m 644 public/legacy-reload.js /tmp/edugames-ci-public/legacy-reload.js
-          sudo nginx -c "$RUNNER_TEMP/nginx.conf"
+          # nginx retries bind() for two seconds and then exits, so a listener still
+          # holding the port reds this step with "Address already in use" and names
+          # no process. Wait for it, and on a timeout print what holds it; as root,
+          # so the holder's process column is filled in.
+          sudo bash scripts/wait-for-port-free.sh "$CI_TLS_PORT"
+          sudo nginx -c "$RUNNER_TEMP/nginx-serve.conf"
           bash scripts/verify-legacy-paths.sh http://127.0.0.1:8081 --host=edugames.uz
           echo x > /tmp/edugames-ci-public/favicon.ico
           # Nothing listens on the Reverb port here, so the handshake can only
@@ -218,14 +250,17 @@ jobs:
           [ "$(grep -cE '^location = /speech/' "$RUNNER_TEMP/realtime.conf")" = "2" ] \
             || { echo "::error file=deploy/nginx/realtime.conf.template::the rendered file does not carry exactly two exact speech locations"; exit 1; }
           bash scripts/verify-dynamic-limit.sh http://127.0.0.1:8081 --host=edugames.uz
-          bash scripts/verify-origin-default.sh 127.0.0.1 --control-host=www.edugames.uz
+          # The only probe here that speaks TLS, and its default port is the one
+          # the runner holds, so it follows the served copy to $CI_TLS_PORT.
+          bash scripts/verify-origin-default.sh 127.0.0.1 --control-host=www.edugames.uz --port="$CI_TLS_PORT"
           sudo install -d /var/www/letsencrypt/.well-known/acme-challenge
           echo ci-token | sudo tee /var/www/letsencrypt/.well-known/acme-challenge/ci-probe >/dev/null
           bash scripts/verify-cloudflare-only.sh "$(hostname -I | awk '{print $1}')" --scheme=http --port=8081 --admin-host= --acme-token=ci-probe
           install -d /tmp/edugames-ci-public/.well-known/acme-challenge
           echo ci-token > /tmp/edugames-ci-public/.well-known/acme-challenge/ci-probe
           bash scripts/verify-staging-access.sh "$(hostname -I | awk '{print $1}')" --scheme=http --port=8082 --probe-path=/favicon.ico --acme-token=ci-probe
-          sudo nginx -s stop -c "$RUNNER_TEMP/nginx.conf"
+          sudo nginx -s stop -c "$RUNNER_TEMP/nginx-serve.conf"
+          sudo bash scripts/wait-for-port-free.sh "$CI_TLS_PORT"
 
   # Split from one `laravel` job on 2026-11-18: the combined work measured 20.5 min on a
   # median runner and 30.2 min on a slow one, which the 30 min cap cancelled mid-suite.

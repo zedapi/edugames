@@ -35,7 +35,6 @@ html.dark .sread-board::before {
     }
 }
 
-
 .sread-stage {
     position: relative;
     z-index: 1;
@@ -390,12 +389,23 @@ html.dark .sread-board::before {
 }
 
 /* UX-011: a short viewport scrolls the dialog's own body rather than pushing its
-   title and actions out of the centred wrapper. */
+   title and actions out of the centred wrapper. The second bound is the panel's own:
+   the panel clips what overflows it, so a body allowed to stand taller than the room
+   the header, the actions and the wrapper's padding leave is cut off, not scrolled. */
 .sread-prepare {
-    max-height: 62dvh;
+    max-height: min(62dvh, calc(100dvh - 15rem));
     overflow-y: auto;
 }
 
+/* The two dialogs a reading opens carry the whole screen on a computer: the panel owns
+   its width here, which is why both pass an empty max-width utility. */
+.sread-dialog {
+    max-width: 32rem;
+}
+
+.sread-dialog--result {
+    max-width: 30rem;
+}
 .sread-prepare__hint {
     margin-top: 8px;
     font-size: 12px;
@@ -630,6 +640,14 @@ html.dark .sread-board::before {
     gap: 8px;
 }
 
+/* After the base rule, which it must win against: the review holds three states, and left
+   to auto-fit the grid has no width to fit against inside the flex bar, so it collapses to
+   one column and stacks them. Stacked, the group stands taller than the buttons beside it
+   and its last state falls under the sticky bar's own padding, off the viewport. */
+.sread-review {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .sread-duration__option {
     display: inline-flex;
     min-height: 44px;
@@ -819,23 +837,59 @@ html.dark .sread-board::before {
 
 /* The scene is a photograph, so this line needs the hint's plate to have a contrast
    at all. */
-.sread-credit {
-    align-self: center;
-    border-radius: var(--radius-lg);
-    background-color: var(--color-white);
-    padding: 4px 10px;
-    text-align: center;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--color-gray-600);
-    box-shadow: var(--shadow-theme-xs);
-}
 
-.dark .sread-credit {
-    background-color: var(--color-gray-800);
-    color: var(--color-gray-300);
-}
+@media (min-width: 1024px) {
+    .sread-dialog {
+        /* A plain length, never a percentage: substituted into `min-height` a percentage
+           resolves against the container's height, which made the floor a function of the
+           viewport's height instead of the panel's width. */
+        --sread-dialog-max: 64rem;
 
-.sread-review {
-    flex-wrap: wrap;
+        width: min(var(--sread-dialog-max), 100%);
+        max-width: min(var(--sread-dialog-max), 100%);
+        /* A floor, not a frame: sixteen by nine when the content fits inside it, taller
+           when it does not, and never taller than the viewport. */
+        min-height: min(calc(var(--sread-dialog-max) * 9 / 16), calc(100dvh - 3rem));
+        max-height: calc(100dvh - 3rem);
+    }
+
+    .sread-dialog--result {
+        --sread-dialog-max: 54rem;
+    }
+
+    /* The panel has a height of its own here, so its body takes the room left over:
+       without this the actions row floats above the panel's own floor. */
+    .sread-dialog > [data-modal-body] {
+        flex-grow: 1;
+    }
+
+    .sread-prepare {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-content: start;
+        gap: 18px 24px;
+    }
+
+    .sread-prepare > .sread-prepare__passage,
+    .sread-prepare > .sread-prepare__note {
+        grid-column: 1 / -1;
+    }
+
+    .sread-result {
+        display: grid;
+        grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+        align-content: start;
+        align-items: start;
+        gap: 16px 24px;
+    }
+
+    .sread-result__notice,
+    .sread-result__provenance {
+        grid-column: 1;
+    }
+
+    .sread-result__list {
+        grid-column: 2;
+        grid-row: 1 / span 3;
+    }
 }

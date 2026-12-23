@@ -56,6 +56,7 @@ def main() -> int:
                 "heard": heard,
                 "reanchor": reanchor,
                 "greened": sorted(run.greened),
+                "missed": sorted(run.missed),
                 "cursor": run.cursor,
                 "matched": run.matched,
                 "dropped": run.dropped,

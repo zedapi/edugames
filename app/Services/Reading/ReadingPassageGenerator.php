@@ -7,6 +7,7 @@ use App\Models\AiMaterialAttempt;
 use App\Services\Materials\AiGenerationConfig;
 use App\Services\Materials\AiGenerationGate;
 use App\Services\Materials\OpenAiResponseService;
+use App\Support\ContentLanguages;
 
 class ReadingPassageGenerator
 {
@@ -47,9 +48,10 @@ class ReadingPassageGenerator
                 ['role' => 'user', 'content' => json_encode([
                     'topic' => $topic,
                     'grade' => $gradeLabel,
-                    'output_language' => $language,
+                    'output_language' => ContentLanguages::englishName($language),
                     'target_word_count' => $targetWords,
                     'rules' => [
+                        'Write the title and the passage in the output language, in that language\'s own alphabet. Keep the meaning even if the topic is named in another language.',
                         'Write between '.max(self::MIN_WORDS, $targetWords - 20).' and '.min(self::MAX_WORDS, $targetWords + 20).' words.',
                         'Use two or three short paragraphs separated by a blank line.',
                         'Use vocabulary and sentence length a child of the named grade reads comfortably.',

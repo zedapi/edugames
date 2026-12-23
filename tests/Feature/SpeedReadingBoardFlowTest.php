@@ -84,9 +84,10 @@ it('gives every word its own control and marks only the one the reader is on', f
 
     $html = (string) $this->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->getContent();
 
-    // five words, five chips, each refusing the tap until the cursor reaches it
+    // five words, five chips, each refusing the tap until it is the reader's to mark or
+    // the reading's to speak
     expect(substr_count($html, 'class="sread-word"'))->toBe(5)
-        ->and(substr_count($html, 'x-bind:disabled="!isMarkable('))->toBe(5)
+        ->and(substr_count($html, 'x-bind:disabled="!isTappable('))->toBe(5)
         ->and($html)->toContain('isCurrent(0)')
         ->and($html)->toContain(e(__('speed_reading.board.font_larger')))
         ->and($html)->toContain(e(__('speed_reading.board.remaining')));

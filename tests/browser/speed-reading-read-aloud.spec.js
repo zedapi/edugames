@@ -116,7 +116,57 @@ for (const viewport of [
                 await expect(group.getByRole('button', { pressed: true })).toHaveAttribute('aria-pressed', 'true');
 
                 expect(await shown(target, '.sread-controls .sread-button--error')).toBe(false);
-                expect(await shown(target, '.sread-credit')).toBe(true);
+            });
+
+            // The three states are one row, not a two-column grid that drops the third onto a
+            // second one: that made the group taller than the buttons beside it and the sticky
+            // bar's own padding cut the last state off the bottom of the viewport.
+            // The child who has read the last word is finished: the run must not hold the
+            // microphone open and the clock running until an adult presses Stop.
+            test('the run ends itself when the passage does', async ({ page: target }) => {
+                await open(target, locale);
+                await drive(target, { ...RUNNING, capturing: true });
+
+                const total = await target.evaluate(() => document.querySelector('.sread-board')._x_dataStack[0].wordTotal);
+                expect(total).toBeGreaterThan(0);
+
+                await target.evaluate((last) => {
+                    const board = document.querySelector('.sread-board')._x_dataStack[0];
+
+                    board.applyHeard([...Array(last).keys()], [], last);
+
+                    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                }, total);
+
+                const state = await target.evaluate(() => {
+                    const board = document.querySelector('.sread-board')._x_dataStack[0];
+
+                    return { phase: board.phase, capturing: board.capturing };
+                });
+
+                expect(state.phase).toBe('review');
+                expect(state.capturing).toBe(false);
+                await expect(target.locator('.sread-review')).toBeVisible();
+            });
+
+            test('the three review states stand on one row, inside the viewport', async ({ page: target }) => {
+                await open(target, locale);
+                await drive(target, REVIEW);
+
+                const options = target.locator('.sread-review .sread-duration__option');
+                await expect(options).toHaveCount(3);
+
+                const rows = await options.evaluateAll((nodes) => [...new Set(nodes.map((node) => Math.round(node.getBoundingClientRect().top)))]);
+                expect(rows).toHaveLength(1);
+
+                const clipped = await target.evaluate(() => {
+                    const bar = document.querySelector('.sread-controls');
+                    const last = [...document.querySelectorAll('.sread-review .sread-duration__option')].pop();
+
+                    return last.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom + 1;
+                });
+
+                expect(clipped).toBe(false);
             });
 
             test('the brand stays centred while the microphone pill stands', async ({ page: target }) => {
@@ -196,7 +246,7 @@ for (const viewport of [
                 ]) {
                     await drive(target, state);
 
-                    const overflowing = await target.evaluate(() => [...document.querySelectorAll('.game-play-topbar, .game-play-topbar__start, .game-play-topbar__end, .sread-controls, .sread-review, .sread-credit, .sread-hint')]
+                    const overflowing = await target.evaluate(() => [...document.querySelectorAll('.game-play-topbar, .game-play-topbar__start, .game-play-topbar__end, .sread-controls, .sread-review, .sread-hint')]
                         .filter((node) => node.getBoundingClientRect().width > 0 && node.scrollWidth > node.clientWidth + 1)
                         .map((node) => `${node.className}:${node.scrollWidth}>${node.clientWidth}`));
 
@@ -327,23 +377,12 @@ test.describe('the marked words are not announced word by word', () => {
 test.describe('dark mode keeps the new surfaces readable', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test('the recording dot and the credit line are painted in dark', async ({ page: target }) => {
+    test('the recording dot is painted in dark', async ({ page: target }) => {
         await open(target, 'uz', { dark: true });
         await drive(target, { ...RUNNING, capturing: true });
 
         const dot = await target.evaluate(() => getComputedStyle(document.querySelector('.sread-recording-dot')).backgroundColor);
         expect(dot).not.toBe('rgba(0, 0, 0, 0)');
-
-        await drive(target, REVIEW);
-        const credit = await target.evaluate(() => {
-            const node = document.querySelector('.sread-credit');
-            const style = getComputedStyle(node);
-
-            return { color: style.color, opacity: Number(style.opacity) };
-        });
-
-        expect(credit.color).not.toBe('rgba(0, 0, 0, 0)');
-        expect(credit.opacity).toBeGreaterThan(0.5);
     });
 
     test('the result states who marked the words, on its own neutral plate', async ({ page: target }) => {
@@ -357,29 +396,6 @@ test.describe('dark mode keeps the new surfaces readable', () => {
         expect((await note.textContent()).trim().length).toBeGreaterThan(10);
     });
 
-    for (const dark of [false, true]) {
-        test(`the credit line carries its own ground in ${dark ? 'dark' : 'light'}`, async ({ page: target }) => {
-            await open(target, 'uz', { dark });
-            await drive(target, REVIEW);
-
-            // It was given the hint's plate for the scene rule, and the gate enforcing
-            // that rule cannot reach it: the credit renders only in a read-aloud review.
-            const credit = await target.evaluate(() => {
-                const style = getComputedStyle(document.querySelector('.sread-credit'));
-                const parse = (value) => value.match(/\d+(\.\d+)?/g).map(Number);
-                const channel = (c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : (((c / 255) + 0.055) / 1.055) ** 2.4);
-                const luminance = ([r, g, b]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-                const bg = parse(style.backgroundColor);
-                const fg = parse(style.color);
-                const [hi, lo] = [luminance(fg) + 0.05, luminance(bg) + 0.05].sort((x, y) => y - x);
-
-                return { alpha: bg.length > 3 ? bg[3] : 1, contrast: hi / lo };
-            });
-
-            expect(credit.alpha).toBe(1);
-            expect(credit.contrast).toBeGreaterThanOrEqual(4.5);
-        });
-    }
 });
 
 // AC-14: the start dialog fits with the mode group standing, at the two viewports the
@@ -453,3 +469,98 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 640 }
         });
     }
 }
+
+// The owner's report, 2026-12-23: only three or four words answered a tap and the rest of
+// the passage was dead. A tap in a read-aloud run plays the word, so the whole passage
+// answers it; the marks stay the recognizer's until Stop opens the review.
+test.describe('every word of the passage answers a tap while the reading runs', () => {
+    test.use({ viewport: { width: 1280, height: 800 } });
+
+    test('no word of a running read-aloud reading is disabled or locked', async ({ page: target }) => {
+        await open(target, 'uz');
+        await drive(target, { ...RUNNING, cursor: 2 });
+
+        const words = await target.evaluate(() => [...document.querySelectorAll('.sread-word')].map((node) => ({
+            disabled: node.disabled,
+            locked: node.classList.contains('sread-word--locked'),
+        })));
+
+        expect(words.length).toBeGreaterThan(10);
+        expect(words.filter((word) => word.disabled)).toHaveLength(0);
+        expect(words.filter((word) => word.locked)).toHaveLength(0);
+    });
+
+    test('a click on the last word of the passage asks for that word, not for the cursor', async ({ page: target }) => {
+        await open(target, 'uz');
+        await target.evaluate(() => {
+            window.spoken = [];
+            const board = document.querySelector('.sread-board')._x_dataStack[0];
+
+            board.speech = {
+                speak: async (word) => {
+                    window.spoken.push(word);
+
+                    return true;
+                },
+                warm: async () => 0,
+            };
+        });
+        await drive(target, { ...RUNNING, cursor: 1 });
+
+        const words = target.locator('.sread-word');
+        const last = words.nth(await words.count() - 1);
+        const text = (await last.getAttribute('aria-label')) ?? '';
+
+        await last.click();
+
+        const spoken = await target.evaluate(() => window.spoken);
+        expect(spoken).toHaveLength(1);
+        expect(text.startsWith(spoken[0])).toBe(true);
+    });
+
+    test('a word the microphone passed over wears the error ground', async ({ page: target }) => {
+        await open(target, 'uz');
+        await drive(target, {
+            ...RUNNING,
+            cursor: 4,
+            marks: { 0: { index: 0, state: 'correct' }, 1: { index: 1, state: 'error' }, 2: { index: 2, state: 'correct' } },
+        });
+
+        const classes = await target.evaluate(() => [...document.querySelectorAll('.sread-word')]
+            .slice(0, 3)
+            .map((node) => (node.classList.contains('sread-word--error') ? 'error' : (node.classList.contains('sread-word--correct') ? 'correct' : 'plain'))));
+
+        expect(classes).toEqual(['correct', 'error', 'correct']);
+    });
+});
+
+// The same reach on the surface a child actually reads from, through touch input.
+test.describe('a phone reaches the whole passage too', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    test('a tap on the last word of the passage plays that word', async ({ page: target }) => {
+        await open(target, 'uz');
+        await target.evaluate(() => {
+            window.spoken = [];
+            const board = document.querySelector('.sread-board')._x_dataStack[0];
+
+            board.speech = {
+                speak: async (word) => {
+                    window.spoken.push(word);
+
+                    return true;
+                },
+                warm: async () => 0,
+            };
+        });
+        await drive(target, { ...RUNNING, cursor: 1 });
+
+        const words = target.locator('.sread-word');
+        const last = words.nth(await words.count() - 1);
+
+        await last.scrollIntoViewIfNeeded();
+        await last.tap();
+
+        expect(await target.evaluate(() => window.spoken)).toHaveLength(1);
+    });
+});

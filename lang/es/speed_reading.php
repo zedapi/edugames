@@ -116,12 +116,10 @@ return [
         'recording_off' => 'Micrófono apagado',
         'stop_reading' => 'Terminar la lectura',
         'mode_hint_read_aloud' => 'El niño lee en voz alta. Toque una palabra para escucharla y termine la lectura cuando acabe.',
-        'review_hint' => 'Marque lo que faltó y guarde la lectura.',
         'review_group' => 'Lo que escribe un toque',
         'review_correct' => 'Correcta',
         'review_error' => 'Error',
         'review_clear' => 'Quitar',
-        'voice_credit' => 'Voz: Gapiring v2 (islomov/gapi-uz-gapiring-v2), CC BY 4.0.',
         'restart_confirm_title' => '¿Empezar de nuevo?',
         'restart_confirm_body' => 'Las marcas de esta lectura se descartan y no se guarda nada.',
         'restart_confirm_action' => 'Empezar de nuevo',
@@ -185,7 +183,7 @@ return [
 
     'speech' => [
         'stopped' => 'El micrófono se detuvo.',
-        'review_opened' => 'La lectura terminó. Marque los errores y guárdela.',
+        'review_opened' => 'La lectura terminó. Revise las marcas que dejó el micrófono y guárdela.',
         'mic_denied' => 'No se permitió el micrófono.',
         'mic_blocked' => 'El navegador bloquea el micrófono en esta página.',
         'mic_absent' => 'No se encontró ningún micrófono.',

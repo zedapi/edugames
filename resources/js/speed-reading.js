@@ -118,7 +118,8 @@ window.speedReadingBoard = (config = {}) => ({
     micOff: false,
     refusal: '',
     micRefusedHere: false,
-    reviewState: 'error',
+    claimedRun: false,
+    reviewState: 'correct',
     messageTone: 'warning',
     speaking: '',
     speakingIndex: -1,
@@ -370,7 +371,8 @@ window.speedReadingBoard = (config = {}) => ({
         this.effectiveMode = 'tap';
         this.micOff = false;
         this.refusal = '';
-        this.reviewState = 'error';
+        this.claimedRun = false;
+        this.reviewState = 'correct';
         this.scrolledAt = 0;
         this.chooseDuration(this.durationSeconds);
     },
@@ -453,6 +455,7 @@ window.speedReadingBoard = (config = {}) => ({
         // the submit cannot restate it afterwards.
         const { ok, payload } = await postJson(config.startUrl, {
             marking_mode: this.readAloudChosen && this.readAloudAvailable ? 'read_aloud' : 'tap',
+            duration: this.durationSeconds,
         });
         this.starting = false;
 
@@ -514,6 +517,10 @@ window.speedReadingBoard = (config = {}) => ({
             throw Object.assign(new Error('mint'), { code: payload?.code || 'speech_unavailable' });
         }
 
+        // From here the run holds the reader's one speech claim, whatever the socket,
+        // the microphone or the submit do next.
+        this.claimedRun = true;
+
         return payload.data.token;
     },
 
@@ -527,7 +534,7 @@ window.speedReadingBoard = (config = {}) => ({
             speech: config.speech || {},
             moduleUrl: speechWorkletUrl,
             handlers: {
-                onMarks: (marks, cursor) => this.applyHeard(marks, cursor),
+                onMarks: (marks, misses, cursor) => this.applyHeard(marks, misses, cursor),
                 onCapture: (open) => {
                     this.capturing = open;
                 },
@@ -614,7 +621,7 @@ window.speedReadingBoard = (config = {}) => ({
         return next ? `${cause} ${next}` : cause;
     },
 
-    applyHeard(marks, cursor) {
+    applyHeard(marks, misses, cursor) {
         // Running only: in review the marks are the adult's, and a recognizer event
         // landing late would replace the corrections wholesale.
         if (! this.readAloudRun || this.phase !== 'running') {
@@ -623,6 +630,12 @@ window.speedReadingBoard = (config = {}) => ({
 
         const next = {};
 
+        // A word the tracker moved past without hearing it is a miscue the adult can see
+        // and correct, not a gap the scorer silently reads as a word read correctly.
+        (misses || []).forEach((index) => {
+            next[index] = { index, state: 'error' };
+        });
+
         marks.forEach((index) => {
             next[index] = { index, state: 'correct' };
         });
@@ -630,6 +643,14 @@ window.speedReadingBoard = (config = {}) => ({
         this.marks = next;
         this.cursor = this.wordTotal > 0 ? Math.min(cursor, this.wordTotal - 1) : cursor;
         this.followCursor();
+
+        // The passage is the run's own end. Past its last word there is nothing left to
+        // recognise, so the run stops itself and hands its marks to the adult's review
+        // instead of holding the microphone open and the clock running on a child who
+        // has finished reading.
+        if (this.wordTotal > 0 && cursor >= this.wordTotal) {
+            this.stopReading();
+        }
     },
 
     followCursor() {
@@ -677,7 +698,7 @@ window.speedReadingBoard = (config = {}) => ({
         this.speech?.stop();
         this.capturing = false;
         this.phase = 'review';
-        this.reviewState = 'error';
+        this.reviewState = 'correct';
         this.setMessage(config.messages?.reviewOpened || '', 'info');
         this.releaseSpeechRun();
     },
@@ -687,10 +708,14 @@ window.speedReadingBoard = (config = {}) => ({
 
         // Only a run that minted a token holds a claim. A tap-mode reading, a guest's
         // among them, has nothing to release and the route it would post to needs a
-        // session.
-        if (url === '' || this.playToken === '' || ! this.speech || this.speech.token === '') {
+        // session. The claim is the board's own fact, not the session object's: `finish()`
+        // drops the session before it reaches the branch that releases, so reading the
+        // claim off that object left an abandoned reading holding the reader's next one.
+        if (url === '' || this.playToken === '' || ! this.claimedRun) {
             return;
         }
+
+        this.claimedRun = false;
 
         // The mint holds the claim for the token's whole life, so a reading that is
         // handed in later or not at all would refuse the reader's next one.
@@ -726,7 +751,14 @@ window.speedReadingBoard = (config = {}) => ({
         // speak() clears the previous word first, and that empty announcement resets the
         // cue, so the index is handed to the handler rather than written before the call.
         this.speakingRequest = index;
-        await this.speech?.speak(word);
+        const spoke = await this.speech?.speak(word);
+
+        // The service answers two short syntheses at a time for the whole site, so the
+        // words just past this one are warmed one at a time rather than the passage in
+        // one pass: the next tap then plays from the cache.
+        if (spoke) {
+            this.speech?.warm(index + 1);
+        }
     },
 
     stateOf(index) {
@@ -746,24 +778,36 @@ window.speedReadingBoard = (config = {}) => ({
         return this.speaking !== '' && this.speakingIndex === index;
     },
 
-    // Only the word the reader is on answers a tap: a probe is a sequence, so a click
-    // on a word further down the page would score every word between as read.
-    get lookAhead() {
-        const span = Number(config.speech?.matcher?.span);
-
-        return Number.isFinite(span) && span > 0 ? span : 3;
-    },
-
+    // Only the word the reader is on answers a tap that writes a mark: a probe is a
+    // sequence, so a click on a word further down the page would score every word between
+    // as read. A read-aloud run writes no marks by tapping at all — the recognizer owns
+    // them until Stop opens the adult's review.
     isMarkable(index) {
         if (this.phase === 'review') {
             return this.readAloudRun && index <= this.cursor;
         }
 
         if (this.phase === 'running' && this.readAloudRun) {
-            return index <= this.cursor + this.lookAhead;
+            return false;
         }
 
         return this.isCurrent(index);
+    },
+
+    // Hearing a word is not scoring it, so the whole passage answers a tap while the
+    // reading runs, not the few words around the cursor.
+    isListenable(index) {
+        if (this.phase !== 'running' || ! this.readAloudRun) {
+            return false;
+        }
+
+        const word = (config.words || [])[index];
+
+        return typeof word === 'string' && word !== '';
+    },
+
+    isTappable(index) {
+        return this.isMarkable(index) || this.isListenable(index);
     },
 
     wordLabel(index, word) {
@@ -781,13 +825,13 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     mark(index) {
-        if (! this.isMarkable(index)) {
+        if (this.isListenable(index)) {
+            this.speakWord(index);
+
             return;
         }
 
-        if (this.phase === 'running' && this.readAloudRun) {
-            this.speakWord(index);
-
+        if (! this.isMarkable(index)) {
             return;
         }
 

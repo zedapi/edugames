@@ -23,7 +23,7 @@ return [
         explode(',', (string) env('SPEECH_LANGUAGES', 'uz')),
     ))),
 
-    'daily_seconds_per_reader' => (int) env('SPEECH_DAILY_SECONDS_PER_READER', 1800),
+    'daily_seconds_per_reader' => (int) env('SPEECH_DAILY_SECONDS_PER_READER', 7200),
 
     'page_byte_budget' => (int) env('SPEECH_PAGE_BYTE_BUDGET', 1572864),
 
