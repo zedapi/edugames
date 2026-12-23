@@ -140,13 +140,14 @@ it('hands the board the passage, its language and the claim it must release', fu
     expect($html)->toContain('u0022Biru0022,u0022kuniu0022');
 });
 
-it('names the voice only where the mode exists, and keeps the review group everywhere', function (): void {
+it('keeps the review group and the Stop control on every board', function (): void {
+    // Both are rendered either way and shown by state, not by the server: the mode's own
+    // server-side marker is data-sread-read-aloud, asserted above.
     $withMode = modeBoard(modePassage(), modeReader('premium'));
-    expect($withMode)->toContain(__('speed_reading.board.voice_credit'));
     expect($withMode)->toContain(__('speed_reading.board.review_correct'));
     expect($withMode)->toContain(__('speed_reading.board.stop_reading'));
 
     $withoutMode = modeBoard(modePassage('de'), modeReader('premium'));
-    expect($withoutMode)->not->toContain(__('speed_reading.board.voice_credit'));
     expect($withoutMode)->toContain(__('speed_reading.board.review_correct'));
+    expect($withoutMode)->toContain(__('speed_reading.board.stop_reading'));
 });
