@@ -103,7 +103,7 @@
             refundSubmitted: false,
             refundError: '',
             refundTicketUrl: '',
-            get refundPaymentLabel() {
+            refundPaymentLabel() {
                 return config.texts.payment.replace(':reference', this.refundReference);
             },
             openRefund(paymentId, reference, deadline = '') {
@@ -681,7 +681,7 @@
                 max-width-class="max-w-[34rem] sm:max-w-[36rem]"
             >
                 <div x-show="!refundSubmitted">
-                    <p class="font-mono text-xs font-semibold tracking-[0.08em] text-gray-500 dark:text-gray-400" x-text="refundPaymentLabel"></p>
+                    <p class="font-mono text-xs font-semibold tracking-[0.08em] text-gray-500 dark:text-gray-400" x-text="refundPaymentLabel()"></p>
                     <p x-show="refundDeadline !== ''" x-text="refundDeadline" class="mt-1 text-xs text-gray-500 dark:text-gray-400"></p>
 
                     <form
