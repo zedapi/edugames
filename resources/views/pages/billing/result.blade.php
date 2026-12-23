@@ -3,6 +3,7 @@
 @php
     $states = [
         'paid' => ['icon' => 'check', 'tone' => 'success'],
+        'withheld' => ['icon' => 'warning', 'tone' => 'error'],
         'pending' => ['icon' => 'clock', 'tone' => 'brand'],
         'failed' => ['icon' => 'warning', 'tone' => 'error'],
         'cancelled' => ['icon' => 'x', 'tone' => 'error'],
@@ -28,7 +29,7 @@
     $amountCurrency = (string) ($intent?->currency ?: 'UZS');
     $amount = $intent ? \App\Support\Money::fromMinor((int) $intent->amount_minor, $amountCurrency) : null;
     $hasAmount = $amount !== null && $amount !== '';
-    $showSummary = $intent && in_array($state, ['paid', 'pending'], true);
+    $showSummary = $intent && in_array($state, ['paid', 'withheld', 'pending'], true);
 
     $subscription = $subscription ?? null;
     $payment = $payment ?? null;
@@ -47,6 +48,10 @@
     $ctas = match ($state) {
         'paid' => [
             ['label' => __('billing.result.cta_dashboard'), 'href' => \App\Support\Localization::path('/dashboard'), 'primary' => true, 'icon' => 'sparkles'],
+            ['label' => __('billing.result.cta_history'), 'href' => \App\Support\Localization::path('/payments'), 'primary' => false, 'icon' => 'clipboard-list'],
+        ],
+        'withheld' => [
+            ['label' => __('billing.result.cta_support'), 'href' => \App\Support\Localization::path('/support'), 'primary' => true, 'icon' => 'support'],
             ['label' => __('billing.result.cta_history'), 'href' => \App\Support\Localization::path('/payments'), 'primary' => false, 'icon' => 'clipboard-list'],
         ],
         'pending' => [
@@ -157,7 +162,7 @@
                                 </div>
                             @endif
 
-                            @if ($payment && $state === 'paid')
+                            @if ($payment && in_array($state, ['paid', 'withheld'], true))
                                 <a href="{{ route('payments.receipts.download', ['locale' => app()->getLocale(), 'payment' => $payment->public_id]) }}"
                                     class="mt-1 inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/[0.06]">
                                     <x-menu.icon name="download" class="h-4 w-4" aria-hidden="true" />

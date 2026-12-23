@@ -217,6 +217,10 @@ return [
             'title' => 'Pago exitoso',
             'message' => 'Tu suscripción está activa y todas las funciones premium están desbloqueadas.',
         ],
+        'withheld' => [
+            'title' => 'Plan no activado',
+            'message' => 'Pago recibido, pero el plan no se activó. Contacte con el servicio de soporte.',
+        ],
         'pending' => [
             'title' => 'Confirmando el pago',
             'message' => 'Esperando la confirmación del proveedor. Puede tardar unos minutos; tu suscripción se activa automáticamente una vez confirmada.',

@@ -217,6 +217,10 @@ return [
             'title' => 'Zahlung erfolgreich',
             'message' => 'Ihr Abonnement ist aktiv und alle Premium-Funktionen sind freigeschaltet.',
         ],
+        'withheld' => [
+            'title' => 'Tarif nicht aktiviert',
+            'message' => 'Zahlung erhalten, der Tarif wurde jedoch nicht aktiviert. Bitte wenden Sie sich an den Support.',
+        ],
         'pending' => [
             'title' => 'Zahlung wird bestätigt',
             'message' => 'Warten auf die Bestätigung des Anbieters. Das kann einige Minuten dauern — nach der Bestätigung wird das Abonnement automatisch aktiviert.',

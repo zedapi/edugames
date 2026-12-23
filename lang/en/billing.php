@@ -217,6 +217,10 @@ return [
             'title' => 'Payment successful',
             'message' => 'Your subscription is active and all premium features are unlocked.',
         ],
+        'withheld' => [
+            'title' => 'Plan not activated',
+            'message' => 'Payment received, but the plan was not activated. Please contact support.',
+        ],
         'pending' => [
             'title' => 'Confirming payment',
             'message' => 'Waiting for the provider to confirm. This can take a few minutes — your subscription activates automatically once confirmed.',

@@ -149,7 +149,7 @@ class PaymentHistoryController extends Controller
         $state = $this->resolveResultState($intent);
         $payment = $intent?->payment;
 
-        if ($state === 'paid' && $intent instanceof PaymentIntent && ! $impersonation->isActive($request)) {
+        if (in_array($state, ['paid', 'withheld'], true) && $intent instanceof PaymentIntent && ! $impersonation->isActive($request)) {
             AnalyticsGoals::queueCheckoutPaid((string) $intent->public_id);
         }
 
@@ -194,7 +194,7 @@ class PaymentHistoryController extends Controller
         }
 
         return match ((string) $intent->status) {
-            'paid' => 'paid',
+            'paid' => data_get($intent->metadata, CheckoutService::ACTIVATION_WITHHELD) === true ? 'withheld' : 'paid',
             'failed' => 'failed',
             'cancelled' => 'cancelled',
             'expired' => 'expired',

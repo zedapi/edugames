@@ -258,6 +258,31 @@ it('sends no activation receipt and claims no active plan for a withheld upgrade
         ->and($document['security']['points'])->not->toContain(__('billing.receipt.note', [], 'en'));
 });
 
+it('tells the buyer of a withheld upgrade that the plan is not active', function (bool $withheld): void {
+    $user = buyerWithPlus();
+    $card = savedCard($user);
+    $first = creditOrder($user, 'premium');
+    Http::fake(['*card_token/payment' => function () use ($first, $withheld) {
+        if ($withheld) {
+            settleOrder($first);
+        }
+
+        return Http::response(['payment_id' => 987654, 'payment_status' => 2, 'error_code' => 0, 'error_note' => 'Success']);
+    }]);
+    $intent = app(CheckoutService::class)->chargeWithToken($user->fresh(), 'premium', $card, null, false)['intent'];
+    $see = $withheld ? 'assertSee' : 'assertDontSee';
+    $hide = $withheld ? 'assertDontSee' : 'assertSee';
+
+    $this->actingAs($user->fresh());
+    $this->get(route('payments.return', ['locale' => 'uz', 'provider' => 'click', 'intent' => $intent->public_id]))
+        ->assertOk()
+        ->{$see}(__('billing.result.withheld.message', [], 'uz'))
+        ->{$hide}(__('billing.result.paid.message', [], 'uz'))
+        ->{$hide}(__('billing.result.unlocked_title', [], 'uz'))
+        ->assertSee(__('billing.receipt.download', [], 'uz'));
+    $this->get('/uz/payments')->assertOk()->{$see}('data-activation-withheld', false);
+})->with(['withheld' => true, 'granted' => false]);
+
 it('treats a held card charge as taken and a normal held upgrade as granted', function (bool $replaced): void {
     $user = buyerWithPlus();
     $card = savedCard($user);

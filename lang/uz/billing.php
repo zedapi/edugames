@@ -217,6 +217,10 @@ return [
             'title' => "To'lov muvaffaqiyatli",
             'message' => 'Obunangiz faollashtirildi. Barcha premium imkoniyatlar ochildi.',
         ],
+        'withheld' => [
+            'title' => 'Tarif yoqilmadi',
+            'message' => 'To\'lov qabul qilindi, lekin tarif yoqilmadi. Yordam markaziga murojaat qiling.',
+        ],
         'pending' => [
             'title' => "To'lov tekshirilmoqda",
             'message' => "Provider tasdig'i kutilmoqda. Bu bir necha daqiqa olishi mumkin — tasdiqlangach obuna avtomatik faollashadi.",
