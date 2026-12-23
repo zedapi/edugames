@@ -380,11 +380,11 @@
                     <div class="flex flex-wrap items-end gap-3">
                         <div class="min-w-[7rem] flex-1">
                             <label for="card-number" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">{{ __('billing.card.number') }}</label>
-                            <input id="card-number" x-model="cardNumber" @input="cardNumber = formatCardNumber($event.target.value)" inputmode="numeric" autocomplete="cc-number" maxlength="19" placeholder="8600 0000 0000 0000" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-sm tracking-wide text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+                            <input id="card-number" x-model="cardNumber" :aria-invalid="cardErrorField === 'card_number' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'card_number' ? 'checkout-card-error' : false" @input="cardNumber = formatCardNumber($event.target.value)" inputmode="numeric" autocomplete="cc-number" maxlength="19" placeholder="8600 0000 0000 0000" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-sm tracking-wide text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
                         </div>
                         <div class="w-[6.75rem] shrink-0">
                             <label for="card-expiry" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">{{ __('billing.card.expiry') }}</label>
-                            <input id="card-expiry" x-model="cardExpiry" @input="cardExpiry = formatExpiry($event.target.value)" inputmode="numeric" autocomplete="cc-exp" maxlength="5" placeholder="{{ __('billing.card.expiry_placeholder') }}" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-sm tracking-wide text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+                            <input id="card-expiry" x-model="cardExpiry" :aria-invalid="cardErrorField === 'expire_date' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'expire_date' ? 'checkout-card-error' : false" @input="cardExpiry = formatExpiry($event.target.value)" inputmode="numeric" autocomplete="cc-exp" maxlength="5" placeholder="{{ __('billing.card.expiry_placeholder') }}" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-sm tracking-wide text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
                         </div>
                     </div>
 
@@ -402,7 +402,7 @@
                     </p>
                     <div>
                         <label for="card-otp" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">{{ __('billing.card.otp_label') }}</label>
-                        <input id="card-otp" x-model="smsCode" @input="smsCode = $event.target.value.replace(/\D/g, '').slice(0, 8)" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="——————" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-center text-lg font-semibold tracking-[0.4em] text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+                        <input id="card-otp" x-model="smsCode" :aria-invalid="cardErrorField === 'sms_code' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'sms_code' ? 'checkout-card-error' : false" @input="smsCode = $event.target.value.replace(/\D/g, '').slice(0, 8)" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="——————" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-center text-lg font-semibold tracking-[0.4em] text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
                     </div>
                     <div class="flex gap-2">
                         <button type="button" @click="verifyCard()" :disabled="cardLoading || restartingCampaign || smsCode.length < 4 || !totalKnown" class="checkout-primary-button flex-1">
@@ -413,7 +413,7 @@
                     </div>
                 </div>
 
-                <p x-show="cardError" x-cloak aria-live="assertive" class="mt-2 flex items-start gap-1.5 text-sm text-error-600 dark:text-error-400">
+                <p id="checkout-card-error" x-show="cardError" x-cloak aria-live="assertive" class="mt-2 flex items-start gap-1.5 text-sm text-error-600 dark:text-error-400">
                     <x-menu.icon name="warning" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <span class="min-w-0" x-text="cardError"></span>
                 </p>

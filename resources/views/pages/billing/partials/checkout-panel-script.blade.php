@@ -34,6 +34,7 @@
                     cardMasked: '',
                     cardLoading: false,
                     cardError: '',
+                    cardErrorField: '',
                     campaign: config.serverQuote || null,
                     campaignZeroKey: '',
                     campaignErrorKey: '',
@@ -679,6 +680,7 @@
                     },
                     async requestCard() {
                         this.cardError = '';
+                        this.cardErrorField = '';
                         // The card rail charges on confirmation, so it answers to the same gate as
                         // every other submit: with no server quote there is no amount to charge.
                         if (!this.totalKnown) {
@@ -692,10 +694,12 @@
 
                         if (number.length !== 16) {
                             this.cardError = config.texts.cardInvalidNumber;
+                            this.cardErrorField = 'card_number';
                             return;
                         }
                         if (expiry.length !== 4) {
                             this.cardError = config.texts.cardInvalidExpiry;
+                            this.cardErrorField = 'expire_date';
                             return;
                         }
 
@@ -711,12 +715,14 @@
                             this.cardStep = 'otp';
                         } catch (error) {
                             this.cardError = error.message || config.texts.genericError;
+                            this.cardErrorField = error.field || '';
                         } finally {
                             this.cardLoading = false;
                         }
                     },
                     async verifyCard() {
                         this.cardError = '';
+                        this.cardErrorField = '';
                         if (this.smsCode.length < 4) return;
 
                         // Never post the catalog fallback as the amount the buyer was shown: the
@@ -740,6 +746,7 @@
                             window.location.assign(payload.redirect_url || config.paymentsUrl);
                         } catch (error) {
                             this.cardError = error.message || config.texts.genericError;
+                            this.cardErrorField = error.field || '';
                             this.cardLoading = false;
                         }
                     },
@@ -836,7 +843,10 @@
                             const firstErrorMessage = firstError && typeof firstError === 'object'
                                 ? firstError.message
                                 : firstError;
-                            throw new Error(firstErrorMessage || data.message || config.texts.genericError);
+                            const failure = new Error(firstErrorMessage || data.message || config.texts.genericError);
+                            failure.field = Object.keys(data.errors || {})[0] || '';
+
+                            throw failure;
                         }
 
                         return data;
