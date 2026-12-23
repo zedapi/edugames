@@ -35,7 +35,7 @@ final class SpeechTokenService
         }
 
         $this->claimRun($user, $runToken, $ttl);
-        $this->charge($user, $runToken, $reserved);
+        $this->charge($user, $reserved);
 
         try {
             return $this->issue($ttl);
@@ -43,7 +43,7 @@ final class SpeechTokenService
             // Nothing was handed to the reader, so this returns time that bought no
             // credential; the run keeps its claim, because a mint whose answer was lost
             // may still have left one behind.
-            $this->uncharge($user, $runToken);
+            $this->uncharge($user, $reserved);
 
             throw $refused;
         }
@@ -66,22 +66,19 @@ final class SpeechTokenService
         return max(0, $this->dailyLimit() - (int) $this->state->getIn($scope, $this->dayKey()));
     }
 
-    private function uncharge(User $user, string $runToken): void
+    private function uncharge(User $user, int $reserved): void
     {
+        if ($reserved <= 0) {
+            return;
+        }
+
         $scope = $this->state->userScope((int) $user->getKey());
-        $chargeKey = $this->chargeKey($runToken);
+        $dayKey = $this->dayKey();
 
-        $this->state->exclusivelyIn($scope, $this->dayKey(), function () use ($scope, $chargeKey): void {
-            $reserved = (int) $this->state->getIn($scope, $chargeKey);
+        $this->state->exclusivelyIn($scope, $dayKey, function () use ($scope, $dayKey, $reserved): void {
+            $spent = (int) $this->state->getIn($scope, $dayKey);
 
-            if ($reserved <= 0) {
-                return;
-            }
-
-            $spent = (int) $this->state->getIn($scope, $this->dayKey());
-
-            $this->state->putIn($scope, $this->dayKey(), max(0, $spent - $reserved), $this->secondsLeftToday());
-            $this->state->forgetIn($scope, $chargeKey);
+            $this->state->putIn($scope, $dayKey, max(0, $spent - $reserved), $this->secondsLeftToday());
         });
     }
 
@@ -100,26 +97,22 @@ final class SpeechTokenService
         });
     }
 
-    private function charge(User $user, string $runToken, int $reservation): void
+    private function charge(User $user, int $reservation): void
     {
         $scope = $this->state->userScope((int) $user->getKey());
-        $chargeKey = $this->chargeKey($runToken);
         $limit = $this->dailyLimit();
         $dayKey = $this->dayKey();
 
-        $this->state->exclusivelyIn($scope, $dayKey, function () use ($scope, $chargeKey, $reservation, $limit, $dayKey): void {
+        // Every credential is charged, re-mints of one run included: each opens its own
+        // live session on the service, which no revoke reaches.
+        $this->state->exclusivelyIn($scope, $dayKey, function () use ($scope, $reservation, $limit, $dayKey): void {
             $spent = (int) $this->state->getIn($scope, $dayKey);
-
-            if ($this->state->getIn($scope, $chargeKey) !== null) {
-                return;
-            }
 
             if ($spent + $reservation > $limit) {
                 throw new SpeechRefused('speech_daily_limit', 429, $this->secondsLeftToday());
             }
 
             $this->state->putIn($scope, $dayKey, $spent + $reservation, $this->secondsLeftToday());
-            $this->state->putIn($scope, $chargeKey, $reservation, ReadingProbeSession::MAX_ELAPSED_SECONDS);
         });
     }
 
@@ -157,11 +150,6 @@ final class SpeechTokenService
         }
 
         return ['token' => $token, 'expires_at' => $expiresAt];
-    }
-
-    private function chargeKey(string $runToken): string
-    {
-        return 'speech:charged:'.hash('sha256', $runToken);
     }
 
     private function dayKey(): string
