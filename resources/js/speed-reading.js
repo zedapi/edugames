@@ -455,6 +455,7 @@ window.speedReadingBoard = (config = {}) => ({
         // the submit cannot restate it afterwards.
         const { ok, payload } = await postJson(config.startUrl, {
             marking_mode: this.readAloudChosen && this.readAloudAvailable ? 'read_aloud' : 'tap',
+            duration: this.durationSeconds,
         });
         this.starting = false;
 

@@ -35,6 +35,18 @@ final class ReadingProbeSession
     }
 
     /**
+     * The reading length a start declared. One the dialog does not offer, and an absent one
+     * from a cached older bundle, resolve to the longest: the mint reserves this number
+     * against the day's budget, so an unreadable choice must over-reserve, never under.
+     */
+    public static function duration(mixed $declared): int
+    {
+        $seconds = is_numeric($declared) ? (int) $declared : 0;
+
+        return in_array($seconds, self::durations(), true) ? $seconds : max(self::durations());
+    }
+
+    /**
      * The reading lengths the start dialog offers, in seconds, when the configuration
      * names none.
      *
@@ -73,16 +85,18 @@ final class ReadingProbeSession
     ) {}
 
     /**
-     * @return array{token: string, started_at: int, mode: string}
+     * @return array{token: string, started_at: int, mode: string, duration: int}
      */
-    public function start(ReadingPassage $passage, Session $session, ?User $user = null, ?string $mode = null): array
+    public function start(ReadingPassage $passage, Session $session, ?User $user = null, ?string $mode = null, mixed $duration = null): array
     {
-        // The mode joins the token and the start time in the same server-written record:
-        // the submit can no more restate how the reading was marked than how long it ran.
+        // The mode and the chosen length join the token and the start time in the same
+        // server-written record: the submit can no more restate how the reading was marked
+        // than how long it ran, and the mint reserves the length this record carries.
         $run = [
             'token' => bin2hex(random_bytes(20)),
             'started_at' => now()->getTimestamp(),
             'mode' => self::mode($mode),
+            'duration' => self::duration($duration),
         ];
 
         if (! $user instanceof User) {
@@ -112,23 +126,24 @@ final class ReadingProbeSession
     }
 
     /**
-     * Whether the run is still outstanding, without spending it: the read-aloud mint is
-     * asked for a credential while the run it belongs to is still open, and a reconnect
-     * asks again for the same run.
+     * The length an outstanding run declared, or `null` when no such run is open: the
+     * read-aloud mint is asked for a credential while the run it belongs to is still open,
+     * a reconnect asks again for the same run, and the mint reserves this length rather
+     * than one the mint request could understate.
      */
-    public function holds(ReadingPassage $passage, string $token, Session $session, User $user): bool
+    public function declaredDuration(ReadingPassage $passage, string $token, Session $session, User $user): ?int
     {
         if ($token === '') {
-            return false;
+            return null;
         }
 
         foreach ($this->runs($this->scope($session, $user), $this->key($passage)) as $run) {
             if (hash_equals((string) ($run['token'] ?? ''), $token)) {
-                return true;
+                return self::duration($run['duration'] ?? null);
             }
         }
 
-        return false;
+        return null;
     }
 
     /**

@@ -71,9 +71,12 @@ function speechPassage(array $overrides = []): ReadingPassage
     ], $overrides));
 }
 
-function speechRun(ReadingPassage $passage): string
+function speechRun(ReadingPassage $passage, ?int $duration = null): string
 {
-    $response = test()->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start');
+    $response = test()->postJson(
+        '/uz/games/speed-reading/'.$passage->public_id.'/start',
+        $duration === null ? [] : ['duration' => $duration],
+    );
     $response->assertOk();
 
     return (string) $response->json('data.play_token');
@@ -315,4 +318,69 @@ it('trues the day up for a reading whose claim was already freed before it was h
     submitProbe($passage, $run)->assertOk();
 
     expect($tokens->dailySecondsLeft($reader))->toBe(1740);
+});
+
+it('reserves the length the run declared, not the longest the board offers', function (): void {
+    fakeMintOk();
+    $passage = speechPassage();
+    $this->actingAs($reader = speechReader());
+    $tokens = app(App\Services\Speech\SpeechTokenService::class);
+
+    mintSpeechToken($passage, speechRun($passage, 30))->assertOk();
+
+    expect($tokens->dailySecondsLeft($reader))->toBe(1770);
+});
+
+it('issues a credential no longer than the run it was minted for', function (): void {
+    fakeMintOk();
+    $passage = speechPassage();
+    $this->actingAs(speechReader());
+
+    mintSpeechToken($passage, speechRun($passage, 30))->assertOk();
+
+    Http::assertSent(fn ($request): bool => $request->url() === 'http://127.0.0.1:8770/v1/tokens'
+        && (int) $request->data()['ttl'] === 90);
+});
+
+it('leaves an abandoned short reading the rest of its day', function (): void {
+    fakeMintOk();
+    $passage = speechPassage();
+    $this->actingAs($reader = speechReader());
+    $tokens = app(App\Services\Speech\SpeechTokenService::class);
+
+    // Six readings started and walked away from: the reservation each one keeps is its own
+    // length, so the day a reader never spent is still theirs.
+    foreach (range(1, 6) as $ignored) {
+        $run = speechRun($passage, 30);
+        mintSpeechToken($passage, $run)->assertOk();
+        $this->postJson('/uz/games/speech/release', ['play_token' => $run])->assertOk();
+    }
+
+    expect($tokens->dailySecondsLeft($reader))->toBe(1620);
+    expect(App\Services\Speech\ReadAloudAvailability::for($passage, $reader))
+        ->toBe(App\Services\Speech\ReadAloudAvailability::OPEN);
+});
+
+it('trues a declared reading up from the seconds it ran', function (): void {
+    fakeMintOk();
+    $passage = speechPassage();
+    $this->actingAs($reader = speechReader());
+    $tokens = app(App\Services\Speech\SpeechTokenService::class);
+    $run = speechRun($passage, 60);
+
+    mintSpeechToken($passage, $run)->assertOk();
+    expect($tokens->dailySecondsLeft($reader))->toBe(1740);
+
+    $this->travel(20)->seconds();
+    submitProbe($passage, $run)->assertOk();
+
+    expect($tokens->dailySecondsLeft($reader))->toBe(1780);
+});
+
+it('refuses a start whose length the dialog never offered', function (): void {
+    $passage = speechPassage();
+    $this->actingAs(speechReader());
+
+    $this->postJson('/uz/games/speed-reading/'.$passage->public_id.'/start', ['duration' => 5])
+        ->assertStatus(422);
 });

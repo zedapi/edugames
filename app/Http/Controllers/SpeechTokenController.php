@@ -40,12 +40,14 @@ class SpeechTokenController extends Controller
             return ApiResponse::error('speech_language_unsupported', 'auth.messages.request_rejected', 422);
         }
 
-        if (! $this->runs->holds($passage, (string) $validated['play_token'], $request->session(), $user)) {
+        $duration = $this->runs->declaredDuration($passage, (string) $validated['play_token'], $request->session(), $user);
+
+        if ($duration === null) {
             return ApiResponse::error('invalid_play_token', 'auth.messages.request_rejected', 403);
         }
 
         try {
-            $minted = $this->tokens->mint($user, (string) $validated['play_token']);
+            $minted = $this->tokens->mint($user, (string) $validated['play_token'], $duration);
         } catch (SpeechRefused $refused) {
             return ApiResponse::error(
                 $refused->reason,
