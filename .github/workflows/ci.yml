@@ -98,6 +98,9 @@ jobs:
       - name: Realtime nginx renderer cases
         run: bash scripts/install-realtime-nginx.test.sh
 
+      - name: Port wait cases
+        run: bash scripts/wait-for-port-free.test.sh
+
       - name: Log-retention verifier cases
         run: bash deploy/logrotate/verify-log-retention.test.sh
 
@@ -188,6 +191,10 @@ jobs:
       - name: Legacy path redirects
         run: |
           install -m 644 public/legacy-reload.js /tmp/edugames-ci-public/legacy-reload.js
+          # nginx retries bind() for two seconds and then exits, so a listener still
+          # holding :443 reds this step with "Address already in use" and names no
+          # process. Wait for the port, and on a timeout print what holds it.
+          bash scripts/wait-for-port-free.sh 443
           sudo nginx -c "$RUNNER_TEMP/nginx.conf"
           bash scripts/verify-legacy-paths.sh http://127.0.0.1:8081 --host=edugames.uz
           echo x > /tmp/edugames-ci-public/favicon.ico
@@ -226,6 +233,7 @@ jobs:
           echo ci-token > /tmp/edugames-ci-public/.well-known/acme-challenge/ci-probe
           bash scripts/verify-staging-access.sh "$(hostname -I | awk '{print $1}')" --scheme=http --port=8082 --probe-path=/favicon.ico --acme-token=ci-probe
           sudo nginx -s stop -c "$RUNNER_TEMP/nginx.conf"
+          bash scripts/wait-for-port-free.sh 443
 
   # Split from one `laravel` job on 2026-11-18: the combined work measured 20.5 min on a
   # median runner and 30.2 min on a slow one, which the 30 min cap cancelled mid-suite.
