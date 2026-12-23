@@ -183,3 +183,69 @@ for (const viewport of [
     });
     }
 }
+
+// The owner's report, 2026-12-23: both dialogs read as phone dialogs on a computer. The
+// panel owns its own width from `lg` up, so what is measured here is the panel, not the
+// utility class that used to cap it.
+const panelBox = (bodySelector) => (page) => page.evaluate((selector) => {
+    const panel = document.querySelector(selector).closest('[role="dialog"]');
+    const box = panel.getBoundingClientRect();
+
+    return {
+        width: Math.round(box.width),
+        height: Math.round(box.height),
+        ratio: box.width / box.height,
+        insideViewport: box.top >= -1 && box.bottom <= window.innerHeight + 1,
+        columns: getComputedStyle(document.querySelector(selector)).gridTemplateColumns.split(' ').length,
+    };
+}, bodySelector);
+
+for (const viewport of [
+    { name: 'laptop', width: 1280, height: 800 },
+    { name: 'desktop', width: 1440, height: 900 },
+    { name: 'wide', width: 1920, height: 1080 },
+    // the narrowest viewport the wide rule applies at, and the shortest it is measured on
+    { name: 'tablet landscape', width: 1024, height: 768 },
+]) {
+    test.describe(`${viewport.name} (${viewport.width}x${viewport.height})`, () => {
+        test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+        test('the start dialog carries the screen at sixteen by nine or taller', async ({ page }) => {
+            await open(page, 'uz');
+            await settled(page);
+
+            const box = await panelBox('.sread-prepare')(page);
+
+            expect(box.width, 'the panel is wider than the phone cap it used to carry').toBeGreaterThan(512);
+            expect(box.ratio, 'no wider than sixteen by nine').toBeLessThanOrEqual(16 / 9 + 0.01);
+            expect(box.insideViewport, 'the whole dialog is on screen').toBe(true);
+            expect(box.columns, 'the controls stand in two columns, not one scrolling stack').toBe(2);
+        });
+
+        test('the result dialog carries the screen at sixteen by nine or taller', async ({ page }) => {
+            await open(page, 'uz');
+            await board(page, { prepareOpen: false, phase: 'finished', result: RESULT, resultOpen: true });
+
+            const box = await panelBox('.sread-result')(page);
+
+            expect(box.width, 'the panel is wider than the phone cap it used to carry').toBeGreaterThan(480);
+            expect(box.ratio, 'no wider than sixteen by nine').toBeLessThanOrEqual(16 / 9 + 0.01);
+            expect(box.insideViewport, 'the whole dialog is on screen').toBe(true);
+            expect(box.columns, 'the headline and the numbers stand side by side').toBe(2);
+        });
+    });
+}
+
+test.describe('phone (390x844)', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test('a phone keeps the one-column dialog it had', async ({ page }) => {
+        await open(page, 'uz');
+        await settled(page);
+
+        const box = await panelBox('.sread-prepare')(page);
+
+        expect(box.width).toBeLessThanOrEqual(390 - 32);
+        expect(box.columns, 'one column on a phone').toBe(1);
+    });
+});

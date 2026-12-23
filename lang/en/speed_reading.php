@@ -183,7 +183,7 @@ return [
 
     'speech' => [
         'stopped' => 'The microphone stopped.',
-        'review_opened' => 'The reading is over. Mark the mistakes and save it.',
+        'review_opened' => 'The reading is over. Check the marks the microphone left and save it.',
         'mic_denied' => 'The microphone was not allowed.',
         'mic_blocked' => 'The browser blocks the microphone on this page.',
         'mic_absent' => 'No microphone was found.',

@@ -197,12 +197,25 @@ function findAnchor(words, cursor, heard, at, limits, rules) {
 export function matchStream(words, heard, limits = DEFAULT_LIMITS, options = {}) {
     const rules = rulesFor(options.language || 'uz') || RULES.uz;
     const reanchor = options.reanchor !== false;
-    const run = { greened: new Set(), matched: 0, dropped: 0, reanchors: 0, cursor: options.start || 0 };
+    const run = {
+        greened: new Set(),
+        // Words the cursor moved past without matching: an omission or a substitution, which
+        // the curriculum-based measurement convention counts as an error. Text the reading
+        // never reached is not in here, because nothing passed it.
+        missed: new Set(),
+        matched: 0,
+        dropped: 0,
+        reanchors: 0,
+        cursor: options.start || 0,
+    };
     let at = 0;
     let pending = [];
     while (at < heard.length) {
         const found = findMatch(words, run.cursor, heard, at, limits, rules);
         if (found) {
+            for (let index = run.cursor; index < found.start; index += 1) {
+                run.missed.add(index);
+            }
             for (let index = found.start; index < found.start + found.passageSpan; index += 1) {
                 run.greened.add(index);
             }
@@ -224,6 +237,9 @@ export function matchStream(words, heard, limits = DEFAULT_LIMITS, options = {})
             if (start === null) {
                 continue;
             }
+            for (let index = run.cursor; index < start; index += 1) {
+                run.missed.add(index);
+            }
             for (let index = start; index < start + limits.anchor; index += 1) {
                 run.greened.add(index);
             }
@@ -242,6 +258,9 @@ export function matchStream(words, heard, limits = DEFAULT_LIMITS, options = {})
         }
     }
     run.dropped += pending.length;
+    for (const index of run.greened) {
+        run.missed.delete(index);
+    }
 
     return run;
 }
@@ -249,6 +268,7 @@ export function matchStream(words, heard, limits = DEFAULT_LIMITS, options = {})
 export function createMatcher({ words, limits = DEFAULT_LIMITS, language = 'uz' }) {
     const forms = passageForms(words, language);
     const settled = new Set();
+    const settledMissed = new Set();
     let settledCursor = 0;
     let committed = [];
     let provisional = [];
@@ -258,11 +278,15 @@ export function createMatcher({ words, limits = DEFAULT_LIMITS, language = 'uz' 
         start: settledCursor,
     });
 
-    const state = { greened: new Set(settled), cursor: settledCursor };
+    const state = { greened: new Set(settled), missed: new Set(settledMissed), cursor: settledCursor };
 
     const recompute = () => {
         const result = run();
         state.greened = new Set([...settled, ...result.greened]);
+        state.missed = new Set([...settledMissed, ...result.missed]);
+        for (const index of state.greened) {
+            state.missed.delete(index);
+        }
         state.cursor = Math.max(settledCursor, result.cursor);
 
         return state;
@@ -274,6 +298,9 @@ export function createMatcher({ words, limits = DEFAULT_LIMITS, language = 'uz' 
         },
         get marks() {
             return [...state.greened].sort((left, right) => left - right);
+        },
+        get misses() {
+            return [...state.missed].sort((left, right) => left - right);
         },
         get cursor() {
             return state.cursor;
@@ -299,6 +326,12 @@ export function createMatcher({ words, limits = DEFAULT_LIMITS, language = 'uz' 
             const result = run();
             for (const index of result.greened) {
                 settled.add(index);
+                settledMissed.delete(index);
+            }
+            for (const index of result.missed) {
+                if (! settled.has(index)) {
+                    settledMissed.add(index);
+                }
             }
             settledCursor = Math.max(settledCursor, result.cursor);
             committed = [];

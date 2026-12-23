@@ -8,11 +8,15 @@
     'titleId' => null,
     'showCloseButton' => true,
     'maxWidthClass' => 'max-w-[27rem]',
+    'panelClass' => '',
     'closeOnBackdrop' => false,
     'closeWatcher' => false,
 ])
 
 @php
+    // A caller that sizes the panel itself passes an empty `maxWidthClass` beside its
+    // `panelClass`, so the arbitrary utility and that caller's own rule are never both
+    // live on one element.
     // Two callers can render the same confirmation on one page (the header bell and the
     // notifications list), so the fallback id is unique per render, not per title.
     $resolvedTitleId = $titleId ?: 'confirm-modal-'.\Illuminate\Support\Str::random(10);
@@ -68,7 +72,7 @@
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-start="scale-100"
             x-transition:leave-end="scale-95"
-            class="relative flex w-full {{ $maxWidthClass }} flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-left shadow-theme-xl outline-none dark:border-gray-800 dark:bg-gray-900"
+            class="relative flex w-full {{ $maxWidthClass }} flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-left shadow-theme-xl outline-none dark:border-gray-800 dark:bg-gray-900{{ $panelClass === '' ? '' : ' '.$panelClass }}"
             role="{{ $dialogRole }}"
             aria-modal="true"
             aria-labelledby="{{ $resolvedTitleId }}"

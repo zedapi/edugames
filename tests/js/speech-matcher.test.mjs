@@ -121,3 +121,42 @@ test('a sealed session keeps its cursor for the one that follows', () => {
     matcher.commit('bir ikki');
     assert.deepEqual(matcher.marks, [0, 1, 3, 4]);
 });
+
+test('a word the cursor passed over is a miscue, not a silent pass', () => {
+    const run = green("Bir ikki uch to'rt", "bir uch to'rt");
+    assert.deepEqual(indexes(run), [0, 2, 3]);
+    assert.deepEqual([...run.missed].sort((left, right) => left - right), [1]);
+});
+
+test('text the reading never reached is not a miscue', () => {
+    const run = green("Bir ikki uch to'rt besh olti", 'bir ikki');
+    assert.deepEqual(indexes(run), [0, 1]);
+    assert.deepEqual([...run.missed], []);
+});
+
+test('the line a re-anchor steps over is marked, and no word is both read and passed', () => {
+    const passage = "bir ikki uch to'rt besh olti yetti sakkiz to'qqiz o'n yuz ming tosh daraxt kitob";
+    const run = green(passage, 'bir ikki uch tosh daraxt kitob');
+    const missed = [...run.missed].sort((left, right) => left - right);
+    assert.deepEqual(missed, [3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    assert.equal(missed.some((index) => run.greened.has(index)), false);
+});
+
+test('a miscue the next audio explains is taken back', () => {
+    const matcher = createMatcher({words: boardWords("Bir ikki uch to'rt")});
+    matcher.partial("bir to'rt");
+    assert.deepEqual(matcher.misses, [1, 2]);
+    matcher.partial("bir ikki uch to'rt");
+    assert.deepEqual(matcher.misses, []);
+    assert.deepEqual(matcher.marks, [0, 1, 2, 3]);
+});
+
+test('a sealed session keeps the words it marked as passed over', () => {
+    const matcher = createMatcher({words: boardWords('Bir ikki uch kitob bor')});
+    matcher.commit('bir uch');
+    assert.deepEqual(matcher.misses, [1]);
+    matcher.seal();
+    matcher.commit('kitob bor');
+    assert.deepEqual(matcher.marks, [0, 2, 3, 4]);
+    assert.deepEqual(matcher.misses, [1]);
+});

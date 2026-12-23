@@ -4,6 +4,14 @@ import {createLiveSession as defaultSession} from './live-socket.js';
 
 export const SPEAK_FAILED = 'speak_failed';
 
+// The service answers two short syntheses at a time for the whole site, so the passage is
+// warmed a word or two ahead of the tap rather than in one pass over every word.
+export const PREFETCH_AHEAD = 2;
+
+// A clip that never reports its end would otherwise hold the microphone shut for the rest
+// of the reading.
+export const SPEAK_GATE_MS = 6000;
+
 export function limitsFrom(source) {
     const given = source || {};
 
@@ -30,18 +38,22 @@ export function createBoardSpeech({
     fetcher = (...args) => fetch(...args),
     revoke = (url) => URL.revokeObjectURL(url),
     objectUrl = (blob) => URL.createObjectURL(blob),
+    timer = {set: (fn, ms) => setTimeout(fn, ms), clear: (id) => clearTimeout(id)},
 }) {
     const language = String(speech.language || 'uz');
     const limits = limitsFrom(speech.matcher);
+    const clips = new Map();
     let matcher = null;
     let live = null;
     let capture = null;
     let playing = null;
-    let playingUrl = '';
     let spoken = '';
     let token = '';
     let committed = '';
     let requestId = '';
+    let muted = false;
+    let gate = 0;
+    let warming = false;
 
     const announce = (name, ...payload) => {
         if (typeof handlers[name] === 'function') {
@@ -49,11 +61,23 @@ export function createBoardSpeech({
         }
     };
 
+    const sorted = (set) => {
+        const out = [];
+        set.forEach((index) => out.push(index));
+
+        return out.sort((left, right) => left - right);
+    };
+
     const publish = (state) => {
-        const marks = [];
-        state.greened.forEach((index) => marks.push(index));
-        marks.sort((left, right) => left - right);
-        announce('onMarks', marks, state.cursor);
+        announce('onMarks', sorted(state.greened), sorted(state.missed), state.cursor);
+    };
+
+    const openMicrophone = () => {
+        if (gate) {
+            timer.clear(gate);
+            gate = 0;
+        }
+        muted = false;
     };
 
     const stopAudio = () => {
@@ -61,12 +85,42 @@ export function createBoardSpeech({
             playing.pause?.();
             playing = null;
         }
-        if (playingUrl) {
-            revoke(playingUrl);
-            playingUrl = '';
-        }
+        openMicrophone();
         spoken = '';
         announce('onSpeaking', '');
+    };
+
+    const dropClips = () => {
+        clips.forEach((url) => revoke(url));
+        clips.clear();
+    };
+
+    const clipFor = async (word) => {
+        const held = clips.get(word);
+
+        if (held) {
+            return held;
+        }
+
+        const response = await fetcher(String(speech.speak_path || ''), {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                Accept: 'audio/mpeg',
+            },
+            credentials: 'omit',
+            body: JSON.stringify({text: word, voice: String(speech.voice || '')}),
+        });
+
+        if (!response || !response.ok) {
+            throw new Error(SPEAK_FAILED);
+        }
+
+        const url = objectUrl(await response.blob());
+        clips.set(word, url);
+
+        return url;
     };
 
     const releaseCapture = () => {
@@ -114,7 +168,15 @@ export function createBoardSpeech({
                     frameMs: 100,
                     policyAllowed: speech.microphone_allowed !== false,
                     moduleUrl,
-                    onFrame: (frame) => live && live.send(frame),
+                    onFrame: (frame) => {
+                        if (muted) {
+                            return;
+                        }
+
+                        if (live) {
+                            live.send(frame);
+                        }
+                    },
                 });
             } catch (error) {
                 announce('onRefused', (error && error.code) || 'mic_absent');
@@ -188,6 +250,7 @@ export function createBoardSpeech({
         abandon() {
             releaseCapture();
             stopAudio();
+            dropClips();
             if (live) {
                 live.stop();
                 live = null;
@@ -196,9 +259,16 @@ export function createBoardSpeech({
             token = '';
         },
 
+        get muted() {
+            return muted;
+        },
+
+        get warmed() {
+            return clips.size;
+        },
+
         async speak(word) {
-            const path = String(speech.speak_path || '');
-            if (path === '' || !token) {
+            if (String(speech.speak_path || '') === '' || !token) {
                 announce('onRefused', SPEAK_FAILED);
 
                 return false;
@@ -206,35 +276,30 @@ export function createBoardSpeech({
             stopAudio();
             spoken = word;
             announce('onSpeaking', word);
-            let response;
+
+            let url;
             try {
-                response = await fetcher(path, {
-                    method: 'POST',
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                        'Content-Type': 'application/json',
-                        Accept: 'audio/mpeg',
-                    },
-                    credentials: 'omit',
-                    body: JSON.stringify({text: word, voice: String(speech.voice || '')}),
-                });
+                url = await clipFor(word);
             } catch (error) {
                 stopAudio();
                 announce('onRefused', SPEAK_FAILED);
 
                 return false;
             }
-            if (!response || !response.ok) {
-                stopAudio();
-                announce('onRefused', SPEAK_FAILED);
 
+            // A second tap while this clip was fetched owns the cue now, and playing this
+            // one over it would speak a word the board no longer points at.
+            if (spoken !== word) {
                 return false;
             }
+
             try {
-                const blob = await response.blob();
-                playingUrl = objectUrl(blob);
-                playing = audioFactory(playingUrl);
+                playing = audioFactory(url);
                 playing.onended = () => stopAudio();
+                // The recognizer must not hear the clip and green the word the child only
+                // listened to; the gate reopens the microphone even if the clip never ends.
+                muted = true;
+                gate = timer.set(openMicrophone, SPEAK_GATE_MS);
                 await playing.play();
             } catch (error) {
                 stopAudio();
@@ -244,6 +309,40 @@ export function createBoardSpeech({
             }
 
             return true;
+        },
+
+        /**
+         * Warms the words just past the one that was tapped, one request at a time: the
+         * next tap then plays from the cache instead of waiting on the service.
+         */
+        async warm(from, ahead = PREFETCH_AHEAD) {
+            if (warming || String(speech.speak_path || '') === '' || !token) {
+                return 0;
+            }
+
+            warming = true;
+            let warmedNow = 0;
+
+            try {
+                for (let index = from; index < Math.min(words.length, from + ahead); index += 1) {
+                    const word = words[index];
+
+                    if (typeof word !== 'string' || word === '' || clips.has(word)) {
+                        continue;
+                    }
+
+                    try {
+                        await clipFor(word);
+                        warmedNow += 1;
+                    } catch (error) {
+                        break;
+                    }
+                }
+            } finally {
+                warming = false;
+            }
+
+            return warmedNow;
         },
     };
 }

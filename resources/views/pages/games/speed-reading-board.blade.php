@@ -201,9 +201,9 @@
                                             'sread-word--error': stateOf({{ $token['index'] }}) === 'error',
                                             'sread-word--speaking': isSpeaking({{ $token['index'] }}),
                                             'sread-word--stopped': isStopped({{ $token['index'] }}),
-                                            'sread-word--locked': readAloudRun && ! isMarkable({{ $token['index'] }}),
+                                            'sread-word--locked': readAloudRun && ! isTappable({{ $token['index'] }}),
                                         }"
-                                        x-bind:disabled="!isMarkable({{ $token['index'] }})"
+                                        x-bind:disabled="!isTappable({{ $token['index'] }})"
                                         x-bind:aria-current="isCurrent({{ $token['index'] }}) ? 'true' : null"
                                         x-bind:aria-label="wordLabel({{ $token['index'] }}, @js($token['text']))"
                                         x-on:click="mark({{ $token['index'] }})"
@@ -355,7 +355,8 @@
             tone="primary"
             :title="__('speed_reading.board.prepare_title')"
             title-id="speed-reading-prepare-modal-title"
-            max-width-class="max-w-[32rem]"
+            max-width-class=""
+            panel-class="sread-dialog"
         >
             <div class="sread-prepare">
                 <div class="sread-prepare__passage">
@@ -507,7 +508,8 @@
                  the body into the rest, which left the numbers ragged against the edge. --}}
             :title="__('speed_reading.result.title')"
             title-id="speed-reading-result-modal-title"
-            max-width-class="max-w-[30rem]"
+            max-width-class=""
+            panel-class="sread-dialog sread-dialog--result"
         >
             <div class="sread-result">
                 <div class="sread-result__headline">

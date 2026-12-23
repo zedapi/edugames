@@ -34,6 +34,7 @@ function harness({captureFails = null, speech = {}} = {}) {
     const audio = [];
     const captures = [];
     const fetches = [];
+    const timers = [];
     let answer = {ok: true, blob: async () => 'audio-bytes'};
 
     const board = createBoardSpeech({
@@ -79,15 +80,29 @@ function harness({captureFails = null, speech = {}} = {}) {
         },
         objectUrl: () => 'blob:tts',
         revoke: () => stops.push('revoke'),
+        // Held rather than run: the gate that reopens the microphone is fired by the case
+        // that measures it, never by the clock.
+        timer: {
+            set: (fn) => {
+                timers.push(fn);
+
+                return timers.length;
+            },
+            clear: (id) => {
+                if (id) {
+                    timers[id - 1] = null;
+                }
+            },
+        },
         handlers: {
-            onMarks: (marks, cursor) => events.push(`marks:${marks.join(',')}|${cursor}`),
+            onMarks: (marks, misses, cursor) => events.push(`marks:${marks.join(',')}|${misses.join(',')}|${cursor}`),
             onRefused: (code) => events.push(`refused:${code}`),
             onCapture: (open) => events.push(`capture:${open}`),
             onSpeaking: (word) => events.push(`speaking:${word}`),
         },
     });
 
-    return {board, session, events, stops, audio, captures, fetches, setAnswer: (next) => {
+    return {board, session, events, stops, audio, captures, fetches, timers, setAnswer: (next) => {
         answer = next;
     }};
 }
@@ -104,7 +119,7 @@ test('a heard word reaches the board as a mark and a cursor', async () => {
     assert.ok(await board.open(async () => 'tok'));
     assert.deepEqual(events, ['capture:true']);
     session.handlers.onCommit('bir ikki');
-    assert.ok(events.includes('marks:0,1|2'));
+    assert.ok(events.includes('marks:0,1||2'));
 });
 
 test('a frame from the microphone goes down the socket', async () => {
@@ -133,7 +148,7 @@ test('a dropped socket keeps the marks made before the drop', async () => {
     session.handlers.onCommit('bir ikki');
     session.handlers.onDropped();
     session.handlers.onCommit('uch kitob');
-    assert.ok(events.includes('marks:0,1,2,3|4'));
+    assert.ok(events.includes('marks:0,1,2,3||4'));
 });
 
 test('a rewrite after a reconnect never drops the marks made before it', async () => {
@@ -143,7 +158,7 @@ test('a rewrite after a reconnect never drops the marks made before it', async (
     session.handlers.onDropped();
     session.handlers.onCommit('uch kitob');
     session.handlers.onReplace('uch');
-    assert.equal(events.filter((entry) => entry.startsWith('marks:')).pop(), 'marks:0,1,2|3');
+    assert.equal(events.filter((entry) => entry.startsWith('marks:')).pop(), 'marks:0,1,2||3');
 });
 
 test('a refusal from the service releases the microphone', async () => {
@@ -221,4 +236,78 @@ test('the synthesis call carries the bearer and no session cookie', async () => 
     assert.equal(fetches.length, 1);
     assert.equal(fetches[0].options.credentials, 'omit');
     assert.equal(fetches[0].options.headers.Authorization, 'Bearer token');
+});
+
+test('a word is fetched once however often it is tapped', async () => {
+    const {board, fetches} = harness();
+    assert.ok(await board.open(async () => 'tok'));
+
+    assert.ok(await board.speak('kitob'));
+    assert.ok(await board.speak('kitob'));
+
+    assert.equal(fetches.filter((call) => call.url === '/speech/v1/tts').length, 1);
+    assert.equal(board.warmed, 1);
+});
+
+test('the microphone stops feeding the recognizer while a word is spoken', async () => {
+    const {board, session, captures} = harness();
+    assert.ok(await board.open(async () => 'tok'));
+
+    captures[0].emit('before');
+    assert.deepEqual(session.frames, ['before']);
+
+    assert.ok(await board.speak('kitob'));
+    assert.equal(board.muted, true);
+    captures[0].emit('while-speaking');
+    assert.deepEqual(session.frames, ['before']);
+});
+
+test('the microphone is fed again the moment the word has been said', async () => {
+    const {board, session, captures, audio} = harness();
+    assert.ok(await board.open(async () => 'tok'));
+
+    assert.ok(await board.speak('kitob'));
+    audio.at(-1).onended();
+
+    assert.equal(board.muted, false);
+    captures[0].emit('after');
+    assert.deepEqual(session.frames, ['after']);
+});
+
+test('a clip that never reports its end still gives the microphone back', async () => {
+    const {board, session, captures, timers} = harness();
+    assert.ok(await board.open(async () => 'tok'));
+
+    assert.ok(await board.speak('kitob'));
+    assert.equal(board.muted, true);
+
+    // the guard the board armed instead of the clip's own end event
+    timers.filter(Boolean).at(-1)();
+
+    assert.equal(board.muted, false);
+    captures[0].emit('after');
+    assert.deepEqual(session.frames, ['after']);
+});
+
+test('warming asks the service for the words just past the one that was tapped', async () => {
+    const {board, fetches} = harness();
+    assert.ok(await board.open(async () => 'tok'));
+
+    assert.equal(await board.warm(1, 2), 2);
+    const asked = fetches
+        .filter((call) => call.url === '/speech/v1/tts')
+        .map((call) => JSON.parse(call.options.body).text);
+    assert.deepEqual(asked, ['ikki', 'uch']);
+
+    // the cache answers the tap the warming was for
+    assert.ok(await board.speak('ikki'));
+    assert.equal(fetches.filter((call) => call.url === '/speech/v1/tts').length, 2);
+});
+
+test('warming is refused without a token, so a tap-mode reading asks the service for nothing', async () => {
+    const {board, fetches} = harness();
+
+    assert.equal(await board.warm(0, 4), 0);
+    assert.equal(await board.speak('bir'), false);
+    assert.equal(fetches.length, 0);
 });
