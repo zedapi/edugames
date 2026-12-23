@@ -116,7 +116,6 @@ return [
         'recording_off' => 'Mikrofon aus',
         'stop_reading' => 'Lesen beenden',
         'mode_hint_read_aloud' => 'Das Kind liest laut vor. Tippen Sie ein Wort an, um es zu hören, und beenden Sie das Lesen, wenn es vorbei ist.',
-        'review_hint' => 'Markieren Sie, was gefehlt hat, und speichern Sie das Lesen.',
         'review_group' => 'Was ein Tippen setzt',
         'review_correct' => 'Richtig',
         'review_error' => 'Fehler',

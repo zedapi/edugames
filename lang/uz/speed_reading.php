@@ -116,7 +116,6 @@ return [
         'recording_off' => 'Mikrofon o\'chiq',
         'stop_reading' => 'O\'qishni tugatish',
         'mode_hint_read_aloud' => 'Bola ovoz chiqarib o\'qiydi. So\'zni eshitish uchun unga bosing, o\'qish tugagach yakunlang.',
-        'review_hint' => 'E\'tibordan chetda qolganini belgilang, so\'ng o\'qishni saqlang.',
         'review_group' => 'Bosish nimani yozadi',
         'review_correct' => 'To\'g\'ri',
         'review_error' => 'Xato',

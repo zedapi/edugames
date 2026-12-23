@@ -116,7 +116,6 @@ return [
         'recording_off' => 'Microphone off',
         'stop_reading' => 'Stop reading',
         'mode_hint_read_aloud' => 'The child reads aloud. Tap a word to hear it, and stop the reading when it is over.',
-        'review_hint' => 'Mark what was missed, then save the reading.',
         'review_group' => 'What a tap writes',
         'review_correct' => 'Correct',
         'review_error' => 'Mistake',

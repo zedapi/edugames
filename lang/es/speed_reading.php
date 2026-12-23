@@ -116,7 +116,6 @@ return [
         'recording_off' => 'Micrófono apagado',
         'stop_reading' => 'Terminar la lectura',
         'mode_hint_read_aloud' => 'El niño lee en voz alta. Toque una palabra para escucharla y termine la lectura cuando acabe.',
-        'review_hint' => 'Marque lo que faltó y guarde la lectura.',
         'review_group' => 'Lo que escribe un toque',
         'review_correct' => 'Correcta',
         'review_error' => 'Error',

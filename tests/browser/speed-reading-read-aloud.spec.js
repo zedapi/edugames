@@ -119,6 +119,29 @@ for (const viewport of [
                 expect(await shown(target, '.sread-credit')).toBe(true);
             });
 
+            // The three states are one row, not a two-column grid that drops the third onto a
+            // second one: that made the group taller than the buttons beside it and the sticky
+            // bar's own padding cut the last state off the bottom of the viewport.
+            test('the three review states stand on one row, inside the viewport', async ({ page: target }) => {
+                await open(target, locale);
+                await drive(target, REVIEW);
+
+                const options = target.locator('.sread-review .sread-duration__option');
+                await expect(options).toHaveCount(3);
+
+                const rows = await options.evaluateAll((nodes) => [...new Set(nodes.map((node) => Math.round(node.getBoundingClientRect().top)))]);
+                expect(rows).toHaveLength(1);
+
+                const clipped = await target.evaluate(() => {
+                    const bar = document.querySelector('.sread-controls');
+                    const last = [...document.querySelectorAll('.sread-review .sread-duration__option')].pop();
+
+                    return last.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom + 1;
+                });
+
+                expect(clipped).toBe(false);
+            });
+
             test('the brand stays centred while the microphone pill stands', async ({ page: target }) => {
                 await open(target, locale);
 
