@@ -121,6 +121,34 @@ for (const viewport of [
             // The three states are one row, not a two-column grid that drops the third onto a
             // second one: that made the group taller than the buttons beside it and the sticky
             // bar's own padding cut the last state off the bottom of the viewport.
+            // The child who has read the last word is finished: the run must not hold the
+            // microphone open and the clock running until an adult presses Stop.
+            test('the run ends itself when the passage does', async ({ page: target }) => {
+                await open(target, locale);
+                await drive(target, { ...RUNNING, capturing: true });
+
+                const total = await target.evaluate(() => document.querySelector('.sread-board')._x_dataStack[0].wordTotal);
+                expect(total).toBeGreaterThan(0);
+
+                await target.evaluate((last) => {
+                    const board = document.querySelector('.sread-board')._x_dataStack[0];
+
+                    board.applyHeard([...Array(last).keys()], last);
+
+                    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                }, total);
+
+                const state = await target.evaluate(() => {
+                    const board = document.querySelector('.sread-board')._x_dataStack[0];
+
+                    return { phase: board.phase, capturing: board.capturing };
+                });
+
+                expect(state.phase).toBe('review');
+                expect(state.capturing).toBe(false);
+                await expect(target.locator('.sread-review')).toBeVisible();
+            });
+
             test('the three review states stand on one row, inside the viewport', async ({ page: target }) => {
                 await open(target, locale);
                 await drive(target, REVIEW);
