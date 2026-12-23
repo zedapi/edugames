@@ -37,11 +37,18 @@ case "$TIMEOUT" in
     ''|*[!0-9]*) echo "wait-for-port-free: --timeout takes whole seconds: $TIMEOUT" >&2; exit 2 ;;
 esac
 
+# Returns 2 when the port could not be asked about at all. The tool's own
+# failure is never filtered into an empty answer: a pipeline that swallows it
+# reports a held port as free, which is the one way this script must not fail.
 listeners() {
     if command -v ss >/dev/null 2>&1; then
-        ss -ltnp 2>/dev/null | awk -v suffix=":$PORT" 'NR > 1 && index($4, suffix) == length($4) - length(suffix) + 1'
+        raw="$(ss -ltnp 2>/dev/null)" || return 2
+        printf '%s\n' "$raw" | awk -v suffix=":$PORT" 'NR > 1 && index($4, suffix) == length($4) - length(suffix) + 1'
     elif command -v lsof >/dev/null 2>&1; then
-        lsof -nP -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | awk 'NR > 1'
+        # lsof exits 1 when nothing matches, which is an answer, not a failure.
+        raw="$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null)"
+        [ "$?" -le 1 ] || return 2
+        printf '%s\n' "$raw" | awk 'NR > 1'
     else
         return 2
     fi
@@ -50,7 +57,7 @@ listeners() {
 elapsed=0
 while :; do
     held="$(listeners)" || {
-        echo "wait-for-port-free: neither ss nor lsof is on this host; port $PORT was not checked" >&2
+        echo "wait-for-port-free: could not ask what holds port $PORT -- no ss or lsof, or the one present failed; the port was not checked" >&2
         exit 2
     }
 

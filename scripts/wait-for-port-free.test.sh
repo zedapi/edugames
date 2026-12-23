@@ -37,7 +37,6 @@ while IFS= read -r addr; do
     printf 'LISTEN 0      511    %s              0.0.0.0:*         users:(("nginx",pid=1,fd=6))\n' "$addr"
 done < "$STATE/lines"
 STUB
-cp "$STUBS/ss" "$STUBS/lsof-src"
 cat > "$STUBS/lsof" <<'STUB'
 #!/usr/bin/env bash
 echo 'COMMAND PID USER FD TYPE DEVICE SIZE/OFF NODE NAME'
@@ -47,7 +46,6 @@ while IFS= read -r addr; do
 done < "$STATE/lines"
 STUB
 chmod +x "$STUBS/ss" "$STUBS/lsof"
-rm -f "$STUBS/lsof-src"
 
 STATE="$WORK/state"
 mkdir -p "$STATE"
@@ -56,6 +54,19 @@ export STATE
 run() {
     rm -f "$STATE/calls"
     PATH="$STUBS:$PATH" sh "$SCRIPT" "$@" > "$STATE/out" 2> "$STATE/err"
+}
+
+# A PATH holding only the tools the script needs, so no case can reach the
+# host's own ss or lsof: with the real ss on PATH a case asserting "held"
+# passes on a machine that happens to serve :443 and fails on one that does
+# not, which is how this file first went green here and red on the runner.
+sandbox() {
+    local dir="$1" tool src
+    mkdir -p "$dir"
+    for tool in sh bash awk sed sleep cat; do
+        src="$(command -v "$tool")"
+        [ -n "$src" ] && ln -sf "$src" "$dir/$tool"
+    done
 }
 
 said() { grep -qF -- "$1" "$STATE/out" "$STATE/err"; }
@@ -98,20 +109,42 @@ check "a loopback listener is seen" test $? -eq 1
 # lsof answers when ss is absent.
 printf '0.0.0.0:443\n' > "$STATE/lines"
 SS_HIDDEN="$WORK/no-ss"
-mkdir -p "$SS_HIDDEN"
+sandbox "$SS_HIDDEN"
 cp "$STUBS/lsof" "$SS_HIDDEN/lsof"
 chmod +x "$SS_HIDDEN/lsof"
-PATH="$SS_HIDDEN:/usr/bin:/bin" sh "$SCRIPT" 443 --timeout=1 > "$STATE/out" 2> "$STATE/err"
+PATH="$SS_HIDDEN" "$SS_HIDDEN/sh" "$SCRIPT" 443 --timeout=1 > "$STATE/out" 2> "$STATE/err"
 check "lsof answers when ss is absent" test $? -eq 1
 check "the lsof path names what holds it" said "nginx"
 
+# A tool that fails is never a free port. Filtering its failure into an empty
+# answer is how a held port reads as free, which is the one way this must not
+# fail; it was found when the lsof case first ran where nothing served :443.
+FAILING="$WORK/failing-ss"
+sandbox "$FAILING"
+printf '#!/usr/bin/env bash\nexit 2\n' > "$FAILING/ss"
+chmod +x "$FAILING/ss"
+PATH="$FAILING" "$FAILING/sh" "$SCRIPT" 443 --timeout=1 > "$STATE/out" 2> "$STATE/err"
+check "a failing ss exits 2" test $? -eq 2
+check "a failing ss says the port was not checked" said "was not checked"
+
+FAILING_LSOF="$WORK/failing-lsof"
+sandbox "$FAILING_LSOF"
+printf '#!/usr/bin/env bash\nexit 9\n' > "$FAILING_LSOF/lsof"
+chmod +x "$FAILING_LSOF/lsof"
+PATH="$FAILING_LSOF" "$FAILING_LSOF/sh" "$SCRIPT" 443 --timeout=1 > "$STATE/out" 2> "$STATE/err"
+check "a failing lsof exits 2" test $? -eq 2
+
+# lsof exits 1 when nothing matches, which is a free port and not a failure.
+EMPTY_LSOF="$WORK/empty-lsof"
+sandbox "$EMPTY_LSOF"
+printf '#!/usr/bin/env bash\nexit 1\n' > "$EMPTY_LSOF/lsof"
+chmod +x "$EMPTY_LSOF/lsof"
+PATH="$EMPTY_LSOF" "$EMPTY_LSOF/sh" "$SCRIPT" 443 --timeout=1 > "$STATE/out" 2> "$STATE/err"
+check "lsof finding nothing is a free port" test $? -eq 0
+
 # Neither tool: never a pass.
 BARE="$WORK/bare"
-mkdir -p "$BARE"
-for tool in sh awk sed sleep cat; do
-    src="$(command -v "$tool")"
-    [ -n "$src" ] && ln -sf "$src" "$BARE/$tool"
-done
+sandbox "$BARE"
 : > "$STATE/lines"
 PATH="$BARE" "$BARE/sh" "$SCRIPT" 443 --timeout=1 > "$STATE/out" 2> "$STATE/err"
 check "no tool to ask exits 2" test $? -eq 2
