@@ -456,7 +456,7 @@ return [
         'recurring_temporarily_unavailable' => 'Die automatische Zahlung kann derzeit nicht eingerichtet werden. Bitte versuchen Sie es in Kürze erneut.',
         'card_request_failed' => 'Die Kartendaten wurden nicht akzeptiert. Bitte prüfen und erneut versuchen.',
         'card_scheme_unsupported' => 'Diese Zahlungsart akzeptiert nur Uzcard- und Humo-Karten. Für Visa oder Mastercard wählen Sie bitte eine andere Zahlungsart.',
-        'card_limit_reached' => 'Sie haben so viele verschiedene Karten hinzugefügt, wie dieses Konto zulässt. Verwenden Sie eine bereits gespeicherte Karte oder wenden Sie sich an den Support.',
+        'card_limit_reached' => 'Dieses Konto hat die maximale Anzahl verschiedener Kartennummern erreicht, und das Entfernen einer Karte gibt keine davon frei. Geben Sie eine Kartennummer ein, die Sie hier bereits verwendet haben, oder wenden Sie sich an den Support.',
         'card_sms_unavailable' => 'Die Karte wurde nicht gespeichert, weil die Bestätigungs-SMS nicht gesendet werden konnte — prüfen Sie das Ablaufdatum und versuchen Sie es erneut oder wählen Sie eine andere Zahlungsart.',
         'card_verify_failed' => 'Der SMS-Code ist falsch oder abgelaufen.',
         'card_charge_failed' => 'Die Kartenabbuchung ist fehlgeschlagen. Wählen Sie eine andere Karte oder Methode.',
