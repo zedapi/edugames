@@ -250,7 +250,9 @@ jobs:
           [ "$(grep -cE '^location = /speech/' "$RUNNER_TEMP/realtime.conf")" = "2" ] \
             || { echo "::error file=deploy/nginx/realtime.conf.template::the rendered file does not carry exactly two exact speech locations"; exit 1; }
           bash scripts/verify-dynamic-limit.sh http://127.0.0.1:8081 --host=edugames.uz
-          bash scripts/verify-origin-default.sh 127.0.0.1 --control-host=www.edugames.uz
+          # The only probe here that speaks TLS, and its default port is the one
+          # the runner holds, so it follows the served copy to $CI_TLS_PORT.
+          bash scripts/verify-origin-default.sh 127.0.0.1 --control-host=www.edugames.uz --port="$CI_TLS_PORT"
           sudo install -d /var/www/letsencrypt/.well-known/acme-challenge
           echo ci-token | sudo tee /var/www/letsencrypt/.well-known/acme-challenge/ci-probe >/dev/null
           bash scripts/verify-cloudflare-only.sh "$(hostname -I | awk '{print $1}')" --scheme=http --port=8081 --admin-host= --acme-token=ci-probe
