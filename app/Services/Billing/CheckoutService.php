@@ -868,7 +868,7 @@ class CheckoutService
     {
         $this->activeSubscriptionCache = [];
         $this->paidPeriodAmountCache = [];
-        $quote = $this->quote($intent->plan, $intent->user, null, (string) $intent->provider?->code);
+        $quote = $this->quote(Plan::query()->findOrFail((int) $intent->plan_id), $intent->user, null, (string) $intent->provider?->code);
 
         return ValidationException::withMessages([
             'amount' => __('billing.errors.amount_changed', [
@@ -3146,7 +3146,7 @@ class CheckoutService
 
             $settled = true;
 
-            return $locked->fresh(['payment', 'plan', 'provider']);
+            return $locked->fresh(['payment', 'plan', 'provider']) ?? $locked;
         }, 3);
     }
 
@@ -4534,8 +4534,10 @@ class CheckoutService
             'ends_at' => $endsAt,
         ]);
 
-        if ($cover !== null && $endsAt->greaterThan($cover->effectivePeriodEndsAt())) {
-            SubscriptionQueue::reflow($cover, $cover->effectivePeriodEndsAt(), $endsAt);
+        $coverEndsAt = $cover?->effectivePeriodEndsAt();
+
+        if ($cover !== null && $coverEndsAt !== null && $endsAt->greaterThan($coverEndsAt)) {
+            SubscriptionQueue::reflow($cover, $coverEndsAt, $endsAt);
         }
 
         return $created;
