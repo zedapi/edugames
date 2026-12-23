@@ -132,6 +132,7 @@ return [
     'account_delete_failed' => "Hisobni o'chirishda xatolik yuz berdi.",
     'account_deleted' => "Hisobingiz o'chirildi.",
     'account_delete_admin_forbidden' => "Admin akkauntini bu bo'limdan o'chirib bo'lmaydi.",
+    'account_delete_organization_owner' => 'Hisobingiz maktab egasi. Avval qo\'llab-quvvatlash xizmatidan maktabni boshqa egaga o\'tkazishni so\'rang, keyin hisobni o\'chiring.',
     'device_name_with_platform' => ':browser, :platform',
     'device_sessions' => 'Faol seanslar',
     'device_sessions_summary' => "Bir xil brauzer nomli seanslarni ham qo'shib, har bir faol kirishni alohida tekshiring.",

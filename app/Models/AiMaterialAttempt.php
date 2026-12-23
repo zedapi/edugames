@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Materials\PresentationAllowance;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -20,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property \Illuminate\Support\Carbon|null $finished_at
  * @property \Illuminate\Support\Carbon|null $meter_spent_at
  * @property \Illuminate\Support\Carbon|null $quota_refunded_at
+ * @property int|null $feature_usage_id
+ * @property string|null $usage_unit
  * @property string|null $error_code
  * @property string|null $error_message
  * @property string|null $superseded_reason
@@ -66,6 +69,8 @@ class AiMaterialAttempt extends Model
         'finished_at',
         'meter_spent_at',
         'quota_refunded_at',
+        'feature_usage_id',
+        'usage_unit',
         'error_code',
         'error_message',
         'superseded_reason',
@@ -79,7 +84,17 @@ class AiMaterialAttempt extends Model
             'finished_at' => 'datetime',
             'meter_spent_at' => 'datetime',
             'quota_refunded_at' => 'datetime',
+            'feature_usage_id' => 'integer',
         ];
+    }
+
+    public static function featureKeyFor(string $kind): string
+    {
+        return match ($kind) {
+            self::KIND_PRESENTATION => PresentationAllowance::FEATURE,
+            self::KIND_TOPIC => 'topic',
+            default => 'crossword',
+        };
     }
 
     public function getRouteKeyName(): string

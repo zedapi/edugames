@@ -62,7 +62,14 @@ class OrganizationMemberPolicy
 
     public function delete(User $user, OrganizationMember $member): bool
     {
-        return $this->manage($user, $member);
+        if (! $this->manage($user, $member)) {
+            return false;
+        }
+
+        return OrganizationRole::normalize($member->role) !== OrganizationRole::Admin
+            || (int) $member->user_id === (int) $user->getKey()
+            || $this->staffCanManage($user)
+            || OrganizationRole::normalize($this->membership($user, $member)?->role) === OrganizationRole::Owner;
     }
 
     public function deleteAny(User $user): bool

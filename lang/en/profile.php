@@ -132,6 +132,7 @@ return [
     'account_delete_failed' => 'Failed to delete the account.',
     'account_deleted' => 'Your account was deleted.',
     'account_delete_admin_forbidden' => 'Admin accounts cannot be deleted from this section.',
+    'account_delete_organization_owner' => 'Your account owns a school. Ask support to transfer the school to another owner first, then delete the account.',
     'device_name_with_platform' => ':browser on :platform',
     'device_sessions' => 'Active sessions',
     'device_sessions_summary' => 'Review each active sign-in separately, including sessions with the same browser name.',

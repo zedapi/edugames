@@ -26,6 +26,8 @@ final readonly class RefundEligibility
 
     public const CODE_RENEWAL_ALLOWANCE_SPENT = 'renewal_allowance_spent';
 
+    public const CODE_CARRIED_INTO_UPGRADE = 'carried_into_upgrade';
+
     private function __construct(
         public bool $allowed,
         public ?string $code,

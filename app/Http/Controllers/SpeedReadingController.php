@@ -17,7 +17,6 @@ use App\Services\Speech\ReadAloudAvailability;
 use App\Services\Speech\SpeechEndpoints;
 use App\Services\Speech\SpeechTokenService;
 use App\Support\ApiResponse;
-use App\Support\GuestBinding;
 use App\Support\Localization;
 use App\Support\MediaAssetUrl;
 use App\Support\QueryParam;
@@ -36,8 +35,6 @@ use Throwable;
 class SpeedReadingController extends Controller
 {
     public const GAME_KEY = 'speed-reading';
-
-    private const PLAY_COOLDOWN_SECONDS = 60;
 
     private const PLAY_CEILING_PER_ADDRESS_HOUR = 300;
 
@@ -268,63 +265,20 @@ class SpeedReadingController extends Controller
 
     /**
      * A scored round counts once, for a guest as for a signed-in reader. The probe
-     * token is minted per run, so the floor against a farmed counter is a short
+     * token is minted per run, so the floor against a farmed counter is the shared
      * per-reader cooldown on the same passage rather than the token itself. The token
      * is spent before this runs, so every cache fault here costs the counter tick and
      * never the reader's result.
      */
     private function recordPlay(Request $request, ReadingPassage $passage): void
     {
-        $identity = $this->readerIdentity($request);
-
-        try {
-            $fresh = Cache::add(
-                'reading:play:'.$passage->public_id.':'.$identity,
-                1,
-                now()->addSeconds(self::PLAY_COOLDOWN_SECONDS),
-            );
-        } catch (Throwable $exception) {
-            report(new RuntimeException('reading.play_cooldown_store_failed: '.$exception::class));
-
-            return;
-        }
-
-        if (! $fresh) {
-            return;
-        }
-
-        if (! $this->withinAddressCeiling($request, $passage)) {
-            return;
-        }
-
         $this->playStats->tryRecordDemoPlay(
             (string) $passage->public_id,
             self::GAME_KEY,
             DailyAnalyticsService::CONTEXT_READING_PASSAGE,
+            fn (): bool => $this->withinAddressCeiling($request, $passage),
+            'a'.sha1((string) ($request->ip() ?: 'unknown')),
         );
-    }
-
-    /**
-     * The durable guest binding is the identity the free games and the daily counters
-     * already read, so a classmate behind one gateway is told apart by it and not by a
-     * header the visitor sends. A guest carrying no binding falls to the address alone,
-     * the most shared slot there is, so a whole gateway then counts as one reader.
-     */
-    private function readerIdentity(Request $request): string
-    {
-        $user = $request->user();
-
-        if ($user !== null) {
-            return 'u'.$user->getKey();
-        }
-
-        $binding = GuestBinding::existingHash(
-            $request->hasSession() ? $request->session() : null,
-        );
-
-        return $binding !== null
-            ? 'g'.$binding
-            : 'a'.sha1((string) ($request->ip() ?: 'unknown'));
     }
 
     /**

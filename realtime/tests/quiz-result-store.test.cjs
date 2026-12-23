@@ -70,3 +70,24 @@ test("the quiz server persists through the shared store", () => {
   assert.match(server, /await storeQuizResult\(connection, buildRoomResultPayload\(room\)\);/);
   assert.doesNotMatch(server, /INSERT INTO online_quiz_/);
 });
+
+test("a result is stored only under a locked, existing question set", async () => {
+  const db = fakeDatabase();
+  await storeQuizResult(db.connection(), payload("123456"));
+
+  const lock = db.sql.findIndex((sql) => sql.endsWith("FROM online_quiz_subjects WHERE id = ? LOCK IN SHARE MODE"));
+  const insert = db.sql.findIndex((sql) => sql.startsWith("INSERT INTO online_quiz_rooms "));
+  assert.ok(lock !== -1 && lock < insert);
+});
+
+test("a result of a deleted question set is not stored and not retried", async () => {
+  const db = fakeDatabase();
+  db.deletedSubjects.add(3);
+  const outcome = await storeQuizResult(db.connection(), payload("123456"));
+
+  assert.deepEqual(outcome, { stored: false, roomId: 0 });
+  assert.equal(db.rooms.length, 0);
+  assert.equal(db.children.length, 0);
+  assert.equal(db.commits, 1);
+  assert.equal(db.locks.size, 0);
+});

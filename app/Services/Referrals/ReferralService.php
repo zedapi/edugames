@@ -5,6 +5,7 @@ namespace App\Services\Referrals;
 use App\Models\Referral;
 use App\Models\User;
 use App\Support\QueryParam;
+use App\Support\SafeExternalFailure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cookie;
@@ -194,8 +195,7 @@ class ReferralService
             }
         } catch (Throwable $exception) {
             Log::warning('referral.record_failed', [
-                'exception' => $exception::class,
-                'message' => $exception->getMessage(),
+                ...SafeExternalFailure::context($exception),
             ]);
         }
     }
@@ -265,8 +265,7 @@ class ReferralService
             // warning here hid a fatal class-resolution error through five grants.
             Log::error('referral.qualify_failed', [
                 'invitee_id' => $invitee->getKey(),
-                'exception' => $exception::class,
-                'message' => $exception->getMessage(),
+                ...SafeExternalFailure::context($exception),
             ]);
         }
     }

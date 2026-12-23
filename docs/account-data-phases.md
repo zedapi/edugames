@@ -56,7 +56,7 @@ drop the tables a later migration dropped.
 | `notification_recipient_session_targets` | `user_device_id` | close: cascades with the device | keyed by the device row the close deletes |
 | `notification_recipients` | `origin_user_device_id,user_id` | erasure | what the account received |
 | `online_game_results` | `guest_user_id,host_user_id` | close | a live competition |
-| `online_game_room_reports` | `reported_user_id,reporter_user_id` | close | moderation state of a live room |
+| `online_game_room_reports` | `reported_user_id,reporter_user_id` | close: filed by the account; erasure: filed against it | moderation state; a report against a restorable account stays |
 | `online_game_rooms` | `guest_user_id,host_user_id` | close | a live competition |
 | `online_quiz_room_players` | `user_id` | close | a live competition |
 | `online_quiz_rooms` | `host_user_id` | close | a live competition |
@@ -88,7 +88,7 @@ drop the tables a later migration dropped.
 | `search_documents` | `owner_id` | close | the account's own index rows; a restore re-indexes |
 | `sessions` | `user_id` | close | the session rows the account signed in with |
 | `social_accounts` | `user_id` | close | an outbound identity link |
-| `subscriptions` | `user_id` | close: auto_renew only | the row is billing evidence; the renewal mandate is not |
+| `subscriptions` | `user_id` | close: renewal ends, locally and at the provider | the row is billing evidence; the renewal mandate is not |
 | `support_assignments` | `actor_id,assigned_admin_id` | kept | the operator's record |
 | `support_feedback` | `user_id` | kept | support history |
 | `support_participants` | `user_id` | kept | support history |

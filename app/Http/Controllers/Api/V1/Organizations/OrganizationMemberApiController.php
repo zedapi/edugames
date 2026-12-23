@@ -142,7 +142,7 @@ class OrganizationMemberApiController extends Controller
     {
         Gate::authorize('manage', $organization);
         abort_unless((int) $member->organization_id === (int) $organization->getKey(), 404);
-        Gate::authorize('manage', $member);
+        Gate::authorize('delete', $member);
 
         // A management role outlives its seat, so refusing on the seat alone leaves a
         // seatless admin — the state an ownership transfer produces — unremovable here

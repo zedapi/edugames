@@ -5,6 +5,7 @@ namespace App\Services\Organizations;
 use App\Enums\OrganizationRole;
 use App\Enums\SeatStatus;
 use App\Models\Organization;
+use App\Models\OrganizationInvite;
 use App\Models\OrganizationMember;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,7 @@ class OrganizationService
     public function __construct(
         private readonly OrganizationAddressResolver $addresses,
         private readonly OrganizationAuditService $audit,
+        private readonly InviteService $invites,
     ) {}
 
     /**
@@ -84,6 +86,8 @@ class OrganizationService
         }
 
         DB::transaction(function () use ($organization, $ownerId, $previousOwnerId): void {
+            $this->revokePendingAdminInvites($organization);
+
             if ($previousOwnerId !== null && $previousOwnerId !== 0) {
                 OrganizationMember::query()
                     ->where('organization_id', $organization->getKey())
@@ -112,6 +116,19 @@ class OrganizationService
         $this->audit->record($organization, 'organization.owner_transferred', null, $ownerId, [
             'previous_owner_user_id' => $previousOwnerId,
         ]);
+    }
+
+    private function revokePendingAdminInvites(Organization $organization): void
+    {
+        OrganizationInvite::query()
+            ->where('organization_id', $organization->getKey())
+            ->where('status', OrganizationInvite::STATUS_PENDING)
+            ->where('role', OrganizationRole::Admin->value)
+            ->lockForUpdate()
+            ->get()
+            ->each(function (OrganizationInvite $invite): void {
+                $this->invites->revoke($invite, null);
+            });
     }
 
     public function rotateJoinCode(Organization $organization, ?User $actor = null, bool $audit = true): Organization

@@ -231,8 +231,9 @@ class ReferralRewardService
             ->lockForUpdate()
             ->first();
 
-        if ($tail instanceof Subscription) {
-            $oldEnd = $tail->effectivePeriodEndsAt();
+        $oldEnd = $tail?->effectivePeriodEndsAt();
+
+        if ($tail instanceof Subscription && ($oldEnd === null || $oldEnd->isFuture())) {
             $newEnd = ($oldEnd ?? CarbonImmutable::now())->addDays($days);
 
             $tail->forceFill([

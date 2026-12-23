@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\ImportGoogleProfileAvatar;
 use App\Models\User;
 use App\Services\Audit\UserAuditLogService;
+use App\Services\Auth\AuthCodeService;
 use App\Services\Auth\AuthenticatedSessionService;
 use App\Services\Auth\AuthEventLogger;
 use App\Services\Auth\AuthRateLimiterService;
@@ -36,7 +37,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\MessageBag;
 use Illuminate\Support\Str;
+use Illuminate\Support\ViewErrorBag;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -54,6 +57,7 @@ class GoogleAuthController extends Controller
         private readonly GoogleProfileAvatarService $avatars,
         private readonly WelcomeMailService $welcomeMail,
         private readonly UserAuditLogService $audit,
+        private readonly AuthCodeService $codes,
         private readonly RegistrationAvailability $registration,
         private readonly GuestRoundQuota $guestQuota,
     ) {}
@@ -321,6 +325,15 @@ class GoogleAuthController extends Controller
                 ->withErrors(['google' => __('auth.messages.account_banned')]);
         }
 
+        if ($this->awaitsVerification($user)) {
+            $pending = $this->beginPendingVerification($request, $user, 'google_oauth');
+            $redirect = redirect()->to(Localization::path('/register/verify'));
+
+            return $pending['errors'] === []
+                ? $redirect->with('status', $pending['status'])
+                : $redirect->withErrors($pending['errors']);
+        }
+
         $this->authenticatedSessions->login(
             $request,
             $user,
@@ -345,6 +358,41 @@ class GoogleAuthController extends Controller
         }
 
         return redirect()->intended($this->users->afterLoginPath());
+    }
+
+    private function awaitsVerification(User $user): bool
+    {
+        return $user->email_verified_at === null && ! $user->hasPlaceholderEmail();
+    }
+
+    /**
+     * @return array{status: ?string, errors: array<string, string>}
+     */
+    private function beginPendingVerification(Request $request, User $user, string $authMethod): array
+    {
+        session([
+            'auth.pending_verification_user_id' => $user->id,
+            'auth.pending_verification_via_google' => true,
+        ]);
+        session()->forget('auth.pending_email_candidate');
+
+        $this->events->loginAttempt($request, $user, $user->email, false, 'email_not_verified', $authMethod);
+
+        if ($this->codes->secondsUntilResend($user, AuthCodeService::PURPOSE_EMAIL_VERIFICATION) > 0) {
+            return ['status' => __('auth.messages.resend_cooldown'), 'errors' => []];
+        }
+
+        $issued = $this->codes->issue($user, AuthCodeService::PURPOSE_EMAIL_VERIFICATION, app()->getLocale());
+
+        if ($issued->isBlocked()) {
+            return ['status' => null, 'errors' => ['email' => __('auth.messages.email_cannot_receive_mail')]];
+        }
+
+        if (! $issued->isSent()) {
+            return ['status' => null, 'errors' => ['code' => __('auth.messages.mail_send_failed')]];
+        }
+
+        return ['status' => __('auth.messages.verification_code_sent'), 'errors' => []];
     }
 
     private function deleteGoogleConfirmedAccount(
@@ -381,8 +429,13 @@ class GoogleAuthController extends Controller
             return $this->googleErrorRedirect('account_delete', ['account' => __('profile.account_delete_google_mismatch')]);
         }
 
+        if ($accounts->ownsOrganization((int) $user->getAuthIdentifier())) {
+            return $this->googleErrorRedirect('account_delete', ['account' => __('profile.account_delete_organization_owner')]);
+        }
+
         try {
             $this->logAccountDeletionEvent($request, 'profile.account_deletion.google_confirmed');
+            $this->audit->recordAction($user, 'profile.account.deleted', $request);
             Auth::logout();
             $accounts->delete($user);
             $request->session()->invalidate();
@@ -619,6 +672,22 @@ class GoogleAuthController extends Controller
             throw ValidationException::withMessages([
                 'google' => __('auth.messages.account_banned'),
             ]);
+        }
+
+        if ($this->awaitsVerification($user)) {
+            $pending = $this->beginPendingVerification($request, $user, 'google_one_tap');
+
+            if ($pending['errors'] === []) {
+                $request->session()->flash('status', $pending['status']);
+            } else {
+                $request->session()->flash('errors', (new ViewErrorBag)->put('default', new MessageBag($pending['errors'])));
+            }
+
+            return response()->json([
+                'code' => 'email_not_verified',
+                'message' => __('auth.messages.email_not_verified'),
+                'redirect' => Localization::path('/register/verify'),
+            ], 403);
         }
 
         $this->authenticatedSessions->login(

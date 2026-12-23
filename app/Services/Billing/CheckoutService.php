@@ -4,7 +4,9 @@ namespace App\Services\Billing;
 
 use App\Enums\PaymentStatus;
 use App\Enums\SubscriptionStatus;
+use App\Exceptions\Billing\AccountClosedException;
 use App\Exceptions\Billing\PromoLimitReachedException;
+use App\Exceptions\Billing\UpgradeCreditChangedException;
 use App\Exceptions\Organizations\SeatConflictException;
 use App\Jobs\SendPaymentReceiptEmailJob;
 use App\Models\FeatureUsage;
@@ -54,6 +56,14 @@ use InvalidArgumentException;
 
 class CheckoutService
 {
+    public const DUPLICATE_PURCHASE = 'duplicate_provider_purchase';
+
+    public const QUEUED_PURCHASE = 'queued_behind_provider';
+
+    public const CLOSED_ACCOUNT_CHARGE = 'charged_after_account_closure';
+
+    public const ACTIVATION_WITHHELD = 'activation_withheld';
+
     public const LICENCE_ACTION_PURCHASE = 'purchase';
 
     public const LICENCE_ACTION_ADD_SEATS = 'add_seats';
@@ -119,7 +129,7 @@ class CheckoutService
      * Per-request memo of the paid-period read behind the proration credit, keyed by
      * subscription, so the checkout page does not re-query the ledger for every plan card.
      *
-     * @var array<int, int>
+     * @var array<int, array{payment_id:int|null, amount_minor:int}>
      */
     private array $paidPeriodAmountCache = [];
 
@@ -605,7 +615,8 @@ class CheckoutService
         $proration = $this->prorationCredit($user, $plan);
         // Clamped against the list amount the promo was taken off, never against the campaign
         // price: an upgrade made inside a hold must not forfeit credit it already paid for.
-        $prorationCreditMinor = $chargesFixedRecurringPrice
+        $carriesNoCredit = $this->providerRenewsAutomatically($providerCode);
+        $prorationCreditMinor = $carriesNoCredit
             ? 0
             : $this->toQuoteUnit(max(0, min($amountBeforeMinor - $discountAmountMinor, (int) $proration['credit_minor'])), $unitMinor);
 
@@ -627,7 +638,7 @@ class CheckoutService
             $campaignDiscountMinor = 0;
             $promo = $promoCandidate;
             $discountAmountMinor = $promoCandidateMinor;
-            $prorationCreditMinor = $chargesFixedRecurringPrice
+            $prorationCreditMinor = $carriesNoCredit
                 ? 0
                 : $this->toQuoteUnit(max(0, min($amountBeforeMinor - $discountAmountMinor, (int) $proration['credit_minor'])), $unitMinor);
         }
@@ -642,6 +653,7 @@ class CheckoutService
             'campaign_discount_minor' => $campaignDiscountMinor,
             'discount_amount_minor' => $discountAmountMinor,
             'proration_credit_minor' => $prorationCreditMinor,
+            'proration_basis_payment_id' => $prorationCreditMinor > 0 ? ($proration['basis_payment_id'] ?? null) : null,
             'amount_after_minor' => $amountAfterMinor,
             'amount_before' => $this->quoteAmount($amountBeforeMinor),
             'base_amount' => $this->quoteAmount($baseAmountMinor),
@@ -678,7 +690,7 @@ class CheckoutService
      * Classify the requested plan against the user's current active subscription and,
      * for upgrades, compute the unused (prorated) value of the current plan in minor units.
      *
-     * @return array{credit_minor:int, change_type:string, previous_plan_id:int|null}
+     * @return array{credit_minor:int, change_type:string, previous_plan_id:int|null, basis_payment_id?:int|null}
      */
     public function prorationCredit(User $user, Plan $newPlan): array
     {
@@ -729,7 +741,8 @@ class CheckoutService
         // plan the way a downgrade's remainder does, which is why this is not reported as an upgrade.
         // ARCH-08: a local purchase never closes a provider-managed row, so its charge stays
         // refundable in full at the provider; a credit on top would pay the same money back twice.
-        $paidMinor = $active->isProviderManaged() ? 0 : $this->paidPeriodAmountMinor($active);
+        $basis = $active->isProviderManaged() ? null : $this->paidPeriodBasis($active);
+        $paidMinor = $basis['amount_minor'] ?? 0;
 
         if ($paidMinor <= 0) {
             return ['credit_minor' => 0, 'change_type' => 'upgrade_uncredited', 'previous_plan_id' => $previousPlanId];
@@ -749,6 +762,7 @@ class CheckoutService
             'credit_minor' => $this->unusedPeriodValueMinor($active, min($currentPriceMinor, $paidMinor)),
             'change_type' => 'upgrade',
             'previous_plan_id' => $previousPlanId,
+            'basis_payment_id' => $basis['payment_id'] ?? null,
         ];
     }
 
@@ -770,27 +784,97 @@ class CheckoutService
      * `subscriptions.source`, which no writer updates when a reused row is later paid for (O-63).
      * Renewals charge the same row, so it is the payment settled last — never the row's running
      * total — and a credited upgrade's net charge plus the credit it carried, since that credit was
-     * money paid for the period too. A gift is synthetic, and a free, imported or unpaid period
-     * carries no entry at all: each reads as zero (O-139).
+     * money paid for the period too. A gift is synthetic, and a free, imported, unpaid or refunded
+     * period carries no usable entry: each reads as zero (O-139).
+     *
+     * @return array{payment_id:int|null, amount_minor:int}
      */
-    private function paidPeriodAmountMinor(Subscription $subscription): int
+    private function paidPeriodBasis(Subscription $subscription): array
     {
-        return $this->paidPeriodAmountCache[(int) $subscription->getKey()] ??= (function () use ($subscription): int {
-            $latest = Payment::query()
-                ->with('intent:id,metadata')
-                ->where('subscription_id', $subscription->getKey())
-                ->whereNull('organization_subscription_id')
-                ->where('status', PaymentStatus::Paid->value)
-                ->orderByDesc('paid_at')
-                ->orderByDesc('id')
-                ->first();
+        return $this->paidPeriodAmountCache[(int) $subscription->getKey()] ??= (function () use ($subscription): array {
+            $basis = $this->upgradeBasis($subscription);
 
-            if (! $latest instanceof Payment || $latest->is_synthetic) {
-                return 0;
-            }
-
-            return max(0, $latest->retainedAmountMinor() + (int) data_get($latest->intent?->metadata, 'proration_credit_minor', 0));
+            return $basis instanceof Payment
+                ? [
+                    'payment_id' => (int) $basis->getKey(),
+                    'amount_minor' => max(0, $basis->retainedAmountMinor() + (int) data_get($basis->intent?->metadata, 'proration_credit_minor', 0)),
+                ]
+                : ['payment_id' => null, 'amount_minor' => 0];
         })();
+    }
+
+    private function upgradeBasis(Subscription $subscription, bool $lock = false): ?Payment
+    {
+        $query = Payment::query()
+            ->with('intent:id,metadata')
+            ->where('subscription_id', $subscription->getKey())
+            ->whereNull('organization_subscription_id')
+            ->whereIn('status', [PaymentStatus::Paid->value, PaymentStatus::Refunded->value])
+            ->orderByDesc('paid_at')
+            ->orderByDesc('id');
+
+        if ($lock) {
+            $query->getQuery()->lockForUpdate();
+        }
+
+        $latest = $query->first();
+
+        if (! $latest instanceof Payment
+            || $latest->is_synthetic
+            || $latest->status !== PaymentStatus::Paid
+            || RefundRules::hasOpenClaim((int) $latest->getKey(), $lock)) {
+            return null;
+        }
+
+        return $latest;
+    }
+
+    private function upgradeCreditStands(PaymentIntent $intent, bool $lock = false): bool
+    {
+        if ((int) data_get($intent->metadata, 'proration_credit_minor', 0) <= 0) {
+            return true;
+        }
+
+        $basisId = (int) data_get($intent->metadata, 'proration_basis_payment_id');
+
+        if ($basisId <= 0) {
+            return false;
+        }
+
+        $query = Subscription::query()
+            ->where('user_id', $intent->user_id)
+            ->whereNull('organization_subscription_id')
+            ->whereNot(fn (Builder $providerManaged) => $providerManaged->providerManaged())
+            ->grantingAt(now())
+            ->outranksFreeAt(now())
+            ->orderByDesc('ends_at')
+            ->orderByDesc('id');
+
+        if ($lock) {
+            $query->getQuery()->lockForUpdate();
+        }
+
+        $row = $query->first();
+
+        return $row instanceof Subscription && (int) $this->upgradeBasis($row, $lock)?->getKey() === $basisId;
+    }
+
+    public function refusesUpgradeCredit(PaymentIntent $intent): bool
+    {
+        return ! data_get($intent->metadata, 'charge_pending') && ! $this->upgradeCreditStands($intent);
+    }
+
+    private function upgradeCreditRefusal(PaymentIntent $intent): ValidationException
+    {
+        $this->activeSubscriptionCache = [];
+        $this->paidPeriodAmountCache = [];
+        $quote = $this->quote($intent->plan, $intent->user, null, (string) $intent->provider?->code);
+
+        return ValidationException::withMessages([
+            'amount' => __('billing.errors.amount_changed', [
+                'amount' => Money::format((int) $quote['amount_after_minor'], (string) $quote['currency']),
+            ]),
+        ]);
     }
 
     /**
@@ -1016,6 +1100,11 @@ class CheckoutService
                 throw ValidationException::withMessages([
                     'promo_code' => __('billing.errors.'.($exception->reason === 'promo_user_limit' ? 'promo_user_limit' : 'promo_limit')),
                 ]);
+            } catch (UpgradeCreditChangedException) {
+                $intent->forceFill(['status' => 'failed'])->save();
+                $intent->payment?->forceFill(['status' => 'failed'])->save();
+
+                throw $this->upgradeCreditRefusal($intent);
             }
 
             return [
@@ -1114,6 +1203,8 @@ class CheckoutService
 
             throw ValidationException::withMessages(['card_number' => __('billing.errors.card_limit_reached')]);
         }
+
+        app(CardRequestCeiling::class)->claim($digits, (int) $user->getKey());
 
         $result = $this->cardTokenGateway->requestToken($digits, $expireDigits);
 
@@ -1328,6 +1419,12 @@ class CheckoutService
             $this->linkAutoRenew($intent, $method, $autoRenew);
 
             return ['intent' => $intent->fresh(['payment', 'plan', 'provider']) ?? $intent, 'status' => 'paid'];
+        }
+
+        if (! $this->upgradeCreditStands($intent)) {
+            $this->failTokenCharge($intent);
+
+            throw $this->upgradeCreditRefusal($intent);
         }
 
         $charge = $this->cardTokenGateway->payByToken($method->card_token, (int) $quote['amount_after_minor'], $intent->public_id);
@@ -1979,20 +2076,27 @@ class CheckoutService
         $this->releasePromoRedemption($intent);
 
         $renewal = data_get($intent->metadata, 'renewal_origin')
-            ? Subscription::query()->find((int) data_get($intent->metadata, 'renewal_subscription_id'))
-            : null;
+            ? DB::transaction(function () use ($intent): ?Subscription {
+                $row = Subscription::query()
+                    ->whereKey((int) data_get($intent->metadata, 'renewal_subscription_id'))
+                    ->lockForUpdate()
+                    ->first();
 
-        if ($renewal instanceof Subscription) {
-            $failures = (int) $renewal->auto_renew_failures + 1;
-            $maxFailures = max(1, (int) config('edugames.payments.click.recurring_max_failures', 4));
-            $renewal->forceFill([
-                'auto_renew_failures' => $failures,
-                'auto_renew_last_attempt_at' => now(),
-                'auto_renew' => $failures < $maxFailures,
-                'renewal_claimed_period' => null,
-                'renewal_claimed_at' => null,
-            ])->save();
-        }
+                if ($row instanceof Subscription) {
+                    $failures = (int) $row->auto_renew_failures + 1;
+                    $maxFailures = max(1, (int) config('edugames.payments.click.recurring_max_failures', 4));
+                    $row->forceFill([
+                        'auto_renew_failures' => $failures,
+                        'auto_renew_last_attempt_at' => now(),
+                        'auto_renew' => $row->auto_renew && $failures < $maxFailures,
+                        'renewal_claimed_period' => null,
+                        'renewal_claimed_at' => null,
+                    ])->save();
+                }
+
+                return $row;
+            })
+            : null;
 
         $this->analytics->recordUserEvent(
             DailyAnalyticsService::EVENT_PAYMENT_FAILED,
@@ -2058,7 +2162,8 @@ class CheckoutService
                 || ! $locked->payment_method_id
                 || ! $locked->plan_id
                 || ! $locked->current_period_ends_at
-                || ! in_array($locked->statusValue(), SubscriptionStatus::accessGrantingValues(), true)) {
+                || ! in_array($locked->statusValue(), SubscriptionStatus::accessGrantingValues(), true)
+                || User::withTrashed()->whereKey($locked->user_id)->where('is_ban', true)->exists()) {
                 return null;
             }
 
@@ -2181,6 +2286,7 @@ class CheckoutService
             // ARCH-27: the provider renews its own subscriptions. Claiming one here would
             // charge a saved card that never bought this plan, beside the provider's charge.
             ->whereNot(fn (Builder $providerManaged) => $providerManaged->providerManaged())
+            ->whereNotIn('user_id', User::withTrashed()->where('is_ban', true)->select('id'))
             ->whereNotNull('payment_method_id')
             ->whereNotNull('current_period_ends_at')
             ->where('current_period_ends_at', '<=', $window)
@@ -2210,7 +2316,12 @@ class CheckoutService
     private function confirmTokenIntent(PaymentIntent $intent, string $externalId, array $payload, bool $charged, bool $openOnly = false, ?bool &$settled = null): void
     {
         try {
-            $this->confirmPaid($intent, $externalId, $payload, $openOnly, $settled);
+            $this->confirmPaid($intent, $externalId, $payload, $openOnly, $settled, $charged);
+        } catch (UpgradeCreditChangedException) {
+            $intent->forceFill(['status' => 'failed'])->save();
+            $intent->payment?->forceFill(['status' => 'failed'])->save();
+
+            throw $this->upgradeCreditRefusal($intent);
         } catch (PromoLimitReachedException $exception) {
             if ($charged) {
                 $this->recordUnconfirmedCharge($intent, $externalId, $exception->reason);
@@ -2224,7 +2335,13 @@ class CheckoutService
             ]);
         } catch (\Throwable $exception) {
             if ($charged) {
-                $this->recordUnconfirmedCharge($intent, $externalId, class_basename($exception));
+                if (! data_get($intent->fresh()?->metadata, 'charge_unconfirmed_logged')) {
+                    $this->recordUnconfirmedCharge($intent, $externalId, class_basename($exception));
+                }
+
+                if (! $exception instanceof ValidationException) {
+                    $this->keepForReconcile($intent);
+                }
             }
 
             throw $exception;
@@ -2257,6 +2374,23 @@ class CheckoutService
             externalId: $externalId,
             context: ['reason' => $reason],
         );
+    }
+
+    private function keepForReconcile(PaymentIntent $intent): void
+    {
+        try {
+            $fresh = PaymentIntent::query()->whereKey($intent->getKey())->whereIn('status', ['pending', 'expired'])->first();
+            $fresh?->forceFill([
+                'metadata' => array_merge((array) $fresh->metadata, [
+                    'charge_pending' => true,
+                    'charge_unconfirmed_logged' => true,
+                    'charge_attempted_at' => data_get($fresh->metadata, 'charge_attempted_at') ?: now()->toIso8601String(),
+                ]),
+                'expires_at' => now()->addHours(self::CARD_CHARGE_STALE_AFTER_HOURS + 24),
+            ])->save();
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
     }
 
     private function releasePromoRedemption(PaymentIntent $intent): void
@@ -2333,13 +2467,18 @@ class CheckoutService
             return;
         }
 
-        Subscription::query()->whereKey($subscriptionId)->update([
-            'auto_renew' => $autoRenew,
-            'payment_method_id' => $autoRenew ? $method->getKey() : null,
-            'renewal_amount_minor' => $autoRenew ? $this->openingRenewalAmountMinor($intent) : null,
-            'auto_renew_failures' => 0,
-            'auto_renew_last_attempt_at' => now(),
-        ]);
+        DB::transaction(function () use ($intent, $method, $autoRenew, $subscriptionId): void {
+            $owner = User::withTrashed()->whereKey($intent->user_id)->lockForUpdate()->first();
+            $enabled = $autoRenew && $owner instanceof User && ! $owner->trashed() && ! $owner->isBanned();
+
+            Subscription::query()->whereKey($subscriptionId)->update([
+                'auto_renew' => $enabled,
+                'payment_method_id' => $enabled ? $method->getKey() : null,
+                'renewal_amount_minor' => $enabled ? $this->openingRenewalAmountMinor($intent) : null,
+                'auto_renew_failures' => 0,
+                'auto_renew_last_attempt_at' => now(),
+            ]);
+        });
     }
 
     /**
@@ -2554,6 +2693,13 @@ class CheckoutService
         $intentPublicId = $this->uniquePublicId(PaymentIntent::class);
         $paymentPublicId = $this->uniquePublicId(Payment::class);
         $quote = $this->quote($plan, $user, null, $providerCode);
+
+        if (! $renewal && $quote['change_type'] === 'upgrade') {
+            $quote['proration_credit_minor'] = 0;
+            $quote['proration_basis_payment_id'] = null;
+            $quote['change_type'] = 'upgrade_uncredited';
+        }
+
         $geoContext = $this->paymentGeoContext($ipAddress);
 
         return DB::transaction(function () use (
@@ -2817,12 +2963,18 @@ class CheckoutService
      * @throws PromoLimitReachedException when the intent carries a promo whose limits
      *                                    are already exhausted — callers must void the
      *                                    intent and surface a provider-level failure.
+     * @throws UpgradeCreditChangedException when an unpaid order's upgrade credit no longer
+     *                                       stands.
      */
-    public function confirmPaid(PaymentIntent $intent, string $externalId, array $providerPayload, bool $openOnly = false, ?bool &$settled = null): PaymentIntent
+    public function confirmPaid(PaymentIntent $intent, string $externalId, array $providerPayload, bool $openOnly = false, ?bool &$settled = null, bool $charged = false): PaymentIntent
     {
         $settled = false;
 
-        return DB::transaction(function () use ($intent, $externalId, $providerPayload, $openOnly, &$settled): PaymentIntent {
+        return DB::transaction(function () use ($intent, $externalId, $providerPayload, $openOnly, &$settled, $charged): PaymentIntent {
+            $settled = false;
+            $this->activeSubscriptionCache = [];
+            $this->paidPeriodAmountCache = [];
+
             Payment::query()->where('payment_intent_id', $intent->getKey())->lockForUpdate()->first();
 
             $locked = PaymentIntent::query()
@@ -2853,6 +3005,19 @@ class CheckoutService
                     'geoip_context' => $locked->geoip_context,
                 ]);
 
+            $taken = $charged
+                || data_get($locked->metadata, 'charge_pending')
+                || $locked->provider?->code === LemonSqueezyPaymentProvider::CODE;
+
+            if ($taken
+                && $locked->organization_subscription_id === null
+                && ! User::query()->whereKey($locked->user_id)->lockForUpdate()->first() instanceof User) {
+                $this->recordChargeForClosedAccount($locked, $payment, $externalId, $providerPayload);
+                $settled = true;
+
+                return $locked->fresh(['payment', 'plan', 'provider']);
+            }
+
             // A team intent buys a licence, not a personal subscription: the seat rows
             // it creates are owned by OrganizationLicenceService.
             $subscription = null;
@@ -2860,7 +3025,7 @@ class CheckoutService
             $activation = null;
 
             if ($locked->organization_subscription_id === null) {
-                $subscription = $this->activateSubscription($locked, $activation);
+                $subscription = $this->activateSubscription($locked, $activation, (bool) $taken);
             } else {
                 $this->activateOrganizationLicence($locked);
             }
@@ -2898,14 +3063,46 @@ class CheckoutService
                 $paymentAttributes['geoip_context'] = $locked->geoip_context;
             }
 
+            if (isset($activation['period'])) {
+                [$paymentAttributes['period_starts_at'], $paymentAttributes['period_ends_at']] = $activation['period'];
+            }
+
             $payment->forceFill($paymentAttributes)->save();
 
-            $this->recordPromoRedemption($locked, $payment);
+            $creditWithheld = ($activation['mode'] ?? null) === 'withheld';
+
+            if ($creditWithheld) {
+                $locked->forceFill([
+                    'metadata' => array_merge($locked->metadata ?: [], [self::ACTIVATION_WITHHELD => true]),
+                ])->save();
+                Log::error('billing.checkout.upgrade_credit_withheld', [
+                    'payment_intent_id' => $locked->getKey(),
+                    'payment_id' => $payment->getKey(),
+                ]);
+                $this->events->record(
+                    PaymentEvent::UPGRADE_CREDIT_WITHHELD,
+                    PaymentEvent::SEVERITY_ERROR,
+                    payment: $payment,
+                    intent: $locked,
+                    amountMinor: (int) $payment->amount_minor,
+                    externalId: $externalId,
+                );
+            } else {
+                try {
+                    $this->recordPromoRedemption($locked, $payment);
+                } catch (PromoLimitReachedException $exception) {
+                    if ($locked->provider?->code !== LemonSqueezyPaymentProvider::CODE) {
+                        throw $exception;
+                    }
+                }
+            }
 
             // The staged offer, if this order carried one, is recorded as sold inside the same
             // confirmation: left open it would be quoted again on the next page render and the
             // per-user limit would throw out of that render.
-            app(PremiumOfferService::class)->settleForIntent((int) $locked->getKey());
+            if (! $creditWithheld) {
+                app(PremiumOfferService::class)->settleForIntent((int) $locked->getKey());
+            }
 
             // A named renewal that settled unrenewable granted nothing: telling the
             // buyer "activated" or counting a renewal would publish a grant that never
@@ -2914,38 +3111,116 @@ class CheckoutService
                 && $subscription === null
                 && (int) data_get($locked->metadata, 'renewal_subscription_id') > 0;
 
-            if (! $renewalRefused) {
+            if (! $renewalRefused && ! $creditWithheld) {
                 $this->notifyPaymentSuccess($locked, $activation);
             }
 
-            $this->analytics->recordUserEvent(
-                DailyAnalyticsService::EVENT_PAYMENT_SUCCESS,
-                $locked->user,
-                (string) ($locked->provider?->code ?? ''),
-            );
-
-            $changeType = (string) data_get($locked->metadata, 'change_type', 'new');
-            if (! $renewalRefused && in_array($changeType, ['renewal', 'upgrade', 'upgrade_uncredited', 'downgrade'], true)) {
+            DB::afterCommit(function () use ($locked, $renewalRefused, $creditWithheld): void {
                 $this->analytics->recordUserEvent(
-                    DailyAnalyticsService::EVENT_SUBSCRIPTION_RENEWED,
+                    DailyAnalyticsService::EVENT_PAYMENT_SUCCESS,
                     $locked->user,
-                    $changeType,
+                    (string) ($locked->provider?->code ?? ''),
                 );
+
+                $changeType = (string) data_get($locked->metadata, 'change_type', 'new');
+                if (! $renewalRefused && ! $creditWithheld && in_array($changeType, ['renewal', 'upgrade', 'upgrade_uncredited', 'downgrade'], true)) {
+                    $this->analytics->recordUserEvent(
+                        DailyAnalyticsService::EVENT_SUBSCRIPTION_RENEWED,
+                        $locked->user,
+                        $changeType,
+                    );
+                }
+
+                if (! $creditWithheld && (int) data_get($locked->metadata, 'promo.id') > 0) {
+                    $this->analytics->recordUserEvent(
+                        DailyAnalyticsService::EVENT_PROMO_APPLIED,
+                        $locked->user,
+                        (string) data_get($locked->metadata, 'promo.code', ''),
+                    );
+                }
+            });
+
+            if (! $creditWithheld) {
+                SendPaymentReceiptEmailJob::dispatch((int) $payment->getKey())->afterCommit();
             }
 
-            if ((int) data_get($locked->metadata, 'promo.id') > 0) {
-                $this->analytics->recordUserEvent(
-                    DailyAnalyticsService::EVENT_PROMO_APPLIED,
-                    $locked->user,
-                    (string) data_get($locked->metadata, 'promo.code', ''),
-                );
-            }
-
-            SendPaymentReceiptEmailJob::dispatch((int) $payment->getKey())->afterCommit();
             $settled = true;
 
             return $locked->fresh(['payment', 'plan', 'provider']);
-        });
+        }, 3);
+    }
+
+    /**
+     * @param  array<string, mixed>  $providerPayload
+     */
+    private function recordChargeForClosedAccount(PaymentIntent $intent, Payment $payment, string $externalId, array $providerPayload): void
+    {
+        $intent->forceFill([
+            'status' => 'paid',
+            'confirmed_at' => now(),
+            'metadata' => array_merge(
+                $intent->metadata ?: [],
+                ['provider_payload' => $providerPayload, self::CLOSED_ACCOUNT_CHARGE => true],
+                data_get($intent->metadata, 'charge_pending') ? ['charge_pending' => false] : [],
+            ),
+        ])->save();
+
+        $attributes = ['status' => 'paid', 'external_transaction_id' => $externalId];
+
+        if ($payment->settlement === null) {
+            $attributes += app(PaymentSettlementCalculator::class)->settle(
+                (string) $intent->provider?->code,
+                (int) $payment->amount_minor,
+                $providerPayload,
+            );
+        }
+
+        $payment->forceFill($attributes)->save();
+
+        Log::error('billing.checkout.charge_for_closed_account', [
+            'payment_intent_id' => $intent->getKey(),
+            'payment_id' => $payment->getKey(),
+        ]);
+        $this->events->record(
+            PaymentEvent::CHARGE_FOR_CLOSED_ACCOUNT,
+            PaymentEvent::SEVERITY_ERROR,
+            payment: $payment,
+            intent: $intent,
+            amountMinor: (int) $payment->amount_minor,
+            externalId: $externalId,
+            context: ['action' => 'refund_by_operator'],
+        );
+    }
+
+    public function expireOrdersFor(int $userId): void
+    {
+        PaymentIntent::query()
+            ->with('payment')
+            ->where('user_id', $userId)
+            ->where('status', 'pending')
+            ->get()
+            ->reject(fn (PaymentIntent $intent): bool => (bool) data_get($intent->metadata, 'charge_pending'))
+            ->each(function (PaymentIntent $intent): void {
+                $transitioned = PaymentIntent::query()
+                    ->whereKey($intent->getKey())
+                    ->where('status', 'pending')
+                    ->update(['status' => 'expired']);
+
+                if ($transitioned !== 0 && $intent->payment !== null) {
+                    Payment::query()
+                        ->whereKey($intent->payment->getKey())
+                        ->where('status', PaymentStatus::Pending->value)
+                        ->update(['status' => PaymentStatus::Expired->value]);
+                }
+            });
+    }
+
+    public function campaignServes(Plan $plan, ?string $providerCode): bool
+    {
+        $requested = $this->normalizeProvider((string) $providerCode);
+        $code = $requested !== '' ? $requested : $this->defaultProvider();
+
+        return $this->campaigns->appliesToProvider($code) && ! $this->resolvedPrice($plan, $code)['absolute'];
     }
 
     /**
@@ -4000,9 +4275,9 @@ class CheckoutService
      * $activation reports which branch ran, so the buyer is told the period was started
      * or extended rather than the two guesses at once.
      *
-     * @param  array{mode:string, ends_at:?\Illuminate\Support\Carbon, previous_ends_at:?\Illuminate\Support\Carbon}|null  $activation
+     * @param  array{mode:string, ends_at:?\Illuminate\Support\Carbon, previous_ends_at:?\Illuminate\Support\Carbon, starts_at?:?\Illuminate\Support\Carbon, period?:array{\Illuminate\Support\Carbon, \Illuminate\Support\Carbon}}|null  $activation
      */
-    private function activateSubscription(PaymentIntent $intent, ?array &$activation = null): ?Subscription
+    private function activateSubscription(PaymentIntent $intent, ?array &$activation = null, bool $charged = false): ?Subscription
     {
         $plan = $intent->plan;
         if (! $plan) {
@@ -4012,7 +4287,21 @@ class CheckoutService
         $lockedUser = User::query()
             ->whereKey($intent->user_id)
             ->lockForUpdate()
-            ->firstOrFail();
+            ->first();
+
+        if (! $lockedUser instanceof User) {
+            throw new AccountClosedException;
+        }
+
+        if (! $this->upgradeCreditStands($intent, lock: true)) {
+            if (! $charged) {
+                throw new UpgradeCreditChangedException;
+            }
+
+            $activation = ['mode' => 'withheld', 'ends_at' => null, 'previous_ends_at' => null];
+
+            return null;
+        }
 
         // O-77: electing the free row below re-plans it in place, moving the anchor its
         // lifetime allowance is keyed on and exposing its buckets to the sweep further
@@ -4025,6 +4314,24 @@ class CheckoutService
         // wins, so an admin grant outliving the renewed subscription would absorb the
         // period, the plan and the usage reset, and the payment would link to it.
         $renewalTarget = (int) data_get($intent->metadata, 'renewal_subscription_id');
+
+        if ($renewalTarget <= 0
+            && $intent->provider?->code === LemonSqueezyPaymentProvider::CODE
+            && $this->promoUserLimitReached($intent)) {
+            return $this->activateDuplicatePurchase($intent, $plan, $activation);
+        }
+
+        if ($renewalTarget <= 0 && $intent->provider?->code === LemonSqueezyPaymentProvider::CODE) {
+            $renewing = $this->renewingProviderPurchase($intent, $plan);
+
+            if ($renewing !== null && (int) $renewing->plan_id === (int) $plan->getKey()) {
+                return $this->activateDuplicatePurchase($intent, $plan, $activation);
+            }
+
+            if ($renewing !== null) {
+                $this->reportSecondRenewingPurchase($intent, $renewing);
+            }
+        }
 
         if ($renewalTarget > 0) {
             // The named row keeps the charge even when it settles after
@@ -4077,6 +4384,16 @@ class CheckoutService
             $active = $subscriptionQuery->first();
         }
 
+        $cover = null;
+
+        if (! $active && $renewalTarget <= 0 && $intent->provider?->code !== LemonSqueezyPaymentProvider::CODE) {
+            $cover = $this->cancelledProviderCover((int) $intent->user_id);
+
+            if ($cover !== null && (int) $plan->price_minor <= (int) $cover->plan?->price_minor) {
+                return $this->activateBehindCover($intent, $plan, $activation, $cover);
+            }
+        }
+
         if ($active) {
             $months = max(1, (int) $plan->duration_months);
             // A credited upgrade was paid out for its remainder at checkout, and a period with
@@ -4101,6 +4418,7 @@ class CheckoutService
             if ($startsFreshPeriod) {
                 $periodStart = $now;
                 $periodEnd = (clone $now)->addMonths($months);
+                $boughtFrom = $now;
             } else {
                 $baseEnd = $active->current_period_ends_at && $active->current_period_ends_at->greaterThan($now)
                     ? $active->current_period_ends_at
@@ -4110,6 +4428,11 @@ class CheckoutService
                 // plan's usage bucket; a same-plan renewal keeps the running period and
                 // stacks the added months.
                 $periodStart = $planChanged ? $now : ($active->current_period_starts_at ?: $now);
+
+                if ($planChanged) {
+                    $baseEnd = $this->withoutRefundedTime($active, $baseEnd, $now);
+                }
+
                 $periodEnd = (clone $baseEnd)->addMonths($months);
                 $coveredUntil = $renewalTarget > 0 && $baseEnd->equalTo($now) ? $this->coverageOfOtherRows($active, $now) : null;
 
@@ -4117,15 +4440,14 @@ class CheckoutService
                     $periodStart = $coveredUntil;
                     $periodEnd = (clone $periodStart)->addMonths($months);
                 }
+
+                $boughtFrom = $coveredUntil ?? $baseEnd;
             }
 
             $attributes = [
                 'plan_id' => $plan->id,
                 'status' => SubscriptionStatus::Active->value,
                 'starts_at' => $active->starts_at ?: $now,
-                'cancelled_at' => null,
-                'cancel_at_period_end' => false,
-                'cancel_requested_at' => null,
                 'cancellation_reason' => null,
                 // The pre-quota grandfathering covers only the period the customer had
                 // already bought; a new activation is priced against the published cap.
@@ -4143,6 +4465,9 @@ class CheckoutService
             }
 
             if (! $keepProviderPeriod) {
+                $attributes['cancelled_at'] = null;
+                $attributes['cancel_at_period_end'] = false;
+                $attributes['cancel_requested_at'] = null;
                 $attributes['current_period_starts_at'] = $periodStart;
                 $attributes['current_period_ends_at'] = $periodEnd;
                 $attributes['ends_at'] = $periodEnd;
@@ -4179,12 +4504,259 @@ class CheckoutService
                 'starts_at' => $active->current_period_starts_at,
             ];
 
+            if (! $keepProviderPeriod) {
+                if ($startsFreshPeriod) {
+                    Payment::query()
+                        ->where('subscription_id', $active->getKey())
+                        ->where('period_ends_at', '>', $now)
+                        ->update(['period_ends_at' => $now]);
+                }
+
+                $activation['period'] = [$boughtFrom, $periodEnd];
+            }
+
             return $active->refresh();
         }
 
         $startsAt = $now;
         $endsAt = (clone $startsAt)->addMonths(max(1, (int) $plan->duration_months));
-        $activation = ['mode' => 'started', 'ends_at' => $endsAt, 'previous_ends_at' => null];
+        $activation = ['mode' => 'started', 'ends_at' => $endsAt, 'previous_ends_at' => null, 'period' => [$startsAt, $endsAt]];
+
+        $created = Subscription::query()->create([
+            'user_id' => $intent->user_id,
+            'plan_id' => $plan->id,
+            'status' => SubscriptionStatus::Active->value,
+            'source' => 'payment',
+            'price_currency' => strtoupper(trim((string) $intent->currency)) ?: null,
+            'current_period_starts_at' => $startsAt,
+            'current_period_ends_at' => $endsAt,
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+        ]);
+
+        if ($cover !== null && $endsAt->greaterThan($cover->effectivePeriodEndsAt())) {
+            SubscriptionQueue::reflow($cover, $cover->effectivePeriodEndsAt(), $endsAt);
+        }
+
+        return $created;
+    }
+
+    private function withoutRefundedTime(Subscription $row, \Carbon\CarbonInterface $end, \Carbon\CarbonInterface $now): \Illuminate\Support\Carbon
+    {
+        $query = Payment::query()
+            ->with('intent:id,metadata')
+            ->where('subscription_id', $row->getKey())
+            ->where('status', PaymentStatus::Refunded->value)
+            ->where('period_ends_at', '>', $now);
+        $query->getQuery()->lockForUpdate();
+        $kept = $query->get()->filter(fn (Payment $payment): bool => RefundRules::isAutomaticRenewal($payment)
+            && $payment->period_starts_at !== null);
+        $seconds = (int) $kept->sum(fn (Payment $payment): int => max(0, (int) $payment->period_ends_at?->getTimestamp()
+            - max((int) $payment->period_starts_at?->getTimestamp(), $now->getTimestamp())));
+
+        if ($kept->isNotEmpty()) {
+            Payment::query()->whereKey($kept->modelKeys())->update(['period_ends_at' => $now]);
+        }
+
+        $remaining = \Illuminate\Support\Carbon::instance($end)->subSeconds($seconds);
+
+        return $remaining->greaterThan($now) ? $remaining : \Illuminate\Support\Carbon::instance($now);
+    }
+
+    private function renewingProviderPurchase(PaymentIntent $intent, Plan $plan): ?Subscription
+    {
+        $query = Subscription::query()
+            ->where('user_id', $intent->user_id)
+            ->whereNull('organization_subscription_id')
+            ->whereIn('status', SubscriptionStatus::accessGrantingValues())
+            ->whereHas('plan', fn (Builder $held) => $held->where('code', '!=', FreeSubscriptionService::PLAN_CODE))
+            ->orderByDesc('id');
+        $query->getQuery()->lockForUpdate();
+        $renewing = $query->get()->filter(fn (Subscription $row): bool => $row->isProviderManaged()
+            ? $row->renewsWithProvider()
+            : $row->effectivePeriodEndsAt()?->greaterThan(now()) === true && $this->awaitsProviderLink($row, $intent));
+
+        return $renewing->first(fn (Subscription $row): bool => (int) $row->plan_id === (int) $plan->getKey())
+            ?? $renewing->first();
+    }
+
+    private function awaitsProviderLink(Subscription $row, PaymentIntent $intent): bool
+    {
+        $query = $this->providerPurchases($row, $intent);
+        $query->getQuery()->lockForUpdate();
+
+        return $query->exists();
+    }
+
+    /**
+     * @return Builder<Payment>
+     */
+    private function providerPurchases(Subscription $row, PaymentIntent $intent): Builder
+    {
+        return Payment::query()
+            ->where('subscription_id', $row->getKey())
+            ->where('payment_intent_id', '!=', $intent->getKey())
+            ->where('status', PaymentStatus::Paid->value)
+            ->whereHas('provider', fn (Builder $provider) => $provider->where('code', LemonSqueezyPaymentProvider::CODE))
+            ->whereHas('intent', fn (Builder $bought) => $bought->whereNull('metadata->renewal_origin'));
+    }
+
+    private function reportSecondRenewingPurchase(PaymentIntent $intent, Subscription $renewing): void
+    {
+        $other = $this->providerPurchases($renewing, $intent)->orderByDesc('id')->value('id');
+
+        Log::error('billing.lemon_squeezy.second_renewing_subscription', [
+            'payment_id' => $intent->payment?->getKey(),
+            'other_payment_id' => $other,
+        ]);
+        $this->events->record(
+            PaymentEvent::SECOND_RENEWING_SUBSCRIPTION,
+            PaymentEvent::SEVERITY_ERROR,
+            payment: $intent->payment,
+            intent: $intent,
+            amountMinor: (int) $intent->amount_minor,
+            context: ['other_payment_id' => $other, 'other_subscription_id' => $renewing->getKey()],
+        );
+    }
+
+    private function cancelledProviderCover(int $userId): ?Subscription
+    {
+        $query = Subscription::query()
+            ->with('plan:id,code,price_minor')
+            ->where('user_id', $userId)
+            ->whereNull('organization_subscription_id')
+            ->providerManaged()
+            ->whereIn('status', SubscriptionStatus::accessGrantingValues())
+            ->whereHas('plan', fn (Builder $held) => $held->where('code', '!=', FreeSubscriptionService::PLAN_CODE));
+        $query->getQuery()->lockForUpdate();
+
+        return $query->get()
+            ->filter(fn (Subscription $row): bool => ! $row->renewsWithProvider()
+                && $row->effectivePeriodEndsAt()?->greaterThan(now()) === true)
+            ->sortByDesc(fn (Subscription $row) => $row->effectivePeriodEndsAt()?->getTimestamp())
+            ->first();
+    }
+
+    /**
+     * @param  array{mode:string, ends_at:?\Illuminate\Support\Carbon, previous_ends_at:?\Illuminate\Support\Carbon, starts_at?:?\Illuminate\Support\Carbon, period?:array{\Illuminate\Support\Carbon, \Illuminate\Support\Carbon}}|null  $activation
+     *
+     * @param-out array{mode:string, ends_at:\Illuminate\Support\Carbon, previous_ends_at:?\Illuminate\Support\Carbon, starts_at:?\Illuminate\Support\Carbon, period:array{\Illuminate\Support\Carbon, \Illuminate\Support\Carbon}}  $activation
+     */
+    private function activateBehindCover(PaymentIntent $intent, Plan $plan, ?array &$activation, Subscription $cover): Subscription
+    {
+        $this->markQueuedPurchase($intent);
+        $rows = SubscriptionQueue::rowsForUser((int) $intent->user_id, lock: true);
+        $last = SubscriptionQueue::queuedBehind($cover, rows: $rows)->last();
+        $previousEnd = $last?->effectivePeriodEndsAt();
+
+        if ($last instanceof Subscription && $previousEnd !== null && (int) $last->plan_id === (int) $plan->id
+            && $last->current_period_starts_at?->greaterThan(now()) === true) {
+            $endsAt = $previousEnd->copy()->addMonths(max(1, (int) $plan->duration_months));
+            $last->forceFill(['current_period_ends_at' => $endsAt, 'ends_at' => $endsAt])->save();
+            $activation = [
+                'mode' => 'extended',
+                'ends_at' => $endsAt,
+                'previous_ends_at' => $previousEnd,
+                'starts_at' => $last->current_period_starts_at,
+                'period' => [$previousEnd, $endsAt],
+            ];
+
+            return $last->refresh();
+        }
+
+        return $this->createQueuedRow(
+            $intent,
+            $plan,
+            $activation,
+            \Illuminate\Support\Carbon::instance(SubscriptionQueue::coverageEnd($cover, $rows) ?? now()),
+        );
+    }
+
+    private function markQueuedPurchase(PaymentIntent $intent, bool $duplicate = false): void
+    {
+        $intent->forceFill([
+            'metadata' => array_merge(
+                $intent->metadata ?: [],
+                [self::QUEUED_PURCHASE => true],
+                $duplicate ? [self::DUPLICATE_PURCHASE => true] : [],
+            ),
+        ])->save();
+    }
+
+    private function promoUserLimitReached(PaymentIntent $intent): bool
+    {
+        $promoId = (int) data_get($intent->metadata, 'promo.id');
+        $promo = $promoId > 0 ? PromoCode::query()->whereKey($promoId)->lockForUpdate()->first() : null;
+
+        if (! $promo || $this->redemptions()->where('payment_intent_id', $intent->id)->exists()) {
+            return false;
+        }
+
+        return $this->redemptions()
+            ->where('promo_code_id', $promo->id)
+            ->where('user_id', $intent->user_id)
+            ->count() >= max(1, (int) $promo->per_user_limit);
+    }
+
+    /**
+     * @return Builder<PromoCodeRedemption>
+     */
+    private function redemptions(): Builder
+    {
+        $query = PromoCodeRedemption::query();
+        $query->getQuery()->lockForUpdate();
+
+        return $query;
+    }
+
+    /**
+     * @param  array{mode:string, ends_at:?\Illuminate\Support\Carbon, previous_ends_at:?\Illuminate\Support\Carbon, starts_at?:?\Illuminate\Support\Carbon, period?:array{\Illuminate\Support\Carbon, \Illuminate\Support\Carbon}}|null  $activation
+     *
+     * @param-out array{mode:string, ends_at:\Illuminate\Support\Carbon, previous_ends_at:?\Illuminate\Support\Carbon, starts_at:\Illuminate\Support\Carbon, period:array{\Illuminate\Support\Carbon, \Illuminate\Support\Carbon}}  $activation
+     */
+    private function activateDuplicatePurchase(PaymentIntent $intent, Plan $plan, ?array &$activation): Subscription
+    {
+        $now = now();
+        $localRows = SubscriptionQueue::rowsForUser((int) $intent->user_id, lock: true);
+        $heldQuery = Subscription::query()
+            ->where('user_id', $intent->user_id)
+            ->whereNull('organization_subscription_id')
+            ->whereIn('status', SubscriptionStatus::accessGrantingValues())
+            ->whereHas('plan', fn (Builder $held) => $held->where('code', '!=', FreeSubscriptionService::PLAN_CODE));
+        $heldQuery->getQuery()->lockForUpdate();
+        $coveredUntil = $heldQuery->get()
+            ->map(fn (Subscription $row) => SubscriptionQueue::coverageEnd($row, $localRows))
+            ->filter()
+            ->max();
+
+        $this->markQueuedPurchase($intent, duplicate: true);
+
+        return $this->createQueuedRow(
+            $intent,
+            $plan,
+            $activation,
+            $coveredUntil !== null && $coveredUntil->greaterThan($now)
+                ? \Illuminate\Support\Carbon::instance($coveredUntil)
+                : $now,
+        );
+    }
+
+    /**
+     * @param  array{mode:string, ends_at:?\Illuminate\Support\Carbon, previous_ends_at:?\Illuminate\Support\Carbon, starts_at?:?\Illuminate\Support\Carbon, period?:array{\Illuminate\Support\Carbon, \Illuminate\Support\Carbon}}|null  $activation
+     *
+     * @param-out array{mode:string, ends_at:\Illuminate\Support\Carbon, previous_ends_at:?\Illuminate\Support\Carbon, starts_at:\Illuminate\Support\Carbon, period:array{\Illuminate\Support\Carbon, \Illuminate\Support\Carbon}}  $activation
+     */
+    private function createQueuedRow(PaymentIntent $intent, Plan $plan, ?array &$activation, \Illuminate\Support\Carbon $startsAt): Subscription
+    {
+        $endsAt = (clone $startsAt)->addMonths(max(1, (int) $plan->duration_months));
+        $queued = $startsAt->greaterThan(now());
+        $activation = [
+            'mode' => $queued ? 'extended' : 'started',
+            'ends_at' => $endsAt,
+            'previous_ends_at' => $queued ? $startsAt : null,
+            'starts_at' => $startsAt,
+            'period' => [$startsAt, $endsAt],
+        ];
 
         return Subscription::query()->create([
             'user_id' => $intent->user_id,
@@ -4248,7 +4820,7 @@ class CheckoutService
             throw PromoLimitReachedException::global();
         }
 
-        $usedByUser = PromoCodeRedemption::query()
+        $usedByUser = $this->redemptions()
             ->where('promo_code_id', $promo->id)
             ->where('user_id', $intent->user_id)
             ->count();
@@ -4293,6 +4865,7 @@ class CheckoutService
             // and the analytics all have to tell a campaign sale from a typed-code sale.
             'campaign_discount_minor' => $quote['campaign_discount_minor'] ?? 0,
             'proration_credit_minor' => $quote['proration_credit_minor'] ?? 0,
+            'proration_basis_payment_id' => $quote['proration_basis_payment_id'] ?? null,
             'amount_after_minor' => $quote['amount_after_minor'],
             'change_type' => $quote['change_type'] ?? 'new',
             'previous_plan_id' => $quote['previous_plan_id'] ?? null,

@@ -3,6 +3,7 @@
 use App\Models\ContentSet;
 use App\Enums\SubscriptionStatus;
 use App\Exceptions\AccountNoLongerErasableException;
+use App\Jobs\CancelProviderSubscription;
 use App\Models\OrganizationJoinRequest;
 use App\Models\PaymentMethod;
 use App\Models\PaymentProvider;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -504,6 +506,7 @@ it('keeps the payment record while the receipt file and the caller address go', 
 
 it('removes the saved card and stops auto-renew, leaving a provider-managed subscription alone', function (): void {
     Http::fake(['*' => Http::response([], 200)]);
+    Queue::fake();
 
     $user = windowUser();
     $plan = Plan::query()->where('code', 'free')->firstOrFail();
@@ -553,6 +556,8 @@ it('removes the saved card and stops auto-renew, leaving a provider-managed subs
         ->and((bool) DB::table('subscriptions')->where('id', $providerManaged->getKey())->value('auto_renew'))->toBeTrue()
         ->and(DB::table('subscriptions')->where('id', $providerManaged->getKey())->value('payment_method_id'))
         ->toEqual($card->getKey());
+
+    Queue::assertPushed(CancelProviderSubscription::class, 1);
 });
 
 it('offers the restore screen to a google sign-in and restores the account on confirmation', function (): void {

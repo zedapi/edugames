@@ -244,6 +244,7 @@ return [
         'mail_send_failed' => 'Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es später erneut.',
         'email_cannot_receive_mail' => 'Diese Adresse kann keine E-Mails empfangen — ändern Sie sie.',
         'registration_unavailable' => 'Die Registrierung ist vorübergehend nicht verfügbar. Bitte versuchen Sie es in Kürze erneut.',
+        'change_email_google' => 'Diese Registrierung wurde mit Google begonnen, daher kann die Adresse hier nicht geändert werden.',
         'resend_cooldown' => 'Bitte warten Sie, bevor Sie einen neuen Code anfordern.',
         'too_many_attempts' => 'Zu viele Versuche. Bitte versuchen Sie es in :minutes Minuten erneut.',
         'request_rejected' => 'Die Anfrage wurde durch die Sicherheitsrichtlinie abgelehnt.',

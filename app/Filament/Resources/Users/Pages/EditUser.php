@@ -157,7 +157,18 @@ class EditUser extends EditRecord
                 }),
             DeleteAction::make()
                 ->icon('heroicon-o-trash')
-                ->using(fn (User $record): bool => app(AdminUserManagementService::class)->softDeleteByAdmin(auth()->user(), $record)),
+                ->using(function (User $record): bool {
+                    try {
+                        return app(AdminUserManagementService::class)->softDeleteByAdmin(auth()->user(), $record);
+                    } catch (ValidationException $exception) {
+                        Notification::make()
+                            ->danger()
+                            ->title((string) collect($exception->errors())->flatten()->first())
+                            ->send();
+
+                        return false;
+                    }
+                }),
         ];
     }
 

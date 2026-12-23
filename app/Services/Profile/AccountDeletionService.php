@@ -2,13 +2,17 @@
 
 namespace App\Services\Profile;
 
+use App\Jobs\DeleteSpeechRecording;
 use App\Models\MediaAsset;
+use App\Models\Organization;
 use App\Models\OrganizationJoinRequest;
 use App\Models\OrganizationMember;
 use App\Models\PaymentMethod;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Analytics\DailyAnalyticsService;
+use App\Services\Billing\CheckoutService;
+use App\Services\Billing\ProviderCancellationService;
 use App\Services\Billing\Providers\ClickCardTokenGateway;
 use App\Services\Games\FreeGameLeaderboardService;
 use App\Services\Games\GameContentService;
@@ -87,6 +91,7 @@ class AccountDeletionService
         'baraban_rosters' => 'user_id',
         'blog_post_reactions' => 'user_id',
         'ai_material_attempts' => 'user_id',
+        'education_topics' => 'user_id',
     ];
 
     public function __construct(
@@ -97,6 +102,7 @@ class AccountDeletionService
         private readonly DailyAnalyticsService $analytics,
         private readonly ClickCardTokenGateway $cardTokens,
         private readonly SeatService $seats,
+        private readonly ProviderCancellationService $providerCancellations,
     ) {}
 
     public function delete(User $user): void
@@ -114,6 +120,8 @@ class AccountDeletionService
                 'account' => __('profile.account_delete_admin_forbidden'),
             ]);
         }
+
+        $this->assertOwnsNoOrganization($userId);
 
         $email = strtolower(trim((string) $user->getAttribute('email')));
 
@@ -134,17 +142,25 @@ class AccountDeletionService
         $rankingEntries = [];
         $cardTokens = [];
 
+        app(CheckoutService::class)->expireOrdersFor($userId);
+
         DB::transaction(function () use ($userId, $email, $defer, $closedAt, &$rankingEntries, &$cardTokens): void {
             // The analytics flush takes a shared lock on this row before writing country rows.
             User::query()->withTrashed()->whereKey($userId)->lockForUpdate()->first(['id']);
 
             $this->deleteOnlineQuizData($userId, includeContent: ! $defer);
-            $this->deleteOnlineGameData($userId);
+            $this->deleteOnlineGameData($userId, $defer);
             $this->deleteChessData($userId, $defer);
             $rankingEntries = $this->collectFreeGameRankingEntries($userId);
+
+            if (! $defer) {
+                $this->queueRecordingDeletes($userId);
+            }
+
             $this->deleteUserScopedRows($userId, $email, $defer);
             $cardTokens = $this->closeExposureAndCredentials($userId, $email, $closedAt);
             $this->trashUnpublishedSets($userId, $closedAt);
+            $this->providerCancellations->request($userId);
 
             // The consent rows stay as the evidence that acceptance was obtained; only the
             // network identifiers are cleared. Never add `user_consents` to the purge list.
@@ -179,6 +195,50 @@ class AccountDeletionService
         }
 
         $this->flushUserCaches($userId);
+    }
+
+    private function queueRecordingDeletes(int $userId): void
+    {
+        if (! DeleteSpeechRecording::configured() || ! $this->hasColumns('reading_probes', ['user_id', 'speech_request_id'])) {
+            return;
+        }
+
+        $requestIds = DB::table('reading_probes')
+            ->where('user_id', $userId)
+            ->whereNotNull('speech_request_id')
+            ->distinct()
+            ->pluck('speech_request_id')
+            ->map(fn (mixed $id): string => (string) $id)
+            ->filter(fn (string $id): bool => preg_match('/^[0-9a-f]{32}$/', $id) === 1)
+            ->all();
+
+        DB::afterCommit(function () use ($requestIds): void {
+            foreach ($requestIds as $requestId) {
+                try {
+                    DeleteSpeechRecording::dispatch($requestId);
+                } catch (Throwable $exception) {
+                    Log::error('speech.record_delete_not_completed', [
+                        'request_id' => $requestId,
+                        'exception' => $exception::class,
+                    ]);
+                }
+            }
+        });
+    }
+
+    public function ownsOrganization(int $userId): bool
+    {
+        return $this->hasColumns('organizations', ['owner_user_id', 'deleted_at'])
+            && Organization::query()->where('owner_user_id', $userId)->exists();
+    }
+
+    private function assertOwnsNoOrganization(int $userId): void
+    {
+        if ($this->ownsOrganization($userId)) {
+            throw ValidationException::withMessages([
+                'account' => __('profile.account_delete_organization_owner'),
+            ]);
+        }
     }
 
     /**
@@ -224,7 +284,7 @@ class AccountDeletionService
             ->merge($this->pluckColumnForUserTable('blog_categories', 'image_media_id', 'created_by_id', $userId));
 
         // O-131: the published sets survive the account (O-102, terms §4), so the images they show do too.
-        $kept = $this->liveSetMediaIds($userId);
+        $kept = $this->liveSetMediaIds($userId) + $this->publicPassageMediaIds($userId);
 
         return $ids
             ->map(fn (mixed $id): int => (int) $id)
@@ -287,6 +347,25 @@ class AccountDeletionService
         return array_fill_keys($ids
             ->map(fn (mixed $id): int => (int) $id)
             ->filter(fn (int $id): bool => $id > 0)
+            ->all(), true);
+    }
+
+    /**
+     * @return array<int, true>
+     */
+    private function publicPassageMediaIds(int $userId): array
+    {
+        if (! $this->hasColumns('reading_passages', ['user_id', 'cover_media_id', 'visibility', 'deleted_at'])) {
+            return [];
+        }
+
+        return array_fill_keys(DB::table('reading_passages')
+            ->where('user_id', $userId)
+            ->where('visibility', 'public')
+            ->whereNull('deleted_at')
+            ->whereNotNull('cover_media_id')
+            ->pluck('cover_media_id')
+            ->map(fn (mixed $id): int => (int) $id)
             ->all(), true);
     }
 
@@ -378,7 +457,7 @@ class AccountDeletionService
         }
     }
 
-    private function deleteOnlineGameData(int $userId): void
+    private function deleteOnlineGameData(int $userId, bool $defer): void
     {
         if ($this->hasColumns('online_game_rooms', ['host_user_id', 'guest_user_id'])) {
             DB::table('online_game_rooms')
@@ -391,6 +470,21 @@ class AccountDeletionService
             DB::table('online_game_results')
                 ->where('host_user_id', $userId)
                 ->orWhere('guest_user_id', $userId)
+                ->delete();
+        }
+
+        $this->deleteOnlineGameReports($userId, 'reporter_user_id');
+
+        if (! $defer) {
+            $this->deleteOnlineGameReports($userId, 'reported_user_id');
+        }
+    }
+
+    private function deleteOnlineGameReports(int $userId, string $column): void
+    {
+        if ($this->hasColumns('online_game_room_reports', ['reporter_user_id', 'reported_user_id'])) {
+            DB::table('online_game_room_reports')
+                ->where($column, $userId)
                 ->delete();
         }
     }
@@ -575,7 +669,9 @@ class AccountDeletionService
     {
         $mediaAssetIds = $this->collectMediaAssetIds($userId);
 
+        $this->queueRecordingDeletes($userId);
         $this->deleteOnlineQuizData($userId, includeContent: true);
+        $this->deleteOnlineGameReports($userId, 'reported_user_id');
 
         $tables = self::ERASURE_PURGE_TABLES + [
             'chess_ratings' => 'user_id',

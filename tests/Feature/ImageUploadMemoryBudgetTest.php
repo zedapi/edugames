@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\Media\ImageUploadService;
+use App\Support\ImageMemoryBudget;
 use Illuminate\Http\UploadedFile;
 
 beforeEach(function (): void {
@@ -82,7 +83,7 @@ it('budgets page-rounded rows for a tall narrow screenshot', function (): void {
 });
 
 it('reads the memory limit the way php does', function (string $setting, ?int $bytes): void {
-    $read = (new ReflectionMethod(ImageUploadService::class, 'parseMemoryLimit'))->invoke(null, $setting);
+    $read = ImageMemoryBudget::parseMemoryLimit($setting);
 
     expect($read)->toBe($bytes);
 })->with([

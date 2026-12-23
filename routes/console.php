@@ -124,6 +124,18 @@ Artisan::command('billing:sweep-pending-cards {--minutes=}', function (CheckoutS
     return Command::SUCCESS;
 })->purpose('Delete cards whose SMS verification was abandoned, here and at the provider.');
 
+Artisan::command('billing:retry-provider-cancellations', function (\App\Services\Billing\ProviderCancellationService $cancellations) {
+    $count = $cancellations->retryOverdue();
+
+    $this->info("Queued {$count} unconfirmed provider cancellations.");
+})->purpose('Queue provider cancellations still unconfirmed a day after they were requested.');
+
+Artisan::command('billing:settle-deferred-webhooks', function (\App\Services\Billing\Webhooks\LemonSqueezyWebhookService $webhooks) {
+    $counts = $webhooks->settleDeferredEvents();
+
+    $this->info("Deferred webhooks — settled: {$counts['settled']}, pending: {$counts['pending']}, alerted: {$counts['alerted']}.");
+})->purpose('Finish webhook deliveries that were asked to retry and alert on the ones left unfinished.');
+
 Artisan::command('billing:reconcile-stale-refunds {--minutes=30}', function (\App\Services\Billing\RefundService $refunds) {
     $minutes = max(1, (int) $this->option('minutes'));
     $count = $refunds->reconcileStaleProcessing($minutes);

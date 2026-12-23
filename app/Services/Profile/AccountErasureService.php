@@ -3,6 +3,7 @@
 namespace App\Services\Profile;
 
 use App\Exceptions\AccountNoLongerErasableException;
+use App\Models\AdminAuditLog;
 use App\Models\PaymentReceipt;
 use App\Models\User;
 use App\Services\Admin\AdminAuditLogService;
@@ -81,6 +82,7 @@ class AccountErasureService
             $mediaAssetIds = $this->deletions->purgeDeferredContent($userId);
             $this->rememberGiftAddress($fingerprint, $giftSpent);
             $this->clearPaymentTraces($userId);
+            $this->redactIdentityAuditValues($userId);
 
             User::query()->withTrashed()->whereKey($userId)->update([
                 'name' => 'erased',
@@ -119,6 +121,32 @@ class AccountErasureService
         ]);
 
         return ['gift_spent' => $giftSpent];
+    }
+
+    private function redactIdentityAuditValues(int $userId): void
+    {
+        $redact = static function (mixed $values): ?array {
+            if (! is_array($values)) {
+                return null;
+            }
+
+            foreach (['name', 'username', 'email'] as $field) {
+                if (isset($values[$field])) {
+                    $values[$field] = null;
+                }
+            }
+
+            return $values;
+        };
+
+        AdminAuditLog::query()
+            ->where('target_user_id', $userId)
+            ->where('action', 'user.identity_changed')
+            ->get()
+            ->each(function (AdminAuditLog $log) use ($redact): void {
+                $log->timestamps = false;
+                $log->forceFill(['before' => $redact($log->before), 'after' => $redact($log->after)])->save();
+            });
     }
 
     /**

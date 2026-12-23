@@ -4,6 +4,7 @@ namespace App\Listeners;
 
 use App\Models\User;
 use App\Services\Billing\FreeSubscriptionService;
+use App\Support\SafeExternalFailure;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -32,7 +33,7 @@ class EnsureFreeSubscription
             // Free-tier provisioning must never block a login.
             Log::warning('Free subscription provisioning failed at login.', [
                 'user_id' => $user->getKey(),
-                'exception' => $exception->getMessage(),
+                ...SafeExternalFailure::context($exception),
             ]);
         }
     }

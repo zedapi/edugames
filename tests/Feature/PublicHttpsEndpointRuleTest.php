@@ -24,3 +24,8 @@ it('rejects private, reserved, loopback and non-https push endpoints (SSRF guard
 it('accepts a public https push endpoint', function (): void {
     expect(pushEndpointRejected('https://8.8.8.8/wp/abc123'))->toBeFalse();
 });
+
+it('rejects a shared address range endpoint', function (): void {
+    expect(pushEndpointRejected('https://100.64.0.1/push'))->toBeTrue()
+        ->and(pushEndpointRejected('https://[::ffff:100.64.0.1]/push'))->toBeTrue();
+});

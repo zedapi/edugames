@@ -4,6 +4,8 @@ use App\Jobs\RunAiMaterialGeneration;
 use App\Models\AiMaterialAttempt;
 use App\Models\EducationGrade;
 use App\Models\EducationSubject;
+use App\Models\FeatureCredit;
+use App\Models\FeatureUsage;
 use App\Models\Plan;
 use App\Models\SavedItem;
 use App\Models\Subscription;
@@ -1104,7 +1106,8 @@ it('refuses to complete an attempt another worker has since re-claimed', functio
 
     expect($attempt->fresh()->status)->toBe(AiMaterialAttempt::STATUS_RUNNING)
         ->and($attempt->fresh()->saved_item_id)->toBeNull()
-        ->and($attempt->fresh()->finished_at)->toBeNull();
+        ->and($attempt->fresh()->finished_at)->toBeNull()
+        ->and(SavedItem::query()->where('user_id', $user->getKey())->count())->toBe(0);
 });
 
 it('refuses to fail an attempt another worker has since re-claimed', function (): void {
@@ -1266,4 +1269,97 @@ it('refuses a keyed topic generation at the boundary under a broken timing chain
     Queue::assertNotPushed(RunAiMaterialGeneration::class);
     expect(AiMaterialAttempt::query()->count())->toBe(0)
         ->and((int) (app(App\Services\Materials\MaterialUsageService::class)->snapshot($user, 'topic')['used'] ?? 0))->toBe(0);
+});
+
+function subscribeToPremium(User $user): void
+{
+    $plan = Plan::query()->where('code', 'premium')->firstOrFail();
+    $now = now();
+
+    Subscription::query()->where('user_id', $user->getKey())->update(['status' => 'canceled']);
+    Subscription::query()->create([
+        'user_id' => $user->id,
+        'plan_id' => $plan->id,
+        'status' => 'active',
+        'source' => 'test',
+        'starts_at' => $now,
+        'ends_at' => $now->copy()->addMonth()->endOfDay(),
+        'current_period_starts_at' => $now,
+        'current_period_ends_at' => $now->copy()->addMonth()->endOfDay(),
+    ]);
+    $user->unsetRelation('activeSubscription');
+}
+
+it('refunds the bucket the reservation was taken from after the plan changed', function (): void {
+    Queue::fake();
+
+    $user = User::factory()->create();
+    postCrossword($user)->assertStatus(202);
+
+    $attempt = AiMaterialAttempt::query()->firstOrFail();
+    $taken = FeatureUsage::query()->findOrFail($attempt->feature_usage_id);
+    expect($attempt->usage_unit)->toBe('plan')->and((int) $taken->used_count)->toBe(1);
+
+    subscribeToPremium($user);
+    app(App\Services\Materials\CrosswordUsageService::class)->consume($user);
+
+    app(AiMaterialAttemptRunner::class)->failedJob((int) $attempt->getKey());
+
+    expect((int) $taken->fresh()->used_count)->toBe(0)
+        ->and(crosswordUsedCount($user))->toBe(1)
+        ->and($attempt->fresh()->quota_refunded_at)->not->toBeNull();
+});
+
+it('returns a reserved credit after the plan changed', function (): void {
+    Queue::fake();
+
+    $user = User::factory()->create();
+    $usage = app(App\Services\Materials\MaterialUsageService::class);
+    FeatureCredit::query()->create(['user_id' => $user->getKey(), 'feature_key' => 'crossword', 'credits' => 1, 'consumed' => 0]);
+
+    while ($usage->snapshot($user, 'crossword')['used'] < $usage->snapshot($user, 'crossword')['limit']) {
+        $usage->consume($user, 'crossword');
+    }
+
+    postCrossword($user)->assertStatus(202);
+    $attempt = AiMaterialAttempt::query()->firstOrFail();
+    $taken = FeatureUsage::query()->findOrFail($attempt->feature_usage_id);
+    $planUnits = (int) $taken->used_count;
+    expect($attempt->usage_unit)->toBe('credit')->and($usage->creditsRemaining($user, 'crossword'))->toBe(0);
+
+    subscribeToPremium($user);
+    app(AiMaterialAttemptRunner::class)->failedJob((int) $attempt->getKey());
+
+    expect($usage->creditsRemaining($user, 'crossword'))->toBe(1)
+        ->and((int) $taken->fresh()->credits_used)->toBe(0)
+        ->and((int) $taken->fresh()->used_count)->toBe($planUnits);
+});
+
+it('leaves the counter as it was when the attempt insert fails', function (Closure $failure, int $status): void {
+    Queue::fake();
+
+    $user = queueUser();
+    app(App\Services\Materials\CrosswordUsageService::class)->consume($user);
+    app(App\Services\Materials\CrosswordUsageService::class)->consume($user);
+    AiMaterialAttempt::creating($failure);
+
+    postCrossword($user)->assertStatus($status);
+
+    expect(crosswordUsedCount($user))->toBe(2)
+        ->and(AiMaterialAttempt::query()->count())->toBe(0);
+})->with([
+    'generic failure' => [fn () => throw new RuntimeException('insert refused'), 503],
+    'slot taken' => [fn () => throw new Illuminate\Database\UniqueConstraintViolationException('sqlite', 'insert', [], new RuntimeException('duplicate')), 429],
+]);
+
+it('adds and drops only the two reservation columns', function (): void {
+    $migration = require base_path('database/migrations/2026_12_23_100000_add_reservation_to_ai_material_attempts_table.php');
+    $columns = Schema::getColumnListing('ai_material_attempts');
+
+    $migration->down();
+    expect(Schema::getColumnListing('ai_material_attempts'))
+        ->toEqualCanonicalizing(array_values(array_diff($columns, ['feature_usage_id', 'usage_unit'])));
+
+    $migration->up();
+    expect(Schema::getColumnListing('ai_material_attempts'))->toEqualCanonicalizing($columns);
 });

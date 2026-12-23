@@ -5,6 +5,7 @@ namespace App\Services\Analytics;
 use App\Models\User;
 use App\Models\UserAttribution;
 use App\Support\CampaignTouch;
+use App\Support\SafeExternalFailure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Log;
@@ -75,8 +76,7 @@ class CampaignAttributionService
             // the request that completes somebody's registration.
             Log::warning('attribution.attach_failed', [
                 'user_id' => $user->getKey(),
-                'exception' => $exception::class,
-                'message' => $exception->getMessage(),
+                ...SafeExternalFailure::context($exception),
             ]);
         }
     }

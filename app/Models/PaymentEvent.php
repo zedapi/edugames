@@ -45,6 +45,10 @@ class PaymentEvent extends Model
 
     public const REFUND_PROVIDER_AMOUNT_TRUNCATED = 'billing.refund.provider_amount_truncated';
 
+    public const REFUND_PERIOD_UNRESOLVED = 'billing.refund.period_unresolved';
+
+    public const UPGRADE_CREDIT_WITHHELD = 'billing.checkout.upgrade_credit_withheld';
+
     public const RENEWAL_PAYMENT_METHOD_OWNER_MISMATCH = 'billing.renewal.payment_method_owner_mismatch';
 
     public const RENEWAL_STALE_CLAIM_WITH_OPEN_INTENT = 'billing.renewal.stale_claim_with_open_intent';
@@ -75,6 +79,18 @@ class PaymentEvent extends Model
 
     public const PROVIDER_STATE_UNORDERED = 'lemon_squeezy.provider_state_unordered';
 
+    public const PROVIDER_CANCEL_FAILED = 'billing.lemon_squeezy.provider_cancel_failed';
+
+    public const SECOND_RENEWING_SUBSCRIPTION = 'billing.lemon_squeezy.second_renewing_subscription';
+
+    public const PAYMENT_DISPUTE = 'lemon_squeezy.payment_dispute';
+
+    public const CHARGE_FOR_CLOSED_ACCOUNT = 'billing.checkout.charge_for_closed_account';
+
+    public const WEBHOOK_UNSETTLED = 'billing.lemon_squeezy.webhook_unsettled';
+
+    public const DUPLICATE_SUBSCRIPTION_CHARGED = 'billing.lemon_squeezy.duplicate_subscription_charged';
+
     public const PROVIDER_CALL_FAILED = 'lemon_squeezy.api_call_failed';
 
     public const PROVIDER_CALL_UNREACHABLE = 'lemon_squeezy.api_call_unreachable';
@@ -102,6 +118,8 @@ class PaymentEvent extends Model
         self::REFUND_PROVIDER_AMOUNT_TRUNCATED,
         self::REFUND_AMOUNT_CLAMPED,
         self::REFUND_UNMATCHED,
+        self::REFUND_PERIOD_UNRESOLVED,
+        self::UPGRADE_CREDIT_WITHHELD,
         self::ORDER_UNMATCHED,
         self::PRICE_BINDING_DRIFT,
         self::RENEWAL_CURRENCY_UNEXPECTED,
@@ -121,6 +139,12 @@ class PaymentEvent extends Model
         self::WEBHOOK_REFUSED_CLICK,
         self::WEBHOOK_REFUSED_PAYNET,
         self::WEBHOOK_REFUSED_LEMON_SQUEEZY,
+        self::PROVIDER_CANCEL_FAILED,
+        self::DUPLICATE_SUBSCRIPTION_CHARGED,
+        self::PAYMENT_DISPUTE,
+        self::SECOND_RENEWING_SUBSCRIPTION,
+        self::CHARGE_FOR_CLOSED_ACCOUNT,
+        self::WEBHOOK_UNSETTLED,
         self::PROVIDER_CALL_FAILED,
         self::PROVIDER_CALL_UNREACHABLE,
     ];

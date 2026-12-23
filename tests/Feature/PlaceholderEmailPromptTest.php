@@ -136,6 +136,7 @@ it('dismisses the reminder once a real email replaces the placeholder', function
 
     $this->mock(AuthCodeService::class, function ($mock) {
         $mock->shouldReceive('consume')->once()->andReturnTrue();
+        $mock->shouldReceive('voidRecovery');
     });
 
     actingAsRecently($this, $user)

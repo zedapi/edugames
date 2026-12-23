@@ -132,6 +132,7 @@ return [
     'account_delete_failed' => 'Das Konto konnte nicht gelöscht werden.',
     'account_deleted' => 'Ihr Konto wurde gelöscht.',
     'account_delete_admin_forbidden' => 'Administratorkonten können in diesem Bereich nicht gelöscht werden.',
+    'account_delete_organization_owner' => 'Ihr Konto ist Inhaber einer Schule. Bitten Sie zuerst den Support, die Schule an einen anderen Inhaber zu übertragen, und löschen Sie dann das Konto.',
     'device_name_with_platform' => ':browser auf :platform',
     'device_sessions' => 'Aktive Sitzungen',
     'device_sessions_summary' => 'Prüfen Sie jede aktive Anmeldung einzeln, auch Sitzungen mit demselben Browsernamen.',

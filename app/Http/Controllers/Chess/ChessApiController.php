@@ -12,6 +12,7 @@ use App\Models\ChessReport;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Chess\ChessIdentity;
 use App\Services\Chess\ChessSocketService;
+use App\Services\Games\PlayCooldown;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,7 @@ class ChessApiController extends Controller
     public function __construct(
         private readonly ChessSocketService $socket,
         private readonly DailyAnalyticsService $analytics,
+        private readonly PlayCooldown $cooldown,
     ) {}
 
     public function token(Request $request): JsonResponse
@@ -49,7 +51,9 @@ class ChessApiController extends Controller
 
     public function botGame(BotGameRequest $request): Response
     {
-        $this->analytics->recordGamePlay(DailyAnalyticsService::CONTEXT_FREE_GAME, 'chess');
+        if ($this->cooldown->claim('free:chess')) {
+            $this->analytics->recordGamePlay(DailyAnalyticsService::CONTEXT_FREE_GAME, 'chess');
+        }
 
         return response()->noContent();
     }

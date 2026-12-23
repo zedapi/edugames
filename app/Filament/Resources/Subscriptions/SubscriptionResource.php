@@ -14,10 +14,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * The panel-wide read surface over subscriptions. Every mutation stays on the user's own
- * record, where {@see \App\Filament\Resources\Users\RelationManagers\SubscriptionsRelationManager}
- * already refuses a provider-managed row; this resource answers questions across accounts
- * — which renew this week, which the provider is ending, which lapsed — and never writes.
+ * The panel-wide read surface over subscriptions. It answers questions across accounts
+ * — which renew this week, which the provider is ending, which lapsed. Its one write is the
+ * provider cancellation, which also reaches closed accounts; every other mutation stays on
+ * the user's own record, in {@see \App\Filament\Resources\Users\RelationManagers\SubscriptionsRelationManager}.
  */
 class SubscriptionResource extends Resource
 {

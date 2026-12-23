@@ -6,6 +6,7 @@ use App\Models\BrowserPushSubscription;
 use App\Models\Notification;
 use App\Models\NotificationDeliveryAttempt;
 use App\Models\NotificationRecipient;
+use App\Rules\PublicHttpsEndpoint;
 use App\Support\Localization;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -20,6 +21,7 @@ class BrowserPushDeliveryService
     public function __construct(
         private readonly BrowserPushSubscriptionService $subscriptions,
         private readonly NotificationService $notifications,
+        private readonly PublicHttpsEndpoint $endpoints,
     ) {}
 
     public function sendForRecipientId(int $recipientId): void
@@ -102,7 +104,30 @@ class BrowserPushDeliveryService
 
         $subscriptionsByHash = $subscriptions->keyBy('endpoint_hash');
 
+        $delivered = 0;
+        $transientFailures = 0;
+        $expired = 0;
+
         foreach ($subscriptions as $subscription) {
+            $verdict = $this->endpoints->verdict((string) $subscription->endpoint);
+
+            if ($verdict === PublicHttpsEndpoint::UNRESOLVED) {
+                $transientFailures++;
+
+                continue;
+            }
+
+            if ($verdict === PublicHttpsEndpoint::FORBIDDEN) {
+                $subscription->forceFill([
+                    'revoked_at' => now(),
+                    'last_failure_at' => now(),
+                    'failure_reason' => 'endpoint_not_public',
+                ])->save();
+                $expired++;
+
+                continue;
+            }
+
             $webPush->queueNotification(
                 Subscription::create([
                     'endpoint' => $subscription->endpoint,
@@ -115,10 +140,6 @@ class BrowserPushDeliveryService
                 $payload,
             );
         }
-
-        $delivered = 0;
-        $transientFailures = 0;
-        $expired = 0;
 
         try {
             foreach ($webPush->flush() as $report) {

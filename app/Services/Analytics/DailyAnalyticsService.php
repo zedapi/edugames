@@ -17,6 +17,7 @@ use App\Services\Games\GuestPlayExperiment;
 use App\Support\GuestBinding;
 use App\Support\GuestNetworkExclusions;
 use App\Support\RequestCountry;
+use App\Support\SafeExternalFailure;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -512,11 +513,12 @@ class DailyAnalyticsService
                 // One unfoldable day must not abandon the six older ones behind it: the
                 // recovery window is the whole point of the loop. The date is named so
                 // the run can be repeated for exactly that day.
-                report($e);
+                report($e::class === \RuntimeException::class && str_starts_with($e->getMessage(), 'analytics.')
+                    ? $e
+                    : new \RuntimeException('analytics.flush_day_failed: '.$e::class));
                 Log::error('analytics.flush_day_failed', [
                     'date' => $date->toDateString(),
-                    'exception' => $e::class,
-                    'message' => $e->getMessage(),
+                    ...SafeExternalFailure::context($e),
                 ]);
 
                 continue;

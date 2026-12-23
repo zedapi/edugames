@@ -4,7 +4,6 @@ namespace App\Services\Billing\Webhooks;
 
 use App\Enums\PaymentStatus;
 use App\Enums\SubscriptionStatus;
-use App\Exceptions\Billing\PromoLimitReachedException;
 use App\Models\Notification;
 use App\Models\NotificationRecipient;
 use App\Models\Payment;
@@ -19,6 +18,7 @@ use App\Models\WebhookEvent;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\FreeSubscriptionService;
 use App\Services\Billing\PaymentEventRecorder;
+use App\Services\Billing\ProviderCancellationService;
 use App\Services\Billing\Providers\LemonSqueezyClient;
 use App\Services\Billing\Providers\LemonSqueezyStores;
 use App\Services\Billing\Refunds\RefundGatewayResult;
@@ -27,6 +27,7 @@ use App\Services\Billing\SubscriptionQueue;
 use App\Services\Billing\WebhookAuditService;
 use App\Support\Localization;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
@@ -43,6 +44,14 @@ class LemonSqueezyWebhookService
      * in-request answer for anything slower.
      */
     private const WEBHOOK_PROVIDER_CALL_TIMEOUT = 5;
+
+    private const DEFERRED_AFTER_MINUTES = 5;
+
+    private const DEFERRED_MAX_ATTEMPTS = 36;
+
+    private const DEFERRED_BATCH = 100;
+
+    private const FAILED_LOOKBACK_DAYS = 7;
 
     /**
      * Events the provider sends again for the same resource, each carrying new state. One
@@ -89,6 +98,7 @@ class LemonSqueezyWebhookService
         private readonly LemonSqueezyClient $client,
         private readonly PaymentEventRecorder $events,
         private readonly FreeSubscriptionService $freeSubscriptions,
+        private readonly ProviderCancellationService $cancellations,
     ) {}
 
     public function handle(Request $request): JsonResponse
@@ -190,6 +200,7 @@ class LemonSqueezyWebhookService
                 'subscription_payment_success' => $this->subscriptionPaymentSuccess($payload, $attributes, $auditId),
                 'subscription_payment_recovered' => $this->recoveryObserved($payload, $auditId),
                 'subscription_payment_failed' => $this->subscriptionPaymentFailed($payload, $attributes, $auditId),
+                'dispute_created', 'dispute_resolved' => $this->disputeObserved($eventName, $payload, $attributes, $auditId),
                 'subscription_payment_refunded', 'order_refunded' => $this->refundObserved($eventName, $payload, $attributes, $auditId),
                 default => $this->eventIgnored($payload, $auditId),
             };
@@ -202,6 +213,119 @@ class LemonSqueezyWebhookService
 
             throw $exception;
         }
+    }
+
+    /**
+     * @return array{settled:int, pending:int, alerted:int}
+     */
+    public function settleDeferredEvents(): array
+    {
+        $counts = ['settled' => 0, 'pending' => 0, 'alerted' => 0];
+        $open = WebhookEvent::query()
+            ->where('provider_id', $this->checkout->resolveProviderRow(self::PROVIDER_CODE)->getKey())
+            ->where('status', WebhookEvent::STATUS_RECEIVED)
+            ->whereNull('alerted_at');
+
+        $deferred = (clone $open)
+            ->where('retry_requested_at', '<=', now()->subMinutes(self::DEFERRED_AFTER_MINUTES))
+            ->orderBy('retry_attempts')
+            ->orderBy('id')
+            ->limit(self::DEFERRED_BATCH)
+            ->get();
+
+        foreach ($deferred as $event) {
+            $event->increment('retry_attempts');
+
+            try {
+                $this->settleDeferred($event);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+
+            if ($event->refresh()->status !== WebhookEvent::STATUS_RECEIVED) {
+                $counts['settled']++;
+            } elseif ((int) $event->getAttribute('retry_attempts') >= self::DEFERRED_MAX_ATTEMPTS) {
+                $this->alertUnsettled($event, 'retries_exhausted');
+                $counts['alerted']++;
+            } else {
+                $counts['pending']++;
+            }
+        }
+
+        $failed = (clone $open)
+            ->whereNull('retry_requested_at')
+            ->whereBetween('created_at', [now()->subDays(self::FAILED_LOOKBACK_DAYS), now()->subHour()])
+            ->limit(self::DEFERRED_BATCH)
+            ->get();
+
+        foreach ($failed as $event) {
+            $this->alertUnsettled($event, 'handler_failed');
+            $counts['alerted']++;
+        }
+
+        return $counts;
+    }
+
+    private function settleDeferred(WebhookEvent $event): void
+    {
+        $payload = $event->payload ?? [];
+        $attributes = data_get($payload, 'data.attributes');
+        $attributes = is_array($attributes) ? $attributes : [];
+        $storeKey = $this->resolveDeliveryStore(
+            array_map(strval(...), array_keys(LemonSqueezyStores::secrets())),
+            trim((string) ($attributes['store_id'] ?? '')),
+        );
+
+        if ($storeKey === null) {
+            return;
+        }
+
+        $this->deliveryStoreKey = $storeKey;
+        $auditId = (string) $event->external_event_id;
+
+        match (strtolower(trim((string) data_get($payload, 'meta.event_name')))) {
+            'subscription_created' => $this->subscriptionCreated($payload, $attributes, $auditId),
+            'subscription_payment_success' => $this->settleDeferredRenewal($payload, $attributes, $auditId),
+            default => null,
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $attributes
+     */
+    private function settleDeferredRenewal(array $payload, array $attributes, string $auditId): JsonResponse
+    {
+        $subscription = $this->resolveSubscription(trim((string) ($attributes['subscription_id'] ?? '')));
+
+        if (! $subscription instanceof Subscription) {
+            return $this->eventRefused($payload, $auditId, 'subscription_unmatched');
+        }
+
+        if (SubscriptionStatus::normalize($subscription->status)->isTerminal()) {
+            return $this->eventRefused($payload, $auditId, 'subscription_terminal', subscription: $subscription);
+        }
+
+        return $this->settleRenewalPeriod(
+            $subscription,
+            $payload,
+            $auditId,
+            'renewal_recorded',
+            $this->parseDate($attributes['created_at'] ?? null),
+        );
+    }
+
+    private function alertUnsettled(WebhookEvent $event, string $reason): void
+    {
+        Log::error('billing.lemon_squeezy.webhook_unsettled', ['webhook_event_id' => $event->getKey(), 'reason' => $reason]);
+        $this->events->record(
+            PaymentEvent::WEBHOOK_UNSETTLED,
+            PaymentEvent::SEVERITY_ERROR,
+            providerCode: self::PROVIDER_CODE,
+            externalId: (string) $event->external_event_id,
+            context: ['reason' => $reason, 'webhook_event_id' => $event->getKey()],
+        );
+        $event->forceFill(['alerted_at' => now()])->save();
     }
 
     /**
@@ -271,41 +395,55 @@ class LemonSqueezyWebhookService
             return $this->eventRefused($payload, $auditId, 'missing_order_reference');
         }
 
-        try {
-            // One transaction and one lock scope: the charge row and the entitlement it
-            // pays for are written together or not at all.
-            DB::transaction(function () use ($intent, $externalId, $payload): void {
-                $locked = PaymentIntent::query()
-                    ->with(['payment', 'plan', 'provider', 'user'])
-                    ->whereKey($intent->getKey())
-                    ->lockForUpdate()
-                    ->firstOrFail();
+        // One transaction and one lock scope: the charge row and the entitlement it
+        // pays for are written together or not at all.
+        DB::transaction(function () use ($intent, $externalId, $payload): void {
+            $locked = PaymentIntent::query()
+                ->with(['payment', 'plan', 'provider', 'user'])
+                ->whereKey($intent->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-                if ($locked->payment !== null) {
-                    Payment::query()->whereKey($locked->payment->getKey())->lockForUpdate()->first();
-                }
+            if ($locked->payment !== null) {
+                Payment::query()->whereKey($locked->payment->getKey())->lockForUpdate()->first();
+            }
 
-                $confirmed = $this->checkout->confirmPaid($locked, $externalId, $this->checkout->safeProviderPayload($payload));
-                $this->stampDeliveryStore($confirmed->payment);
-                $this->checkout->syncProviderTransaction(
-                    $confirmed->load(['payment', 'provider']),
-                    self::PROVIDER_CODE,
-                    $externalId,
-                    'paid',
-                    $payload,
-                );
-            });
-        } catch (PromoLimitReachedException) {
-            $intent->payment?->forceFill(['status' => PaymentStatus::Cancelled])->save();
-            $intent->forceFill(['status' => 'cancelled'])->save();
-            $this->audit->record(self::PROVIDER_CODE, $auditId, $payload, 'processed');
-
-            return $this->ok('promo_limit_reached');
-        }
+            $confirmed = $this->checkout->confirmPaid($locked, $externalId, $this->checkout->safeProviderPayload($payload));
+            $this->stampDeliveryStore($confirmed->payment);
+            $this->checkout->syncProviderTransaction(
+                $confirmed->load(['payment', 'provider']),
+                self::PROVIDER_CODE,
+                $externalId,
+                'paid',
+                $payload,
+            );
+        });
 
         $this->audit->record(self::PROVIDER_CODE, $auditId, $payload, 'processed');
 
         return $this->ok('activated');
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $attributes
+     */
+    private function disputeObserved(string $eventName, array $payload, array $attributes, string $auditId): JsonResponse
+    {
+        $resourceId = trim((string) data_get($payload, 'data.id'));
+
+        Log::error('lemon_squeezy.payment_dispute', ['event' => $eventName, 'resource_id' => $resourceId]);
+        $this->events->record(
+            PaymentEvent::PAYMENT_DISPUTE,
+            PaymentEvent::SEVERITY_ERROR,
+            providerCode: self::PROVIDER_CODE,
+            amountMinor: $this->minorValue($attributes['amount'] ?? null),
+            externalId: $resourceId,
+            context: ['event' => $eventName, 'order_id' => (string) ($attributes['order_id'] ?? '')],
+        );
+        $this->audit->record(self::PROVIDER_CODE, $auditId, $payload, 'processed');
+
+        return $this->ok('dispute_recorded');
     }
 
     /**
@@ -349,12 +487,22 @@ class LemonSqueezyWebhookService
             return $this->eventRefused($payload, $auditId, 'missing_subscription_id');
         }
 
+        $heldFor = match (true) {
+            data_get($intent->metadata, CheckoutService::DUPLICATE_PURCHASE) === true => Subscription::PROVIDER_DUPLICATE_REASON,
+            data_get($intent->metadata, CheckoutService::CLOSED_ACCOUNT_CHARGE) === true => Subscription::PROVIDER_CLOSED_ACCOUNT_REASON,
+            default => null,
+        };
+
+        if ($heldFor !== null) {
+            return $this->holdSubscription($intent, $heldFor, $payload, $attributes, $auditId, $providerSubscriptionId);
+        }
+
         $subscription = $intent->subscription;
 
         // The order confirmation owns activation; without it there is no local row to
         // hold the durable key, so the provider is asked to redeliver.
         if (! $subscription instanceof Subscription) {
-            return $this->retryLater('subscription_not_activated_yet', [
+            return $this->retryLater($auditId, 'subscription_not_activated_yet', [
                 'event' => 'subscription_created',
                 'provider_subscription_id' => $providerSubscriptionId,
                 'intent' => $intent->public_id,
@@ -363,8 +511,8 @@ class LemonSqueezyWebhookService
 
         $linked = null;
 
-        $response = DB::transaction(function () use ($subscription, $payload, $attributes, $auditId, $providerSubscriptionId, &$linked): JsonResponse {
-            User::query()->whereKey($subscription->user_id)->lockForUpdate()->first();
+        $response = DB::transaction(function () use ($intent, $subscription, $payload, $attributes, $auditId, $providerSubscriptionId, &$linked): JsonResponse {
+            $owner = User::withTrashed()->whereKey($subscription->user_id)->lockForUpdate()->first();
             $locked = Subscription::query()
                 ->with(['user', 'plan'])
                 ->whereKey($subscription->getKey())
@@ -381,19 +529,21 @@ class LemonSqueezyWebhookService
                     'subscription_id' => $locked->getKey(),
                 ]);
 
-                return $this->eventRefused($payload, $auditId, 'subscription_already_linked', subscription: $locked);
+                return $this->refuseAndHold($intent, $locked, 'subscription_already_linked', $payload, $attributes, $auditId, $providerSubscriptionId);
             }
 
             // A row the provider already ended and O-111 gave back to the free grant has had its key
             // cleared; relinking it would let the provider end the grant a second time (QA-08).
             if ($linked === '' && $locked->plan?->code === FreeSubscriptionService::PLAN_CODE) {
-                return $this->eventRefused($payload, $auditId, 'subscription_returned_to_free', subscription: $locked);
+                return $this->refuseAndHold($intent, $locked, 'subscription_returned_to_free', $payload, $attributes, $auditId, $providerSubscriptionId);
             }
 
             // A refund settled before this delivery is terminal here exactly as it is for the
             // state events: a late `subscription_created` may not link or revive it (ARCH-02).
             if ($locked->hasStatus(SubscriptionStatus::Refunded)) {
-                return $this->eventRefused($payload, $auditId, 'subscription_refunded', subscription: $locked);
+                return $linked === ''
+                    ? $this->refuseAndHold($intent, $locked, 'subscription_refunded', $payload, $attributes, $auditId, $providerSubscriptionId)
+                    : $this->eventRefused($payload, $auditId, 'subscription_refunded', subscription: $locked);
             }
 
             $unordered = $this->answerUnorderedProviderState(
@@ -446,6 +596,10 @@ class LemonSqueezyWebhookService
                 $this->applyProviderPeriod($locked, $attributes);
             }
 
+            if ($owner instanceof User && ($owner->trashed() || $owner->isBanned())) {
+                $this->cancellations->requestFor($locked);
+            }
+
             if (! $statusMapped) {
                 return $this->eventRefused($payload, $auditId, 'status_unmapped');
             }
@@ -466,6 +620,84 @@ class LemonSqueezyWebhookService
         }
 
         return $response;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $attributes
+     */
+    private function holdSubscription(PaymentIntent $intent, string $reason, array $payload, array $attributes, string $auditId, string $providerSubscriptionId): JsonResponse
+    {
+        return DB::transaction(function () use ($intent, $reason, $payload, $attributes, $auditId, $providerSubscriptionId): JsonResponse {
+            User::query()->whereKey($intent->user_id)->lockForUpdate()->first();
+
+            if (! Subscription::query()->where('provider_subscription_id', $providerSubscriptionId)->exists()) {
+                $this->createHeldRow($intent, $reason, $attributes, $providerSubscriptionId);
+            }
+
+            $this->audit->record(self::PROVIDER_CODE, $auditId, $payload, 'processed');
+
+            return $this->ok($reason === Subscription::PROVIDER_DUPLICATE_REASON ? 'duplicate_subscription_held' : 'closed_account_subscription_held');
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function createHeldRow(PaymentIntent $intent, string $reason, array $attributes, string $providerSubscriptionId): void
+    {
+        $customerId = trim((string) ($attributes['customer_id'] ?? ''));
+        $variantId = trim((string) ($attributes['variant_id'] ?? ''));
+        $row = Subscription::query()->create([
+            'user_id' => $intent->user_id,
+            'plan_id' => $intent->plan_id,
+            'status' => SubscriptionStatus::Cancelled->value,
+            'source' => 'payment',
+            'cancelled_at' => now(),
+            'cancel_at_period_end' => $this->providerHasEnded($attributes),
+            'cancellation_reason' => $reason,
+            'auto_renew' => false,
+            'price_currency' => strtoupper(trim((string) $intent->currency)) ?: null,
+            'store_key' => $this->deliveryStoreKey !== '' ? $this->deliveryStoreKey : null,
+            'provider_variant_id' => $variantId !== '' ? $variantId : null,
+            'provider_subscription_id' => $providerSubscriptionId,
+            'provider_customer_id' => $customerId !== '' ? $customerId : null,
+        ]);
+
+        $this->rememberProviderStateTime($row, $attributes);
+        $this->cancellations->requestFor($row);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $attributes
+     */
+    private function refuseAndHold(PaymentIntent $intent, Subscription $linked, string $result, array $payload, array $attributes, string $auditId, string $providerSubscriptionId): JsonResponse
+    {
+        $existing = Subscription::query()->where('provider_subscription_id', $providerSubscriptionId)->first();
+
+        if ($existing instanceof Subscription && $existing->isProviderHeld()) {
+            $this->audit->record(self::PROVIDER_CODE, $auditId, $payload, WebhookEvent::STATUS_REFUSED);
+
+            return $this->ok($result);
+        }
+
+        if (! $existing instanceof Subscription) {
+            $this->createHeldRow($intent, Subscription::PROVIDER_UNLINKED_REASON, $attributes, $providerSubscriptionId);
+        }
+
+        return $this->eventRefused($payload, $auditId, $result, $existing === null ? PaymentEvent::SEVERITY_ERROR : PaymentEvent::SEVERITY_WARNING, $intent, $linked);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function providerHasEnded(array $attributes): bool
+    {
+        $state = $this->mapProviderStatus($attributes);
+
+        return $state !== null
+            && ($state['cancel_at_period_end'] || ($state['status'] === SubscriptionStatus::Expired && ! ($state['suspended'] ?? false)));
     }
 
     /**
@@ -509,6 +741,14 @@ class LemonSqueezyWebhookService
             // onto a refunded row (SEC-01).
             if ($locked->hasStatus(SubscriptionStatus::Refunded)) {
                 return $this->eventRefused($payload, $auditId, 'subscription_refunded', subscription: $locked);
+            }
+
+            if ($locked->isProviderHeld()) {
+                $locked->forceFill(['cancel_at_period_end' => $this->providerHasEnded($attributes)])->save();
+                $this->rememberProviderStateTime($locked, $attributes);
+                $this->audit->record(self::PROVIDER_CODE, $auditId, $payload, 'processed');
+
+                return $this->ok('held_subscription_synced');
             }
 
             $grantedAccess = SubscriptionStatus::normalize($locked->status)->grantsAccess();
@@ -779,7 +1019,8 @@ class LemonSqueezyWebhookService
         // recording a renewal against it would activate the free plan as a paid one. The
         // charge is left visible in the audit row instead of written to a dead subscription.
         // A suspension is the exception: the provider recovers it with exactly this charge.
-        $terminal = SubscriptionStatus::normalize($subscription->status)->isTerminal();
+        $duplicate = $subscription->isProviderHeld();
+        $terminal = ! $duplicate && SubscriptionStatus::normalize($subscription->status)->isTerminal();
 
         if ($terminal && ! $this->recoversSuspension($subscription, $attributes)) {
             Log::warning('lemon_squeezy.webhook_refused', [
@@ -788,7 +1029,13 @@ class LemonSqueezyWebhookService
                 'status' => $subscription->statusValue(),
             ]);
 
-            return $this->eventRefused($payload, $auditId, 'subscription_terminal');
+            return $this->eventRefused(
+                $payload,
+                $auditId,
+                'subscription_terminal',
+                $subscription->user === null ? PaymentEvent::SEVERITY_ERROR : PaymentEvent::SEVERITY_WARNING,
+                subscription: $subscription,
+            );
         }
 
         // Same unit as the first charge's `amount_minor`, or every renewal is a discrepancy.
@@ -799,7 +1046,13 @@ class LemonSqueezyWebhookService
         if ($total <= 0 || $plan === null || $user === null) {
             Log::warning('lemon_squeezy.webhook_refused', ['reason' => 'renewal_context_incomplete']);
 
-            return $this->eventRefused($payload, $auditId, 'renewal_context_incomplete');
+            return $this->eventRefused(
+                $payload,
+                $auditId,
+                'renewal_context_incomplete',
+                $user === null ? PaymentEvent::SEVERITY_ERROR : PaymentEvent::SEVERITY_WARNING,
+                subscription: $subscription,
+            );
         }
 
         $externalId = $this->externalReference($payload, $attributes);
@@ -822,13 +1075,25 @@ class LemonSqueezyWebhookService
             return $this->eventRefused($payload, $auditId, 'renewal_currency_unreadable', PaymentEvent::SEVERITY_ERROR, subscription: $subscription);
         }
 
-        $this->reportRenewalCurrencyUnexpected($subscription, $declaredCurrency, $total, $externalId);
-        $this->reportRenewalAmountDiscrepancy($subscription, $attributes, $total, $externalId);
+        if (! $duplicate) {
+            $this->reportRenewalCurrencyUnexpected($subscription, $declaredCurrency, $total, $externalId);
+            $this->reportRenewalAmountDiscrepancy($subscription, $attributes, $total, $externalId);
+        }
 
         $recorded = $this->recordRenewalCharge($subscription, $user, $plan, $total, $externalId, $payload, $terminal ? $attributes : null);
 
         if ($recorded === null) {
             return $this->eventRefused($payload, $auditId, 'subscription_terminal');
+        }
+
+        if ($duplicate) {
+            if ($recorded) {
+                $this->reportDuplicateCharge($subscription, $total, $externalId);
+            }
+
+            $this->audit->record(self::PROVIDER_CODE, $auditId, $payload, 'processed');
+
+            return $this->ok('duplicate_charge_recorded');
         }
 
         return $this->settleRenewalPeriod(
@@ -837,6 +1102,23 @@ class LemonSqueezyWebhookService
             $auditId,
             $recorded ? 'renewal_recorded' : 'renewal_already_recorded',
             $this->parseDate($attributes['created_at'] ?? null),
+        );
+    }
+
+    private function reportDuplicateCharge(Subscription $subscription, int $total, string $externalId): void
+    {
+        Log::error('billing.lemon_squeezy.duplicate_subscription_charged', [
+            'subscription_id' => $subscription->getKey(),
+            'external_id' => $externalId,
+        ]);
+        $this->events->record(
+            PaymentEvent::DUPLICATE_SUBSCRIPTION_CHARGED,
+            PaymentEvent::SEVERITY_ERROR,
+            providerCode: self::PROVIDER_CODE,
+            payment: $this->findRenewalIntent($externalId)?->payment,
+            subscription: $subscription,
+            amountMinor: $total,
+            externalId: $externalId,
         );
     }
 
@@ -962,7 +1244,7 @@ class LemonSqueezyWebhookService
         $fresh = $subscription->fresh();
 
         if (! $this->applyStoredRenewalPeriod($fresh, $issuedAt) && ! $this->refreshPeriodFromProvider($fresh)) {
-            return $this->retryLater('renewal_period_unresolved', [
+            return $this->retryLater($auditId, 'renewal_period_unresolved', [
                 'event' => 'subscription_payment_success',
                 'subscription_id' => $subscription->getKey(),
                 'provider_subscription_id' => (string) $subscription->provider_subscription_id,
@@ -993,11 +1275,11 @@ class LemonSqueezyWebhookService
             return false;
         }
 
-        $subscription->forceFill([
+        $this->writeProviderPeriodUnderLock($subscription, [
             'renews_at' => $renewsAt,
             'current_period_ends_at' => $renewsAt,
             'ends_at' => $renewsAt,
-        ])->save();
+        ]);
 
         return true;
     }
@@ -1128,6 +1410,10 @@ class LemonSqueezyWebhookService
 
         if (! $subscription instanceof Subscription) {
             return $this->eventRefused($payload, $auditId, 'subscription_unmatched');
+        }
+
+        if ($subscription->isProviderHeld()) {
+            return $this->eventIgnored($payload, $auditId, 'held_subscription');
         }
 
         // A terminal row was already returned to the free plan, and `past_due` grants
@@ -1887,7 +2173,52 @@ class LemonSqueezyWebhookService
             $update['ends_at'] = $periodEnd;
         }
 
+        $this->writeProviderPeriod($subscription, $update);
+    }
+
+    /**
+     * @param  array<string, mixed>  $update
+     */
+    private function writeProviderPeriodUnderLock(Subscription $subscription, array $update): void
+    {
+        DB::transaction(function () use ($subscription, $update): void {
+            User::query()->whereKey($subscription->user_id)->lockForUpdate()->first();
+            $this->writeProviderPeriod($subscription, $update);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $update
+     */
+    private function writeProviderPeriod(Subscription $subscription, array $update): void
+    {
+        $previousEnd = $subscription->effectivePeriodEndsAt();
         $subscription->forceFill($update)->save();
+        $this->moveBoughtPeriods($subscription, $previousEnd);
+    }
+
+    private function moveBoughtPeriods(Subscription $subscription, ?CarbonInterface $previousEnd): void
+    {
+        $end = $subscription->effectivePeriodEndsAt();
+
+        if (! $subscription->grantsAccess() || $previousEnd === null || $end === null || $end->equalTo($previousEnd)) {
+            return;
+        }
+
+        $queued = SubscriptionQueue::queuedBehind($subscription, $previousEnd, lock: true)
+            ->map(fn (Subscription $row): int => (int) $row->getKey());
+
+        $bought = Payment::query()
+            ->whereIn('subscription_id', $queued->all())
+            ->where('status', PaymentStatus::Paid->value)
+            ->whereHas('intent', fn ($intent) => $intent->where('metadata->'.CheckoutService::QUEUED_PURCHASE, true));
+        $bought->getQuery()->lockForUpdate();
+
+        if ($queued->isEmpty() || ! $bought->exists()) {
+            return;
+        }
+
+        SubscriptionQueue::reflow($subscription, $previousEnd, $end, lapsed: true);
     }
 
     /**
@@ -1922,10 +2253,10 @@ class LemonSqueezyWebhookService
             return false;
         }
 
-        $subscription->forceFill([
+        $this->writeProviderPeriodUnderLock($subscription, [
             'current_period_ends_at' => $renewsAt,
             'ends_at' => $renewsAt,
-        ])->save();
+        ]);
 
         return true;
     }
@@ -2154,8 +2485,14 @@ class LemonSqueezyWebhookService
      *
      * @param  array<string, mixed>  $context
      */
-    private function retryLater(string $reason, array $context = []): JsonResponse
+    private function retryLater(string $auditId, string $reason, array $context = []): JsonResponse
     {
+        WebhookEvent::query()
+            ->where('provider_id', $this->checkout->resolveProviderRow(self::PROVIDER_CODE)->getKey())
+            ->where('external_event_id', $this->audit->eventKey(self::PROVIDER_CODE, $auditId))
+            ->whereNull('retry_requested_at')
+            ->update(['retry_requested_at' => now()]);
+
         Log::warning('billing.lemon_squeezy.webhook_retry_requested', [
             'reason' => $reason,
             ...$context,

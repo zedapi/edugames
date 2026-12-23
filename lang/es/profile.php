@@ -132,6 +132,7 @@ return [
     'account_delete_failed' => 'No se pudo eliminar la cuenta.',
     'account_deleted' => 'Su cuenta fue eliminada.',
     'account_delete_admin_forbidden' => 'Las cuentas de administrador no se pueden eliminar desde esta sección.',
+    'account_delete_organization_owner' => 'Tu cuenta es propietaria de un centro educativo. Primero pide a soporte que transfiera el centro a otro propietario y después elimina la cuenta.',
     'device_name_with_platform' => ':browser en :platform',
     'device_sessions' => 'Sesiones activas',
     'device_sessions_summary' => 'Revise cada inicio de sesión activo por separado, incluso los que tienen el mismo nombre de navegador.',

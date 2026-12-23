@@ -557,3 +557,21 @@ it('SEC-03 SEC-04 masks only the sensitive span in the AI log and keeps dates an
         ->and($redactor->maskForLog('my password is Qwerty123'))->not->toContain('Qwerty123')
         ->and($redactor->maskForLog('pasport AA1234567, telegram @qobilbek_uz'))->toBe('pasport [document], telegram [handle]');
 });
+
+it('counts the assistant day from local midnight, deleted tickets included', function (): void {
+    Ai::enable();
+    Ai::fakeAnswer();
+    config()->set('ai_support.daily_user_limit', 1);
+    $user = User::factory()->create();
+
+    $this->travelTo(Carbon\Carbon::parse('2026-11-17 20:00:00', 'Asia/Tashkent'));
+    Ai::createTicket($user);
+
+    $this->travelTo(Carbon\Carbon::parse('2026-11-18 00:30:00', 'Asia/Tashkent'));
+    $today = Ai::createTicket($user);
+    expect(AiSupportAttempt::query()->where('ticket_id', $today->getKey())->count())->toBe(1);
+
+    $today->delete();
+    $next = Ai::createTicket($user);
+    expect(AiSupportAttempt::query()->where('ticket_id', $next->getKey())->count())->toBe(0);
+});

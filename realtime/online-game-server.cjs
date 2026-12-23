@@ -1112,6 +1112,9 @@ function emitSocketEvent(socketId, eventName, payload) {
 
 const PUBLIC_ROOM_SIGN_IN_ERROR =
   "Ochiq roomga qo'shilish uchun tizimga kiring.";
+const SAME_ACCOUNT_ERROR =
+  "Bu room sizning hisobingizda ochilgan. Raqib boshqa hisobdan kirsin.";
+const REMATCH_PENDING_ERROR = "Qayta o'ynash boshlanmoqda.";
 
 function isRoomPublic(room) {
   return !!room && String(room.visibility || "") === lobby.VISIBILITY_PUBLIC;
@@ -2721,6 +2724,7 @@ function resetMatchState(room) {
   room.startedAt = Date.now();
   room.lastActivityAt = room.startedAt;
   room.pausedAt = 0;
+  room.resumeDeadlineAt = 0;
   room.resultPersisted = false;
 
   if (room.cleanupTimer) {
@@ -2976,6 +2980,22 @@ function advanceAfterAnswer(room, side) {
   maybeFinishByExhaustion(room);
 }
 
+function armResume(room) {
+  if (room.status !== "paused" || room.resumeDeadlineAt) return;
+  if (!room.players.host.connected || !room.players.guest.connected) return;
+  room.resumeDeadlineAt = Date.now() + cfg.matchGraceSeconds * 1000;
+}
+
+function resumeMatch(room) {
+  room.status = "active";
+  room.pausedAt = 0;
+  room.resumeDeadlineAt = 0;
+  syncLobbyEntry(room);
+  emitRoomState(room);
+  emitTick(room);
+  resumeQuestionFlow(room);
+}
+
 function attachSocketToRoomSide(socket, room, side, identityId) {
   var player = room.players[side];
   if (!player) return;
@@ -3020,6 +3040,7 @@ function attachSocketToRoomSide(socket, room, side, identityId) {
   });
 
   clearDisconnectTimer(room.code, side);
+  armResume(room);
   emitToSide(room, side, "room:you", {
     side: side,
     code: room.code,
@@ -3302,6 +3323,11 @@ function ensureHostSocketInRoom(socket) {
   }
 
   return ensureSocketInRoom(socket, "host");
+}
+
+function holdsHostSeat(room, session) {
+  var uid = toInt(session.uid, 0, 0);
+  return uid > 0 && uid === toInt(room.players.host.userId, 0, 0);
 }
 
 function ensureIdentityCanEnterNewRoom(identityId, socketId, ack) {
@@ -4409,6 +4435,14 @@ io.on("connection", function (socket) {
         return;
       }
 
+      if (!socket.connected || socketPresence.has(socket.id)) {
+        reply({ ok: false, error: "Avval hozirgi roomdan chiqing." });
+        return;
+      }
+      if (!ensureIdentityCanEnterNewRoom(identityId, socket.id, reply)) {
+        return;
+      }
+
       var code = generateUniqueRoomCode();
       var createdAt = Date.now();
       var waitTimeoutSec =
@@ -4423,6 +4457,8 @@ io.on("connection", function (socket) {
         waitDeadlineAt: createdAt + waitTimeoutSec * 1000,
         startedAt: 0,
         pausedAt: 0,
+        resumeDeadlineAt: 0,
+        rematchPending: false,
         endedAt: 0,
         cleanupTimer: null,
         persistPromise: null,
@@ -4621,6 +4657,11 @@ io.on("connection", function (socket) {
       return;
     }
 
+    if (holdsHostSeat(room, session)) {
+      reply({ ok: false, error: SAME_ACCOUNT_ERROR });
+      return;
+    }
+
     // Before the ack: the window in which two clients both see a room that is
     // already filled closes at the earliest point the join is certain.
     delistRoom(room);
@@ -4727,6 +4768,11 @@ io.on("connection", function (socket) {
 
     if (isRoomPublic(room) && !session.authenticated) {
       reply({ ok: false, error: PUBLIC_ROOM_SIGN_IN_ERROR });
+      return;
+    }
+
+    if (holdsHostSeat(room, session)) {
+      reply({ ok: false, error: SAME_ACCOUNT_ERROR });
       return;
     }
 
@@ -4886,14 +4932,32 @@ io.on("connection", function (socket) {
       return;
     }
 
+    if (room.rematchPending) {
+      reply({ ok: false, error: REMATCH_PENDING_ERROR });
+      return;
+    }
+
     if (!guest.ready) {
       guest.ready = true;
     }
 
+    room.rematchPending = true;
     try {
       await persistFinishedMatch(room);
     } catch (_) {
       room.resultPersisted = false;
+    } finally {
+      room.rematchPending = false;
+    }
+
+    if (
+      rooms.get(room.code) !== room ||
+      room.status !== "finished" ||
+      !room.players.host.connected ||
+      !room.players.guest.connected
+    ) {
+      reply({ ok: false, error: "2-o'yinchi roomdan chiqib ketgan." });
+      return;
     }
 
     delistRoom(room);
@@ -4931,12 +4995,7 @@ io.on("connection", function (socket) {
       return;
     }
 
-    room.status = "active";
-    room.pausedAt = 0;
-    syncLobbyEntry(room);
-    emitRoomState(room);
-    emitTick(room);
-    resumeQuestionFlow(room);
+    resumeMatch(room);
     reply({ ok: true, state: makeState(room) });
   });
 
@@ -5301,6 +5360,7 @@ io.on("connection", function (socket) {
     player.socketId = "";
     player.disconnectedAt = Date.now();
     player.voiceEnabled = false;
+    room.resumeDeadlineAt = 0;
     emitVoicePresence(room);
 
     if (room.status === "active") {
@@ -5344,6 +5404,15 @@ setInterval(function () {
       getRoomWaitRemainingSec(room, nowMs) <= 0
     ) {
       closeRoomByWaitTimeout(room);
+      return;
+    }
+
+    if (
+      room.status === "paused" &&
+      room.resumeDeadlineAt &&
+      nowMs >= room.resumeDeadlineAt
+    ) {
+      resumeMatch(room);
       return;
     }
 

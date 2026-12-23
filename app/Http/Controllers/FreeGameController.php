@@ -87,6 +87,7 @@ class FreeGameController extends Controller
     {
         $this->freeGames->config($game);
         $this->ensureTrustedBrowserRequest($request);
+        $request->validate(FreeGameLeaderboardService::TEXT_FIELD_RULES);
         // A play counter anyone can increment without ever opening the page is
         // not a play counter.
         $this->freeGames->assertPlayToken($game, (string) $request->input('play_token', ''), $request->session());
@@ -131,6 +132,7 @@ class FreeGameController extends Controller
     {
         $this->freeGames->config($game);
         $this->ensureTrustedBrowserRequest($request);
+        $request->validate(FreeGameLeaderboardService::TEXT_FIELD_RULES);
 
         // Count the play only once the play token validated, as the tug-of-war round
         // service already does: a replayed or forged token must not inflate the counter.

@@ -226,13 +226,21 @@ class CdnMediaClient
             return;
         }
 
+        $this->deleteByUuid($uuid, (int) $asset->user_id);
+    }
+
+    public function deleteByUuid(string $uuid, int $userId): void
+    {
         $user = new User;
-        $user->forceFill(['id' => (int) $asset->user_id]);
+        $user->forceFill(['id' => $userId]);
 
         $path = $this->apiPath('/media/'.$uuid);
         $response = $this->send($user, 'DELETE', $path, ['media.delete', 'media.admin'],
             fn (PendingRequest $request): Response => $request->delete($this->url($path)));
-        $this->throwForCdnFailure($response);
+
+        if ($response->status() !== 404) {
+            $this->throwForCdnFailure($response);
+        }
     }
 
     /**

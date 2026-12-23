@@ -13,39 +13,46 @@ use Illuminate\Contracts\Validation\ValidationRule;
  */
 class PublicHttpsEndpoint implements ValidationRule
 {
+    public const PUBLIC = 'public';
+
+    public const FORBIDDEN = 'forbidden';
+
+    public const UNRESOLVED = 'unresolved';
+
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        $url = is_string($value) ? trim($value) : '';
-        $parts = parse_url($url);
+        if ($this->verdict(is_string($value) ? $value : '') !== self::PUBLIC) {
+            $fail(__('validation.url', ['attribute' => $attribute]));
+        }
+    }
+
+    public function verdict(string $url): string
+    {
+        $parts = parse_url(trim($url));
 
         if ($parts === false || ($parts['scheme'] ?? '') !== 'https' || ($parts['host'] ?? '') === '') {
-            $fail(__('validation.url', ['attribute' => $attribute]));
-
-            return;
+            return self::FORBIDDEN;
         }
 
-        $host = trim((string) $parts['host'], '[]');
-        $ips = $this->resolve($host);
+        $ips = $this->resolve(trim((string) $parts['host'], '[]'));
 
         if ($ips === []) {
-            $fail(__('validation.url', ['attribute' => $attribute]));
-
-            return;
+            return self::UNRESOLVED;
         }
 
         foreach ($ips as $ip) {
             if (! $this->isPublicIp($ip)) {
-                $fail(__('validation.url', ['attribute' => $attribute]));
-
-                return;
+                return self::FORBIDDEN;
             }
         }
+
+        return self::PUBLIC;
     }
 
     /**
      * @return list<string>
      */
-    private function resolve(string $host): array
+    protected function resolve(string $host): array
     {
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
             return [$host];
@@ -78,6 +85,6 @@ class PublicHttpsEndpoint implements ValidationRule
             $ip = substr($ip, 7);
         }
 
-        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
     }
 }

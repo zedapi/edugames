@@ -27,6 +27,40 @@ final class MediaAssetReferences
         'reading_passages' => 'cover_media_id',
     ];
 
+    /**
+     * Holders outside COLUMNS. Account erasure removes these uploads on purpose, so only the
+     * trashed-set sweep and the delete retry ask about them.
+     *
+     * @var list<array{string, string}>
+     */
+    public const OTHER_COLUMNS = [
+        ['profiles', 'avatar_media_id'],
+        ['library_books', 'pdf_media_id'],
+        ['library_books', 'cover_media_id'],
+        ['blog_categories', 'image_media_id'],
+        ['blog_posts', 'cover_image_media_id'],
+        ['support_attachments', 'media_id'],
+    ];
+
+    /**
+     * @param  list<int>  $assetIds
+     * @return list<int>
+     */
+    public static function otherReferencedIds(array $assetIds): array
+    {
+        $referenced = [];
+
+        foreach (array_chunk(array_values(array_unique($assetIds)), 500) as $chunk) {
+            foreach (self::OTHER_COLUMNS as [$table, $column]) {
+                foreach (DB::table($table)->whereIn($column, $chunk)->distinct()->pluck($column) as $id) {
+                    $referenced[(int) $id] = true;
+                }
+            }
+        }
+
+        return array_keys($referenced);
+    }
+
     public static function ensureNotPurged(int|string $identifier): void
     {
         // A plain read sees the save's older snapshot, which can still hold a purged row.
@@ -78,12 +112,12 @@ final class MediaAssetReferences
      * @param  callable(MediaAsset): void  $deleteFile
      * @param  list<int>  $exceptSetIds
      */
-    public static function purge(MediaAsset $asset, callable $deleteFile, array $exceptSetIds = []): bool
+    public static function purge(MediaAsset $asset, callable $deleteFile, array $exceptSetIds = [], bool $withOtherColumns = false): bool
     {
         $purged = false;
 
-        DB::afterCommit(function () use ($asset, $deleteFile, $exceptSetIds, &$purged): void {
-            $purged = self::purgeNow($asset, $deleteFile, $exceptSetIds);
+        DB::afterCommit(function () use ($asset, $deleteFile, $exceptSetIds, $withOtherColumns, &$purged): void {
+            $purged = self::purgeNow($asset, $deleteFile, $exceptSetIds, $withOtherColumns);
         });
 
         return $purged;
@@ -97,11 +131,11 @@ final class MediaAssetReferences
      * @param  callable(MediaAsset): void  $deleteFile
      * @param  list<int>  $exceptSetIds
      */
-    private static function purgeNow(MediaAsset $asset, callable $deleteFile, array $exceptSetIds): bool
+    private static function purgeNow(MediaAsset $asset, callable $deleteFile, array $exceptSetIds, bool $withOtherColumns): bool
     {
         $assetId = (int) $asset->getKey();
 
-        $purged = DB::transaction(function () use ($assetId, $exceptSetIds): ?MediaAsset {
+        $purged = DB::transaction(function () use ($assetId, $exceptSetIds, $withOtherColumns): ?MediaAsset {
             $row = MediaAsset::withTrashed()->whereKey($assetId)->lockForUpdate()->first();
 
             if (! $row instanceof MediaAsset) {
@@ -112,7 +146,7 @@ final class MediaAssetReferences
                 ? self::isReferenced($assetId)
                 : self::referencedIds([$assetId], $exceptSetIds) !== [];
 
-            if ($referenced) {
+            if ($referenced || ($withOtherColumns && self::otherReferencedIds([$assetId]) !== [])) {
                 Log::info('media.purge.skipped_referenced', ['media_asset_id' => $assetId]);
 
                 return null;

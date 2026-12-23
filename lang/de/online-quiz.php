@@ -163,7 +163,7 @@ return [
         'edit_subject_title' => 'Fragenset bearbeiten: :title',
         'edit_subject_description' => 'Aktualisieren Sie Titel und Kurznotiz des Fragensets.',
         'delete_subject_title' => 'Fragenset löschen?',
-        'delete_subject_text' => 'Dieses Fragenset und alle seine Fragen werden endgültig gelöscht.',
+        'delete_subject_text' => 'Dieses Fragenset, alle seine Fragen und die Ergebnisse seiner Spielrunden (Spielernamen, Punkte und Antworten) werden endgültig gelöscht.',
         'delete_subject_confirm' => 'Löschen',
         'questions_title' => 'Fragen: :title',
         'questions_description' => 'Fügen Sie Fragen mit vier Antwortmöglichkeiten hinzu und markieren Sie die richtige Antwort.',

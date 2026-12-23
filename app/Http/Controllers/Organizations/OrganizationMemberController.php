@@ -133,7 +133,7 @@ class OrganizationMemberController extends Controller
     public function destroy(Request $request, string $locale, OrganizationMember $member): RedirectResponse
     {
         $this->assertSameOrganization($request, $member);
-        Gate::authorize('manage', $member);
+        Gate::authorize('delete', $member);
 
         $this->seats->release($member, OrganizationMember::RELEASE_ADMIN_REMOVED);
 

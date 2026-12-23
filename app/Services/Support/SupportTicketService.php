@@ -1814,7 +1814,7 @@ class SupportTicketService
             'title' => __('support.notifications.closed_title', locale: $locale),
             'message' => __('support.notifications.closed_message', [
                 'number' => $ticket->number ?: $ticket->public_id,
-                'subject' => $ticket->subject,
+                'subject' => e($ticket->subject),
             ], $locale),
             'message_key' => null,
             'params' => [
@@ -1855,7 +1855,7 @@ class SupportTicketService
             'message' => trans_choice($messageKey, $count, [
                 'count' => $count,
                 'number' => $ticket->number ?: $ticket->public_id,
-                'subject' => $ticket->subject,
+                'subject' => e($ticket->subject),
             ], $locale),
             'message_key' => null,
             'params' => [
@@ -1886,7 +1886,7 @@ class SupportTicketService
             'title' => __('support.notifications.assignment_title', locale: $locale),
             'message' => __('support.notifications.assignment_message', [
                 'number' => $ticket->number ?: $ticket->public_id,
-                'subject' => $ticket->subject,
+                'subject' => e($ticket->subject),
             ], $locale),
             'message_key' => null,
             'params' => [

@@ -4,6 +4,7 @@ namespace App\Services\Media;
 
 use App\Models\MediaAsset;
 use App\Models\User;
+use App\Support\ImageMemoryBudget;
 use App\Support\UploadPolicy;
 use Closure;
 use Illuminate\Http\UploadedFile;
@@ -13,8 +14,6 @@ use RuntimeException;
 class ImageUploadService
 {
     private const WEBP_QUALITIES = [84, 80, 76];
-
-    private const ALLOCATOR_PAGE_BYTES = 4096;
 
     private const WEBP_OPTIMIZABLE_MIME_TYPES = [
         'image/jpeg',
@@ -119,7 +118,7 @@ class ImageUploadService
             return null;
         }
 
-        if (! $this->decodeFitsInMemory($width, $height, strlen($binary))) {
+        if (! ImageMemoryBudget::decodeFits($width, $height, strlen($binary))) {
             return null;
         }
 
@@ -158,42 +157,6 @@ class ImageUploadService
         imagedestroy($canvas);
 
         return $bestBinary;
-    }
-
-    private function decodeFitsInMemory(int $width, int $height, int $binaryBytes): bool
-    {
-        if ($width <= 0 || $height <= 0) {
-            return false;
-        }
-
-        $limit = $this->memoryLimitBytes();
-
-        if ($limit === null) {
-            return true;
-        }
-
-        $needed = $height * ($this->pageRounded(4 * $width) + $this->pageRounded($width) + 8)
-            + 4 * $width * $height
-            + 2 * $binaryBytes;
-
-        return memory_get_usage(true) + $needed < $limit;
-    }
-
-    private function pageRounded(int $bytes): int
-    {
-        return (int) ceil($bytes / self::ALLOCATOR_PAGE_BYTES) * self::ALLOCATOR_PAGE_BYTES;
-    }
-
-    private function memoryLimitBytes(): ?int
-    {
-        return self::parseMemoryLimit((string) ini_get('memory_limit'));
-    }
-
-    private static function parseMemoryLimit(string $setting): ?int
-    {
-        $limit = @ini_parse_quantity($setting);
-
-        return $limit > 0 ? $limit : null;
     }
 
     private function replaceExtension(string $filename, string $extension): string

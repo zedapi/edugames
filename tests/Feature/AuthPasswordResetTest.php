@@ -25,6 +25,7 @@ function passwordResetGrantSession(User $user, ?int $expiresAt = null, string $n
         'auth.password_reset_grant' => [
             'nonce' => $nonce,
             'expires_at' => $expiresAt ?? now()->addMinutes(15)->getTimestamp(),
+            'account' => hash('sha256', strtolower((string) $user->email).'|'.$user->password),
         ],
     ];
 }
@@ -84,7 +85,7 @@ it('rejects a replayed grant nonce after a successful reset', function (): void 
 
     // Re-arming the same nonce (e.g. a hijacked session copy) must fail: the
     // one-time grant was already consumed atomically.
-    $this->withSession($session)
+    $this->withSession(passwordResetGrantSession($user->fresh(), nonce: 'replayed-nonce'))
         ->post('/uz/forgot-password/reset', [
             'password' => 'Another456',
             'password2' => 'Another456',

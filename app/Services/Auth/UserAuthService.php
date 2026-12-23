@@ -34,6 +34,7 @@ class UserAuthService
         private readonly CampaignAttributionService $attribution,
         private readonly ReferralService $referrals,
         private readonly AccountRestoreService $restores,
+        private readonly AuthCodeService $codes,
     ) {}
 
     public function createPasswordUser(array $data, ConsentContext $consent): User
@@ -101,6 +102,7 @@ class UserAuthService
 
         if ($user->email_verified_at === null) {
             session(['auth.pending_verification_user_id' => $user->id]);
+            session()->forget('auth.pending_verification_via_google');
 
             throw ValidationException::withMessages([
                 'username' => __('auth.messages.email_not_verified'),
@@ -125,14 +127,22 @@ class UserAuthService
             ->first();
     }
 
-    public function updatePassword(User $user, string $password): void
+    public function updatePassword(User $user, string $password, bool $provesAddress = false): void
     {
+        $promoted = $provesAddress && $user->email_verified_at === null;
+
         $user->forceFill([
             'password' => Hash::make($password),
             'remember_token' => Str::random(60),
             'password_changed_at' => now(),
-            'email_verified_at' => $user->email_verified_at ?: now(),
+            'email_verified_at' => $user->email_verified_at ?: ($provesAddress ? now() : null),
         ])->save();
+
+        $this->codes->voidRecovery($user);
+
+        if ($promoted) {
+            $this->codes->voidEmailVerification($user);
+        }
     }
 
     public function findOrCreateGoogleUser(array $profile, ConsentContext $consent): User
@@ -274,6 +284,8 @@ class UserAuthService
                 $this->ensureIdentityFields($user, $email, $name, $updates);
 
                 if ($unverified) {
+                    $this->codes->voidRecovery($user);
+                    $this->codes->voidEmailVerification($user);
                     $this->devices->revokeAllSessionsForUser($user);
                 }
             }
@@ -309,10 +321,17 @@ class UserAuthService
             'profile' => $profile,
         ])->save();
 
+        $sameAddress = strtolower(trim((string) $social->user->email)) === $email;
+        $promoted = $sameAddress && $social->user->email_verified_at === null;
+
         $this->ensureIdentityFields($social->user, $email, $name, [
-            'email_verified_at' => $social->user->email_verified_at ?: now(),
+            'email_verified_at' => $social->user->email_verified_at ?: ($sameAddress ? now() : null),
             'registered_via' => $social->user->registered_via ?: 'google',
         ]);
+
+        if ($promoted) {
+            $this->codes->voidEmailVerification($social->user);
+        }
 
         return $social->user;
     }

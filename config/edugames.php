@@ -220,6 +220,7 @@ return [
     'auth' => [
         'verification_code_ttl_minutes' => 15,
         'verification_code_max_attempts' => 3,
+        'password_reset_code_max_attempts' => 20,
         'verification_reminder' => [
             'first_after_hours' => 24,
             'second_after_hours' => 72,
@@ -516,6 +517,8 @@ return [
         // record id and the panel link only, never the sender's name, address or text,
         // so no personal data reaches Telegram. Empty disables the ping.
         'telegram_chat_id' => env('TELEGRAM_CONTACT_CHAT_ID'),
+        'retention_days' => 365,
+        'prune_enabled' => (bool) env('CONTACT_MESSAGE_PRUNE_ENABLED', false),
     ],
 
     // Admin-managed: Settings -> Security.
@@ -560,6 +563,7 @@ return [
 
     // Admin-managed: Settings -> Security.
     'games' => [
+        'play_cooldown_seconds' => max(0, (int) env('GAME_PLAY_COOLDOWN_SECONDS', 60)),
         'tug_of_war' => [
             'security_enabled' => false,
             // Author credited on the built-in tug-of-war demo cards.
@@ -715,6 +719,8 @@ return [
             'recurring_renew_before_days' => 1,
             // Offer §4: the first attempt plus three retries (O-137).
             'recurring_max_failures' => 4,
+            'recurring_card_daily_limit' => max(1, (int) env('CLICK_RECURRING_CARD_DAILY_LIMIT', 5)),
+            'recurring_address_daily_limit' => max(1, (int) env('CLICK_RECURRING_ADDRESS_DAILY_LIMIT', 200)),
             // How long a card may sit unverified before the sweep deletes it here and at Click.
             // Longer than any SMS code stays valid, so it can only catch an abandoned step.
             'recurring_pending_ttl_minutes' => 60,

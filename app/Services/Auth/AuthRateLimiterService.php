@@ -86,8 +86,16 @@ class AuthRateLimiterService
             $requestKeys[] = 'password-reset.user|'.$ip.'|'.strtolower(trim((string) $user->username));
             $requestKeys[] = 'password-reset.user|'.$ip.'|'.strtolower(trim((string) $user->email));
 
-            $this->clearLimiterBuckets('auth.password-reset.verify', ['password-reset.verify|'.$ip.'|'.$user->getKey()]);
-            $this->clearLimiterBuckets('auth.password-reset.resend', ['password-reset.resend|'.$ip.'|'.$user->getKey()]);
+            $addressKey = hash('sha256', strtolower(trim((string) $user->email)));
+
+            $this->clearLimiterBuckets('auth.password-reset.verify', [
+                'password-reset.verify|'.$ip.'|'.$user->getKey(),
+                'password-reset.verify|'.$ip.'|'.$addressKey,
+            ]);
+            $this->clearLimiterBuckets('auth.password-reset.resend', [
+                'password-reset.resend|'.$ip.'|'.$user->getKey(),
+                'password-reset.resend|'.$ip.'|'.$addressKey,
+            ]);
             $this->clearLimiterBuckets('auth.password-reset.update', ['password-reset.update|'.$ip.'|'.$user->getKey()]);
         }
 

@@ -163,7 +163,7 @@ return [
         'edit_subject_title' => 'Editar conjunto de preguntas: :title',
         'edit_subject_description' => 'Actualice el título y la nota breve del conjunto de preguntas.',
         'delete_subject_title' => '¿Eliminar el conjunto de preguntas?',
-        'delete_subject_text' => 'Este conjunto de preguntas y todas sus preguntas se eliminarán de forma permanente.',
+        'delete_subject_text' => 'Este conjunto de preguntas, todas sus preguntas y los resultados de sus partidas (apodos, puntuaciones y respuestas de los jugadores) se eliminarán de forma permanente.',
         'delete_subject_confirm' => 'Eliminar',
         'questions_title' => 'Preguntas: :title',
         'questions_description' => 'Añada preguntas de cuatro opciones y marque la respuesta correcta.',

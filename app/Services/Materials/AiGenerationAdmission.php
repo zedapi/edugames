@@ -8,6 +8,7 @@ use App\Models\AiMaterialAttempt;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -26,7 +27,6 @@ class AiGenerationAdmission
 
     public function __construct(
         private readonly AiGenerationMeter $meter,
-        private readonly CrosswordUsageService $crosswordUsage,
         private readonly MaterialUsageService $materialUsage,
     ) {}
 
@@ -69,26 +69,24 @@ class AiGenerationAdmission
             }
 
             try {
-                $usage = match ($kind) {
-                    AiMaterialAttempt::KIND_PRESENTATION => $this->materialUsage->consume($user, PresentationAllowance::FEATURE),
-                    AiMaterialAttempt::KIND_TOPIC => $this->materialUsage->consume($user, 'topic'),
-                    default => $this->crosswordUsage->consume($user),
-                };
+                [$usage, $attempt] = DB::transaction(function () use ($user, $kind, $locale): array {
+                    $reservation = $this->materialUsage->reserve($user, AiMaterialAttempt::featureKeyFor($kind));
+
+                    return [$reservation['usage'], AiMaterialAttempt::query()->create([
+                        'public_id' => (string) Str::ulid(),
+                        'user_id' => $user->getKey(),
+                        'kind' => $kind,
+                        'status' => AiMaterialAttempt::STATUS_QUEUED,
+                        'in_flight_owner' => (string) $user->getKey(),
+                        'locale' => $locale,
+                        'feature_usage_id' => $reservation['feature_usage_id'],
+                        'usage_unit' => $reservation['usage_unit'],
+                    ])];
+                });
             } catch (MaterialLimitException $exception) {
                 // The synchronous path rendered this as today's 422; nothing between the
                 // reservation and the kernel renders it, so the refusal is returned here.
                 return AiGenerationAdmissionResult::refused($exception->getMessage(), 422);
-            }
-
-            try {
-                $attempt = AiMaterialAttempt::query()->create([
-                    'public_id' => (string) Str::ulid(),
-                    'user_id' => $user->getKey(),
-                    'kind' => $kind,
-                    'status' => AiMaterialAttempt::STATUS_QUEUED,
-                    'in_flight_owner' => (string) $user->getKey(),
-                    'locale' => $locale,
-                ]);
             } catch (UniqueConstraintViolationException) {
                 // The lock expired mid-section and another request claimed the slot; the
                 // index refuses what the count would have refused.
@@ -97,19 +95,13 @@ class AiGenerationAdmission
                     'kind' => $kind,
                 ]);
 
-                $this->withdrawReservation($user, $kind);
-
                 return AiGenerationAdmissionResult::refused(__('materials.errors.ai_in_flight'), 429);
             } catch (Throwable $exception) {
-                // The synchronous sibling rolls the reservation back on every throwable, so
-                // no insert failure may leave the month consumed with no row behind it.
                 Log::error('materials.ai.admission_insert_failed', [
                     'user_id' => $user->getKey(),
                     'kind' => $kind,
                     'error' => $exception::class,
                 ]);
-
-                $this->withdrawReservation($user, $kind);
 
                 return AiGenerationAdmissionResult::refused(__('materials.errors.ai_dispatch_failed'), 503);
             }
@@ -120,7 +112,7 @@ class AiGenerationAdmission
         try {
             RunAiMaterialGeneration::dispatch((int) $attempt->getKey(), $input, $context)->afterCommit();
         } catch (Throwable $exception) {
-            $this->withdraw($user, $kind, $attempt, $exception);
+            $this->withdraw($user, $attempt, $exception);
 
             return AiGenerationAdmissionResult::refused(__('materials.errors.ai_dispatch_failed'), 503);
         }
@@ -139,24 +131,7 @@ class AiGenerationAdmission
      * so the teacher keeps the allowance the reservation spent — the monthly attempt, or
      * the single lifetime presentation on FREE.
      */
-    private function withdrawReservation(User $user, string $kind): void
-    {
-        if ($kind === AiMaterialAttempt::KIND_PRESENTATION) {
-            $this->materialUsage->rollback($user, PresentationAllowance::FEATURE);
-
-            return;
-        }
-
-        if ($kind === AiMaterialAttempt::KIND_TOPIC) {
-            $this->materialUsage->rollback($user, 'topic');
-
-            return;
-        }
-
-        $this->crosswordUsage->rollback($user);
-    }
-
-    private function withdraw(User $user, string $kind, AiMaterialAttempt $attempt, Throwable $exception): void
+    private function withdraw(User $user, AiMaterialAttempt $attempt, Throwable $exception): void
     {
         Log::error('materials.ai.dispatch_failed', [
             'attempt_id' => $attempt->public_id,
@@ -165,6 +140,6 @@ class AiGenerationAdmission
         ]);
 
         $attempt->delete();
-        $this->withdrawReservation($user, $kind);
+        $this->materialUsage->refundAttempt($user, $attempt);
     }
 }

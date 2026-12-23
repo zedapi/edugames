@@ -132,6 +132,7 @@ return [
     'account_delete_failed' => 'Не удалось удалить аккаунт.',
     'account_deleted' => 'Ваш аккаунт удалён.',
     'account_delete_admin_forbidden' => 'Администраторский аккаунт нельзя удалить из этого раздела.',
+    'account_delete_organization_owner' => 'Ваш аккаунт является владельцем школы. Сначала попросите поддержку передать школу другому владельцу, затем удалите аккаунт.',
     'device_name_with_platform' => ':browser на :platform',
     'device_sessions' => 'Активные сеансы',
     'device_sessions_summary' => 'Проверяйте каждый активный вход отдельно, включая сеансы с одинаковым названием браузера.',

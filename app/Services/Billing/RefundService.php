@@ -1015,6 +1015,18 @@ class RefundService
                 ]);
             }
 
+            if (RefundRules::carriedIntoUpgrade($lockedPayment, locked: true)) {
+                Log::warning('billing.refund.refused', [
+                    'payment_id' => $lockedPayment->getKey(),
+                    'provider' => $lockedPayment->provider?->code,
+                    'reason' => 'refund_carried_into_upgrade',
+                ]);
+
+                throw ValidationException::withMessages([
+                    'refund' => __('admin.payments.errors.refund_carried_into_upgrade'),
+                ]);
+            }
+
             $reservedMinor = $refundRows
                 ->whereIn('status', [RefundGatewayResult::PROCESSING, RefundGatewayResult::PENDING_MANUAL_REVIEW, RefundGatewayResult::REFUNDED])
                 ->sum(fn (PaymentTransaction $row): int => (int) $row->amount_minor);
@@ -1229,7 +1241,9 @@ class RefundService
             && (int) $subscription->plan_id === (int) $freePlan->getKey()
             && (int) $subscription->plan_id !== (int) $lockedPayment->plan_id;
 
-        if ($subscription instanceof Subscription && ! $returnedToFree && RefundRules::refundEndsSubscription($lockedPayment)) {
+        if ($subscription instanceof Subscription && RefundRules::carriedIntoUpgrade($lockedPayment, locked: true)) {
+            $this->recordUnresolvedPeriod($subscription, $lockedPayment, 'spent_as_upgrade_credit');
+        } elseif ($subscription instanceof Subscription && ! $returnedToFree && RefundRules::refundEndsSubscription($lockedPayment)) {
 
             if (! $freePlan instanceof Plan) {
                 // The money is already back with the payer, so this cannot refuse the way
@@ -1254,7 +1268,11 @@ class RefundService
                 ];
             }
 
-            RefundRules::returnSubscriptionToFree($subscription, $freePlan, $reason);
+            if ($subscription->isProviderManaged()) {
+                RefundRules::returnSubscriptionToFree($subscription, $freePlan, $reason);
+            } else {
+                $this->removeRefundedTime($subscription, $lockedPayment, $freePlan, $reason);
+            }
         }
 
         $this->audit->record(
@@ -1286,6 +1304,140 @@ class RefundService
         $this->syncCommittedWithdrawalReviewFlags();
 
         return $lockedRefund->fresh(['payment', 'provider']) ?? $lockedRefund;
+    }
+
+    private function removeRefundedTime(Subscription $subscription, Payment $payment, ?Plan $freePlan, string $reason): void
+    {
+        $start = $payment->period_starts_at;
+        $end = $payment->period_ends_at;
+        $others = function () use ($subscription, $payment) {
+            $query = Payment::query()
+                ->where('subscription_id', $subscription->getKey())
+                ->whereKeyNot($payment->getKey());
+            $query->getQuery()->lockForUpdate();
+
+            return $query;
+        };
+
+        if ($start === null || $end === null) {
+            if ($others()->where('status', PaymentStatus::Paid->value)->withdrawalBalanceEligible()->exists()) {
+                $subscription->forceFill([
+                    'auto_renew' => false,
+                    'renewal_amount_minor' => null,
+                    'payment_method_id' => null,
+                ])->save();
+                $this->recordUnresolvedPeriod($subscription, $payment, 'period_not_stored');
+
+                return;
+            }
+
+            RefundRules::returnSubscriptionToFree($subscription, $freePlan, $reason);
+
+            return;
+        }
+
+        $now = now();
+        $currentEnd = $subscription->effectivePeriodEndsAt();
+        $removed = max(0, $end->getTimestamp() - ($start->greaterThan($now) ? $start : $now)->getTimestamp());
+        $newEnd = $currentEnd?->copy()->subSeconds($removed);
+
+        $rowStart = $subscription->current_period_starts_at;
+        $floor = $rowStart !== null && $rowStart->greaterThan($now) ? $rowStart : $now;
+
+        if ($newEnd === null || ! $newEnd->greaterThan($floor)) {
+            RefundRules::returnSubscriptionToFree($subscription, $freePlan, $reason);
+
+            return;
+        }
+
+        if ($removed > 0) {
+            $laterQuery = $others()->where('period_starts_at', '>=', $end);
+
+            foreach ($laterQuery->get() as $later) {
+                Payment::query()->whereKey($later->getKey())->update([
+                    'period_starts_at' => $later->period_starts_at?->copy()->subSeconds($removed),
+                    'period_ends_at' => $later->period_ends_at?->copy()->subSeconds($removed),
+                ]);
+            }
+
+            $subscription->forceFill([
+                'current_period_ends_at' => $newEnd,
+                'ends_at' => $newEnd,
+                'auto_renew' => false,
+                'renewal_amount_minor' => null,
+                'payment_method_id' => null,
+            ]);
+        }
+
+        if ((int) $subscription->plan_id === (int) $payment->plan_id) {
+            $running = $others()
+                ->where('status', PaymentStatus::Paid->value)
+                ->where('period_ends_at', '>', $now)
+                ->orderByDesc('period_ends_at')
+                ->orderByDesc('id')
+                ->get();
+
+            if (! $running->contains(fn (Payment $other): bool => (int) $other->plan_id === (int) $payment->plan_id)) {
+                $fallbackPlanId = $running->first()?->plan_id;
+
+                $planStands = $fallbackPlanId === null && $others()
+                    ->where('status', PaymentStatus::Paid->value)
+                    ->where('plan_id', $payment->plan_id)
+                    ->whereNull('period_ends_at')
+                    ->exists();
+                $fallbackPlanId ??= $planStands ? null : $this->planHeldBefore($subscription, (int) $payment->plan_id);
+
+                if ($freePlan !== null && (int) $fallbackPlanId === (int) $freePlan->getKey()) {
+                    $subscription->refresh();
+                    RefundRules::returnSubscriptionToFree($subscription, $freePlan, $reason);
+
+                    return;
+                }
+
+                if ($fallbackPlanId !== null) {
+                    $subscription->forceFill(['plan_id' => $fallbackPlanId]);
+                } elseif (! $planStands) {
+                    $this->recordUnresolvedPeriod($subscription, $payment, 'plan_not_resolved');
+                }
+            }
+        }
+
+        $subscription->save();
+
+        if ($removed > 0) {
+            SubscriptionQueue::reflow($subscription, $currentEnd, $newEnd);
+        }
+    }
+
+    private function planHeldBefore(Subscription $subscription, int $refundedPlanId): ?int
+    {
+        $query = Payment::query()
+            ->with('intent:id,metadata')
+            ->where('subscription_id', $subscription->getKey())
+            ->orderByDesc('paid_at')
+            ->orderByDesc('id');
+        $query->getQuery()->lockForUpdate();
+
+        return $query->get()
+            ->map(fn (Payment $payment): int => (int) data_get($payment->intent?->metadata, 'previous_plan_id'))
+            ->first(fn (int $planId): bool => $planId > 0 && $planId !== $refundedPlanId);
+    }
+
+    private function recordUnresolvedPeriod(Subscription $subscription, Payment $payment, string $reason): void
+    {
+        Log::error('billing.refund.period_unresolved', [
+            'payment_id' => $payment->getKey(),
+            'subscription_id' => $subscription->getKey(),
+            'reason' => $reason,
+        ]);
+
+        app(PaymentEventRecorder::class)->record(
+            PaymentEvent::REFUND_PERIOD_UNRESOLVED,
+            PaymentEvent::SEVERITY_ERROR,
+            payment: $payment,
+            subscription: $subscription,
+            context: ['reason' => $reason],
+        );
     }
 
     /**

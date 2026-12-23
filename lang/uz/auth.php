@@ -244,6 +244,7 @@ return [
         'mail_send_failed' => 'Email yuborilmadi. Keyinroq qayta urinib ko\'ring.',
         'email_cannot_receive_mail' => 'Bu manzil xat qabul qilmaydi — uni o\'zgartiring.',
         'registration_unavailable' => 'Ro\'yxatdan o\'tish vaqtincha mavjud emas. Birozdan keyin qayta urinib ko\'ring.',
+        'change_email_google' => "Ro'yxatdan o'tish Google orqali boshlangan, shuning uchun manzilni bu yerda o'zgartirib bo'lmaydi.",
         'resend_cooldown' => 'Yangi kod so\'rashdan oldin biroz kuting.',
         'too_many_attempts' => 'Juda ko\'p urinish bo\'ldi. :minutes daqiqadan keyin qayta urinib ko\'ring.',
         'request_rejected' => 'So\'rov xavfsizlik talablari bo\'yicha rad etildi.',

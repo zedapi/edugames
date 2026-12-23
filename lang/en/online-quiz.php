@@ -163,7 +163,7 @@ return [
         'edit_subject_title' => 'Edit question set: :title',
         'edit_subject_description' => 'Update the question set title and short note.',
         'delete_subject_title' => 'Delete question set?',
-        'delete_subject_text' => 'This question set and all of its questions will be deleted permanently.',
+        'delete_subject_text' => 'This question set, all of its questions and the results of its sessions (player nicknames, scores and answers) will be deleted permanently.',
         'delete_subject_confirm' => 'Delete',
         'questions_title' => 'Questions: :title',
         'questions_description' => 'Add four-choice questions and mark the correct answer.',
