@@ -218,6 +218,21 @@ it('refuses to resume once the purchase has been paid on another rail', function
     expect($content)->toContain('pending: null');
 });
 
+it('refuses to resume when an order opened earlier is paid later', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $earlier = pendingIntentFor($user, 'paynet');
+
+    $this->travel(5)->minutes();
+    $intent = pendingIntentFor($user);
+
+    $this->travel(1)->minutes();
+    $earlier->payment->forceFill(['status' => 'paid'])->save();
+
+    $this->actingAs($user)
+        ->postJson('/uz/checkout/resume', ['intent' => $intent->public_id])
+        ->assertStatus(422);
+});
+
 it('records no second checkout start when a payment is resumed', function (): void {
     $recorded = [];
     $this->partialMock(\App\Services\Analytics\DailyAnalyticsService::class, function ($mock) use (&$recorded): void {

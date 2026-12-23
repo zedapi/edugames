@@ -169,6 +169,23 @@ it('refuses the stale order at Click Prepare without opening a transaction', fun
     expect(PaymentTransaction::query()->where('external_id', '5003')->count())->toBe(0);
 });
 
+it('offers no way to continue an upgrade order whose credit no longer stands', function (): void {
+    $user = User::factory()->create(['username' => 'credit_buyer']);
+    settleOrder(creditOrder($user, 'plus'));
+    $basis = settleOrder(creditOrder($user, 'plus'));
+    $this->travel(1)->minutes();
+    $order = creditOrder($user, 'premium', 'paynet');
+    $result = '/en/payments/return/paynet?intent='.$order->public_id;
+    $resume = route('checkout.resume', ['locale' => 'en']);
+
+    $this->actingAs($user->fresh())->get($result)->assertOk()->assertSee($resume);
+
+    $basis->forceFill(['status' => PaymentStatus::Refunded, 'refunded_at' => now()])->save();
+
+    $this->get($result)->assertOk()->assertDontSee($resume);
+    $this->postJson('/en/checkout/resume', ['intent' => $order->public_id])->assertStatus(422);
+});
+
 it('refuses the second credited order at Paynet Perform', function (): void {
     $user = buyerWithPlus();
     $first = creditOrder($user, 'premium', 'paynet');
