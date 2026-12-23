@@ -790,9 +790,15 @@ sleep 1
 check "swap: an artifact replaced after its digest is read still deploys" pr deploy --artifact="$ART_SWAP"
 check "swap: the artifact at the path was replaced" cmp -s "$ART_SWAP" "$ART_CHANGED"
 check "swap: the release holds the hashed bytes, not the replacement" test "$(cat "$PR_BASE/current/VERSION" 2>/dev/null)" != changed
-check "swap: the recorded sha256 is the hashed one" logged " $(pr_active) deployed artifact:release-$SHORT_E.tar.gz sha256:$(sum_of "$ART_GOOD")" "$PR_BASE"
+check "swap: the recorded sha256 is the hashed one" logged " $(pr_active) deployed artifact:release-$SHORT_E.tar.gz sha256:$(sum_of "$ART_GOOD") artifact-swapped" "$PR_BASE"
+check "swap: the deploy names the path that no longer holds those bytes" printed "the bytes at $ART_SWAP are no longer the ones this release unpacked"
 check "swap: no hashed copy is left behind" test -z "$(find "$PR_BASE" -maxdepth 1 -name '.artifact.*')"
 check "swap: no partial directory" test -z "$(find "$PR_BASE/releases" -maxdepth 1 -name '*.partial')"
+
+sleep 1
+check "swap: a deploy whose artifact nothing touched succeeds" pr deploy --artifact="$ART_GOOD"
+check "swap: an untouched artifact is not recorded as swapped" logged " $(pr_active) deployed artifact:release-$SHORT_E.tar.gz sha256:$(sum_of "$ART_GOOD")" "$PR_BASE"
+check "swap: it says nothing about a swap" test "$(grep -c 'no longer the ones this release unpacked' "$STATE/last.out")" = 0
 
 sleep 1
 STAGE_HELD="$(pv_active)"
@@ -1185,7 +1191,7 @@ check "guard: the failure names the step and says it was before activation" said
 check "guard: the failure names the file to install" said "install deploy/nginx/dynamic-limit-zone.conf and retry"
 check "guard: a refused deploy reloads nothing" kept app-queue.service
 check "guard: the refusal is recorded as not activated" grep -q "deploy-failed realtime-nginx-preflight not-activated current:$GUARD_PREV\$" "$RT_BASE/release.log"
-check "guard: a refused deploy is not recorded as rolled back" test "$(grep -cE "rolled-back-to:$GUARD_PREV realtime-nginx-failed|$GUARD_PREV rollback-from:[0-9-]+ realtime-nginx-failed" "$RT_BASE/release.log")" = 0
+check "guard: a refused deploy is not recorded as rolled back" test "$(grep -cE "rolled-back-to:$GUARD_PREV realtime-nginx-failed|$GUARD_PREV rollback-from:[0-9a-f-]+ realtime-nginx-failed" "$RT_BASE/release.log")" = 0
 
 # A release that predates the renderer carries no installer, and the installed
 # snippet does not depend on the release, so a rollback to it must still finish:
