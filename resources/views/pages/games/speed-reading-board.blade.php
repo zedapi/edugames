@@ -225,14 +225,6 @@
                 {{ __('speed_reading.board.mode_hint_read_aloud') }}
             </p>
 
-            <p class="sread-hint" x-cloak x-show="phase === 'review'">
-                <x-menu.icon name="check" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                {{ __('speed_reading.board.review_hint') }}
-            </p>
-
-            @if ($readAloud !== \App\Services\Speech\ReadAloudAvailability::ABSENT)
-                <p class="sread-credit" x-cloak x-show="readAloudChosen || readAloudRun">{{ __('speed_reading.board.voice_credit') }}</p>
-            @endif
         </main>
 
         <div class="sread-controls">
@@ -270,7 +262,7 @@
                 {{ __('speed_reading.board.stop_reading') }}
             </button>
 
-            <div class="sread-duration sread-duration--pair sread-review" x-cloak x-show="phase === 'review'" role="group" aria-label="{{ __('speed_reading.board.review_group') }}">
+            <div class="sread-duration sread-review" x-cloak x-show="phase === 'review'" role="group" aria-label="{{ __('speed_reading.board.review_group') }}">
                 <button
                     type="button"
                     class="sread-duration__option"

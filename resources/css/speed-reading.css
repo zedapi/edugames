@@ -35,7 +35,6 @@ html.dark .sread-board::before {
     }
 }
 
-
 .sread-stage {
     position: relative;
     z-index: 1;
@@ -630,6 +629,14 @@ html.dark .sread-board::before {
     gap: 8px;
 }
 
+/* After the base rule, which it must win against: the review holds three states, and left
+   to auto-fit the grid has no width to fit against inside the flex bar, so it collapses to
+   one column and stacks them. Stacked, the group stands taller than the buttons beside it
+   and its last state falls under the sticky bar's own padding, off the viewport. */
+.sread-review {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .sread-duration__option {
     display: inline-flex;
     min-height: 44px;
@@ -819,23 +826,3 @@ html.dark .sread-board::before {
 
 /* The scene is a photograph, so this line needs the hint's plate to have a contrast
    at all. */
-.sread-credit {
-    align-self: center;
-    border-radius: var(--radius-lg);
-    background-color: var(--color-white);
-    padding: 4px 10px;
-    text-align: center;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--color-gray-600);
-    box-shadow: var(--shadow-theme-xs);
-}
-
-.dark .sread-credit {
-    background-color: var(--color-gray-800);
-    color: var(--color-gray-300);
-}
-
-.sread-review {
-    flex-wrap: wrap;
-}

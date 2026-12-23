@@ -116,7 +116,29 @@ for (const viewport of [
                 await expect(group.getByRole('button', { pressed: true })).toHaveAttribute('aria-pressed', 'true');
 
                 expect(await shown(target, '.sread-controls .sread-button--error')).toBe(false);
-                expect(await shown(target, '.sread-credit')).toBe(true);
+            });
+
+            // The three states are one row, not a two-column grid that drops the third onto a
+            // second one: that made the group taller than the buttons beside it and the sticky
+            // bar's own padding cut the last state off the bottom of the viewport.
+            test('the three review states stand on one row, inside the viewport', async ({ page: target }) => {
+                await open(target, locale);
+                await drive(target, REVIEW);
+
+                const options = target.locator('.sread-review .sread-duration__option');
+                await expect(options).toHaveCount(3);
+
+                const rows = await options.evaluateAll((nodes) => [...new Set(nodes.map((node) => Math.round(node.getBoundingClientRect().top)))]);
+                expect(rows).toHaveLength(1);
+
+                const clipped = await target.evaluate(() => {
+                    const bar = document.querySelector('.sread-controls');
+                    const last = [...document.querySelectorAll('.sread-review .sread-duration__option')].pop();
+
+                    return last.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom + 1;
+                });
+
+                expect(clipped).toBe(false);
             });
 
             test('the brand stays centred while the microphone pill stands', async ({ page: target }) => {
@@ -196,7 +218,7 @@ for (const viewport of [
                 ]) {
                     await drive(target, state);
 
-                    const overflowing = await target.evaluate(() => [...document.querySelectorAll('.game-play-topbar, .game-play-topbar__start, .game-play-topbar__end, .sread-controls, .sread-review, .sread-credit, .sread-hint')]
+                    const overflowing = await target.evaluate(() => [...document.querySelectorAll('.game-play-topbar, .game-play-topbar__start, .game-play-topbar__end, .sread-controls, .sread-review, .sread-hint')]
                         .filter((node) => node.getBoundingClientRect().width > 0 && node.scrollWidth > node.clientWidth + 1)
                         .map((node) => `${node.className}:${node.scrollWidth}>${node.clientWidth}`));
 
@@ -327,23 +349,12 @@ test.describe('the marked words are not announced word by word', () => {
 test.describe('dark mode keeps the new surfaces readable', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test('the recording dot and the credit line are painted in dark', async ({ page: target }) => {
+    test('the recording dot is painted in dark', async ({ page: target }) => {
         await open(target, 'uz', { dark: true });
         await drive(target, { ...RUNNING, capturing: true });
 
         const dot = await target.evaluate(() => getComputedStyle(document.querySelector('.sread-recording-dot')).backgroundColor);
         expect(dot).not.toBe('rgba(0, 0, 0, 0)');
-
-        await drive(target, REVIEW);
-        const credit = await target.evaluate(() => {
-            const node = document.querySelector('.sread-credit');
-            const style = getComputedStyle(node);
-
-            return { color: style.color, opacity: Number(style.opacity) };
-        });
-
-        expect(credit.color).not.toBe('rgba(0, 0, 0, 0)');
-        expect(credit.opacity).toBeGreaterThan(0.5);
     });
 
     test('the result states who marked the words, on its own neutral plate', async ({ page: target }) => {
@@ -357,29 +368,6 @@ test.describe('dark mode keeps the new surfaces readable', () => {
         expect((await note.textContent()).trim().length).toBeGreaterThan(10);
     });
 
-    for (const dark of [false, true]) {
-        test(`the credit line carries its own ground in ${dark ? 'dark' : 'light'}`, async ({ page: target }) => {
-            await open(target, 'uz', { dark });
-            await drive(target, REVIEW);
-
-            // It was given the hint's plate for the scene rule, and the gate enforcing
-            // that rule cannot reach it: the credit renders only in a read-aloud review.
-            const credit = await target.evaluate(() => {
-                const style = getComputedStyle(document.querySelector('.sread-credit'));
-                const parse = (value) => value.match(/\d+(\.\d+)?/g).map(Number);
-                const channel = (c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : (((c / 255) + 0.055) / 1.055) ** 2.4);
-                const luminance = ([r, g, b]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-                const bg = parse(style.backgroundColor);
-                const fg = parse(style.color);
-                const [hi, lo] = [luminance(fg) + 0.05, luminance(bg) + 0.05].sort((x, y) => y - x);
-
-                return { alpha: bg.length > 3 ? bg[3] : 1, contrast: hi / lo };
-            });
-
-            expect(credit.alpha).toBe(1);
-            expect(credit.contrast).toBeGreaterThanOrEqual(4.5);
-        });
-    }
 });
 
 // AC-14: the start dialog fits with the mode group standing, at the two viewports the
