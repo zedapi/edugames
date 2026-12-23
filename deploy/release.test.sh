@@ -1185,7 +1185,7 @@ check "guard: the failure names the step and says it was before activation" said
 check "guard: the failure names the file to install" said "install deploy/nginx/dynamic-limit-zone.conf and retry"
 check "guard: a refused deploy reloads nothing" kept app-queue.service
 check "guard: the refusal is recorded as not activated" grep -q "deploy-failed realtime-nginx-preflight not-activated current:$GUARD_PREV\$" "$RT_BASE/release.log"
-check "guard: a refused deploy is not recorded as rolled back" test "$(grep -cE "rolled-back-to:$GUARD_PREV realtime-nginx-failed|$GUARD_PREV rollback-from:[0-9-]+ realtime-nginx-failed" "$RT_BASE/release.log")" = 0
+check "guard: a refused deploy is not recorded as rolled back" test "$(grep -cE "rolled-back-to:$GUARD_PREV realtime-nginx-failed|$GUARD_PREV rollback-from:[0-9a-f-]+ realtime-nginx-failed" "$RT_BASE/release.log")" = 0
 
 # A release that predates the renderer carries no installer, and the installed
 # snippet does not depend on the release, so a rollback to it must still finish:
