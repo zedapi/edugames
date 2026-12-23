@@ -496,6 +496,11 @@ function speechStub({ openFails = null, acquireFails = null, onOpen = null, tran
 
                     return true;
                 },
+                warm: async (from, ahead) => {
+                    calls.push(`warm:${from}:${ahead ?? ''}`);
+
+                    return 0;
+                },
             };
         },
         get handlers() {
@@ -548,7 +553,7 @@ describe('speedReadingBoard read aloud', () => {
         assert.equal(board.effectiveMode, 'read_aloud');
         assert.equal(board.capturing, true);
 
-        handlers.onMarks([0, 1], 2);
+        handlers.onMarks([0, 1], [], 2);
         assert.equal(board.markedCount, 2);
         assert.equal(board.stateOf(0), 'correct');
         assert.equal(board.cursor, 2);
@@ -584,10 +589,11 @@ describe('speedReadingBoard read aloud', () => {
         const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
 
         const handlers = await startReadAloud(board, stub);
-        handlers.onMarks([0, 1, 2], 3);
+        handlers.onMarks([0, 1, 2], [], 3);
         board.stopReading();
 
-        assert.equal(board.reviewState, 'error');
+        assert.equal(board.reviewState, 'correct');
+        board.chooseReviewState('error');
         board.mark(1);
         assert.equal(board.stateOf(1), 'error');
         assert.equal(board.cursor, 3);
@@ -608,7 +614,7 @@ describe('speedReadingBoard read aloud', () => {
         const { board } = loadBoard(READ_ALOUD, { speech: stub });
 
         const handlers = await startReadAloud(board, stub);
-        handlers.onMarks([0], 1);
+        handlers.onMarks([0], [], 1);
 
         board.mark(0);
         assert.deepEqual(stub.calls.filter((call) => call.startsWith('speak')), ['speak:Bir']);
@@ -875,13 +881,13 @@ describe('speedReadingBoard read aloud', () => {
 
         const handlers = await startReadAloud(board, stub);
 
-        handlers.onMarks([0, 1], 2);
+        handlers.onMarks([0, 1], [], 2);
         board.stopReading();
         board.chooseReviewState('error');
         board.mark(1);
         assert.equal(board.stateOf(1), 'error');
 
-        handlers.onMarks([0, 1, 2], 3);
+        handlers.onMarks([0, 1, 2], [], 3);
 
         assert.equal(board.stateOf(1), 'error');
         assert.equal(board.stateOf(2), '');
@@ -907,7 +913,7 @@ describe('speedReadingBoard read aloud', () => {
         const { board, timers, now } = loadBoard(READ_ALOUD, { speech: stub });
 
         const handlers = await startReadAloud(board, stub);
-        handlers.onMarks([0, 1], 2);
+        handlers.onMarks([0, 1], [], 2);
         now.value += 61_000;
         timers.forEach((tick) => tick());
 
@@ -920,7 +926,7 @@ describe('speedReadingBoard read aloud', () => {
         const { board } = loadBoard(READ_ALOUD, { speech: stub, failure: { status: 429, message: 'slow down' } });
 
         const handlers = await startReadAloud(board, stub);
-        handlers.onMarks([0, 1], 2);
+        handlers.onMarks([0, 1], [], 2);
         board.stopReading();
         await board.finish();
 
@@ -934,7 +940,7 @@ describe('speedReadingBoard read aloud', () => {
         const { board } = loadBoard(READ_ALOUD, { speech: stub });
 
         const handlers = await startReadAloud(board, stub);
-        handlers.onMarks([0, 1], 2);
+        handlers.onMarks([0, 1], [], 2);
         board.stopReading();
 
         board.restart();
@@ -946,5 +952,132 @@ describe('speedReadingBoard read aloud', () => {
         assert.equal(board.markedCount, 0);
         assert.equal(board.phase, 'ready');
         assert.equal(board.prepareOpen, true);
+    });
+    it('writes a red mark on a word the tracker passed over', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0, 2], [1], 3);
+
+        assert.equal(board.stateOf(0), 'correct');
+        assert.equal(board.stateOf(1), 'error');
+        assert.equal(board.stateOf(2), 'correct');
+        assert.equal(board.errorCount, 1);
+        assert.equal(board.markedCount, 3);
+    });
+
+    it('takes a red mark back when the next audio explains the word', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0, 2], [1], 3);
+        assert.equal(board.errorCount, 1);
+
+        handlers.onMarks([0, 1, 2], [], 3);
+        assert.equal(board.stateOf(1), 'correct');
+        assert.equal(board.errorCount, 0);
+    });
+
+    it('hands a red mark to the submit, so the score counts the word as missed', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0, 2], [1], 3);
+        board.stopReading();
+        await board.finish();
+
+        const marks = posted.at(-1).body.marks;
+        assert.deepEqual(
+            marks.map((mark) => [mark.index, mark.state]).sort((left, right) => left[0] - right[0]),
+            [[0, 'correct'], [1, 'error'], [2, 'correct']],
+        );
+    });
+
+    it('answers a tap on any word of the passage with the word, not only the few by the cursor', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0], [], 1);
+
+        for (const index of [0, 1, 2, 3]) {
+            assert.equal(board.isListenable(index), true);
+            assert.equal(board.isTappable(index), true);
+        }
+
+        await board.mark(3);
+        assert.ok(stub.calls.includes('speak:kitob'));
+        // a tap in a read-aloud run never writes a mark: the recognizer owns them
+        assert.equal(board.stateOf(3), '');
+        assert.equal(board.markedCount, 1);
+    });
+
+    it('warms the words just past the one it spoke', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await startReadAloud(board, stub);
+        board.mark(1);
+        await new Promise((resolve) => { setTimeout(resolve, 0); });
+
+        assert.ok(stub.calls.includes('speak:ikki'));
+        assert.ok(stub.calls.some((call) => call.startsWith('warm:2')));
+    });
+
+    it('opens the adult review on correct, because the microphone already wrote the red', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0, 2], [1], 3);
+        board.stopReading();
+
+        assert.equal(board.reviewState, 'correct');
+        board.mark(1);
+        assert.equal(board.stateOf(1), 'correct');
+    });
+    it('frees the claim of a run that ended while its socket was still opening', async () => {
+        // The mint has already taken the reader's one claim by the time the socket answers,
+        // and a run that is over by then drops the session: the claim outlives the object
+        // it used to be read from, and the next reading was refused for the token's life.
+        const held = {};
+        const stub = speechStub({ onOpen: () => held.end() });
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        held.end = () => {
+            board.phase = 'finished';
+        };
+
+        await startReadAloud(board, stub);
+        assert.equal(board.effectiveMode, 'tap');
+        assert.equal(board.speech, null);
+
+        board.confirmExit();
+
+        assert.equal(posted.filter((call) => call.url === '/uz/games/speech/release').length, 1);
+    });
+
+    it('releases the claim once, however many ways the page is left', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await startReadAloud(board, stub);
+        board.stopReading();
+        board.destroy();
+
+        assert.equal(posted.filter((call) => call.url === '/uz/games/speech/release').length, 1);
+    });
+
+    it('a tap-mode reading posts no release, because it holds no claim', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+
+        await board.beginRun();
+        board.confirmExit();
+
+        assert.equal(posted.filter((call) => call.url === '/uz/games/speech/release').length, 0);
     });
 });

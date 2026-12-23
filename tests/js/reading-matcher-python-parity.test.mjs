@@ -41,6 +41,34 @@ describe('the browser matcher agrees with the module brief section 5 calls norma
         assert.deepEqual(mismatches.slice(0, 5), []);
     });
 
+    it('marks the same words as passed over on every measured reading', () => {
+        const mismatches = fixture.cases
+            .map((testCase, index) => ({ index, testCase, got: run(testCase) }))
+            .filter(({ testCase, got }) => {
+                const missed = [...got.missed].sort((left, right) => left - right);
+
+                return missed.length !== testCase.missed.length
+                    || missed.some((value, at) => value !== testCase.missed[at]);
+            })
+            .map(({ index, testCase, got }) => ({
+                index,
+                reanchor: testCase.reanchor,
+                expected: testCase.missed.length,
+                got: [...got.missed].length,
+            }));
+
+        assert.deepEqual(mismatches.slice(0, 5), []);
+    });
+
+    it('never calls one word both read and passed over', () => {
+        const overlaps = fixture.cases
+            .map((testCase, index) => ({ index, got: run(testCase) }))
+            .filter(({ got }) => [...got.missed].some((index) => got.greened.has(index)))
+            .map(({ index }) => index);
+
+        assert.deepEqual(overlaps.slice(0, 5), []);
+    });
+
     it('reports the same cursor, matched, dropped and reanchor counts', () => {
         const mismatches = fixture.cases
             .map((testCase, index) => ({ index, testCase, got: run(testCase) }))

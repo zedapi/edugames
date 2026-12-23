@@ -201,9 +201,9 @@
                                             'sread-word--error': stateOf({{ $token['index'] }}) === 'error',
                                             'sread-word--speaking': isSpeaking({{ $token['index'] }}),
                                             'sread-word--stopped': isStopped({{ $token['index'] }}),
-                                            'sread-word--locked': readAloudRun && ! isMarkable({{ $token['index'] }}),
+                                            'sread-word--locked': readAloudRun && ! isTappable({{ $token['index'] }}),
                                         }"
-                                        x-bind:disabled="!isMarkable({{ $token['index'] }})"
+                                        x-bind:disabled="!isTappable({{ $token['index'] }})"
                                         x-bind:aria-current="isCurrent({{ $token['index'] }}) ? 'true' : null"
                                         x-bind:aria-label="wordLabel({{ $token['index'] }}, @js($token['text']))"
                                         x-on:click="mark({{ $token['index'] }})"

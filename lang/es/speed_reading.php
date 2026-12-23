@@ -183,7 +183,7 @@ return [
 
     'speech' => [
         'stopped' => 'El micrófono se detuvo.',
-        'review_opened' => 'La lectura terminó. Marque los errores y guárdela.',
+        'review_opened' => 'La lectura terminó. Revise las marcas que dejó el micrófono y guárdela.',
         'mic_denied' => 'No se permitió el micrófono.',
         'mic_blocked' => 'El navegador bloquea el micrófono en esta página.',
         'mic_absent' => 'No se encontró ningún micrófono.',

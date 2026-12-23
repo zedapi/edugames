@@ -133,7 +133,7 @@ for (const viewport of [
                 await target.evaluate((last) => {
                     const board = document.querySelector('.sread-board')._x_dataStack[0];
 
-                    board.applyHeard([...Array(last).keys()], last);
+                    board.applyHeard([...Array(last).keys()], [], last);
 
                     return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
                 }, total);
@@ -469,3 +469,98 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 640 }
         });
     }
 }
+
+// The owner's report, 2026-12-23: only three or four words answered a tap and the rest of
+// the passage was dead. A tap in a read-aloud run plays the word, so the whole passage
+// answers it; the marks stay the recognizer's until Stop opens the review.
+test.describe('every word of the passage answers a tap while the reading runs', () => {
+    test.use({ viewport: { width: 1280, height: 800 } });
+
+    test('no word of a running read-aloud reading is disabled or locked', async ({ page: target }) => {
+        await open(target, 'uz');
+        await drive(target, { ...RUNNING, cursor: 2 });
+
+        const words = await target.evaluate(() => [...document.querySelectorAll('.sread-word')].map((node) => ({
+            disabled: node.disabled,
+            locked: node.classList.contains('sread-word--locked'),
+        })));
+
+        expect(words.length).toBeGreaterThan(10);
+        expect(words.filter((word) => word.disabled)).toHaveLength(0);
+        expect(words.filter((word) => word.locked)).toHaveLength(0);
+    });
+
+    test('a click on the last word of the passage asks for that word, not for the cursor', async ({ page: target }) => {
+        await open(target, 'uz');
+        await target.evaluate(() => {
+            window.spoken = [];
+            const board = document.querySelector('.sread-board')._x_dataStack[0];
+
+            board.speech = {
+                speak: async (word) => {
+                    window.spoken.push(word);
+
+                    return true;
+                },
+                warm: async () => 0,
+            };
+        });
+        await drive(target, { ...RUNNING, cursor: 1 });
+
+        const words = target.locator('.sread-word');
+        const last = words.nth(await words.count() - 1);
+        const text = (await last.getAttribute('aria-label')) ?? '';
+
+        await last.click();
+
+        const spoken = await target.evaluate(() => window.spoken);
+        expect(spoken).toHaveLength(1);
+        expect(text.startsWith(spoken[0])).toBe(true);
+    });
+
+    test('a word the microphone passed over wears the error ground', async ({ page: target }) => {
+        await open(target, 'uz');
+        await drive(target, {
+            ...RUNNING,
+            cursor: 4,
+            marks: { 0: { index: 0, state: 'correct' }, 1: { index: 1, state: 'error' }, 2: { index: 2, state: 'correct' } },
+        });
+
+        const classes = await target.evaluate(() => [...document.querySelectorAll('.sread-word')]
+            .slice(0, 3)
+            .map((node) => (node.classList.contains('sread-word--error') ? 'error' : (node.classList.contains('sread-word--correct') ? 'correct' : 'plain'))));
+
+        expect(classes).toEqual(['correct', 'error', 'correct']);
+    });
+});
+
+// The same reach on the surface a child actually reads from, through touch input.
+test.describe('a phone reaches the whole passage too', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    test('a tap on the last word of the passage plays that word', async ({ page: target }) => {
+        await open(target, 'uz');
+        await target.evaluate(() => {
+            window.spoken = [];
+            const board = document.querySelector('.sread-board')._x_dataStack[0];
+
+            board.speech = {
+                speak: async (word) => {
+                    window.spoken.push(word);
+
+                    return true;
+                },
+                warm: async () => 0,
+            };
+        });
+        await drive(target, { ...RUNNING, cursor: 1 });
+
+        const words = target.locator('.sread-word');
+        const last = words.nth(await words.count() - 1);
+
+        await last.scrollIntoViewIfNeeded();
+        await last.tap();
+
+        expect(await target.evaluate(() => window.spoken)).toHaveLength(1);
+    });
+});

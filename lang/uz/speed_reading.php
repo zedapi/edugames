@@ -183,7 +183,7 @@ return [
 
     'speech' => [
         'stopped' => 'Mikrofon to\'xtadi.',
-        'review_opened' => 'O\'qish tugadi. Xatolarni belgilang va saqlang.',
+        'review_opened' => 'O\'qish tugadi. Mikrofon qoldirgan belgilarni tekshirib, saqlang.',
         'mic_denied' => 'Mikrofonga ruxsat berilmadi.',
         'mic_blocked' => 'Brauzer bu sahifada mikrofonni to\'sadi.',
         'mic_absent' => 'Mikrofon topilmadi.',
