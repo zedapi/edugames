@@ -143,6 +143,11 @@ export function createLiveSession({
 
             return false;
         }
+        // The reading may have given up while the token was on its way: a socket opened now
+        // would hold a session nobody listens to.
+        if (stopped) {
+            return false;
+        }
         if (!token) {
             left = 0;
             refuse(TOKEN_FAILED);

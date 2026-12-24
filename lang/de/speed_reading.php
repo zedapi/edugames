@@ -105,7 +105,7 @@ return [
         'mode' => 'Modus',
         'mode_tap' => 'Tippen',
         'mode_read_aloud' => 'Vorlesen',
-        'mode_read_aloud_description' => 'Das Kind liest laut vor, gehörte Wörter werden grün, und die Fehler markieren Sie nach dem Lesen.',
+        'mode_read_aloud_description' => 'Das Kind liest laut vor, gehörte Wörter werden grün. Nach dem Lesen öffnet sich das Ergebnis von selbst, dort korrigieren Sie die Markierungen.',
         'mode_locked' => 'Das Vorlesen gehört zu den kostenpflichtigen Tarifen.',
         'mode_locked_action' => 'Vorlesen — in den kostenpflichtigen Tarifen, öffnet die Preisseite',
         'mode_spent' => 'Die Vorlesezeit für heute ist aufgebraucht. Morgen steht sie wieder zur Verfügung.',
@@ -115,7 +115,7 @@ return [
         'recording' => 'Aufnahme läuft',
         'recording_off' => 'Mikrofon aus',
         'stop_reading' => 'Lesen beenden',
-        'mode_hint_read_aloud' => 'Das Kind liest laut vor. Tippen Sie ein Wort an, um es zu hören, und beenden Sie das Lesen, wenn es vorbei ist.',
+        'mode_hint_read_aloud' => 'Das Kind liest laut vor. Tippen Sie ein Wort an, um es zu hören. Ist der Text zu Ende gelesen, endet das Lesen von selbst.',
         'review_group' => 'Was ein Tippen setzt',
         'review_correct' => 'Richtig',
         'review_error' => 'Fehler',
@@ -125,13 +125,18 @@ return [
         'restart_confirm_action' => 'Neu beginnen',
         'exit_confirm_marks' => 'Die Markierungen dieses Lesens werden verworfen und nichts wird gespeichert.',
         'guest_notice' => 'Melden Sie sich an, um das Ergebnis zu speichern.',
+        'listening' => 'Ich höre zu',
+        'finishing' => 'Ergebnis wird berechnet',
+        'check_marks' => 'Markierungen prüfen',
+        'save_marks' => 'Speichern',
+        'exit_confirm_review' => 'Ihre Korrekturen werden nicht gespeichert. Das Ergebnis bleibt, wie es war.',
     ],
 
     'result' => [
         'not_saved' => 'Dieses Ergebnis wurde nicht gespeichert — melden Sie sich an, um es zu behalten.',
         'reader' => 'Lesende Person',
         'title' => 'Ergebnis',
-        'read_aloud' => 'Die Wörter hat der Computer markiert, während er sie gehört hat; Fehler haben nur Ihre Tipps erfasst.',
+        'read_aloud' => 'Der Computer hat die Wörter nach dem Gehörten markiert.',
         'wcpm' => 'Richtige Wörter pro Minute',
         'accuracy' => 'Genauigkeit',
         'words_read' => 'Gelesene Wörter',
@@ -139,6 +144,9 @@ return [
         'errors' => 'Fehler',
         'elapsed' => 'Benötigte Zeit',
         'seconds' => 'Sekunden',
+        'read_aloud_correct' => 'Ein falsch markiertes Wort können Sie korrigieren.',
+        'time_is_limit' => 'Die Zeit ist unbekannt, daher zählt die volle Zeit.',
+        'resend' => 'Erneut senden',
     ],
 
     'generate' => [
@@ -183,7 +191,7 @@ return [
 
     'speech' => [
         'stopped' => 'Das Mikrofon hat gestoppt.',
-        'review_opened' => 'Das Lesen ist vorbei. Prüfen Sie die Markierungen des Mikrofons und speichern Sie es.',
+        'review_opened' => 'Wählen Sie eine Markierung und tippen Sie auf ein Wort. Speichern Sie am Ende, die Zeit ändert sich nicht.',
         'mic_denied' => 'Das Mikrofon wurde nicht erlaubt.',
         'mic_blocked' => 'Der Browser sperrt das Mikrofon auf dieser Seite.',
         'mic_absent' => 'Es wurde kein Mikrofon gefunden.',
@@ -194,7 +202,8 @@ return [
         'session_in_use' => 'In einem anderen Tab läuft bereits ein Lesen mit Mikrofon.',
         'token_failed' => 'Das Vorlesen konnte nicht gestartet werden.',
         'continue_tap' => 'Dieses Lesen läuft per Tippen auf die Wörter weiter.',
-        'continue_stop' => 'Beenden Sie dieses Lesen mit "Lesen beenden" und markieren Sie die Fehler im nächsten Schritt.',
+        'continue_stop' => 'Tippen Sie auf "Lesen beenden", wenn das Kind fertig ist, und korrigieren Sie die Markierungen im Ergebnis.',
+        'nothing_heard' => 'Es wurde kein Wort gehört, daher gibt es kein Ergebnis. Setzen Sie sich näher ans Mikrofon und lesen Sie noch einmal.',
     ],
 
     'errors' => [
@@ -206,5 +215,7 @@ return [
         'topic_required' => 'Nennen Sie das Thema des Textes.',
         'save_failed' => 'Das Ergebnis konnte nicht gespeichert werden. Versuchen Sie es erneut.',
         'start_failed' => 'Das Lesen konnte nicht gestartet werden. Prüfen Sie die Verbindung oder laden Sie die Seite neu.',
+        'correction_closed' => 'Markierungen lassen sich nur :minutes Minuten nach dem Lesen korrigieren. Das Ergebnis bleibt, wie es war.',
+        'correction_failed' => 'Die Korrekturen konnten nicht gespeichert werden. Versuchen Sie es erneut.',
     ],
 ];

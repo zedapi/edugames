@@ -105,7 +105,7 @@ return [
         'mode' => 'Modo',
         'mode_tap' => 'Toque',
         'mode_read_aloud' => 'En voz alta',
-        'mode_read_aloud_description' => 'El niño lee en voz alta, las palabras que oímos se marcan en verde y usted señala los errores al terminar.',
+        'mode_read_aloud_description' => 'El niño lee en voz alta y las palabras que oímos se marcan en verde. Al terminar, el resultado se abre solo y allí puede corregir las marcas.',
         'mode_locked' => 'La lectura en voz alta forma parte de los planes de pago.',
         'mode_locked_action' => 'En voz alta — forma parte de los planes de pago, abre la página de precios',
         'mode_spent' => 'El tiempo de lectura en voz alta de hoy se ha agotado. Vuelve mañana.',
@@ -115,7 +115,7 @@ return [
         'recording' => 'Grabando',
         'recording_off' => 'Micrófono apagado',
         'stop_reading' => 'Terminar la lectura',
-        'mode_hint_read_aloud' => 'El niño lee en voz alta. Toque una palabra para escucharla y termine la lectura cuando acabe.',
+        'mode_hint_read_aloud' => 'El niño lee en voz alta. Toque una palabra para escucharla. Cuando el texto se lee hasta el final, la lectura termina sola.',
         'review_group' => 'Lo que escribe un toque',
         'review_correct' => 'Correcta',
         'review_error' => 'Error',
@@ -125,13 +125,18 @@ return [
         'restart_confirm_action' => 'Empezar de nuevo',
         'exit_confirm_marks' => 'Las marcas de esta lectura se descartan y no se guarda nada.',
         'guest_notice' => 'Inicie sesión para guardar el resultado de la lectura.',
+        'listening' => 'Escuchando',
+        'finishing' => 'Calculando el resultado',
+        'check_marks' => 'Revisar las marcas',
+        'save_marks' => 'Guardar',
+        'exit_confirm_review' => 'Las correcciones no se guardan. El resultado queda como estaba.',
     ],
 
     'result' => [
         'not_saved' => 'Este resultado no se guardó: inicie sesión para conservarlo.',
         'reader' => 'Lector',
         'title' => 'Resultado',
-        'read_aloud' => 'Las palabras las marcó el ordenador según lo que oyó; solo sus toques registraron errores.',
+        'read_aloud' => 'El ordenador marcó las palabras según lo que oyó.',
         'wcpm' => 'Palabras correctas por minuto',
         'accuracy' => 'Precisión',
         'words_read' => 'Palabras leídas',
@@ -139,6 +144,9 @@ return [
         'errors' => 'Errores',
         'elapsed' => 'Tiempo empleado',
         'seconds' => 'segundos',
+        'read_aloud_correct' => 'Puede corregir una palabra mal marcada.',
+        'time_is_limit' => 'No se conoce el tiempo, así que se contó el tiempo completo.',
+        'resend' => 'Enviar de nuevo',
     ],
 
     'generate' => [
@@ -183,7 +191,7 @@ return [
 
     'speech' => [
         'stopped' => 'El micrófono se detuvo.',
-        'review_opened' => 'La lectura terminó. Revise las marcas que dejó el micrófono y guárdela.',
+        'review_opened' => 'Elija una marca y toque una palabra. Guarde al terminar, el tiempo no cambia.',
         'mic_denied' => 'No se permitió el micrófono.',
         'mic_blocked' => 'El navegador bloquea el micrófono en esta página.',
         'mic_absent' => 'No se encontró ningún micrófono.',
@@ -194,7 +202,8 @@ return [
         'session_in_use' => 'Ya hay una lectura con micrófono en otra pestaña.',
         'token_failed' => 'No se pudo iniciar la lectura en voz alta.',
         'continue_tap' => 'Esta lectura sigue tocando las palabras.',
-        'continue_stop' => 'Termine esta lectura con "Terminar la lectura" y marque los errores en el paso siguiente.',
+        'continue_stop' => 'Pulse "Terminar la lectura" cuando el niño acabe y corrija las marcas en el resultado.',
+        'nothing_heard' => 'No se oyó ninguna palabra, así que no hay resultado. Acérquese al micrófono y lea de nuevo.',
     ],
 
     'errors' => [
@@ -206,5 +215,7 @@ return [
         'topic_required' => 'Indique el tema del texto.',
         'save_failed' => 'No se ha podido guardar el resultado. Inténtelo de nuevo.',
         'start_failed' => 'No se ha podido empezar la lectura. Compruebe la conexión o recargue la página.',
+        'correction_closed' => 'Las marcas se pueden corregir durante :minutes minutos después de la lectura. El resultado queda como estaba.',
+        'correction_failed' => 'No se han podido guardar las correcciones. Inténtelo de nuevo.',
     ],
 ];

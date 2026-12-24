@@ -106,7 +106,7 @@ for (const viewport of [
                 expect(await target.getAttribute('.sread-board', 'data-speech-refusal')).toBe('socket_lost');
             });
 
-            test('the review opens on the mistake state with the reading already stopped', async ({ page: target }) => {
+            test('the correction opens with one state chosen and the reading already stopped', async ({ page: target }) => {
                 await open(target, locale);
                 await drive(target, REVIEW);
 
@@ -121,34 +121,6 @@ for (const viewport of [
             // The three states are one row, not a two-column grid that drops the third onto a
             // second one: that made the group taller than the buttons beside it and the sticky
             // bar's own padding cut the last state off the bottom of the viewport.
-            // The child who has read the last word is finished: the run must not hold the
-            // microphone open and the clock running until an adult presses Stop.
-            test('the run ends itself when the passage does', async ({ page: target }) => {
-                await open(target, locale);
-                await drive(target, { ...RUNNING, capturing: true });
-
-                const total = await target.evaluate(() => document.querySelector('.sread-board')._x_dataStack[0].wordTotal);
-                expect(total).toBeGreaterThan(0);
-
-                await target.evaluate((last) => {
-                    const board = document.querySelector('.sread-board')._x_dataStack[0];
-
-                    board.applyHeard([...Array(last).keys()], [], last);
-
-                    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-                }, total);
-
-                const state = await target.evaluate(() => {
-                    const board = document.querySelector('.sread-board')._x_dataStack[0];
-
-                    return { phase: board.phase, capturing: board.capturing };
-                });
-
-                expect(state.phase).toBe('review');
-                expect(state.capturing).toBe(false);
-                await expect(target.locator('.sread-review')).toBeVisible();
-            });
-
             test('the three review states stand on one row, inside the viewport', async ({ page: target }) => {
                 await open(target, locale);
                 await drive(target, REVIEW);
@@ -299,14 +271,12 @@ test.describe('a tap reading keeps its passage readable', () => {
         });
     }
 
-    test('a read-aloud review marks the words beyond the cursor as locked, and no others', async ({ page: target }) => {
+    test('every word of a finished reading can be corrected, the unheard ones too', async ({ page: target }) => {
         await open(target, 'uz');
         await drive(target, { ...REVIEW, cursor: 4 });
 
-        const marked = await target.evaluate(() => [...document.querySelectorAll('.sread-word')].map((node) => node.classList.contains('sread-word--locked')));
-
-        expect(marked.slice(0, 5).every((locked) => locked === false)).toBe(true);
-        expect(marked.slice(5).every((locked) => locked === true)).toBe(true);
+        await expect(target.locator('.sread-word--locked')).toHaveCount(0);
+        await expect(target.locator('.sread-word:disabled')).toHaveCount(0);
     });
 });
 
@@ -392,7 +362,7 @@ test.describe('dark mode keeps the new surfaces readable', () => {
         // The guest notice is a warning and keeps its own selector; this one is a fact.
         const note = target.locator('.sread-result__provenance');
         await expect(note).toBeVisible();
-        await expect(target.locator('.sread-result__notice')).toHaveCount(1);
+        await expect(target.locator('.sread-result__notice:visible')).toHaveCount(0);
         expect((await note.textContent()).trim().length).toBeGreaterThan(10);
     });
 

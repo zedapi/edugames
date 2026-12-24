@@ -197,3 +197,13 @@ test('a socket the browser refuses to construct is a refusal, not a rejection', 
     assert.equal(await session.start(), false);
     assert.deepEqual(events, [`refused:${SOCKET_LOST}`]);
 });
+
+test('a session stopped while its token was on the way opens no socket', async () => {
+    const {session, made, events} = harness();
+    const started = session.start();
+    session.stop();
+
+    assert.equal(await started, false);
+    assert.equal(made.length, 0);
+    assert.deepEqual(events, []);
+});

@@ -28,6 +28,8 @@ class ReadingPassageService
 
     public const SCOPE_MINE = 'me';
 
+    public const CORRECTION_MINUTES = 30;
+
     public function __construct(
         private readonly ImageUploadService $imageUploads,
         private readonly MediaUploadService $mediaUploads,
@@ -312,6 +314,29 @@ class ReadingPassageService
         $value = trim((string) $requestId);
 
         return preg_match('/^[0-9a-f]{32}$/', $value) === 1 ? $value : null;
+    }
+
+    public function isProbeCorrectable(ReadingProbe $probe): bool
+    {
+        return $probe->submitted_at->greaterThanOrEqualTo(now()->subMinutes(self::CORRECTION_MINUTES));
+    }
+
+    /**
+     * Only what the marks decide is rewritten: the time, the start, the reader and the
+     * mode stay the facts the reading itself produced.
+     *
+     * @param  array<string, mixed>  $score
+     */
+    public function correctProbe(ReadingProbe $probe, array $score): void
+    {
+        $probe->update([
+            'marks' => $score['marks'],
+            'words_read' => $score['words_read'],
+            'errors_count' => $score['errors_count'],
+            'correct_count' => $score['correct_count'],
+            'wcpm' => $score['wcpm'],
+            'accuracy' => $score['accuracy'],
+        ]);
     }
 
     /**

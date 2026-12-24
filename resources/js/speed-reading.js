@@ -10,22 +10,27 @@ const DEFAULT_FONT_STEP = 1;
 // is spent, so the reader can hand the same reading in again. The one 422 raised after
 // the spend names itself, and that reading is over.
 const RECOVERABLE_SUBMIT_STATUSES = [0, 422, 429];
+const isResendable = (status) => RECOVERABLE_SUBMIT_STATUSES.includes(status) || status >= 500;
 const SPENT_RUN_CODE = 'reading_run_too_long';
 const SCROLL_BAND = 0.6;
 const SCROLL_EVERY_WORDS = 3;
 const COUNTDOWN_FROM = 3;
 const COUNTDOWN_STEP_MS = 800;
 const GO_HOLD_MS = 500;
+const CLOCK_TIMEOUT_MS = 3000;
+const CLOCK_ATTEMPTS = 2;
+const SPEECH_UNAVAILABLE = 'speech_unavailable';
+const RUN_END = { ready_ms: 5000, confirm_ms: 1000, quiet_ms: 2000, missing_words: 2, last_result_ms: 1500 };
 
 const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-const postJson = async (url, body, options) => {
+const requestJson = async (method, url, body, options) => {
     let response;
 
     try {
         response = await fetch(url, {
             ...(options || {}),
-            method: 'POST',
+            method,
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'application/json',
@@ -50,6 +55,8 @@ const postJson = async (url, body, options) => {
 
     return { ok: response.ok, status: response.status, payload };
 };
+
+const postJson = (url, body, options) => requestJson('POST', url, body, options);
 
 const readStoredFontStep = () => {
     try {
@@ -86,7 +93,8 @@ const writeStoredFontStep = (step) => {
 };
 
 window.speedReadingBoard = (config = {}) => ({
-    // ready → countdown → running → finished; the modal owns `ready`.
+    // ready → countdown → opening → running → closing → finished; the modal owns `ready`,
+    // only a read-aloud run opens and closes, and `review` corrects a finished result.
     phase: 'ready',
     prepareOpen: true,
     exitOpen: false,
@@ -102,6 +110,16 @@ window.speedReadingBoard = (config = {}) => ({
     marks: {},
     result: null,
     resultOpen: false,
+    failure: '',
+    handIn: {},
+    savedMarks: {},
+    clockEnd: null,
+    clockLost: false,
+    heardText: '',
+    hearing: false,
+    endCause: '',
+    endTimer: 0,
+    settleSpeech: null,
     message: '',
     starting: false,
     saving: false,
@@ -185,8 +203,24 @@ window.speedReadingBoard = (config = {}) => ({
         return this.phase === 'review';
     },
 
-    get holdsMarks() {
-        return (this.phase === 'running' || this.phase === 'review') && this.markedCount > 0;
+    get unsent() {
+        return this.failure === 'unsent';
+    },
+
+    get busy() {
+        return ['countdown', 'opening', 'running', 'closing', 'review'].includes(this.phase);
+    },
+
+    get finishing() {
+        return this.phase === 'closing' || (this.phase === 'finished' && this.saving);
+    },
+
+    get canCorrect() {
+        return this.readAloudRun && Boolean(this.result?.probe_id);
+    },
+
+    get runEnd() {
+        return { ...RUN_END, ...(config.speech?.run_end || {}) };
     },
 
     get markedCount() {
@@ -342,7 +376,13 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     openPrepare() {
-        if (this.phase === 'running' || this.phase === 'countdown') {
+        if (this.busy || this.saving) {
+            return;
+        }
+
+        if (this.unsent) {
+            this.restartOpen = true;
+
             return;
         }
 
@@ -358,12 +398,19 @@ window.speedReadingBoard = (config = {}) => ({
     resetRun() {
         this.stopTicker();
         this.stopCountdown();
+        this.clearEnd();
         this.abandonSpeech();
         this.phase = 'ready';
         this.cursor = 0;
         this.marks = {};
         this.result = null;
         this.resultOpen = false;
+        this.failure = '';
+        this.handIn = {};
+        this.savedMarks = {};
+        this.clockEnd = null;
+        this.clockLost = false;
+        this.heardText = '';
         this.setMessage('');
         this.playToken = '';
         this.saving = false;
@@ -378,7 +425,7 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     async confirmPrepare() {
-        if (this.phase === 'countdown' || this.phase === 'running') {
+        if (this.busy) {
             return;
         }
 
@@ -445,30 +492,24 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     async beginRun() {
-        if (this.starting || this.phase === 'running') {
+        if (this.starting || this.phase === 'opening' || this.phase === 'running') {
             return;
         }
 
+        const readAloud = this.readAloudChosen && this.readAloudAvailable;
         this.starting = true;
         this.setMessage('');
         // The mode is declared before the clock, and the server stores it with the token:
         // the submit cannot restate it afterwards.
         const { ok, payload } = await postJson(config.startUrl, {
-            marking_mode: this.readAloudChosen && this.readAloudAvailable ? 'read_aloud' : 'tap',
+            marking_mode: readAloud ? 'read_aloud' : 'tap',
             duration: this.durationSeconds,
         });
         this.starting = false;
 
         if (! ok || ! payload?.data?.play_token) {
-            this.phase = 'ready';
-            this.prepareOpen = true;
-            // The page notice sits under the dialog's dim, so the dialog states it too.
             const explained = Boolean(payload?.code || payload?.errors);
-            this.setMessage((explained && payload.message) || config.messages?.startFailed || '');
-            // The microphone was acquired in the confirm click: no reading follows this
-            // answer, so nothing may keep it open behind the dialog.
-            this.abandonSpeech();
-            this.effectiveMode = 'tap';
+            this.refuseStart((explained && payload.message) || '');
 
             return;
         }
@@ -477,14 +518,90 @@ window.speedReadingBoard = (config = {}) => ({
         this.marks = {};
         this.cursor = 0;
         this.result = null;
+        this.clockEnd = null;
+        this.clockLost = false;
+
+        // The server's clock starts again once somebody listens, whether the microphone
+        // answered or the reading fell back to tapping: the wait is nobody's reading time.
+        if (readAloud) {
+            this.phase = 'opening';
+            await this.openSpeech();
+            const begun = this.phase === 'opening' && await this.sendClock('begin');
+
+            if (this.phase !== 'opening') {
+                this.releaseSpeechRun();
+                this.abandonSpeech();
+                this.effectiveMode = 'tap';
+
+                return;
+            }
+
+            if (! begun) {
+                this.releaseSpeechRun();
+                this.playToken = '';
+                this.refuseStart('');
+
+                return;
+            }
+        }
+
         this.remaining = this.durationSeconds;
         this.deadline = Date.now() + this.durationSeconds * 1000;
         this.phase = 'running';
         this.ticker = window.setInterval(() => this.tick(), 250);
+    },
 
-        if (this.readAloudChosen && this.readAloudAvailable) {
-            await this.openSpeech();
+    refuseStart(message) {
+        this.phase = 'ready';
+        this.prepareOpen = true;
+        // The page notice sits under the dialog's dim, so the dialog states it too.
+        this.setMessage(message || config.messages?.startFailed || '');
+        // The microphone was acquired in the confirm click: no reading follows this
+        // answer, so nothing may keep it open behind the dialog.
+        this.abandonSpeech();
+        this.effectiveMode = 'tap';
+    },
+
+    async sendClock(event) {
+        const token = this.playToken;
+
+        for (let attempt = 0; attempt < CLOCK_ATTEMPTS; attempt += 1) {
+            const { ok } = await Promise.race([
+                postJson(config.clockUrl || '', { play_token: token, event }),
+                new Promise((resolve) => {
+                    window.setTimeout(() => resolve({ ok: false }), CLOCK_TIMEOUT_MS);
+                }),
+            ]);
+
+            if (ok) {
+                return true;
+            }
         }
+
+        return false;
+    },
+
+    // Asked once per reading: an end sent again later would be stored as the time read.
+    endClock() {
+        this.clockEnd ??= this.sendClock('end').then((sent) => {
+            this.clockLost = ! sent;
+        });
+
+        return this.clockEnd;
+    },
+
+    waitForSpeech(limitMs) {
+        this.settleSpeech?.(false);
+
+        return new Promise((resolve) => {
+            const settle = (answered) => {
+                window.clearTimeout(timer);
+                this.settleSpeech = null;
+                resolve(answered);
+            };
+            const timer = window.setTimeout(() => settle(false), limitMs);
+            this.settleSpeech = settle;
+        });
     },
 
     tick() {
@@ -508,14 +625,24 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     async mintSpeechToken() {
+        const holder = this.speech;
+        const playToken = this.playToken;
         const { ok, payload } = await postJson(config.speech?.token_url || '', {
             passage: config.speech?.passage || '',
-            play_token: this.playToken,
+            play_token: playToken,
             language: config.speech?.language || '',
         });
 
         if (! ok || typeof payload?.data?.token !== 'string') {
             throw Object.assign(new Error('mint'), { code: payload?.code || 'speech_unavailable' });
+        }
+
+        // The reading went on without the microphone while this was on its way: its claim
+        // would refuse the reader's next run for the token's whole life.
+        if (this.speech !== holder) {
+            postJson(config.speech?.release_url || '', { play_token: playToken });
+
+            return '';
         }
 
         // From here the run holds the reader's one speech claim, whatever the socket,
@@ -535,7 +662,18 @@ window.speedReadingBoard = (config = {}) => ({
             speech: config.speech || {},
             moduleUrl: speechWorkletUrl,
             handlers: {
-                onMarks: (marks, misses, cursor) => this.applyHeard(marks, misses, cursor),
+                onMarks: (marks, misses, cursor, heard) => this.applyHeard(marks, misses, cursor, heard),
+                onReady: () => {
+                    if (this.phase === 'opening') {
+                        this.settleSpeech?.(true);
+                    }
+                },
+                onFinal: () => {
+                    if (this.phase === 'closing') {
+                        this.settleSpeech?.(true);
+                    }
+                },
+                onHearing: (open) => this.hearingChanged(open),
                 onCapture: (open) => {
                     this.capturing = open;
                 },
@@ -551,31 +689,32 @@ window.speedReadingBoard = (config = {}) => ({
     async openSpeech() {
         this.buildSpeech();
         this.effectiveMode = 'read_aloud';
-        const opened = await this.speech.open(() => this.mintSpeechToken());
 
-        if (! opened) {
-            this.effectiveMode = 'tap';
+        const ready = this.waitForSpeech(this.runEnd.ready_ms);
 
-            if (this.refusal !== '') {
-                this.setMessage(this.refusalMessage(this.refusal));
-            }
+        this.speech.open(() => this.mintSpeechToken())
+            .then((opened) => opened || this.settleSpeech?.(false))
+            .catch(() => this.settleSpeech?.(false));
 
-            return false;
+        if (await ready) {
+            return;
         }
 
-        // The run may have stopped while the socket was opening: nothing listens for
-        // what it would hear, so the capture it holds is released here.
-        if (this.phase !== 'running') {
-            this.abandonSpeech();
-            this.effectiveMode = 'tap';
-
-            return false;
-        }
-
-        return true;
+        this.releaseSpeechRun();
+        this.abandonSpeech();
+        this.effectiveMode = 'tap';
+        this.refusal = this.refusal === '' ? SPEECH_UNAVAILABLE : this.refusal;
+        this.setMessage(this.refusalMessage(this.refusal));
     },
 
     speechRefused(code) {
+        // The words are already on their way to the result: nothing is left to refuse.
+        if (this.phase === 'closing') {
+            this.settleSpeech?.(false);
+
+            return;
+        }
+
         this.refusal = String(code || '');
         this.setMessage(this.refusalMessage(this.refusal));
 
@@ -590,11 +729,15 @@ window.speedReadingBoard = (config = {}) => ({
             this.readAloudChosen = false;
         }
 
-        if (this.capturing || this.phase === 'running' || this.phase === 'review') {
+        if (this.capturing || this.phase === 'running') {
             this.micOff = true;
         }
 
         this.capturing = false;
+
+        if (this.phase === 'opening') {
+            this.settleSpeech?.(false);
+        }
     },
 
     // The tone belongs to the message, not to whatever refusal the board was last left
@@ -612,9 +755,9 @@ window.speedReadingBoard = (config = {}) => ({
         }
 
         // A reading stays read-aloud to its end, so a tap during the run speaks the word
-        // and marks nothing: only the review that Stop opens takes the adult's marks.
-        // Asked after the fallback has run: a refusal at run open leaves the reading in
-        // tap mode with no Stop button, so only a still-live read-aloud run names Stop.
+        // and marks nothing: the marks are corrected on the result. A refusal at run open
+        // leaves the reading in tap mode with no Stop button, so only a still-live
+        // read-aloud run names Stop.
         const next = this.readAloudRun && this.phase === 'running'
             ? config.messages?.continueStop
             : config.messages?.continueTap;
@@ -622,10 +765,10 @@ window.speedReadingBoard = (config = {}) => ({
         return next ? `${cause} ${next}` : cause;
     },
 
-    applyHeard(marks, misses, cursor) {
-        // Running only: in review the marks are the adult's, and a recognizer event
-        // landing late would replace the corrections wholesale.
-        if (! this.readAloudRun || this.phase !== 'running') {
+    applyHeard(marks, misses, cursor, { confirmed = false, heard = '' } = {}) {
+        // Closing still takes them: the last words are often confirmed only after Stop.
+        // A finished reading does not, because its marks may be the adult's by then.
+        if (! this.readAloudRun || (this.phase !== 'running' && this.phase !== 'closing')) {
             return;
         }
 
@@ -644,13 +787,71 @@ window.speedReadingBoard = (config = {}) => ({
         this.marks = next;
         this.cursor = this.wordTotal > 0 ? Math.min(cursor, this.wordTotal - 1) : cursor;
         this.followCursor();
+        this.watchEnd(cursor, confirmed, heard);
+    },
 
-        // The passage is the run's own end. Past its last word there is nothing left to
-        // recognise, so the run stops itself and hands its marks to the adult's review
-        // instead of holding the microphone open and the clock running on a child who
-        // has finished reading.
-        if (this.wordTotal > 0 && cursor >= this.wordTotal) {
+    // The passage is the run's own end. The recognizer guesses ahead of what it confirms,
+    // so a guess at the last word has to hold before it ends the reading; and a last word
+    // nobody could make out ends it once the reader has stopped talking.
+    watchEnd(cursor, confirmed, heard) {
+        const changed = heard !== this.heardText;
+        this.heardText = heard;
+
+        if (this.phase !== 'running' || ! (this.wordTotal > 0)) {
+            return;
+        }
+
+        const missing = this.wordTotal - cursor;
+
+        if (missing <= 0) {
+            if (confirmed) {
+                this.stopReading();
+            } else if (this.endCause !== 'complete') {
+                this.armEnd('complete');
+            }
+
+            return;
+        }
+
+        if (cursor <= 0 || missing > this.runEnd.missing_words) {
+            this.clearEnd();
+
+            return;
+        }
+
+        if (changed || this.endCause !== 'quiet') {
+            this.armEnd('quiet');
+        }
+    },
+
+    armEnd(cause) {
+        this.clearEnd();
+        this.endCause = cause;
+
+        if (cause === 'quiet' && ! this.hearing) {
+            return;
+        }
+
+        this.endTimer = window.setTimeout(() => {
+            this.endTimer = 0;
             this.stopReading();
+        }, cause === 'quiet' ? this.runEnd.quiet_ms : this.runEnd.confirm_ms);
+    },
+
+    clearEnd() {
+        if (this.endTimer) {
+            window.clearTimeout(this.endTimer);
+            this.endTimer = 0;
+        }
+
+        this.endCause = '';
+    },
+
+    hearingChanged(open) {
+        this.hearing = open;
+
+        if (this.endCause === 'quiet') {
+            this.armEnd('quiet');
         }
     },
 
@@ -683,25 +884,35 @@ window.speedReadingBoard = (config = {}) => ({
         return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
     },
 
-    stopReading() {
+    async stopReading() {
         if (this.phase !== 'running') {
             return;
         }
 
-        this.stopTicker();
-
         if (! this.readAloudRun) {
-            this.finish();
+            await this.finish();
 
             return;
         }
 
-        this.speech?.stop();
+        this.clearEnd();
+        this.phase = 'closing';
+        this.setMessage('');
+
+        const ended = this.endClock();
+        const last = this.waitForSpeech(this.runEnd.last_result_ms);
+
+        if (! this.speech?.stop()) {
+            this.settleSpeech?.(false);
+        }
+
         this.capturing = false;
-        this.phase = 'review';
-        this.reviewState = 'correct';
-        this.setMessage(config.messages?.reviewOpened || '', 'info');
         this.releaseSpeechRun();
+        await Promise.all([ended, last]);
+
+        if (this.phase === 'closing') {
+            await this.finish();
+        }
     },
 
     releaseSpeechRun(keepalive = false) {
@@ -781,11 +992,12 @@ window.speedReadingBoard = (config = {}) => ({
 
     // Only the word the reader is on answers a tap that writes a mark: a probe is a
     // sequence, so a click on a word further down the page would score every word between
-    // as read. A read-aloud run writes no marks by tapping at all — the recognizer owns
-    // them until Stop opens the adult's review.
+    // as read. A read-aloud run writes no marks by tapping at all: the recognizer owns
+    // them until the result is corrected, and then every word can be, the last ones that
+    // nobody heard among them.
     isMarkable(index) {
         if (this.phase === 'review') {
-            return this.readAloudRun && index <= this.cursor;
+            return this.readAloudRun;
         }
 
         if (this.phase === 'running' && this.readAloudRun) {
@@ -847,17 +1059,24 @@ window.speedReadingBoard = (config = {}) => ({
         this.advance();
     },
 
-    // The index-addressed correction never moves the cursor: advancing from a word the
-    // reader left behind would submit the reading on the second tap.
+    // The index-addressed correction never moves the cursor. A word left open before the
+    // last mark would be scored as read correctly, so it is shown as an error at once.
     writeReviewMark(index) {
-        if (this.reviewState === 'clear') {
-            const { [index]: removed, ...rest } = this.marks;
-            this.marks = rest;
+        const marks = { ...this.marks };
 
-            return;
+        if (this.reviewState === 'clear') {
+            delete marks[index];
+        } else {
+            marks[index] = { index, state: this.reviewState };
         }
 
-        this.marks = { ...this.marks, [index]: { index, state: this.reviewState } };
+        const last = Object.keys(marks).reduce((furthest, key) => Math.max(furthest, Number(key)), -1);
+
+        for (let position = 0; position < last; position += 1) {
+            marks[position] ??= { index: position, state: 'error' };
+        }
+
+        this.marks = marks;
     },
 
     markError() {
@@ -899,7 +1118,7 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     async finish() {
-        if ((this.phase !== 'running' && this.phase !== 'review') || this.saving) {
+        if ((this.phase !== 'running' && this.phase !== 'closing') || this.saving) {
             return;
         }
 
@@ -917,20 +1136,47 @@ window.speedReadingBoard = (config = {}) => ({
         if (this.markedCount === 0) {
             this.releaseSpeechRun();
             this.playToken = '';
+
+            if (this.readAloudRun) {
+                this.failure = 'nothing_heard';
+                this.setMessage(config.messages?.nothingHeard || '');
+                this.resultOpen = true;
+
+                return;
+            }
+
             this.setMessage(config.messages?.noWordsMarked || '');
 
             return;
         }
 
+        this.endClock();
         this.play('game_over');
-        this.saving = true;
-
-        const { ok, status, payload } = await postJson(config.submitUrl, {
-            play_token: this.playToken,
-            marks: Object.values(this.marks),
-            reader_name: this.readerName.trim(),
+        this.handIn = {
             ...(transcript === '' ? {} : { transcript }),
             ...(requestId === '' ? {} : { speech_request_id: requestId }),
+        };
+
+        await this.submit();
+    },
+
+    async submit() {
+        if (this.phase !== 'finished' || this.saving || this.playToken === '') {
+            return;
+        }
+
+        const token = this.playToken;
+
+        this.saving = true;
+        this.failure = '';
+        await this.clockEnd;
+
+        const { ok, status, payload } = await postJson(config.submitUrl, {
+            play_token: token,
+            marks: Object.values(this.marks),
+            reader_name: this.readerName.trim(),
+            ...this.handIn,
+            ...(this.clockLost ? { clock_lost: true } : {}),
         });
 
         this.saving = false;
@@ -943,27 +1189,75 @@ window.speedReadingBoard = (config = {}) => ({
             // A dropped connection or a refused request never spent the run, so the
             // reading is handed in again rather than lost: only a spent or expired
             // run clears the token.
-            if (RECOVERABLE_SUBMIT_STATUSES.includes(status) && payload?.code !== SPENT_RUN_CODE) {
-                // Returning a read-aloud run to `running` would re-mint its token and
-                // open the microphone while the adult is reading the error.
-                this.phase = this.readAloudRun ? 'review' : 'running';
+            const resendable = isResendable(status) && payload?.code !== SPENT_RUN_CODE;
 
-                return;
-            }
-
-            this.playToken = '';
+            this.failure = resendable ? 'unsent' : 'lost';
+            this.playToken = resendable ? token : '';
+            this.resultOpen = true;
 
             return;
         }
 
         this.playToken = '';
-
+        this.setMessage('');
         this.result = payload.data;
         this.resultOpen = true;
     },
 
+    openReview() {
+        if (! this.canCorrect || this.phase !== 'finished') {
+            return;
+        }
+
+        this.resultOpen = false;
+        this.savedMarks = { ...this.marks };
+        this.reviewState = 'correct';
+        this.phase = 'review';
+        this.setMessage(config.messages?.reviewOpened || '', 'info');
+        this.$nextTick?.(() => this.$el?.querySelector?.('.sread-review [aria-pressed="true"]')?.focus?.({ preventScroll: true }));
+    },
+
+    cancelReview() {
+        if (this.phase !== 'review' || this.saving) {
+            return;
+        }
+
+        this.marks = this.savedMarks;
+        this.closeReview();
+    },
+
+    closeReview() {
+        this.savedMarks = {};
+        this.phase = 'finished';
+        this.setMessage('');
+        this.resultOpen = true;
+    },
+
+    async saveReview() {
+        if (this.phase !== 'review' || this.saving || this.markedCount === 0) {
+            return;
+        }
+
+        this.saving = true;
+
+        const { ok, payload } = await requestJson('PATCH', `${config.submitUrl}/${this.result.probe_id}`, {
+            marks: Object.values(this.marks),
+        });
+
+        this.saving = false;
+
+        if (! ok || typeof payload?.data?.wcpm !== 'number') {
+            this.setMessage((payload?.code && payload.message) || config.messages?.correctionFailed || '');
+
+            return;
+        }
+
+        this.result = { ...this.result, ...payload.data };
+        this.closeReview();
+    },
+
     openResult() {
-        this.resultOpen = this.result !== null;
+        this.resultOpen = this.result !== null || this.failure !== '';
     },
 
     closeResult() {
@@ -971,7 +1265,7 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     restart() {
-        if (this.reviewing && this.markedCount > 0) {
+        if (this.unsent) {
             this.restartOpen = true;
 
             return;
@@ -984,6 +1278,7 @@ window.speedReadingBoard = (config = {}) => ({
 
     cancelRestart() {
         this.restartOpen = false;
+        this.openResult();
     },
 
     confirmRestart() {
@@ -1004,6 +1299,7 @@ window.speedReadingBoard = (config = {}) => ({
     confirmExit() {
         this.stopTicker();
         this.stopCountdown();
+        this.clearEnd();
         // The navigation starts before the answer arrives, so the request has to outlive
         // the document that sent it.
         this.releaseSpeechRun(true);
@@ -1014,6 +1310,7 @@ window.speedReadingBoard = (config = {}) => ({
     destroy() {
         this.stopTicker();
         this.stopCountdown();
+        this.clearEnd();
         this.releaseSpeechRun(true);
         this.abandonSpeech();
 

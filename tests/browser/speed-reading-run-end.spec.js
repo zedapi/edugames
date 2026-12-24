@@ -1,0 +1,249 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { expect, test } from '@playwright/test';
+import { BUILD_DIR, ROOT, viteTags } from './support/play-page.mjs';
+
+/**
+ * A read-aloud reading from the start button to its result, on the shipped markup and
+ * scripts with the browser's own test microphone. Only the two servers are replaced: the
+ * site's answers and the recognizer's socket.
+ */
+const ORIGIN = 'https://run-end-harness.test';
+const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp3': 'audio/mpeg' };
+const FIXTURE = JSON.parse(readFileSync(new URL('./support/speed-reading-board.fixture.json', import.meta.url), 'utf8'));
+const WORDS = ['Kuz', 'keldi', "Bog'da", 'olmalar', 'pishdi', 'Barglar', "sarg'ayib", 'yerga', 'tushmoqda', 'Anvar', 'va', 'Malika', 'buvisiga', 'yordam', 'berishadi'];
+const RESULT = { wcpm: 50, accuracy: 72, words_read: 15, correct_count: 11, errors_count: 4, elapsed_seconds: 40, time_is_limit: false, saved: true, probe_id: 'probe', reader_name: null };
+
+test.use({
+    launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+    permissions: ['microphone'],
+});
+
+const html = (dark) => `<!doctype html><html lang="uz" class="h-full${dark ? ' dark' : ''}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="harness">
+<title>run end harness</title>
+${viteTags(FIXTURE.entries)}
+</head><body class="h-full">${FIXTURE.consents.uz}${FIXTURE.boards.uz_read_aloud.replace(/http:(?:\\+\/){2}localhost/g, '')}</body></html>`;
+
+async function openBoard(page, { dark = false, probes = () => ({ status: 200, body: { data: RESULT } }) } = {}) {
+    const calls = [];
+    const recognizer = { socket: null, onEnd: () => recognizer.say({ type: 'final', words: [] }) };
+    recognizer.say = (event) => recognizer.socket.send(JSON.stringify(event));
+    recognizer.commit = (count) => recognizer.say({ type: 'commit', words: WORDS.slice(0, count).map((text) => ({ text })) });
+    const json = (status, body) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+    await page.routeWebSocket(/speech\/v1\/stt\/live/, (socket) => {
+        recognizer.socket = socket;
+        socket.onMessage((message) => {
+            if (typeof message === 'string' && JSON.parse(message).type === 'end') {
+                recognizer.onEnd();
+            }
+        });
+    });
+    await page.addInitScript((theme) => window.localStorage.setItem('edugames:theme', theme), dark ? 'dark' : 'light');
+    // Playwright does not see the request of a worklet, so the page fetches the shipped file itself.
+    await page.addInitScript(() => {
+        const addModule = AudioWorklet.prototype.addModule;
+
+        AudioWorklet.prototype.addModule = async function (url) {
+            const source = await (await fetch(url)).text();
+
+            return addModule.call(this, URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
+        };
+    });
+    await page.context().route('**/*', (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+
+        if (url.origin !== ORIGIN) {
+            return route.abort();
+        }
+
+        if (request.method() !== 'GET') {
+            const name = url.pathname.split('/').at(-1);
+            calls.push({ name, method: request.method(), body: request.postDataJSON() });
+
+            if (name === 'start') {
+                return route.fulfill(json(200, { data: { play_token: 'a'.repeat(40) } }));
+            }
+
+            if (name === 'token') {
+                return route.fulfill(json(200, { data: { token: 'speech-token' } }));
+            }
+
+            if (name === 'clock') {
+                return route.fulfill({ status: 204, body: '' });
+            }
+
+            if (url.pathname.includes('/probes')) {
+                const { status, body } = probes(request.method(), calls.filter((call) => call.name === name).length);
+
+                return route.fulfill(json(status, body));
+            }
+
+            return route.fulfill(json(200, { data: {} }));
+        }
+
+        if (url.pathname === '/') {
+            return route.fulfill({ status: 200, contentType: 'text/html', body: html(dark) });
+        }
+
+        const file = url.pathname.startsWith('/build/')
+            ? path.join(BUILD_DIR, url.pathname.slice('/build/'.length))
+            : path.join(ROOT, 'public', url.pathname);
+
+        return existsSync(file) && statSync(file).isFile()
+            ? route.fulfill({ status: 200, contentType: TYPES[path.extname(file)] || 'application/octet-stream', body: readFileSync(file) })
+            : route.fulfill({ status: 404, body: '' });
+    });
+    await page.goto(`${ORIGIN}/`);
+    await page.waitForFunction(() => Boolean(document.querySelector('.sread-board')?._x_dataStack));
+
+    return { calls, recognizer };
+}
+
+async function readAloud(page, recognizer) {
+    await page.locator('.game-setup__option', { hasText: 'Ovoz bilan' }).click();
+    await page.locator('.game-setup__start').click();
+    await expect(page.locator('.sread-countdown--listening')).toBeVisible({ timeout: 8_000 });
+    await expect.poll(() => recognizer.socket !== null).toBe(true);
+    recognizer.say({ type: 'ready' });
+    await expect(page.locator('.sread-countdown--listening')).toBeHidden();
+}
+
+const dialog = (page) => page.locator('.sread-dialog--result');
+const inside = (page, locator) => locator.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+
+    return box.top >= 0 && box.bottom <= window.innerHeight && box.left >= 0 && box.right <= window.innerWidth && node.contains(hit);
+});
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 740, height: 360 }]) {
+    for (const dark of [false, true]) {
+        test.describe(`${viewport.width}x${viewport.height} ${dark ? 'dark' : 'light'}`, () => {
+            test.use({ viewport });
+
+            test('the result opens by itself after the last word', async ({ page }) => {
+                const { calls, recognizer } = await openBoard(page, { dark });
+                await readAloud(page, recognizer);
+
+                recognizer.commit(WORDS.length);
+
+                await expect(dialog(page).locator('.sread-result__headline-value')).toHaveText('50', { timeout: 4_000 });
+                expect(await inside(page, dialog(page).locator('.sread-result__headline-value'))).toBe(true);
+                for (const button of await dialog(page).locator('.sread-button:visible').all()) {
+                    expect(await inside(page, button)).toBe(true);
+                }
+
+                const grounds = await dialog(page).locator('.sread-button:visible').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backgroundColor));
+                expect(grounds).toHaveLength(3);
+                expect(grounds[2]).not.toBe(grounds[1]);
+                expect(await dialog(page).evaluate((node) => [...node.querySelectorAll('*')].filter((child) => child.scrollWidth > child.clientWidth + 1 && getComputedStyle(child).display !== 'inline').map((child) => child.className))).toEqual([]);
+                expect(calls.map((call) => call.name)).toEqual(['start', 'token', 'clock', 'clock', 'release', 'probes']);
+                expect(calls.filter((call) => call.name === 'clock').map((call) => call.body.event)).toEqual(['begin', 'end']);
+            });
+
+            test('two silent seconds end a reading whose last word was not heard', async ({ page }) => {
+                const { calls, recognizer } = await openBoard(page, { dark });
+                await readAloud(page, recognizer);
+
+                recognizer.commit(WORDS.length - 1);
+
+                await expect(dialog(page).locator('.sread-result__headline-value')).toBeVisible({ timeout: 4_000 });
+                expect(calls.at(-1).body.marks).toHaveLength(WORDS.length - 1);
+            });
+
+            test('a reading nobody heard says so, and gives no number', async ({ page }) => {
+                const { calls, recognizer } = await openBoard(page, { dark });
+                await readAloud(page, recognizer);
+
+                await page.getByRole('button', { name: "O'qishni tugatish" }).click();
+
+                await expect(dialog(page).getByText("Birorta so'z eshitilmadi")).toBeVisible();
+                await expect(dialog(page).locator('.sread-result__headline-value')).toBeHidden();
+                expect(await inside(page, dialog(page).getByRole('button', { name: 'Qaytadan' }))).toBe(true);
+                expect(calls.some((call) => call.name === 'probes')).toBe(false);
+            });
+        });
+    }
+}
+
+test.describe('the smallest phone', () => {
+    test.use({ viewport: { width: 320, height: 568 } });
+
+    test('the number and every action stand on the screen, with every notice showing', async ({ page }) => {
+        const { recognizer } = await openBoard(page, { probes: () => ({ status: 200, body: { data: { ...RESULT, time_is_limit: true } } }) });
+        await readAloud(page, recognizer);
+        recognizer.commit(WORDS.length);
+
+        const value = dialog(page).locator('.sread-result__headline-value');
+        await expect(value).toHaveText('50', { timeout: 4_000 });
+        await expect(dialog(page).locator('[data-sread-time-is-limit]')).toHaveCount(1);
+        expect(await inside(page, value)).toBe(true);
+
+        for (const button of await dialog(page).locator('.sread-button:visible').all()) {
+            expect(await inside(page, button)).toBe(true);
+        }
+    });
+});
+
+test.describe('after the reading', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test('a wrong mark is corrected and saved, and a cancelled correction changes nothing', async ({ page }) => {
+        const { calls, recognizer } = await openBoard(page, {
+            probes: (method) => ({ status: 200, body: { data: method === 'PATCH' ? { ...RESULT, wcpm: 60 } : RESULT } }),
+        });
+        await readAloud(page, recognizer);
+        recognizer.commit(WORDS.length);
+        await expect(dialog(page).locator('.sread-result__headline-value')).toHaveText('50', { timeout: 4_000 });
+
+        const third = page.locator('.sread-word').nth(2);
+        const correct = await third.evaluate((node) => getComputedStyle(node).backgroundColor);
+
+        for (const end of ['Bekor qilish', 'Saqlash']) {
+            await dialog(page).getByRole('button', { name: 'Belgilarni tekshirish' }).click();
+            await expect(dialog(page)).toBeHidden();
+            await page.locator('.sread-review').getByRole('button', { name: 'Xato' }).click();
+            await third.click();
+            expect(await third.evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe(correct);
+            await page.locator('.sread-controls').getByRole('button', { name: end }).click();
+            await expect(dialog(page).locator('.sread-result__headline-value')).toHaveText(end === 'Saqlash' ? '60' : '50');
+        }
+
+        const saved = calls.filter((call) => call.method === 'PATCH');
+        expect(saved).toHaveLength(1);
+        expect(saved[0].body.marks.filter((mark) => mark.state === 'error').map((mark) => mark.index)).toEqual([2]);
+    });
+
+    test('a result that did not reach the server is sent again from the dialog', async ({ page }) => {
+        const { calls, recognizer } = await openBoard(page, {
+            probes: (method, attempt) => (attempt === 1 ? { status: 503, body: { message: 'Raw server text' } } : { status: 200, body: { data: RESULT } }),
+        });
+        await readAloud(page, recognizer);
+        recognizer.commit(WORDS.length);
+
+        const resend = dialog(page).getByRole('button', { name: 'Qayta yuborish' });
+        await expect(resend).toBeVisible({ timeout: 4_000 });
+        await expect(resend).toBeFocused();
+        await resend.click();
+
+        await expect(dialog(page).locator('.sread-result__headline-value')).toHaveText('50');
+        expect(calls.filter((call) => call.name === 'clock')).toHaveLength(2);
+    });
+
+    test('a reading goes on by tapping when nobody listens', async ({ page }) => {
+        const { calls, recognizer } = await openBoard(page);
+        await page.locator('.game-setup__option', { hasText: 'Ovoz bilan' }).click();
+        await page.locator('.game-setup__start').click();
+        await expect.poll(() => recognizer.socket !== null, { timeout: 8_000 }).toBe(true);
+
+        await expect(page.locator('.sread-countdown--listening')).toBeHidden({ timeout: 7_000 });
+        await expect(page.locator('.sread-board')).toHaveAttribute('data-speech-refusal', 'speech_unavailable');
+        await page.locator('.sread-word').first().click();
+        await expect(page.locator('.sread-word').first()).toHaveClass(/sread-word--correct/);
+        expect(calls.filter((call) => call.name === 'clock').map((call) => call.body.event)).toEqual(['begin']);
+    });
+});
