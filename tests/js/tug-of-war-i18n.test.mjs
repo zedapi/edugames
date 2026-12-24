@@ -183,6 +183,57 @@ describe('tug-of-war page language', () => {
     }
 });
 
+describe('tug-of-war language menu', () => {
+    function menu({ focusIn }) {
+        const classes = new Set(['open']);
+        const inside = {};
+        const outside = {};
+        const steps = [];
+        const document = { activeElement: focusIn === 'menu' ? inside : outside };
+        const langMenu = {
+            contains: (node) => node === inside,
+            set inert(value) { steps.push(`inert ${value}`); },
+        };
+        const context = { SETTINGS_STORAGE_KEY: 'tug', document, window: { requestAnimationFrame() {} } };
+        vm.runInNewContext(source, context);
+        const i18n = Object.assign(Object.create(context.I18n.prototype), {
+            langMenu,
+            langSelector: { classList: { contains: (name) => classes.has(name), add: (name) => classes.add(name), remove: (name) => classes.delete(name) } },
+            langToggle: { setAttribute: (name, value) => steps.push(`${name} ${value}`), focus: () => steps.push('focus') },
+            syncLangMenuPlacement() {},
+        });
+
+        return { i18n, steps, isOpen: () => classes.has('open') };
+    }
+
+    it('gives the focus to the button before the menu goes out of reach', () => {
+        const { i18n, steps, isOpen } = menu({ focusIn: 'menu' });
+
+        i18n.closeLangMenu();
+
+        assert.equal(isOpen(), false);
+        assert.deepEqual(steps, ['aria-expanded false', 'focus', 'inert true']);
+    });
+
+    it('leaves the focus alone when it is elsewhere', () => {
+        const { i18n, steps } = menu({ focusIn: 'game' });
+
+        i18n.closeLangMenu();
+
+        assert.deepEqual(steps, ['aria-expanded false', 'inert true']);
+    });
+
+    it('closes and opens again from the button', () => {
+        const { i18n, steps, isOpen } = menu({ focusIn: 'menu' });
+
+        i18n.toggleLangMenu();
+        assert.equal(isOpen(), false);
+        i18n.toggleLangMenu();
+        assert.equal(isOpen(), true);
+        assert.deepEqual(steps, ['aria-expanded false', 'focus', 'inert true', 'inert false', 'aria-expanded true']);
+    });
+});
+
 describe('tug-of-war music panel', () => {
     const panel = readFileSync(new URL('../../resources/tug-of-war/audio-panel.js', import.meta.url), 'utf8');
     const detectLang = panel.match(/ {2}function detectLang\(\) \{[\s\S]*?\n {2}\}\n/)[0];

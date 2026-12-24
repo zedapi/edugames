@@ -46,13 +46,16 @@ async function startRound(page) {
     await expect(page.locator('#startScreen')).toBeHidden();
 }
 
+async function rightHash(page, side) {
+    const question = await page.locator(`#${side}ProblemText`).textContent();
+
+    return RIGHT_ANSWER[Object.keys(QUESTION).find((key) => question.includes(QUESTION[key]))];
+}
+
 async function answerRight(page, side, score) {
     const keypad = page.locator(`#${side}QuizKeypad`);
     await expect(keypad.locator('.quiz-btn').first()).toBeEnabled();
-    const question = await page.locator(`#${side}ProblemText`).textContent();
-    const lang = Object.keys(QUESTION).find((key) => question.includes(QUESTION[key]));
-
-    await keypad.locator(`[data-answer-hash="${RIGHT_ANSWER[lang]}"]`).click();
+    await keypad.locator(`[data-answer-hash="${await rightHash(page, side)}"]`).click();
     await expect(page.locator(`#${side}Score`)).toHaveText(String(score));
 }
 
@@ -244,4 +247,163 @@ test('the guest window opened after a flag speaks the new language', async ({ pa
     }
 
     await expect(gate).not.toContainText('Eski');
+});
+
+const focusedId = (page) => page.evaluate(() => document.activeElement.id);
+const focusInMenu = (page) => page.evaluate(() => document.getElementById('langMenu').contains(document.activeElement));
+
+async function openMenuByKeyboard(page) {
+    await page.locator('#langToggle').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#langToggle')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#langMenu')).toHaveCSS('opacity', '1');
+}
+
+async function tabToFlag(page, lang) {
+    const flag = page.locator(`.lang-btn[data-lang="${lang}"]`);
+    for (let step = 0; step < 5 && !(await flag.evaluate((el) => el === document.activeElement)); step += 1) {
+        await page.keyboard.press('Tab');
+    }
+    await expect(flag).toBeFocused();
+}
+
+for (const [name, path] of [['a subject demo', DEMO_PATH], ['the maths demo', '/uz/games/tug-of-war/math']]) {
+    test(`a flag chosen by keyboard in a round of ${name} gives the focus back to the button`, async ({ page }) => {
+        await page.route('**/questions', (route) => route.fulfill({
+            contentType: 'application/json',
+            body: JSON.stringify(list(new URL(route.request().url()).pathname.split('/')[1])),
+        }));
+        await page.goto(path, { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('#startGameBtn')).toBeEnabled();
+        for (let step = 0; step < 4 && await page.locator('#setupNextBtn').isVisible(); step += 1) {
+            await page.locator('#setupNextBtn').click();
+        }
+        await page.locator('#startGameBtn').click();
+        await expect(page.locator('#startScreen')).toBeHidden();
+
+        await openMenuByKeyboard(page);
+        await tabToFlag(page, 'ru');
+        await page.keyboard.press('Enter');
+
+        await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+        expect(await focusedId(page)).toBe('langToggle');
+        await page.keyboard.press('Tab');
+        expect(await focusInMenu(page)).toBe(false);
+
+        await openMenuByKeyboard(page);
+        await tabToFlag(page, 'de');
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#langToggle')).toHaveAttribute('aria-expanded', 'false');
+        expect(await focusedId(page)).toBe('langToggle');
+        await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+    });
+}
+
+for (const reducedMotion of ['no-preference', 'reduce']) {
+    test(`a closed language menu is out of reach and still fades, motion ${reducedMotion}`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion });
+        await openDemo(page);
+        const menu = page.locator('#langMenu');
+        const flags = page.locator('#languageSelector').getByRole('option');
+
+        await expect(menu).toHaveCSS('visibility', 'hidden');
+        await expect(flags).toHaveCount(0);
+
+        await page.locator('#langToggle').click();
+        await expect(menu).toHaveCSS('opacity', '1');
+        await expect(flags).toHaveCount(5);
+
+        const fading = await page.evaluate(() => new Promise((resolve) => {
+            const element = document.getElementById('langMenu');
+            const frames = [];
+            const read = () => {
+                const { opacity, visibility } = getComputedStyle(element);
+                frames.push({ opacity: Number(opacity), visibility });
+                if (opacity === '0' || frames.length > 200) resolve(frames.filter((frame) => frame.opacity > 0 && frame.opacity < 1));
+                else requestAnimationFrame(read);
+            };
+            document.querySelector('.game-play-topbar h1').click();
+            read();
+        }));
+        expect(fading.length > 0).toBe(reducedMotion === 'no-preference');
+        expect(fading.every((frame) => frame.visibility === 'visible')).toBe(true);
+
+        await expect(menu).toHaveCSS('visibility', 'hidden');
+        await expect(menu).toHaveCSS('opacity', '0');
+        await expect(flags).toHaveCount(0);
+    });
+}
+
+test('the first flag takes the focus even when Tab follows the opening at once', async ({ page }) => {
+    await openDemo(page);
+    await startRound(page);
+
+    const focused = await page.evaluate(() => {
+        document.getElementById('langToggle').click();
+        const flag = document.querySelector('#langMenu .lang-btn');
+        flag.focus();
+
+        return document.activeElement === flag;
+    });
+
+    expect(focused).toBe(true);
+});
+
+test('a menu that closes beside a game played by keyboard leaves the focus on the answers', async ({ page }) => {
+    await openDemo(page);
+    await startRound(page);
+    const answer = page.locator('#leftQuizKeypad .quiz-btn').first();
+    await expect(answer).toBeEnabled();
+
+    await page.locator('#langToggle').click();
+    await answer.focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#langToggle')).toHaveAttribute('aria-expanded', 'false');
+    await expect(answer).toBeFocused();
+
+    await page.locator('#langToggle').click();
+    const right = page.locator(`#rightQuizKeypad [data-answer-hash="${RIGHT_ANSWER.uz}"]`);
+    await right.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#rightScore')).toHaveText('1');
+    await expect(page.locator('#langToggle')).toHaveAttribute('aria-expanded', 'false');
+    expect(await focusedId(page)).not.toBe('langToggle');
+});
+
+test('the hidden score line follows the flag silently and says a score once', async ({ page }) => {
+    await openDemo(page);
+    await startRound(page);
+    await answerRight(page, 'left', 1);
+    const line = page.locator('#gameA11yStatus');
+    await expect(line).toHaveText("Ko'k jamoa: 1, Qizil jamoa: 0");
+
+    await page.evaluate(() => {
+        const element = document.getElementById('gameA11yStatus');
+        window.scoreWrites = [];
+        new MutationObserver(() => window.scoreWrites.push([element.getAttribute('aria-live'), element.textContent]))
+            .observe(element, { childList: true });
+    });
+    const writes = () => page.evaluate(() => window.scoreWrites);
+
+    await pressFlag(page, 'ru');
+    await expect(line).toHaveText('Синяя команда: 1, Красная команда: 0');
+    await page.waitForTimeout(400);
+    expect(await writes()).toEqual([['off', 'Синяя команда: 1, Красная команда: 0']]);
+
+    await answerRight(page, 'right', 1);
+    await expect(line).toHaveText('Синяя команда: 1, Красная команда: 1');
+    expect((await writes()).slice(1)).toEqual([['polite', 'Синяя команда: 1, Красная команда: 1']]);
+
+    await expect(page.locator('#leftQuizKeypad .quiz-btn').first()).toBeEnabled();
+    await page.evaluate((hash) => {
+        const answer = document.querySelector(`#leftQuizKeypad [data-answer-hash="${hash}"]`);
+        new MutationObserver((_, observer) => {
+            observer.disconnect();
+            document.querySelector('.lang-btn[data-lang="de"]').click();
+        }).observe(document.getElementById('leftScore'), { childList: true });
+        answer.click();
+    }, await rightHash(page, 'left'));
+    await expect(line).toHaveText('Blaues Team: 2, Rotes Team: 1');
+    await page.waitForTimeout(400);
+    expect((await writes()).slice(2)).toEqual([['polite', 'Blaues Team: 2, Rotes Team: 1']]);
 });
