@@ -1,4 +1,5 @@
 import { applyGateResponse, guestGate, isQuotaRefusal, readGateState } from "../js/lib/guest-gate.js";
+import * as homeCardRound from "../js/lib/home-cards-play.js";
 import { goHomeOrBack } from "../js/lib/home-nav.js";
 import {
   buildArithmeticPrompt,
@@ -120,7 +121,12 @@ class TugOfWarGame {
 
     this.quizDatabase = [];
     this.questionsPlayed = false;
+    this.questionsSeq = 0;
+    this.questionsLoad = null;
     this.questionsRefresh = null;
+    this.questionsLang = "";
+    this.questionsRequestedLang = "";
+    this.questionsAwaited = false;
 
     this.questionOrder = {
       left: [],
@@ -379,7 +385,7 @@ class TugOfWarGame {
     );
 
     this.elements.homeBtn?.addEventListener("click", () => {
-      goHomeOrBack(window.__GAME_CONFIG__?.homeUrl);
+      goHomeOrBack(this.localeUrls()?.home || window.__GAME_CONFIG__?.homeUrl);
     });
 
     document.querySelectorAll(".key-btn").forEach((btn) => {
@@ -432,6 +438,7 @@ class TugOfWarGame {
 
     document.addEventListener("languageChanged", () => {
       this.refreshI18nUi();
+      this.loadQuestionsForLanguage();
     });
   }
 
@@ -853,22 +860,87 @@ class TugOfWarGame {
     });
   }
 
-  async loadQuestions() {
-    const controller =
-      typeof AbortController !== "undefined" ? new AbortController() : null;
+  localeUrls() {
+    return window.__GAME_CONFIG__?.localeUrls?.[i18n.currentLang] || null;
+  }
 
+  questionsFollowLanguage() {
+    return Boolean(window.__GAME_CONFIG__?.localeUrls);
+  }
+
+  loadQuestionsForLanguage() {
+    if (!this.questionsFollowLanguage()) return;
+    if (i18n.currentLang === this.questionsRequestedLang) return;
+
+    this.abortQuestionsRefresh();
+    this.questionsLoad?.controller?.abort();
+    this.setSetupStatusMessage("");
+    this.loadQuestions();
+  }
+
+  openQuestionsRequest() {
+    this.questionsRequestedLang = i18n.currentLang;
+
+    return {
+      seq: ++this.questionsSeq,
+      lang: i18n.currentLang,
+      controller:
+        typeof AbortController !== "undefined" ? new AbortController() : null,
+    };
+  }
+
+  loadQuestions() {
+    const load = this.openQuestionsRequest();
+    this.questionsLoad = load;
+    load.settled = this.settleQuestionsLoad(load);
+
+    return load.settled;
+  }
+
+  async settleQuestionsLoad(load) {
     try {
-      this.quizDatabase = await this.fetchQuestions(controller);
-      this.state.questionsLoaded = true;
+      const questions = await this.fetchQuestions(load.controller);
+      if (load.seq !== this.questionsSeq) return false;
 
-      this.resetQuestionOrders();
+      this.useQuestions(questions, load.lang);
 
       return true;
     } catch (err) {
-      this.quizDatabase = [];
-      this.state.questionsLoaded = false;
       return false;
+    } finally {
+      if (this.questionsLoad === load) this.questionsLoad = null;
     }
+  }
+
+  async waitForQuestionsLoad() {
+    while (this.questionsLoad) {
+      await this.questionsLoad.settled;
+    }
+  }
+
+  useQuestions(questions, lang) {
+    this.quizDatabase = questions;
+    this.questionsLang = lang;
+    this.state.questionsLoaded = true;
+    this.questionsPlayed = this.isRoundRunning();
+    this.resetQuestionOrders();
+  }
+
+  hasCurrentQuestions() {
+    if (!this.quizDatabase.length) return false;
+
+    return (
+      !this.questionsFollowLanguage() || this.questionsLang === i18n.currentLang
+    );
+  }
+
+  isRoundRunning() {
+    if (this.state.gameEnded) return false;
+
+    return (
+      this.state.isActive ||
+      Boolean(this.state.devtoolsDetected && this.state.startTime)
+    );
   }
 
   async fetchQuestions(controller) {
@@ -883,9 +955,9 @@ class TugOfWarGame {
 
     try {
       const sourceUrl =
-        window.__GAME_CONFIG__ && window.__GAME_CONFIG__.questionsUrl
-          ? window.__GAME_CONFIG__.questionsUrl
-          : "questions.json";
+        this.localeUrls()?.questions ||
+        window.__GAME_CONFIG__?.questionsUrl ||
+        "questions.json";
       const res = await fetch(sourceUrl, {
         cache: "no-store",
         credentials: "same-origin",
@@ -910,19 +982,15 @@ class TugOfWarGame {
   async refreshQuestions() {
     this.abortQuestionsRefresh();
 
-    const refresh = {
-      controller:
-        typeof AbortController !== "undefined" ? new AbortController() : null,
-    };
+    const refresh = this.openQuestionsRequest();
     this.questionsRefresh = refresh;
 
     try {
       const questions = await this.fetchQuestions(refresh.controller);
       if (this.questionsRefresh !== refresh) return;
+      if (refresh.seq !== this.questionsSeq) return;
 
-      this.quizDatabase = questions;
-      this.questionsPlayed = false;
-      this.resetQuestionOrders();
+      this.useQuestions(questions, refresh.lang);
     } catch (err) {
       return;
     }
@@ -1804,6 +1872,7 @@ class TugOfWarGame {
     const pausedAt = Date.now();
 
     if (wasActive) {
+      homeCardRound.pause();
       this.state.isActive = false;
       this.updateSideEnabledStates();
     }
@@ -1831,6 +1900,7 @@ class TugOfWarGame {
         }
 
         this.state.isActive = true;
+        homeCardRound.resume();
         this.updateSideEnabledStates();
         this.updateTimerDisplay();
 
@@ -1873,13 +1943,13 @@ class TugOfWarGame {
       this.prepareRound();
       this.startCountdown();
 
-      await fullscreenRequest;
-
       if (!(await this.ensureQuestionsReady())) {
         this.state.pendingAutoStartZoom = false;
         this.abortCountdown(i18n.t("questionsLoadError"));
         return;
       }
+
+      await fullscreenRequest;
 
       await this.beginRoundTracking();
 
@@ -1897,6 +1967,7 @@ class TugOfWarGame {
   }
 
   resetGame() {
+    homeCardRound.stop();
     this.setSetupStatusMessage("");
     this.state.position = 0;
     this.state.isActive = false;
@@ -2006,23 +2077,34 @@ class TugOfWarGame {
       return true;
     }
 
-    if (!this.state.questionsLoaded) {
-      await this.loadQuestions();
-    } else if (
-      window.__GAME_CONFIG__?.freshQuestionsEachRound === true &&
-      this.questionsPlayed &&
-      !this.state.isActive
-    ) {
-      this.refreshQuestions();
-    }
+    this.questionsAwaited = true;
 
-    if (!this.quizDatabase.length) {
-      this.setSetupStatusMessage(i18n.t("questionsLoadError"), "warning");
-      return false;
-    }
+    try {
+      await this.waitForQuestionsLoad();
 
-    this.setSetupStatusMessage("");
-    return true;
+      if (!this.hasCurrentQuestions()) {
+        this.loadQuestions();
+        await this.waitForQuestionsLoad();
+      }
+
+      if (!this.hasCurrentQuestions()) {
+        this.setSetupStatusMessage(i18n.t("questionsLoadError"), "warning");
+        return false;
+      }
+
+      if (
+        window.__GAME_CONFIG__?.freshQuestionsEachRound === true &&
+        this.questionsPlayed &&
+        !this.state.isActive
+      ) {
+        this.refreshQuestions();
+      }
+
+      this.setSetupStatusMessage("");
+      return true;
+    } finally {
+      this.questionsAwaited = false;
+    }
   }
 
   syncTeamNamesFromInputs() {
@@ -2264,12 +2346,12 @@ class TugOfWarGame {
       this.prepareRound();
       this.startCountdown();
 
-      await fullscreenRequest;
-
       if (!(await this.ensureQuestionsReady())) {
         this.abortCountdown(i18n.t("questionsLoadError"));
         return;
       }
+
+      await fullscreenRequest;
 
       await this.beginRoundTracking();
 
@@ -2342,7 +2424,10 @@ class TugOfWarGame {
   }
 
   activateRoundWhenReady() {
-    if (!this.isMathMode() && !this.state.questionsLoaded) {
+    if (
+      !this.isMathMode() &&
+      (this.questionsAwaited || !this.state.questionsLoaded)
+    ) {
       this.countdownReadyTimeout = setTimeout(
         () => this.activateRoundWhenReady(),
         100,
@@ -2360,6 +2445,7 @@ class TugOfWarGame {
 
     this.state.isActive = true;
     this.state.startTime = Date.now();
+    homeCardRound.start({ until: this.roundStart ?? this.nextRoundStart() });
     this.updateSideEnabledStates();
 
     this.startTimer();
@@ -2367,7 +2453,14 @@ class TugOfWarGame {
     this.generateRoundPrompt("right");
   }
 
+  nextRoundStart() {
+    return new Promise((resolve) => {
+      this.onRoundStart = resolve;
+    });
+  }
+
   abortCountdown(message = "") {
+    homeCardRound.stop();
     this.clearCountdownTimers();
 
     if (this.timerInterval) {
@@ -3059,6 +3152,15 @@ class TugOfWarGame {
 
     const result = { winnerSide, isDraw, isNoAction, elapsedMs };
     this.state.lastResult = result;
+
+    if (isNoAction) {
+      homeCardRound.stop();
+    } else {
+      homeCardRound.finish(
+        reason === "time" ? { roundMs: this.state.timeLimitMs } : {},
+      );
+    }
+
     this.reachGoal("game_finish");
     this.renderGameOverQuestionPanels(result);
     this.renderWinnerSummary(result);
@@ -3371,6 +3473,7 @@ class TugOfWarGame {
     });
 
     this.roundStart = roundStart;
+    this.onRoundStart?.(roundStart);
 
     return roundStart.then(({ token }) => {
       if (this.roundStart === roundStart) {

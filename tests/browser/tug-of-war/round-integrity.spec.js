@@ -84,8 +84,8 @@ const key = (text) => (text || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 // The payload carries each question's correct-answer hash and every rendered
 // option carries its own, so a wrong option is picked, never guessed.
-async function answerKeyByQuestion(page) {
-    const response = await page.request.get(QUESTIONS_URL);
+async function answerKeyByQuestion(received) {
+    const response = await received;
     expect(response.ok()).toBe(true);
 
     const rows = await response.json();
@@ -132,11 +132,13 @@ const roundState = () => {
 // a wrong answer pushed the rope a third of a step the other way, and a team
 // could be announced the winner while the score on screen showed it behind.
 test('a wrong answer moves neither the rope nor the score', async ({ page }) => {
+    const received = page.waitForResponse((response) => new URL(response.url()).pathname === QUESTIONS_URL);
+
     await openDemo(page);
     await startRound(page);
     await page.locator('#leftQuizKeypad .quiz-btn').first().waitFor({ timeout: 60_000 });
 
-    const answerKey = await answerKeyByQuestion(page);
+    const answerKey = await answerKeyByQuestion(received);
 
     for (let attempt = 1; attempt <= 4; attempt++) {
         await answerLeftWrongly(page, answerKey);

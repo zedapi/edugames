@@ -314,6 +314,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         usernameRefusal,
         normalizePlayerName,
         rankPanels,
+        homeCardRound: { start: () => {}, pause: () => {}, stop: () => {}, finish: () => {} },
         sendFreeGameRequest: (options) => sendFreeGameRequest({ ...options, delay: async () => {} }),
         generateSession,
         LIMITS,

@@ -3,6 +3,7 @@
 use App\Models\BlogPost;
 use App\Models\User;
 use App\Services\Games\GameContentService;
+use App\Services\Games\GameProjectionService;
 use App\Support\Localization;
 use Database\Seeders\EducationSeeder;
 use Database\Seeders\PlansSeeder;
@@ -54,6 +55,83 @@ it('marks the baraban question feed and the jeopardy board noindex for a guest w
     $this->getJson('/uz/games/jeopardy/'.$set->uuid.'/board')
         ->assertOk()
         ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+});
+
+it('answers one robots value on a set page and on every game the set opens as', function (string $gameKey, array $playableAs, bool $indexed, string $ownTag, string $layoutTag): void {
+    config(['edugames.seo.index' => true, 'edugames.seo.robots' => 'index, follow, max-snippet:160']);
+    $this->seed(EducationSeeder::class);
+    Storage::fake('local');
+    Cache::flush();
+
+    $set = GameSetFactory::create(User::factory()->create(), $gameKey, ['visibility' => GameContentService::VISIBILITY_PUBLIC]);
+
+    if (! $indexed) {
+        $set->forceFill(['config' => [...(array) $set->config, 'official_indexed' => false]])->save();
+        $set->refresh();
+    }
+
+    auth()->logout();
+
+    expect(array_column(app(GameProjectionService::class)->playableGames($set), 'game_key'))->toEqualCanonicalizing($playableAs);
+
+    $expected = ['/uz/games/'.$set->uuid => [$layoutTag]];
+
+    foreach ($playableAs as $game) {
+        $expected['/uz/games/'.str_replace('_', '-', $game).'/'.$set->uuid] = [in_array($game, ['grouping', 'tickets'], true) ? $layoutTag : $ownTag];
+    }
+
+    $served = [];
+
+    foreach (array_keys($expected) as $path) {
+        $html = $this->get($path)->assertOk()->getContent();
+        preg_match_all('/<meta name="robots" content="([^"]*)">/', $html, $tags);
+        $served[$path] = $tags[1];
+    }
+
+    expect($served)->toBe($expected);
+})->with([
+    'true or false' => ['true_false', ['true_false', 'tug_of_war', 'baraban', 'jeopardy', 'grouping', 'tickets']],
+    'jeopardy' => ['jeopardy', ['jeopardy', 'tug_of_war', 'baraban', 'match_pairs', 'true_false', 'grouping', 'tickets']],
+    'odd one out' => ['odd_one_out', ['odd_one_out']],
+])->with([
+    'not indexed' => [false, 'noindex, nofollow', 'noindex, nofollow'],
+    'ordinary' => [true, 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1', 'index, follow, max-snippet:160'],
+]);
+
+it('answers noindex to the owner who opens a private set', function (string $gameKey, array $games): void {
+    config(['edugames.seo.index' => true]);
+    $this->seed(EducationSeeder::class);
+    Storage::fake('local');
+    Cache::flush();
+
+    $owner = User::factory()->create();
+    $set = GameSetFactory::create($owner, $gameKey, ['visibility' => GameContentService::VISIBILITY_PRIVATE]);
+
+    expect($set->visibility)->toBe('private')
+        ->and($set->config)->not->toHaveKey('official_indexed');
+
+    $served = [];
+
+    foreach ($games as $game) {
+        $html = $this->actingAs($owner)->get('/uz/games/'.$game.'/'.$set->uuid)->assertOk()->getContent();
+        preg_match_all('/<meta name="robots" content="([^"]*)">/', $html, $tags);
+        $served[$game] = $tags[1];
+    }
+
+    expect($served)->toBe(array_fill_keys($games, ['noindex, nofollow']));
+})->with([
+    'jeopardy' => ['jeopardy', ['jeopardy', 'tug-of-war', 'baraban', 'match-pairs', 'true-false']],
+    'odd one out' => ['odd_one_out', ['odd-one-out']],
+]);
+
+it('keeps a tug-of-war demo page indexable', function (): void {
+    config(['edugames.seo.index' => true]);
+
+    $html = $this->get('/uz/games/tug-of-war/chemistry')->assertOk()->getContent();
+    preg_match_all('/<meta name="robots" content="([^"]*)">/', $html, $tags);
+
+    expect($tags[1])->toHaveCount(1)
+        ->and($tags[1][0])->toStartWith('index, follow');
 });
 
 it('marks a refused or missing page noindex even when indexing is on', function (): void {

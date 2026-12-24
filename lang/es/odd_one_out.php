@@ -45,7 +45,7 @@ return [
         'name_refused' => 'Este nombre no está permitido. Elige otro.',
         'save_wait' => 'Espera un momento y vuelve a guardar.',
         'already_saved' => 'Este resultado ya está guardado.',
-        'not_ranked' => 'Solo las rondas de los conjuntos prediseñados entran en la clasificación, y este conjunto no es uno de ellos. Elige un conjunto prediseñado en la :link.',
+        'not_ranked' => 'Las rondas de este conjunto no entran en la clasificación. Los conjuntos con clasificación están en la :link.',
         'not_ranked_link' => 'página de «El intruso»',
         'reason_no_correct' => 'Para entrar en la clasificación, una ronda necesita al menos una respuesta correcta.',
         'reason_too_fast' => 'Esta ronda fue más rápida de lo que permite registrar un resultado.',

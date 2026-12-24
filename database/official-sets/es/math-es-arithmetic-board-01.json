@@ -1,0 +1,147 @@
+{
+  "source": "math-es-arithmetic-board-01",
+  "game_key": "jeopardy",
+  "title": "Matemáticas: Cuatro operaciones y número desconocido 1 — Fácil",
+  "description": "Tablero 1: suma, resta, multiplicación, división y número desconocido, con números hasta el 100 para alumnos de 1.º a 4.º curso.",
+  "language": "es",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "indexed": false,
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Suma",
+    "Resta",
+    "Multiplicación",
+    "División",
+    "Número desconocido"
+  ],
+  "questions": [
+    {
+      "category": "Suma",
+      "points": 100,
+      "prompt": "¿Cuánto es 9 + 8?",
+      "answer": "17"
+    },
+    {
+      "category": "Suma",
+      "points": 200,
+      "prompt": "¿Cuánto es 19 + 5?",
+      "answer": "24"
+    },
+    {
+      "category": "Suma",
+      "points": 300,
+      "prompt": "¿Cuánto es 16 + 50?",
+      "answer": "66"
+    },
+    {
+      "category": "Suma",
+      "points": 400,
+      "prompt": "¿Cuánto es 45 + 16?",
+      "answer": "61"
+    },
+    {
+      "category": "Resta",
+      "points": 100,
+      "prompt": "¿Cuánto es 15 − 7?",
+      "answer": "8"
+    },
+    {
+      "category": "Resta",
+      "points": 200,
+      "prompt": "¿Cuánto es 27 − 9?",
+      "answer": "18"
+    },
+    {
+      "category": "Resta",
+      "points": 300,
+      "prompt": "¿Cuánto es 38 − 10?",
+      "answer": "28"
+    },
+    {
+      "category": "Resta",
+      "points": 400,
+      "prompt": "¿Cuánto es 96 − 19?",
+      "answer": "77"
+    },
+    {
+      "category": "Multiplicación",
+      "points": 100,
+      "prompt": "¿Cuánto es 2 × 8?",
+      "answer": "16"
+    },
+    {
+      "category": "Multiplicación",
+      "points": 200,
+      "prompt": "¿Cuánto es 4 × 5?",
+      "answer": "20"
+    },
+    {
+      "category": "Multiplicación",
+      "points": 300,
+      "prompt": "¿Cuánto es 9 × 5?",
+      "answer": "45"
+    },
+    {
+      "category": "Multiplicación",
+      "points": 400,
+      "prompt": "¿Cuánto es 9 × 7?",
+      "answer": "63"
+    },
+    {
+      "category": "División",
+      "points": 100,
+      "prompt": "¿Cuánto es 16 ÷ 4?",
+      "answer": "4"
+    },
+    {
+      "category": "División",
+      "points": 200,
+      "prompt": "¿Cuánto es 35 ÷ 5?",
+      "answer": "7"
+    },
+    {
+      "category": "División",
+      "points": 300,
+      "prompt": "¿Cuánto es 42 ÷ 7?",
+      "answer": "6"
+    },
+    {
+      "category": "División",
+      "points": 400,
+      "prompt": "¿Cuánto es 63 ÷ 7?",
+      "answer": "9"
+    },
+    {
+      "category": "Número desconocido",
+      "points": 100,
+      "prompt": "? + 3 = 17",
+      "answer": "14"
+    },
+    {
+      "category": "Número desconocido",
+      "points": 200,
+      "prompt": "? − 6 = 23",
+      "answer": "29"
+    },
+    {
+      "category": "Número desconocido",
+      "points": 300,
+      "prompt": "? × 7 = 35",
+      "answer": "5"
+    },
+    {
+      "category": "Número desconocido",
+      "points": 400,
+      "prompt": "? ÷ 6 = 9",
+      "answer": "54"
+    }
+  ]
+}

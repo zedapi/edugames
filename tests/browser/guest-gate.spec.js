@@ -49,10 +49,10 @@ const gateMarkup = () => {
         .replace("{{ $state['register_url'] ?? '#' }}", STATE.register_url)
         .replace("{{ $state['login_url'] ?? '#' }}", STATE.login_url)
         .replace(/\{\{ \$gateId \}\}/g, 'gate')
-        .replace("{{ __('games.guest_gate.action_google') }}", 'Continue with Google')
-        .replace("{{ __('games.guest_gate.action_register') }}", 'Create an account')
-        .replace("{{ __('games.guest_gate.action_login') }}", 'I already have an account')
-        .replace("{{ __('games.guest_gate.action_dismiss') }}", 'Keep playing as a guest')
+        .replace("{{ $gateActions['google'] }}", 'Continue with Google')
+        .replace("{{ $gateActions['register'] }}", 'Create an account')
+        .replace("{{ $gateActions['login'] }}", 'I already have an account')
+        .replace("{{ $gateCopy['actions']['dismiss'] }}", 'Keep playing as a guest')
         .replace("@include('partials.auth.google-mark')", googleMark)
         .replace(/<x-menu\.icon\s+name="[^"]*"([^>]*?)\s*\/>/g, '<svg viewBox="0 0 24 24"$1></svg>');
 };
@@ -96,6 +96,16 @@ test.beforeEach(async ({ page }) => {
 
     await page.goto(`${ORIGIN}/`);
     await expect(page.locator('[data-guest-gate-dialog]')).toBeVisible();
+});
+
+test('the dialog prints its labels and no raw Blade', async ({ page }) => {
+    const dialog = page.locator('[data-guest-gate-dialog]');
+
+    await expect(dialog).not.toContainText('{{');
+    await expect(dialog.locator('[data-guest-gate-google-label]')).toHaveText('Continue with Google');
+    await expect(dialog.locator('[data-guest-gate-register-label]')).toHaveText('Create an account');
+    await expect(dialog.locator('[data-guest-gate-login-label]')).toHaveText('I already have an account');
+    await expect(dialog.locator('[data-guest-gate-dismiss-label]')).toHaveText('Keep playing as a guest');
 });
 
 test('the hard arm seals the board, the keyboard and the Escape key', async ({ page }) => {

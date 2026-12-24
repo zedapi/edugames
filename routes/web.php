@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminImpersonationController;
 use App\Http\Controllers\Api\BarabanRosterController;
+use App\Http\Controllers\Api\V1\HomeCardEventController;
 use App\Http\Controllers\Api\V1\LibraryReaderController;
 use App\Http\Controllers\Api\V1\LocalePreferenceController;
 use App\Http\Controllers\Auth\AuthController;
@@ -196,6 +197,27 @@ Route::post('/api/v1/games/{contentSet}/plays', [GamePlayController::class, 'sto
     ->middleware(['games.refusals:play-count,play', 'browser.api', 'throttle:games.play'])
     ->whereUuid('contentSet')
     ->name('api.games.plays.store');
+
+Route::post('/api/v1/home-cards/events', [HomeCardEventController::class, 'store'])
+    ->withoutMiddleware([
+        \Illuminate\Session\Middleware\StartSession::class,
+        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+        \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+        \App\Http\Middleware\EnsureUserIsNotBanned::class,
+        \App\Http\Middleware\RecordVisitorAnalytics::class,
+        \App\Http\Middleware\CaptureCampaignAttribution::class,
+        \App\Http\Middleware\CaptureReferralTouch::class,
+        \App\Http\Middleware\SyncAuthenticatedDevice::class,
+        \App\Http\Middleware\SetLocale::class,
+        \App\Http\Middleware\SetRobotsHeader::class,
+    ])
+    ->middleware([
+        \App\Http\Middleware\ReadOnlyImageSession::class,
+        \App\Http\Middleware\RecallUserReadOnly::class,
+        'browser.api',
+        'throttle:home-cards.events',
+    ])
+    ->name('api.home-cards.events.store');
 
 Route::post('/api/v1/blog/{post}/reaction', [\App\Http\Controllers\Api\V1\BlogReactionController::class, 'store'])
     ->middleware(['auth', 'blog.ready', 'browser.api', 'throttle:blog.react'])

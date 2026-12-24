@@ -7,12 +7,15 @@ use App\Models\EducationSubjectLevel;
 use App\Models\FeatureUsage;
 use App\Models\MediaAsset;
 use App\Models\User;
+use App\Services\Games\GameContentService;
 use App\Services\Games\OfficialSetImporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\GameSetFactory;
 
 uses(RefreshDatabase::class);
 
@@ -407,6 +410,239 @@ it('rewrites the stored level when only the level of a set changes', function ()
     expect(data_get($set->fresh()->config, 'official_level'))->toBe('hard');
 });
 
+function storeOfficialSetWithoutFlags(object $test): ContentSet
+{
+    writeOfficialSet($test->setsDir, officialSet('en-vocab-animals-a1'));
+    $test->artisan('content:import-official-sets', ['path' => $test->setsDir, '--apply' => true])->assertSuccessful();
+
+    $set = officialSetsFor($test->owner)->sole();
+    $config = (array) $set->config;
+    unset($config['official_ranked'], $config['official_indexed']);
+    $set->forceFill(['config' => $config])->save();
+
+    return $set->refresh();
+}
+
+it('leaves a set stored before the flags existed unchanged when its file carries none', function (): void {
+    $set = storeOfficialSetWithoutFlags($this);
+
+    expect($set->config)->not->toHaveKeys(['official_ranked'])
+        ->and($set->config)->not->toHaveKeys(['official_indexed'])
+        ->and(app(OfficialSetImporter::class)->plan($this->setsDir.'/en-vocab-animals-a1.json', $this->owner)['status'])->toBe('unchanged');
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
+        ->expectsOutputToContain('Imported 0 set(s)')
+        ->assertSuccessful();
+});
+
+it('updates and stores a flag that changed alone without touching the content hash', function (string $flag, string $storedKey, string $otherKey): void {
+    $set = storeOfficialSetWithoutFlags($this);
+    $file = $this->setsDir.'/en-vocab-animals-a1.json';
+    $hash = data_get($set->config, 'official_hash');
+    $status = fn (): string => app(OfficialSetImporter::class)->plan($file, $this->owner)['status'];
+    $import = fn () => $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
+
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', [$flag => false]));
+    expect($status())->toBe('update');
+    $import();
+
+    expect($set->fresh()->config)->toMatchArray([$storedKey => false, $otherKey => true, 'official_hash' => $hash])
+        ->and($hash)->toBeString()->not->toBe('')
+        ->and($status())->toBe('unchanged');
+
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    expect($status())->toBe('update');
+    $import();
+
+    expect($set->fresh()->config)->toMatchArray([$storedKey => true, $otherKey => true])
+        ->and($status())->toBe('unchanged');
+})->with([
+    'ranked' => ['ranked', 'official_ranked', 'official_indexed'],
+    'indexed' => ['indexed', 'official_indexed', 'official_ranked'],
+]);
+
+it('refuses a flag that is not a boolean', function (string $flag, mixed $value): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', [$flag => $value]));
+
+    $plan = app(OfficialSetImporter::class)->plan($this->setsDir.'/en-vocab-animals-a1.json', $this->owner);
+
+    expect($plan['status'])->toBe('invalid')
+        ->and($plan['errors'])->toBe([$flag.' must be true or false.']);
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
+        ->expectsOutputToContain('nothing was written')
+        ->assertFailed();
+
+    expect(officialSetsFor($this->owner))->toHaveCount(0);
+})->with(['ranked', 'indexed'])->with([
+    'text' => ['false'],
+    'zero' => [0],
+    'null' => [null],
+]);
+
+it('keeps both flags when the owner edits an imported set in the builder', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-odd-one-out-animals', [
+        'game_key' => 'odd_one_out',
+        'ranked' => false,
+        'indexed' => false,
+    ]));
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
+    $set = officialSetsFor($this->owner)->sole();
+
+    $this->actingAs($this->owner)
+        ->put('/uz/games/'.$set->uuid, GameSetFactory::payload(GameContentService::GAME_ODD_ONE_OUT, [
+            'title' => 'Edited in the builder',
+            'visibility' => 'public',
+        ]))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors()
+        ->assertSessionMissing('error');
+
+    $edited = $set->fresh();
+
+    expect($edited->title)->toBe('Edited in the builder')
+        ->and($edited->items()->orderBy('sort_order')->value('prompt'))->toBe('QA-PROMPT-01')
+        ->and($edited->config)->toMatchArray([
+            'official_ranked' => false,
+            'official_indexed' => false,
+        ]);
+});
+
+it('stores no level for an unranked set, reports it unchanged and restores the level once it is ranked again', function (): void {
+    $file = $this->setsDir.'/en-odd-one-out-animals.json';
+    $write = fn (array $flags) => writeOfficialSet($this->setsDir, officialSet('en-odd-one-out-animals', ['game_key' => 'odd_one_out', 'level' => 'medium', ...$flags]));
+    $status = fn (): string => app(OfficialSetImporter::class)->plan($file, $this->owner)['status'];
+    $import = fn () => $this->artisan('content:import-official-sets', ['path' => $file, '--apply' => true])->assertSuccessful();
+
+    $write(['ranked' => false]);
+    $import();
+    $set = officialSetsFor($this->owner)->sole();
+
+    expect($set->config)->toHaveKey('official_level')
+        ->and($set->config['official_level'])->toBeNull()
+        ->and($set->config['official_source'])->toBe('en-odd-one-out-animals')
+        ->and($status())->toBe('unchanged');
+
+    $write([]);
+    expect($status())->toBe('update');
+    $import();
+
+    expect($set->fresh()->config)->toMatchArray(['official_level' => 'medium', 'official_ranked' => true])
+        ->and($status())->toBe('unchanged');
+
+    $write(['ranked' => false]);
+    expect($status())->toBe('update');
+    $import();
+
+    expect($set->fresh()->config['official_level'])->toBeNull()
+        ->and($status())->toBe('unchanged');
+});
+
+it('removes the level an unranked set was stored with before the rule', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-odd-one-out-animals', ['game_key' => 'odd_one_out', 'level' => 'medium', 'ranked' => false]));
+    $status = fn (): string => app(OfficialSetImporter::class)->plan($this->setsDir.'/en-odd-one-out-animals.json', $this->owner)['status'];
+    $import = fn () => $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
+    $import();
+    $set = officialSetsFor($this->owner)->sole();
+    $set->forceFill(['config' => [...(array) $set->config, 'official_level' => 'medium']])->save();
+
+    expect($set->fresh()->config)->toMatchArray(['official_level' => 'medium', 'official_ranked' => false])
+        ->and($status())->toBe('update');
+
+    $import();
+
+    expect($set->fresh()->config)->toHaveKey('official_level', null)
+        ->and($status())->toBe('unchanged');
+});
+
+it('leaves a set stored without a level key unchanged', function (array $flags): void {
+    writeOfficialSet($this->setsDir, officialSet('en-odd-one-out-animals', ['game_key' => 'odd_one_out', 'level' => 'medium', ...$flags]));
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
+    $set = officialSetsFor($this->owner)->sole();
+    $config = (array) $set->config;
+    unset($config['official_level']);
+    $set->forceFill(['config' => $config])->save();
+
+    expect($set->fresh()->config)->not->toHaveKey('official_level')
+        ->and(app(OfficialSetImporter::class)->plan($this->setsDir.'/en-odd-one-out-animals.json', $this->owner)['status'])->toBe('unchanged');
+})->with([
+    'ranked' => [[]],
+    'unranked' => [['ranked' => false]],
+]);
+
+function failWhenOfficialKeysAreStored(object $test): void
+{
+    $test->storingFails = true;
+
+    ContentSet::updating(function (ContentSet $set) use ($test): void {
+        if ($test->storingFails && $set->isDirty('config') && data_get($set->config, 'official_hash') !== data_get($set->getOriginal('config'), 'official_hash')) {
+            throw new RuntimeException('The process stopped before the official keys were stored.');
+        }
+    });
+}
+
+it('leaves no set and no cover file when storing the official keys fails, so the next run creates one set', function (): void {
+    $cover = writeOfficialCover($this->setsDir);
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
+    $import = fn () => $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true]);
+    failWhenOfficialKeysAreStored($this);
+
+    expect(fn () => $import()->run())->toThrow(RuntimeException::class, 'The process stopped before the official keys were stored.')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0)
+        ->and(MediaAsset::query()->count())->toBe(0)
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+
+    $this->storingFails = false;
+    $import()->assertSuccessful();
+
+    expect(officialSetsFor($this->owner)->sole()->config)->toHaveKey('official_source', 'en-vocab-animals-a1')
+        ->and(Storage::disk('local')->allFiles())->toHaveCount(1);
+});
+
+it('keeps the stored set as it was when storing the official keys of an update fails', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $import = fn () => $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true]);
+    $import()->assertSuccessful();
+    $before = officialSetsFor($this->owner)->sole();
+
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['title' => 'English Vocabulary: Farm Animals — Easy (A1)']));
+    failWhenOfficialKeysAreStored($this);
+
+    expect(fn () => $import()->run())->toThrow(RuntimeException::class, 'The process stopped before the official keys were stored.');
+
+    $after = officialSetsFor($this->owner)->sole();
+
+    expect($after->title)->toBe('English Vocabulary: Animals — Easy (A1)')
+        ->and($after->config)->toBe($before->config);
+});
+
+it('raises the public version of the game only after the official keys are committed', function (string $title): void {
+    $version = fn (): int => (int) Cache::store((string) config('games.hub_cache.store'))->get('games:hub:tug_of_war:public:version', 0);
+    $level = DB::transactionLevel();
+    $duringSave = [];
+
+    if ($title !== '') {
+        writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['title' => $title]));
+        $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
+    }
+
+    ContentSet::updated(function (ContentSet $set) use (&$duringSave, $version): void {
+        if ($set->wasChanged('config') && data_get($set->config, 'official_source') !== null) {
+            $duringSave = [$version(), DB::transactionLevel()];
+        }
+    });
+
+    $before = $version();
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
+
+    expect($duringSave)->toBe([$before, $level + 1])
+        ->and($version())->toBeGreaterThan($before);
+})->with([
+    'created set' => [''],
+    'updated set' => ['English Vocabulary: Farm Animals — Easy (A1)'],
+]);
+
 it('refuses to re-create a set its owner deleted', function (): void {
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
     $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
@@ -592,11 +828,11 @@ it('plans every committed official set file without errors', function (string $l
         }
     }
 })->with([
-    'en' => ['en', 51],
-    'ru' => ['ru', 51],
-    'uz' => ['uz', 15],
-    'de' => ['de', 36],
-    'es' => ['es', 36],
+    'en' => ['en', 69],
+    'ru' => ['ru', 63],
+    'uz' => ['uz', 28],
+    'de' => ['de', 48],
+    'es' => ['es', 48],
 ]);
 
 it('gives every language its previews from the one shared covers directory', function (string $language, int $withCover): void {
@@ -620,7 +856,7 @@ it('ships exactly one valid shared cover file per declared cover, 43 in all', fu
     $declared = collect(glob(base_path('database/official-sets/*/*.json')))
         ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
 
-    expect($declared)->toHaveCount(189)
+    expect($declared)->toHaveCount(256)
         ->and($declared->filter())->toHaveCount(144)
         ->and($files)->toHaveCount(43)
         ->and($declared->filter()->unique()->sort()->values()->all())
@@ -647,7 +883,7 @@ it('ships one unique 16:9 WebP preview for every English set', function (): void
     ));
     $hashes = [];
 
-    expect(glob(base_path('database/official-sets/en/*.json')))->toHaveCount(51)
+    expect(glob(base_path('database/official-sets/en/*.json')))->toHaveCount(69)
         ->and($files)->toHaveCount(36);
 
     foreach ($files as $file) {
@@ -666,8 +902,17 @@ it('ships one unique 16:9 WebP preview for every English set', function (): void
 });
 
 it('mirrors the English set matrix in every other language', function (string $language): void {
+    $englishOnly = [
+        'en-grammar-there-is-are-a1.json',
+        'en-grammar-comparatives-a2.json',
+        'en-grammar-prepositions-a2.json',
+        'en-vocab-everyday-board-a1.json',
+        'en-vocab-word-power-board-a2.json',
+        'en-grammar-mixed-board-a2.json',
+    ];
     $shapes = fn (string $lang): array => collect(glob(base_path("database/official-sets/{$lang}/*.json")))
         ->reject(fn (string $file): bool => str_contains(basename($file), '-odd-one-out-'))
+        ->reject(fn (string $file): bool => in_array(basename($file), $englishOnly, true))
         ->map(fn (string $file): string => implode('|', officialSetShape($file, $lang)))
         ->sort()
         ->values()
@@ -705,7 +950,7 @@ it('keeps official sources, titles and prompts unique', function (): void {
 it('keeps every odd one out question distinct by its four items', function (): void {
     $files = glob(base_path('database/official-sets/*/*-odd-one-out-*.json'));
 
-    expect($files)->toHaveCount(45);
+    expect($files)->toHaveCount(70);
 
     foreach ($files as $file) {
         $set = json_decode((string) file_get_contents($file), true);
@@ -720,6 +965,261 @@ it('keeps every odd one out question distinct by its four items', function (): v
             ->and($quadruples)->toBe(array_unique($quadruples), basename($file).' repeats an item quadruple');
     }
 });
+
+/**
+ * @return array<string, array<string, mixed>>
+ */
+function committedOfficialSets(string $pattern): array
+{
+    $sets = [];
+
+    foreach (glob(base_path('database/official-sets/*/'.$pattern)) as $file) {
+        $sets[basename(dirname($file)).'/'.basename($file)] = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR);
+    }
+
+    return $sets;
+}
+
+function recomputedValue(string $expression, string $where): int
+{
+    expect(preg_match('/^(\d+) ([+−×÷]) (\d+)$/u', $expression, $parts))->toBe(1, $where.' is not one expression: '.$expression);
+
+    [$left, $right] = [(int) $parts[1], (int) $parts[3]];
+
+    if ($parts[2] === '÷') {
+        expect($right)->toBeGreaterThan(0, $where)
+            ->and($left % $right)->toBe(0, $where.' does not divide exactly: '.$expression);
+    }
+
+    return match ($parts[2]) {
+        '+' => $left + $right,
+        '−' => $left - $right,
+        '×' => $left * $right,
+        '÷' => intdiv($left, $right),
+    };
+}
+
+it('marks every maths equation true or false as the arithmetic says', function (): void {
+    $sets = committedOfficialSets('math-*-true-false-*.json');
+    $checked = 0;
+
+    expect($sets)->toHaveCount(25);
+
+    foreach ($sets as $name => $set) {
+        foreach ($set['questions'] as $question) {
+            expect(preg_match('/^(.+) = (\d+)$/u', $question['prompt'], $sides))->toBe(1, $name.': '.$question['prompt']);
+            expect($question['correct'])->toBe(recomputedValue($sides[1], $name) === (int) $sides[2], $name.': '.$question['prompt']);
+            $checked++;
+        }
+    }
+
+    expect($checked)->toBe(500);
+});
+
+it('gives three maths expressions one value and marks the fourth as the odd one', function (): void {
+    $sets = committedOfficialSets('math-*-odd-one-out-*.json');
+    $checked = 0;
+
+    expect($sets)->toHaveCount(25);
+
+    foreach ($sets as $name => $set) {
+        foreach ($set['questions'] as $question) {
+            $where = $name.': '.implode(' | ', $question['options']);
+            $values = array_map(fn (string $option): int => recomputedValue($option, $name), $question['options']);
+            $odd = $values[$question['correct_option']];
+            unset($values[$question['correct_option']]);
+
+            expect($values)->toHaveCount(3, $where)
+                ->and(array_unique($values))->toHaveCount(1, $where)
+                ->and($values)->not->toContain($odd);
+            $checked++;
+        }
+    }
+
+    expect($checked)->toBe(500);
+});
+
+it('answers every maths board question with the recomputed number and never the same one twice', function (): void {
+    $sets = committedOfficialSets('math-*-arithmetic-board-*.json');
+    $results = 0;
+    $unknowns = 0;
+
+    expect($sets)->toHaveCount(11);
+
+    foreach ($sets as $name => $set) {
+        $answers = array_column($set['questions'], 'answer');
+
+        expect($answers)->toHaveCount(20, $name)
+            ->and(array_unique($answers))->toHaveCount(20, $name.' repeats an answer');
+
+        foreach ($set['questions'] as $question) {
+            $where = $name.': '.$question['prompt'];
+
+            expect($question['answer'])->toMatch('/^[1-9]\d*$/', $where);
+
+            if (preg_match('/^(?:\? [+−×÷] \d+|\d+ [+−×÷] \?) = (\d+)$/u', $question['prompt'], $equation) === 1) {
+                $filled = str_replace(['?', ' = '.$equation[1]], [$question['answer'], ''], $question['prompt']);
+
+                expect(recomputedValue($filled, $where))->toBe((int) $equation[1], $where);
+                $unknowns++;
+
+                continue;
+            }
+
+            expect(preg_match_all('/\d+ [+−×÷] \d+/u', $question['prompt'], $expressions))->toBe(1, $where)
+                ->and(preg_match_all('/\d+/', $question['prompt']))->toBe(2, $where)
+                ->and((int) $question['answer'])->toBe(recomputedValue($expressions[0][0], $where), $where);
+            $results++;
+        }
+    }
+
+    expect([$results, $unknowns])->toBe([176, 44]);
+});
+
+it('keeps every generated maths set out of search and every maths odd one out set out of the ranking', function (): void {
+    $maths = committedOfficialSets('math-*-true-false-*.json')
+        + committedOfficialSets('math-*-odd-one-out-*.json')
+        + committedOfficialSets('math-*-arithmetic-board-*.json');
+    $oddOneOut = committedOfficialSets('math-*-odd-one-out-*.json');
+    $flags = fn (array $sets, string $key): array => array_map(fn (array $set): mixed => $set[$key] ?? 'absent', $sets);
+
+    expect($maths)->toHaveCount(61)
+        ->and($flags($maths, 'indexed'))->toBe(array_fill_keys(array_keys($maths), false))
+        ->and($oddOneOut)->toHaveCount(25)
+        ->and($flags($oddOneOut, 'ranked'))->toBe(array_fill_keys(array_keys($oddOneOut), false));
+
+    foreach ([
+        'en-grammar-there-is-are-a1',
+        'en-grammar-comparatives-a2',
+        'en-grammar-prepositions-a2',
+        'en-vocab-everyday-board-a1',
+        'en-vocab-word-power-board-a2',
+        'en-grammar-mixed-board-a2',
+    ] as $source) {
+        $set = committedOfficialSets($source.'.json')['en/'.$source.'.json'];
+
+        expect(array_intersect(['ranked', 'indexed'], array_keys($set)))->toBe([], $source);
+    }
+});
+
+it('puts exactly the named older sets beside the added ones in every home card pool', function (): void {
+    $manifest = json_decode((string) file_get_contents(base_path('database/official-sets/home-card-pools.json')), true, 32, JSON_THROW_ON_ERROR);
+    $older = array_map(
+        fn (array $languages): array => array_filter(array_map(
+            fn (array $sources): array => array_values(array_diff($sources, $manifest['added'])),
+            $languages,
+        )),
+        $manifest['pools'],
+    );
+
+    expect($older)->toEqual([
+        'true_false_math' => [],
+        'odd_one_out_math' => [],
+        'jeopardy_math' => [
+            'en' => ['math-en-fractions-decimals-medium'],
+            'ru' => ['math-ru-fractions-decimals-medium'],
+            'de' => ['math-de-fractions-decimals-medium'],
+            'es' => ['math-es-fractions-decimals-medium'],
+        ],
+        'true_false_english' => ['en' => ['en-grammar-can-cant-a1', 'en-grammar-present-tenses-a2']],
+        'odd_one_out_english' => ['en' => [
+            'en-odd-one-out-easy-01',
+            'en-odd-one-out-easy-02',
+            'en-odd-one-out-easy-03',
+            'en-odd-one-out-easy-04',
+            'en-odd-one-out-easy-05',
+        ]],
+        'jeopardy_english' => [],
+    ]);
+});
+
+it('lists only existing sets of the right game, language and size in the home card pools', function (): void {
+    $manifest = json_decode((string) file_get_contents(base_path('database/official-sets/home-card-pools.json')), true, 32, JSON_THROW_ON_ERROR);
+    $everyLanguage = fn (int $count): array => ['uz' => $count, 'en' => $count, 'ru' => $count, 'de' => $count, 'es' => $count];
+    $expected = [
+        'true_false_math' => ['true_false', $everyLanguage(5)],
+        'odd_one_out_math' => ['odd_one_out', $everyLanguage(5)],
+        'jeopardy_math' => ['jeopardy', $everyLanguage(3)],
+        'true_false_english' => ['true_false', ['en' => 5]],
+        'odd_one_out_english' => ['odd_one_out', ['en' => 5]],
+        'jeopardy_english' => ['jeopardy', ['en' => 3]],
+    ];
+    $pooled = [];
+
+    expect(array_keys($manifest['pools']))->toBe(array_keys($expected));
+
+    foreach ($expected as $pool => [$gameKey, $sizes]) {
+        expect(array_map('count', $manifest['pools'][$pool]))->toEqual($sizes, $pool);
+
+        foreach ($manifest['pools'][$pool] as $language => $sources) {
+            foreach ($sources as $source) {
+                $file = base_path("database/official-sets/{$language}/{$source}.json");
+
+                expect(is_file($file))->toBeTrue("{$pool} {$language}: {$source} has no file");
+
+                $set = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR);
+
+                expect([$set['source'], $set['game_key'], $set['language'], count($set['questions'])])
+                    ->toBe([$source, $gameKey, $language, 20], "{$pool} {$language}: {$source}");
+
+                $pooled[] = $source;
+            }
+        }
+    }
+
+    expect($pooled)->toHaveCount(78)
+        ->and(array_unique($pooled))->toHaveCount(78)
+        ->and($manifest['added'])->toHaveCount(67)
+        ->and(array_unique($manifest['added']))->toHaveCount(67)
+        ->and(array_values(array_diff($manifest['added'], $pooled)))->toBe([]);
+});
+
+/*
+ * The generator resolves its root from its own path, so a copy of the script beside a copy
+ * of the sets checks the committed bytes without ever being able to write to the repository.
+ */
+it('checks the committed maths sets against their generator and names the one file that drifted', function (string $drifted, string $field): void {
+    $script = $this->setsDir.'/scripts/build-home-card-sets.php';
+    File::ensureDirectoryExists(dirname($script));
+    File::copy(base_path('scripts/build-home-card-sets.php'), $script);
+
+    foreach (glob(base_path('database/official-sets/*/math-*.json')) as $file) {
+        $copy = $this->setsDir.'/database/official-sets/'.basename(dirname($file)).'/'.basename($file);
+        File::ensureDirectoryExists(dirname($copy));
+        File::copy($file, $copy);
+    }
+
+    $check = function () use ($script): array {
+        $output = [];
+        exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($script).' --check 2>&1', $output, $status);
+
+        return [$status, (string) end($output)];
+    };
+
+    expect($check())->toBe([0, 'Checked 61 home card sets.']);
+
+    $path = $this->setsDir.'/database/official-sets/'.$drifted;
+    $committed = File::get($path);
+    $changed = preg_replace_callback(
+        '/("'.$field.'": (?:\[\s*)?"[^"]*?)(\d+)/u',
+        fn (array $match): string => $match[1].((int) $match[2] + 1),
+        $committed,
+        1,
+        $replaced,
+    );
+
+    expect($replaced)->toBe(1)
+        ->and($changed)->not->toBe($committed);
+
+    File::put($path, $changed);
+
+    expect($check())->toBe([1, 'Out of date: database/official-sets/'.$drifted])
+        ->and(File::get($path))->toBe($changed);
+})->with([
+    'true or false' => ['en/math-en-true-false-01.json', 'prompt'],
+    'odd one out' => ['ru/math-ru-odd-one-out-04.json', 'options'],
+    'board of one language only' => ['uz/math-uz-arithmetic-board-03.json', 'answer'],
+]);
 
 it('adds the Spanish language subject for grades 1-11 once', function (): void {
     foreach (range(0, 11) as $number) {

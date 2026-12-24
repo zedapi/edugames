@@ -21,7 +21,7 @@
     <meta name="color-scheme" content="light">
     <title id="pageTitle">{{ $seoTitle }}</title>
     <meta name="description" content="{{ $seoDescription }}">
-    <meta name="robots" content="{{ $contentSet->visibility === \App\Services\Games\GameContentService::VISIBILITY_PUBLIC ? 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1' : 'noindex, nofollow' }}">
+    <meta name="robots" content="{{ \App\Support\ContentSetRobots::for($contentSet) }}">
     <meta property="og:type" content="website">
     <meta property="og:title" content="{{ $seoTitle }}">
     <meta property="og:description" content="{{ $seoDescription }}">
@@ -38,6 +38,7 @@
     @include('partials.theme-boot', ['forceTheme' => 'light'])
 
     @vite('resources/js/tug-of-war.js')
+    @include('partials.home-cards-play', ['game' => 'tug_of_war'])
 
     @include('partials.game-background')
 
@@ -61,6 +62,9 @@
             demoSlug: @json($gameConfig['demoSlug'] ?? null, \App\Support\Json::SCRIPT),
 @isset($gameConfig['freshQuestionsEachRound'])
             freshQuestionsEachRound: @json($gameConfig['freshQuestionsEachRound'], \App\Support\Json::SCRIPT),
+@endisset
+@isset($gameConfig['localeUrls'])
+            localeUrls: @json($gameConfig['localeUrls'], \App\Support\Json::SCRIPT),
 @endisset
             feedbackSounds: {
                 correct: @json(\App\Support\MediaAsset::url('tug-of-war/true.mp3'), \App\Support\Json::SCRIPT),
@@ -321,7 +325,7 @@
 
                         @if ($demoAbout['questions'] !== [])
                             <p id="demoAboutMeta" class="demo-about__meta">{{ __('games.demo_about.meta', ['count' => count($demoAbout['questions']), 'language' => $demoAbout['language']]) }}</p>
-                            <details class="demo-about__samples">
+                            <details id="demoAboutSamplesBlock" class="demo-about__samples">
                                 <summary id="demoAboutSamples" class="demo-about__subtitle">{{ __('games.demo_about.samples') }}</summary>
                                 <ol class="demo-about__list">
                                     @foreach ($demoAbout['questions'] as $demoQuestion)
@@ -646,14 +650,26 @@
                     return el ? String(el.textContent || '').replace(/\s+/g, ' ').trim() : '';
                 }
 
+                function scoreMessage() {
+                    return readText(leftNameEl) + ': ' + readText(leftScoreEl)
+                        + ', ' + readText(rightNameEl) + ': ' + readText(rightScoreEl);
+                }
+
+                function writeScore(msg, liveness) {
+                    if (msg === lastScoreMsg) return;
+                    lastScoreMsg = msg;
+                    live.setAttribute('aria-live', liveness);
+                    live.textContent = msg;
+                }
+
                 function announceScore() {
                     scoreTimer = null;
-                    var msg = readText(leftNameEl) + ': ' + readText(leftScoreEl)
-                        + ', ' + readText(rightNameEl) + ': ' + readText(rightScoreEl);
-                    if (msg !== lastScoreMsg) {
-                        lastScoreMsg = msg;
-                        live.textContent = msg;
-                    }
+                    writeScore(scoreMessage(), 'polite');
+                }
+
+                function refreshScoreLanguage() {
+                    if (scoreTimer || !lastScoreMsg) return;
+                    writeScore(scoreMessage(), 'off');
                 }
 
                 function scheduleScore() {
@@ -664,6 +680,9 @@
                 var scoreObserver = new MutationObserver(scheduleScore);
                 [leftScoreEl, rightScoreEl].forEach(function (el) {
                     if (el) { scoreObserver.observe(el, { childList: true, characterData: true, subtree: true }); }
+                });
+                document.addEventListener('languageChanged', function () {
+                    setTimeout(refreshScoreLanguage, 0);
                 });
             }
 

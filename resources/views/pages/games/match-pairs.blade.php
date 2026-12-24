@@ -1,5 +1,4 @@
 @php
-    use App\Services\Games\GameContentService;
     use App\Support\Localization;
 
     $locale = app()->getLocale();
@@ -16,7 +15,7 @@
     <meta name="color-scheme" content="light dark">
     <title>{{ $seoTitle }}</title>
     <meta name="description" content="{{ $seoDescription }}">
-    <meta name="robots" content="{{ $contentSet->visibility === GameContentService::VISIBILITY_PUBLIC ? 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1' : 'noindex, nofollow' }}">
+    <meta name="robots" content="{{ \App\Support\ContentSetRobots::for($contentSet) }}">
     <meta property="og:type" content="website">
     <meta property="og:title" content="{{ $seoTitle }}">
     <meta property="og:description" content="{{ $seoDescription }}">
@@ -35,6 +34,7 @@
 
     @include('partials.game-play-record')
     @vite(['resources/js/match-pairs.js'])
+    @include('partials.home-cards-play', ['game' => 'match_pairs'])
 
     @include('partials.game-background')
 

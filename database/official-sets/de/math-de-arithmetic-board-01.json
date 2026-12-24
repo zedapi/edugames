@@ -1,0 +1,147 @@
+{
+  "source": "math-de-arithmetic-board-01",
+  "game_key": "jeopardy",
+  "title": "Mathe: Grundrechenarten und fehlende Zahl 1 — Leicht",
+  "description": "Spielfeld 1: Addition, Subtraktion, Multiplikation, Division und fehlende Zahlen im Zahlenraum bis 100 für die Klassen 1–4.",
+  "language": "de",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "indexed": false,
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Addition",
+    "Subtraktion",
+    "Multiplikation",
+    "Division",
+    "Fehlende Zahl"
+  ],
+  "questions": [
+    {
+      "category": "Addition",
+      "points": 100,
+      "prompt": "Wie viel ist 9 + 8?",
+      "answer": "17"
+    },
+    {
+      "category": "Addition",
+      "points": 200,
+      "prompt": "Wie viel ist 19 + 5?",
+      "answer": "24"
+    },
+    {
+      "category": "Addition",
+      "points": 300,
+      "prompt": "Wie viel ist 16 + 50?",
+      "answer": "66"
+    },
+    {
+      "category": "Addition",
+      "points": 400,
+      "prompt": "Wie viel ist 45 + 16?",
+      "answer": "61"
+    },
+    {
+      "category": "Subtraktion",
+      "points": 100,
+      "prompt": "Wie viel ist 15 − 7?",
+      "answer": "8"
+    },
+    {
+      "category": "Subtraktion",
+      "points": 200,
+      "prompt": "Wie viel ist 27 − 9?",
+      "answer": "18"
+    },
+    {
+      "category": "Subtraktion",
+      "points": 300,
+      "prompt": "Wie viel ist 38 − 10?",
+      "answer": "28"
+    },
+    {
+      "category": "Subtraktion",
+      "points": 400,
+      "prompt": "Wie viel ist 96 − 19?",
+      "answer": "77"
+    },
+    {
+      "category": "Multiplikation",
+      "points": 100,
+      "prompt": "Wie viel ist 2 × 8?",
+      "answer": "16"
+    },
+    {
+      "category": "Multiplikation",
+      "points": 200,
+      "prompt": "Wie viel ist 4 × 5?",
+      "answer": "20"
+    },
+    {
+      "category": "Multiplikation",
+      "points": 300,
+      "prompt": "Wie viel ist 9 × 5?",
+      "answer": "45"
+    },
+    {
+      "category": "Multiplikation",
+      "points": 400,
+      "prompt": "Wie viel ist 9 × 7?",
+      "answer": "63"
+    },
+    {
+      "category": "Division",
+      "points": 100,
+      "prompt": "Wie viel ist 16 ÷ 4?",
+      "answer": "4"
+    },
+    {
+      "category": "Division",
+      "points": 200,
+      "prompt": "Wie viel ist 35 ÷ 5?",
+      "answer": "7"
+    },
+    {
+      "category": "Division",
+      "points": 300,
+      "prompt": "Wie viel ist 42 ÷ 7?",
+      "answer": "6"
+    },
+    {
+      "category": "Division",
+      "points": 400,
+      "prompt": "Wie viel ist 63 ÷ 7?",
+      "answer": "9"
+    },
+    {
+      "category": "Fehlende Zahl",
+      "points": 100,
+      "prompt": "? + 3 = 17",
+      "answer": "14"
+    },
+    {
+      "category": "Fehlende Zahl",
+      "points": 200,
+      "prompt": "? − 6 = 23",
+      "answer": "29"
+    },
+    {
+      "category": "Fehlende Zahl",
+      "points": 300,
+      "prompt": "? × 7 = 35",
+      "answer": "5"
+    },
+    {
+      "category": "Fehlende Zahl",
+      "points": 400,
+      "prompt": "? ÷ 6 = 9",
+      "answer": "54"
+    }
+  ]
+}

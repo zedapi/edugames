@@ -473,6 +473,14 @@ jobs:
         timeout-minutes: 10
         run: npx playwright install --with-deps chromium
 
+      # Stopped again: the home card spec starts its own, and the other specs run without one.
+      - name: Install redis-server for the home card browser test
+        if: needs.scope.outputs.skip_suites != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends redis-server
+          sudo systemctl disable --now redis-server
+
       - name: Run browser tests
         if: needs.scope.outputs.skip_suites != 'true'
         run: npm run test:browser -- --shard=${{ matrix.shard }}/2

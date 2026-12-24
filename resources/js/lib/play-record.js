@@ -129,10 +129,14 @@ export async function recordPlay(playRecord, { delay = wait } = {}) {
     return Boolean(retried?.ok);
 }
 
+let recorded = Promise.resolve();
+
 if (typeof document !== 'undefined') {
     const playRecord = readPlayRecord();
 
     if (playRecord) {
-        recordPlay(playRecord).catch(() => {});
+        recorded = recordPlay(playRecord).catch(() => {});
     }
 }
+
+export const playRecorded = recorded;

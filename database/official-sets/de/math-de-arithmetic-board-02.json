@@ -1,0 +1,146 @@
+{
+  "source": "math-de-arithmetic-board-02",
+  "game_key": "jeopardy",
+  "title": "Mathe: Grundrechenarten und fehlende Zahl 2 — Mittel",
+  "description": "Spielfeld 2: Addition, Subtraktion, Multiplikation, Division und fehlende Zahlen im Zahlenraum bis 1000 für die Klassen 5–7.",
+  "language": "de",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "indexed": false,
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Addition",
+    "Subtraktion",
+    "Multiplikation",
+    "Division",
+    "Fehlende Zahl"
+  ],
+  "questions": [
+    {
+      "category": "Addition",
+      "points": 100,
+      "prompt": "Wie viel ist 67 + 20?",
+      "answer": "87"
+    },
+    {
+      "category": "Addition",
+      "points": 200,
+      "prompt": "Wie viel ist 86 + 38?",
+      "answer": "124"
+    },
+    {
+      "category": "Addition",
+      "points": 300,
+      "prompt": "Wie viel ist 472 + 19?",
+      "answer": "491"
+    },
+    {
+      "category": "Addition",
+      "points": 400,
+      "prompt": "Wie viel ist 599 + 352?",
+      "answer": "951"
+    },
+    {
+      "category": "Subtraktion",
+      "points": 100,
+      "prompt": "Wie viel ist 95 − 17?",
+      "answer": "78"
+    },
+    {
+      "category": "Subtraktion",
+      "points": 200,
+      "prompt": "Wie viel ist 153 − 56?",
+      "answer": "97"
+    },
+    {
+      "category": "Subtraktion",
+      "points": 300,
+      "prompt": "Wie viel ist 395 − 38?",
+      "answer": "357"
+    },
+    {
+      "category": "Subtraktion",
+      "points": 400,
+      "prompt": "Wie viel ist 816 − 547?",
+      "answer": "269"
+    },
+    {
+      "category": "Multiplikation",
+      "points": 100,
+      "prompt": "Wie viel ist 12 × 8?",
+      "answer": "96"
+    },
+    {
+      "category": "Multiplikation",
+      "points": 200,
+      "prompt": "Wie viel ist 51 × 3?",
+      "answer": "153"
+    },
+    {
+      "category": "Multiplikation",
+      "points": 300,
+      "prompt": "Wie viel ist 87 × 5?",
+      "answer": "435"
+    },
+    {
+      "category": "Multiplikation",
+      "points": 400,
+      "prompt": "Wie viel ist 135 × 5?",
+      "answer": "675"
+    },
+    {
+      "category": "Division",
+      "points": 100,
+      "prompt": "Wie viel ist 45 ÷ 3?",
+      "answer": "15"
+    },
+    {
+      "category": "Division",
+      "points": 200,
+      "prompt": "Wie viel ist 238 ÷ 7?",
+      "answer": "34"
+    },
+    {
+      "category": "Division",
+      "points": 300,
+      "prompt": "Wie viel ist 426 ÷ 3?",
+      "answer": "142"
+    },
+    {
+      "category": "Division",
+      "points": 400,
+      "prompt": "Wie viel ist 938 ÷ 7?",
+      "answer": "134"
+    },
+    {
+      "category": "Fehlende Zahl",
+      "points": 100,
+      "prompt": "? + 80 = 108",
+      "answer": "28"
+    },
+    {
+      "category": "Fehlende Zahl",
+      "points": 200,
+      "prompt": "? − 101 = 152",
+      "answer": "253"
+    },
+    {
+      "category": "Fehlende Zahl",
+      "points": 300,
+      "prompt": "? × 7 = 217",
+      "answer": "31"
+    },
+    {
+      "category": "Fehlende Zahl",
+      "points": 400,
+      "prompt": "? ÷ 4 = 118",
+      "answer": "472"
+    }
+  ]
+}

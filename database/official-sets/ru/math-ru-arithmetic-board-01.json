@@ -1,0 +1,147 @@
+{
+  "source": "math-ru-arithmetic-board-01",
+  "game_key": "jeopardy",
+  "title": "Математика: Четыре действия и неизвестное число 1 — Легко",
+  "description": "Доска 1: сложение, вычитание, умножение, деление и поиск неизвестного числа в пределах 100 для 1–4 классов.",
+  "language": "ru",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "indexed": false,
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Сложение",
+    "Вычитание",
+    "Умножение",
+    "Деление",
+    "Неизвестное число"
+  ],
+  "questions": [
+    {
+      "category": "Сложение",
+      "points": 100,
+      "prompt": "Сколько будет 9 + 8?",
+      "answer": "17"
+    },
+    {
+      "category": "Сложение",
+      "points": 200,
+      "prompt": "Сколько будет 19 + 5?",
+      "answer": "24"
+    },
+    {
+      "category": "Сложение",
+      "points": 300,
+      "prompt": "Сколько будет 16 + 50?",
+      "answer": "66"
+    },
+    {
+      "category": "Сложение",
+      "points": 400,
+      "prompt": "Сколько будет 45 + 16?",
+      "answer": "61"
+    },
+    {
+      "category": "Вычитание",
+      "points": 100,
+      "prompt": "Сколько будет 15 − 7?",
+      "answer": "8"
+    },
+    {
+      "category": "Вычитание",
+      "points": 200,
+      "prompt": "Сколько будет 27 − 9?",
+      "answer": "18"
+    },
+    {
+      "category": "Вычитание",
+      "points": 300,
+      "prompt": "Сколько будет 38 − 10?",
+      "answer": "28"
+    },
+    {
+      "category": "Вычитание",
+      "points": 400,
+      "prompt": "Сколько будет 96 − 19?",
+      "answer": "77"
+    },
+    {
+      "category": "Умножение",
+      "points": 100,
+      "prompt": "Сколько будет 2 × 8?",
+      "answer": "16"
+    },
+    {
+      "category": "Умножение",
+      "points": 200,
+      "prompt": "Сколько будет 4 × 5?",
+      "answer": "20"
+    },
+    {
+      "category": "Умножение",
+      "points": 300,
+      "prompt": "Сколько будет 9 × 5?",
+      "answer": "45"
+    },
+    {
+      "category": "Умножение",
+      "points": 400,
+      "prompt": "Сколько будет 9 × 7?",
+      "answer": "63"
+    },
+    {
+      "category": "Деление",
+      "points": 100,
+      "prompt": "Сколько будет 16 ÷ 4?",
+      "answer": "4"
+    },
+    {
+      "category": "Деление",
+      "points": 200,
+      "prompt": "Сколько будет 35 ÷ 5?",
+      "answer": "7"
+    },
+    {
+      "category": "Деление",
+      "points": 300,
+      "prompt": "Сколько будет 42 ÷ 7?",
+      "answer": "6"
+    },
+    {
+      "category": "Деление",
+      "points": 400,
+      "prompt": "Сколько будет 63 ÷ 7?",
+      "answer": "9"
+    },
+    {
+      "category": "Неизвестное число",
+      "points": 100,
+      "prompt": "? + 3 = 17",
+      "answer": "14"
+    },
+    {
+      "category": "Неизвестное число",
+      "points": 200,
+      "prompt": "? − 6 = 23",
+      "answer": "29"
+    },
+    {
+      "category": "Неизвестное число",
+      "points": 300,
+      "prompt": "? × 7 = 35",
+      "answer": "5"
+    },
+    {
+      "category": "Неизвестное число",
+      "points": 400,
+      "prompt": "? ÷ 6 = 9",
+      "answer": "54"
+    }
+  ]
+}

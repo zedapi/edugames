@@ -30,7 +30,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <meta name="color-scheme" content="dark">
     <meta name="description" content="{{ $seoDescription }}">
-    <meta name="robots" content="{{ $contentSet->visibility === \App\Services\Games\GameContentService::VISIBILITY_PUBLIC ? 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1' : 'noindex, nofollow' }}">
+    <meta name="robots" content="{{ \App\Support\ContentSetRobots::for($contentSet) }}">
     <meta property="og:type" content="website">
     <meta property="og:title" content="{{ $seoTitle }}">
     <meta property="og:description" content="{{ $seoDescription }}">
@@ -50,6 +50,7 @@
     </script>
     @include('partials.game-play-record')
     @vite('resources/js/jeopardy.js')
+    @include('partials.home-cards-play', ['game' => 'jeopardy'])
 </head>
 <body>
     @include('partials.game-projection-note')

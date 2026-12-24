@@ -1,0 +1,97 @@
+{
+  "source": "en-grammar-comparatives-a2",
+  "game_key": "true_false",
+  "title": "English Grammar: Comparatives — Medium (A2)",
+  "description": "Is the sentence grammatically correct? Practice comparative adjectives at A2 level for grades 5–7.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "prompt": "An elephant is bigger than a horse.",
+      "correct": true
+    },
+    {
+      "prompt": "She is more taller than her mother.",
+      "correct": false
+    },
+    {
+      "prompt": "My house is more big than yours.",
+      "correct": false
+    },
+    {
+      "prompt": "This jacket is more expensive than that one.",
+      "correct": true
+    },
+    {
+      "prompt": "My sister is taller than my brother.",
+      "correct": true
+    },
+    {
+      "prompt": "This test is difficulter than the last one.",
+      "correct": false
+    },
+    {
+      "prompt": "Today is hotter than yesterday.",
+      "correct": true
+    },
+    {
+      "prompt": "My bike is newer that yours.",
+      "correct": false
+    },
+    {
+      "prompt": "Her handwriting is better than mine.",
+      "correct": true
+    },
+    {
+      "prompt": "His drawings are gooder than my drawings.",
+      "correct": false
+    },
+    {
+      "prompt": "A car is fast than a bicycle.",
+      "correct": false
+    },
+    {
+      "prompt": "The weather is worse today than it was yesterday.",
+      "correct": true
+    },
+    {
+      "prompt": "Is your room bigger than mine?",
+      "correct": true
+    },
+    {
+      "prompt": "This road is longer as that one.",
+      "correct": false
+    },
+    {
+      "prompt": "This puzzle is less difficult than the first one.",
+      "correct": true
+    },
+    {
+      "prompt": "The second game was worser than the first one.",
+      "correct": false
+    },
+    {
+      "prompt": "Your bag is much heavier than mine.",
+      "correct": true
+    },
+    {
+      "prompt": "Is a plane more faster than a train?",
+      "correct": false
+    },
+    {
+      "prompt": "My brother is oldest than your brother.",
+      "correct": false
+    },
+    {
+      "prompt": "The book is more interesting than the movie.",
+      "correct": true
+    }
+  ]
+}

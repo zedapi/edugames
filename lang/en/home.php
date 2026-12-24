@@ -118,6 +118,15 @@ return [
             'turkish' => ['name' => 'Turkish', 'text' => 'Vocabulary and grammar'],
         ],
     ],
+    'cards' => [
+        'true_false_math' => 'Is the equation correct?',
+        'odd_one_out_math' => 'Find the expression with a different value',
+        'jeopardy_math' => 'Pick a cell and solve the problem',
+        'colors' => 'Quickly spot the different shade',
+        'true_false_english' => 'Is the English sentence correct?',
+        'odd_one_out_english' => 'Find the English word that does not belong',
+        'jeopardy_english' => 'A board of questions about English',
+    ],
     'materials' => [
         'section_title' => 'AI materials',
         'section_subtitle' => 'Create lesson-ready materials quickly and receive printable results.',

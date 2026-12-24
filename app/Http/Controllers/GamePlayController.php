@@ -16,6 +16,9 @@ use App\Services\Games\GameProjectionService;
 use App\Services\Games\GuestRoundQuota;
 use App\Services\Games\TugOfWarRoundService;
 use App\Support\ApiResponse;
+use App\Support\ContentSetRobots;
+use App\Support\GameBackground;
+use App\Support\GuestGateCopy;
 use App\Support\Localization;
 use App\Support\MediaAsset;
 use App\Support\StructuredData;
@@ -110,13 +113,19 @@ class GamePlayController extends Controller
     }
 
     /**
-     * @return array{description: string}
+     * @return array{description: string, robots?: string}
      */
     private function setSeo(ContentSet $contentSet): array
     {
         $contentSet->loadMissing('subject:id,name,name_ru,name_en,name_de,name_es');
 
-        return ['description' => $contentSet->seoSummary()];
+        $seo = ['description' => $contentSet->seoSummary()];
+
+        if (! ContentSetRobots::isIndexed($contentSet)) {
+            $seo['robots'] = ContentSetRobots::for($contentSet);
+        }
+
+        return $seo;
     }
 
     /**
@@ -985,6 +994,7 @@ class GamePlayController extends Controller
                 'guestGate' => $this->quota->pageState($request->user(), $request),
                 'demoSlug' => $demo['slug'],
                 'freshQuestionsEachRound' => ! $isMathMode,
+                ...($isMathMode ? [] : ['localeUrls' => $this->tugOfWarDemoLocaleUrls((string) $demo['slug'])]),
                 'playToken' => $this->tugRounds->playTokenForDemo((string) $demo['slug'], $request->session()),
                 'playTokenUrl' => route('games.tug-of-war.demo.play-token', [
                     'locale' => $locale,
@@ -1248,8 +1258,8 @@ class GamePlayController extends Controller
     }
 
     /**
-     * Every enabled locale's tug-of-war UI dictionary. The maths demo
-     * and user sets switch language without a reload, so the browser needs all of them.
+     * Every enabled locale's tug-of-war UI dictionary. The board switches
+     * language without a reload, so the browser needs all of them.
      *
      * @return array<string, array<string, mixed>>
      */
@@ -1268,7 +1278,7 @@ class GamePlayController extends Controller
      * The demo explainer is page data, not dictionary text: merging it into the
      * `tug_of_war` payload would make one locale's key set differ from the rest.
      *
-     * @return array<string, array<string, string>>
+     * @return array<string, array<string, mixed>>
      */
     private function tugOfWarDemoAboutI18n(string $slug, int $questionCount, string $language): array
     {
@@ -1290,9 +1300,75 @@ class GamePlayController extends Controller
                 ], $locale),
                 'demoAboutSamples' => (string) trans('games.demo_about.samples', [], $locale),
             ];
+
+            if (($demo['mode'] ?? 'quiz') !== 'math') {
+                $dictionaries[$locale]['page'] = $this->tugOfWarDemoPageI18n((string) $demo['title'], $locale);
+            }
         }
 
         return $dictionaries;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function tugOfWarDemoPageI18n(string $title, string $locale): array
+    {
+        $audio = [];
+
+        foreach ($this->audioConfig()['audios'] as $track) {
+            $audio[$track['id']] = [
+                'label' => (string) trans('games.audio.'.$track['id'], [], $locale),
+                'description' => (string) trans('games.audio.'.$track['id'].'_description', [], $locale),
+            ];
+        }
+
+        $backgrounds = [];
+
+        foreach (GameBackground::ids() as $id) {
+            $backgrounds[$id] = (string) trans('game_background.options.'.$id, [], $locale);
+        }
+
+        return [
+            'title' => trans('games.tug_of_war_title', ['title' => $title], $locale).' - EduGames.uz',
+            'heading' => $title,
+            'brandUrl' => Localization::path('/games', $locale),
+            'imageUnavailable' => (string) trans('uploads.image_unavailable', [], $locale),
+            'audio' => $audio,
+            'background' => [
+                'title' => (string) trans('game_background.title', [], $locale),
+                'options' => $backgrounds,
+            ],
+            'guestGate' => [
+                'copy' => GuestGateCopy::for($locale),
+                'actions' => GuestGateCopy::actions($locale),
+                'urls' => [
+                    'google' => route('games.guest-gate.google', ['locale' => $locale]),
+                    'register' => route('games.guest-gate.register', ['locale' => $locale]),
+                    'login' => route('games.guest-gate.login', ['locale' => $locale]),
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, array{questions: string, page: string, home: string}>
+     */
+    private function tugOfWarDemoLocaleUrls(string $slug): array
+    {
+        $urls = [];
+
+        foreach (Localization::enabledLocales() as $locale) {
+            $parameters = ['locale' => $locale, 'slug' => $slug];
+
+            $urls[$locale] = [
+                'questions' => route('games.tug-of-war.demo.questions', $parameters, absolute: false),
+                'page' => route('games.tug-of-war.demo.play', $parameters, absolute: false),
+                'home' => Localization::path('/', $locale),
+            ];
+        }
+
+        return $urls;
     }
 
     private function audioConfig(): array

@@ -1,0 +1,97 @@
+{
+  "source": "math-es-true-false-05",
+  "game_key": "true_false",
+  "title": "Matemáticas: Igualdades verdaderas y falsas 5 — Medio",
+  "description": "¿Es correcta la igualdad? Conjunto 5: 20 sumas, restas, multiplicaciones y divisiones con números hasta el 1000 para alumnos de 5.º a 7.º curso.",
+  "language": "es",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "indexed": false,
+  "questions": [
+    {
+      "prompt": "300 ÷ 4 = 74",
+      "correct": false
+    },
+    {
+      "prompt": "63 − 35 = 27",
+      "correct": false
+    },
+    {
+      "prompt": "42 + 85 = 137",
+      "correct": false
+    },
+    {
+      "prompt": "55 × 5 = 275",
+      "correct": true
+    },
+    {
+      "prompt": "56 + 73 = 119",
+      "correct": false
+    },
+    {
+      "prompt": "86 × 3 = 258",
+      "correct": true
+    },
+    {
+      "prompt": "358 ÷ 2 = 179",
+      "correct": true
+    },
+    {
+      "prompt": "84 × 2 = 168",
+      "correct": true
+    },
+    {
+      "prompt": "798 − 328 = 469",
+      "correct": false
+    },
+    {
+      "prompt": "408 ÷ 6 = 68",
+      "correct": true
+    },
+    {
+      "prompt": "198 × 3 = 792",
+      "correct": false
+    },
+    {
+      "prompt": "304 − 25 = 279",
+      "correct": true
+    },
+    {
+      "prompt": "366 ÷ 3 = 122",
+      "correct": true
+    },
+    {
+      "prompt": "71 + 24 = 85",
+      "correct": false
+    },
+    {
+      "prompt": "430 ÷ 5 = 76",
+      "correct": false
+    },
+    {
+      "prompt": "428 − 122 = 305",
+      "correct": false
+    },
+    {
+      "prompt": "633 − 295 = 338",
+      "correct": true
+    },
+    {
+      "prompt": "70 + 48 = 118",
+      "correct": true
+    },
+    {
+      "prompt": "13 × 3 = 40",
+      "correct": false
+    },
+    {
+      "prompt": "779 + 180 = 959",
+      "correct": true
+    }
+  ]
+}

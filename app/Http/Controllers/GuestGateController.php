@@ -48,7 +48,13 @@ class GuestGateController extends Controller
     {
         $this->remember($request, 'google');
 
-        return redirect()->route('auth.google.redirect');
+        $response = redirect()->route('auth.google.redirect');
+
+        if ($this->cameFromAChosenLanguage($request)) {
+            Localization::recordChoice($request, $response, $locale);
+        }
+
+        return $response;
     }
 
     public function register(Request $request, string $locale): RedirectResponse
@@ -107,6 +113,15 @@ class GuestGateController extends Controller
 
         return ! $request->has('source')
             || strtolower(trim(QueryParam::string($request, 'source'))) === 'game';
+    }
+
+    private function cameFromAChosenLanguage(Request $request): bool
+    {
+        $match = $this->returnableMatch(QueryParam::string($request, 'path'));
+
+        return $match !== null
+            && $this->sameOriginNavigation($request)
+            && ! in_array($match['route'], Localization::CONTENT_SET_ROUTES, true);
     }
 
     private function sameOriginNavigation(Request $request): bool

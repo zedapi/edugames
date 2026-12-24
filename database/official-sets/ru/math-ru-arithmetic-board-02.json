@@ -1,0 +1,146 @@
+{
+  "source": "math-ru-arithmetic-board-02",
+  "game_key": "jeopardy",
+  "title": "Математика: Четыре действия и неизвестное число 2 — Средне",
+  "description": "Доска 2: сложение, вычитание, умножение, деление и поиск неизвестного числа в пределах 1000 для 5–7 классов.",
+  "language": "ru",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "indexed": false,
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Сложение",
+    "Вычитание",
+    "Умножение",
+    "Деление",
+    "Неизвестное число"
+  ],
+  "questions": [
+    {
+      "category": "Сложение",
+      "points": 100,
+      "prompt": "Сколько будет 67 + 20?",
+      "answer": "87"
+    },
+    {
+      "category": "Сложение",
+      "points": 200,
+      "prompt": "Сколько будет 86 + 38?",
+      "answer": "124"
+    },
+    {
+      "category": "Сложение",
+      "points": 300,
+      "prompt": "Сколько будет 472 + 19?",
+      "answer": "491"
+    },
+    {
+      "category": "Сложение",
+      "points": 400,
+      "prompt": "Сколько будет 599 + 352?",
+      "answer": "951"
+    },
+    {
+      "category": "Вычитание",
+      "points": 100,
+      "prompt": "Сколько будет 95 − 17?",
+      "answer": "78"
+    },
+    {
+      "category": "Вычитание",
+      "points": 200,
+      "prompt": "Сколько будет 153 − 56?",
+      "answer": "97"
+    },
+    {
+      "category": "Вычитание",
+      "points": 300,
+      "prompt": "Сколько будет 395 − 38?",
+      "answer": "357"
+    },
+    {
+      "category": "Вычитание",
+      "points": 400,
+      "prompt": "Сколько будет 816 − 547?",
+      "answer": "269"
+    },
+    {
+      "category": "Умножение",
+      "points": 100,
+      "prompt": "Сколько будет 12 × 8?",
+      "answer": "96"
+    },
+    {
+      "category": "Умножение",
+      "points": 200,
+      "prompt": "Сколько будет 51 × 3?",
+      "answer": "153"
+    },
+    {
+      "category": "Умножение",
+      "points": 300,
+      "prompt": "Сколько будет 87 × 5?",
+      "answer": "435"
+    },
+    {
+      "category": "Умножение",
+      "points": 400,
+      "prompt": "Сколько будет 135 × 5?",
+      "answer": "675"
+    },
+    {
+      "category": "Деление",
+      "points": 100,
+      "prompt": "Сколько будет 45 ÷ 3?",
+      "answer": "15"
+    },
+    {
+      "category": "Деление",
+      "points": 200,
+      "prompt": "Сколько будет 238 ÷ 7?",
+      "answer": "34"
+    },
+    {
+      "category": "Деление",
+      "points": 300,
+      "prompt": "Сколько будет 426 ÷ 3?",
+      "answer": "142"
+    },
+    {
+      "category": "Деление",
+      "points": 400,
+      "prompt": "Сколько будет 938 ÷ 7?",
+      "answer": "134"
+    },
+    {
+      "category": "Неизвестное число",
+      "points": 100,
+      "prompt": "? + 80 = 108",
+      "answer": "28"
+    },
+    {
+      "category": "Неизвестное число",
+      "points": 200,
+      "prompt": "? − 101 = 152",
+      "answer": "253"
+    },
+    {
+      "category": "Неизвестное число",
+      "points": 300,
+      "prompt": "? × 7 = 217",
+      "answer": "31"
+    },
+    {
+      "category": "Неизвестное число",
+      "points": 400,
+      "prompt": "? ÷ 4 = 118",
+      "answer": "472"
+    }
+  ]
+}

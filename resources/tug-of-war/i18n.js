@@ -1,3 +1,4 @@
+import { guestGate } from "../js/lib/guest-gate.js";
 import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
 
 const translations = window.__TUG_I18N__ || {};
@@ -84,8 +85,16 @@ function questionsFollowPageLanguage() {
 
 class I18n {
   constructor() {
+    this.pageLang = this.readPageLang();
     this.currentLang = this.resolveInitialLang();
     this.init();
+  }
+
+  readPageLang() {
+    return String(document.documentElement.getAttribute("lang") || "")
+      .trim()
+      .toLowerCase()
+      .split("-")[0];
   }
 
   resolveInitialLang() {
@@ -162,36 +171,54 @@ class I18n {
   selectLanguage(lang) {
     if (!translations[lang]) return;
 
-    GameSettingsStore.update({ lang });
+    if (questionsFollowPageLanguage()) {
+      const page = window.__GAME_CONFIG__?.localeUrls?.[lang]?.page;
+      if (!page || lang === this.currentLang) return;
 
-    if (!questionsFollowPageLanguage()) {
-      this.updateLanguage(lang);
-      return;
+      GameSettingsStore.update({ lang });
+      this.replaceAddress(page);
+    } else {
+      GameSettingsStore.update({ lang });
     }
 
-    if (lang === this.currentLang) return;
+    this.updateLanguage(lang);
+  }
 
-    const { pathname, search } = window.location;
-    window.location.assign(pathname.replace(/^\/[^/]+/, `/${lang}`) + search);
+  replaceAddress(page) {
+    const { history, location } = window;
+
+    try {
+      history.replaceState(
+        history.state,
+        "",
+        page + location.search + location.hash,
+      );
+    } catch (_) {
+      return;
+    }
   }
 
   toggleLangMenu() {
     if (!this.langSelector || !this.langToggle) return;
-    const isOpen = !this.langSelector.classList.contains("open");
-    if (isOpen) {
-      this.syncLangMenuPlacement();
+    if (this.langSelector.classList.contains("open")) {
+      this.closeLangMenu();
+      return;
     }
-    this.langSelector.classList.toggle("open", isOpen);
-    this.langToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
-    if (isOpen) {
-      window.requestAnimationFrame(() => this.syncLangMenuPlacement());
-    }
+
+    this.syncLangMenuPlacement();
+    if (this.langMenu) this.langMenu.inert = false;
+    this.langSelector.classList.add("open");
+    this.langToggle.setAttribute("aria-expanded", "true");
+    window.requestAnimationFrame(() => this.syncLangMenuPlacement());
   }
 
   closeLangMenu() {
     if (!this.langSelector || !this.langToggle) return;
+    const hadFocus = Boolean(this.langMenu?.contains(document.activeElement));
     this.langSelector.classList.remove("open");
     this.langToggle.setAttribute("aria-expanded", "false");
+    if (hadFocus) this.langToggle.focus({ preventScroll: true });
+    if (this.langMenu) this.langMenu.inert = true;
   }
 
   syncLangMenuPlacement() {
@@ -420,6 +447,56 @@ class I18n {
 
     syncQuestionPlaceholder("leftProblemText");
     syncQuestionPlaceholder("rightProblemText");
+
+    if (!questionsFollowPageLanguage()) return;
+
+    this.syncRenderedSamples();
+    if (demo.page) this.translateServerTexts(demo.page);
+  }
+
+  syncRenderedSamples() {
+    ["demoAboutMeta", "demoAboutSamplesBlock"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.hidden = this.currentLang !== this.pageLang;
+    });
+  }
+
+  translateServerTexts(page) {
+    const setText = (selector, value) => {
+      document.querySelectorAll(selector).forEach((el) => {
+        el.textContent = value;
+      });
+    };
+    const setAttr = (selector, attr, value) => {
+      document.querySelectorAll(selector).forEach((el) => {
+        el.setAttribute(attr, value);
+      });
+    };
+
+    document.title = page.title;
+    setText(".game-play-topbar h1", page.heading);
+    setAttr(".game-play-topbar__brand", "href", page.brandUrl);
+    setText(
+      "#leftProblemImageUnavailable, #rightProblemImageUnavailable",
+      page.imageUnavailable,
+    );
+
+    const { title, options } = page.background;
+    setAttr(
+      "[data-game-bg-toggle], [data-game-bg-panel], .game-bg-swatches, .view-group--background",
+      "aria-label",
+      title,
+    );
+    setAttr("[data-game-bg-toggle]", "title", title);
+    setText(".game-bg-panel__title", title);
+
+    Object.keys(options).forEach((id) => {
+      const swatch = `[data-game-bg-value="${id}"]`;
+      setAttr(swatch, "title", options[id]);
+      setText(`${swatch} .game-bg-swatch__label`, options[id]);
+    });
+
+    guestGate()?.localize(page.guestGate);
   }
 
   t(key) {

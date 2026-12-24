@@ -15,6 +15,7 @@
     @include('partials.mathjax-head')
     @include('partials.game-play-record')
     @vite('resources/js/tickets.js')
+    @include('partials.home-cards-play', ['game' => 'tickets'])
     @include('partials.game-background', ['scope' => 'page'])
 @endpush
 

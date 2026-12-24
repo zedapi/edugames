@@ -1,0 +1,97 @@
+{
+  "source": "math-uz-true-false-04",
+  "game_key": "true_false",
+  "title": "Matematika: To'g'ri va noto'g'ri tengliklar 4 — O'rta",
+  "description": "Tenglik to'g'rimi? 4-to'plam: 1000 ichida qo'shish, ayirish, ko'paytirish va bo'lishga oid 20 ta misol, 5–7-sinflar uchun.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "indexed": false,
+  "questions": [
+    {
+      "prompt": "165 × 6 = 980",
+      "correct": false
+    },
+    {
+      "prompt": "22 × 9 = 176",
+      "correct": false
+    },
+    {
+      "prompt": "618 − 333 = 285",
+      "correct": true
+    },
+    {
+      "prompt": "40 + 97 = 127",
+      "correct": false
+    },
+    {
+      "prompt": "93 + 74 = 166",
+      "correct": false
+    },
+    {
+      "prompt": "218 − 11 = 217",
+      "correct": false
+    },
+    {
+      "prompt": "148 × 5 = 740",
+      "correct": true
+    },
+    {
+      "prompt": "11 + 76 = 87",
+      "correct": true
+    },
+    {
+      "prompt": "292 − 46 = 246",
+      "correct": true
+    },
+    {
+      "prompt": "683 − 249 = 424",
+      "correct": false
+    },
+    {
+      "prompt": "104 × 9 = 936",
+      "correct": true
+    },
+    {
+      "prompt": "468 + 309 = 787",
+      "correct": false
+    },
+    {
+      "prompt": "474 ÷ 6 = 80",
+      "correct": false
+    },
+    {
+      "prompt": "927 ÷ 9 = 103",
+      "correct": true
+    },
+    {
+      "prompt": "129 × 6 = 903",
+      "correct": false
+    },
+    {
+      "prompt": "414 ÷ 9 = 46",
+      "correct": true
+    },
+    {
+      "prompt": "492 − 296 = 196",
+      "correct": true
+    },
+    {
+      "prompt": "995 ÷ 5 = 199",
+      "correct": true
+    },
+    {
+      "prompt": "146 ÷ 2 = 72",
+      "correct": false
+    },
+    {
+      "prompt": "95 + 92 = 187",
+      "correct": true
+    }
+  ]
+}

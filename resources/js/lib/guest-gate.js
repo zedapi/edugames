@@ -74,7 +74,8 @@ export function createGuestGate({ root, doc = document, win = window } = {}) {
     const body = root.querySelector('[data-guest-gate-body]');
     const resets = root.querySelector('[data-guest-gate-resets]');
     const dismiss = root.querySelector('[data-guest-gate-dismiss]');
-    const copy = parseJson(root.getAttribute('data-copy')) || {};
+    let copy = parseJson(root.getAttribute('data-copy')) || {};
+    let localUrls = {};
 
     let state = asState(parseJson(root.getAttribute('data-state')));
     let mode = null;
@@ -85,9 +86,9 @@ export function createGuestGate({ root, doc = document, win = window } = {}) {
 
     function setUrls() {
         const map = {
-            '[data-guest-gate-google]': state?.google_url,
-            '[data-guest-gate-register]': state?.register_url,
-            '[data-guest-gate-login]': state?.login_url,
+            '[data-guest-gate-google]': localUrls.google || state?.google_url,
+            '[data-guest-gate-register]': localUrls.register || state?.register_url,
+            '[data-guest-gate-login]': localUrls.login || state?.login_url,
         };
 
         Object.entries(map).forEach(([selector, url]) => {
@@ -304,6 +305,29 @@ export function createGuestGate({ root, doc = document, win = window } = {}) {
         return apply(incoming);
     }
 
+    function setLabel(name, text) {
+        const node = root.querySelector(`[data-guest-gate-${name}-label]`);
+
+        if (node && typeof text === 'string') {
+            node.textContent = text;
+        }
+    }
+
+    function localize({ copy: nextCopy, actions, urls } = {}) {
+        copy = asState(nextCopy) || copy;
+        localUrls = { ...localUrls, ...asState(urls) };
+
+        setLabel('google', actions?.google);
+        setLabel('register', actions?.register);
+        setLabel('login', actions?.login);
+        setLabel('dismiss', asState(nextCopy)?.actions?.dismiss);
+
+        if (mode !== null) {
+            setUrls();
+            setCopy(mode);
+        }
+    }
+
     dismiss?.addEventListener?.('click', () => close());
 
     root.addEventListener?.('click', (event) => {
@@ -343,6 +367,7 @@ export function createGuestGate({ root, doc = document, win = window } = {}) {
         apply,
         applyResponse,
         close,
+        localize,
     };
 }
 
