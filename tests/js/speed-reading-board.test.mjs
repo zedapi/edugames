@@ -808,7 +808,35 @@ describe('speedReadingBoard read aloud', () => {
         assert.equal(board.stateOf(0), 'error');
         board.mark(3);
         assert.equal(board.stateOf(3), '');
-        assert.equal(board.markedCount, 3);
+        assert.equal(board.markedCount, 0);
+    });
+
+    it('opens the words again that only the mark behind them had closed', async () => {
+        const stub = speechStub();
+        const { board } = await finishedReading(stub, [0, 1], [], 2);
+
+        board.openReview();
+        board.mark(5);
+        assert.equal(board.markedCount, 6);
+        board.chooseReviewState('clear');
+        board.mark(5);
+
+        assert.equal(board.markedCount, 2);
+        assert.deepEqual([0, 1, 2].map((index) => board.stateOf(index)), ['correct', 'correct', '']);
+    });
+
+    it('takes no mark while the correction is being saved', async () => {
+        const stub = speechStub();
+        const { board } = await finishedReading(stub, [0, 1], [], 2);
+
+        board.openReview();
+        board.chooseReviewState('error');
+        board.mark(1);
+        const saved = board.saveReview();
+        board.mark(0);
+        assert.equal(board.isTappable(0), false);
+        assert.equal(board.stateOf(0), 'correct');
+        await saved;
     });
 
     it('saves the corrected marks to the stored result and shows its new numbers', async () => {
@@ -848,12 +876,43 @@ describe('speedReadingBoard read aloud', () => {
 
         assert.equal(board.phase, 'review');
         assert.equal(board.stateOf(1), 'error');
-        assert.equal(board.message, 'not corrected');
+        assert.equal(board.saveFailure, 'not corrected');
 
         failure.code = 'reading_correction_closed';
         failure.message = 'too late';
         await board.saveReview();
-        assert.equal(board.message, 'too late');
+        assert.equal(board.saveFailure, 'too late');
+        board.mark(0);
+        assert.equal(board.saveFailure, '');
+    });
+
+    it('ignores a press meant for the screen the result has covered', async () => {
+        const stub = speechStub();
+        const { board, advance } = await finishedReading(stub, [0, 1], [], 2);
+
+        board.showResult();
+        await advance(100);
+        board.restartFromResult();
+        assert.equal(board.resultOpen, true);
+        assert.equal(board.markedCount, 2);
+
+        const held = { key: ' ', repeat: true, prevented: false, preventDefault() { this.prevented = true; } };
+        board.ignoreHeldKey(held);
+        assert.equal(held.prevented, true);
+
+        board.resendFromResult();
+        assert.equal(board.resultOpen, true);
+
+        board.closeResult();
+        board.cancelRestart();
+        assert.equal(board.resultOpen, false);
+
+        board.openResult();
+        await advance(300);
+        board.restartFromResult();
+        assert.equal(board.resultOpen, false);
+        assert.equal(board.markedCount, 0);
+        assert.equal(board.prepareOpen, true);
     });
 
     it('offers no correction for a result that belongs to nobody', async () => {
@@ -1010,18 +1069,22 @@ describe('speedReadingBoard read aloud', () => {
         assert.deepEqual(stub.calls, ['acquire', 'abandon']);
     });
 
-    it('releases the microphone when the dialog is closed after asking for it', async () => {
+    it('leaves an open microphone alone when a dialog that is not open is cancelled', async () => {
         const stub = speechStub();
-        const { board } = loadBoard(READ_ALOUD, { speech: stub });
-
+        const { board, advance } = loadBoard(READ_ALOUD, { speech: stub });
         board.chooseMode('read_aloud');
         board.openPrepare();
         await board.confirmPrepare();
-        board.openPrepare();
-        board.cancelPrepare();
+        await advance(4_000);
+        assert.equal(board.phase, 'running');
+        const before = [...stub.calls];
 
-        assert.equal(board.capturing, false);
-        assert.ok(stub.calls.includes('abandon'));
+        board.cancelPrepare();
+        board.cancelRestart();
+
+        assert.deepEqual(stub.calls, before);
+        assert.notEqual(board.speech, null);
+        assert.equal(board.resultOpen, false);
     });
 
     it('names the control that ends the reading when the microphone fails mid-run', async () => {
@@ -1032,12 +1095,26 @@ describe('speedReadingBoard read aloud', () => {
         }, { speech: stub });
 
         const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0], [], 1, {});
 
         // A reading stays read-aloud to its end, so copy that sends the adult to tapping
         // names something the running board refuses.
         handlers.onRefused('socket_lost');
         assert.equal(board.message, 'cause. stop-first.');
         assert.equal(board.phase, 'running');
+    });
+
+    it('promises no marks when the microphone fails before a word was heard', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard({
+            ...READ_ALOUD,
+            messages: { refusal_socket_lost: 'cause.', continueStop: 'stop-first.', continueRestart: 'read-again.' },
+        }, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
+        handlers.onRefused('socket_lost');
+
+        assert.equal(board.message, 'cause. read-again.');
     });
 
     it('sends the adult to tapping when the microphone never opened at all', async () => {

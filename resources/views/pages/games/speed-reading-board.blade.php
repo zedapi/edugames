@@ -61,6 +61,7 @@
                 refusal_token_failed: @js(__('speed_reading.speech.token_failed')),
                 continueTap: @js(__('speed_reading.speech.continue_tap')),
                 continueStop: @js(__('speed_reading.speech.continue_stop')),
+                continueRestart: @js(__('speed_reading.speech.continue_restart')),
             },
         })"
         x-bind:data-speech-refusal="refusal !== '' ? refusal : null"
@@ -226,7 +227,7 @@
                 {{ __('speed_reading.board.mode_hint') }}
             </p>
 
-            <p class="sread-hint" x-cloak x-show="phase === 'running' && readAloudRun">
+            <p class="sread-hint" x-cloak x-show="phase === 'running' && readAloudRun && !micOff">
                 <x-menu.icon name="microphone" class="h-4 w-4 shrink-0" aria-hidden="true" />
                 {{ __('speed_reading.board.mode_hint_read_aloud') }}
             </p>
@@ -249,6 +250,7 @@
             <button
                 type="button"
                 class="sread-button"
+                data-sread-result
                 x-cloak
                 x-show="phase === 'finished' && (result !== null || failure !== '') && !resultOpen"
                 x-on:click="openResult()"
@@ -268,10 +270,15 @@
                 {{ __('speed_reading.board.stop_reading') }}
             </button>
 
-            <button type="button" class="sread-button" x-cloak x-show="finishing" disabled>
-                <x-menu.icon name="hourglass" class="h-4 w-4" aria-hidden="true" />
-                {{ __('speed_reading.board.finishing') }}
-            </button>
+            <p class="sread-status" role="status" x-cloak x-show="finishing">
+                <x-menu.icon name="hourglass" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span x-text="finishing ? @js(__('speed_reading.board.finishing')) : ''"></span>
+            </p>
+
+            <p class="sread-notice sread-notice--save" role="status" x-cloak x-show="reviewing && saveFailure !== ''">
+                <x-menu.icon name="warning" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span x-text="saveFailure"></span>
+            </p>
 
             <div class="sread-duration sread-review" x-cloak x-show="phase === 'review'" role="group" aria-label="{{ __('speed_reading.board.review_group') }}">
                 <button
@@ -363,7 +370,7 @@
 
         <div class="sread-countdown sread-countdown--listening" x-cloak x-show="phase === 'opening'" role="status" aria-live="assertive">
             <x-menu.icon name="microphone" class="sread-countdown__icon" aria-hidden="true" />
-            <span x-text="phase === 'opening' ? @js(__('speed_reading.board.listening')) : ''"></span>
+            <span x-text="phase !== 'opening' ? '' : (readAloudRun ? @js(__('speed_reading.board.connecting')) : @js(__('speed_reading.board.starting')))"></span>
         </div>
 
         <x-ui.confirm-modal
@@ -519,7 +526,7 @@
         </x-ui.confirm-modal>
 
         <x-ui.confirm-modal
-            open="resultOpen"
+            open="resultOpen && !exitOpen"
             cancel="closeResult()"
             tone="primary"
             {{-- No icon prop: the shared dialog gives an icon its own column and squeezes
@@ -609,7 +616,8 @@
                     x-bind:class="unsent || saving ? null : 'sread-button--brand'"
                     x-bind:data-sread-primary="unsent ? null : ''"
                     x-bind:disabled="saving"
-                    x-on:click="closeResult(); restart()"
+                    x-on:keydown="ignoreHeldKey($event)"
+                    x-on:click="restartFromResult()"
                 >
                     <x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />
                     {{ __('speed_reading.board.restart') }}
@@ -620,7 +628,8 @@
                     x-cloak
                     x-show="unsent"
                     x-bind:data-sread-primary="unsent ? '' : null"
-                    x-on:click="closeResult(); submit()"
+                    x-on:keydown="ignoreHeldKey($event)"
+                    x-on:click="resendFromResult()"
                 >
                     <x-menu.icon name="paper-airplane" class="h-4 w-4" aria-hidden="true" />
                     {{ __('speed_reading.result.resend') }}

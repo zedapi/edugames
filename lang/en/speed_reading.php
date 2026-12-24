@@ -125,7 +125,8 @@ return [
         'restart_confirm_action' => 'Start again',
         'exit_confirm_marks' => 'The marks of this reading are thrown away and nothing is saved.',
         'guest_notice' => 'Sign in to keep the result of this reading.',
-        'listening' => 'Listening',
+        'connecting' => 'Connecting the microphone',
+        'starting' => 'Starting',
         'finishing' => 'Working out the result',
         'check_marks' => 'Check the marks',
         'save_marks' => 'Save',
@@ -192,7 +193,7 @@ return [
 
     'speech' => [
         'stopped' => 'The microphone stopped.',
-        'review_opened' => 'Choose a mark, then tap a word. Save when you are done, the time does not change.',
+        'review_opened' => 'Choose a mark, then tap a word. A word left without a mark before the last marked one counts as an error. Save when you are done, the time does not change.',
         'mic_denied' => 'The microphone was not allowed.',
         'mic_blocked' => 'The browser blocks the microphone on this page.',
         'mic_absent' => 'No microphone was found.',
@@ -204,6 +205,7 @@ return [
         'token_failed' => 'Reading aloud could not be started.',
         'continue_tap' => 'This reading goes on by tapping the words.',
         'continue_stop' => 'Press Stop reading when the child is done, and correct the marks in the result.',
+        'continue_restart' => 'Press Stop reading and start the reading again.',
         'nothing_heard' => 'No word was heard, so there is no result. Sit closer to the microphone and read again.',
         'nothing_heard_lost' => 'The connection was lost and no word was heard, so there is no result. Read again.',
     ],

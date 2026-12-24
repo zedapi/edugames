@@ -1,6 +1,10 @@
 @import '../css/components/game-play-topbar.css';
 @import '../css/components/game-setup.css';
 
+:root:has(.sread-board) {
+    --app-bottom-nav-height: 0px;
+}
+
 .sread-board {
     display: flex;
     min-height: 100dvh;
@@ -165,6 +169,8 @@ html.dark .sread-board::before {
     border-color: var(--color-error-200);
     background-color: var(--color-error-50);
     color: var(--color-error-700);
+    text-decoration: underline 2px;
+    text-underline-offset: 4px;
 }
 
 .dark .sread-word--error {
@@ -297,6 +303,27 @@ html.dark .sread-board::before {
     border-color: color-mix(in srgb, var(--color-warning-500) 32%, var(--color-gray-900));
     background-color: color-mix(in srgb, var(--color-warning-500) 16%, var(--color-gray-900));
     color: var(--color-warning-300);
+}
+
+.sread-notice--save {
+    flex: 0 0 100%;
+    max-width: none;
+    padding: 8px 12px;
+}
+
+.sread-status {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--color-gray-700);
+}
+
+.dark .sread-status {
+    color: var(--color-gray-200);
 }
 
 .sread-notice--info {
@@ -590,6 +617,22 @@ html.dark .sread-board::before {
     color: var(--color-white);
 }
 
+.sread-review .sread-duration__option[aria-pressed='true'] {
+    background-color: var(--color-brand-50);
+    color: var(--color-brand-700);
+}
+
+.dark .sread-review .sread-duration__option[aria-pressed='true'] {
+    background-color: color-mix(in srgb, var(--color-brand-500) 22%, var(--color-gray-900));
+    color: var(--color-brand-200);
+}
+
+@media (max-width: 374.98px) {
+    .sread-review svg {
+        display: none;
+    }
+}
+
 .sread-prepare__summary {
     border-radius: var(--radius-lg);
     background-color: var(--color-gray-50);
@@ -775,10 +818,21 @@ html.dark .sread-board::before {
     }
 }
 
-@media (max-height: 479.98px) and (min-width: 640px) {
+@media (max-height: 479.98px) and (min-width: 480px) {
     .sread-dialog--result {
         max-width: 54rem;
         max-height: calc(100dvh - 1rem);
+    }
+
+    .sread-dialog--result > [data-modal-actions] {
+        flex-flow: row nowrap;
+    }
+
+    .sread-dialog--result .sread-button {
+        flex: 1 1 auto;
+        width: auto;
+        padding-inline: 10px;
+        font-size: 14px;
     }
 
     .sread-dialog--result > :not([data-modal-body]) {

@@ -125,7 +125,8 @@ return [
         'restart_confirm_action' => 'Neu beginnen',
         'exit_confirm_marks' => 'Die Markierungen dieses Lesens werden verworfen und nichts wird gespeichert.',
         'guest_notice' => 'Melden Sie sich an, um das Ergebnis zu speichern.',
-        'listening' => 'Ich höre zu',
+        'connecting' => 'Mikrofon wird verbunden',
+        'starting' => 'Das Lesen beginnt',
         'finishing' => 'Ergebnis wird berechnet',
         'check_marks' => 'Markierungen prüfen',
         'save_marks' => 'Speichern',
@@ -192,7 +193,7 @@ return [
 
     'speech' => [
         'stopped' => 'Das Mikrofon hat gestoppt.',
-        'review_opened' => 'Wählen Sie eine Markierung und tippen Sie auf ein Wort. Speichern Sie am Ende, die Zeit ändert sich nicht.',
+        'review_opened' => 'Wählen Sie eine Markierung und tippen Sie auf ein Wort. Ein Wort ohne Markierung vor dem letzten markierten zählt als Fehler. Speichern Sie am Ende, die Zeit ändert sich nicht.',
         'mic_denied' => 'Das Mikrofon wurde nicht erlaubt.',
         'mic_blocked' => 'Der Browser sperrt das Mikrofon auf dieser Seite.',
         'mic_absent' => 'Es wurde kein Mikrofon gefunden.',
@@ -204,6 +205,7 @@ return [
         'token_failed' => 'Das Vorlesen konnte nicht gestartet werden.',
         'continue_tap' => 'Dieses Lesen läuft per Tippen auf die Wörter weiter.',
         'continue_stop' => 'Tippen Sie auf "Lesen beenden", wenn das Kind fertig ist, und korrigieren Sie die Markierungen im Ergebnis.',
+        'continue_restart' => 'Tippen Sie auf "Lesen beenden" und beginnen Sie das Lesen von vorn.',
         'nothing_heard' => 'Es wurde kein Wort gehört, daher gibt es kein Ergebnis. Setzen Sie sich näher ans Mikrofon und lesen Sie noch einmal.',
         'nothing_heard_lost' => 'Die Verbindung wurde unterbrochen und kein Wort gehört, daher gibt es kein Ergebnis. Lesen Sie noch einmal.',
     ],

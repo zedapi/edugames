@@ -125,7 +125,8 @@ return [
         'restart_confirm_action' => 'Qaytadan boshlash',
         'exit_confirm_marks' => 'Bu o\'qishdagi belgilar o\'chib ketadi va hech narsa saqlanmaydi.',
         'guest_notice' => 'Natijani saqlash uchun hisobingizga kiring.',
-        'listening' => 'Tinglayapman',
+        'connecting' => 'Mikrofon ulanmoqda',
+        'starting' => 'Boshlanmoqda',
         'finishing' => 'Natija hisoblanmoqda',
         'check_marks' => 'Belgilarni tekshirish',
         'save_marks' => 'Saqlash',
@@ -192,7 +193,7 @@ return [
 
     'speech' => [
         'stopped' => 'Mikrofon to\'xtadi.',
-        'review_opened' => 'Belgini tanlab, so\'zni bosing. Tugagach saqlang, vaqt o\'zgarmaydi.',
+        'review_opened' => 'Belgini tanlab, so\'zni bosing. Oxirgi belgilangan so\'zgacha belgisiz qolgan so\'z xato hisoblanadi. Tugagach saqlang, vaqt o\'zgarmaydi.',
         'mic_denied' => 'Mikrofonga ruxsat berilmadi.',
         'mic_blocked' => 'Brauzer bu sahifada mikrofonni to\'sadi.',
         'mic_absent' => 'Mikrofon topilmadi.',
@@ -204,6 +205,7 @@ return [
         'token_failed' => 'Ovozli o\'qishni boshlab bo\'lmadi.',
         'continue_tap' => 'Bu o\'qish so\'zlarni bosish orqali davom etadi.',
         'continue_stop' => 'O\'qib bo\'lgach "O\'qishni tugatish" tugmasini bosing, belgilarni natijada tuzatasiz.',
+        'continue_restart' => '"O\'qishni tugatish" tugmasini bosib, o\'qishni qaytadan boshlang.',
         'nothing_heard' => 'Birorta so\'z eshitilmadi, shuning uchun natija yo\'q. Mikrofonga yaqinroq o\'tirib, qaytadan o\'qing.',
         'nothing_heard_lost' => 'Aloqa uzildi va birorta so\'z eshitilmadi, shuning uchun natija yo\'q. Qaytadan o\'qing.',
     ],

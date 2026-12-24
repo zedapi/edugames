@@ -125,7 +125,8 @@ return [
         'restart_confirm_action' => 'Empezar de nuevo',
         'exit_confirm_marks' => 'Las marcas de esta lectura se descartan y no se guarda nada.',
         'guest_notice' => 'Inicie sesión para guardar el resultado de la lectura.',
-        'listening' => 'Escuchando',
+        'connecting' => 'Conectando el micrófono',
+        'starting' => 'Empezando',
         'finishing' => 'Calculando el resultado',
         'check_marks' => 'Revisar las marcas',
         'save_marks' => 'Guardar',
@@ -192,7 +193,7 @@ return [
 
     'speech' => [
         'stopped' => 'El micrófono se detuvo.',
-        'review_opened' => 'Elija una marca y toque una palabra. Guarde al terminar, el tiempo no cambia.',
+        'review_opened' => 'Elija una marca y toque una palabra. Una palabra sin marca antes de la última marcada cuenta como error. Guarde al terminar, el tiempo no cambia.',
         'mic_denied' => 'No se permitió el micrófono.',
         'mic_blocked' => 'El navegador bloquea el micrófono en esta página.',
         'mic_absent' => 'No se encontró ningún micrófono.',
@@ -204,6 +205,7 @@ return [
         'token_failed' => 'No se pudo iniciar la lectura en voz alta.',
         'continue_tap' => 'Esta lectura sigue tocando las palabras.',
         'continue_stop' => 'Pulse "Terminar la lectura" cuando el niño acabe y corrija las marcas en el resultado.',
+        'continue_restart' => 'Pulse "Terminar la lectura" y empiece la lectura de nuevo.',
         'nothing_heard' => 'No se oyó ninguna palabra, así que no hay resultado. Acérquese al micrófono y lea de nuevo.',
         'nothing_heard_lost' => 'Se perdió la conexión y no se oyó ninguna palabra, así que no hay resultado. Lea de nuevo.',
     ],

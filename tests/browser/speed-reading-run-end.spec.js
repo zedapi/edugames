@@ -247,3 +247,160 @@ test.describe('after the reading', () => {
         expect(calls.filter((call) => call.name === 'clock').map((call) => call.body.event)).toEqual(['begin']);
     });
 });
+
+test.describe('a key or a press that was meant for something else', () => {
+    test.use({ viewport: { width: 1366, height: 768 } });
+
+    test('Escape closes the result once, and the focus goes to the button that opens it again', async ({ page }) => {
+        const { recognizer } = await openBoard(page);
+        await readAloud(page, recognizer);
+        recognizer.commit(WORDS.length);
+        await expect(dialog(page)).toBeVisible({ timeout: 4_000 });
+
+        await page.keyboard.press('Escape');
+        await expect(dialog(page)).toBeHidden();
+        await expect(page.getByRole('button', { name: 'Natija', exact: true })).toBeFocused();
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(300);
+        await expect(dialog(page)).toBeHidden();
+    });
+
+    test('Escape on the exit question leaves the reading and its microphone running', async ({ page }) => {
+        const { calls, recognizer } = await openBoard(page);
+        await readAloud(page, recognizer);
+        recognizer.commit(3);
+        await page.locator('[x-on\\:click="requestExit()"]').click();
+        await expect(page.locator('#speed-reading-exit-modal-title')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#speed-reading-exit-modal-title')).toBeHidden();
+
+        recognizer.say({ type: 'commit', words: WORDS.slice(3).map((text) => ({ text })) });
+        await expect(dialog(page)).toBeVisible({ timeout: 4_000 });
+        expect(calls.at(-1).body.marks).toHaveLength(WORDS.length);
+        expect(calls.at(-1).body.transcript).toContain(WORDS[4]);
+    });
+
+    test('the result waits for the answer to the exit question', async ({ page }) => {
+        const { recognizer } = await openBoard(page);
+        await readAloud(page, recognizer);
+        await page.locator('[x-on\\:click="requestExit()"]').click();
+        recognizer.commit(WORDS.length);
+
+        await expect(page.locator('.sread-word--correct')).toHaveCount(WORDS.length);
+        await page.waitForTimeout(700);
+        await expect(dialog(page)).toBeHidden();
+        await expect(page.getByText('belgilar saqlanmaydi')).toBeHidden();
+        await page.locator('[role="alertdialog"]:visible [data-modal-cancel]').click();
+        await expect(dialog(page).locator('.sread-result__headline-value')).toHaveText('50');
+    });
+
+    test('a key pressed as the result opens does not throw the reading away', async ({ page }) => {
+        const { recognizer } = await openBoard(page);
+        await readAloud(page, recognizer);
+        await page.evaluate(() => {
+            new MutationObserver((list, observer) => {
+                const primary = document.querySelector('.sread-dialog--result [data-sread-primary]');
+
+                if (document.activeElement === primary) {
+                    observer.disconnect();
+                    window.pressedAtOpening = true;
+                    primary.click();
+                }
+            }).observe(document.body, { subtree: true, childList: true, attributes: true });
+        });
+        recognizer.commit(WORDS.length);
+        await expect(dialog(page)).toBeVisible({ timeout: 4_000 });
+        await page.keyboard.press('Space');
+        await expect(dialog(page)).toBeVisible();
+        await page.waitForTimeout(350);
+        await expect(dialog(page).locator('.sread-result__headline-value')).toHaveText('50');
+
+        await page.keyboard.press('Enter');
+        await expect(dialog(page)).toBeHidden();
+        await expect(page.locator('.game-setup__start')).toBeVisible();
+    });
+
+    test('Escape closes only the window on top', async ({ page }) => {
+        await openBoard(page);
+        await page.locator('.game-setup__cancel').click();
+        const state = (name) => page.evaluate((key) => window.Alpine.$data(document.querySelector('.sread-board'))[key], name);
+        await page.evaluate(() => {
+            window.Alpine.$data(document.querySelector('.sread-board')).restartOpen = true;
+        });
+        await expect(page.locator('#speed-reading-restart-modal-title')).toBeVisible();
+        await page.evaluate(() => {
+            window.Alpine.$data(document.querySelector('.sread-board')).exitOpen = true;
+        });
+        await expect(page.locator('#speed-reading-exit-modal-title')).toBeVisible();
+
+        await page.keyboard.press('Escape');
+        expect([await state('exitOpen'), await state('restartOpen')]).toEqual([false, true]);
+        await page.keyboard.press('Escape');
+        expect(await state('restartOpen')).toBe(false);
+
+        // By now the key is over: a dialog that is not open is refused for that reason alone.
+        await page.waitForTimeout(100);
+        expect(await page.evaluate(() => {
+            const seen = [];
+            const modal = window.uiModal({ close() { seen.push(this.modalActive); } });
+            modal.requestClose();
+            modal.modalActive = true;
+            modal.requestClose();
+
+            return seen;
+        })).toEqual([true]);
+    });
+});
+
+test('a correction that was not saved says so beside its button', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { recognizer } = await openBoard(page, {
+        probes: (method) => (method === 'PATCH' ? { status: 500, body: { message: 'Server Error' } } : { status: 200, body: { data: RESULT } }),
+    });
+    await readAloud(page, recognizer);
+    recognizer.commit(WORDS.length);
+    await dialog(page).getByRole('button', { name: 'Belgilarni tekshirish' }).click({ timeout: 4_000 });
+    await expect(page.locator('.sread-review [aria-pressed="true"]')).toBeFocused();
+    await page.locator('.sread-controls').getByRole('button', { name: 'Saqlash' }).click();
+
+    const note = page.locator('.sread-controls [role="status"]:visible');
+    await expect(note).toBeVisible();
+    await expect(note).not.toContainText('Server Error');
+    expect(await inside(page, note)).toBe(true);
+});
+
+test('the text follows the reader', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 420 });
+    const { recognizer } = await openBoard(page);
+    await page.addStyleTag({ content: '.sread-text { font-size: 44px; line-height: 2 }' });
+    await readAloud(page, recognizer);
+    const current = page.locator('.sread-word--current');
+
+    for (let count = 1; count <= 11; count += 1) {
+        recognizer.commit(count);
+        await expect(page.locator('.sread-word--correct')).toHaveCount(count);
+    }
+
+    await expect.poll(() => current.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+
+        return box.top > 0 && box.bottom < window.innerHeight;
+    })).toBe(true);
+});
+
+for (const [width, height] of [[568, 320], [592, 304]]) {
+    test(`the number and the actions stand on a phone held sideways at ${width}x${height}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        const { recognizer } = await openBoard(page);
+        await readAloud(page, recognizer);
+        recognizer.commit(WORDS.length);
+
+        const value = dialog(page).locator('.sread-result__headline-value');
+        await expect(value).toHaveText('50', { timeout: 4_000 });
+        expect(await inside(page, value)).toBe(true);
+        for (const button of await dialog(page).locator('.sread-button:visible').all()) {
+            expect(await inside(page, button)).toBe(true);
+            expect(await button.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+        }
+    });
+}

@@ -20,6 +20,8 @@ const COUNTDOWN_STEP_MS = 800;
 const GO_HOLD_MS = 500;
 const CLOCK_TIMEOUT_MS = 3000;
 const CLOCK_ATTEMPTS = 2;
+// A press aimed at the screen a dialog has just covered is not a press on the dialog.
+const PRESS_GUARD_MS = 250;
 const SPEECH_UNAVAILABLE = 'speech_unavailable';
 const RUN_END = { ready_ms: 5000, confirm_ms: 1000, quiet_ms: 2000, missing_words: 2, last_result_ms: 1500 };
 
@@ -122,9 +124,13 @@ window.speedReadingBoard = (config = {}) => ({
     marks: {},
     result: null,
     resultOpen: false,
+    resultShownAt: 0,
     failure: '',
     handIn: {},
     savedMarks: {},
+    chosenMarks: {},
+    saveFailure: '',
+    page: null,
     clockEnd: null,
     clockLost: false,
     heardText: '',
@@ -161,6 +167,9 @@ window.speedReadingBoard = (config = {}) => ({
     fullscreenListener: null,
 
     init() {
+        // `$el` names the element a handler was called from: inside a dialog, or in an
+        // answer of the speech service, the passage cannot be found from it.
+        this.page = this.$el;
         this.chooseDuration(this.durations[0]);
         this.fontStep = readStoredFontStep();
         this.soundOn = readStoredSound();
@@ -403,6 +412,10 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     cancelPrepare() {
+        if (! this.prepareOpen) {
+            return;
+        }
+
         this.prepareOpen = false;
         this.preparing = false;
         this.abandonSpeech();
@@ -421,6 +434,8 @@ window.speedReadingBoard = (config = {}) => ({
         this.failure = '';
         this.handIn = {};
         this.savedMarks = {};
+        this.chosenMarks = {};
+        this.saveFailure = '';
         this.clockEnd = null;
         this.clockLost = false;
         this.heardText = '';
@@ -778,9 +793,8 @@ window.speedReadingBoard = (config = {}) => ({
         // and marks nothing: the marks are corrected on the result. A refusal at run open
         // leaves the reading in tap mode with no Stop button, so only a still-live
         // read-aloud run names Stop.
-        const next = this.readAloudRun && this.phase === 'running'
-            ? config.messages?.continueStop
-            : config.messages?.continueTap;
+        const stop = this.markedCount > 0 ? config.messages?.continueStop : config.messages?.continueRestart;
+        const next = this.readAloudRun && this.phase === 'running' ? stop : config.messages?.continueTap;
 
         return next ? `${cause} ${next}` : cause;
     },
@@ -876,7 +890,7 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     followCursor() {
-        const node = this.$el?.querySelector?.(`[data-sread-index="${this.cursor}"]`);
+        const node = (this.page ?? this.$el)?.querySelector?.(`[data-sread-index="${this.cursor}"]`);
         const rect = node?.getBoundingClientRect?.();
 
         if (! rect) {
@@ -1017,7 +1031,7 @@ window.speedReadingBoard = (config = {}) => ({
     // nobody heard among them.
     isMarkable(index) {
         if (this.phase === 'review') {
-            return this.readAloudRun;
+            return this.readAloudRun && ! this.saving;
         }
 
         if (this.phase === 'running' && this.readAloudRun) {
@@ -1080,16 +1094,21 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     // The index-addressed correction never moves the cursor. A word left open before the
-    // last mark would be scored as read correctly, so it is shown as an error at once.
+    // last mark would be scored as read correctly, so it is shown as an error at once, and
+    // is open again as soon as the mark behind it is taken back.
     writeReviewMark(index) {
-        const marks = { ...this.marks };
+        const chosen = { ...this.chosenMarks };
 
         if (this.reviewState === 'clear') {
-            delete marks[index];
+            delete chosen[index];
         } else {
-            marks[index] = { index, state: this.reviewState };
+            chosen[index] = { index, state: this.reviewState };
         }
 
+        this.chosenMarks = chosen;
+        this.saveFailure = '';
+
+        const marks = { ...chosen };
         const last = Object.keys(marks).reduce((furthest, key) => Math.max(furthest, Number(key)), -1);
 
         for (let position = 0; position < last; position += 1) {
@@ -1160,7 +1179,7 @@ window.speedReadingBoard = (config = {}) => ({
             if (this.readAloudRun) {
                 this.failure = 'nothing_heard';
                 this.setMessage((this.micOff ? config.messages?.nothingHeardLost : config.messages?.nothingHeard) || '');
-                this.resultOpen = true;
+                this.showResult();
 
                 return;
             }
@@ -1213,7 +1232,7 @@ window.speedReadingBoard = (config = {}) => ({
 
             this.failure = resendable ? 'unsent' : 'lost';
             this.playToken = resendable ? token : '';
-            this.resultOpen = true;
+            this.showResult();
 
             return;
         }
@@ -1221,7 +1240,7 @@ window.speedReadingBoard = (config = {}) => ({
         this.playToken = '';
         this.setMessage('');
         this.result = payload.data;
-        this.resultOpen = true;
+        this.showResult();
     },
 
     openReview() {
@@ -1231,10 +1250,12 @@ window.speedReadingBoard = (config = {}) => ({
 
         this.resultOpen = false;
         this.savedMarks = { ...this.marks };
+        this.chosenMarks = { ...this.marks };
+        this.saveFailure = '';
         this.reviewState = 'correct';
         this.phase = 'review';
         this.setMessage(config.messages?.reviewOpened || '', 'info');
-        this.$nextTick?.(() => this.$el?.querySelector?.('.sread-review [aria-pressed="true"]')?.focus?.({ preventScroll: true }));
+        this.$nextTick?.(() => this.page?.querySelector?.('.sread-review [aria-pressed="true"]')?.focus?.({ preventScroll: true }));
     },
 
     cancelReview() {
@@ -1248,9 +1269,11 @@ window.speedReadingBoard = (config = {}) => ({
 
     closeReview() {
         this.savedMarks = {};
+        this.chosenMarks = {};
+        this.saveFailure = '';
         this.phase = 'finished';
         this.setMessage('');
-        this.resultOpen = true;
+        this.showResult();
     },
 
     async saveReview() {
@@ -1259,6 +1282,7 @@ window.speedReadingBoard = (config = {}) => ({
         }
 
         this.saving = true;
+        this.saveFailure = '';
 
         const { ok, payload } = await sendInSession('PATCH', `${config.submitUrl}/${this.result.probe_id}`, {
             marks: Object.values(this.marks),
@@ -1267,7 +1291,7 @@ window.speedReadingBoard = (config = {}) => ({
         this.saving = false;
 
         if (! ok || typeof payload?.data?.wcpm !== 'number') {
-            this.setMessage(explanation(payload) || config.messages?.correctionFailed || '');
+            this.saveFailure = explanation(payload) || config.messages?.correctionFailed || '';
 
             return;
         }
@@ -1276,12 +1300,54 @@ window.speedReadingBoard = (config = {}) => ({
         this.closeReview();
     },
 
+    showResult() {
+        this.resultOpen = true;
+        this.resultShownAt = Date.now();
+    },
+
     openResult() {
-        this.resultOpen = this.result !== null || this.failure !== '';
+        if (this.result !== null || this.failure !== '') {
+            this.showResult();
+        }
     },
 
     closeResult() {
         this.resultOpen = false;
+        // The button the reading was ended with is gone, so focus would fall to the page.
+        // Alpine shows an element from a timeout of its own, so the wait is one timeout longer.
+        this.$nextTick?.(() => window.setTimeout(() => {
+            if (! this.prepareOpen && ! this.restartOpen && ! this.page?.contains(document.activeElement)) {
+                this.page?.querySelector('[data-sread-result]')?.focus({ preventScroll: true });
+            }
+        }, 0));
+    },
+
+    get pressedTooEarly() {
+        return Date.now() - this.resultShownAt < PRESS_GUARD_MS;
+    },
+
+    ignoreHeldKey(event) {
+        if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+        }
+    },
+
+    restartFromResult() {
+        if (this.pressedTooEarly) {
+            return;
+        }
+
+        this.closeResult();
+        this.restart();
+    },
+
+    resendFromResult() {
+        if (this.pressedTooEarly) {
+            return;
+        }
+
+        this.closeResult();
+        this.submit();
     },
 
     restart() {
@@ -1297,6 +1363,10 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     cancelRestart() {
+        if (! this.restartOpen) {
+            return;
+        }
+
         this.restartOpen = false;
         this.openResult();
     },
@@ -1314,6 +1384,7 @@ window.speedReadingBoard = (config = {}) => ({
 
     cancelExit() {
         this.exitOpen = false;
+        this.resultShownAt = Date.now();
     },
 
     confirmExit() {

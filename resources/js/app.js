@@ -1619,6 +1619,30 @@ const focusableElementsWithin = (container) => {
 
 let uiModalLockCount = 0;
 let uiModalPreviousBodyOverflow = '';
+let uiModalSerial = 0;
+let uiModalEscapeTarget = null;
+const uiModalOpenOrder = [];
+
+// Every dialog on a page listens for Escape on the window, open or not. The one on top
+// when the key goes down is the only one it closes: a dialog it uncovers stays open.
+document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') {
+        return;
+    }
+
+    uiModalEscapeTarget = uiModalOpenOrder.at(-1) ?? 0;
+    window.setTimeout(() => {
+        uiModalEscapeTarget = null;
+    }, 0);
+}, true);
+
+const leaveUiModalOrder = (id) => {
+    const position = uiModalOpenOrder.indexOf(id);
+
+    if (position !== -1) {
+        uiModalOpenOrder.splice(position, 1);
+    }
+};
 
 const acquireUiModalBodyLock = () => {
     if (uiModalLockCount === 0) {
@@ -1641,6 +1665,7 @@ const releaseUiModalBodyLock = () => {
 window.uiModal = (config = {}) => ({
     open: Boolean(config.open),
     modalActive: false,
+    modalId: 0,
     returnFocusElement: null,
     closeWatcher: null,
     sync(open) {
@@ -1656,6 +1681,9 @@ window.uiModal = (config = {}) => ({
             this.returnFocusElement = document.activeElement instanceof HTMLElement
                 ? document.activeElement
                 : null;
+            uiModalSerial += 1;
+            this.modalId = uiModalSerial;
+            uiModalOpenOrder.push(this.modalId);
             acquireUiModalBodyLock();
             this.watchClose();
             this.$nextTick(() => this.focusInitialElement());
@@ -1663,6 +1691,7 @@ window.uiModal = (config = {}) => ({
         }
 
         this.unwatchClose();
+        leaveUiModalOrder(this.modalId);
         releaseUiModalBodyLock();
 
         const returnFocusElement = this.returnFocusElement;
@@ -1673,6 +1702,10 @@ window.uiModal = (config = {}) => ({
         }
     },
     requestClose() {
+        if (!this.modalActive || (uiModalEscapeTarget !== null && uiModalEscapeTarget !== this.modalId)) {
+            return;
+        }
+
         if (typeof config.close === 'function') {
             config.close.call(this);
         }
@@ -1773,6 +1806,7 @@ window.uiModal = (config = {}) => ({
 
         if (this.modalActive) {
             this.modalActive = false;
+            leaveUiModalOrder(this.modalId);
             releaseUiModalBodyLock();
         }
     },
