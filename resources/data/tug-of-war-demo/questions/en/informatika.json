@@ -91,10 +91,10 @@
     },
     {
         "question": "What is an operating system?",
-        "answer": "The main program that runs the computer",
+        "answer": "Software that runs the computer",
         "options": [
             "A type of monitor",
-            "The main program that runs the computer",
+            "Software that runs the computer",
             "A computer game",
             "An internet cable"
         ]

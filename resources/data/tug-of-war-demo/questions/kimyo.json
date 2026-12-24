@@ -171,10 +171,10 @@
     },
     {
         "question": "Kimyoviy reaksiya nima",
-        "answer": "Moddalarning boshqa moddalarga aylanishi",
+        "answer": "Yangi moddalar hosil bo'lishi",
         "options": [
             "Faqat erish",
-            "Moddalarning boshqa moddalarga aylanishi",
+            "Yangi moddalar hosil bo'lishi",
             "Qizish",
             "Sovish"
         ]
