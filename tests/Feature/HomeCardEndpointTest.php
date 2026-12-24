@@ -68,7 +68,7 @@ it('prints on the home page a context of its own cards, signed for this browser'
             : [])
         ->and(homeCardPageAttribute($html, 'data-home-cards-day'))->toBe('20270203')
         ->and((string) homeCardPageAttribute($html, 'data-home-cards-url'))->toEndWith('/api/v1/home-cards/events')
-        ->and($html)->toMatch('#/build/assets/home-cards-(?!play)[\w-]+\.js#');
+        ->and(preg_match('#/build/assets/home-cards-(?!play)[\w-]+\.js#', $html))->toBe(1);
 
     $this->cards->send($browser, $context, [['event' => 'click', 'slot' => 12, 'visit' => HOME_CARD_OPENING]])->assertOk();
 
@@ -86,7 +86,7 @@ it('prints nothing of the counter without a group', function (string $setting, m
     foreach (['/uz', '/uz/games/colors'] as $path) {
         $html = $this->cards->browse('one')->get($path, ['User-Agent' => $agent])->assertOk()->getContent();
 
-        expect($html)->not->toContain('data-home-card')->not->toContain('assets/home-cards');
+        expect(preg_match('#data-home-card|assets/home-cards#', $html))->toBe(0);
     }
 
     expect($this->cards->keys('home-cards:*'))->toBe([]);
@@ -134,7 +134,7 @@ it('names its game to the counter on every play page', function (): void {
         $html = $this->actingAs($owner)->get($path, ['User-Agent' => HomeCardRun::AGENT])->getContent();
 
         expect([$game, preg_match_all('#<script type="application/json" data-home-cards-play>(.*?)</script>#s', $html, $found)])->toBe([$game, 1])
-            ->and($html)->toMatch('#/build/assets/home-cards-play-[\w-]+\.js#');
+            ->and(preg_match('#/build/assets/home-cards-play-[\w-]+\.js#', $html))->toBe(1);
 
         $values = json_decode($found[1][0], true);
         expect($values['url'])->toEndWith('/api/v1/home-cards/events');
