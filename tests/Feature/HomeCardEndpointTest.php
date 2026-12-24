@@ -510,7 +510,7 @@ it('answers 503 when a script or a read ends in an error, and writes nothing', f
     Redis::del($name);
     $key === ':run' ? Redis::sAdd($name, 'broken') : Redis::set($name, 'broken');
 
-    $answer = $this->cards->send('one', $context, $click)->assertStatus(503);
+    $answer = $this->cards->send('one', $context, [['event' => 'click', 'slot' => 3, 'visit' => HOME_CARD_OPENING]])->assertStatus(503);
 
     expect($answer->getContent())->not->toContain('WRONGTYPE')
         ->and($key === ':count:20270203' ? $counted : $this->cards->counted('20270203'))->toBe($counted);

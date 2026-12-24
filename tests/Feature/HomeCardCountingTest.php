@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Services\Home\HomeCardStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Redis;
 use Random\Engine\Mt19937;
@@ -486,6 +487,13 @@ it('ignores what a browser played before it joined, and starts no cohort for it'
     ]);
 });
 
+it('starts no cohort with a seen slot', function (): void {
+    $this->cards->send('one', $this->cards->context('one', '20270203'), [['event' => 'seen', 'slots' => [1]]])
+        ->assertOk()->assertJsonPath('accepted', 1)->assertJsonPath('cohort', null);
+
+    expect($this->cards->keys('home-cards:*:cohort:*'))->toBe([]);
+});
+
 it('counts a play reached from search for the cohort and for no card', function (): void {
     homeCardSend($this, 'exposed');
     $round = ['game' => 'true_false', 'round' => HOME_CARD_ROUND];
@@ -675,6 +683,16 @@ it('keeps the first group, limit label, language and day of a browser', function
         ],
         '||' => ['events_accepted|' => 3],
     ]));
+});
+
+it('keeps the first of two cohort records written at the same moment', function (): void {
+    $store = app(HomeCardStore::class);
+    $first = $store->join('browser', 'games_random', 'soft', 'ru', '20270203');
+    $second = $store->join('browser', 'subjects_fixed', 'hard', 'uz', '20270204');
+
+    expect([$first['group'], $first['gate'], $first['language'], $first['day']])->toBe(['games_random', 'soft', 'ru', '20270203'])
+        ->and($second)->toBe($first)
+        ->and($this->cards->keys('home-cards:*:limits:*'))->toBe([$this->cards->key('limits:20270203')]);
 });
 
 it('labels a browser by the guest limit it stands under', function (bool $gate, array $shares, bool $member, string $label): void {
