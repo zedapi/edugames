@@ -121,6 +121,7 @@ return [
     'account_delete_warning_profile' => 'Профиль и контент будут удалены.',
     'account_delete_warning_content' => 'Загруженные файлы будут очищены.',
     'account_delete_warning_sessions' => 'Активные сеансы завершатся.',
+    'account_delete_warning_renewal' => 'Автоматическое продление будет отключено.',
     'account_delete_warning_window' => 'Аккаунт можно восстановить по паролю в течение :days дней; после этого имя, email и личные материалы удаляются навсегда.',
     'account_delete_password_text' => 'Введите текущий пароль.',
     'account_delete_google_text' => 'Подтвердите через этот же Google-аккаунт.',
