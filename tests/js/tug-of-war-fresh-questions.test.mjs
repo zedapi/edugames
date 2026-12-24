@@ -40,11 +40,8 @@ function loadGame({ fresh = true } = {}) {
     game.elements = {};
     game.state = { questionsLoaded: false, isActive: false };
     game.quizDatabase = [];
-    game.questionsSeq = 0;
     game.questionsLoad = null;
     game.questionsRefresh = null;
-    game.questionsLang = '';
-    game.questionsRequestedLang = '';
     game.questionsAwaited = false;
     game.questionsPlayed = false;
     game.questionOrder = { left: [], right: [], leftIndex: 0, rightIndex: 0 };
@@ -154,11 +151,6 @@ const SUBJECT_DEMO = {
     startRoundUrl: '/en/games/tug-of-war/chemistry/rounds',
     freshQuestionsEachRound: true,
     securityEnabled: false,
-    localeUrls: Object.fromEntries(['en', 'ru', 'de'].map((lang) => [lang, {
-        questions: `/${lang}/games/tug-of-war/chemistry/questions`,
-        page: `/${lang}/games/tug-of-war/chemistry`,
-        home: `/${lang}`,
-    }])),
 };
 const USER_SET = {
     mode: 'quiz',
@@ -241,7 +233,9 @@ function fakeNode() {
         getAttribute(name) {
             return this.attributes[name] ?? null;
         },
-        removeAttribute() {},
+        removeAttribute(name) {
+            delete this.attributes[name];
+        },
         addEventListener(type, listener) {
             (listeners[type] ??= []).push(listener);
         },
@@ -277,6 +271,7 @@ function openBoard({ config = SUBJECT_DEMO, abortable = true, fullscreen = async
     ].map((id) => [id, fakeNode()]));
     const i18n = {
         currentLang: 'en',
+        questionLang: () => (config.demoSlug && config.mode !== 'math' ? 'en' : ''),
         t: (key) => (key === 'questionsLoadError' ? LOAD_ERROR : key),
         getCountdown: (value) => String(value),
     };
@@ -456,189 +451,48 @@ async function openFinishedBoard(options) {
     return board;
 }
 
-const ORDERS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+const DEMO_URL = '/en/games/tug-of-war/chemistry/questions';
+const OFFERED_ADDRESSES = Object.fromEntries(['en', 'ru'].map((lang) => [lang, {
+    questions: `/${lang}/games/tug-of-war/chemistry/questions`,
+    page: `/${lang}/games/tug-of-war/chemistry`,
+    home: `/${lang}`,
+}]));
 
-describe('tug-of-war language press: order of the requests', () => {
-    it('ends on the list of the last press whatever arrives first and whatever fails', async () => {
-        for (const order of ORDERS) {
-            for (let failures = 0; failures < 8; failures += 1) {
-                const board = openBoard({ abortable: false });
-                await board.press('ru');
-                await board.press('en');
+const marked = (board) => ['left', 'right'].flatMap((side) => [
+    board.nodes[`${side}ProblemText`].attributes.lang,
+    ...board.nodes[`${side}QuizKeypad`].children.map((button) => button.attributes.lang),
+]);
 
-                assert.deepEqual(board.urls(), [
-                    '/en/games/tug-of-war/chemistry/questions',
-                    '/ru/games/tug-of-war/chemistry/questions',
-                    '/en/games/tug-of-war/chemistry/questions',
-                ]);
-
-                for (const index of order) {
-                    if (failures & (1 << index)) await board.fail(index);
-                    else await board.respond(index, ['first english', 'russian', 'last english'][index]);
-                }
-
-                const failed = [0, 1, 2].filter((index) => failures & (1 << index));
-                assert.equal(board.list(), failures & 4 ? '' : 'last english', `order ${order}, failed ${failed}`);
-            }
-        }
-    });
-
-    it('aborts the load it replaces, so the start button is free at once', async () => {
-        const board = openBoard();
-        assert.equal(board.nodes.startGameBtn.disabled, true);
-
+describe('tug-of-war language press on a subject demo: the questions stay', () => {
+    it('keeps the list, the addresses and the language of the questions before, in and after a round', async () => {
+        const board = await openReadyBoard({ config: { ...SUBJECT_DEMO, localeUrls: OFFERED_ADDRESSES } });
         await board.press('ru');
-
-        assert.equal(board.calls[0].aborted, true);
-        assert.equal(board.nodes.startGameBtn.disabled, false);
-        assert.equal(board.calls[1].aborted, false);
-    });
-
-    it('sends one request for one press', async () => {
-        const board = await openReadyBoard();
-        await board.press('ru');
-        await board.press('ru');
-
-        assert.equal(board.calls.length, 2);
-    });
-
-    it('drops the silent refresh of the old language', async () => {
-        const board = await openFinishedBoard();
-        await board.replay();
-        assert.deepEqual(board.urls().slice(1), ['/en/games/tug-of-war/chemistry/questions']);
-
-        await board.press('ru');
-        assert.equal(board.calls[1].aborted, true);
-        assert.equal(board.calls[2].url, '/ru/games/tug-of-war/chemistry/questions');
-
-        await board.respond(2, 'russian');
-        await board.clock.advance(COUNTDOWN_MS);
-        assert.equal(board.shown(), 'russian');
-        assert.equal(board.calls.length, 3);
-    });
-
-    it('takes back the message of a failed start', async () => {
-        const board = openBoard();
-        await board.fail(0);
+        assert.deepEqual(board.urls(), [DEMO_URL]);
         await board.start();
-        await board.fail(1);
-        assert.equal(board.message(), LOAD_ERROR);
-
-        await board.press('ru');
-        assert.equal(board.message(), '');
-    });
-});
-
-describe('tug-of-war language press: a start that waits', () => {
-    it('waits for the new list when the press replaced the first load', async () => {
-        const board = openBoard();
-        await board.press('ru');
-        await board.start();
-        await board.clock.advance(6000);
-
-        assert.equal(board.running(), false);
-        assert.equal(board.countdownShown(), true);
-
-        await board.respond(1, 'russian');
-        await board.clock.advance(100);
-
-        assert.equal(board.running(), true);
-        assert.equal(board.shown(), 'russian');
-        assert.equal(board.shown('right'), 'russian');
-        assert.equal(board.calls.length, 2);
-    });
-
-    it('keeps waiting for the newest load after an older one has settled', async () => {
-        const board = openBoard({ abortable: false });
-        await board.press('ru');
         await board.press('de');
-        await board.fail(0);
-        await board.start();
-        await board.fail(1);
-        await board.clock.advance(6000);
-
-        assert.equal(board.running(), false);
-        assert.equal(board.calls.length, 3);
-
-        await board.respond(2, 'german');
-        await board.clock.advance(100);
-        assert.equal(board.shown(), 'german');
-        assert.equal(board.calls.length, 3);
-    });
-
-    it('follows every press made while it waits, with one request each', async () => {
-        const board = openBoard();
-        await board.fail(0);
-        await board.start();
-        await board.press('ru');
-        await board.press('de');
-
-        assert.deepEqual(board.urls().slice(1), [
-            '/en/games/tug-of-war/chemistry/questions',
-            '/ru/games/tug-of-war/chemistry/questions',
-            '/de/games/tug-of-war/chemistry/questions',
-        ]);
-
-        await board.respond(3, 'german');
         await board.clock.advance(COUNTDOWN_MS);
-
-        assert.equal(board.shown(), 'german');
-        assert.equal(board.calls.length, 4);
-    });
-
-    for (const [name, open, begin] of [
-        ['the setup dialog', openReadyBoard, 'start'],
-        ['the end of a round', openFinishedBoard, 'replay'],
-    ]) {
-        it(`does not let the countdown begin on the old list from ${name}`, async () => {
-            const board = await open();
-            await board.press('ru');
-            await board[begin]();
-            await board.clock.advance(10_000);
-
-            assert.equal(board.running(), false);
-            assert.equal(board.countdownShown(), true);
-
-            await board.respond(1, 'russian');
-            await board.clock.advance(100);
-
-            assert.equal(board.running(), true);
-            assert.equal(board.shown(), 'russian');
-            assert.equal(board.calls.length, 2);
-        });
-    }
-});
-
-describe('tug-of-war language press: a countdown and a running round', () => {
-    it('starts on the old list and turns to the new one at the next question', async () => {
-        const board = await openReadyBoard();
-        await board.start();
         await board.press('ru');
-        await board.clock.advance(COUNTDOWN_MS);
 
-        assert.equal(board.running(), true);
-        assert.equal(board.calls[1].aborted, false);
         assert.equal(board.shown(), 'english');
-
-        await board.respond(1, 'russian');
-        assert.equal(board.shown(), 'english');
-
+        assert.equal(board.shown('right'), 'english');
         await board.answerRight('left');
         await board.answerRight('right');
-        assert.equal(board.shown(), 'russian');
-        assert.equal(board.shown('right'), 'russian');
-    });
-
-    it('starts and goes on when the request of the countdown fails', async () => {
-        const board = await openReadyBoard();
-        await board.start();
-        await board.press('ru');
-        await board.fail(1);
-        await board.clock.advance(COUNTDOWN_MS);
-
-        assert.equal(board.running(), true);
-        await board.answerRight('left');
         assert.equal(board.shown(), 'english');
+        assert.equal(board.shown('right'), 'english');
+        assert.deepEqual(board.urls(), [DEMO_URL]);
+
+        await board.clock.advance(60_000);
+        await board.press('de');
+        assert.deepEqual(board.urls(), [DEMO_URL]);
+
+        await board.replay();
+        await board.respond(1, 'english');
+        await board.clock.advance(COUNTDOWN_MS);
+        assert.equal(board.shown(), 'english');
+        assert.deepEqual(board.urls(), [DEMO_URL, DEMO_URL]);
+
+        board.nodes.homeBtn.click();
+        assert.deepEqual(board.homes, ['/en']);
     });
 
     it('leaves the score, the clock, the names and the question of a running round alone', async () => {
@@ -652,7 +506,6 @@ describe('tug-of-war language press: a countdown and a running round', () => {
         const { startTime, roundToken, position } = board.game.state;
 
         await board.press('ru');
-        await board.respond(1, 'russian');
 
         assert.equal(board.nodes.leftProblemText.textContent, question);
         assert.equal(board.nodes.leftScore.textContent, '1');
@@ -667,127 +520,147 @@ describe('tug-of-war language press: a countdown and a running round', () => {
         await board.answerRight('left');
         assert.equal(board.nodes.leftScore.textContent, '2');
     });
-});
 
-describe('tug-of-war language press: a failed request', () => {
-    async function failInRound() {
-        const board = await openRunningBoard();
+    it('leaves the first load alone, and the start button waits for it', async () => {
+        const board = openBoard();
         await board.press('ru');
-        await board.fail(1);
-        await board.answerRight('left');
-        assert.equal(board.shown(), 'english');
-        await board.clock.advance(60_000);
-        assert.equal(board.game.state.gameEnded, true);
 
-        return board;
-    }
+        assert.equal(board.calls[0].aborted, false);
+        assert.equal(board.nodes.startGameBtn.disabled, true);
 
-    it('loads the current language before the next round', async () => {
-        const board = await failInRound();
-        await board.replay();
-        await board.clock.advance(6000);
-
-        assert.equal(board.calls[2].url, '/ru/games/tug-of-war/chemistry/questions');
-        assert.equal(board.running(), false);
-
-        await board.respond(2, 'russian');
-        await board.clock.advance(100);
-        assert.equal(board.shown(), 'russian');
-        assert.equal(board.calls.length, 3);
+        await board.respond(0, 'english');
+        assert.equal(board.nodes.startGameBtn.disabled, false);
+        assert.equal(board.list(), 'english');
+        assert.equal(board.calls.length, 1);
     });
 
-    it('shows the message and spends no round when that fails too', async () => {
-        const board = await failInRound();
-        const spent = board.starts.length;
-
+    it('keeps the silent refresh of the next round', async () => {
+        const board = await openFinishedBoard();
         await board.replay();
-        await board.fail(2);
+        await board.press('ru');
+
+        assert.equal(board.calls[1].aborted, false);
+
+        await board.respond(1, 'english');
+        await board.clock.advance(COUNTDOWN_MS);
+        assert.equal(board.running(), true);
+        assert.equal(board.calls.length, 2);
+    });
+
+    it('takes back the message of a failed start without asking again', async () => {
+        const board = openBoard();
+        await board.fail(0);
+        await board.start();
+        await board.fail(1);
+        assert.equal(board.message(), LOAD_ERROR);
+
+        await board.press('ru');
+        assert.equal(board.message(), '');
+        assert.equal(board.calls.length, 2);
+    });
+
+    it('keeps a start that waits for its load through any number of presses', async () => {
+        const board = openBoard();
+        await board.fail(0);
+        await board.start();
+        await board.press('ru');
+        await board.press('de');
+        await board.clock.advance(6000);
+
+        assert.equal(board.running(), false);
+        assert.equal(board.countdownShown(), true);
+
+        await board.respond(1, 'english');
+        await board.clock.advance(100);
+
+        assert.equal(board.running(), true);
+        assert.equal(board.shown(), 'english');
+        assert.equal(board.calls.length, 2);
+    });
+});
+
+describe('tug-of-war language press on a subject demo: the marked language', () => {
+    it('marks the question and the answers with the page language while they are shown', async () => {
+        const board = await openRunningBoard();
+        await board.press('ru');
+
+        assert.deepEqual(marked(board), Array(10).fill('en'));
+        await board.answerRight('left');
+        assert.deepEqual(marked(board), Array(10).fill('en'));
+    });
+
+    it('marks neither the result nor the placeholder', async () => {
+        const board = await openFinishedBoard();
+        assert.deepEqual(marked(board), [undefined, undefined]);
+
+        board.game.resetGame();
+        assert.equal(board.shown(), 'questionPlaceholder');
+        assert.deepEqual(marked(board), [undefined, undefined]);
+    });
+
+    it('takes the mark off the question a reset replaces with the placeholder', async () => {
+        const board = await openRunningBoard();
+        board.game.resetGame();
+
+        assert.deepEqual(marked(board), [undefined, undefined]);
+    });
+
+    it('marks nothing on a user set', async () => {
+        const board = await openRunningBoard({ config: USER_SET });
+
+        assert.deepEqual(marked(board), Array(10).fill(undefined));
+    });
+});
+
+describe('tug-of-war language press on a subject demo: a failed request', () => {
+    it('starts and goes on when the refresh of the countdown fails', async () => {
+        const board = await openFinishedBoard();
+        await board.replay();
+        await board.press('ru');
+        await board.fail(1);
+        await board.clock.advance(COUNTDOWN_MS);
+
+        assert.equal(board.running(), true);
+        await board.answerRight('left');
+        assert.equal(board.shown(), 'english');
+    });
+
+    it('shows the message and spends no round when there is no list to start on', async () => {
+        const board = openBoard();
+        await board.fail(0);
+        await board.press('ru');
+        await board.start();
+        await board.fail(1);
         await board.clock.advance(10_000);
 
         assert.equal(board.message(), LOAD_ERROR);
         assert.equal(board.running(), false);
         assert.equal(board.countdownShown(), false);
-        assert.equal(board.starts.length, spent);
+        assert.deepEqual(board.starts, []);
 
         await board.start();
-        await board.fail(3);
+        await board.fail(2);
         await board.clock.advance(10_000);
         assert.equal(board.message(), LOAD_ERROR);
         assert.equal(board.running(), false);
-        assert.equal(board.starts.length, spent);
+        assert.deepEqual(board.starts, []);
+        assert.deepEqual(board.urls(), [DEMO_URL, DEMO_URL, DEMO_URL]);
     });
 
     it('stops waiting for a server that never answers', async () => {
-        const board = await openReadyBoard();
-        await board.press('ru');
+        const board = openBoard();
+        await board.fail(0);
         await board.start();
-        await board.clock.advance(12_000);
-        assert.equal(board.calls.length, 3);
+        await board.press('ru');
+        await board.clock.advance(11_000);
         assert.equal(board.countdownShown(), true);
 
-        await board.clock.advance(12_000);
+        await board.clock.advance(2000);
         assert.equal(board.message(), LOAD_ERROR);
         assert.equal(board.countdownShown(), false);
         assert.equal(board.running(), false);
         assert.deepEqual(board.starts, []);
     });
-
-    it('keeps the old list for a return to its language', async () => {
-        const board = await openReadyBoard();
-        await board.press('ru');
-        await board.fail(1);
-        await board.press('en');
-        await board.fail(2);
-        await board.start();
-        await board.clock.advance(COUNTDOWN_MS);
-
-        assert.equal(board.shown(), 'english');
-        assert.equal(board.calls.length, 3);
-    });
-});
-
-describe('tug-of-war language press: the refresh of the next round', () => {
-    it('asks for new questions after a list that arrived in a round', async () => {
-        const board = await openRunningBoard();
-        await board.press('ru');
-        await board.respond(1, 'russian');
-        await board.clock.advance(60_000);
-        await board.replay();
-
-        assert.deepEqual(board.urls().slice(2), ['/ru/games/tug-of-war/chemistry/questions']);
-    });
-
-    it('counts a security pause as part of the round', async () => {
-        const board = await openRunningBoard();
-        await board.press('ru');
-        await board.pause();
-        assert.equal(board.running(), false);
-        await board.respond(1, 'russian');
-        await board.clock.advance(60_000);
-        await board.clock.advance(2000);
-        await board.replay();
-
-        assert.equal(board.calls.length, 3);
-    });
-
-    for (const [name, open, begin] of [
-        ['before a round', openReadyBoard, 'start'],
-        ['after the end', openFinishedBoard, 'replay'],
-    ]) {
-        for (const paused of [false, true]) {
-            it(`asks for nothing more after a list that arrived ${name}${paused ? ' in a security pause' : ''}`, async () => {
-                const board = await open();
-                await board.press('ru');
-                if (paused) await board.pause();
-                await board.respond(1, 'russian');
-                await board[begin]();
-                await board.clock.advance(COUNTDOWN_MS);
-
-                assert.equal(board.shown(), 'russian');
-                assert.equal(board.calls.length, 2);
-            });
-        }
-    }
 
     it('ignores a refresh whose body arrives just after the round began', async () => {
         const board = await openFinishedBoard({ abortable: false });
@@ -830,20 +703,18 @@ describe('tug-of-war start with a full screen that never answers', () => {
         assert.equal(board.running(), true);
     });
 
-    it('replays in the language of a press after the end', async () => {
+    it('replays in the page language after a press at the end', async () => {
         let screens = 0;
         const board = await openFinishedBoard({
             fullscreen: () => (screens++ === 0 ? Promise.resolve() : new Promise(() => {})),
         });
         await board.press('ru');
-        await board.fail(1);
         await board.replay();
-        assert.equal(board.calls.length, 3);
+        assert.deepEqual(board.urls(), [DEMO_URL, DEMO_URL]);
 
-        await board.respond(2, 'russian');
         await board.clock.advance(COUNTDOWN_MS);
         assert.equal(board.running(), true);
-        assert.equal(board.shown(), 'russian');
+        assert.equal(board.shown(), 'english');
     });
 });
 
@@ -883,7 +754,7 @@ describe('tug-of-war language press: pages with one list', () => {
         assert.deepEqual(board.calls, []);
     });
 
-    for (const [name, config, home] of [['a subject demo', SUBJECT_DEMO, '/ru'], ['a user set', USER_SET, '/en']]) {
+    for (const [name, config, home] of [['a subject demo', SUBJECT_DEMO, '/en'], ['a user set', USER_SET, '/en']]) {
         it(`leads the home button of ${name} to ${home}`, async () => {
             const board = await openReadyBoard({ config });
             await board.press('ru');

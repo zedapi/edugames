@@ -994,7 +994,6 @@ class GamePlayController extends Controller
                 'guestGate' => $this->quota->pageState($request->user(), $request),
                 'demoSlug' => $demo['slug'],
                 'freshQuestionsEachRound' => ! $isMathMode,
-                ...($isMathMode ? [] : ['localeUrls' => $this->tugOfWarDemoLocaleUrls((string) $demo['slug'])]),
                 'playToken' => $this->tugRounds->playTokenForDemo((string) $demo['slug'], $request->session()),
                 'playTokenUrl' => route('games.tug-of-war.demo.play-token', [
                     'locale' => $locale,
@@ -1332,7 +1331,6 @@ class GamePlayController extends Controller
         return [
             'title' => trans('games.tug_of_war_title', ['title' => $title], $locale).' - EduGames.uz',
             'heading' => $title,
-            'brandUrl' => Localization::path('/games', $locale),
             'imageUnavailable' => (string) trans('uploads.image_unavailable', [], $locale),
             'audio' => $audio,
             'background' => [
@@ -1349,26 +1347,6 @@ class GamePlayController extends Controller
                 ],
             ],
         ];
-    }
-
-    /**
-     * @return array<string, array{questions: string, page: string, home: string}>
-     */
-    private function tugOfWarDemoLocaleUrls(string $slug): array
-    {
-        $urls = [];
-
-        foreach (Localization::enabledLocales() as $locale) {
-            $parameters = ['locale' => $locale, 'slug' => $slug];
-
-            $urls[$locale] = [
-                'questions' => route('games.tug-of-war.demo.questions', $parameters, absolute: false),
-                'page' => route('games.tug-of-war.demo.play', $parameters, absolute: false),
-                'home' => Localization::path('/', $locale),
-            ];
-        }
-
-        return $urls;
     }
 
     private function audioConfig(): array

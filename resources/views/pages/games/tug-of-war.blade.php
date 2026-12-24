@@ -63,9 +63,6 @@
 @isset($gameConfig['freshQuestionsEachRound'])
             freshQuestionsEachRound: @json($gameConfig['freshQuestionsEachRound'], \App\Support\Json::SCRIPT),
 @endisset
-@isset($gameConfig['localeUrls'])
-            localeUrls: @json($gameConfig['localeUrls'], \App\Support\Json::SCRIPT),
-@endisset
             feedbackSounds: {
                 correct: @json(\App\Support\MediaAsset::url('tug-of-war/true.mp3'), \App\Support\Json::SCRIPT),
                 wrong: @json(\App\Support\MediaAsset::url('tug-of-war/false.mp3'), \App\Support\Json::SCRIPT),

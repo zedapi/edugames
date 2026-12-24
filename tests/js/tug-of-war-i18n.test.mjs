@@ -43,7 +43,7 @@ describe('tug-of-war language switch', () => {
 });
 
 describe('tug-of-war page language', () => {
-    function load({ config, docLang, stored, path, replaceState }) {
+    function load({ config, docLang, stored, path }) {
         const saved = new Map(stored ? [['tug', JSON.stringify({ lang: stored })]] : []);
         const visited = [];
         const addresses = [];
@@ -66,7 +66,7 @@ describe('tug-of-war page language', () => {
                 __TUG_I18N__: { uz: { startBtnText: 'Boshlash' }, ru: { startBtnText: 'Начать' }, de: { startBtnText: 'Start' } },
                 __GAME_CONFIG__: config,
                 location: { pathname: path, search: '?utm_source=x', hash: '#board', assign: (url) => visited.push(url) },
-                history: { state: { card: 'x' }, replaceState: replaceState ?? ((...args) => addresses.push(args)) },
+                history: { state: { card: 'x' }, replaceState: (...args) => addresses.push(args), pushState: (...args) => addresses.push(args) },
                 addEventListener() {},
             },
             document: {
@@ -74,7 +74,7 @@ describe('tug-of-war page language', () => {
                 getElementById: () => null,
                 querySelectorAll: () => buttons,
                 addEventListener() {},
-                dispatchEvent: () => events.push(addresses.length),
+                dispatchEvent: () => events.push(attributes.lang),
             },
         };
 
@@ -92,80 +92,38 @@ describe('tug-of-war page language', () => {
     }
 
     const path = '/ru/games/tug-of-war/geography';
-    const demo = {
-        mode: 'quiz',
-        demoSlug: 'geography',
-        localeUrls: {
-            ru: { questions: `${path}/questions`, page: path, home: '/ru' },
-            de: { questions: '/de/games/tug-of-war/geography/questions', page: '/de/games/tug-of-war/geography', home: '/de' },
-        },
-    };
+    const demo = { mode: 'quiz', demoSlug: 'geography' };
 
     it('shows a subject demo in the page language and keeps the stored choice', () => {
         const page = load({ config: demo, docLang: 'ru', stored: 'uz', path });
 
         assert.equal(page.i18n.currentLang, 'ru');
+        assert.equal(page.i18n.questionLang(), 'ru');
         assert.equal(page.storedLang(), 'uz');
     });
 
-    it('opens the subject demo in the language of the pressed flag', () => {
-        const page = load({ config: demo, docLang: 'ru', stored: 'uz', path });
-
-        page.press('ru');
-        assert.deepEqual(page.visited, []);
+    it('changes only the interface of a subject demo, never its address', () => {
+        const localeUrls = { de: { page: '/de/games/tug-of-war/geography' } };
+        const page = load({ config: { ...demo, localeUrls }, docLang: 'ru', stored: 'uz', path });
 
         page.press('de');
-        assert.deepEqual(page.visited, []);
-        assert.deepEqual(page.addresses, [[{ card: 'x' }, '', '/de/games/tug-of-war/geography?utm_source=x#board']]);
+
         assert.equal(page.i18n.currentLang, 'de');
-        assert.equal(page.storedLang(), 'de');
-    });
-
-    it('stores nothing and keeps the address on a press of the language it already shows', () => {
-        const page = load({ config: demo, docLang: 'ru', stored: 'uz', path });
-
-        page.press('ru');
-
-        assert.equal(page.storedLang(), 'uz');
-        assert.deepEqual(page.addresses, []);
-        assert.equal(page.events.length, 1);
-    });
-
-    it('stays in its language when the page has no address for the pressed one', () => {
-        const page = load({ config: demo, docLang: 'ru', stored: 'ru', path });
-
-        page.press('uz');
-
-        assert.equal(page.i18n.currentLang, 'ru');
-        assert.equal(page.storedLang(), 'ru');
-        assert.deepEqual(page.addresses, []);
-    });
-
-    it('changes the address before it announces the new language', () => {
-        const page = load({ config: demo, docLang: 'ru', stored: 'uz', path });
-
-        page.press('de');
-
-        assert.deepEqual(page.events, [0, 1]);
+        assert.equal(page.i18n.questionLang(), 'ru');
         assert.equal(page.docLang(), 'de');
+        assert.equal(page.storedLang(), 'de');
+        assert.deepEqual(page.events, ['ru', 'de']);
+        assert.deepEqual(page.addresses, []);
+        assert.deepEqual(page.visited, []);
     });
 
-    it('switches even when the browser refuses the new address', () => {
-        const page = load({
-            config: demo,
-            docLang: 'ru',
-            stored: 'uz',
-            path,
-            replaceState: () => {
-                throw new Error('SecurityError');
-            },
-        });
+    it('stores and announces nothing on a press of the language it already shows', () => {
+        const page = load({ config: demo, docLang: 'ru', stored: 'uz', path });
 
-        assert.doesNotThrow(() => page.press('de'));
+        page.press('ru');
 
-        assert.equal(page.i18n.currentLang, 'de');
-        assert.equal(page.storedLang(), 'de');
-        assert.equal(page.events.length, 2);
+        assert.equal(page.storedLang(), 'uz');
+        assert.equal(page.events.length, 1);
     });
 
     for (const [name, config] of [['the maths demo', { mode: 'math', demoSlug: 'math' }], ['a user set', { mode: 'quiz', demoSlug: null }]]) {
@@ -173,6 +131,7 @@ describe('tug-of-war page language', () => {
             const page = load({ config, docLang: 'ru', stored: 'uz', path });
 
             assert.equal(page.i18n.currentLang, 'uz');
+            assert.equal(page.i18n.questionLang(), '');
 
             page.press('de');
             assert.equal(page.i18n.currentLang, 'de');

@@ -121,11 +121,8 @@ class TugOfWarGame {
 
     this.quizDatabase = [];
     this.questionsPlayed = false;
-    this.questionsSeq = 0;
     this.questionsLoad = null;
     this.questionsRefresh = null;
-    this.questionsLang = "";
-    this.questionsRequestedLang = "";
     this.questionsAwaited = false;
 
     this.questionOrder = {
@@ -349,6 +346,14 @@ class TugOfWarGame {
     problemBox.dataset.promptType = String(kind || "");
   }
 
+  markQuestionLanguage(node, shown) {
+    const lang = i18n.questionLang();
+    if (!node || !lang) return;
+
+    if (shown) node.setAttribute("lang", lang);
+    else node.removeAttribute("lang");
+  }
+
   setProblemImageState(side, hasImage) {
     const problemBox = this.elements[`${side}ProblemBox`];
     if (!problemBox) return;
@@ -385,7 +390,7 @@ class TugOfWarGame {
     );
 
     this.elements.homeBtn?.addEventListener("click", () => {
-      goHomeOrBack(this.localeUrls()?.home || window.__GAME_CONFIG__?.homeUrl);
+      goHomeOrBack(window.__GAME_CONFIG__?.homeUrl);
     });
 
     document.querySelectorAll(".key-btn").forEach((btn) => {
@@ -438,7 +443,7 @@ class TugOfWarGame {
 
     document.addEventListener("languageChanged", () => {
       this.refreshI18nUi();
-      this.loadQuestionsForLanguage();
+      if (i18n.questionLang()) this.setSetupStatusMessage("");
     });
   }
 
@@ -860,30 +865,8 @@ class TugOfWarGame {
     });
   }
 
-  localeUrls() {
-    return window.__GAME_CONFIG__?.localeUrls?.[i18n.currentLang] || null;
-  }
-
-  questionsFollowLanguage() {
-    return Boolean(window.__GAME_CONFIG__?.localeUrls);
-  }
-
-  loadQuestionsForLanguage() {
-    if (!this.questionsFollowLanguage()) return;
-    if (i18n.currentLang === this.questionsRequestedLang) return;
-
-    this.abortQuestionsRefresh();
-    this.questionsLoad?.controller?.abort();
-    this.setSetupStatusMessage("");
-    this.loadQuestions();
-  }
-
   openQuestionsRequest() {
-    this.questionsRequestedLang = i18n.currentLang;
-
     return {
-      seq: ++this.questionsSeq,
-      lang: i18n.currentLang,
       controller:
         typeof AbortController !== "undefined" ? new AbortController() : null,
     };
@@ -900,9 +883,7 @@ class TugOfWarGame {
   async settleQuestionsLoad(load) {
     try {
       const questions = await this.fetchQuestions(load.controller);
-      if (load.seq !== this.questionsSeq) return false;
-
-      this.useQuestions(questions, load.lang);
+      this.useQuestions(questions);
 
       return true;
     } catch (err) {
@@ -918,29 +899,11 @@ class TugOfWarGame {
     }
   }
 
-  useQuestions(questions, lang) {
+  useQuestions(questions) {
     this.quizDatabase = questions;
-    this.questionsLang = lang;
     this.state.questionsLoaded = true;
-    this.questionsPlayed = this.isRoundRunning();
+    this.questionsPlayed = false;
     this.resetQuestionOrders();
-  }
-
-  hasCurrentQuestions() {
-    if (!this.quizDatabase.length) return false;
-
-    return (
-      !this.questionsFollowLanguage() || this.questionsLang === i18n.currentLang
-    );
-  }
-
-  isRoundRunning() {
-    if (this.state.gameEnded) return false;
-
-    return (
-      this.state.isActive ||
-      Boolean(this.state.devtoolsDetected && this.state.startTime)
-    );
   }
 
   async fetchQuestions(controller) {
@@ -955,9 +918,7 @@ class TugOfWarGame {
 
     try {
       const sourceUrl =
-        this.localeUrls()?.questions ||
-        window.__GAME_CONFIG__?.questionsUrl ||
-        "questions.json";
+        window.__GAME_CONFIG__?.questionsUrl || "questions.json";
       const res = await fetch(sourceUrl, {
         cache: "no-store",
         credentials: "same-origin",
@@ -988,9 +949,8 @@ class TugOfWarGame {
     try {
       const questions = await this.fetchQuestions(refresh.controller);
       if (this.questionsRefresh !== refresh) return;
-      if (refresh.seq !== this.questionsSeq) return;
 
-      this.useQuestions(questions, refresh.lang);
+      this.useQuestions(questions);
     } catch (err) {
       return;
     }
@@ -2034,6 +1994,9 @@ class TugOfWarGame {
       "is-game-over",
     );
 
+    this.markQuestionLanguage(this.elements.leftProblemText, false);
+    this.markQuestionLanguage(this.elements.rightProblemText, false);
+
     if (this.elements.leftProblemText) {
       this.elements.leftProblemText.textContent = i18n.t("questionPlaceholder");
     }
@@ -2082,12 +2045,12 @@ class TugOfWarGame {
     try {
       await this.waitForQuestionsLoad();
 
-      if (!this.hasCurrentQuestions()) {
+      if (!this.quizDatabase.length) {
         this.loadQuestions();
         await this.waitForQuestionsLoad();
       }
 
-      if (!this.hasCurrentQuestions()) {
+      if (!this.quizDatabase.length) {
         this.setSetupStatusMessage(i18n.t("questionsLoadError"), "warning");
         return false;
       }
@@ -2146,6 +2109,7 @@ class TugOfWarGame {
       problemBox?.classList.add("is-game-over");
 
       if (problemText) {
+        this.markQuestionLanguage(problemText, false);
         problemText.textContent = "";
       }
 
@@ -2905,6 +2869,7 @@ class TugOfWarGame {
     const quiz = this.getNextQuestion(side);
     if (!quiz) {
       this.setPromptType(side, "quiz");
+      this.markQuestionLanguage(problemTextEl, false);
       this.renderTextWithMath(problemTextEl, i18n.t("questionsMissing"));
       keypadEl.innerHTML = "";
       return;
@@ -2920,6 +2885,7 @@ class TugOfWarGame {
       if (quiz.imageUrl) {
         imgEl.src = quiz.imageUrl;
         imgEl.alt = quiz.question || "";
+        this.markQuestionLanguage(imgEl, true);
         imgEl.style.display = "block";
       } else {
         imgEl.src = "";
@@ -2938,6 +2904,7 @@ class TugOfWarGame {
     }
 
     this.renderTextWithMath(problemTextEl, quiz.question, { displayAuto: true });
+    this.markQuestionLanguage(problemTextEl, true);
     this.autoFitProblemText(side);
 
     const options = this.buildAnswerOptions(quiz);
@@ -2949,6 +2916,7 @@ class TugOfWarGame {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "quiz-btn";
+      this.markQuestionLanguage(btn, true);
       btn.dataset.answerHash = this.fastHash(option);
       const label = document.createElement("span");
       label.className = "quiz-btn-text";
