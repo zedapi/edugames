@@ -46,6 +46,7 @@ describe('tug-of-war page language', () => {
     function load({ config, docLang, stored, path }) {
         const saved = new Map(stored ? [['tug', JSON.stringify({ lang: stored })]] : []);
         const visited = [];
+        const addresses = [];
         const buttons = ['uz', 'ru', 'de'].map((lang) => ({
             classList: { toggle() {} },
             getAttribute: (name) => (name === 'data-lang' ? lang : null),
@@ -63,7 +64,8 @@ describe('tug-of-war page language', () => {
             window: {
                 __TUG_I18N__: { uz: { startBtnText: 'Boshlash' }, ru: { startBtnText: 'Начать' }, de: { startBtnText: 'Start' } },
                 __GAME_CONFIG__: config,
-                location: { pathname: path, search: '?utm_source=x', assign: (url) => visited.push(url) },
+                location: { pathname: path, search: '?utm_source=x', hash: '#board', assign: (url) => visited.push(url) },
+                history: { state: { card: 'x' }, replaceState: (...args) => addresses.push(args) },
                 addEventListener() {},
             },
             document: {
@@ -80,13 +82,21 @@ describe('tug-of-war page language', () => {
         return {
             i18n: new context.I18n(),
             visited,
+            addresses,
             press: (lang) => buttons.find((button) => button.getAttribute('data-lang') === lang).click(),
             storedLang: () => JSON.parse(saved.get('tug') ?? '{}').lang,
         };
     }
 
-    const demo = { mode: 'quiz', demoSlug: 'geography' };
     const path = '/ru/games/tug-of-war/geography';
+    const demo = {
+        mode: 'quiz',
+        demoSlug: 'geography',
+        localeUrls: {
+            ru: { questions: `${path}/questions`, page: path, home: '/ru' },
+            de: { questions: '/de/games/tug-of-war/geography/questions', page: '/de/games/tug-of-war/geography', home: '/de' },
+        },
+    };
 
     it('shows a subject demo in the page language and keeps the stored choice', () => {
         const page = load({ config: demo, docLang: 'ru', stored: 'uz', path });
@@ -102,8 +112,9 @@ describe('tug-of-war page language', () => {
         assert.deepEqual(page.visited, []);
 
         page.press('de');
-        assert.deepEqual(page.visited, ['/de/games/tug-of-war/geography?utm_source=x']);
-        assert.equal(page.i18n.currentLang, 'ru');
+        assert.deepEqual(page.visited, []);
+        assert.deepEqual(page.addresses, [[{ card: 'x' }, '', '/de/games/tug-of-war/geography?utm_source=x#board']]);
+        assert.equal(page.i18n.currentLang, 'de');
         assert.equal(page.storedLang(), 'de');
     });
 
