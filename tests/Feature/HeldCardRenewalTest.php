@@ -29,6 +29,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\Feature\Billing\RowLockQueryLog;
 use Tests\Feature\Billing\SubscriptionQueueTestSupport;
+use Tests\Feature\Organizations\OrganizationTestSupport;
 
 uses(RefreshDatabase::class, SubscriptionQueueTestSupport::class);
 
@@ -1437,4 +1438,38 @@ it('shows no ending-soon Renew in the sidebar while the row renews by itself, th
 })->with(['processing', 'unsent', 'auto-renew off'])->with([
     'day 0, 16:00 end, at 12:00' => ['2026-07-01 16:00:00', '2026-07-01 12:00:00'],
     'day 1, 07:00 end, at 18:00' => ['2026-07-01 07:00:00', '2026-06-30 18:00:00'],
+]);
+
+it('keeps a lapsed card row due only when a row of the same account is queued exactly at its end', function (Closure $queued, bool $due): void {
+    $this->fakeClick();
+    $user = User::factory()->create(['email_verified_at' => $this->now]);
+    $card = $this->cardRow($user, $this->now->copy()->subDays(40), $this->now->copy()->subDays(10));
+    $attributes = [
+        'user_id' => $user->getKey(),
+        'plan_id' => Plan::query()->where('code', 'premium')->value('id'),
+        'status' => 'active',
+        'source' => 'admin',
+        'starts_at' => $card->current_period_ends_at,
+        'ends_at' => $this->now->copy()->subHour(),
+        'current_period_starts_at' => $card->current_period_ends_at,
+        'current_period_ends_at' => $this->now->copy()->subHour(),
+    ];
+    $override = $queued($card);
+
+    if ($override !== null) {
+        Subscription::query()->create(array_merge($attributes, $override));
+    }
+
+    expect(app(CheckoutService::class)->subscriptionsDueForRenewal()->modelKeys())->toBe($due ? [$card->getKey()] : []);
+
+    $this->artisan('billing:charge-renewals')->assertExitCode(0);
+
+    expect($this->cardCharges())->toBe($due ? 1 : 0);
+})->with([
+    'queued at the end' => [fn () => [], true],
+    'nothing queued' => [fn () => null, false],
+    'queued a second after the end' => [fn (Subscription $card) => ['current_period_starts_at' => $card->current_period_ends_at->copy()->addSecond()], false],
+    'queued for another account' => [fn () => ['user_id' => User::factory()->create()->getKey()], false],
+    'queued team seat' => [fn () => ['organization_subscription_id' => OrganizationTestSupport::licence(OrganizationTestSupport::organization())->getKey()], false],
+    'queued row that grants nothing' => [fn () => ['status' => 'cancelled'], false],
 ]);

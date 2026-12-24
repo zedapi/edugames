@@ -283,3 +283,26 @@ it('leaves the provider reference and an error event when a charged renewal cann
     expect($event->event)->toBe(PaymentEvent::CARD_CHARGE_UNCONFIRMED)
         ->and($event->severity)->toBe(PaymentEvent::SEVERITY_ERROR);
 });
+
+it('records no unconfirmed charge when a fully discounted card order cannot be confirmed', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $card = cardPromoOrderCard($user);
+    cardPromoOrderPromo()->forceFill(['type' => 'percent', 'value_minor' => 10_000])->save();
+    $gateway = cardPromoOrderGateway();
+    Payment::updating(static function (Payment $payment): void {
+        if ($payment->isDirty('status') && $payment->status === PaymentStatus::Paid) {
+            throw new RuntimeException('activation store unavailable');
+        }
+    });
+
+    expect(fn () => cardPromoOrderCheckout($gateway)->chargeWithToken($user, 'premium', $card, 'LASTSEAT', false))
+        ->toThrow(RuntimeException::class);
+
+    $intent = PaymentIntent::query()->where('user_id', $user->getKey())->sole();
+
+    expect((int) $intent->amount_minor)->toBe(0)
+        ->and($gateway->charges)->toBe([])
+        ->and(PaymentEvent::query()->where('event', PaymentEvent::CARD_CHARGE_UNCONFIRMED)->count())->toBe(0)
+        ->and(data_get($intent->metadata, 'charge_pending'))->toBeNull()
+        ->and($intent->payment->external_transaction_id)->toBeNull();
+});
