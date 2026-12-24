@@ -379,7 +379,7 @@ it('keeps the option zero and turkish letters in a demo question', function (): 
         ->and(demoCatalogCall('sanitizeDemoJson', ['kâğıt', 'Âşık']))->toBe(['kâğıt', 'Âşık']);
 });
 
-it('labels a demo with the language of the bank served on the page', function (string $locale, string $slug, string $language): void {
+it('labels a demo with the language of the bank served on the page', function (string $locale, string $slug, string $language, string $name): void {
     $html = $this->get('/'.$locale.'/games/tug-of-war/'.$slug)->assertOk()->getContent();
     $demo = app(GameContentService::class)->tugOfWarDemo($slug, $locale);
     $card = view('pages.games.partials.tug-demo-card', ['demo' => $demo])->render();
@@ -391,20 +391,22 @@ it('labels a demo with the language of the bank served on the page', function (s
         : json_decode((string) ($matches[1] ?? ''), true, 512, JSON_THROW_ON_ERROR);
 
     expect($demo['language'])->toBe($language)
-        ->and($html)->toContain(e(trans('games.demo_about.meta', ['count' => 12, 'language' => $language], $locale)))
+        ->and($html)->toContain(e(trans('games.demo_about.meta', ['count' => 12, 'language' => $name], $locale)))
         ->and($card)->toMatch('/>\s*'.$language.'\s*<\/span>/')
         ->and($html)->toContain('questionLang: "'.strtolower($language).'"')
         ->toContain('<ol class="demo-about__list" lang="'.strtolower($language).'">');
 
     foreach ($dictionaries as $dictionaryLocale => $dictionary) {
         expect($dictionary['demoAboutMeta'])
-            ->toBe(trans('games.demo_about.meta', ['count' => 12, 'language' => $language], $dictionaryLocale));
+            ->toBe(trans('games.demo_about.meta', ['count' => 12, 'language' => $name], $dictionaryLocale));
     }
 })->with([
-    ['uz', 'geography', 'UZ'],
-    ['en', 'geography', 'EN'],
-    ['uz', 'ru', 'RU'],
-    ['en', 'uz', 'UZ'],
+    ['uz', 'geography', 'UZ', "O'zbekcha"],
+    ['en', 'geography', 'EN', 'English'],
+    ['de', 'geography', 'DE', 'Deutsch'],
+    ['es', 'geography', 'ES', 'Español'],
+    ['uz', 'ru', 'RU', 'Русский'],
+    ['en', 'uz', 'UZ', "O'zbekcha"],
 ]);
 
 it('keeps the committed demo banks in step with the official sets', function (): void {

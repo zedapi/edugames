@@ -93,6 +93,25 @@ it('gives the maths demo and a user set no page texts and no question language',
     }
 });
 
+it('says on a subject demo only that the flag picks the interface language', function (string $locale, string $label): void {
+    $subject = (string) $this->get('/'.$locale.'/games/tug-of-war/chemistry')->assertOk()->getContent();
+    $maths = (string) $this->get('/'.$locale.'/games/tug-of-war/math')->assertOk()->getContent();
+    $heading = trans('tug_of_war.interfaceLanguage', [], $locale);
+    $name = config('localization.enabled.'.$locale.'.native');
+
+    expect($heading.': '.$name)->toBe($label)
+        ->and($subject)->toContain('aria-label="'.e($label).'" title="'.e($label).'"')
+        ->toContain('id="langMenuTitle" aria-hidden="true">'.e($heading).'</span>')
+        ->and($maths)->toContain('aria-label="'.e($name).'" title="'.e($name).'"')
+        ->not->toContain('id="langMenuTitle"');
+})->with([
+    ['uz', "Interfeys tili: O'zbekcha"],
+    ['ru', 'Язык интерфейса: Русский'],
+    ['en', 'Interface language: English'],
+    ['de', 'Sprache der Oberfläche: Deutsch'],
+    ['es', 'Idioma de la interfaz: Español'],
+]);
+
 it('gives a subject demo the texts its page prints in the other languages', function (string $locale, array $texts): void {
     $html = (string) $this->get('/'.($locale === 'uz' ? 'ru' : 'uz').'/games/tug-of-war/chemistry')->assertOk()->getContent();
     $page = tugDemoDictionaries($html)[$locale]['page'];

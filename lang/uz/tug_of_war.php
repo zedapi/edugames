@@ -74,6 +74,7 @@ return [
     'copyGameLinkText' => 'Havola',
     'copyGameLinkCopied' => 'Nusxalandi',
     'viewSettings' => 'Ko\'rinish sozlamalari',
+    'interfaceLanguage' => 'Interfeys tili',
     'questionsLoadError' => 'Savollar hozircha tayyor emas. Sahifani yangilang yoki boshqa to\'plamni tanlab qayta urinib ko\'ring.',
     'resultSaveFailed' => 'O\'yin natijasi saqlanmadi. Internet aloqasini tekshirib, sahifani yangilang.',
     'resultSaveBlocked' => 'O\'yin natijasi saqlanmadi: brauzer cookie-fayllarni bloklagan. Saytga ruxsat bering va sahifani yangilang.',

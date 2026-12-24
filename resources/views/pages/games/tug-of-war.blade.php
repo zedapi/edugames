@@ -4,6 +4,9 @@
     $socialLinks = config('edugames.social_links', []);
     $telegramUrl = trim((string) data_get($socialLinks, 'telegram.href', 'https://t.me/edugamesuz'));
     $instagramUrl = trim((string) data_get($socialLinks, 'instagram.href', ''));
+    $isSubjectDemo = isset($gameConfig['questionLang']);
+    $languageName = config('localization.enabled.'.app()->getLocale().'.native', strtoupper(app()->getLocale()));
+    $languageToggleLabel = $isSubjectDemo ? __('tug_of_war.interfaceLanguage').': '.$languageName : $languageName;
     $flags = [
         'uz' => 'uz',
         'ru' => 'ru',
@@ -324,7 +327,7 @@
                         <p id="demoAboutLead" class="demo-about__lead">{{ $demoAbout['description'] }}</p>
 
                         @if ($demoAbout['questions'] !== [])
-                            <p id="demoAboutMeta" class="demo-about__meta">{{ __('games.demo_about.meta', ['count' => count($demoAbout['questions']), 'language' => $demoAbout['language']]) }}</p>
+                            <p id="demoAboutMeta" class="demo-about__meta">{{ __('games.demo_about.meta', ['count' => count($demoAbout['questions']), 'language' => $demoAbout['languageName']]) }}</p>
                             <details id="demoAboutSamplesBlock" class="demo-about__samples">
                                 <summary id="demoAboutSamples" class="demo-about__subtitle">{{ __('games.demo_about.samples') }}</summary>
                                 <ol class="demo-about__list" lang="{{ strtolower($demoAbout['language']) }}">
@@ -576,12 +579,15 @@
 
         <div class="view-group view-group--language">
             <div class="language-selector" id="languageSelector">
-                <button class="lang-toggle" id="langToggle" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="{{ config('localization.enabled.'.app()->getLocale().'.native', strtoupper(app()->getLocale())) }}" title="{{ config('localization.enabled.'.app()->getLocale().'.native', strtoupper(app()->getLocale())) }}">
+                <button class="lang-toggle" id="langToggle" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="{{ $languageToggleLabel }}" title="{{ $languageToggleLabel }}">
                     <span class="lang-flag">
                         <img id="langToggleFlag" src="{{ \App\Support\FlagIcon::url(code: $flags[app()->getLocale()] ?? 'uz') }}" alt="{{ app()->getLocale() }}">
                     </span>
                 </button>
-                <div class="lang-menu" id="langMenu" role="listbox">
+                <div class="lang-menu" id="langMenu" role="listbox" @if ($isSubjectDemo) aria-labelledby="langMenuTitle" @endif>
+                    @if ($isSubjectDemo)
+                        <span class="lang-menu__title" id="langMenuTitle" aria-hidden="true">{{ __('tug_of_war.interfaceLanguage') }}</span>
+                    @endif
                     @foreach (config('localization.enabled', []) as $locale => $language)
                         <button class="lang-btn" data-lang="{{ $locale }}" data-short="{{ strtoupper($locale) }}" type="button" role="option" aria-label="{{ $language['native'] ?? strtoupper($locale) }}">
                             <img src="{{ \App\Support\FlagIcon::url(code: $flags[$locale] ?? $locale) }}" alt="{{ $locale }}">

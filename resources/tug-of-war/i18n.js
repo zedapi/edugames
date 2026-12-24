@@ -198,7 +198,7 @@ class I18n {
     const gap = 8;
     const toggleRect = this.langToggle.getBoundingClientRect();
     const menuWidth = Math.max(this.langMenu.offsetWidth, 156);
-    const menuHeight = Math.max(this.langMenu.offsetHeight, 0);
+    const menuHeight = this.langMenu.scrollHeight + this.langMenu.offsetHeight - this.langMenu.clientHeight;
 
     const maxViewportLeft = Math.max(
       viewportMargin,
@@ -219,6 +219,8 @@ class I18n {
         ? "up"
         : "down";
 
+    const space = (placement === "up" ? spaceAbove : spaceBelow) - gap;
+    this.langMenu.style.setProperty("--lang-menu-space", `${Math.max(Math.floor(space), 0)}px`);
     this.langSelector.dataset.placement = placement;
   }
 
@@ -251,8 +253,10 @@ class I18n {
       this.langToggleText.textContent = labelText.trim();
     }
 
-    const accessibleLabel =
+    const languageName =
       button.querySelector("span")?.textContent?.trim() || labelText.trim();
+    const heading = isSubjectDemo() ? translations[lang]?.interfaceLanguage : "";
+    const accessibleLabel = heading ? `${heading}: ${languageName}` : languageName;
     if (this.langToggle) {
       this.langToggle.setAttribute("aria-label", accessibleLabel);
       this.langToggle.setAttribute("title", accessibleLabel);
@@ -341,6 +345,8 @@ class I18n {
       winnerSaveEarlierText: t.resultEarlierFailed,
       correctAnswersLabel: t.correctAnswersLabel,
       timeLabel: t.timeLabel,
+
+      langMenuTitle: t.interfaceLanguage,
 
       demoAboutTitle: demo.demoAboutTitle,
       demoAboutLead: demo.demoAboutLead,
