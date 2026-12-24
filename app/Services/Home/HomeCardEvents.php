@@ -45,6 +45,18 @@ class HomeCardEvents
 
     private const JOINING_EVENTS = ['exposed', 'click', 'arrived'];
 
+    private const FIELDS = [
+        'exposed' => [],
+        'seen' => ['slots'],
+        'click' => ['slot', 'visit'],
+        'arrived' => ['slot', 'visit'],
+        'round_started' => ['game', 'round', 'slot', 'visit'],
+        'played_60s' => ['game'],
+        'card_played_60s' => ['game', 'slot', 'visit'],
+        'finished' => ['game', 'round', 'slot', 'visit'],
+        'opened' => ['game'],
+    ];
+
     private const ID_PATTERN = '/\A[0-9a-f]{32}\z/';
 
     public function __construct(
@@ -67,11 +79,13 @@ class HomeCardEvents
         try {
             $bindingHash = $this->experiment->bindingHashFor($request);
 
-            $cohort = $bindingHash === null ? null : $this->store->cohort($bindingHash);
+            $browser = $bindingHash === null ? '' : $this->experiment->browserKey($bindingHash);
+            $cohort = $bindingHash === null ? null : $this->store->cohort($browser);
+            $joinRefused = false;
 
             if ($bindingHash === null || $this->exclusions->excludes($request)) {
                 $totals[self::IGNORED] = count($events);
-                $this->store->count(array_fill(0, count($events), $this->messageStep($today, 'events_ignored')));
+                $this->store->count(array_fill(0, count($events), $this->messageStep($today, 'events_ignored')), $today);
 
                 return [...$totals, 'cohort' => $this->cohortLabel($cohort)];
             }
@@ -80,11 +94,12 @@ class HomeCardEvents
             $steps = [];
 
             foreach ($events as $event) {
-                if ($cohort === null && $context !== null && $this->joins($event, $context, $today)) {
-                    $cohort = $this->join($request, $bindingHash, $context, $today);
+                if ($cohort === null && ! $joinRefused && $context !== null && $this->joins($event, $context, $today)) {
+                    $cohort = $this->join($request, $bindingHash, $browser, $context, $today);
+                    $joinRefused = $cohort === null;
                 }
 
-                $verdict = $this->judge($event, $context, $cohort, $bindingHash, $today);
+                $verdict = $this->judge($event, $context, $cohort, $browser, $today);
                 $totals[$verdict['outcome']]++;
                 $steps = [
                     ...$steps,
@@ -94,7 +109,7 @@ class HomeCardEvents
                 ];
             }
 
-            $this->store->count($steps);
+            $this->store->count($steps, $today, $browser, $joinRefused);
 
             return [...$totals, 'cohort' => $this->cohortLabel($cohort)];
         } catch (HomeCardStoreUnavailable $exception) {
@@ -128,7 +143,8 @@ class HomeCardEvents
             }
 
             $today = HomeCardContext::today();
-            $cohort = $this->store->cohort($bindingHash);
+            $browser = $this->experiment->browserKey($bindingHash);
+            $cohort = $this->store->cohort($browser);
 
             if ($cohort === null
                 || isset($cohort['counted'][$metric])
@@ -138,9 +154,9 @@ class HomeCardEvents
             }
 
             $this->store->count([
-                ...$this->cohortSteps($cohort, $bindingHash, 'exposed', repaired: true),
-                ...$this->cohortSteps($cohort, $bindingHash, $metric),
-            ]);
+                ...$this->cohortSteps($cohort, $browser, 'exposed', repaired: true),
+                ...$this->cohortSteps($cohort, $browser, $metric),
+            ], $today, $browser);
         } catch (Throwable $exception) {
             $this->store->reportFailure($exception, $metric.'_unavailable');
         }
@@ -165,9 +181,9 @@ class HomeCardEvents
     }
 
     /**
-     * @return Cohort
+     * @return Cohort|null
      */
-    private function join(Request $request, string $bindingHash, HomeCardContext $context, string $today): array
+    private function join(Request $request, string $bindingHash, string $browser, HomeCardContext $context, string $today): ?array
     {
         $gate = match (true) {
             $request->user() !== null => self::MEMBER,
@@ -175,7 +191,7 @@ class HomeCardEvents
             default => GuestPlayExperiment::CONTROL,
         };
 
-        return $this->store->join($bindingHash, $context->variant, $gate, $context->locale, $today);
+        return $this->store->join($browser, $context->variant, $gate, $context->locale, $today);
     }
 
     /**
@@ -183,7 +199,7 @@ class HomeCardEvents
      * @param  Cohort|null  $cohort
      * @return Verdict
      */
-    private function judge(array $event, ?HomeCardContext $context, ?array $cohort, string $bindingHash, string $today): array
+    private function judge(array $event, ?HomeCardContext $context, ?array $cohort, string $browser, string $today): array
     {
         if (! $this->isWellFormed($event)) {
             return ['outcome' => self::REFUSED, 'reason' => self::EVENT_INVALID];
@@ -193,20 +209,20 @@ class HomeCardEvents
         $window = $cohort !== null && $this->windowOpen($cohort, $today) ? $cohort : null;
 
         if ($name === 'played_60s' || $name === 'opened') {
-            return $this->verdict($window === null ? [] : $this->browserSteps($window, $bindingHash, $event, null));
+            return $this->verdict($window === null ? [] : $this->browserSteps($window, $browser, $event, null));
         }
 
         $isRound = $name === 'round_started' || $name === 'finished';
 
         if ($isRound && ! isset($event['visit'])) {
-            return $this->verdict($window === null ? [] : $this->browserSteps($window, $bindingHash, $event, null));
+            return $this->verdict($window === null ? [] : $this->browserSteps($window, $browser, $event, null));
         }
 
         $refusal = $this->contextRefusal($context, $today, cardVisit: ! in_array($name, ['exposed', 'seen', 'click'], true));
 
         if ($context === null || $refusal !== null) {
             return $this->verdict(
-                $isRound && $window !== null ? $this->browserSteps($window, $bindingHash, $event, null) : [],
+                $isRound && $window !== null ? $this->browserSteps($window, $browser, $event, null) : [],
                 $refusal,
             );
         }
@@ -221,17 +237,17 @@ class HomeCardEvents
 
         $steps = match (true) {
             $name === 'seen' => array_merge(...array_map(
-                fn (int $slot): array => $this->slotSteps($context, $bindingHash, 'slot_seen', $slot),
+                fn (int $slot): array => $this->slotSteps($context, $browser, 'slot_seen', $slot),
                 $event['slots'],
             )),
             $cohort === null => [],
             default => [
-                ...($window === null ? [] : $this->browserSteps($window, $bindingHash, $event, $card)),
-                ...($card === null ? [] : $this->cardPathSteps($cohort, $bindingHash, $name, $card)),
+                ...($window === null ? [] : $this->browserSteps($window, $browser, $event, $card)),
+                ...($card === null ? [] : $this->cardPathSteps($cohort, $browser, $name, $card)),
             ],
         };
 
-        return $this->verdict($steps === [] ? [] : [...$steps, ...$this->substitutionSteps($context, $bindingHash)]);
+        return $this->verdict($steps === [] ? [] : [...$steps, ...$this->substitutionSteps($context, $browser)]);
     }
 
     /**
@@ -253,6 +269,14 @@ class HomeCardEvents
      */
     private function isWellFormed(array $event): bool
     {
+        $name = $event['event'] ?? null;
+
+        if (! is_string($name)
+            || ! isset(self::FIELDS[$name])
+            || array_diff(array_keys($event), ['event', ...self::FIELDS[$name]]) !== []) {
+            return false;
+        }
+
         $isId = static fn (mixed $value): bool => is_string($value) && preg_match(self::ID_PATTERN, $value) === 1;
         $isSlot = static fn (mixed $value): bool => is_int($value) && $value >= 1 && $value <= 12;
         $slot = $event['slot'] ?? null;
@@ -260,7 +284,7 @@ class HomeCardEvents
         $inCard = $isSlot($slot) && $isId($visit);
         $counted = in_array($event['game'] ?? null, self::COUNTED_GAMES, true);
 
-        return match ($event['event'] ?? null) {
+        return match ($name) {
             'exposed' => true,
             'seen' => $this->areSlots($event['slots'] ?? null, $isSlot),
             'click', 'arrived' => $inCard,
@@ -268,7 +292,6 @@ class HomeCardEvents
             'played_60s' => $counted,
             'card_played_60s' => $counted && $inCard,
             'opened' => in_array($event['game'] ?? null, self::OTHER_GAMES, true),
-            default => false,
         };
     }
 
@@ -307,11 +330,11 @@ class HomeCardEvents
      * @param  Card|null  $card
      * @return list<Step>
      */
-    private function browserSteps(array $cohort, string $bindingHash, array $event, ?array $card): array
+    private function browserSteps(array $cohort, string $browser, array $event, ?array $card): array
     {
         $name = $event['event'];
         $game = $event['game'] ?? null;
-        $step = fn (string $metric, bool $repaired = false, ?string $ofGame = null): array => $this->cohortSteps($cohort, $bindingHash, $metric, $repaired, $ofGame);
+        $step = fn (string $metric, bool $repaired = false, ?string $ofGame = null): array => $this->cohortSteps($cohort, $browser, $metric, $repaired, $ofGame);
 
         if ($name === 'exposed') {
             return $step('exposed');
@@ -333,8 +356,8 @@ class HomeCardEvents
 
         $steps = [...$steps, ...$step('started', $name !== 'round_started', $game)];
 
-        if (isset($event['round'])) {
-            $steps[] = $this->roundStep($cohort, $bindingHash, 'rounds_started', $game, $event['round'], $name !== 'round_started');
+        if ($name === 'round_started' || $name === 'finished') {
+            $steps[] = $this->roundStep($cohort, $browser, 'rounds_started', $game, $event['round'], $name !== 'round_started');
         }
 
         return match ($name) {
@@ -343,7 +366,7 @@ class HomeCardEvents
             'finished' => [
                 ...$steps,
                 ...$step('finished', ofGame: $game),
-                $this->roundStep($cohort, $bindingHash, 'rounds_finished', $game, $event['round']),
+                $this->roundStep($cohort, $browser, 'rounds_finished', $game, $event['round']),
             ],
             default => $steps,
         };
@@ -354,12 +377,12 @@ class HomeCardEvents
      * @param  Card  $card
      * @return list<Step>
      */
-    private function cardPathSteps(array $cohort, string $bindingHash, string $name, array $card): array
+    private function cardPathSteps(array $cohort, string $browser, string $name, array $card): array
     {
-        $step = fn (string $metric, bool $repaired = false): array => $this->cardStep($cohort, $bindingHash, $metric, $card, $repaired);
+        $step = fn (string $metric, bool $repaired = false): array => $this->cardStep($cohort, $browser, $metric, $card, $repaired);
         $steps = [
-            ...$this->slotSteps($card['context'], $bindingHash, 'slot_seen', $card['slot'], true),
-            ...$this->slotSteps($card['context'], $bindingHash, 'slot_clicked', $card['slot'], $name !== 'click'),
+            ...$this->slotSteps($card['context'], $browser, 'slot_seen', $card['slot'], true),
+            ...$this->slotSteps($card['context'], $browser, 'slot_clicked', $card['slot'], $name !== 'click'),
             $step('card_clicked', $name !== 'click'),
         ];
 
@@ -386,11 +409,11 @@ class HomeCardEvents
      * @param  Cohort  $cohort
      * @return list<Step>
      */
-    private function cohortSteps(array $cohort, string $bindingHash, string $metric, bool $repaired = false, ?string $game = null): array
+    private function cohortSteps(array $cohort, string $browser, string $metric, bool $repaired = false, ?string $game = null): array
     {
         $prefix = implode('|', [$cohort['group'], $cohort['gate'], $cohort['language']]).'|';
         $steps = [[
-            'marker' => 'cohort:'.$bindingHash,
+            'marker' => 'cohort:'.$browser,
             'field' => $metric,
             'day' => $cohort['day'],
             'counters' => [$prefix.$metric.'|', ...($repaired ? [$prefix.'repaired_'.$metric.'|'] : [])],
@@ -398,7 +421,7 @@ class HomeCardEvents
 
         if ($game !== null) {
             $steps[] = [
-                'marker' => 'cohort:'.$bindingHash,
+                'marker' => 'cohort:'.$browser,
                 'field' => $metric.':'.$game,
                 'day' => $cohort['day'],
                 'counters' => [$prefix.$metric.'|game:'.$game],
@@ -412,12 +435,12 @@ class HomeCardEvents
      * @param  Cohort  $cohort
      * @return Step
      */
-    private function roundStep(array $cohort, string $bindingHash, string $metric, string $game, string $round, bool $repaired = false): array
+    private function roundStep(array $cohort, string $browser, string $metric, string $game, string $round, bool $repaired = false): array
     {
         $prefix = implode('|', [$cohort['group'], $cohort['gate'], $cohort['language']]).'|';
 
         return [
-            'marker' => 'round:'.$bindingHash.':'.$round,
+            'marker' => 'round:'.$browser.':'.$round,
             'field' => $metric,
             'day' => $cohort['day'],
             'counters' => [$prefix.$metric.'|game:'.$game, ...($repaired ? [$prefix.'repaired_'.$metric.'|'] : [])],
@@ -429,13 +452,13 @@ class HomeCardEvents
      * @param  Card  $card
      * @return Step
      */
-    private function cardStep(array $cohort, string $bindingHash, string $metric, array $card, bool $repaired): array
+    private function cardStep(array $cohort, string $browser, string $metric, array $card, bool $repaired): array
     {
         $context = $card['context'];
         $prefix = implode('|', [$context->variant, $cohort['gate'], $context->locale]).'|';
 
         return [
-            'marker' => 'visit:'.$bindingHash.':'.$card['visit'],
+            'marker' => 'visit:'.$browser.':'.$card['visit'],
             'field' => $metric,
             'day' => $context->day,
             'counters' => [
@@ -448,10 +471,10 @@ class HomeCardEvents
     /**
      * @return list<Step>
      */
-    private function slotSteps(HomeCardContext $context, string $bindingHash, string $metric, int $slot, bool $repaired = false): array
+    private function slotSteps(HomeCardContext $context, string $browser, string $metric, int $slot, bool $repaired = false): array
     {
         return [[
-            'marker' => 'render:'.$bindingHash.':'.$context->render,
+            'marker' => 'render:'.$browser.':'.$context->render,
             'field' => $metric.':'.$slot,
             'day' => $context->day,
             'counters' => [
@@ -464,10 +487,10 @@ class HomeCardEvents
     /**
      * @return list<Step>
      */
-    private function substitutionSteps(HomeCardContext $context, string $bindingHash): array
+    private function substitutionSteps(HomeCardContext $context, string $browser): array
     {
         return array_map(fn (string $pool): array => [
-            'marker' => 'render:'.$bindingHash.':'.$context->render,
+            'marker' => 'render:'.$browser.':'.$context->render,
             'field' => 'substituted:'.$pool,
             'day' => $context->day,
             'counters' => [$context->variant.'|||substituted|pool:'.$pool],
