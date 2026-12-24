@@ -43,29 +43,35 @@ const element = (tag, className, parent) => {
 window.__harness = {
     // Mirrors renderQuestion(): a card is a picture card when the question or any
     // option carries a picture, and only then does the grid take the stage's leftover.
-    build({ pictures = true, prompt = 'Which one is the odd one out?', optionText = '', options = 4 } = {}) {
+    build({ pictures = true, optionPictures = pictures, prompt = 'Which one is the odd one out?', optionText = '', options = 4 } = {}) {
         const card = element('section', pictures ? 'oo-card oo-card--images' : 'oo-card', null);
         element('span', 'oo-card__badge', card);
         const heading = element('h2', 'oo-prompt', card);
         heading.id = 'questionPrompt';
         heading.textContent = prompt;
 
+        if (pictures && !optionPictures) {
+            const image = element('img', 'oo-image', card);
+            image.src = PICTURE;
+            image.alt = '';
+        }
+
         const grid = element('div', pictures ? 'oo-grid oo-grid--images' : 'oo-grid', card);
         grid.setAttribute('role', 'group');
         grid.setAttribute('aria-labelledby', heading.id);
 
         for (let position = 0; position < options; position += 1) {
-            const button = element('button', pictures ? 'oo-item oo-item--with-image' : 'oo-item', grid);
+            const button = element('button', optionPictures ? 'oo-item oo-item--with-image' : 'oo-item', grid);
             button.type = 'button';
             element('span', 'oo-item__badge', button).textContent = String(position + 1);
 
-            if (pictures) {
+            if (optionPictures) {
                 const image = element('img', 'oo-item__image', button);
                 image.src = PICTURE;
                 image.alt = '';
             }
 
-            if (optionText || !pictures) {
+            if (optionText || !optionPictures) {
                 element('span', 'oo-item__text', button).textContent = optionText || 'word ' + (position + 1);
             }
 
@@ -91,6 +97,11 @@ window.__harness = {
                 return rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1;
             }).length,
             clipped: items.filter((item) => item.scrollHeight > item.clientHeight + 1).length,
+            spilled: items.filter((item) => {
+                const text = item.querySelector('.oo-item__text')?.getBoundingClientRect();
+                const rect = item.getBoundingClientRect();
+                return text !== undefined && (text.left < rect.left || text.right > rect.right);
+            }).length,
             shortestPicture: Math.min(...[...document.querySelectorAll('.oo-item__image')]
                 .map((image) => Math.round(image.getBoundingClientRect().height)), Infinity),
             gridShare: grid.getBoundingClientRect().height / container.clientHeight,
@@ -197,6 +208,20 @@ test.describe('Odd One Out picture question fits the stage', () => {
         expect(geometry.shortestPicture).toBeGreaterThan(0);
     });
 
+    for (const phone of PHONES) {
+        test(`${phone.name} wraps the words of an option inside its card when only the question has a picture`, async ({ page }) => {
+            await page.setViewportSize({ width: phone.width, height: phone.height });
+            await openHarness(page);
+
+            for (const optionText of ['Samarqand viloyati', 'Konstitutsiyaviy monarxiya davlati']) {
+                const geometry = await read(page, { optionPictures: false, optionText }, 0);
+
+                expect(geometry.spilled).toBe(0);
+                expect(geometry.clipped).toBe(0);
+            }
+        });
+    }
+
     test('the question keeps a readable size and a word question is untouched', async ({ page }) => {
         await page.setViewportSize({ width: 360, height: 640 });
         await openHarness(page);
@@ -223,5 +248,15 @@ test.describe('Odd One Out picture question on a hand-held screen held sideways'
         expect(geometry.columns).toBe(4);
         expect(geometry.overflow).toBe(0);
         expect(geometry.inside).toBe(geometry.total);
+    });
+
+    test('keeps two columns for options that are words, so a word has room for its letters', async ({ page }) => {
+        await openHarness(page);
+
+        const geometry = await read(page, { optionPictures: false, optionText: 'Samarqand viloyati' }, 0);
+
+        expect(geometry.columns).toBe(2);
+        expect(geometry.spilled).toBe(0);
+        expect(geometry.clipped).toBe(0);
     });
 });
