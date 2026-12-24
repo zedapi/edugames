@@ -24,12 +24,12 @@
       "correct_option": 2
     },
     {
-      "prompt": "¿Cuál es la contraseña más segura de estas?",
+      "prompt": "¿Qué debes hacer al terminar de usar un ordenador público?",
       "options": [
-        "contraseña123",
-        "tunombre2010",
-        "qwerty",
-        "M4p!e#Arbol92"
+        "Guardar tu contraseña en el navegador",
+        "Dejar abierto tu correo",
+        "Escribir tu dirección en la pantalla",
+        "Cerrar la sesión de tus cuentas"
       ],
       "correct_option": 3
     },
@@ -114,7 +114,7 @@
       "correct_option": 2
     },
     {
-      "prompt": "¿Qué es un cortafuegos (firewall)?",
+      "prompt": "¿Qué es un cortafuegos en un ordenador?",
       "options": [
         "Un muro que detiene el fuego",
         "Un tipo de cable",

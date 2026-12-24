@@ -120,7 +120,7 @@
         ]
     },
     {
-        "question": "Qaysi qon tomir kislorodga boy qonni olib yuradi",
+        "question": "Yurakdan qon olib chiquvchi qon tomir qaysi",
         "answer": "Arteriya",
         "options": [
             "Vena",
@@ -170,7 +170,7 @@
         ]
     },
     {
-        "question": "Qaysi vitamin quyosh nuri ta’sirida hosil bo'ladi",
+        "question": "Qaysi vitamin quyosh nuri ta'sirida hosil bo'ladi",
         "answer": "D",
         "options": [
             "A",
@@ -200,13 +200,13 @@
         ]
     },
     {
-        "question": "DNKning asosiy qismi hujayraning qayerida joylashgan",
-        "answer": "Yadroda",
+        "question": "Odam hujayrasidagi DNK molekulasi qanday shaklga ega",
+        "answer": "Qo'sh spiral",
         "options": [
-            "Sitoplazmada",
-            "Yadroda",
-            "Xloroplastda",
-            "Vakuolada"
+            "Shar",
+            "Qo'sh spiral",
+            "Kub",
+            "Piramida"
         ]
     },
     {
@@ -220,13 +220,13 @@
         ]
     },
     {
-        "question": "Hayvonlar hujayrasida qaysi qism bo'lmaydi",
-        "answer": "Xloroplast",
+        "question": "Hujayrani energiya bilan ta'minlovchi organoid qaysi",
+        "answer": "Mitoxondriya",
         "options": [
             "Yadro",
             "Mitoxondriya",
-            "Xloroplast",
-            "Sitoplazma"
+            "Vakuola",
+            "Ribosoma"
         ]
     },
     {
@@ -314,13 +314,13 @@
         "answer": "Hujayra",
         "options": [
             "To'qima",
-            "A’zo",
+            "A'zo",
             "Hujayra",
             "Tizim"
         ]
     },
     {
-        "question": "O'simliklarning ko'payish organi qaysi",
+        "question": "Gulli o'simliklarning jinsiy ko'payish organi qaysi",
         "answer": "Gul",
         "options": [
             "Barg",
@@ -331,10 +331,10 @@
     },
     {
         "question": "Changlanish nima",
-        "answer": "Changning urug'chaga tushishi",
+        "answer": "Changning urug'chi tumshuqchasiga tushishi",
         "options": [
             "Urug'ning unishi",
-            "Changning urug'chaga tushishi",
+            "Changning urug'chi tumshuqchasiga tushishi",
             "Meva hosil bo'lishi",
             "Fotosintez"
         ]
@@ -380,7 +380,7 @@
         ]
     },
     {
-        "question": "Qaysi a’zo siydik hosil qiladi",
+        "question": "Qaysi a'zo siydik hosil qiladi",
         "answer": "Buyrak",
         "options": [
             "Yurak",

@@ -11,11 +11,11 @@
     },
     {
         "question": "Axborot nima",
-        "answer": "Ma’lumot",
+        "answer": "Ma'lumot",
         "options": [
             "O'yin",
             "Rasm",
-            "Ma’lumot",
+            "Ma'lumot",
             "Kompyuter"
         ]
     },
@@ -40,7 +40,7 @@
         ]
     },
     {
-        "question": "Ma’lumotlarni ekranga chiqaruvchi qurilma",
+        "question": "Ma'lumotlarni ekranga chiqaruvchi qurilma",
         "answer": "Monitor",
         "options": [
             "Klaviatura",
@@ -50,7 +50,7 @@
         ]
     },
     {
-        "question": "Ma’lumot kiritish qurilmasi qaysi",
+        "question": "Ma'lumot kiritish qurilmasi qaysi",
         "answer": "Klaviatura",
         "options": [
             "Monitor",
@@ -66,11 +66,11 @@
             "Chop etish uchun",
             "Ovoz eshitish uchun",
             "Ekrandagi ko'rsatkichni boshqarish uchun",
-            "Ma’lumotni saqlash uchun"
+            "Ma'lumotni saqlash uchun"
         ]
     },
     {
-        "question": "Ma’lumotni qog'ozga chiqaruvchi qurilma",
+        "question": "Ma'lumotni qog'ozga chiqaruvchi qurilma",
         "answer": "Printer",
         "options": [
             "Monitor",
@@ -81,16 +81,16 @@
     },
     {
         "question": "Kompyuter xotirasi nima uchun kerak",
-        "answer": "Ma’lumotni saqlash",
+        "answer": "Ma'lumotni saqlash",
         "options": [
             "O'chirish",
             "Ko'rish",
-            "Ma’lumotni saqlash",
+            "Ma'lumotni saqlash",
             "Chop etish"
         ]
     },
     {
-        "question": "Elektr o'chganda ham ma’lumotni uzoq muddat saqlaydigan qurilma qaysi",
+        "question": "Elektr o'chganda ham ma'lumotni uzoq muddat saqlaydigan qurilma qaysi",
         "answer": "Qattiq disk",
         "options": [
             "Operativ xotira",
@@ -121,21 +121,21 @@
     },
     {
         "question": "Fayl nima",
-        "answer": "Saqlangan ma’lumot",
+        "answer": "Saqlangan ma'lumot",
         "options": [
             "Papka",
             "Dastur",
-            "Saqlangan ma’lumot",
+            "Saqlangan ma'lumot",
             "O'yin"
         ]
     },
     {
         "question": "Papka nima",
-        "answer": "Fayllar joyi",
+        "answer": "Fayllar saqlanadigan joy",
         "options": [
             "Fayl turi",
             "Dastur",
-            "Fayllar joyi",
+            "Fayllar saqlanadigan joy",
             "Qurilma"
         ]
     },
@@ -190,7 +190,7 @@
         ]
     },
     {
-        "question": "Internetda ma’lumot qidirish uchun nima ishlatiladi",
+        "question": "Internetda ma'lumot qidirish uchun nima ishlatiladi",
         "answer": "Brauzer",
         "options": [
             "Word",
@@ -213,7 +213,7 @@
         "question": "Sayt manzili nima deb ataladi",
         "answer": "URL",
         "options": [
-            "IP",
+            "PDF",
             "URL",
             "HTML",
             "CPU"

@@ -10,7 +10,7 @@
         ]
     },
     {
-        "question": "Qaysi so'z fe’l turkumiga kiradi",
+        "question": "Qaysi so'z fe'l turkumiga kiradi",
         "answer": "Yozmoq",
         "options": [
             "Yozmoq",
@@ -160,7 +160,7 @@
         ]
     },
     {
-        "question": "Qaysi gapda fe’l bor",
+        "question": "Qaysi qatorda fe'l bor",
         "answer": "U yugurdi",
         "options": [
             "Kitob katta",
@@ -170,7 +170,7 @@
         ]
     },
     {
-        "question": "Qaysi gapda sifat bor",
+        "question": "Qaysi qatorda sifat bor",
         "answer": "Chiroyli gul",
         "options": [
             "Chiroyli gul",
@@ -180,7 +180,7 @@
         ]
     },
     {
-        "question": "Qaysi gapda son bor",
+        "question": "Qaysi qatorda son bor",
         "answer": "Uch daftar",
         "options": [
             "Yaxshi bola",
@@ -190,7 +190,7 @@
         ]
     },
     {
-        "question": "Qaysi gapda olmosh bor",
+        "question": "Qaysi qatorda olmosh bor",
         "answer": "Men o'qidim",
         "options": [
             "Kitob stol",
@@ -230,7 +230,7 @@
         ]
     },
     {
-        "question": "Qaysi so'z sanog'ni bildiradi",
+        "question": "Qaysi so'z sanoqni bildiradi",
         "answer": "To'rt",
         "options": [
             "To'rt",
@@ -250,7 +250,7 @@
         ]
     },
     {
-        "question": "Qaysi biri ot + fe’l",
+        "question": "Qaysi biri ot + fe'l",
         "answer": "Bola keldi",
         "options": [
             "Bola keldi",
@@ -280,7 +280,7 @@
         ]
     },
     {
-        "question": "Qaysi biri olmosh + fe’l",
+        "question": "Qaysi biri olmosh + fe'l",
         "answer": "Biz bordik",
         "options": [
             "Biz bordik",
@@ -300,7 +300,7 @@
         ]
     },
     {
-        "question": "Qaysi biri faqat fe’l",
+        "question": "Qaysi biri faqat fe'l",
         "answer": "O'ynadi",
         "options": [
             "O'ynadi",

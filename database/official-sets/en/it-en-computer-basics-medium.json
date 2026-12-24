@@ -104,12 +104,12 @@
       "correct_option": 1
     },
     {
-      "prompt": "Which of these is the strongest password?",
+      "prompt": "What is an operating system?",
       "options": [
-        "123456",
-        "Tg7#qL9!wz",
-        "your name",
-        "password"
+        "A type of monitor",
+        "The main program that runs the computer",
+        "A computer game",
+        "An internet cable"
       ],
       "correct_option": 1
     },

@@ -210,13 +210,13 @@
         ]
     },
     {
-        "question": "¿Cuál es la contraseña más segura de estas?",
-        "answer": "M4p!e#Arbol92",
+        "question": "¿Qué debes hacer al terminar de usar un ordenador público?",
+        "answer": "Cerrar la sesión de tus cuentas",
         "options": [
-            "contraseña123",
-            "tunombre2010",
-            "qwerty",
-            "M4p!e#Arbol92"
+            "Guardar tu contraseña en el navegador",
+            "Dejar abierto tu correo",
+            "Escribir tu dirección en la pantalla",
+            "Cerrar la sesión de tus cuentas"
         ]
     },
     {
@@ -300,7 +300,7 @@
         ]
     },
     {
-        "question": "¿Qué es un cortafuegos (firewall)?",
+        "question": "¿Qué es un cortafuegos en un ordenador?",
         "answer": "Una barrera que bloquea conexiones no deseadas",
         "options": [
             "Un muro que detiene el fuego",

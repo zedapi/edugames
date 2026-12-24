@@ -125,10 +125,10 @@
       "correct_option": 3
     },
     {
-      "prompt": "In most languages, what does \"==\" check?",
+      "prompt": "In most programming languages, what does \"==\" do?",
       "options": [
         "Ends the program",
-        "If two values are equal",
+        "Checks if two values are equal",
         "Assigns a value",
         "Adds two numbers"
       ],
