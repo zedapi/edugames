@@ -25,6 +25,7 @@ use App\Services\Auth\UserAuthService;
 use App\Services\Auth\WelcomeMailService;
 use App\Services\Billing\CheckoutService;
 use App\Services\Games\GuestRoundQuota;
+use App\Services\Home\HomeCardEvents;
 use App\Services\Legal\ConsentContext;
 use App\Services\Profile\AccountRestoreService;
 use App\Support\AccountDeletionWindow;
@@ -58,6 +59,7 @@ class AuthController extends Controller
         private readonly UserAuditLogService $audit,
         private readonly RegistrationAvailability $registration,
         private readonly GuestRoundQuota $guestQuota,
+        private readonly HomeCardEvents $homeCards,
         private readonly AccountRestoreService $restores,
     ) {}
 
@@ -491,6 +493,7 @@ class AuthController extends Controller
         $this->welcomeMail->send($user->refresh(), app()->getLocale());
 
         $this->guestQuota->recordRegistration($request);
+        $this->homeCards->recordRegistration($request);
         AnalyticsGoals::queue(AnalyticsGoals::REGISTER_COMPLETE);
 
         return redirect()->intended($this->users->afterLoginPath())
