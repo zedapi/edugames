@@ -88,18 +88,20 @@ function watch(page) {
         const { pathname } = new URL(request.url());
 
         if (pathname.includes('home-cards')) seen.scripts.push(pathname);
+        if (pathname === EVENTS_PATH) seen.messages.push({ request, body: request.postDataJSON(), status: null, answer: undefined });
     });
     page.on('response', async (response) => {
-        if (new URL(response.url()).pathname !== EVENTS_PATH) return;
+        const message = seen.messages.find(({ request }) => request === response.request());
 
-        const message = { body: response.request().postDataJSON(), status: response.status(), answer: null };
+        if (!message) return;
 
-        seen.messages.push(message);
+        message.status = response.status();
         message.answer = await response.json().catch(() => null);
     });
 
     seen.events = () => seen.messages.flatMap(({ body }) => body.events);
     seen.names = () => seen.events().map(({ event }) => event);
+    seen.unread = () => seen.messages.filter(({ body, answer }) => body.events[0].event !== 'click' && answer === undefined).map(({ body }) => body.events[0].event);
 
     return seen;
 }
@@ -170,6 +172,7 @@ test('a card opened on the home page and played to its end is counted at every s
     await expect.poll(seen.names).toEqual(['exposed']);
     await page.clock.runFor(2_000);
     await expect.poll(seen.names).toEqual(['exposed', 'seen']);
+    await expect.poll(seen.unread).toEqual([]);
 
     await card.click();
     await page.waitForURL(`${ORIGIN}${CARD_PATH}`);
@@ -201,6 +204,8 @@ test('a card opened on the home page and played to its end is counted at every s
         { event: 'finished', game: 'tug_of_war', round, slot, visit },
     ]);
 
+    await expect.poll(seen.unread).toEqual([]);
+
     const cohort = `${EXPERIMENT}|${today().replaceAll('-', '')}`;
 
     for (const { body, status, answer } of seen.messages) {
@@ -208,8 +213,14 @@ test('a card opened on the home page and played to its end is counted at every s
 
         expect(Object.keys(body).sort(), event).toEqual(['context', 'events']);
         expect(body.context, event).toBe(event === 'played_60s' ? null : context);
+
+        if (event === 'click') {
+            expect([200, null], event).toContain(status);
+            continue;
+        }
+
         expect(status, event).toBe(200);
-        if (event !== 'click') expect(answer, event).toEqual({ accepted: body.events.length, ignored: 0, refused: 0, cohort });
+        expect(answer, event).toEqual({ accepted: body.events.length, ignored: 0, refused: 0, cohort });
     }
 
     expect(await page.evaluate(() => [window.sessionStorage.getItem('home-card-visit'), window.location.search])).toEqual([null, '']);
@@ -228,8 +239,8 @@ test('a round is played to its end while the counting store is down', async ({ p
     await page.clock.runFor(60_000);
     await expect(page.locator('#winnerDisplay')).toBeVisible();
 
-    await expect.poll(() => seen.messages.filter(({ body }) => body.events[0].event === 'arrived').length).toBe(2);
-    expect([...new Set(seen.messages.map(({ status }) => status))]).toEqual([503]);
+    await expect.poll(() => seen.messages.filter(({ body }) => body.events[0].event === 'arrived').map(({ status }) => status)).toEqual([503, 503]);
+    expect(seen.messages.filter(({ status }) => status !== null && status !== 503)).toEqual([]);
     expect(seen.errors).toEqual([]);
 });
 

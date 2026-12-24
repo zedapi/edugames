@@ -193,6 +193,32 @@ describe('home cards in tug of war', () => {
         assert.deepEqual(story(late.browser), []);
     });
 
+    for (const [label, answer, told] of [
+        ['refused', () => reply(403, REFUSAL), []],
+        ['allowed', () => reply(200, { round_token: 'round-token' }), ['round_started']],
+    ]) {
+        it(`waits for a round that is asked for after the countdown and then ${label}`, async () => {
+            const { browser, game, start, clock } = await openTug({ rounds: answer });
+            let enter;
+
+            game.enterFullscreenIfAvailable = () => new Promise((resolve) => { enter = resolve; });
+            await start();
+            await clock.advance(5_000);
+            assert.equal(game.state.isActive, true);
+            assert.deepEqual(browser.others.filter(({ path }) => path === '/rounds'), []);
+            assert.deepEqual(story(browser), []);
+
+            enter();
+            await clock.advance(5_000);
+            assert.equal(browser.others.filter(({ path }) => path === '/rounds').length, 1);
+            assert.deepEqual(story(browser), told);
+
+            await clock.advance(100_000);
+            assert.equal(browser.sent('round_started').length, told.length);
+            if (told.length === 0) assert.deepEqual(story(browser), []);
+        });
+    }
+
     it('sends its start with the end when the server never answered the round', async () => {
         const { browser, game, start } = await openTug({ rounds: () => new Promise(() => {}) });
 
@@ -237,6 +263,7 @@ describe('home cards in colors, one player', () => {
         game.context.performance = page.context.performance;
         game.context.homeCardRound = cards;
         game.context.alert = () => {};
+        game.context.playClip = () => {};
         game.context.__guestGate = page.context.__guestGate;
         game.context.getComputedStyle = () => ({});
 
@@ -337,6 +364,21 @@ describe('home cards in colors, one player', () => {
         game.realm("onDevToolsDetected('shortcut')");
         await clock.advance(300_000);
         assert.deepEqual(browser.sent('played_60s'), []);
+    });
+
+    it('leaves the clock of a match of several players running at a security event', async () => {
+        const { browser, game, clock } = await openColors();
+        const keydown = [];
+
+        game.document.addEventListener = (type, listener) => type === 'keydown' && keydown.push(listener);
+        game.realm('setupSecurityMeasures()');
+        game.realm("launchMultiplayer({ count: 2, minutes: 2, names: ['A', 'B'] })");
+        await clock.advance(5_000);
+        assert.deepEqual(story(browser), ['round_started']);
+        keydown.forEach((listener) => listener({ key: 's', ctrlKey: true, preventDefault() {}, stopPropagation() {} }));
+        assert.equal(game.realm('devtoolsDetected'), true);
+        await clock.advance(5_000);
+        assert.equal(browser.localStorage.json('home-cards-active').ms.colors, 10_000);
     });
 });
 
@@ -632,6 +674,18 @@ describe('home cards in jeopardy', () => {
         await click('confirmOkBtn');
         await open(100);
         assert.deepEqual(story(browser), ['round_started', 'round_started']);
+    });
+
+    it('stands still after a restart until a tile is opened again', async () => {
+        const { browser, clock, open, click } = await openJeopardy();
+
+        await open(100);
+        await clock.advance(5_000);
+        await click('resetBtn');
+        await click('confirmOkBtn');
+        await clock.advance(100_000);
+        assert.deepEqual(story(browser), ['round_started']);
+        assert.equal(browser.localStorage.json('home-cards-active').ms.jeopardy, 5_000);
     });
 
     it('says nothing of a refused game', async () => {
