@@ -326,16 +326,31 @@ describe('the true or false card', () => {
     const slice = `function renderUnavailableQuestion(content, question) {\n${block(
         'resources/true-false/script.js',
         '                    if (question.type === "text") {',
-        '                    } else {\n                        const imgWrapper',
+        '                    } else {\n                        content.classList.add("question-content--image")',
     )}                    }\n}`;
+    const helpers = `const helpers = {\n${block(
+        'resources/true-false/script.js',
+        '            unavailableNote() {',
+        '            appendCaption(content, text) {',
+    )},\n${block(
+        'resources/true-false/script.js',
+        '            appendCaption(content, text) {',
+        '            renderCards() {',
+    )}};\nhelpers`;
 
     const render = (question) => {
         const document = fakeDocument();
         const content = document.make('div');
-        const context = { document };
+        const rich = [];
+        const context = {
+            document,
+            window: { QuizMathJax: { renderRichText: (node, text) => { rich.push(text); node.textContent = text; } } },
+        };
 
         vm.runInNewContext(slice, context);
-        context.renderUnavailableQuestion.call({ labels: { imageUnavailable: 'Rasm mavjud emas' } }, content, question);
+        const game = Object.assign(vm.runInNewContext(helpers, context), { labels: { imageUnavailable: 'Rasm mavjud emas' } });
+        context.renderUnavailableQuestion.call(game, content, question);
+        content.rich = rich;
 
         return content;
     };
@@ -344,6 +359,7 @@ describe('the true or false card', () => {
         const content = render({ image_unavailable: true, caption: 'Izoh' });
 
         assert.deepEqual(content.children.map((child) => child.textContent), ['Rasm mavjud emas', 'Izoh']);
+        assert.deepEqual(content.rich, ['Izoh']);
         assert.equal(content.children[0].getAttribute('role'), 'status');
     });
 
