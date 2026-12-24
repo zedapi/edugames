@@ -120,7 +120,7 @@
         ]
     },
     {
-        "question": "O'zbekiston hududida eng qadimgi odamlar qayerdan topilgan",
+        "question": "Neandertal bolasining qoldiqlari O'zbekistonning qaysi yodgorligidan topilgan",
         "answer": "Teshiktosh g'ori",
         "options": [
             "Afrosiyob",
@@ -270,7 +270,7 @@
         ]
     },
     {
-        "question": "Qo'qon xonligi qaysi vodiqda joylashgan",
+        "question": "Qo'qon xonligi qaysi vodiyda joylashgan",
         "answer": "Farg'ona vodiysida",
         "options": [
             "Zarafshon vodiysida",
@@ -320,17 +320,17 @@
         ]
     },
     {
-        "question": "O'zbekiston Konstitutsiyasi nechta moddadan iborat",
-        "answer": "128",
+        "question": "O'zbekiston Konstitutsiyasining 2023-yilgi tahriri nechta moddadan iborat",
+        "answer": "155",
         "options": [
-            "120",
-            "126",
             "128",
-            "130"
+            "140",
+            "155",
+            "170"
         ]
     },
     {
-        "question": "O'zbekiston hududidan qaysi buyuk ipak yo'li o'tgan",
+        "question": "O'zbekiston hududidan qaysi qadimgi savdo yo'li o'tgan",
         "answer": "Buyuk Ipak yo'li",
         "options": [
             "Temir yo'l",

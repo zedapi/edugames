@@ -59,6 +59,9 @@
             securityEnabled: @json((bool) config('edugames.security.frontend_enabled', false)),
             mode: @json($gameConfig['mode'] ?? 'quiz', \App\Support\Json::SCRIPT),
             demoSlug: @json($gameConfig['demoSlug'] ?? null, \App\Support\Json::SCRIPT),
+@isset($gameConfig['freshQuestionsEachRound'])
+            freshQuestionsEachRound: @json($gameConfig['freshQuestionsEachRound'], \App\Support\Json::SCRIPT),
+@endisset
             feedbackSounds: {
                 correct: @json(\App\Support\MediaAsset::url('tug-of-war/true.mp3'), \App\Support\Json::SCRIPT),
                 wrong: @json(\App\Support\MediaAsset::url('tug-of-war/false.mp3'), \App\Support\Json::SCRIPT),

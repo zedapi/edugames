@@ -119,6 +119,8 @@ class TugOfWarGame {
     };
 
     this.quizDatabase = [];
+    this.questionsPlayed = false;
+    this.questionsRefresh = null;
 
     this.questionOrder = {
       left: [],
@@ -852,10 +854,26 @@ class TugOfWarGame {
   }
 
   async loadQuestions() {
-    // A hanging network must surface the existing retry path instead of waiting
-    // forever, so the request is aborted after a bounded timeout.
     const controller =
       typeof AbortController !== "undefined" ? new AbortController() : null;
+
+    try {
+      this.quizDatabase = await this.fetchQuestions(controller);
+      this.state.questionsLoaded = true;
+
+      this.resetQuestionOrders();
+
+      return true;
+    } catch (err) {
+      this.quizDatabase = [];
+      this.state.questionsLoaded = false;
+      return false;
+    }
+  }
+
+  async fetchQuestions(controller) {
+    // A hanging network must surface the existing retry path instead of waiting
+    // forever, so the request is aborted after a bounded timeout.
     const timeoutId = controller
       ? window.setTimeout(
           () => controller.abort(),
@@ -883,19 +901,36 @@ class TugOfWarGame {
       const sanitized = this.sanitizeQuestions(data);
       if (sanitized.length === 0) throw new Error("Empty questions list");
 
-      this.quizDatabase = sanitized;
-      this.state.questionsLoaded = true;
-
-      this.resetQuestionOrders();
-
-      return true;
-    } catch (err) {
-      this.quizDatabase = [];
-      this.state.questionsLoaded = false;
-      return false;
+      return sanitized;
     } finally {
       if (timeoutId) window.clearTimeout(timeoutId);
     }
+  }
+
+  async refreshQuestions() {
+    this.abortQuestionsRefresh();
+
+    const refresh = {
+      controller:
+        typeof AbortController !== "undefined" ? new AbortController() : null,
+    };
+    this.questionsRefresh = refresh;
+
+    try {
+      const questions = await this.fetchQuestions(refresh.controller);
+      if (this.questionsRefresh !== refresh) return;
+
+      this.quizDatabase = questions;
+      this.questionsPlayed = false;
+      this.resetQuestionOrders();
+    } catch (err) {
+      return;
+    }
+  }
+
+  abortQuestionsRefresh() {
+    this.questionsRefresh?.controller?.abort();
+    this.questionsRefresh = null;
   }
 
   sanitizeQuestions(data) {
@@ -1973,6 +2008,12 @@ class TugOfWarGame {
 
     if (!this.state.questionsLoaded) {
       await this.loadQuestions();
+    } else if (
+      window.__GAME_CONFIG__?.freshQuestionsEachRound === true &&
+      this.questionsPlayed &&
+      !this.state.isActive
+    ) {
+      this.refreshQuestions();
     }
 
     if (!this.quizDatabase.length) {
@@ -2313,6 +2354,9 @@ class TugOfWarGame {
 
     if (this.elements.countdown)
       this.elements.countdown.style.display = "none";
+
+    this.abortQuestionsRefresh();
+    this.questionsPlayed = true;
 
     this.state.isActive = true;
     this.state.startTime = Date.now();

@@ -19,7 +19,13 @@
             "es": "Juego de demostración sobre operaciones aritméticas, ejercicios de lógica y comparación de números."
         },
         "image": "images/games/tug-of-war-demo/97566b1a-b527-58eb-bd65-fa2effb533c5-textless.png",
-        "language": "UZ",
+        "language": {
+            "uz": "UZ",
+            "en": "EN",
+            "ru": "RU",
+            "de": "DE",
+            "es": "ES"
+        },
         "badge": {
             "uz": "Demo",
             "ru": "Демо",
@@ -45,7 +51,13 @@
             "es": "Gramática, vocabulario y ejercicios prácticos de lengua rusa."
         },
         "image": "images/games/tug-of-war-demo/5645d9e1-4fde-5ddb-8aca-0fc4a7006734-textless.png",
-        "language": "UZ",
+        "language": {
+            "uz": "RU",
+            "en": "RU",
+            "ru": "RU",
+            "de": "RU",
+            "es": "RU"
+        },
         "badge": {
             "uz": "Demo",
             "ru": "Демо",
@@ -71,7 +83,13 @@
             "es": "Gramática, vocabulario y práctica de conversación en inglés."
         },
         "image": "images/games/tug-of-war-demo/50b902c6-afc8-55d4-bdfa-ff5f0be4157f-textless.png",
-        "language": "UZ",
+        "language": {
+            "uz": "EN",
+            "en": "EN",
+            "ru": "EN",
+            "de": "EN",
+            "es": "EN"
+        },
         "badge": {
             "uz": "Demo",
             "ru": "Демо",
@@ -97,7 +115,13 @@
             "es": "Preguntas sobre átomos, moléculas y reacciones químicas."
         },
         "image": "images/games/tug-of-war-demo/3cce64b0-4a6c-5e2c-a730-ebe01cd4c69f-textless.png",
-        "language": "UZ",
+        "language": {
+            "uz": "UZ",
+            "en": "EN",
+            "ru": "RU",
+            "de": "DE",
+            "es": "ES"
+        },
         "badge": {
             "uz": "Demo",
             "ru": "Демо",
@@ -123,7 +147,13 @@
             "es": "Preguntas sobre programación, algoritmos y tecnología."
         },
         "image": "images/games/tug-of-war-demo/dff58d6a-f30a-5837-a8cf-64119a14256d-textless.png",
-        "language": "UZ",
+        "language": {
+            "uz": "UZ",
+            "en": "EN",
+            "ru": "RU",
+            "de": "DE",
+            "es": "ES"
+        },
         "badge": {
             "uz": "Demo",
             "ru": "Демо",
@@ -149,7 +179,13 @@
             "es": "Preguntas sobre anatomía, plantas y ecología."
         },
         "image": "images/games/tug-of-war-demo/48f3b785-a6e7-5e4c-b71e-7337de3bc7d1-textless.png",
-        "language": "UZ",
+        "language": {
+            "uz": "UZ",
+            "en": "EN",
+            "ru": "RU",
+            "de": "DE",
+            "es": "ES"
+        },
         "badge": {
             "uz": "Demo",
             "ru": "Демо",
@@ -175,7 +211,13 @@
             "es": "Preguntas sobre hechos antiguos, personajes históricos y cultura."
         },
         "image": "images/games/tug-of-war-demo/1d4174a6-53eb-583f-bf75-d65bb64c242c-textless.png",
-        "language": "UZ",
+        "language": {
+            "uz": "UZ",
+            "en": "EN",
+            "ru": "RU",
+            "de": "DE",
+            "es": "ES"
+        },
         "badge": {
             "uz": "Demo",
             "ru": "Демо",
@@ -201,7 +243,13 @@
             "es": "Gramática, reglas del idioma y cuestionarios amenos de lengua uzbeka."
         },
         "image": "images/games/tug-of-war-demo/fb6fd98d-3da1-5f8a-92c5-01743153d518-textless.png",
-        "language": "UZ",
+        "language": {
+            "uz": "UZ",
+            "en": "UZ",
+            "ru": "UZ",
+            "de": "UZ",
+            "es": "UZ"
+        },
         "badge": {
             "uz": "Demo",
             "ru": "Демо",
@@ -227,7 +275,13 @@
             "es": "Preguntas sobre poesía, obras literarias y escritores."
         },
         "image": "images/games/tug-of-war-demo/5f1df209-9eb9-5e75-8132-e55e913e7d89-textless.png",
-        "language": "UZ",
+        "language": {
+            "uz": "UZ",
+            "en": "EN",
+            "ru": "RU",
+            "de": "DE",
+            "es": "ES"
+        },
         "badge": {
             "uz": "Demo",
             "ru": "Демо",
@@ -253,7 +307,13 @@
             "es": "Preguntas sobre países, ciudades y fenómenos naturales."
         },
         "image": "images/games/tug-of-war-demo/c723d4b7-16ae-5a92-8bb0-3c9a4060d669-textless.png",
-        "language": "UZ",
+        "language": {
+            "uz": "UZ",
+            "en": "EN",
+            "ru": "RU",
+            "de": "DE",
+            "es": "ES"
+        },
         "badge": {
             "uz": "Demo",
             "ru": "Демо",
@@ -279,7 +339,13 @@
             "es": "Preguntas sobre fuerza, energía y las leyes de la naturaleza."
         },
         "image": "images/games/tug-of-war-demo/5d8362fa-837e-50a0-9154-4f91076e4324-textless.png",
-        "language": "UZ",
+        "language": {
+            "uz": "UZ",
+            "en": "EN",
+            "ru": "RU",
+            "de": "DE",
+            "es": "ES"
+        },
         "badge": {
             "uz": "Demo",
             "ru": "Демо",
@@ -305,7 +371,13 @@
             "es": "Vocabulario, gramática y práctica de conversación en turco."
         },
         "image": "images/games/tug-of-war-demo/a8cf034d-745f-5d7b-a6e3-05b0f344bb39-textless.png",
-        "language": "UZ",
+        "language": {
+            "uz": "UZ",
+            "en": "EN",
+            "ru": "RU",
+            "de": "DE",
+            "es": "ES"
+        },
         "badge": {
             "uz": "Demo",
             "ru": "Демо",

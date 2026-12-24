@@ -137,6 +137,9 @@
             "Fast",
             "Late",
             "Long"
+        ],
+        "locales": [
+            "uz"
         ]
     },
     {
@@ -217,6 +220,9 @@
             "O'qituvchi",
             "Shifokor",
             "Haydovchi"
+        ],
+        "locales": [
+            "uz"
         ]
     },
     {
@@ -340,7 +346,7 @@
         ]
     },
     {
-        "question": "Opposite of 'old' is:",
+        "question": "Opposite of 'old' (talking about a person) is:",
         "answer": "Young",
         "options": [
             "New",
@@ -377,6 +383,9 @@
             "Do'st",
             "Dushman",
             "Qarindosh"
+        ],
+        "locales": [
+            "uz"
         ]
     },
     {
@@ -446,7 +455,7 @@
             "Close",
             "Open",
             "Big",
-            "Shut"
+            "Read"
         ]
     },
     {
@@ -467,6 +476,9 @@
             "I learn English",
             "I learned English",
             "I will learn English"
+        ],
+        "locales": [
+            "uz"
         ]
     }
 ]

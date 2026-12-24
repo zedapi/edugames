@@ -1,0 +1,242 @@
+[
+    {
+        "question": "What is the chemical formula of water?",
+        "answer": "H₂O",
+        "options": [
+            "H₂O",
+            "H₂O₂",
+            "CO₂",
+            "NH₃"
+        ]
+    },
+    {
+        "question": "Which particle in an atom has a negative charge?",
+        "answer": "Electron",
+        "options": [
+            "Proton",
+            "Neutron",
+            "Electron",
+            "Nucleus"
+        ]
+    },
+    {
+        "question": "What is the chemical symbol for gold?",
+        "answer": "Au",
+        "options": [
+            "Ag",
+            "Au",
+            "Gd",
+            "Cu"
+        ]
+    },
+    {
+        "question": "Which gas do plants take in for photosynthesis?",
+        "answer": "Carbon dioxide (CO₂)",
+        "options": [
+            "Oxygen (O₂)",
+            "Nitrogen (N₂)",
+            "Hydrogen (H₂)",
+            "Carbon dioxide (CO₂)"
+        ]
+    },
+    {
+        "question": "What is the formula of the main substance in table salt?",
+        "answer": "NaCl",
+        "options": [
+            "KCl",
+            "CaCO₃",
+            "NaCl",
+            "Na₂CO₃"
+        ]
+    },
+    {
+        "question": "Which is the lightest chemical element?",
+        "answer": "Hydrogen",
+        "options": [
+            "Hydrogen",
+            "Helium",
+            "Oxygen",
+            "Carbon"
+        ]
+    },
+    {
+        "question": "Which metal is liquid at room temperature?",
+        "answer": "Mercury",
+        "options": [
+            "Iron",
+            "Aluminium",
+            "Copper",
+            "Mercury"
+        ]
+    },
+    {
+        "question": "What is the pH of a neutral solution at 25 °C?",
+        "answer": "7",
+        "options": [
+            "0",
+            "7",
+            "1",
+            "14"
+        ]
+    },
+    {
+        "question": "Which gas makes up most of Earth’s atmosphere?",
+        "answer": "Nitrogen",
+        "options": [
+            "Oxygen",
+            "Carbon dioxide",
+            "Nitrogen",
+            "Argon"
+        ]
+    },
+    {
+        "question": "Which scientist is famous for creating the periodic table?",
+        "answer": "Dmitri Mendeleev",
+        "options": [
+            "Isaac Newton",
+            "Albert Einstein",
+            "Charles Darwin",
+            "Dmitri Mendeleev"
+        ]
+    },
+    {
+        "question": "Diamond is made of atoms of which element?",
+        "answer": "Carbon",
+        "options": [
+            "Carbon",
+            "Silicon",
+            "Oxygen",
+            "Iron"
+        ]
+    },
+    {
+        "question": "Besides water, which gas is needed for iron to rust?",
+        "answer": "Oxygen",
+        "options": [
+            "Nitrogen",
+            "Oxygen",
+            "Helium",
+            "Hydrogen"
+        ]
+    },
+    {
+        "question": "What is the formula of carbon dioxide?",
+        "answer": "CO₂",
+        "options": [
+            "CO",
+            "C₂H₂",
+            "O₃",
+            "CO₂"
+        ]
+    },
+    {
+        "question": "Which element has the chemical symbol Fe?",
+        "answer": "Iron",
+        "options": [
+            "Fluorine",
+            "Iron",
+            "Lead",
+            "Phosphorus"
+        ]
+    },
+    {
+        "question": "What is at the centre of an atom?",
+        "answer": "The nucleus",
+        "options": [
+            "The nucleus",
+            "An electron",
+            "A molecule",
+            "An ion"
+        ]
+    },
+    {
+        "question": "An element’s atomic number counts which particles in the nucleus?",
+        "answer": "Protons",
+        "options": [
+            "Neutrons",
+            "Protons and neutrons",
+            "Protons",
+            "Molecules"
+        ]
+    },
+    {
+        "question": "What is the change from a gas to a liquid called?",
+        "answer": "Condensation",
+        "options": [
+            "Evaporation",
+            "Condensation",
+            "Melting",
+            "Sublimation"
+        ]
+    },
+    {
+        "question": "Which of these is a chemical change?",
+        "answer": "Burning wood",
+        "options": [
+            "Melting ice",
+            "Breaking glass",
+            "Boiling water",
+            "Burning wood"
+        ]
+    },
+    {
+        "question": "What is the formula of ammonia?",
+        "answer": "NH₃",
+        "options": [
+            "NO₂",
+            "N₂O",
+            "NH₃",
+            "HNO₃"
+        ]
+    },
+    {
+        "question": "What is the formula of methane?",
+        "answer": "CH₄",
+        "options": [
+            "CH₄",
+            "C₂H₆",
+            "C₂H₄",
+            "CH₃OH"
+        ]
+    },
+    {
+        "question": "Which gas is released when zinc reacts with hydrochloric acid?",
+        "answer": "Hydrogen",
+        "options": [
+            "Oxygen",
+            "Hydrogen",
+            "Chlorine",
+            "Nitrogen"
+        ]
+    },
+    {
+        "question": "What do we call a reaction that gives off heat?",
+        "answer": "Exothermic",
+        "options": [
+            "Endothermic",
+            "Isothermal",
+            "Exothermic",
+            "Electrolytic"
+        ]
+    },
+    {
+        "question": "What colour does blue litmus paper turn in an acid?",
+        "answer": "Red",
+        "options": [
+            "Green",
+            "Yellow",
+            "It stays blue",
+            "Red"
+        ]
+    },
+    {
+        "question": "Which of these elements is a noble gas?",
+        "answer": "Neon",
+        "options": [
+            "Neon",
+            "Nitrogen",
+            "Oxygen",
+            "Chlorine"
+        ]
+    }
+]

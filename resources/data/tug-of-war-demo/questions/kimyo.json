@@ -273,7 +273,7 @@
         "question": "CO2 nima",
         "answer": "Karbonat angidrid",
         "options": [
-            "Uglerod oksidi",
+            "Is gazi",
             "Karbonat angidrid",
             "Metan",
             "Ammiak"
@@ -360,7 +360,7 @@
         ]
     },
     {
-        "question": "Metall + kislota → ",
+        "question": "Faol metall kislota bilan reaksiyaga kirishganda nima hosil bo'ladi",
         "answer": "Tuz + vodorod",
         "options": [
             "Tuz + kislorod",

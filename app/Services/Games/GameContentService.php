@@ -1393,9 +1393,14 @@ class GameContentService
         return $this->demoCatalog->demo($slug, $locale);
     }
 
-    public function tugOfWarDemoQuestions(string $slug): array
+    public function tugOfWarDemoRoundQuestions(string $slug, ?string $locale = null): array
     {
-        return $this->demoCatalog->questions($slug);
+        return $this->demoCatalog->roundQuestions($slug, $locale);
+    }
+
+    public function tugOfWarDemoSampleQuestions(string $slug, ?string $locale = null): array
+    {
+        return $this->demoCatalog->sampleQuestions($slug, $locale);
     }
 
     public function normalizeGameKey(?string $key): string

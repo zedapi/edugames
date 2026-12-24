@@ -99,3 +99,12 @@ it('accepts an elapsed time the round could plausibly have taken', function (): 
         ->assertOk()
         ->assertJson(['ok' => true, 'counted' => true]);
 });
+
+it('keeps the demos when the hub is filtered to the page language', function (): void {
+    $html = $this->get('/en/games/tug-of-war?language=en')->assertOk()->getContent();
+
+    expect($html)->toContain('/en/games/tug-of-war/geography"')
+        ->and($html)->toContain('/en/games/tug-of-war/en"')
+        ->and($html)->not->toContain('/en/games/tug-of-war/uz"')
+        ->and($html)->not->toContain('/en/games/tug-of-war/ru"');
+});

@@ -1,0 +1,242 @@
+[
+    {
+        "question": "Welches Volk der Antike baute die Pyramiden von Gizeh?",
+        "answer": "Die Ägypter",
+        "options": [
+            "Die Römer",
+            "Die Griechen",
+            "Die Ägypter",
+            "Die Maya"
+        ]
+    },
+    {
+        "question": "Wer erreichte 1492 im Auftrag Spaniens Amerika?",
+        "answer": "Christoph Kolumbus",
+        "options": [
+            "Christoph Kolumbus",
+            "Vasco da Gama",
+            "Ferdinand Magellan",
+            "Marco Polo"
+        ]
+    },
+    {
+        "question": "Welche Stadt wurde 79 n. Chr. beim Ausbruch des Vesuvs verschüttet?",
+        "answer": "Pompeji",
+        "options": [
+            "Athen",
+            "Karthago",
+            "Alexandria",
+            "Pompeji"
+        ]
+    },
+    {
+        "question": "Wo fanden die Olympischen Spiele der Antike statt?",
+        "answer": "In Olympia",
+        "options": [
+            "In Athen",
+            "In Olympia",
+            "In Sparta",
+            "In Rom"
+        ]
+    },
+    {
+        "question": "Wer entwickelte in Europa um 1450 den Buchdruck mit beweglichen Lettern?",
+        "answer": "Johannes Gutenberg",
+        "options": [
+            "Johannes Gutenberg",
+            "Leonardo da Vinci",
+            "Galileo Galilei",
+            "Isaac Newton"
+        ]
+    },
+    {
+        "question": "Wer war der erste Mensch im Weltraum?",
+        "answer": "Juri Gagarin",
+        "options": [
+            "Neil Armstrong",
+            "Buzz Aldrin",
+            "Juri Gagarin",
+            "John Glenn"
+        ]
+    },
+    {
+        "question": "Welche Schrift benutzte man im alten Mesopotamien?",
+        "answer": "Die Keilschrift",
+        "options": [
+            "Das lateinische Alphabet",
+            "Die Keilschrift",
+            "Die Brailleschrift",
+            "Die kyrillische Schrift"
+        ]
+    },
+    {
+        "question": "In welchem Land wurde das Papier erfunden?",
+        "answer": "In China",
+        "options": [
+            "In Ägypten",
+            "In Griechenland",
+            "In Italien",
+            "In China"
+        ]
+    },
+    {
+        "question": "Wessen Expedition umsegelte als erste die Welt?",
+        "answer": "Ferdinand Magellan",
+        "options": [
+            "Christoph Kolumbus",
+            "Ferdinand Magellan",
+            "Vasco da Gama",
+            "James Cook"
+        ]
+    },
+    {
+        "question": "Welcher römische Kaiser ließ im Norden Britanniens einen Wall bauen?",
+        "answer": "Hadrian",
+        "options": [
+            "Nero",
+            "Augustus",
+            "Hadrian",
+            "Konstantin"
+        ]
+    },
+    {
+        "question": "Welche Stadt im alten Griechenland ist für ihre Demokratie berühmt?",
+        "answer": "Athen",
+        "options": [
+            "Sparta",
+            "Troja",
+            "Delphi",
+            "Athen"
+        ]
+    },
+    {
+        "question": "In welchem Jahr begann die Französische Revolution?",
+        "answer": "1789",
+        "options": [
+            "1789",
+            "1492",
+            "1815",
+            "1914"
+        ]
+    },
+    {
+        "question": "Welcher König Makedoniens schuf ein Reich, das bis Indien reichte?",
+        "answer": "Alexander der Große",
+        "options": [
+            "Julius Cäsar",
+            "Alexander der Große",
+            "Dschingis Khan",
+            "Karl der Große"
+        ]
+    },
+    {
+        "question": "In welchem Jahr begann der Erste Weltkrieg?",
+        "answer": "1914",
+        "options": [
+            "1905",
+            "1918",
+            "1939",
+            "1914"
+        ]
+    },
+    {
+        "question": "Wer erreichte 1498 Indien auf dem Seeweg um Afrika?",
+        "answer": "Vasco da Gama",
+        "options": [
+            "Vasco da Gama",
+            "Christoph Kolumbus",
+            "Bartolomeu Dias",
+            "James Cook"
+        ]
+    },
+    {
+        "question": "Welches Volk der Antike baute das Kolosseum?",
+        "answer": "Die Römer",
+        "options": [
+            "Die Griechen",
+            "Die Ägypter",
+            "Die Römer",
+            "Die Perser"
+        ]
+    },
+    {
+        "question": "Wer verbesserte im 18. Jahrhundert die Dampfmaschine entscheidend?",
+        "answer": "James Watt",
+        "options": [
+            "Thomas Edison",
+            "Alexander Graham Bell",
+            "Michael Faraday",
+            "James Watt"
+        ]
+    },
+    {
+        "question": "Wer erfand 1877 den Phonographen?",
+        "answer": "Thomas Edison",
+        "options": [
+            "Alexander Graham Bell",
+            "Thomas Edison",
+            "Nikola Tesla",
+            "Guglielmo Marconi"
+        ]
+    },
+    {
+        "question": "Welches Volk erbaute die Bergstadt Machu Picchu?",
+        "answer": "Die Inka",
+        "options": [
+            "Die Inka",
+            "Die Maya",
+            "Die Azteken",
+            "Die Olmeken"
+        ]
+    },
+    {
+        "question": "Zwischen welchen Flüssen lag das alte Mesopotamien?",
+        "answer": "Euphrat und Tigris",
+        "options": [
+            "Nil und Kongo",
+            "Indus und Ganges",
+            "Euphrat und Tigris",
+            "Donau und Rhein"
+        ]
+    },
+    {
+        "question": "In welchem Jahr fiel die Berliner Mauer?",
+        "answer": "1989",
+        "options": [
+            "1989",
+            "1961",
+            "1975",
+            "2001"
+        ]
+    },
+    {
+        "question": "Das Buch welches Venezianers machte China in Europa bekannter?",
+        "answer": "Marco Polo",
+        "options": [
+            "Christoph Kolumbus",
+            "Ferdinand Magellan",
+            "Amerigo Vespucci",
+            "Marco Polo"
+        ]
+    },
+    {
+        "question": "Wie nannte man die Seefahrer aus Skandinavien im Mittelalter?",
+        "answer": "Wikinger",
+        "options": [
+            "Phönizier",
+            "Mongolen",
+            "Wikinger",
+            "Azteken"
+        ]
+    },
+    {
+        "question": "In welchem Jahr betraten Menschen erstmals den Mond?",
+        "answer": "1969",
+        "options": [
+            "1957",
+            "1969",
+            "1961",
+            "1975"
+        ]
+    }
+]

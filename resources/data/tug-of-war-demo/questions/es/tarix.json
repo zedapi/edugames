@@ -1,0 +1,242 @@
+[
+    {
+        "question": "¿Qué pueblo de la Antigüedad construyó las pirámides de Guiza?",
+        "answer": "Los egipcios",
+        "options": [
+            "Los romanos",
+            "Los griegos",
+            "Los egipcios",
+            "Los mayas"
+        ]
+    },
+    {
+        "question": "¿Quién llegó a América en 1492 al servicio de España?",
+        "answer": "Cristóbal Colón",
+        "options": [
+            "Cristóbal Colón",
+            "Vasco da Gama",
+            "Fernando de Magallanes",
+            "Marco Polo"
+        ]
+    },
+    {
+        "question": "¿Qué ciudad quedó sepultada por el Vesubio en el año 79?",
+        "answer": "Pompeya",
+        "options": [
+            "Atenas",
+            "Cartago",
+            "Alejandría",
+            "Pompeya"
+        ]
+    },
+    {
+        "question": "¿Dónde se celebraban los Juegos Olímpicos de la Antigüedad?",
+        "answer": "En Olimpia",
+        "options": [
+            "En Atenas",
+            "En Olimpia",
+            "En Esparta",
+            "En Roma"
+        ]
+    },
+    {
+        "question": "¿Quién creó en Europa la imprenta de tipos móviles hacia 1450?",
+        "answer": "Johannes Gutenberg",
+        "options": [
+            "Johannes Gutenberg",
+            "Leonardo da Vinci",
+            "Galileo Galilei",
+            "Isaac Newton"
+        ]
+    },
+    {
+        "question": "¿Quién fue el primer ser humano que viajó al espacio?",
+        "answer": "Yuri Gagarin",
+        "options": [
+            "Neil Armstrong",
+            "Buzz Aldrin",
+            "Yuri Gagarin",
+            "John Glenn"
+        ]
+    },
+    {
+        "question": "¿Qué escritura se usaba en la antigua Mesopotamia?",
+        "answer": "La cuneiforme",
+        "options": [
+            "El alfabeto latino",
+            "La cuneiforme",
+            "El sistema braille",
+            "El alfabeto cirílico"
+        ]
+    },
+    {
+        "question": "¿En qué país se inventó el papel?",
+        "answer": "En China",
+        "options": [
+            "En Egipto",
+            "En Grecia",
+            "En Italia",
+            "En China"
+        ]
+    },
+    {
+        "question": "¿De quién fue la expedición que dio la primera vuelta al mundo?",
+        "answer": "Fernando de Magallanes",
+        "options": [
+            "Cristóbal Colón",
+            "Fernando de Magallanes",
+            "Vasco da Gama",
+            "James Cook"
+        ]
+    },
+    {
+        "question": "¿Qué emperador romano mandó levantar un muro en el norte de Britania?",
+        "answer": "Adriano",
+        "options": [
+            "Nerón",
+            "Augusto",
+            "Adriano",
+            "Constantino"
+        ]
+    },
+    {
+        "question": "¿Qué ciudad de la antigua Grecia es famosa por su democracia?",
+        "answer": "Atenas",
+        "options": [
+            "Esparta",
+            "Troya",
+            "Delfos",
+            "Atenas"
+        ]
+    },
+    {
+        "question": "¿En qué año comenzó la Revolución francesa?",
+        "answer": "1789",
+        "options": [
+            "1789",
+            "1492",
+            "1815",
+            "1914"
+        ]
+    },
+    {
+        "question": "¿Qué rey de Macedonia forjó un imperio que llegaba hasta la India?",
+        "answer": "Alejandro Magno",
+        "options": [
+            "Julio César",
+            "Alejandro Magno",
+            "Gengis Kan",
+            "Carlomagno"
+        ]
+    },
+    {
+        "question": "¿En qué año comenzó la Primera Guerra Mundial?",
+        "answer": "1914",
+        "options": [
+            "1905",
+            "1918",
+            "1939",
+            "1914"
+        ]
+    },
+    {
+        "question": "¿Quién llegó a la India en 1498 rodeando África por mar?",
+        "answer": "Vasco da Gama",
+        "options": [
+            "Vasco da Gama",
+            "Cristóbal Colón",
+            "Bartolomé Díaz",
+            "James Cook"
+        ]
+    },
+    {
+        "question": "¿Qué pueblo de la Antigüedad construyó el Coliseo?",
+        "answer": "Los romanos",
+        "options": [
+            "Los griegos",
+            "Los egipcios",
+            "Los romanos",
+            "Los persas"
+        ]
+    },
+    {
+        "question": "¿Quién mejoró de forma decisiva la máquina de vapor en el siglo XVIII?",
+        "answer": "James Watt",
+        "options": [
+            "Thomas Edison",
+            "Alexander Graham Bell",
+            "Michael Faraday",
+            "James Watt"
+        ]
+    },
+    {
+        "question": "¿Quién inventó el fonógrafo en 1877?",
+        "answer": "Thomas Edison",
+        "options": [
+            "Alexander Graham Bell",
+            "Thomas Edison",
+            "Nikola Tesla",
+            "Guglielmo Marconi"
+        ]
+    },
+    {
+        "question": "¿Qué pueblo construyó la ciudad de Machu Picchu?",
+        "answer": "Los incas",
+        "options": [
+            "Los incas",
+            "Los mayas",
+            "Los aztecas",
+            "Los olmecas"
+        ]
+    },
+    {
+        "question": "¿Entre qué ríos se encontraba la antigua Mesopotamia?",
+        "answer": "El Tigris y el Éufrates",
+        "options": [
+            "El Nilo y el Congo",
+            "El Indo y el Ganges",
+            "El Tigris y el Éufrates",
+            "El Danubio y el Rin"
+        ]
+    },
+    {
+        "question": "¿En qué año cayó el Muro de Berlín?",
+        "answer": "1989",
+        "options": [
+            "1989",
+            "1961",
+            "1975",
+            "2001"
+        ]
+    },
+    {
+        "question": "¿El libro de qué viajero veneciano dio a conocer China en Europa?",
+        "answer": "Marco Polo",
+        "options": [
+            "Cristóbal Colón",
+            "Fernando de Magallanes",
+            "Américo Vespucio",
+            "Marco Polo"
+        ]
+    },
+    {
+        "question": "¿Cómo se llamaba a los navegantes medievales de Escandinavia?",
+        "answer": "Vikingos",
+        "options": [
+            "Fenicios",
+            "Mongoles",
+            "Vikingos",
+            "Aztecas"
+        ]
+    },
+    {
+        "question": "¿En qué año caminó el ser humano por primera vez en la Luna?",
+        "answer": "1969",
+        "options": [
+            "1957",
+            "1969",
+            "1961",
+            "1975"
+        ]
+    }
+]

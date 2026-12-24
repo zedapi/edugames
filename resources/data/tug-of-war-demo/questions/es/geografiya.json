@@ -1,0 +1,602 @@
+[
+    {
+        "question": "¿Cómo se llama una elevación del terreno muy alta y con laderas empinadas?",
+        "answer": "Una montaña",
+        "options": [
+            "Una playa",
+            "Una montaña",
+            "Un valle",
+            "Una llanura"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama una gran extensión de terreno llano y bajo?",
+        "answer": "Una llanura",
+        "options": [
+            "Un acantilado",
+            "Un cañón",
+            "Una montaña",
+            "Una llanura"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama una porción de tierra rodeada de agua por todas partes?",
+        "answer": "Una isla",
+        "options": [
+            "Una península",
+            "Un valle",
+            "Una isla",
+            "Una meseta"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama una porción de tierra rodeada de agua por todas partes menos por una?",
+        "answer": "Una península",
+        "options": [
+            "Un delta",
+            "Una península",
+            "Una isla",
+            "Un desierto"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama la zona baja entre montañas por donde suele pasar un río?",
+        "answer": "Un valle",
+        "options": [
+            "Un valle",
+            "Un acantilado",
+            "Una cima",
+            "Una meseta"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama el lugar donde nace un río?",
+        "answer": "El nacimiento",
+        "options": [
+            "La orilla",
+            "El nacimiento",
+            "La desembocadura",
+            "El delta"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama el lugar donde un río llega al mar o a un lago?",
+        "answer": "La desembocadura",
+        "options": [
+            "El cauce",
+            "La desembocadura",
+            "El nacimiento",
+            "La orilla"
+        ]
+    },
+    {
+        "question": "¿Cuál es el río más largo de África?",
+        "answer": "El Nilo",
+        "options": [
+            "El Nilo",
+            "El Congo",
+            "El Zambeze",
+            "El Níger"
+        ]
+    },
+    {
+        "question": "¿Qué gran río de Asia Central pasa por Uzbekistán y corre hacia el mar de Aral?",
+        "answer": "El Amu Daria",
+        "options": [
+            "El Ganges",
+            "El Danubio",
+            "El Volga",
+            "El Amu Daria"
+        ]
+    },
+    {
+        "question": "¿Cuál es el río más largo de la península ibérica?",
+        "answer": "El Tajo",
+        "options": [
+            "El Ebro",
+            "El Guadalquivir",
+            "El Júcar",
+            "El Tajo"
+        ]
+    },
+    {
+        "question": "Una montaña que puede entrar en erupción es un…",
+        "answer": "volcán",
+        "options": [
+            "cañón",
+            "glaciar",
+            "volcán",
+            "acantilado"
+        ]
+    },
+    {
+        "question": "Una gran masa de hielo que avanza muy despacio, como un río, es un…",
+        "answer": "glaciar",
+        "options": [
+            "glaciar",
+            "delta",
+            "géiser",
+            "cañón"
+        ]
+    },
+    {
+        "question": "Una colina de arena formada por el viento es una…",
+        "answer": "duna",
+        "options": [
+            "cordillera",
+            "meseta",
+            "bahía",
+            "duna"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama una llanura extensa y elevada, como la que ocupa el centro de España?",
+        "answer": "Una meseta",
+        "options": [
+            "Un valle",
+            "Un delta",
+            "Una meseta",
+            "Una bahía"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama un valle estrecho y profundo, de paredes casi verticales, excavado por un río?",
+        "answer": "Un cañón",
+        "options": [
+            "Una duna",
+            "Un cañón",
+            "Una llanura",
+            "Una bahía"
+        ]
+    },
+    {
+        "question": "¿Cuál es la montaña más alta del mundo?",
+        "answer": "El Everest",
+        "options": [
+            "El Everest",
+            "El Kilimanjaro",
+            "El Mont Blanc",
+            "El Elbrus"
+        ]
+    },
+    {
+        "question": "Una entrada del mar en la costa, más pequeña que un golfo, es una…",
+        "answer": "bahía",
+        "options": [
+            "península",
+            "meseta",
+            "llanura",
+            "bahía"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama el terreno de barro y arena que se forma en la desembocadura de ríos como el Ebro?",
+        "answer": "Un delta",
+        "options": [
+            "Un cañón",
+            "Un acantilado",
+            "Un delta",
+            "Un glaciar"
+        ]
+    },
+    {
+        "question": "¿Cuál es el desierto más grande de África?",
+        "answer": "El Sáhara",
+        "options": [
+            "El Kalahari",
+            "El Gobi",
+            "El Sáhara",
+            "El de Atacama"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama un río que desemboca en otro río más grande?",
+        "answer": "Un afluente",
+        "options": [
+            "Un afluente",
+            "Un delta",
+            "Un glaciar",
+            "Un cañón"
+        ]
+    },
+    {
+        "question": "¿Qué país tiene una hoja de arce roja en su bandera?",
+        "answer": "Canadá",
+        "options": [
+            "Japón",
+            "Turquía",
+            "Suiza",
+            "Canadá"
+        ]
+    },
+    {
+        "question": "¿De qué país es la bandera blanca con un círculo rojo en el centro?",
+        "answer": "Japón",
+        "options": [
+            "Japón",
+            "China",
+            "Canadá",
+            "Corea del Sur"
+        ]
+    },
+    {
+        "question": "¿Qué país tiene la bandera conocida como «las barras y estrellas»?",
+        "answer": "Estados Unidos",
+        "options": [
+            "Estados Unidos",
+            "Francia",
+            "Italia",
+            "Brasil"
+        ]
+    },
+    {
+        "question": "¿Qué bandera tiene franjas azul, blanca y verde, una media luna y 12 estrellas?",
+        "answer": "Uzbekistán",
+        "options": [
+            "Kazajistán",
+            "Turkmenistán",
+            "Tayikistán",
+            "Uzbekistán"
+        ]
+    },
+    {
+        "question": "¿Qué bandera es azul celeste con un sol dorado y un águila?",
+        "answer": "Kazajistán",
+        "options": [
+            "Kazajistán",
+            "Uzbekistán",
+            "Kirguistán",
+            "Mongolia"
+        ]
+    },
+    {
+        "question": "¿Qué bandera es roja con un sol amarillo de 40 rayos en el centro?",
+        "answer": "Kirguistán",
+        "options": [
+            "China",
+            "Vietnam",
+            "Kirguistán",
+            "Turquía"
+        ]
+    },
+    {
+        "question": "¿Qué país tiene una bandera roja con una media luna y una estrella blancas?",
+        "answer": "Turquía",
+        "options": [
+            "Pakistán",
+            "Argelia",
+            "Turquía",
+            "Malasia"
+        ]
+    },
+    {
+        "question": "¿Qué bandera es verde con un rombo amarillo y un globo azul?",
+        "answer": "Brasil",
+        "options": [
+            "Argentina",
+            "Brasil",
+            "México",
+            "Portugal"
+        ]
+    },
+    {
+        "question": "¿Qué bandera tiene franjas verticales azul, blanca y roja?",
+        "answer": "Francia",
+        "options": [
+            "Francia",
+            "Países Bajos",
+            "Italia",
+            "Rusia"
+        ]
+    },
+    {
+        "question": "¿Qué bandera tiene solo tres franjas verticales: verde, blanca y roja?",
+        "answer": "Italia",
+        "options": [
+            "Alemania",
+            "Italia",
+            "Francia",
+            "Irlanda"
+        ]
+    },
+    {
+        "question": "¿Qué bandera tiene franjas horizontales negra, roja y dorada?",
+        "answer": "Alemania",
+        "options": [
+            "Bélgica",
+            "Rusia",
+            "Alemania",
+            "España"
+        ]
+    },
+    {
+        "question": "¿Qué bandera tiene franjas horizontales roja, amarilla y roja, con la amarilla el doble de ancha?",
+        "answer": "España",
+        "options": [
+            "Colombia",
+            "Portugal",
+            "Bélgica",
+            "España"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Italia?",
+        "answer": "Roma",
+        "options": [
+            "Venecia",
+            "Milán",
+            "Nápoles",
+            "Roma"
+        ]
+    },
+    {
+        "question": "¿En qué país está la ciudad de Samarcanda?",
+        "answer": "Uzbekistán",
+        "options": [
+            "Kazajistán",
+            "Uzbekistán",
+            "Afganistán",
+            "Irán"
+        ]
+    },
+    {
+        "question": "¿Cuál es el país más grande del mundo por superficie?",
+        "answer": "Rusia",
+        "options": [
+            "Canadá",
+            "Estados Unidos",
+            "Rusia",
+            "China"
+        ]
+    },
+    {
+        "question": "¿Qué país tiene forma de bota en el mapa?",
+        "answer": "Italia",
+        "options": [
+            "España",
+            "Chile",
+            "Italia",
+            "Grecia"
+        ]
+    },
+    {
+        "question": "¿En qué país viven los canguros en libertad?",
+        "answer": "Australia",
+        "options": [
+            "Egipto",
+            "Brasil",
+            "India",
+            "Australia"
+        ]
+    },
+    {
+        "question": "¿En qué país está el Taj Mahal?",
+        "answer": "India",
+        "options": [
+            "Pakistán",
+            "India",
+            "Nepal",
+            "Irán"
+        ]
+    },
+    {
+        "question": "¿En qué país está la ciudad de Kioto?",
+        "answer": "Japón",
+        "options": [
+            "Corea del Sur",
+            "Japón",
+            "Vietnam",
+            "China"
+        ]
+    },
+    {
+        "question": "¿Qué bandera tiene un círculo rojo sobre fondo verde?",
+        "answer": "Bangladés",
+        "options": [
+            "Bangladés",
+            "Japón",
+            "Pakistán",
+            "Nigeria"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Australia?",
+        "answer": "Canberra",
+        "options": [
+            "Sídney",
+            "Canberra",
+            "Melbourne",
+            "Perth"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Canadá?",
+        "answer": "Ottawa",
+        "options": [
+            "Ottawa",
+            "Toronto",
+            "Montreal",
+            "Vancouver"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Turquía?",
+        "answer": "Ankara",
+        "options": [
+            "Estambul",
+            "Esmirna",
+            "Ankara",
+            "Antalya"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Brasil?",
+        "answer": "Brasilia",
+        "options": [
+            "Río de Janeiro",
+            "Brasilia",
+            "São Paulo",
+            "Salvador"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Kenia?",
+        "answer": "Nairobi",
+        "options": [
+            "Nairobi",
+            "Mombasa",
+            "Kisumu",
+            "Nakuru"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Suiza?",
+        "answer": "Berna",
+        "options": [
+            "Zúrich",
+            "Ginebra",
+            "Berna",
+            "Basilea"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Marruecos?",
+        "answer": "Rabat",
+        "options": [
+            "Casablanca",
+            "Marrakech",
+            "Rabat",
+            "Fez"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Nueva Zelanda?",
+        "answer": "Wellington",
+        "options": [
+            "Auckland",
+            "Christchurch",
+            "Queenstown",
+            "Wellington"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Vietnam?",
+        "answer": "Hanói",
+        "options": [
+            "Ciudad Ho Chi Minh",
+            "Da Nang",
+            "Hue",
+            "Hanói"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Nigeria?",
+        "answer": "Abuya",
+        "options": [
+            "Lagos",
+            "Abuya",
+            "Kano",
+            "Ibadán"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Corea del Sur?",
+        "answer": "Seúl",
+        "options": [
+            "Busan",
+            "Incheon",
+            "Daegu",
+            "Seúl"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Kirguistán?",
+        "answer": "Biskek",
+        "options": [
+            "Osh",
+            "Biskek",
+            "Karakol",
+            "Naryn"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Portugal?",
+        "answer": "Lisboa",
+        "options": [
+            "Lisboa",
+            "Oporto",
+            "Coímbra",
+            "Braga"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Pakistán?",
+        "answer": "Islamabad",
+        "options": [
+            "Karachi",
+            "Islamabad",
+            "Lahore",
+            "Peshawar"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Tayikistán?",
+        "answer": "Dusambé",
+        "options": [
+            "Samarcanda",
+            "Bujará",
+            "Dusambé",
+            "Osh"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Argentina?",
+        "answer": "Buenos Aires",
+        "options": [
+            "Córdoba",
+            "Rosario",
+            "Mendoza",
+            "Buenos Aires"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Ecuador?",
+        "answer": "Quito",
+        "options": [
+            "Guayaquil",
+            "Cuenca",
+            "Manta",
+            "Quito"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Colombia?",
+        "answer": "Bogotá",
+        "options": [
+            "Bogotá",
+            "Medellín",
+            "Cali",
+            "Cartagena de Indias"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Perú?",
+        "answer": "Lima",
+        "options": [
+            "Cuzco",
+            "Arequipa",
+            "Lima",
+            "Trujillo"
+        ]
+    },
+    {
+        "question": "¿Cuál es la capital de Turkmenistán?",
+        "answer": "Asjabad",
+        "options": [
+            "Asjabad",
+            "Mary",
+            "Turkmenbashi",
+            "Dashoguz"
+        ]
+    }
+]

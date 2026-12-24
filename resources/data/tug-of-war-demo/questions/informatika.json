@@ -144,7 +144,7 @@
         "answer": "Operatsion tizim",
         "options": [
             "O'yin",
-            "Dastur",
+            "Qurilma",
             "Operatsion tizim",
             "Brauzer"
         ]
@@ -227,16 +227,6 @@
             "Xat yuborish xizmati",
             "Rasm",
             "Dastur"
-        ]
-    },
-    {
-        "question": "Axborot necha ko'rinishda bo'ladi",
-        "answer": "3",
-        "options": [
-            "2",
-            "3",
-            "4",
-            "5"
         ]
     },
     {
@@ -360,7 +350,7 @@
         ]
     },
     {
-        "question": "Kompyuter tili bilan aytganda 1 va 0 nima",
+        "question": "0 yoki 1 qiymatini oladigan eng kichik axborot birligi qaysi",
         "answer": "Bit",
         "options": [
             "Bayt",
@@ -387,16 +377,6 @@
             "Dastur",
             "Axborot",
             "Papka"
-        ]
-    },
-    {
-        "question": "Kompyuter bilan ishlashda eng muhim qoida",
-        "answer": "Xavfsizlik",
-        "options": [
-            "Tezlik",
-            "Xavfsizlik",
-            "O'yin",
-            "Internet"
         ]
     },
     {
@@ -431,22 +411,12 @@
     },
     {
         "question": "Wi-Fi nima",
-        "answer": "Simsiz internet",
+        "answer": "Simsiz tarmoq texnologiyasi",
         "options": [
             "Simli aloqa",
-            "Simsiz internet",
-            "Dastur",
-            "Qurilma"
-        ]
-    },
-    {
-        "question": "Informatika fani qaysi sinfdan o'qitiladi (odatda)",
-        "answer": "5-sinf",
-        "options": [
-            "1-sinf",
-            "3-sinf",
-            "5-sinf",
-            "7-sinf"
+            "Simsiz tarmoq texnologiyasi",
+            "Matn muharriri",
+            "Printer turi"
         ]
     }
 ]

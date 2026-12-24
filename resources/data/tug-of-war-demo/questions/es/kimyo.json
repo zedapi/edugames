@@ -1,0 +1,242 @@
+[
+    {
+        "question": "¿Cuál es la fórmula química del agua?",
+        "answer": "H₂O",
+        "options": [
+            "H₂O",
+            "H₂O₂",
+            "CO₂",
+            "NH₃"
+        ]
+    },
+    {
+        "question": "¿Qué partícula del átomo tiene carga negativa?",
+        "answer": "El electrón",
+        "options": [
+            "El protón",
+            "El neutrón",
+            "El electrón",
+            "El núcleo"
+        ]
+    },
+    {
+        "question": "¿Cuál es el símbolo químico del oro?",
+        "answer": "Au",
+        "options": [
+            "Ag",
+            "Au",
+            "Gd",
+            "Cu"
+        ]
+    },
+    {
+        "question": "¿Qué gas absorben las plantas para la fotosíntesis?",
+        "answer": "Dióxido de carbono (CO₂)",
+        "options": [
+            "Oxígeno (O₂)",
+            "Nitrógeno (N₂)",
+            "Hidrógeno (H₂)",
+            "Dióxido de carbono (CO₂)"
+        ]
+    },
+    {
+        "question": "¿Cuál es la fórmula del componente principal de la sal de mesa?",
+        "answer": "NaCl",
+        "options": [
+            "KCl",
+            "CaCO₃",
+            "NaCl",
+            "Na₂CO₃"
+        ]
+    },
+    {
+        "question": "¿Cuál es el elemento químico más ligero?",
+        "answer": "El hidrógeno",
+        "options": [
+            "El hidrógeno",
+            "El helio",
+            "El oxígeno",
+            "El carbono"
+        ]
+    },
+    {
+        "question": "¿Qué metal es líquido a temperatura ambiente?",
+        "answer": "El mercurio",
+        "options": [
+            "El hierro",
+            "El aluminio",
+            "El cobre",
+            "El mercurio"
+        ]
+    },
+    {
+        "question": "¿Cuál es el pH de una disolución neutra a 25 °C?",
+        "answer": "7",
+        "options": [
+            "0",
+            "7",
+            "1",
+            "14"
+        ]
+    },
+    {
+        "question": "¿Qué gas es el más abundante en la atmósfera terrestre?",
+        "answer": "El nitrógeno",
+        "options": [
+            "El oxígeno",
+            "El dióxido de carbono",
+            "El nitrógeno",
+            "El argón"
+        ]
+    },
+    {
+        "question": "¿Qué científico es famoso por crear la tabla periódica?",
+        "answer": "Dmitri Mendeléyev",
+        "options": [
+            "Isaac Newton",
+            "Albert Einstein",
+            "Charles Darwin",
+            "Dmitri Mendeléyev"
+        ]
+    },
+    {
+        "question": "¿De átomos de qué elemento está formado el diamante?",
+        "answer": "Carbono",
+        "options": [
+            "Carbono",
+            "Silicio",
+            "Oxígeno",
+            "Hierro"
+        ]
+    },
+    {
+        "question": "Además de agua, ¿qué gas hace falta para que el hierro se oxide?",
+        "answer": "Oxígeno",
+        "options": [
+            "Nitrógeno",
+            "Oxígeno",
+            "Helio",
+            "Hidrógeno"
+        ]
+    },
+    {
+        "question": "¿Cuál es la fórmula del dióxido de carbono?",
+        "answer": "CO₂",
+        "options": [
+            "CO",
+            "C₂H₂",
+            "O₃",
+            "CO₂"
+        ]
+    },
+    {
+        "question": "¿Qué elemento tiene el símbolo Fe?",
+        "answer": "El hierro",
+        "options": [
+            "El flúor",
+            "El hierro",
+            "El plomo",
+            "El fósforo"
+        ]
+    },
+    {
+        "question": "¿Qué hay en el centro de un átomo?",
+        "answer": "El núcleo",
+        "options": [
+            "El núcleo",
+            "Un electrón",
+            "Una molécula",
+            "Un ion"
+        ]
+    },
+    {
+        "question": "¿Qué partículas del núcleo indica el número atómico?",
+        "answer": "Los protones",
+        "options": [
+            "Los neutrones",
+            "Los protones y neutrones",
+            "Los protones",
+            "Las moléculas"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama el paso de gas a líquido?",
+        "answer": "Condensación",
+        "options": [
+            "Evaporación",
+            "Condensación",
+            "Fusión",
+            "Sublimación"
+        ]
+    },
+    {
+        "question": "¿Cuál de estos es un cambio químico?",
+        "answer": "La madera arde",
+        "options": [
+            "El hielo se derrite",
+            "El vidrio se rompe",
+            "El agua hierve",
+            "La madera arde"
+        ]
+    },
+    {
+        "question": "¿Cuál es la fórmula del amoníaco?",
+        "answer": "NH₃",
+        "options": [
+            "NO₂",
+            "N₂O",
+            "NH₃",
+            "HNO₃"
+        ]
+    },
+    {
+        "question": "¿Cuál es la fórmula del metano?",
+        "answer": "CH₄",
+        "options": [
+            "CH₄",
+            "C₂H₆",
+            "C₂H₄",
+            "CH₃OH"
+        ]
+    },
+    {
+        "question": "¿Qué gas se libera al reaccionar el zinc con ácido clorhídrico?",
+        "answer": "Hidrógeno",
+        "options": [
+            "Oxígeno",
+            "Hidrógeno",
+            "Cloro",
+            "Nitrógeno"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama una reacción que desprende calor?",
+        "answer": "Exotérmica",
+        "options": [
+            "Endotérmica",
+            "Isotérmica",
+            "Exotérmica",
+            "Electrolítica"
+        ]
+    },
+    {
+        "question": "¿De qué color se vuelve el tornasol azul en un ácido?",
+        "answer": "Rojo",
+        "options": [
+            "Verde",
+            "Amarillo",
+            "Sigue azul",
+            "Rojo"
+        ]
+    },
+    {
+        "question": "¿Cuál de estos elementos es un gas noble?",
+        "answer": "El neón",
+        "options": [
+            "El neón",
+            "El nitrógeno",
+            "El oxígeno",
+            "El cloro"
+        ]
+    }
+]

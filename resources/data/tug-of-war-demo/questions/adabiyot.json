@@ -196,7 +196,7 @@
             "Sport",
             "Vatan",
             "Texnika",
-            "Tabiat"
+            "Fazo"
         ]
     },
     {
@@ -253,17 +253,17 @@
         "question": "Oybek kim",
         "answer": "Yozuvchi",
         "options": [
-            "Shoir",
+            "Rassom",
             "Yozuvchi",
-            "Tarixchi",
-            "Olim"
+            "Bastakor",
+            "Me'mor"
         ]
     },
     {
         "question": "Oybekning mashhur romani qaysi",
         "answer": "Navoiy",
         "options": [
-            "Qutlug' qon",
+            "Mehrobdan chayon",
             "Navoiy",
             "Kecha va kunduz",
             "Shum bola"

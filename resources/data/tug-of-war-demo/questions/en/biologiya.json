@@ -1,0 +1,202 @@
+[
+    {
+        "question": "Which organ pumps blood around the body?",
+        "answer": "The heart",
+        "options": [
+            "The stomach",
+            "The heart",
+            "The lungs",
+            "The liver"
+        ]
+    },
+    {
+        "question": "Which organs help us breathe?",
+        "answer": "The lungs",
+        "options": [
+            "The kidneys",
+            "The lungs",
+            "The intestines",
+            "The bones"
+        ]
+    },
+    {
+        "question": "Which bones protect the brain?",
+        "answer": "The skull",
+        "options": [
+            "The pelvis",
+            "The spine",
+            "The skull",
+            "The ribs"
+        ]
+    },
+    {
+        "question": "About how many bones does an adult human have?",
+        "answer": "206",
+        "options": [
+            "106",
+            "206",
+            "300",
+            "150"
+        ]
+    },
+    {
+        "question": "Which gas does the body need from the air we breathe?",
+        "answer": "Oxygen",
+        "options": [
+            "Oxygen",
+            "Carbon dioxide",
+            "Nitrogen",
+            "Helium"
+        ]
+    },
+    {
+        "question": "Which part of the body controls our thoughts and movements?",
+        "answer": "The brain",
+        "options": [
+            "The brain",
+            "The heart",
+            "The skin",
+            "The stomach"
+        ]
+    },
+    {
+        "question": "Which blood vessels carry blood away from the heart?",
+        "answer": "Arteries",
+        "options": [
+            "Veins",
+            "Capillaries",
+            "Arteries",
+            "Nerves"
+        ]
+    },
+    {
+        "question": "Where are most nutrients from food absorbed?",
+        "answer": "The small intestine",
+        "options": [
+            "The esophagus",
+            "The mouth",
+            "The stomach",
+            "The small intestine"
+        ]
+    },
+    {
+        "question": "Which is the largest organ of the human body?",
+        "answer": "The skin",
+        "options": [
+            "The liver",
+            "The brain",
+            "The skin",
+            "The heart"
+        ]
+    },
+    {
+        "question": "What do red blood cells carry around the body?",
+        "answer": "Oxygen",
+        "options": [
+            "Sound",
+            "Food",
+            "Light",
+            "Oxygen"
+        ]
+    },
+    {
+        "question": "Which sense organ do we use to smell?",
+        "answer": "The nose",
+        "options": [
+            "The ears",
+            "The nose",
+            "The eyes",
+            "The tongue"
+        ]
+    },
+    {
+        "question": "What connects muscles to bones?",
+        "answer": "Tendons",
+        "options": [
+            "Nerves",
+            "Cartilage",
+            "Veins",
+            "Tendons"
+        ]
+    },
+    {
+        "question": "Which organs clean the blood and make urine?",
+        "answer": "The kidneys",
+        "options": [
+            "The lungs",
+            "The kidneys",
+            "The bones",
+            "The heart"
+        ]
+    },
+    {
+        "question": "Which body system fights germs?",
+        "answer": "The immune system",
+        "options": [
+            "The digestive system",
+            "The muscular system",
+            "The skeletal system",
+            "The immune system"
+        ]
+    },
+    {
+        "question": "Which vitamin can the skin make in sunlight?",
+        "answer": "Vitamin D",
+        "options": [
+            "Vitamin K",
+            "Vitamin C",
+            "Vitamin A",
+            "Vitamin D"
+        ]
+    },
+    {
+        "question": "What is the normal human body temperature?",
+        "answer": "About 37 °C",
+        "options": [
+            "About 37 °C",
+            "About 30 °C",
+            "About 40 °C",
+            "About 32 °C"
+        ]
+    },
+    {
+        "question": "Which teeth do we use to grind food?",
+        "answer": "Molars",
+        "options": [
+            "Molars",
+            "Canines",
+            "Gums",
+            "Incisors"
+        ]
+    },
+    {
+        "question": "Where does digestion start?",
+        "answer": "In the mouth",
+        "options": [
+            "In the heart",
+            "In the stomach",
+            "In the mouth",
+            "In the liver"
+        ]
+    },
+    {
+        "question": "What do we call the number of heartbeats per minute?",
+        "answer": "Pulse",
+        "options": [
+            "Blood type",
+            "Reflex",
+            "Pulse",
+            "Breath"
+        ]
+    },
+    {
+        "question": "Which nutrient helps build and repair muscles?",
+        "answer": "Protein",
+        "options": [
+            "Protein",
+            "Fat",
+            "Sugar",
+            "Water"
+        ]
+    }
+]

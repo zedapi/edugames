@@ -955,7 +955,7 @@ class GamePlayController extends Controller
         // name swapped, and Google clusters them into a single canonical. The
         // questions are the only text that actually differs, so they are rendered
         // rather than left to the fetch that populates the board.
-        $demoQuestions = $isMathMode ? [] : $this->games->tugOfWarDemoQuestions($demo['slug']);
+        $demoQuestions = $isMathMode ? [] : $this->games->tugOfWarDemoSampleQuestions($demo['slug'], $locale);
 
         return view('pages.games.tug-of-war', [
             'seo' => ['description' => (string) $demo['description']],
@@ -979,11 +979,12 @@ class GamePlayController extends Controller
                 ]),
             'audioConfig' => $this->audioConfig(),
             'tugI18n' => $this->tugOfWarI18n(),
-            'demoAboutI18n' => $this->tugOfWarDemoAboutI18n($demo['slug'], count($demoQuestions)),
+            'demoAboutI18n' => $this->tugOfWarDemoAboutI18n($demo['slug'], count($demoQuestions), (string) $demo['language']),
             'gameConfig' => [
                 'mode' => $isMathMode ? 'math' : 'quiz',
                 'guestGate' => $this->quota->pageState($request->user(), $request),
                 'demoSlug' => $demo['slug'],
+                'freshQuestionsEachRound' => ! $isMathMode,
                 'playToken' => $this->tugRounds->playTokenForDemo((string) $demo['slug'], $request->session()),
                 'playTokenUrl' => route('games.tug-of-war.demo.play-token', [
                     'locale' => $locale,
@@ -1133,7 +1134,7 @@ class GamePlayController extends Controller
     {
         $demo = $this->games->tugOfWarDemo($slug, $locale);
         abort_unless($demo !== null, 404);
-        $questions = $this->games->tugOfWarDemoQuestions($demo['slug']);
+        $questions = $this->games->tugOfWarDemoRoundQuestions($demo['slug'], $locale);
 
         return response()
             ->json($questions)
@@ -1269,7 +1270,7 @@ class GamePlayController extends Controller
      *
      * @return array<string, array<string, string>>
      */
-    private function tugOfWarDemoAboutI18n(string $slug, int $questionCount): array
+    private function tugOfWarDemoAboutI18n(string $slug, int $questionCount, string $language): array
     {
         $dictionaries = [];
 
@@ -1285,7 +1286,7 @@ class GamePlayController extends Controller
                 'demoAboutLead' => (string) $demo['description'],
                 'demoAboutMeta' => (string) trans('games.demo_about.meta', [
                     'count' => $questionCount,
-                    'language' => $demo['language'],
+                    'language' => $language,
                 ], $locale),
                 'demoAboutSamples' => (string) trans('games.demo_about.samples', [], $locale),
             ];

@@ -1,0 +1,242 @@
+[
+    {
+        "question": "Was bedeutet das türkische Wort „merhaba“?",
+        "answer": "Hallo",
+        "options": [
+            "Auf Wiedersehen",
+            "Hallo",
+            "Danke",
+            "Entschuldigung"
+        ]
+    },
+    {
+        "question": "Wie lautet der Plural des türkischen Wortes „ev“ (Haus)?",
+        "answer": "evler",
+        "options": [
+            "evlar",
+            "evlir",
+            "evlor",
+            "evler"
+        ]
+    },
+    {
+        "question": "Was bedeutet das türkische Wort „su“?",
+        "answer": "Wasser",
+        "options": [
+            "Wasser",
+            "Milch",
+            "Saft",
+            "Tee"
+        ]
+    },
+    {
+        "question": "Welche Zahl ist „beş“ auf Türkisch?",
+        "answer": "5",
+        "options": [
+            "3",
+            "4",
+            "5",
+            "6"
+        ]
+    },
+    {
+        "question": "Wie sagt man „danke“ auf Türkisch?",
+        "answer": "Teşekkür ederim",
+        "options": [
+            "Rica ederim",
+            "Affedersiniz",
+            "Teşekkür ederim",
+            "Lütfen"
+        ]
+    },
+    {
+        "question": "Welcher Wochentag ist „Pazartesi“?",
+        "answer": "Montag",
+        "options": [
+            "Montag",
+            "Sonntag",
+            "Freitag",
+            "Samstag"
+        ]
+    },
+    {
+        "question": "Was bedeutet das türkische Wort „kitap“?",
+        "answer": "Buch",
+        "options": [
+            "Stift",
+            "Heft",
+            "Tisch",
+            "Buch"
+        ]
+    },
+    {
+        "question": "Was bedeutet „Geliyorum“?",
+        "answer": "Ich komme gerade",
+        "options": [
+            "Ich bin gekommen",
+            "Ich komme gerade",
+            "Ich werde kommen",
+            "Komm!"
+        ]
+    },
+    {
+        "question": "Welcher türkische Gruß bedeutet „Guten Morgen“?",
+        "answer": "Günaydın",
+        "options": [
+            "Günaydın",
+            "İyi akşamlar",
+            "İyi geceler",
+            "Hoşça kal"
+        ]
+    },
+    {
+        "question": "Was bedeutet das türkische Wort „öğretmen“?",
+        "answer": "Lehrer",
+        "options": [
+            "Arzt",
+            "Schüler",
+            "Lehrer",
+            "Fahrer"
+        ]
+    },
+    {
+        "question": "Wie lautet der richtige Plural von „kitap“ (Buch)?",
+        "answer": "kitaplar",
+        "options": [
+            "kitapler",
+            "kitaplar",
+            "kitablar",
+            "kitaplir"
+        ]
+    },
+    {
+        "question": "Wie heißt die Zahl 10 auf Türkisch?",
+        "answer": "on",
+        "options": [
+            "bir",
+            "yüz",
+            "dokuz",
+            "on"
+        ]
+    },
+    {
+        "question": "Was bedeutet das türkische Wort „yarın“?",
+        "answer": "Morgen",
+        "options": [
+            "Gestern",
+            "Heute",
+            "Jetzt",
+            "Morgen"
+        ]
+    },
+    {
+        "question": "Was bedeutet „Ben öğrenciyim“?",
+        "answer": "Ich bin Schüler",
+        "options": [
+            "Ich bin Schüler",
+            "Ich bin Lehrer",
+            "Du bist Schüler",
+            "Er ist Schüler"
+        ]
+    },
+    {
+        "question": "Welche Farbe ist „kırmızı“?",
+        "answer": "Rot",
+        "options": [
+            "Blau",
+            "Grün",
+            "Rot",
+            "Gelb"
+        ]
+    },
+    {
+        "question": "Was bedeutet das türkische Fragewort „nerede“?",
+        "answer": "Wo?",
+        "options": [
+            "Wann?",
+            "Wo?",
+            "Wer?",
+            "Was?"
+        ]
+    },
+    {
+        "question": "„Dün okula ___.“ (Gestern ging ich zur Schule.) Was passt?",
+        "answer": "gittim",
+        "options": [
+            "gideceğim",
+            "gidiyorum",
+            "gittim",
+            "gideyim"
+        ]
+    },
+    {
+        "question": "Welcher Wochentag ist „Salı“?",
+        "answer": "Dienstag",
+        "options": [
+            "Mittwoch",
+            "Donnerstag",
+            "Samstag",
+            "Dienstag"
+        ]
+    },
+    {
+        "question": "Wie sagt man „ja“ auf Türkisch?",
+        "answer": "Evet",
+        "options": [
+            "Hayır",
+            "Evet",
+            "Belki",
+            "Yok"
+        ]
+    },
+    {
+        "question": "Was bedeutet das türkische Wort „anne“?",
+        "answer": "Mutter",
+        "options": [
+            "Mutter",
+            "Vater",
+            "Schwester",
+            "Tante"
+        ]
+    },
+    {
+        "question": "Was bedeutet „Gideceğim“?",
+        "answer": "Ich werde gehen",
+        "options": [
+            "Ich bin gegangen",
+            "Ich war unterwegs",
+            "Geh!",
+            "Ich werde gehen"
+        ]
+    },
+    {
+        "question": "Was bedeutet das türkische Wort „ekmek“?",
+        "answer": "Brot",
+        "options": [
+            "Käse",
+            "Brot",
+            "Salz",
+            "Reis"
+        ]
+    },
+    {
+        "question": "Welches Wort ist das Gegenteil von „büyük“ (groß)?",
+        "answer": "küçük",
+        "options": [
+            "küçük",
+            "uzun",
+            "yeni",
+            "güzel"
+        ]
+    },
+    {
+        "question": "Was bedeutet „Benim adım Ali“?",
+        "answer": "Ich heiße Ali",
+        "options": [
+            "Ich suche Ali",
+            "Er heißt Ali",
+            "Ich heiße Ali",
+            "Ali ist mein Freund"
+        ]
+    }
+]
