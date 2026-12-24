@@ -119,6 +119,17 @@ class HomeCardEvents
         }
     }
 
+    public function recordRefusedBody(Request $request): void
+    {
+        try {
+            $isOutside = $this->experiment->bindingHashFor($request) === null || $this->exclusions->excludes($request);
+            $today = HomeCardContext::today();
+            $this->store->count([$this->messageStep($today, $isOutside ? 'events_ignored' : 'events_refused_'.self::EVENT_INVALID)], $today);
+        } catch (Throwable $exception) {
+            $this->store->reportFailure($exception, 'events_unavailable');
+        }
+    }
+
     public function recordRegistration(Request $request): void
     {
         $this->recordOutside($request, 'registered', fn (array $cohort, string $today): bool => $cohort['gate'] !== self::MEMBER
