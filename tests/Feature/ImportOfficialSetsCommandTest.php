@@ -1044,6 +1044,63 @@ it('answers every maths board question with the recomputed number and never the 
     expect([$results, $unknowns])->toBe([176, 44]);
 });
 
+it('keeps every generated maths set out of search and every maths odd one out set out of the ranking', function (): void {
+    $maths = committedOfficialSets('math-*-true-false-*.json')
+        + committedOfficialSets('math-*-odd-one-out-*.json')
+        + committedOfficialSets('math-*-arithmetic-board-*.json');
+    $oddOneOut = committedOfficialSets('math-*-odd-one-out-*.json');
+    $flags = fn (array $sets, string $key): array => array_map(fn (array $set): mixed => $set[$key] ?? 'absent', $sets);
+
+    expect($maths)->toHaveCount(61)
+        ->and($flags($maths, 'indexed'))->toBe(array_fill_keys(array_keys($maths), false))
+        ->and($oddOneOut)->toHaveCount(25)
+        ->and($flags($oddOneOut, 'ranked'))->toBe(array_fill_keys(array_keys($oddOneOut), false));
+
+    foreach ([
+        'en-grammar-there-is-are-a1',
+        'en-grammar-comparatives-a2',
+        'en-grammar-prepositions-a2',
+        'en-vocab-everyday-board-a1',
+        'en-vocab-word-power-board-a2',
+        'en-grammar-mixed-board-a2',
+    ] as $source) {
+        $set = committedOfficialSets($source.'.json')['en/'.$source.'.json'];
+
+        expect(array_intersect(['ranked', 'indexed'], array_keys($set)))->toBe([], $source);
+    }
+});
+
+it('puts exactly the named older sets beside the added ones in every home card pool', function (): void {
+    $manifest = json_decode((string) file_get_contents(base_path('database/official-sets/home-card-pools.json')), true, 32, JSON_THROW_ON_ERROR);
+    $older = array_map(
+        fn (array $languages): array => array_filter(array_map(
+            fn (array $sources): array => array_values(array_diff($sources, $manifest['added'])),
+            $languages,
+        )),
+        $manifest['pools'],
+    );
+
+    expect($older)->toEqual([
+        'true_false_math' => [],
+        'odd_one_out_math' => [],
+        'jeopardy_math' => [
+            'en' => ['math-en-fractions-decimals-medium'],
+            'ru' => ['math-ru-fractions-decimals-medium'],
+            'de' => ['math-de-fractions-decimals-medium'],
+            'es' => ['math-es-fractions-decimals-medium'],
+        ],
+        'true_false_english' => ['en' => ['en-grammar-can-cant-a1', 'en-grammar-present-tenses-a2']],
+        'odd_one_out_english' => ['en' => [
+            'en-odd-one-out-easy-01',
+            'en-odd-one-out-easy-02',
+            'en-odd-one-out-easy-03',
+            'en-odd-one-out-easy-04',
+            'en-odd-one-out-easy-05',
+        ]],
+        'jeopardy_english' => [],
+    ]);
+});
+
 it('lists only existing sets of the right game, language and size in the home card pools', function (): void {
     $manifest = json_decode((string) file_get_contents(base_path('database/official-sets/home-card-pools.json')), true, 32, JSON_THROW_ON_ERROR);
     $everyLanguage = fn (int $count): array => ['uz' => $count, 'en' => $count, 'ru' => $count, 'de' => $count, 'es' => $count];

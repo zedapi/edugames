@@ -98,6 +98,42 @@ it('answers one robots value on a set page and on every game the set opens as', 
     'ordinary' => [true, 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1', 'index, follow, max-snippet:160'],
 ]);
 
+it('answers noindex to the owner who opens a private set', function (string $gameKey, array $games): void {
+    config(['edugames.seo.index' => true]);
+    $this->seed(EducationSeeder::class);
+    Storage::fake('local');
+    Cache::flush();
+
+    $owner = User::factory()->create();
+    $set = GameSetFactory::create($owner, $gameKey, ['visibility' => GameContentService::VISIBILITY_PRIVATE]);
+
+    expect($set->visibility)->toBe('private')
+        ->and($set->config)->not->toHaveKey('official_indexed');
+
+    $served = [];
+
+    foreach ($games as $game) {
+        $html = $this->actingAs($owner)->get('/uz/games/'.$game.'/'.$set->uuid)->assertOk()->getContent();
+        preg_match_all('/<meta name="robots" content="([^"]*)">/', $html, $tags);
+        $served[$game] = $tags[1];
+    }
+
+    expect($served)->toBe(array_fill_keys($games, ['noindex, nofollow']));
+})->with([
+    'jeopardy' => ['jeopardy', ['jeopardy', 'tug-of-war', 'baraban', 'match-pairs', 'true-false']],
+    'odd one out' => ['odd_one_out', ['odd-one-out']],
+]);
+
+it('keeps a tug-of-war demo page indexable', function (): void {
+    config(['edugames.seo.index' => true]);
+
+    $html = $this->get('/uz/games/tug-of-war/chemistry')->assertOk()->getContent();
+    preg_match_all('/<meta name="robots" content="([^"]*)">/', $html, $tags);
+
+    expect($tags[1])->toHaveCount(1)
+        ->and($tags[1][0])->toStartWith('index, follow');
+});
+
 it('marks a refused or missing page noindex even when indexing is on', function (): void {
     config(['edugames.seo.index' => true]);
 
