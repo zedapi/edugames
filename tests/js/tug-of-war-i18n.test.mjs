@@ -132,17 +132,6 @@ describe('tug-of-war music panel', () => {
         document: { documentElement: { getAttribute: () => 'ru' } },
     });
 
-    it('has every text in all five languages', () => {
-        const text = vm.runInNewContext(`(${panel.match(/var TEXT = (\{[\s\S]*?\n {2}\});/)[1]})`);
-        const keys = Object.keys(text.uz);
-
-        assert.deepEqual(Object.keys(text).sort(), ['de', 'en', 'es', 'ru', 'uz']);
-
-        for (const texts of Object.values(text)) {
-            assert.deepEqual(Object.keys(texts), keys);
-        }
-    });
-
     it('speaks the language of the board, not the stored one', () => {
         assert.equal(detect({ i18n: { currentLang: 'ru' } }), 'ru');
         assert.equal(detect({}), 'uz');

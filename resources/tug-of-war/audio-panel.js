@@ -39,26 +39,6 @@ import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
       selected: "Selected",
       close: "Close",
     },
-    de: {
-      trigger: "Musik",
-      triggerMetaFallback: "Audio wählen",
-      title: "Musik",
-      preview: "Anhören",
-      pause: "Pause",
-      select: "Auswählen",
-      selected: "Ausgewählt",
-      close: "Schließen",
-    },
-    es: {
-      trigger: "Música",
-      triggerMetaFallback: "Elegir audio",
-      title: "Música",
-      preview: "Escuchar",
-      pause: "Pausa",
-      select: "Elegir",
-      selected: "Elegido",
-      close: "Cerrar",
-    },
   };
 
   TEXT.de = {
