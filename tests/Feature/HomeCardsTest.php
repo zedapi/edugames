@@ -279,7 +279,8 @@ it('prints the control page without a group and without a pool query', function 
     'a blank salt' => [['home.cards.experiment.salt' => '  '], [], HOME_CARDS_GAMES_FIXED],
     'no experiment id' => [['home.cards.experiment.id' => ''], [], HOME_CARDS_GAMES_FIXED],
     'a declared bot with an old cookie' => [[], ['User-Agent' => 'Mozilla/5.0 (compatible; Googlebot/2.1)'], HOME_CARDS_GAMES_FIXED],
-    'a page without an id' => [['edugames.analytics.visitor_cookie_enabled' => false], [], null],
+    'the visitor cookie switched off, for a browser with an old cookie' => [['edugames.analytics.visitor_cookie_enabled' => false], [], HOME_CARDS_GAMES_FIXED],
+    'a page without an id' => [[], ['X-Requested-With' => 'XMLHttpRequest'], null],
 ]);
 
 it('prints the same 12 subjects in the same order to the control group in every language', function (string $locale, string $button, array $subjects): void {

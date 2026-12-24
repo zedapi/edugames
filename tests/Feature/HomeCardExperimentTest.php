@@ -6,6 +6,7 @@ use App\Support\HomeCards;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
+use Illuminate\Http\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
@@ -14,6 +15,7 @@ use Monolog\Handler\NullHandler;
 
 beforeEach(function (): void {
     config([
+        'edugames.analytics.visitor_cookie_enabled' => true,
         'home.cards.enabled' => true,
         'home.cards.experiment.id' => 'home-cards-test',
         'home.cards.experiment.salt' => 'test-salt',
@@ -94,30 +96,39 @@ it('draws every order as a permutation in which each card is equally likely to c
         ->and(max($first))->toBeLessThan(1150);
 });
 
-it('refuses a missing salt or id and says so once an hour without the salt', function (string $id, string $salt, array $context): void {
-    config(['home.cards.experiment.id' => $id, 'home.cards.experiment.salt' => $salt]);
+it('refuses a missing salt, id or visitor cookie and says so once an hour without the salt', function (string $id, string $salt, bool $visitorCookie, array $context): void {
+    config([
+        'home.cards.experiment.id' => $id,
+        'home.cards.experiment.salt' => $salt,
+        'edugames.analytics.visitor_cookie_enabled' => $visitorCookie,
+    ]);
 
     $warnings = homeCardMisconfiguredWarnings();
-    $experiment = app(HomeCardExperiment::class);
+    $enabledOnNextRequest = function (): bool {
+        app()->instance('request', Request::create('/uz'));
+
+        return app(HomeCardExperiment::class)->enabled();
+    };
 
     $this->freezeTime();
 
-    expect($experiment->enabled())->toBeFalse()
-        ->and($experiment->enabled())->toBeFalse()
+    expect($enabledOnNextRequest())->toBeFalse()
+        ->and($enabledOnNextRequest())->toBeFalse()
         ->and($warnings->getArrayCopy())->toBe([$context]);
 
     $this->travel(59)->minutes();
-    $experiment->enabled();
+    $enabledOnNextRequest();
     expect($warnings)->toHaveCount(1);
 
     $this->travel(2)->minutes();
-    $experiment->enabled();
+    $enabledOnNextRequest();
     expect($warnings)->toHaveCount(2);
 })->with([
-    'no salt' => ['home-cards-test', '', ['id_present' => true, 'salt_present' => false]],
-    'a blank salt' => ['home-cards-test', '  ', ['id_present' => true, 'salt_present' => false]],
-    'no id' => ['', 'test-salt', ['id_present' => false, 'salt_present' => true]],
-    'a blank id' => ['  ', 'test-salt', ['id_present' => false, 'salt_present' => true]],
+    'no salt' => ['home-cards-test', '', true, ['id_present' => true, 'id_valid' => true, 'salt_present' => false, 'visitor_cookie' => true]],
+    'a blank salt' => ['home-cards-test', '  ', true, ['id_present' => true, 'id_valid' => true, 'salt_present' => false, 'visitor_cookie' => true]],
+    'no id' => ['', 'test-salt', true, ['id_present' => false, 'id_valid' => false, 'salt_present' => true, 'visitor_cookie' => true]],
+    'a blank id' => ['  ', 'test-salt', true, ['id_present' => false, 'id_valid' => false, 'salt_present' => true, 'visitor_cookie' => true]],
+    'no visitor cookie' => ['home-cards-test', 'test-salt', false, ['id_present' => true, 'id_valid' => true, 'salt_present' => true, 'visitor_cookie' => false]],
 ]);
 
 it('warns about nothing while the switch is off', function (): void {
