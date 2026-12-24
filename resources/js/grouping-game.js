@@ -22,6 +22,7 @@ const DRAG_SLOP = 6;
 const SCROLL_SLOP = 10;
 const HOLD_MS = 200;
 const EDGE_REST_MS = 400;
+const EDGE_REST_SLACK_PX = 8;
 const TONES = ['emerald', 'blue', 'violet', 'amber', 'rose', 'cyan', 'lime', 'orange'];
 const PHOTO_SIZES = '(max-height: 479.98px) 44px, (min-width: 1024px) 32rem, calc(50vw - 1.5rem)';
 const GROWN_SIZES = '(min-height: 480px) max(32rem, calc(178vh - 44rem))';
@@ -489,7 +490,7 @@ class GroupingGame {
                 lastY: event.clientY,
                 holdTimer: null,
                 frame: null,
-                edgeSince: null,
+                rest: null,
             };
             this.pointerDrag = drag;
             card.setPointerCapture?.(event.pointerId);
@@ -591,14 +592,17 @@ class GroupingGame {
         const scroll = drag.moved ? this.autoScrollFor(lastX, lastY) : null;
 
         if (!scroll) {
-            drag.edgeSince = null;
+            drag.rest = null;
 
             return;
         }
 
-        drag.edgeSince ??= performance.now();
+        const resting = drag.rest?.node === scroll.node
+            && Math.hypot(lastX - drag.rest.x, lastY - drag.rest.y) <= EDGE_REST_SLACK_PX;
 
-        if (performance.now() - drag.edgeSince >= EDGE_REST_MS) {
+        if (!resting) drag.rest = { node: scroll.node, x: lastX, y: lastY, since: performance.now() };
+
+        if (performance.now() - drag.rest.since >= EDGE_REST_MS) {
             const before = scroll.node.scrollTop;
             scroll.node.scrollBy({ top: scroll.direction * 12, left: 0, behavior: 'auto' });
             if (scroll.node.scrollTop === before) return;

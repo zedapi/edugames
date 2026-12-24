@@ -1073,7 +1073,7 @@ const splitWords = (page) => page.evaluate(() => [...document.querySelectorAll('
     return split;
 }));
 
-for (const [board, size] of [['uz_plain2', 2], ['uz_plain3', 3], ['ru_plain2', 2], ['ru_plain3', 3], ['uz_many', 8]]) {
+for (const [board, size] of [['uz_plain2', 2], ['uz_plain3', 3], ['ru_plain2', 2], ['ru_plain3', 3], ['uz_many', 8], ['uz', 2], ['uz_three', 3]]) {
     test(`no group name breaks inside a word (${board})`, async ({ page }) => {
         test.setTimeout(90000);
         const split = [];
@@ -1091,7 +1091,7 @@ for (const [board, size] of [['uz_plain2', 2], ['uz_plain3', 3], ['ru_plain2', 2
             await page.setViewportSize({ width: 390, height: 844 });
             await open(page, `${board}_named`);
 
-            for (const [width, height] of [[320, 568], [360, 800], [390, 844], [768, 1024], [820, 1180], [740, 360], [844, 390], [1024, 768], [1366, 768], [1440, 900]]) {
+            for (const [width, height] of [[320, 568], [360, 800], [390, 844], [430, 932], [470, 900], [768, 1024], [820, 1180], [740, 360], [844, 390], [1024, 768], [1366, 768], [1440, 900], [1728, 1117], [1920, 1080]]) {
                 await page.setViewportSize({ width, height });
 
                 for (const count of ['0', '26']) {
@@ -1107,6 +1107,65 @@ for (const [board, size] of [['uz_plain2', 2], ['uz_plain3', 3], ['ru_plain2', 2
         expect(split).toEqual([]);
     });
 }
+
+for (const board of ['uz', 'uz_plain2', 'uz_three', 'uz_many']) {
+    test(`picking up a card moves no group tile (${board})`, async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await open(page, board, { notice: false });
+        const boxes = () => page.locator('.gg-tile').evaluateAll((nodes) => nodes.map((node) => {
+            const box = node.getBoundingClientRect();
+            const name = node.querySelector('.gg-tile__name').getBoundingClientRect();
+
+            return [box.x, box.y, box.width, box.height, name.x, name.y, name.width].map((value) => Math.round(value * 2) / 2);
+        }));
+
+        for (const [width, height] of [[320, 568], [360, 800], [390, 844], [412, 915], [470, 900]]) {
+            await page.setViewportSize({ width, height });
+            await frames(page);
+            const before = await boxes();
+
+            await poolCards(page).first().click();
+            await expect(page.locator('#groupingGame')).toHaveClass(/is-receiving/);
+            await frames(page);
+            expect(await boxes(), `${width}x${height}`).toEqual(before);
+            await poolCards(page).first().click();
+            await expect(page.locator('#groupingGame')).not.toHaveClass(/is-receiving/);
+        }
+    });
+}
+
+test('eight long names fit the bar at 390 without the notice and scroll with it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const hidden = () => page.locator('.gg-bar').evaluate((node) => node.scrollHeight - node.clientHeight);
+
+    await open(page, 'uz_many');
+    expect(await hidden()).toBeGreaterThan(0);
+
+    await page.context().unrouteAll();
+    await open(page, 'uz_many', { notice: false });
+    expect(await hidden()).toBe(0);
+});
+
+test('a card moved slowly along the edge does not scroll the groups away', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await open(page, 'uz_many', { notice: false });
+    const scroller = page.locator('.gg-groups');
+    const box = await scroller.boundingBox();
+    const y = box.y + box.height - 12;
+    const from = await centre(poolCards(page).first());
+
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 40, y, { steps: 4 });
+
+    for (let step = 1; step <= 8; step += 1) {
+        await page.waitForTimeout(100);
+        await page.mouse.move(box.x + 40 + step * 12, y);
+    }
+
+    expect(await scroller.evaluate((node) => node.scrollTop)).toBe(0);
+    await page.mouse.up();
+});
 
 test('a two group board without photos keeps four rows of cards on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
