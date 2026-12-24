@@ -994,6 +994,7 @@ class GamePlayController extends Controller
                 'guestGate' => $this->quota->pageState($request->user(), $request),
                 'demoSlug' => $demo['slug'],
                 'freshQuestionsEachRound' => ! $isMathMode,
+                ...($isMathMode ? [] : ['questionLang' => strtolower((string) $demo['language'])]),
                 'playToken' => $this->tugRounds->playTokenForDemo((string) $demo['slug'], $request->session()),
                 'playTokenUrl' => route('games.tug-of-war.demo.play-token', [
                     'locale' => $locale,

@@ -92,7 +92,7 @@ describe('tug-of-war page language', () => {
     }
 
     const path = '/ru/games/tug-of-war/geography';
-    const demo = { mode: 'quiz', demoSlug: 'geography' };
+    const demo = { mode: 'quiz', demoSlug: 'geography', questionLang: 'ru' };
 
     it('shows a subject demo in the page language and keeps the stored choice', () => {
         const page = load({ config: demo, docLang: 'ru', stored: 'uz', path });
@@ -115,6 +115,13 @@ describe('tug-of-war page language', () => {
         assert.deepEqual(page.events, ['ru', 'de']);
         assert.deepEqual(page.addresses, []);
         assert.deepEqual(page.visited, []);
+    });
+
+    it('names the language of the questions, not of the page, on a language course', () => {
+        const page = load({ config: { mode: 'quiz', demoSlug: 'en', questionLang: 'en' }, docLang: 'uz', path: '/uz/games/tug-of-war/en' });
+
+        assert.equal(page.i18n.currentLang, 'uz');
+        assert.equal(page.i18n.questionLang(), 'en');
     });
 
     it('stores and announces nothing on a press of the language it already shows', () => {

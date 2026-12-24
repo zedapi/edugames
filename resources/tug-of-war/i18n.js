@@ -85,16 +85,8 @@ function isSubjectDemo() {
 
 class I18n {
   constructor() {
-    this.pageLang = this.readPageLang();
     this.currentLang = this.resolveInitialLang();
     this.init();
-  }
-
-  readPageLang() {
-    return String(document.documentElement.getAttribute("lang") || "")
-      .trim()
-      .toLowerCase()
-      .split("-")[0];
   }
 
   resolveInitialLang() {
@@ -469,7 +461,7 @@ class I18n {
   }
 
   questionLang() {
-    return isSubjectDemo() ? this.pageLang : "";
+    return isSubjectDemo() ? window.__GAME_CONFIG__.questionLang || "" : "";
   }
 
   t(key) {

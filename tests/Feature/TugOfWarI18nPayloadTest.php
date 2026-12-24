@@ -69,7 +69,7 @@ it('gives a subject demo the questions and home of the language it opened in, an
         ->and($html)->not->toContain('localeUrls');
 })->with(['uz', 'ru']);
 
-it('gives the maths demo and a user set no page texts', function (): void {
+it('gives the maths demo and a user set no page texts and no question language', function (): void {
     $set = GameSetFactory::create(User::factory()->create(), GameContentService::GAME_TUG_OF_WAR, [
         'visibility' => GameContentService::VISIBILITY_PUBLIC,
     ]);
@@ -79,7 +79,9 @@ it('gives the maths demo and a user set no page texts', function (): void {
     $own = (string) $this->get('/uz/games/tug-of-war/'.$set->uuid)->assertOk()->getContent();
 
     expect($maths)->toContain('mode: "math"')
+        ->not->toContain('questionLang')
         ->and($own)->toContain('mode: "quiz"')
+        ->not->toContain('questionLang')
         ->not->toContain('__TUG_DEMO_I18N__');
 
     $dictionaries = tugDemoDictionaries($maths);

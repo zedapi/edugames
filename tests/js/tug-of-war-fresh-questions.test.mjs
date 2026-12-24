@@ -141,7 +141,7 @@ describe('tug-of-war fresh questions', () => {
 });
 
 const LOAD_ERROR = 'Savollar yuklanmadi';
-const RIGHT_ANSWERS = { english: '3t3a', russian: '3t3b', german: '3t3c' };
+const RIGHT_ANSWERS = { english: '3t3a' };
 const rightAnswer = (name) => RIGHT_ANSWERS[name.split(' ').at(-1)];
 const SUBJECT_DEMO = {
     mode: 'quiz',
@@ -417,10 +417,6 @@ function openBoard({ config = SUBJECT_DEMO, abortable = true, fullscreen = async
         async answerRight(side) {
             nodes[`${side}QuizKeypad`].children.find((button) => button.dataset.answerHash === rightAnswer(shown(side))).click();
             await clock.advance(800);
-        },
-        async pause() {
-            game.onDevToolsDetected('shortcut');
-            await settle();
         },
     };
 }

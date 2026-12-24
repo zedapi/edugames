@@ -388,7 +388,9 @@ it('labels a demo with the language of the bank served on the page', function (s
 
     expect($demo['language'])->toBe($language)
         ->and($html)->toContain(e(trans('games.demo_about.meta', ['count' => 12, 'language' => $language], $locale)))
-        ->and($card)->toMatch('/>\s*'.$language.'\s*<\/span>/');
+        ->and($card)->toMatch('/>\s*'.$language.'\s*<\/span>/')
+        ->and($html)->toContain('questionLang: "'.strtolower($language).'"')
+        ->toContain('<ol class="demo-about__list" lang="'.strtolower($language).'">');
 
     foreach ($dictionaries as $dictionaryLocale => $dictionary) {
         expect($dictionary['demoAboutMeta'])
