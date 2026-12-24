@@ -592,11 +592,11 @@ it('plans every committed official set file without errors', function (string $l
         }
     }
 })->with([
-    'en' => ['en', 51],
-    'ru' => ['ru', 51],
-    'uz' => ['uz', 15],
-    'de' => ['de', 36],
-    'es' => ['es', 36],
+    'en' => ['en', 63],
+    'ru' => ['ru', 63],
+    'uz' => ['uz', 28],
+    'de' => ['de', 48],
+    'es' => ['es', 48],
 ]);
 
 it('gives every language its previews from the one shared covers directory', function (string $language, int $withCover): void {
@@ -620,7 +620,7 @@ it('ships exactly one valid shared cover file per declared cover, 43 in all', fu
     $declared = collect(glob(base_path('database/official-sets/*/*.json')))
         ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
 
-    expect($declared)->toHaveCount(189)
+    expect($declared)->toHaveCount(250)
         ->and($declared->filter())->toHaveCount(144)
         ->and($files)->toHaveCount(43)
         ->and($declared->filter()->unique()->sort()->values()->all())
@@ -647,7 +647,7 @@ it('ships one unique 16:9 WebP preview for every English set', function (): void
     ));
     $hashes = [];
 
-    expect(glob(base_path('database/official-sets/en/*.json')))->toHaveCount(51)
+    expect(glob(base_path('database/official-sets/en/*.json')))->toHaveCount(63)
         ->and($files)->toHaveCount(36);
 
     foreach ($files as $file) {
@@ -705,7 +705,7 @@ it('keeps official sources, titles and prompts unique', function (): void {
 it('keeps every odd one out question distinct by its four items', function (): void {
     $files = glob(base_path('database/official-sets/*/*-odd-one-out-*.json'));
 
-    expect($files)->toHaveCount(45);
+    expect($files)->toHaveCount(70);
 
     foreach ($files as $file) {
         $set = json_decode((string) file_get_contents($file), true);

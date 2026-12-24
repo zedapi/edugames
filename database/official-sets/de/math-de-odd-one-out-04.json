@@ -1,0 +1,218 @@
+{
+  "source": "math-de-odd-one-out-04",
+  "game_key": "odd_one_out",
+  "title": "Mathe: Aufgabe mit anderem Ergebnis 4 — Mittel",
+  "description": "Set 4 mit 20 Fragen: Drei von vier Aufgaben haben das gleiche Ergebnis. Finde die Aufgabe mit dem anderen Ergebnis. Zahlen bis 1000, für die Klassen 5–7.",
+  "language": "de",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "ranked": false,
+  "indexed": false,
+  "questions": [
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "375 ÷ 3",
+        "41 + 84",
+        "25 × 5",
+        "13 + 122"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "19 × 7",
+        "47 × 3",
+        "85 + 48",
+        "395 − 262"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "552 ÷ 6",
+        "744 ÷ 8",
+        "644 ÷ 7",
+        "63 + 29"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "155 × 3",
+        "122 + 333",
+        "910 ÷ 2",
+        "91 × 5"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "110 + 485",
+        "372 + 223",
+        "875 − 280",
+        "980 − 375"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "233 − 119",
+        "252 − 138",
+        "819 ÷ 7",
+        "684 ÷ 6"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "622 − 584",
+        "141 ÷ 3",
+        "24 + 23",
+        "61 − 14"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "754 − 611",
+        "806 − 665",
+        "14 + 129",
+        "511 − 368"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "819 ÷ 3",
+        "93 × 3",
+        "91 × 3",
+        "48 + 225"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "94 × 9",
+        "980 − 134",
+        "105 × 8",
+        "885 − 39"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "12 + 180",
+        "326 − 134",
+        "268 − 76",
+        "987 − 792"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "738 − 632",
+        "189 − 83",
+        "495 ÷ 5",
+        "212 ÷ 2"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "30 + 39",
+        "207 ÷ 3",
+        "360 ÷ 5",
+        "624 − 555"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "32 + 15",
+        "385 − 336",
+        "949 − 900",
+        "39 + 10"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "262 ÷ 2",
+        "438 − 307",
+        "917 − 786",
+        "417 ÷ 3"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "382 + 303",
+        "729 − 44",
+        "823 − 138",
+        "453 + 235"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "283 × 2",
+        "999 − 433",
+        "851 − 290",
+        "829 − 263"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "31 × 3",
+        "714 ÷ 7",
+        "57 + 45",
+        "34 × 3"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "134 + 54",
+        "89 + 93",
+        "79 + 103",
+        "910 ÷ 5"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Welche Aufgabe hat ein anderes Ergebnis als die drei anderen?",
+      "options": [
+        "25 × 3",
+        "46 + 23",
+        "450 ÷ 6",
+        "30 + 45"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

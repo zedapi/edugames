@@ -1,0 +1,146 @@
+{
+  "source": "math-en-arithmetic-board-02",
+  "game_key": "jeopardy",
+  "title": "Math: Four Operations and Missing Numbers 2 — Medium",
+  "description": "Board 2: addition, subtraction, multiplication, division and missing numbers, with numbers up to 1000 for grades 5–7.",
+  "language": "en",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "indexed": false,
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Addition",
+    "Subtraction",
+    "Multiplication",
+    "Division",
+    "Missing Number"
+  ],
+  "questions": [
+    {
+      "category": "Addition",
+      "points": 100,
+      "prompt": "What is 67 + 20?",
+      "answer": "87"
+    },
+    {
+      "category": "Addition",
+      "points": 200,
+      "prompt": "What is 86 + 38?",
+      "answer": "124"
+    },
+    {
+      "category": "Addition",
+      "points": 300,
+      "prompt": "What is 472 + 19?",
+      "answer": "491"
+    },
+    {
+      "category": "Addition",
+      "points": 400,
+      "prompt": "What is 599 + 352?",
+      "answer": "951"
+    },
+    {
+      "category": "Subtraction",
+      "points": 100,
+      "prompt": "What is 95 − 17?",
+      "answer": "78"
+    },
+    {
+      "category": "Subtraction",
+      "points": 200,
+      "prompt": "What is 153 − 56?",
+      "answer": "97"
+    },
+    {
+      "category": "Subtraction",
+      "points": 300,
+      "prompt": "What is 395 − 38?",
+      "answer": "357"
+    },
+    {
+      "category": "Subtraction",
+      "points": 400,
+      "prompt": "What is 816 − 547?",
+      "answer": "269"
+    },
+    {
+      "category": "Multiplication",
+      "points": 100,
+      "prompt": "What is 12 × 8?",
+      "answer": "96"
+    },
+    {
+      "category": "Multiplication",
+      "points": 200,
+      "prompt": "What is 51 × 3?",
+      "answer": "153"
+    },
+    {
+      "category": "Multiplication",
+      "points": 300,
+      "prompt": "What is 87 × 5?",
+      "answer": "435"
+    },
+    {
+      "category": "Multiplication",
+      "points": 400,
+      "prompt": "What is 135 × 5?",
+      "answer": "675"
+    },
+    {
+      "category": "Division",
+      "points": 100,
+      "prompt": "What is 45 ÷ 3?",
+      "answer": "15"
+    },
+    {
+      "category": "Division",
+      "points": 200,
+      "prompt": "What is 238 ÷ 7?",
+      "answer": "34"
+    },
+    {
+      "category": "Division",
+      "points": 300,
+      "prompt": "What is 426 ÷ 3?",
+      "answer": "142"
+    },
+    {
+      "category": "Division",
+      "points": 400,
+      "prompt": "What is 938 ÷ 7?",
+      "answer": "134"
+    },
+    {
+      "category": "Missing Number",
+      "points": 100,
+      "prompt": "? + 80 = 108",
+      "answer": "28"
+    },
+    {
+      "category": "Missing Number",
+      "points": 200,
+      "prompt": "? − 101 = 152",
+      "answer": "253"
+    },
+    {
+      "category": "Missing Number",
+      "points": 300,
+      "prompt": "? × 7 = 217",
+      "answer": "31"
+    },
+    {
+      "category": "Missing Number",
+      "points": 400,
+      "prompt": "? ÷ 4 = 118",
+      "answer": "472"
+    }
+  ]
+}

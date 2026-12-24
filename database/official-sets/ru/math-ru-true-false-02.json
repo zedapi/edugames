@@ -1,0 +1,98 @@
+{
+  "source": "math-ru-true-false-02",
+  "game_key": "true_false",
+  "title": "Математика: Верные и неверные равенства 2 — Легко",
+  "description": "Верно ли равенство? Набор 2: 20 примеров на сложение, вычитание, умножение и деление в пределах 100 для 1–4 классов.",
+  "language": "ru",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "indexed": false,
+  "questions": [
+    {
+      "prompt": "19 + 38 = 57",
+      "correct": true
+    },
+    {
+      "prompt": "37 − 30 = 7",
+      "correct": true
+    },
+    {
+      "prompt": "39 + 38 = 67",
+      "correct": false
+    },
+    {
+      "prompt": "45 + 43 = 88",
+      "correct": true
+    },
+    {
+      "prompt": "8 × 4 = 33",
+      "correct": false
+    },
+    {
+      "prompt": "3 × 7 = 21",
+      "correct": true
+    },
+    {
+      "prompt": "95 − 69 = 16",
+      "correct": false
+    },
+    {
+      "prompt": "12 ÷ 3 = 5",
+      "correct": false
+    },
+    {
+      "prompt": "8 × 7 = 57",
+      "correct": false
+    },
+    {
+      "prompt": "12 ÷ 6 = 2",
+      "correct": true
+    },
+    {
+      "prompt": "8 × 6 = 48",
+      "correct": true
+    },
+    {
+      "prompt": "27 ÷ 9 = 4",
+      "correct": false
+    },
+    {
+      "prompt": "42 − 9 = 33",
+      "correct": true
+    },
+    {
+      "prompt": "24 ÷ 4 = 6",
+      "correct": true
+    },
+    {
+      "prompt": "10 ÷ 5 = 1",
+      "correct": false
+    },
+    {
+      "prompt": "94 − 32 = 62",
+      "correct": true
+    },
+    {
+      "prompt": "8 × 3 = 32",
+      "correct": false
+    },
+    {
+      "prompt": "18 − 2 = 17",
+      "correct": false
+    },
+    {
+      "prompt": "30 + 13 = 42",
+      "correct": false
+    },
+    {
+      "prompt": "46 + 45 = 91",
+      "correct": true
+    }
+  ]
+}
