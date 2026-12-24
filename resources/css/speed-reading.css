@@ -1,4 +1,5 @@
 @import '../css/components/game-play-topbar.css';
+@import '../css/components/game-setup.css';
 
 .sread-board {
     display: flex;
@@ -309,134 +310,26 @@ html.dark .sread-board::before {
     color: var(--color-brand-200);
 }
 
-.sread-prepare {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-}
-
-.sread-prepare__passage {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    border-radius: var(--radius-xl);
-    background-color: var(--color-gray-50);
-    padding: 12px 14px;
-}
-
-.dark .sread-prepare__passage {
-    background-color: var(--color-gray-800);
-}
-
-.sread-prepare__cover {
-    display: inline-flex;
-    height: 40px;
-    width: 40px;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-lg);
-    background-color: var(--color-brand-50);
-    color: var(--color-brand-500);
-}
-
-.dark .sread-prepare__cover {
-    background-color: color-mix(in srgb, var(--color-brand-500) 18%, transparent);
-    color: var(--color-brand-300);
-}
-
-.sread-prepare__title {
-    display: block;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--color-gray-900);
-}
-
-.dark .sread-prepare__title {
-    color: var(--color-white);
-}
-
-.sread-prepare__meta {
-    display: block;
-    margin-top: 2px;
-    font-size: 13px;
-    color: var(--color-gray-500);
-}
-
-.sread-prepare__label {
-    margin-bottom: 8px;
-    display: block;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--color-gray-700);
-}
-
-.dark .sread-prepare__label,
-.dark .sread-prepare__meta {
-    color: var(--color-gray-300);
-}
-
 .dark .sread-prepare__hint {
     color: var(--color-gray-400);
-}
-
-.sread-duration--pair {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .sread-duration__option {
     gap: 6px;
 }
 
-/* UX-011: a short viewport scrolls the dialog's own body rather than pushing its
-   title and actions out of the centred wrapper. The second bound is the panel's own:
-   the panel clips what overflows it, so a body allowed to stand taller than the room
-   the header, the actions and the wrapper's padding leave is cut off, not scrolled. */
-.sread-prepare {
-    max-height: min(62dvh, calc(100dvh - 15rem));
-    overflow-y: auto;
-}
-
-/* The two dialogs a reading opens carry the whole screen on a computer: the panel owns
-   its width here, which is why both pass an empty max-width utility. */
-.sread-dialog {
-    max-width: 32rem;
-}
-
+/* The result dialog carries the whole screen on a computer: the panel owns its width
+   here, which is why it passes an empty max-width utility. */
 .sread-dialog--result {
     max-width: 30rem;
 }
+
 .sread-prepare__hint {
     margin-top: 8px;
     font-size: 12px;
     color: var(--color-gray-500);
 }
 
-.sread-prepare__note {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    border-radius: var(--radius-lg);
-    background-color: var(--color-brand-50);
-    padding: 10px 12px;
-    font-size: 13px;
-    color: var(--color-brand-700);
-}
-
-.dark .sread-prepare__note {
-    background-color: color-mix(in srgb, var(--color-brand-500) 14%, transparent);
-    color: var(--color-brand-200);
-}
-
-.sread-prepare__note--warning {
-    background-color: var(--color-warning-50);
-    color: var(--color-warning-700);
-}
-
-.dark .sread-prepare__note--warning {
-    background-color: color-mix(in srgb, var(--color-warning-500) 16%, transparent);
-    color: var(--color-warning-300);
-}
 
 /* The provenance line states a fact about how the marks were made, so it borrows the
    notice's geometry and none of its warning palette. */
@@ -685,24 +578,6 @@ html.dark .sread-board::before {
     background-color: var(--color-gray-800);
 }
 
-.sread-field {
-    display: block;
-    width: 100%;
-    min-height: 44px;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--color-gray-200);
-    background-color: var(--color-white);
-    padding: 10px 14px;
-    font-size: 15px;
-    color: var(--color-gray-800);
-}
-
-.dark .sread-field {
-    border-color: var(--color-gray-700);
-    background-color: var(--color-gray-900);
-    color: var(--color-white);
-}
-
 .sread-hint {
     display: inline-flex;
     align-self: center;
@@ -843,7 +718,7 @@ html.dark .sread-board::before {
         /* A plain length, never a percentage: substituted into `min-height` a percentage
            resolves against the container's height, which made the floor a function of the
            viewport's height instead of the panel's width. */
-        --sread-dialog-max: 64rem;
+        --sread-dialog-max: 54rem;
 
         width: min(var(--sread-dialog-max), 100%);
         max-width: min(var(--sread-dialog-max), 100%);
@@ -853,26 +728,10 @@ html.dark .sread-board::before {
         max-height: calc(100dvh - 3rem);
     }
 
-    .sread-dialog--result {
-        --sread-dialog-max: 54rem;
-    }
-
     /* The panel has a height of its own here, so its body takes the room left over:
        without this the actions row floats above the panel's own floor. */
     .sread-dialog > [data-modal-body] {
         flex-grow: 1;
-    }
-
-    .sread-prepare {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        align-content: start;
-        gap: 18px 24px;
-    }
-
-    .sread-prepare > .sread-prepare__passage,
-    .sread-prepare > .sread-prepare__note {
-        grid-column: 1 / -1;
     }
 
     .sread-result {

@@ -463,7 +463,8 @@ window.speedReadingBoard = (config = {}) => ({
             this.phase = 'ready';
             this.prepareOpen = true;
             // The page notice sits under the dialog's dim, so the dialog states it too.
-            this.setMessage(payload?.message || config.messages?.saveFailed || '');
+            const explained = Boolean(payload?.code || payload?.errors);
+            this.setMessage((explained && payload.message) || config.messages?.startFailed || '');
             // The microphone was acquired in the confirm click: no reading follows this
             // answer, so nothing may keep it open behind the dialog.
             this.abandonSpeech();
