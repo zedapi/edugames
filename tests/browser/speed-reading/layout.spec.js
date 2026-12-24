@@ -102,7 +102,7 @@ test.describe('the reading screen', () => {
         const dialog = page.getByRole('dialog').filter({ hasText: /./ }).first();
         await expect(dialog).toBeVisible();
 
-        const oneMinute = dialog.locator('.game-setup__options:not(.game-setup__options--pair) .game-setup__option').first();
+        const oneMinute = dialog.locator('.game-setup__options--time .game-setup__option').nth(1);
         await oneMinute.click();
         await expect(oneMinute).toHaveAttribute('aria-pressed', 'true');
 

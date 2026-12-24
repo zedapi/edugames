@@ -110,8 +110,8 @@ return [
         'mode_locked_action' => 'Ovoz bilan — pullik tariflarda, narxlar sahifasini ochadi',
         'mode_spent' => 'Bugungi ovozli o\'qish vaqti tugadi. Ertaga yangilanadi.',
         'mode_spent_action' => 'Ovoz bilan — bugungi vaqt tugadi',
-        'mode_blocked' => 'Brauzer bu sayt uchun mikrofonni to\'smoqda. Qayta ovoz bilan o\'qish uchun brauzer sozlamalarida ruxsat bering.',
-        'mode_blocked_action' => 'Ovoz bilan — brauzer bu sayt uchun mikrofonni to\'smoqda',
+        'mode_blocked' => 'Mikrofon ishlamayapti. Uni ulang yoki brauzer sozlamalarida ruxsat bering, so\'ng sahifani yangilang.',
+        'mode_blocked_action' => 'Ovoz bilan — mikrofon ishlamayapti',
         'recording' => 'Yozilmoqda',
         'recording_off' => 'Mikrofon o\'chiq',
         'stop_reading' => 'O\'qishni tugatish',
@@ -205,5 +205,6 @@ return [
         'run_too_long' => "O'qish juda uzoq davom etdi, natija saqlanmadi. Qaytadan boshlang.",
         'topic_required' => 'Matn mavzusini yozing.',
         'save_failed' => 'Natijani saqlab bo\'lmadi. Qaytadan urinib ko\'ring.',
+        'start_failed' => 'O\'qishni boshlab bo\'lmadi. Internetni tekshirib, qayta urinib ko\'ring.',
     ],
 ];

@@ -38,7 +38,7 @@
 
 <template x-teleport="body">
     <div
-        x-data="uiModal({ close() { {{ $cancel }} }, initialFocus: '{{ $initialFocus }}', closeWatcher: {{ $closeWatcher ? 'true' : 'false' }} })"
+        x-data="uiModal({ close() { {{ $cancel }} }, initialFocus: {{ \Illuminate\Support\Js::from($initialFocus) }}, closeWatcher: {{ $closeWatcher ? 'true' : 'false' }} })"
         x-effect="sync(Boolean({{ $open }}))"
         x-show="{{ $open }}"
         x-cloak

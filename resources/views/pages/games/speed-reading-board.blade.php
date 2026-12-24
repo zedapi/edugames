@@ -36,6 +36,7 @@
             messages: {
                 signInToSave: @js(__('speed_reading.errors.sign_in_to_save')),
                 saveFailed: @js(__('speed_reading.errors.save_failed')),
+                startFailed: @js(__('speed_reading.errors.start_failed')),
                 noWordsMarked: @js(__('speed_reading.errors.no_words_marked')),
                 correct: @js(__('speed_reading.board.state_correct')),
                 error: @js(__('speed_reading.board.state_error')),
@@ -216,7 +217,7 @@
             </section>
 
             <p class="sread-hint" x-cloak x-show="phase === 'running' && !readAloudRun">
-                <x-menu.icon name="feather" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                <x-menu.icon name="tap" class="h-4 w-4 shrink-0" aria-hidden="true" />
                 {{ __('speed_reading.board.mode_hint') }}
             </p>
 
@@ -487,7 +488,10 @@
             </div>
 
             <x-slot:actions>
-                <p class="game-setup__alert" role="status" x-cloak x-show="message !== ''" x-text="message"></p>
+                <p class="game-setup__alert" role="status" x-cloak x-show="message !== ''">
+                    <x-menu.icon name="warning" class="h-5 w-5" aria-hidden="true" />
+                    <span x-text="message"></span>
+                </p>
                 <button type="button" class="game-setup__cancel" data-modal-cancel x-on:click="cancelPrepare()">
                     {{ __('speed_reading.actions.cancel') }}
                 </button>

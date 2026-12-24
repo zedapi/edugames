@@ -110,8 +110,8 @@ return [
         'mode_locked_action' => 'Read aloud — part of the paid plans, opens the pricing page',
         'mode_spent' => 'The read-aloud time for today is used up. It returns tomorrow.',
         'mode_spent_action' => 'Read aloud — the time for today is used up',
-        'mode_blocked' => 'The browser is blocking the microphone for this site. Allow it in the browser\'s site settings to read aloud again.',
-        'mode_blocked_action' => 'Read aloud — the browser is blocking the microphone for this site',
+        'mode_blocked' => 'The microphone is not available. Connect it or allow it in the browser settings, then reload the page.',
+        'mode_blocked_action' => 'Read aloud — the microphone is not available',
         'recording' => 'Recording',
         'recording_off' => 'Microphone off',
         'stop_reading' => 'Stop reading',
@@ -205,5 +205,6 @@ return [
         'run_too_long' => 'The reading ran too long, so nothing was stored. Start it again.',
         'topic_required' => 'Name the topic of the passage.',
         'save_failed' => 'The result could not be saved. Try again.',
+        'start_failed' => 'The reading could not start. Check your connection and try again.',
     ],
 ];

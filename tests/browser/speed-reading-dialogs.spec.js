@@ -342,9 +342,67 @@ test.describe('laptop (1366x641)', () => {
             await open(page, state);
             await settled(page);
 
-            const hidden = await page.locator('.game-setup [data-modal-body]').evaluate((node) => node.scrollHeight - node.clientHeight);
+            const hidden = await page.locator('.game-setup').evaluate((panel) => {
+                const body = panel.querySelector('[data-modal-body]');
+                const wrapper = panel.parentElement;
 
-            expect(hidden).toBeLessThanOrEqual(1);
+                return [body.scrollHeight - body.clientHeight, wrapper.scrollHeight - wrapper.clientHeight, body.scrollWidth - body.clientWidth];
+            });
+
+            expect(Math.max(...hidden)).toBeLessThanOrEqual(1);
         });
     }
+});
+
+test.describe('a start the server never answered', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test('brings the dialog back with the reason in view, not a lost result', async ({ page }) => {
+        await open(page, 'uz_read_aloud');
+        await settled(page);
+        await page.route('**/start', (route) => route.abort());
+        await page.locator('.game-setup__start').click();
+        await expect(page.locator('.sread-countdown')).toBeVisible();
+
+        const alert = page.locator('.game-setup__alert');
+        await expect(alert).toBeInViewport({ ratio: 1, timeout: 10000 });
+        await expect(alert).toContainText("O'qishni boshlab bo'lmadi.");
+    });
+
+    test('the typed name reaches the board', async ({ page }) => {
+        await open(page, 'uz_read_aloud');
+        await page.locator('#speed-reading-reader').fill('Anvar');
+
+        expect(await page.evaluate(() => document.querySelector('.sread-board')._x_dataStack[0].readerName)).toBe('Anvar');
+    });
+});
+
+test.describe('phone with browser bars (390x664)', () => {
+    test.use({ viewport: { width: 390, height: 664 } });
+
+    for (const state of ['uz_read_aloud', 'de_read_aloud', 'ru_read_aloud', 'en_read_aloud', 'es_read_aloud']) {
+        test(`the fold shows that more settings follow in ${state}`, async ({ page }) => {
+            await open(page, state);
+            await settled(page);
+
+            const peek = await page.evaluate(() => document.querySelector('[data-modal-actions]:has(.game-setup__start)').getBoundingClientRect().top
+                - document.querySelector('.game-setup__label--sound').getBoundingClientRect().top);
+
+            expect(peek).toBeGreaterThanOrEqual(16);
+        });
+    }
+});
+
+test.describe('a guest on a computer (1440x900)', () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+
+    test('a group without a neighbour takes the whole row', async ({ page }) => {
+        await open(page, 'uz_locked');
+        await settled(page);
+
+        const widths = await page.locator('.game-setup__body').evaluate((body) => [body.firstElementChild, body.lastElementChild]
+            .map((node) => Math.round(node.getBoundingClientRect().width)));
+
+        expect(widths[1]).toBe(widths[0]);
+    });
 });

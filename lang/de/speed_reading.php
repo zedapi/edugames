@@ -110,8 +110,8 @@ return [
         'mode_locked_action' => 'Vorlesen — in den kostenpflichtigen Tarifen, öffnet die Preisseite',
         'mode_spent' => 'Die Vorlesezeit für heute ist aufgebraucht. Morgen steht sie wieder zur Verfügung.',
         'mode_spent_action' => 'Vorlesen — die Zeit für heute ist aufgebraucht',
-        'mode_blocked' => 'Der Browser sperrt das Mikrofon für diese Website. Erlauben Sie es in den Website-Einstellungen des Browsers, um wieder vorzulesen.',
-        'mode_blocked_action' => 'Vorlesen — der Browser sperrt das Mikrofon für diese Website',
+        'mode_blocked' => 'Das Mikrofon ist nicht verfügbar. Schließen Sie es an oder erlauben Sie es im Browser und laden Sie die Seite neu.',
+        'mode_blocked_action' => 'Vorlesen — das Mikrofon ist nicht verfügbar',
         'recording' => 'Aufnahme läuft',
         'recording_off' => 'Mikrofon aus',
         'stop_reading' => 'Lesen beenden',
@@ -205,5 +205,6 @@ return [
         'run_too_long' => 'Die Messung lief zu lange, es wurde nichts gespeichert. Beginnen Sie neu.',
         'topic_required' => 'Nennen Sie das Thema des Textes.',
         'save_failed' => 'Das Ergebnis konnte nicht gespeichert werden. Versuchen Sie es erneut.',
+        'start_failed' => 'Das Lesen konnte nicht gestartet werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
     ],
 ];

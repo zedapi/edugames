@@ -110,8 +110,8 @@ return [
         'mode_locked_action' => 'En voz alta — forma parte de los planes de pago, abre la página de precios',
         'mode_spent' => 'El tiempo de lectura en voz alta de hoy se ha agotado. Vuelve mañana.',
         'mode_spent_action' => 'En voz alta — el tiempo de hoy se ha agotado',
-        'mode_blocked' => 'El navegador bloquea el micrófono para este sitio. Permítalo en la configuración del sitio del navegador para volver a leer en voz alta.',
-        'mode_blocked_action' => 'En voz alta — el navegador bloquea el micrófono para este sitio',
+        'mode_blocked' => 'El micrófono no está disponible. Conéctelo o permítalo en el navegador y recargue la página.',
+        'mode_blocked_action' => 'En voz alta — el micrófono no está disponible',
         'recording' => 'Grabando',
         'recording_off' => 'Micrófono apagado',
         'stop_reading' => 'Terminar la lectura',
@@ -205,5 +205,6 @@ return [
         'run_too_long' => 'La lectura duró demasiado, así que no se guardó nada. Empiécela de nuevo.',
         'topic_required' => 'Indique el tema del texto.',
         'save_failed' => 'No se ha podido guardar el resultado. Inténtelo de nuevo.',
+        'start_failed' => 'No se ha podido empezar la lectura. Compruebe la conexión e inténtelo de nuevo.',
     ],
 ];

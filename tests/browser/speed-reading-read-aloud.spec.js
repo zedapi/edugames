@@ -425,7 +425,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 640 }
                         && box(node).right <= window.innerWidth + 1;
 
                     const controls = [...panel.querySelectorAll('button, a, input, select, textarea')].filter(standing);
-                    const start = controls.find((node) => node.closest('[data-modal-actions]'));
+                    const start = controls.find((node) => node.matches('.game-setup__start'));
 
                     return {
                         groupStanding: standing(group),

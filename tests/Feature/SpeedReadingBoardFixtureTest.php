@@ -326,7 +326,7 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         ->toContain('--app-cookie-consent-reserve')
         ->toContain('</script>');
 
-    expect($boards['uz'])->toContain('sread-prepare')
+    expect($boards['uz'])->toContain('game-setup__body')
         ->toContain('sread-result__headline')
         ->toContain('sread-word');
 
