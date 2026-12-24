@@ -95,12 +95,14 @@
                         </div>
                     </div>
                     <p class="dashboard-page-subtitle">{{ __('billing.result.'.$state.'.message') }}</p>
-                    @error('intent')
-                        <p class="mt-2 flex items-start gap-1.5 text-sm text-error-600 dark:text-error-400" role="alert">
-                            <x-menu.icon name="warning" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span class="min-w-0">{{ $message }}</span>
-                        </p>
-                    @enderror
+                    @if (in_array($state, ['pending', 'expired', 'overtaken'], true))
+                        @error('intent')
+                            <p class="mt-2 flex items-start gap-1.5 text-sm text-error-600 dark:text-error-400" role="alert">
+                                <x-menu.icon name="warning" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span class="min-w-0">{{ $message }}</span>
+                            </p>
+                        @enderror
+                    @endif
                 </div>
 
                 <div class="dashboard-page-actions">

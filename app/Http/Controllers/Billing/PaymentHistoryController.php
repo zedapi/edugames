@@ -147,17 +147,13 @@ class PaymentHistoryController extends Controller
             ->first();
 
         $state = $this->resolveResultState($intent);
-        if ($state === 'pending' && $intent !== null) {
-            $verdict = match (true) {
-                $checkout->isRefusedForGood($intent) => 'expired',
-                $checkout->isOvertaken($intent) => 'overtaken',
-                default => null,
-            };
+        if ($intent !== null && in_array($state, ['pending', 'expired'], true)) {
+            $verdict = $checkout->returnState($intent);
 
-            if ($verdict !== null) {
+            if ($verdict !== $state) {
                 $intent = $intent->fresh(['plan.features', 'provider', 'payment', 'subscription']);
                 $current = $this->resolveResultState($intent);
-                $state = $current === 'pending' ? $verdict : $current;
+                $state = in_array($current, ['pending', 'expired'], true) ? $verdict : $current;
             }
         }
 
@@ -175,7 +171,7 @@ class PaymentHistoryController extends Controller
             'subscription' => $intent?->subscription,
             'payment' => $payment,
             'resumable' => $state === 'pending' && $intent !== null && $checkout->isResumable($intent),
-            'restartable' => $state === 'pending' && $intent !== null && ! $checkout->hasChargeTransaction($intent),
+            'restartable' => $state === 'pending' && $intent !== null && ! $checkout->chargeMayBeInFlight($intent),
         ]);
     }
 

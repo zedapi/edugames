@@ -584,3 +584,63 @@ it('records a licence payment whose seated owner closed the account before confi
         ->and($intent->payment->fresh()->status->value)->toBe('paid')
         ->and(App\Models\NotificationRecipient::query()->where('user_id', $owner->getKey())->whereHas('notification', fn ($notice) => $notice->where('message_key', 'like', 'notifications.billing.payment_%'))->count())->toBe(0);
 })->with(['deferred' => true, 'activated' => false]);
+
+function deferredLicencePayment(User $owner): PaymentIntent
+{
+    $organization = OrganizationTestSupport::organization($owner);
+    $licence = OrganizationTestSupport::licence($organization, 3);
+    $licence->forceFill(['seats_used' => 5])->save();
+    $intent = licenceIntegrityIntent($owner, (int) $licence->getKey(), 3, 19_900_000);
+    test()->travel(5)->minutes();
+    app(CheckoutService::class)->confirmPaid($intent, 'ext-deferred-words', []);
+
+    return $intent->fresh(['payment']);
+}
+
+it('words the deferred licence notices in the owner\'s language', function (string $locale, string $pageTitle, string $pageMessage, string $noticeTitle, string $before, string $after): void {
+    $owner = User::factory()->create(['locale' => $locale]);
+    $intent = deferredLicencePayment($owner);
+
+    $notice = App\Models\Notification::query()->where('message_key', 'notifications.billing.payment_licence_deferred_message')->sole();
+
+    expect($notice->title)->toBe($noticeTitle)
+        ->and($notice->message)->toBe($before.App\Support\Money::fromMinor(19_900_000, 'UZS').$after.$intent->payment->displayReference().'</code>.');
+
+    $this->actingAs($owner)
+        ->get(route('payments.return', ['locale' => $locale, 'provider' => 'paynet', 'intent' => $intent->public_id]))
+        ->assertOk()
+        ->assertSee($pageTitle)
+        ->assertSee($pageMessage);
+})->with([
+    'uz' => [
+        'uz',
+        "To'lov maktab litsenziyasiga hali qo'llanmadi",
+        "To'lov qabul qilindi, lekin u maktab litsenziyasiga hali qo'llanmadi. Yordam markaziga murojaat qiling.",
+        "To'lov qabul qilindi, maktab litsenziyasiga hali qo'llanmadi",
+        "To'lovingiz (",
+        " so'm) qabul qilindi, lekin u maktab litsenziyasiga hali qo'llanmadi. Yordam markaziga murojaat qiling. To'lov ID: <code>",
+    ],
+    'ru' => [
+        'ru',
+        'Платёж ещё не применён к школьной лицензии',
+        'Платёж получен, но он ещё не применён к школьной лицензии. Обратитесь в поддержку.',
+        'Платёж получен, но ещё не применён к школьной лицензии',
+        'Ваш платёж ',
+        ' сум получен, но он ещё не применён к школьной лицензии. Обратитесь в поддержку. ID платежа: <code>',
+    ],
+]);
+
+it('queues the paid analytics goal once for a deferred licence payment', function (): void {
+    $owner = User::factory()->create();
+    $intent = deferredLicencePayment($owner);
+    $url = route('payments.return', ['locale' => 'uz', 'provider' => 'paynet', 'intent' => $intent->public_id]);
+    $goals = function () use ($url, $owner): array {
+        $html = $this->actingAs($owner)->get($url)->assertOk()->assertViewHas('state', 'licence_deferred')->getContent();
+        preg_match('/\bgoals:\s*(\[[^\]]*\])/', $html, $matches);
+
+        return $matches === [] ? [] : json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR);
+    };
+
+    expect($goals())->toBe([App\Support\AnalyticsGoals::CHECKOUT_PAID])
+        ->and($goals())->toBe([]);
+});

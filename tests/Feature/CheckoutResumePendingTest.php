@@ -421,15 +421,18 @@ it('calls an order overtaken by the buyer\'s other order neither expired nor pay
         ->assertJsonPath('errors.intent.0.message', __('billing.errors.order_overtaken'));
 })->with(['promo', 'upgrade']);
 
-it('calls a refused order with no later purchase of the buyer expired', function (): void {
+it('calls a refused order with no later purchase of the buyer expired', function (int $usesCount, int $redeemedByUser): void {
     $user = User::factory()->create(['email_verified_at' => now()]);
-    $intent = promoOrderFor($user, 5, 5, 0);
+    $intent = promoOrderFor($user, $usesCount, 5, $redeemedByUser);
 
     $this->actingAs($user)
         ->get('/uz/payments/return/click?intent='.$intent->public_id)
         ->assertOk()
         ->assertViewHas('state', 'expired');
-});
+})->with([
+    'global limit spent' => [5, 0],
+    'per-user limit spent' => [1, 1],
+]);
 
 it('offers the plans instead of a refresh once resuming a pending order was refused', function (): void {
     $user = User::factory()->create(['email_verified_at' => now()]);
@@ -459,4 +462,193 @@ it('does not send a buyer to a new purchase while the provider holds the payment
 
     expect(mainContent($response->getContent()))->not->toContain('/uz/pricing')
         ->toContain(e(__('billing.result.cta_refresh', [], 'uz')));
+});
+
+function openChargeFor(PaymentIntent $intent, array $overrides = []): PaymentTransaction
+{
+    return PaymentTransaction::query()->create(array_merge([
+        'payment_id' => $intent->payment->getKey(),
+        'provider_id' => $intent->provider_id,
+        'external_id' => 'click-open-'.$intent->getKey(),
+        'type' => 'charge',
+        'status' => 'prepared',
+        'amount_minor' => (int) $intent->amount_minor,
+    ], $overrides));
+}
+
+function expireOrder(PaymentIntent $intent): PaymentIntent
+{
+    $intent->forceFill(['status' => 'expired', 'expires_at' => now()->subMinute()])->save();
+    $intent->payment->forceFill(['status' => 'expired'])->save();
+
+    return $intent->fresh(['payment', 'provider', 'plan']);
+}
+
+function returnPage(PaymentIntent $intent): string
+{
+    return '/uz/payments/return/click?intent='.$intent->public_id;
+}
+
+it('tells an expired order\'s buyer what happened on the sibling order', function (string $case, string $state): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $older = pendingIntentFor($user);
+    $this->travel(1)->minutes();
+    $newer = pendingIntentFor($user);
+    $older = expireOrder($older);
+
+    if ($case === 'sibling paid') {
+        $newer->payment->forceFill(['status' => 'paid'])->save();
+    } else {
+        openChargeFor($case === 'own open charge' ? $older : $newer);
+    }
+
+    $main = mainContent($this->actingAs($user)->get(returnPage($older))->assertOk()->assertViewHas('state', $state)->getContent());
+
+    expect($main)->not->toContain('/pricing');
+})->with([
+    'sibling paid' => ['sibling paid', 'overtaken'],
+    'sibling open charge' => ['sibling open charge', 'pending'],
+    'own open charge' => ['own open charge', 'pending'],
+]);
+
+it('keeps an expired order with nothing behind it expired with a way to start over', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = expireOrder(pendingIntentFor($user));
+
+    $main = mainContent($this->actingAs($user)->get(returnPage($intent))->assertOk()->assertViewHas('state', 'expired')->getContent());
+
+    expect($main)->toContain('/uz/pricing');
+});
+
+it('answers a resume past expiry with the pending message while the sibling order is being confirmed', function (string $status): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = pendingIntentFor($user, 'click', ['expires_at' => now()->subMinute(), 'status' => $status]);
+    openChargeFor(pendingIntentFor($user));
+
+    $main = mainContent($this->actingAs($user)
+        ->followingRedirects()
+        ->from(returnPage($intent))
+        ->post('/uz/checkout/resume', ['intent' => $intent->public_id])
+        ->assertOk()
+        ->assertViewHas('state', 'pending')
+        ->assertDontSee(__('billing.errors.payment_session_expired', [], 'uz'))
+        ->getContent());
+
+    expect($main)->toContain(e(__('billing.result.pending.message', [], 'uz')))
+        ->toContain('role="alert"')
+        ->not->toContain('/pricing');
+})->with(['pending', 'expired']);
+
+it('withholds the continue button only while a sibling charge is open and recent', function (string $case, bool $offered): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $sibling = pendingIntentFor($user);
+    $charge = openChargeFor($sibling);
+
+    if ($case === 'cancelled') {
+        $charge->forceFill(['status' => 'cancelled'])->save();
+    } elseif ($case === 'stale') {
+        $charge->forceFill(['created_at' => now()->subHours(25)])->save();
+    }
+
+    $intent = pendingIntentFor($user);
+
+    $this->actingAs($user)
+        ->get(returnPage($intent))
+        ->assertOk()
+        ->assertViewHas('state', 'pending')
+        ->assertViewHas('resumable', $offered);
+})->with([
+    'open' => ['open', false],
+    'cancelled' => ['cancelled', true],
+    'stale' => ['stale', true],
+]);
+
+it('ignores another account\'s open charge', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = pendingIntentFor($user);
+    openChargeFor(pendingIntentFor(User::factory()->create(['email_verified_at' => now()])));
+
+    $this->actingAs($user)
+        ->get(returnPage($intent))
+        ->assertOk()
+        ->assertViewHas('state', 'pending')
+        ->assertViewHas('resumable', true);
+
+    $expired = expireOrder($intent);
+
+    $this->get(returnPage($expired))->assertOk()->assertViewHas('state', 'expired');
+});
+
+it('shows no refusal text when a paid order is resumed', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = pendingIntentFor($user);
+    $intent->forceFill(['status' => 'paid'])->save();
+    $intent->payment->forceFill(['status' => 'paid'])->save();
+
+    $this->actingAs($user)
+        ->followingRedirects()
+        ->from(returnPage($intent))
+        ->post('/uz/checkout/resume', ['intent' => $intent->public_id])
+        ->assertOk()
+        ->assertViewHas('state', 'paid')
+        ->assertDontSee(__('billing.errors.order_overtaken', [], 'uz'))
+        ->assertDontSee(__('billing.errors.payment_session_expired', [], 'uz'));
+});
+
+it('keeps the older order pending after Click books the shared reference on the newer one', function (): void {
+    config([
+        'edugames.payments.click.service_id' => 'service-1',
+        'edugames.payments.click.secret_key' => 'click-secret',
+        'edugames.payments.click.allowed_ips' => [],
+    ]);
+    $user = User::factory()->create(['email_verified_at' => now(), 'username' => 'shared-click-buyer']);
+    $binding = ['metadata' => ['provider_binding' => [
+        'merchant_trans_id' => $user->username,
+        'transaction_param' => $user->username,
+        'order_id' => $user->username,
+    ]]];
+    $older = pendingIntentFor($user, 'click', $binding);
+    $this->travel(1)->minutes();
+    $newer = pendingIntentFor($user, 'click', $binding);
+
+    $prepare = [
+        'click_trans_id' => 51001,
+        'service_id' => 'service-1',
+        'click_paydoc_id' => 61001,
+        'merchant_trans_id' => $user->username,
+        'amount' => \App\Support\Money::major((int) $older->amount_minor),
+        'action' => 0,
+        'sign_time' => (string) now()->timestamp,
+    ];
+    $prepare['sign_string'] = signClickWebhook($prepare, 'click-secret');
+
+    $this->postJson('/payments/click/webhook', $prepare)->assertOk()->assertJsonPath('error', 0);
+
+    expect(PaymentTransaction::query()->sole()->payment_id)->toBe($newer->payment->getKey());
+
+    $main = mainContent($this->actingAs($user)
+        ->get(returnPage($older))
+        ->assertOk()
+        ->assertViewHas('state', 'pending')
+        ->assertViewHas('resumable', false)
+        ->assertViewHas('restartable', false)
+        ->getContent());
+
+    expect($main)->not->toContain('/pricing');
+
+    $older = expireOrder($older);
+    $main = mainContent($this->get(returnPage($older))->assertOk()->assertViewHas('state', 'pending')->getContent());
+
+    expect($main)->not->toContain('/pricing');
+});
+
+it('does not count another buyer\'s redemption against the per-user promo limit', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = promoOrderFor($user, 1, 5, 0);
+    $other = User::factory()->create(['email_verified_at' => now()]);
+    PromoCodeRedemption::query()->create(['promo_code_id' => data_get($intent->metadata, 'promo.id'), 'user_id' => $other->getKey(), 'plan_id' => $intent->plan_id, 'code' => 'RESUME10', 'amount_before_minor' => 0, 'discount_amount_minor' => 0, 'amount_after_minor' => 0, 'redeemed_at' => now()]);
+
+    $this->actingAs($user)
+        ->postJson('/uz/checkout/resume', ['intent' => $intent->public_id])
+        ->assertOk();
 });

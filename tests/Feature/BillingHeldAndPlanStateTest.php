@@ -444,3 +444,31 @@ it('holds and cancels a subscription a refusal would leave renewing', function (
         ->and(PaymentEvent::query()->where('event', PaymentEvent::WEBHOOK_REFUSED_LEMON_SQUEEZY)->where('context->reason', $refusal)->where('severity', PaymentEvent::SEVERITY_ERROR)->count())->toBe(1);
     Queue::assertPushed(CancelProviderSubscription::class);
 })->with(['subscription_already_linked', 'subscription_returned_to_free', 'subscription_refunded']);
+
+it('stores on a newly held row whether its own payload was already cancelled', function (string $status, bool $ended): void {
+    $user = stateBuyer();
+    $intent = LemonSqueezyTestSupport::startCheckout($user);
+    lsOrder($this, $intent, 'order-a');
+    Subscription::query()->findOrFail($intent->fresh()->subscription_id)->forceFill(['status' => SubscriptionStatus::Refunded->value])->save();
+
+    LemonSqueezyTestSupport::post($this, LemonSqueezyTestSupport::subscriptionCreated($intent, 'sub-held', ['status' => $status]))
+        ->assertOk()
+        ->assertJsonPath('result', 'subscription_refunded');
+
+    expect((bool) byKey('sub-held')->cancel_at_period_end)->toBe($ended);
+})->with(['cancelled' => ['cancelled', true], 'active' => ['active', false]]);
+
+it('falls back to the plan of the running payment that ends last', function (string $earlier, string $later): void {
+    $user = stateBuyer();
+    $first = statePay($user, 'premium');
+    $second = statePay($user, 'premium');
+    $refunded = statePay($user, 'premium');
+    $row = Subscription::query()->findOrFail($refunded->subscription_id);
+    $first->forceFill(['plan_id' => planId($later), 'period_starts_at' => now(), 'period_ends_at' => now()->addYear()])->save();
+    $second->forceFill(['plan_id' => planId($earlier), 'period_starts_at' => now(), 'period_ends_at' => now()->addMonths(2)])->save();
+    grantDays($row->fresh());
+
+    stateRefund($refunded);
+
+    expect($row->fresh()->plan_id)->toBe(planId($later));
+})->with([['vip', 'plus'], ['plus', 'vip']]);

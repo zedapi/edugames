@@ -80,3 +80,18 @@ it('says in the ban and unban dialogs what happens to automatic renewal', functi
 
     expect($dialog())->toContain('Automatic renewal stays off.');
 });
+
+it('switches card renewal off at an admin delete and leaves it off after a restore', function (): void {
+    $user = User::factory()->create();
+    $card = $this->cardRow($user, now()->subMonth(), now()->addHours(6));
+    $users = app(AdminUserManagementService::class);
+
+    expect($card->fresh()->auto_renew)->toBeTruthy()
+        ->and($users->softDeleteByAdmin($this->admin, $user))->toBeTrue()
+        ->and($card->fresh()->auto_renew)->toBeFalsy();
+
+    $users->restoreByAdmin($this->admin, User::withTrashed()->findOrFail($user->getKey()));
+
+    expect(User::query()->find($user->getKey()))->not->toBeNull()
+        ->and($card->fresh()->auto_renew)->toBeFalsy();
+});

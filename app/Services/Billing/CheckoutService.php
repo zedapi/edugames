@@ -118,6 +118,8 @@ class CheckoutService
 
     private const CARD_CHARGE_STALE_AFTER_HOURS = 48;
 
+    private const CHARGE_IN_FLIGHT_HOURS = 24;
+
     /**
      * Longer than the provider call it spans (30s read plus 10s connect), so the lock cannot
      * expire while a token request is still in flight and let a second submission through.
@@ -4002,7 +4004,7 @@ class CheckoutService
         if (! $this->intentIsResumable($intent)) {
             throw ValidationException::withMessages([
                 'intent' => __(match (true) {
-                    $this->hasChargeTransaction($intent) => 'billing.result.pending.message',
+                    in_array((string) $intent->status, ['pending', 'expired'], true) && $this->chargeMayBeInFlight($intent) => 'billing.result.pending.message',
                     $this->purchaseSettledSince($intent) => 'billing.errors.order_overtaken',
                     default => 'billing.errors.payment_session_expired',
                 }),
@@ -4044,33 +4046,51 @@ class CheckoutService
 
         // A rail that has already opened a transaction against this reference holds the
         // payment: re-opening the link would start a second one for the same purchase.
-        return ! $this->hasChargeTransaction($intent);
+        return ! $this->chargeMayBeInFlight($intent);
     }
 
-    public function isRefusedForGood(PaymentIntent $intent): bool
+    public function returnState(PaymentIntent $intent): string
     {
         $intent->loadMissing(['provider', 'payment']);
+        $status = (string) $intent->status;
 
-        return in_array((string) $intent->provider?->code, self::RESUMABLE_PROVIDERS, true)
-            && (string) $intent->status === 'pending'
-            && $intent->organization_subscription_id === null
-            && ($this->refusesUpgradeCredit($intent) || $this->promoSpent($intent))
-            && ! $this->hasChargeTransaction($intent)
-            && ! $this->purchaseSettledSince($intent);
+        if (! in_array((string) $intent->provider?->code, self::RESUMABLE_PROVIDERS, true)
+            || $intent->organization_subscription_id !== null) {
+            return $status;
+        }
+
+        $refused = $status === 'pending' && ($this->refusesUpgradeCredit($intent) || $this->promoSpent($intent));
+
+        if ($this->chargeMayBeInFlight($intent)) {
+            return 'pending';
+        }
+
+        if ($this->purchaseSettledSince($intent)) {
+            return 'overtaken';
+        }
+
+        return $refused || $status === 'expired' ? 'expired' : 'pending';
     }
 
-    public function isOvertaken(PaymentIntent $intent): bool
+    public function chargeMayBeInFlight(PaymentIntent $intent): bool
     {
-        $intent->loadMissing(['provider', 'payment']);
+        if ((string) $intent->status === 'pending' && $this->hasChargeTransaction($intent)) {
+            return true;
+        }
 
-        return in_array((string) $intent->provider?->code, self::RESUMABLE_PROVIDERS, true)
-            && (string) $intent->status === 'pending'
-            && $intent->organization_subscription_id === null
-            && ! $this->hasChargeTransaction($intent)
-            && $this->purchaseSettledSince($intent);
+        return PaymentTransaction::query()
+            ->where('type', 'charge')
+            ->where('status', 'prepared')
+            ->where('created_at', '>=', now()->subHours(self::CHARGE_IN_FLIGHT_HOURS))
+            ->whereIn('payment_id', Payment::query()
+                ->where('user_id', $intent->user_id)
+                ->whereNull('organization_subscription_id')
+                ->where('status', '!=', 'paid')
+                ->select('id'))
+            ->exists();
     }
 
-    public function hasChargeTransaction(PaymentIntent $intent): bool
+    private function hasChargeTransaction(PaymentIntent $intent): bool
     {
         $paymentId = $intent->payment?->getKey();
 

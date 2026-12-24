@@ -199,8 +199,11 @@ it('breaks ties newest first', function (): void {
 });
 
 it('finds a subscription by its exact number', function (): void {
-    $wanted = subscriptionsListRow('plus', 'payment', now()->subDay(), now()->addMonth());
-    $other = subscriptionsListRow('premium', 'import', now()->subDays(2), now()->addMonth());
+    $owner = fn (string $name): User => User::factory()->create(['name' => $name, 'email' => Str::slug($name).'@example.test', 'email_verified_at' => now()]);
+    $wanted = subscriptionsListRow('plus', 'payment', now()->subDay(), now()->addMonth(), $owner('Wanted Teacher'));
+    $other = subscriptionsListRow('premium', 'import', now()->subDays(2), now()->addMonth(), $owner('Other Teacher'));
+    $wanted->forceFill(['id' => 5])->saveQuietly();
+    $other->forceFill(['id' => 15])->saveQuietly();
 
     $this->actingAs(subscriptionsListSuperadmin(), 'admin');
 
