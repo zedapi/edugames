@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Services\Home\HomeCardContext;
+use App\Services\Home\HomeCardContexts;
 use App\Services\Home\HomeCardExperiment;
 use App\Services\Home\HomeCardPools;
 use Illuminate\Http\Request;
@@ -62,10 +64,36 @@ class HomeCards
     public function __construct(
         private readonly HomeCardExperiment $experiment,
         private readonly HomeCardPools $pools,
+        private readonly HomeCardContexts $contexts,
     ) {}
 
     /**
-     * @return array{variant: string|null, cards: list<HomeCard>, substitutions: list<string>}
+     * @return list<string>
+     */
+    public static function keysFor(string $variant): array
+    {
+        return in_array($variant, [HomeCardExperiment::GAMES_FIXED, HomeCardExperiment::GAMES_RANDOM], true)
+            ? self::MIXED
+            : array_map(fn (string $subject): string => self::DEMO_PREFIX.$subject, array_keys(self::DEMOS));
+    }
+
+    public static function gameFor(string $cardKey): ?string
+    {
+        if (str_starts_with($cardKey, self::DEMO_PREFIX)) {
+            return 'tug_of_war';
+        }
+
+        if ($cardKey === 'colors') {
+            return 'colors';
+        }
+
+        $game = config('home.cards.pools.'.$cardKey.'.game');
+
+        return is_string($game) ? $game : null;
+    }
+
+    /**
+     * @return array{variant: string|null, cards: list<HomeCard>, substitutions: list<string>, context: string|null, day: string|null}
      */
     public function forRequest(Request $request): array
     {
@@ -81,14 +109,15 @@ class HomeCards
             $this->reportFailure($exception);
         }
 
-        return ['variant' => null, 'cards' => $this->subjectCards($locale), 'substitutions' => []];
+        return ['variant' => null, 'cards' => $this->subjectCards($locale), 'substitutions' => [], 'context' => null, 'day' => null];
     }
 
     /**
-     * @return array{variant: string, cards: list<HomeCard>, substitutions: list<string>}
+     * @return array{variant: string, cards: list<HomeCard>, substitutions: list<string>, context: string, day: string}
      */
     private function forBrowser(string $bindingHash, string $locale): array
     {
+        $now = now()->toImmutable();
         $variant = $this->experiment->variantFor($bindingHash);
         $substitutions = [];
         $cards = in_array($variant, [HomeCardExperiment::GAMES_FIXED, HomeCardExperiment::GAMES_RANDOM], true)
@@ -96,11 +125,26 @@ class HomeCards
             : $this->subjectCards($locale);
 
         if (in_array($variant, [HomeCardExperiment::SUBJECTS_RANDOM, HomeCardExperiment::GAMES_RANDOM], true)) {
-            $order = $this->experiment->orderFor($bindingHash, now()->toImmutable(), count($cards));
+            $order = $this->experiment->orderFor($bindingHash, $now, count($cards));
             $cards = array_map(fn (int $position): array => $cards[$position], $order);
         }
 
-        return ['variant' => $variant, 'cards' => $cards, 'substitutions' => $substitutions];
+        $context = new HomeCardContext(
+            $variant,
+            $now->format(HomeCardContext::DAY_FORMAT),
+            $locale,
+            bin2hex(random_bytes(8)),
+            array_map(fn (array $card): array => [$card['key'], $card['target']], $cards),
+            $substitutions,
+        );
+
+        return [
+            'variant' => $variant,
+            'cards' => $cards,
+            'substitutions' => $substitutions,
+            'context' => $this->contexts->issue($context, $bindingHash),
+            'day' => $context->day,
+        ];
     }
 
     /**

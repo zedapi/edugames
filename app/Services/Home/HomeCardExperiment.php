@@ -79,6 +79,11 @@ class HomeCardExperiment
         return $positions;
     }
 
+    public function contextSignature(string $json, string $bindingHash): string
+    {
+        return hash_hmac('sha256', 'home-cards|context|'.$json.'|'.$bindingHash, $this->salt());
+    }
+
     private function draw(string $message): int
     {
         return (int) hexdec(substr(hash_hmac('sha256', 'home-cards|'.$message, $this->salt()), 0, 8));
