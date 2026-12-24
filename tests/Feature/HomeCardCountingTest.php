@@ -692,7 +692,8 @@ it('keeps the first of two cohort records written at the same moment', function 
 
     expect([$first['group'], $first['gate'], $first['language'], $first['day']])->toBe(['games_random', 'soft', 'ru', '20270203'])
         ->and($second)->toBe($first)
-        ->and($this->cards->keys('home-cards:*:limits:*'))->toBe([$this->cards->key('limits:20270203')]);
+        ->and($this->cards->keys('home-cards:*:limits:*'))->toBe([$this->cards->key('limits:20270203')])
+        ->and(Redis::ttl($this->cards->key('limits:20270203')))->toBeGreaterThan(172740)->toBeLessThanOrEqual(172800);
 });
 
 it('labels a browser by the guest limit it stands under', function (bool $gate, array $shares, bool $member, string $label): void {

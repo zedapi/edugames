@@ -461,6 +461,20 @@ it('reads the experiment and the days it is given, and the last 28 days without 
         ->and(homeCardReport(['--to' => 'today'], 1)['text'])->toContain('--to must be a date');
 });
 
+it('reads nothing of another experiment on the same day', function (): void {
+    $empty = 'substituted|pool:jeopardy_math';
+    homeCardStore($this, '2027-02-03', ['games_random|soft|uz' => ['exposed|' => 40], 'games_random||' => [$empty => 9]], ['incomplete|' => 1, 'run|run:one' => null, 'run|run:other' => 1]);
+    DB::table('daily_home_card_stats')->update(['experiment' => 'another']);
+    homeCardStore($this, '2027-02-03', ['games_random|soft|uz' => ['exposed|' => 7], 'games_random||' => [$empty => 2]]);
+    $report = homeCardReport(['--from' => '2027-02-03', '--to' => '2027-02-03']);
+
+    expect($report['text'])->toContain('Figures of browsers: 1 finished days.')
+        ->toContain('pool jeopardy_math was empty on 2 page views.')
+        ->not->toContain('more than one run number')
+        ->and(collect($report['tables'])->flatten(1)->pluck('rows')->flatten(1)->contains(fn (array $row): bool => in_array('7', $row, true)))->toBeTrue()
+        ->and(collect($report['tables'])->flatten(1)->pluck('rows')->flatten(1)->contains(fn (array $row): bool => in_array('47', $row, true)))->toBeFalse();
+});
+
 it('carries one played opening from the requests to one line of the report', function (): void {
     config()->set('home.cards.pools', $this->pools);
     $this->cards->at('2027-02-03 10:00:00');
