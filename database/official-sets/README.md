@@ -67,7 +67,7 @@ Edit the file and re-import it; do not edit the set in the builder.
 - Always do this dry run first and read its table before writing anything.
 - On the first import of the home page card sets, the 67 files listed in `added` of `home-card-pools.json` must show `create` (18 in `en`, 13 in `uz`, 12 each in `ru`, `de` and `es`) and every other file `unchanged`.
 - If any other file shows `update`, do not import the directory: `--apply` would write that file too. Import the 67 files one by one instead. The command also accepts the path of a single file, `database/official-sets/<lang>/<source>.json`, with the sources taken from `added`; dry-run each file, then run it again with `--apply`.
-- Add `--apply` to write. `--owner` defaults to 2 (`qobilbek`).
+- Add `--apply` to write. The owner is the account in `edugames.official_sets.owner_id`; the plan prints it.
 - Any invalid file aborts the whole batch.
 
 ## Cover image production
