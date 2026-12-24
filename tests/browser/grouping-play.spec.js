@@ -1014,3 +1014,36 @@ test('the other fixture boards open without a sideways scroll and show the check
         await expect(check(page), board).toBeInViewport({ ratio: 1 });
     }
 });
+
+test('empty groups give their photos the tray until the first card lands', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, 'uz', { notice: false });
+    const photos = () => page.locator('.gg-group__target .gg-media').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
+    const settled = async (grown) => {
+        await expect.poll(async () => (await photos())[0] > 300).toBe(grown);
+        await expect.poll(async () => new Set(await photos()).size).toBe(1);
+    };
+
+    await settled(true);
+    const id = await poolCards(page).first().getAttribute('data-element-id');
+    await card(page, id).click();
+    await panelTarget(page, 1).click();
+    await settled(false);
+    await card(page, id).click();
+    await page.locator('[data-return-selected]').click();
+    await settled(true);
+
+    const from = await centre(card(page, id));
+    const to = await centre(panel(page, 1));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await settled(true);
+    await page.mouse.up();
+
+    await expect(panel(page, 1).locator(`[data-element-id="${id}"]`)).toBeVisible();
+    await settled(false);
+    await page.locator('[data-view-settings]').click();
+    await page.locator('[data-restart]').click();
+    await settled(true);
+});

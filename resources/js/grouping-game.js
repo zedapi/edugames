@@ -23,6 +23,7 @@ const SCROLL_SLOP = 10;
 const HOLD_MS = 200;
 const TONES = ['emerald', 'blue', 'violet', 'amber', 'rose', 'cyan', 'lime', 'orange'];
 const PHOTO_SIZES = '(max-height: 479.98px) 44px, (min-width: 1024px) 32rem, calc(50vw - 1.5rem)';
+const GROWN_SIZES = '(min-height: 480px) max(32rem, calc(178vh - 44rem))';
 const THUMB_SIZES = '(min-width: 1024px) and (min-height: 480px) 20rem, 44px';
 
 const cardSizeFor = (elements) => {
@@ -138,6 +139,7 @@ class GroupingGame {
         this.bindControls();
         this.restart();
         this.watchLayout();
+        document.fonts?.ready.then(() => this.scheduleLayout());
     }
 
     bindControls() {
@@ -257,9 +259,16 @@ class GroupingGame {
         this.nodes.cards.querySelector('.gg-card')?.focus();
     }
 
+    photoSizes() {
+        const from = { 2: 1024, 3: 1280 }[this.groups.length];
+
+        return from ? `(min-width: ${from}px) and ${GROWN_SIZES}, ${PHOTO_SIZES}` : PHOTO_SIZES;
+    }
+
     renderGroups() {
         this.nodes.bar.replaceChildren();
         this.nodes.groups.replaceChildren();
+        const photoSizes = this.photoSizes();
 
         this.groups.forEach((group) => {
             const many = this.root.dataset.layout === 'many';
@@ -268,7 +277,7 @@ class GroupingGame {
             tile.type = 'button';
             tile.className = 'gg-tile';
             tile.append(
-                many ? this.blankMedia() : this.groupMedia(group, PHOTO_SIZES),
+                many ? this.blankMedia() : this.groupMedia(group, photoSizes),
                 this.groupName(group, 'gg-tile__name'),
                 this.groupCount(),
             );
@@ -282,7 +291,7 @@ class GroupingGame {
             target.type = 'button';
             target.className = 'gg-group__target';
             target.append(
-                this.groupMedia(group, many ? THUMB_SIZES : PHOTO_SIZES),
+                this.groupMedia(group, many ? THUMB_SIZES : photoSizes),
                 this.groupName(group, 'gg-group__title'),
                 this.groupCount(),
             );
@@ -885,6 +894,13 @@ class GroupingGame {
         this.nodes.pool.toggleAttribute('data-scrolls', pool);
         this.nodes.groups.toggleAttribute('data-scrolls', groups);
         this.nodes.stage.style.setProperty('--gg-bar-height', `${this.nodes.bar.offsetHeight}px`);
+
+        this.root.style.removeProperty('--gg-title-height');
+        if (!this.assignments.size) {
+            const titles = [...this.nodes.groups.querySelectorAll('.gg-group__title')].map((title) => title.offsetHeight);
+            this.root.style.setProperty('--gg-title-height', `${Math.max(0, ...titles)}px`);
+            if (overflows(this.nodes.groups)) this.root.style.removeProperty('--gg-title-height');
+        }
     }
 
     updateSelection() {
