@@ -55,30 +55,32 @@ final class ProportionStatistics
      * @param  array{0: int, 1: int}  $firstBase
      * @param  array{0: int, 1: int}  $second
      * @param  array{0: int, 1: int}  $secondBase
-     * @return array{difference: float, low: float|null, high: float|null}|null
+     * @return array{difference: float, low: float, high: float}|null
      */
     public static function interaction(array $first, array $firstBase, array $second, array $secondBase): ?array
     {
-        $shares = [];
-        $variance = 0.0;
+        $difference = 0.0;
+        $below = 0.0;
+        $above = 0.0;
 
-        foreach ([$first, $firstBase, $second, $secondBase] as [$count, $total]) {
-            if ($total < 1) {
+        foreach ([[1, $first], [-1, $firstBase], [-1, $second], [1, $secondBase]] as [$sign, [$count, $total]]) {
+            $limits = self::wilson($count, $total);
+
+            if ($limits === null) {
                 return null;
             }
 
             $share = $count / $total;
-            $shares[] = $share;
-            $variance += $share * (1 - $share) / $total;
+            [$low, $high] = $sign === 1 ? $limits : [$limits[1], $limits[0]];
+            $difference += $sign * $share;
+            $below += ($share - $low) ** 2;
+            $above += ($high - $share) ** 2;
         }
-
-        $difference = ($shares[0] - $shares[1]) - ($shares[2] - $shares[3]);
-        $margin = self::Z * sqrt($variance);
 
         return [
             'difference' => $difference,
-            'low' => $variance > 0 ? $difference - $margin : null,
-            'high' => $variance > 0 ? $difference + $margin : null,
+            'low' => $difference - sqrt($below),
+            'high' => $difference + sqrt($above),
         ];
     }
 

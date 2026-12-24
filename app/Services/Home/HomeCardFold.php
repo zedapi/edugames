@@ -160,7 +160,7 @@ class HomeCardFold
     }
 
     /**
-     * @param  array{counters: array<string, int>, counted_in: string|null, run: string|null}|null  $snapshot
+     * @param  array{counters: array<string, int>, counted_in: string|null, run: string|null, limited: bool}|null  $snapshot
      * @param  array<string, int>  $stored
      * @param  array<string, int>  $state
      * @param  list<string>  $runs
@@ -188,13 +188,13 @@ class HomeCardFold
     }
 
     /**
-     * @param  array{counters: array<string, int>, counted_in: string|null, run: string|null}  $snapshot
+     * @param  array{counters: array<string, int>, counted_in: string|null, run: string|null, limited: bool}  $snapshot
      * @param  array<string, int>  $stored
      * @param  list<string>  $runs
      */
     private function lostCounters(array $snapshot, array $stored, array $runs): bool
     {
-        if ($snapshot['run'] === null || $snapshot['counted_in'] !== $snapshot['run'] || array_diff($runs, [$snapshot['run']]) !== []) {
+        if ($snapshot['limited'] || $snapshot['run'] === null || $snapshot['counted_in'] !== $snapshot['run'] || array_diff($runs, [$snapshot['run']]) !== []) {
             return true;
         }
 

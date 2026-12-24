@@ -6,9 +6,6 @@ use App\Http\Middleware\RecordVisitorAnalytics;
 use App\Support\GuestBinding;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 class HomeCardExperiment
 {
@@ -27,7 +24,7 @@ class HomeCardExperiment
         self::GAMES_RANDOM,
     ];
 
-    private const MISCONFIGURED_LOG_TTL_SECONDS = 3600;
+    private const ID_PATTERN = '/\A[a-z0-9-]{1,64}\z/';
 
     public function id(): string
     {
@@ -40,7 +37,7 @@ class HomeCardExperiment
             return false;
         }
 
-        if ($this->id() === '' || $this->salt() === '') {
+        if (preg_match(self::ID_PATTERN, $this->id()) !== 1 || $this->salt() === '') {
             $this->reportMisconfigured();
 
             return false;
@@ -84,6 +81,11 @@ class HomeCardExperiment
         return hash_hmac('sha256', 'home-cards|context|'.$json.'|'.$bindingHash, $this->salt());
     }
 
+    public function browserKey(string $bindingHash): string
+    {
+        return hash_hmac('sha256', 'home-cards|browser|'.$bindingHash, $this->salt());
+    }
+
     private function draw(string $message): int
     {
         return (int) hexdec(substr(hash_hmac('sha256', 'home-cards|'.$message, $this->salt()), 0, 8));
@@ -96,16 +98,10 @@ class HomeCardExperiment
 
     private function reportMisconfigured(): void
     {
-        try {
-            if (! Cache::add('home-cards:misconfigured', true, self::MISCONFIGURED_LOG_TTL_SECONDS)) {
-                return;
-            }
-
-            Log::warning('home_cards.misconfigured', [
-                'id_present' => $this->id() !== '',
-                'salt_present' => $this->salt() !== '',
-            ]);
-        } catch (Throwable) {
-        }
+        HomeCardWarning::write('misconfigured', [
+            'id_present' => $this->id() !== '',
+            'id_valid' => preg_match(self::ID_PATTERN, $this->id()) === 1,
+            'salt_present' => $this->salt() !== '',
+        ]);
     }
 }

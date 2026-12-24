@@ -62,6 +62,7 @@ class HomeCardsReportCommand extends Command
         'This result is exploratory: no winner figure was fixed in advance, and among many figures some differ by chance. It proposes what to test next and proves no winner.',
         'Active time runs while a round is in progress and the tab is visible. It is not attention.',
         'Only declared bots and the listed networks are left out. Other automated visitors are counted.',
+        'An outage of the counting store marks no day: a day can look finished and still have shares that are too low. Look for it in the application log under `home_cards.`.',
         'A figure of browsers belongs to the day the browser was first seen and covers seven days from it. Openings and page views have no interval, because one person makes several.',
     ];
 
@@ -101,7 +102,8 @@ class HomeCardsReportCommand extends Command
             return self::FAILURE;
         }
 
-        $days = $this->classify($from, $to);
+        $runs = $this->runs();
+        $days = $this->classify($from, $to, $runs[0] ?? null);
 
         $this->line(sprintf('Home page cards, experiment %s, cohort days %s to %s.', $this->experimentId, $from->toDateString(), $to->toDateString()));
 
@@ -110,6 +112,11 @@ class HomeCardsReportCommand extends Command
         }
 
         $this->printExcludedDays($days);
+
+        if (count($runs) > 1) {
+            $this->warn('This experiment has more than one run number. The run must end and start again under a new experiment id, because browsers would be counted twice.');
+        }
+
         $this->printHealth($days);
         $this->printPools($days);
 
@@ -157,12 +164,28 @@ class HomeCardsReportCommand extends Command
     }
 
     /**
+     * @return list<string>
+     */
+    private function runs(): array
+    {
+        return DB::table(HomeCardFold::TABLE)
+            ->where('experiment', $this->experimentId)
+            ->where('metric', HomeCardFold::RUN)
+            ->orderBy('stat_date')
+            ->orderBy('id')
+            ->pluck('dimension')
+            ->map(fn (mixed $run): string => (string) $run)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
      * @return array<string, array{browsers: string, cards: string, has_rows: bool}>
      */
-    private function classify(CarbonImmutable $from, CarbonImmutable $to): array
+    private function classify(CarbonImmutable $from, CarbonImmutable $to, ?string $firstRun): array
     {
         $state = [];
-        $firstRun = null;
 
         $rows = DB::table(HomeCardFold::TABLE)
             ->where('experiment', $this->experimentId)
@@ -176,7 +199,6 @@ class HomeCardsReportCommand extends Command
             $date = (string) $row->stat_date;
 
             if ($row->metric === HomeCardFold::RUN) {
-                $firstRun ??= (string) $row->dimension;
                 $state[$date]['runs'][] = (string) $row->dimension;
 
                 continue;
@@ -251,10 +273,6 @@ class HomeCardsReportCommand extends Command
         }
 
         $this->table(['Day', 'Figures of browsers', 'Cards and slots'], $rows);
-
-        if (in_array(self::NEW_RUN, array_column($days, 'browsers'), true)) {
-            $this->warn('This range has more than one run number. The run must end and start again under a new experiment id, because browsers would be counted twice.');
-        }
     }
 
     /**
@@ -713,6 +731,8 @@ class HomeCardsReportCommand extends Command
             $rows[] = ['accepted, but its card part refused, '.$reason, $count, $this->share($count, $total)];
         }
 
+        $rows[] = ['steps not counted, over a limit on new keys', $counts['events_over_limit'][''] ?? 0, ''];
+
         $this->line('Messages received on these days, whatever the group:');
         $this->table(['Answer', 'Messages', 'Share'], $rows);
     }
@@ -813,7 +833,7 @@ class HomeCardsReportCommand extends Command
 
     private function share(int $count, int $total): string
     {
-        return $total === 0 ? self::DASH : number_format(100 * $count / $total, 1).' %';
+        return $total === 0 ? self::DASH : number_format(100 * $count / $total, 2).' %';
     }
 
     private function ratio(int $count, int $total): string
@@ -826,20 +846,18 @@ class HomeCardsReportCommand extends Command
      */
     private function interval(?array $interval): string
     {
-        return $interval === null ? self::DASH : sprintf('%.1f to %.1f %%', 100 * $interval[0], 100 * $interval[1]);
+        return $interval === null ? self::DASH : sprintf('%.2f to %.2f %%', 100 * $interval[0], 100 * $interval[1]);
     }
 
     /**
-     * @param  array{difference: float, low: float|null, high: float|null}|null  $result
+     * @param  array{difference: float, low: float, high: float}|null  $result
      * @return array{0: string, 1: string}
      */
     private function difference(?array $result): array
     {
         return [
-            $result === null ? self::DASH : sprintf('%+.1f', 100 * $result['difference']),
-            $result === null || $result['low'] === null || $result['high'] === null
-                ? self::DASH
-                : sprintf('%+.1f to %+.1f', 100 * $result['low'], 100 * $result['high']),
+            $result === null ? self::DASH : sprintf('%+.2f', 100 * $result['difference']),
+            $result === null ? self::DASH : sprintf('%+.2f to %+.2f', 100 * $result['low'], 100 * $result['high']),
         ];
     }
 }
