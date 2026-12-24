@@ -62,6 +62,9 @@
 @isset($gameConfig['freshQuestionsEachRound'])
             freshQuestionsEachRound: @json($gameConfig['freshQuestionsEachRound'], \App\Support\Json::SCRIPT),
 @endisset
+@isset($gameConfig['localeUrls'])
+            localeUrls: @json($gameConfig['localeUrls'], \App\Support\Json::SCRIPT),
+@endisset
             feedbackSounds: {
                 correct: @json(\App\Support\MediaAsset::url('tug-of-war/true.mp3'), \App\Support\Json::SCRIPT),
                 wrong: @json(\App\Support\MediaAsset::url('tug-of-war/false.mp3'), \App\Support\Json::SCRIPT),
@@ -321,7 +324,7 @@
 
                         @if ($demoAbout['questions'] !== [])
                             <p id="demoAboutMeta" class="demo-about__meta">{{ __('games.demo_about.meta', ['count' => count($demoAbout['questions']), 'language' => $demoAbout['language']]) }}</p>
-                            <details class="demo-about__samples">
+                            <details id="demoAboutSamplesBlock" class="demo-about__samples">
                                 <summary id="demoAboutSamples" class="demo-about__subtitle">{{ __('games.demo_about.samples') }}</summary>
                                 <ol class="demo-about__list">
                                     @foreach ($demoAbout['questions'] as $demoQuestion)
