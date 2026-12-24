@@ -1209,6 +1209,14 @@ html::backdrop {
     .grouping-game:not([data-layout='many'])[data-photos='false'] .gg-tile {
         padding-inline: 2px;
     }
+
+    .grouping-game:not([data-layout='many'])[data-photos='false'] .gg-tile > :not(.gg-tile__name) {
+        margin-inline: 6px;
+    }
+
+    .grouping-game:not([data-layout='many'])[data-photos='false'] .gg-tile__name {
+        text-align: center;
+    }
 }
 
 @media (min-width: 1024px), (min-width: 568px) and (max-height: 479.98px) {
