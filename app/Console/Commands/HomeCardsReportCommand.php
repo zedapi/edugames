@@ -42,7 +42,7 @@ class HomeCardsReportCommand extends Command
 
     private const DASH = '–';
 
-    private const COHORT_STEPS = ['exposed', 'clicked', 'started', 'played_60s'];
+    private const COHORT_STEPS = ['exposed', 'clicked', 'started', 'rounds_started', 'played_60s'];
 
     private const CARD_STEPS = ['card_clicked', 'card_arrived', 'card_started'];
 
@@ -350,6 +350,8 @@ class HomeCardsReportCommand extends Command
             $this->printCohortSizes($sums);
             $this->printFigures($sums);
             $this->printComparisons($sums);
+            $this->printOtherGames($sums);
+            $this->printRounds($sums);
             $this->printRepairs($sums, self::COHORT_STEPS);
             $this->printMessages($sums);
         }
@@ -609,6 +611,46 @@ class HomeCardsReportCommand extends Command
 
     /**
      * @param  Sums  $sums
+     */
+    private function printOtherGames(array $sums): void
+    {
+        $rows = [];
+
+        foreach (['', ...HomeCardEvents::OTHER_GAMES] as $game) {
+            foreach (HomeCardExperiment::VARIANTS as $variant) {
+                [$count, $total] = $this->fraction($sums, [$variant], self::ALL, 'opened_other', $game === '' ? '' : 'game:'.$game);
+                $rows[] = [$game === '' ? self::ALL : $game, $variant, $count, $total, $this->share($count, $total), $this->interval(ProportionStatistics::wilson($count, $total))];
+            }
+        }
+
+        $this->line('Opened a game outside the five, out of the browsers that saw the cards:');
+        $this->table(['Game', 'Group', 'Browsers', 'Out of', 'Share', '95 % interval'], $rows);
+    }
+
+    /**
+     * @param  Sums  $sums
+     */
+    private function printRounds(array $sums): void
+    {
+        $rows = [];
+
+        foreach (HomeCardEvents::COUNTED_GAMES as $game) {
+            foreach (HomeCardExperiment::VARIANTS as $variant) {
+                $rows[] = [
+                    $game,
+                    $variant,
+                    $this->count($sums, $variant, self::ALL, 'rounds_started', 'game:'.$game),
+                    $this->count($sums, $variant, self::ALL, 'rounds_finished', 'game:'.$game),
+                ];
+            }
+        }
+
+        $this->line('Rounds, plain counts. One browser can play several:');
+        $this->table(['Game', 'Group', 'Started', 'Finished'], $rows);
+    }
+
+    /**
+     * @param  Sums  $sums
      * @param  list<string>  $steps
      */
     private function printRepairs(array $sums, array $steps): void
@@ -619,9 +661,11 @@ class HomeCardsReportCommand extends Command
             foreach ([self::ALL, ...self::LABELS] as $label) {
                 $rows[] = [$variant, $label, ...array_map(fn (string $step): string => $this->ratio(
                     $this->count($sums, $variant, $label, 'repaired_'.$step),
-                    in_array($step, self::CARD_STEPS, true)
-                        ? $this->countWithin($sums, $variant, $label, $step, 'card:')
-                        : $this->count($sums, $variant, $label, $step),
+                    match (true) {
+                        in_array($step, self::CARD_STEPS, true) => $this->countWithin($sums, $variant, $label, $step, 'card:'),
+                        $step === 'rounds_started' => $this->countWithin($sums, $variant, $label, $step, 'game:'),
+                        default => $this->count($sums, $variant, $label, $step),
+                    },
                 ), $steps)];
             }
         }
