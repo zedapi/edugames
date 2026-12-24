@@ -9,7 +9,7 @@ const source = readFileSync(new URL('../../resources/js/speed-reading.js', impor
     // imports are put in the context instead, because this harness runs it as a script
     .replace(/^import .*$/gm, '');
 
-function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage = new Map(), now = { value: 1_000_000 }, offline = false, failure = null, speech = null } = {}) {
+function loadBoard(config = {}, { startOk = true, refusal = {}, submit = { wcpm: 42 }, storage = new Map(), now = { value: 1_000_000 }, offline = false, failure = null, speech = null } = {}) {
     const timers = [];
     const posted = [];
     const context = {
@@ -45,7 +45,7 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
             return {
                 ok: String(url).endsWith('/start') ? startOk : true,
                 status: 200,
-                json: async () => ({
+                json: async () => (String(url).endsWith('/start') && ! startOk ? refusal : {
                     data: String(url).endsWith('/start') ? { play_token: 'token' } : submit,
                 }),
             };
@@ -103,6 +103,7 @@ function loadBoard(config = {}, { startOk = true, submit = { wcpm: 42 }, storage
         messages: {
             signInToSave: 'sign-in',
             saveFailed: 'failed',
+            startFailed: 'not started',
             noWordsMarked: 'nothing-marked',
             correct: 'correct',
             error: 'error',
@@ -258,7 +259,20 @@ describe('speedReadingBoard', () => {
 
         assert.equal(board.phase, 'ready');
         assert.equal(board.prepareOpen, true);
-        assert.equal(board.message, 'failed');
+        assert.equal(board.message, 'not started');
+    });
+
+    it('repeats a refusal the application worded and no bare framework text', async () => {
+        for (const [refusal, stated] of [
+            [{ message: 'Two minutes left', errors: { play: ['Two minutes left'] } }, 'Two minutes left'],
+            [{ message: 'Closed for you', code: 'closed' }, 'Closed for you'],
+            [{ message: 'CSRF token mismatch.' }, 'not started'],
+        ]) {
+            const { board } = loadBoard({}, { startOk: false, refusal });
+            await startRun(board);
+
+            assert.equal(board.message, stated);
+        }
     });
 
     it('keeps the chosen text size between readings', () => {
@@ -358,7 +372,7 @@ describe('speedReadingBoard', () => {
         assert.equal(board.starting, false);
         assert.equal(board.phase, 'ready');
         assert.equal(board.prepareOpen, true);
-        assert.equal(board.message, 'failed');
+        assert.equal(board.message, 'not started');
     });
 
     it('states a dropped connection when the reading is handed in', async () => {

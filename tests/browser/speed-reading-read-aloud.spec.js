@@ -401,9 +401,8 @@ test.describe('dark mode keeps the new surfaces readable', () => {
 // AC-14: the start dialog fits with the mode group standing, at the two viewports the
 // criterion names and in all five locales. The dialogs spec measures the same panel
 // without the mode group, at 1280/390/320 in two locales, so neither covers the other.
-// The panel is 600px tall against a 568px viewport, so ~15px of the header's padding
-// bleeds off each end by design: what is asserted is that no control and no text leaves
-// the viewport with it, and that the body scrolls rather than clipping.
+// The panel is a full-screen sheet here: no control and no text leaves the viewport, and
+// the body scrolls rather than clipping.
 for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 640 }]) {
     for (const locale of ['uz', 'de', 'ru', 'en', 'es']) {
         test.describe(`the start dialog fits at ${viewport.width}×${viewport.height} in ${locale}`, () => {
@@ -413,10 +412,10 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 640 }
                 await open(target, locale);
 
                 const fit = await target.evaluate(() => {
-                    const dialog = document.querySelector('.sread-prepare');
+                    const dialog = document.querySelector('.game-setup__body');
                     const panel = dialog.closest('[role="dialog"]');
                     const group = dialog.querySelector('[aria-labelledby="speed-reading-mode-label"]') || dialog;
-                    const scroller = [dialog, ...dialog.querySelectorAll('*')]
+                    const scroller = [dialog.closest('[data-modal-body]'), dialog, ...dialog.querySelectorAll('*')]
                         .find((node) => node.scrollHeight > node.clientHeight + 1 && getComputedStyle(node).overflowY !== 'visible');
                     const box = (node) => node.getBoundingClientRect();
                     const standing = (node) => box(node).width > 0 && box(node).height > 0;
@@ -426,11 +425,11 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 640 }
                         && box(node).right <= window.innerWidth + 1;
 
                     const controls = [...panel.querySelectorAll('button, a, input, select, textarea')].filter(standing);
-                    const start = controls.find((node) => node.closest('[data-modal-actions]'));
+                    const start = controls.find((node) => node.matches('.game-setup__start'));
 
                     return {
                         groupStanding: standing(group),
-                        modeOptions: group.querySelectorAll('.sread-duration__option').length,
+                        modeOptions: group.querySelectorAll('.game-setup__option').length,
                         // Clipped away means the content outgrew its box and no ancestor
                         // scrolls it: then the reader cannot reach the bottom at all.
                         clipped: dialog.scrollHeight > dialog.clientHeight + 1 && scroller === undefined,
@@ -445,12 +444,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 640 }
 
                             return !inViewport(node);
                         }).map((node) => `${node.tagName}.${String(node.className).slice(0, 32)}`),
-                        // The board's own controls only. The shared modal's close button is
-                        // 36×36 across every dialog in the application, which is this
-                        // component's standing decision and not this board's to change.
                         tooSmall: controls
-                            .filter((node) => node.closest('.sread-prepare') !== null)
-                            .filter((node) => box(node).width < 40 || box(node).height < 40)
+                            .filter((node) => box(node).width < 44 || box(node).height < 44)
                             .map((node) => `${node.tagName}.${String(node.className).slice(0, 32)}`),
                         startReachable: start !== undefined && inViewport(start),
                         overflowsSideways: [...panel.querySelectorAll('*')]
