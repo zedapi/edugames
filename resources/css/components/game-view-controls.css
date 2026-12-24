@@ -288,7 +288,7 @@
   top: auto;
   min-width: 156px;
   max-width: min(184px, calc(100vw - 24px));
-  max-height: min(280px, calc(100svh - 120px));
+  max-height: min(320px, calc(100svh - 120px), var(--lang-menu-space, 320px));
   padding: 6px;
   background: var(--gvc-menu-bg);
   border: 1px solid var(--gvc-menu-border);

@@ -74,6 +74,7 @@ return [
     'copyGameLinkText' => 'Link',
     'copyGameLinkCopied' => 'Copied',
     'viewSettings' => 'View settings',
+    'interfaceLanguage' => 'Interface language',
     'questionsLoadError' => 'Questions are not ready right now. Refresh the page or choose another set and try again.',
     'resultSaveFailed' => 'The game result was not saved. Check your connection and reload the page.',
     'resultSaveBlocked' => 'The game result was not saved: your browser is blocking cookies. Allow them for this site and reload the page.',

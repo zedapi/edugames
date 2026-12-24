@@ -210,7 +210,7 @@ test('a flag in the setup dialog turns the interface and keeps the questions, th
     await expect(page.locator('#demoAboutMeta')).not.toHaveAttribute('hidden');
     await expect(page.locator('#demoAboutSamplesBlock')).not.toHaveAttribute('hidden');
     await expect(page.locator('#demoAboutMeta')).not.toHaveText(meta);
-    await expect(page.locator('#demoAboutMeta')).toContainText('UZ');
+    await expect(page.locator('#demoAboutMeta')).toContainText("O'zbekcha");
     expect(address(page)).toBe('/uz/games/tug-of-war/chemistry?utm_source=x#board');
 
     await startRound(page);
@@ -447,3 +447,128 @@ test('the hidden score line follows the flag silently and says a score once', as
     await page.waitForTimeout(400);
     expect((await writes()).slice(2)).toEqual([['polite', 'Blaues Team: 2, Rotes Team: 1']]);
 });
+
+const contrast = (element) => {
+    const channels = (value) => value.match(/[\d.]+/g).map(Number);
+    const luminance = (value) => {
+        const [r, g, b] = channels(value).map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    let surface = element;
+    while (channels(getComputedStyle(surface).backgroundColor)[3] === 0) surface = surface.parentElement;
+    const [light, dark] = [luminance(getComputedStyle(element).color), luminance(getComputedStyle(surface).backgroundColor)].sort((a, b) => b - a);
+
+    return (light + 0.05) / (dark + 0.05);
+};
+
+test('a subject demo names the interface at the flag and the question language by name', async ({ page }) => {
+    await openDemo(page);
+    const flag = page.locator('#langToggle');
+    const menu = page.getByRole('listbox', { includeHidden: true });
+    await expect(flag).toHaveAttribute('aria-label', "Interfeys tili: O'zbekcha");
+
+    await page.locator('.demo-about__summary').click();
+    await expect(page.locator('#demoAboutMeta')).toContainText("Savollar tili: O'zbekcha.");
+    expect(await page.locator('#demoAboutMeta').evaluate(contrast)).toBeGreaterThanOrEqual(4.5);
+
+    await pressFlag(page, 'ru');
+    await expect(flag).toHaveAttribute('aria-label', 'Язык интерфейса: Русский');
+    await expect(flag).toHaveAttribute('title', 'Язык интерфейса: Русский');
+    await expect(page.locator('#demoAboutMeta')).toContainText("O'zbekcha");
+    await flag.click();
+    await expect(page.locator('#langMenuTitle')).toHaveText('Язык интерфейса');
+    await expect(page.locator('#langMenuTitle')).toBeVisible();
+    await expect(menu).toHaveAccessibleName('Язык интерфейса');
+    for (const lang of ['de', 'es']) {
+        await page.locator(`.lang-btn[data-lang="${lang}"]`).click();
+        await flag.click();
+        await expect(page.locator('#langMenu')).toHaveCSS('opacity', '1');
+        expect(await page.locator('#langMenu').evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+    }
+});
+
+for (const [width, height] of [[740, 360], [667, 375]]) {
+    test(`the language menu stays on the screen at ${width}x${height} with the cookie notice open`, async ({ browser, baseURL }) => {
+        const context = await browser.newContext({ baseURL, viewport: { width, height }, isMobile: true, hasTouch: true });
+        const page = await context.newPage();
+        await openDemo(page);
+
+        for (const lang of ['ru', 'uz']) {
+            await pressFlag(page, lang);
+            await page.locator('#langToggle').click();
+            await expect(page.locator('#langMenu')).toHaveCSS('opacity', '1');
+            await expect.poll(() => page.locator('#langMenu').evaluate((menu) => {
+                const { top, bottom } = menu.getBoundingClientRect();
+
+                return top >= 0 && bottom <= window.innerHeight;
+            })).toBe(true);
+            for (const button of await page.locator('#langMenu .lang-btn').all()) {
+                await button.scrollIntoViewIfNeeded();
+                expect(await button.evaluate((el) => {
+                    const { x, y, width, height } = el.getBoundingClientRect();
+
+                    return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+                })).toBe(true);
+            }
+            await page.keyboard.press('Escape');
+        }
+
+        await context.close();
+    });
+}
+
+const focusedName = (page) => page.evaluate(() => {
+    const element = document.activeElement;
+
+    return element.dataset.lang ? `lang:${element.dataset.lang}` : element.id || element.className;
+});
+
+async function tabUntil(page, name, key = 'Tab') {
+    const seen = [];
+    for (let step = 0; step < 30 && seen.at(-1) !== name; step += 1) {
+        await page.keyboard.press(key);
+        seen.push(await focusedName(page));
+    }
+    expect(seen.at(-1)).toBe(name);
+
+    return seen;
+}
+
+test('the flag and its menu are in the Tab loop of the setup dialog', async ({ page }) => {
+    await openDemo(page);
+    await expect.poll(() => focusedName(page)).not.toBe('');
+    const first = await focusedName(page);
+    const flag = page.locator('#langToggle');
+
+    const forward = await tabUntil(page, 'langToggle');
+    expect(forward).toContain('demo-about__summary');
+    await page.keyboard.press('Tab');
+    expect(await focusedName(page)).toBe(first);
+    await page.keyboard.press('Shift+Tab');
+    expect(await focusedName(page)).toBe('langToggle');
+
+    await page.keyboard.press('Enter');
+    await expect(flag).toHaveAttribute('aria-expanded', 'true');
+    for (const lang of ['uz', 'ru', 'en', 'de', 'es']) {
+        await page.keyboard.press('Tab');
+        expect(await focusedName(page)).toBe(`lang:${lang}`);
+    }
+    await page.keyboard.press('Tab');
+    expect(await focusedName(page)).toBe(first);
+    await page.keyboard.press('Shift+Tab');
+    expect(await focusedName(page)).toBe('lang:es');
+
+    await page.keyboard.press('Escape');
+    await expect(flag).toHaveAttribute('aria-expanded', 'false');
+    await expect(flag).toBeFocused();
+    await expect(page.locator('#startScreen')).toBeVisible();
+
+    await page.keyboard.press('Enter');
+    await tabUntil(page, 'lang:ru');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+    await expect(flag).toBeFocused();
+    await expect(page.locator('#startScreen')).toBeVisible();
+});
+

@@ -229,3 +229,69 @@ describe('tug-of-war music panel', () => {
         assert.deepEqual(track({}), { label: 'Ritm', description: 'Ritmik kuy' });
     });
 });
+
+const load = (globals) => {
+    const context = { SETTINGS_STORAGE_KEY: 'tug', ...globals };
+    vm.runInNewContext(source, context);
+
+    return context;
+};
+
+describe('tug-of-war language button', () => {
+    const toggleLabel = (config) => {
+        const attributes = {};
+        const { I18n } = load({
+            window: { __TUG_I18N__: { ru: { interfaceLanguage: 'Язык интерфейса' } }, __GAME_CONFIG__: config },
+            document: {},
+        });
+        const i18n = Object.create(I18n.prototype);
+        i18n.langToggleFlag = {};
+        i18n.langToggle = { setAttribute: (name, value) => { attributes[name] = value; } };
+        i18n.langButtons = [{
+            getAttribute: (name) => ({ 'data-lang': 'ru', 'data-short': 'RU' })[name],
+            querySelector: (selector) => (selector === 'span' ? { textContent: 'Русский' } : null),
+        }];
+        i18n.updateToggleDisplay('ru');
+
+        return attributes;
+    };
+
+    it('says it is the interface language on a subject demo', () => {
+        const label = 'Язык интерфейса: Русский';
+
+        assert.deepEqual(toggleLabel({ demoSlug: 'history', mode: 'quiz' }), { 'aria-label': label, title: label });
+    });
+
+    it('keeps the bare language name on the maths demo and a user set', () => {
+        for (const config of [{ demoSlug: 'math', mode: 'math' }, { mode: 'quiz' }]) {
+            assert.deepEqual(toggleLabel(config), { 'aria-label': 'Русский', title: 'Русский' });
+        }
+    });
+});
+
+describe('tug-of-war language menu placement', () => {
+    const place = (top, innerHeight) => {
+        const properties = {};
+        const { I18n } = load({ window: { innerWidth: 740, innerHeight }, document: {} });
+        const i18n = Object.create(I18n.prototype);
+        i18n.langSelector = { dataset: {} };
+        i18n.langToggle = { getBoundingClientRect: () => ({ left: 100, top, bottom: top + 40 }) };
+        i18n.langMenu = {
+            offsetWidth: 160,
+            offsetHeight: 240,
+            clientHeight: 238,
+            scrollHeight: 270,
+            style: { setProperty: (name, value) => { properties[name] = value; } },
+        };
+        i18n.syncLangMenuPlacement();
+
+        return [i18n.langSelector.dataset.placement, properties['--lang-menu-space']];
+    };
+
+    it('limits the menu to the room on the side it opens to', () => {
+        assert.deepEqual(place(200, 360), ['up', '180px']);
+        assert.deepEqual(place(60, 360), ['down', '240px']);
+        assert.deepEqual(place(10, 40), ['up', '0px']);
+    });
+});
+
