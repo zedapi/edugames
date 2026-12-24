@@ -11,6 +11,8 @@ const picture = (width, height) => 'data:image/svg+xml;utf8,'
 
 const STATEMENT = "Bu rasmdagi jonivor qo'yning bolasi bo'lib, uni qo'zichoq deb ataymiz va u o't yeydi";
 
+const LONG_STATEMENT = `${STATEMENT}. `.repeat(12);
+
 const harness = (question) => `<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>true false picture harness</title>
@@ -61,7 +63,7 @@ async function openCard(page, viewport, question) {
 
     await page.goto(`${ORIGIN}/play`);
     await expect(page.locator('#questionCard')).toBeVisible();
-    await page.waitForFunction(() => [...document.images].every((image) => image.complete && image.naturalWidth > 0));
+    await page.waitForFunction(() => [...document.images].every((image) => image.complete));
     await page.evaluate(() => new Promise((resolve) => {
         window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
     }));
@@ -90,8 +92,8 @@ const geometry = (page) => page.evaluate(() => {
     };
 });
 
-const PHONES = [[320, 568], [360, 640], [390, 844], [412, 915], [667, 375], [740, 360]];
-const LARGE = [[768, 1024], [1024, 768], [1280, 720], [1366, 768], [1920, 1080]];
+const PHONES = [[320, 568], [360, 640], [390, 844], [412, 915], [667, 375], [740, 360], [667, 320], [568, 320]];
+const LARGE = [[768, 1024], [1024, 768], [1093, 500], [1280, 720], [1366, 768], [1920, 1080]];
 
 test.describe('True or false: the statement stands below its picture', () => {
     for (const [width, height] of [...PHONES, ...LARGE]) {
@@ -107,7 +109,7 @@ test.describe('True or false: the statement stands below its picture', () => {
                 expect(card.fontPx).toBeLessThanOrEqual(32);
                 expect(card.caption.top).toBeGreaterThanOrEqual(card.image.bottom);
                 expect(card.hidden).toBe(0);
-                expect(card.image.height).toBeGreaterThanOrEqual(70);
+                expect(card.image.height).toBeGreaterThanOrEqual(height < 340 ? 40 : 70);
                 expect(card.image.top).toBeGreaterThanOrEqual(card.area.top);
                 expect(card.caption.bottom).toBeLessThanOrEqual(card.area.bottom);
                 expect(card.caption.bottom).toBeLessThanOrEqual(card.buttons.top);
@@ -117,13 +119,20 @@ test.describe('True or false: the statement stands below its picture', () => {
     }
 
     test('a statement too long for the card scrolls from its start and keeps the picture', async ({ page }) => {
-        await openCard(page, { width: 390, height: 844 }, imageQuestion(`${STATEMENT}. `.repeat(12)));
+        await openCard(page, { width: 390, height: 844 }, imageQuestion(LONG_STATEMENT));
 
         const card = await geometry(page);
 
         expect(card.fontPx).toBe(20);
-        expect(card.image.height).toBeGreaterThanOrEqual(70);
+        expect(card.image.height).toBeGreaterThanOrEqual(55);
         expect(card.image.top).toBeGreaterThanOrEqual(card.area.top);
+        await expect(page.locator('#questionCard .question-content')).toHaveClass(/is-scrollable/);
+    });
+
+    test('a long statement on a large screen stops shrinking at 28px', async ({ page }) => {
+        await openCard(page, { width: 1280, height: 720 }, imageQuestion(LONG_STATEMENT));
+
+        expect((await geometry(page)).fontPx).toBe(28);
         await expect(page.locator('#questionCard .question-content')).toHaveClass(/is-scrollable/);
     });
 
@@ -133,6 +142,63 @@ test.describe('True or false: the statement stands below its picture', () => {
         });
 
         await expect(page.locator('#questionCard .question-image-unavailable')).toHaveText('Rasm mavjud emas');
+        await expect(page.locator('#questionCard .question-caption')).toHaveText(STATEMENT);
         await expect(page.locator('#questionCard .question-caption')).toHaveCSS('font-size', '22px');
+    });
+
+    test('a picture that fails to load is replaced by the note', async ({ page }) => {
+        await openCard(page, { width: 390, height: 844 }, { ...imageQuestion(STATEMENT), content: '/missing.webp' });
+
+        await expect(page.locator('#questionCard .question-image-unavailable')).toHaveText('Rasm mavjud emas');
+        await expect(page.locator('#questionCard img')).toHaveCount(0);
+        await expect(page.locator('#questionCard .question-caption')).toHaveText(STATEMENT);
+    });
+});
+
+test.describe('True or false: a long statement under a finger', () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    const drag = async (page, stepX, stepY) => {
+        const box = await page.locator('#questionCard .question-content').boundingBox();
+        const session = await page.context().newCDPSession(page);
+        const from = { x: box.x + box.width / 2, y: box.y + box.height * 0.75 };
+        const touch = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+        await touch('touchStart', [from]);
+        for (let step = 1; step <= 8; step += 1) {
+            await touch('touchMove', [{ x: from.x + stepX * step, y: from.y + stepY * step }]);
+        }
+
+        return () => touch('touchEnd', []);
+    };
+    const scrolled = (page) => page.evaluate(() => document.querySelector('#questionCard .question-content').scrollTop);
+    const shift = (page) => page.evaluate(() => {
+        const card = document.querySelector('#questionCard').getBoundingClientRect();
+
+        return Math.round(card.left + card.width / 2 - window.innerWidth / 2);
+    });
+
+    for (const question of [
+        { name: 'under a picture', build: () => imageQuestion(LONG_STATEMENT) },
+        { name: 'on its own', build: () => ({ id: 1, type: 'text', content: LONG_STATEMENT, caption: null }) },
+    ]) {
+        test(`${question.name} scrolls up and down and leaves the card in place`, async ({ page }) => {
+            await openCard(page, { width: 390, height: 640 }, question.build());
+            await expect(page.locator('#questionCard .question-content')).toHaveClass(/is-scrollable/);
+
+            const lift = await drag(page, 0, -18);
+            await expect.poll(() => scrolled(page)).toBeGreaterThan(60);
+            expect(await shift(page)).toBe(0);
+            await lift();
+        });
+    }
+
+    test('a sideways drag over it still moves the card', async ({ page }) => {
+        await openCard(page, { width: 390, height: 640 }, imageQuestion(LONG_STATEMENT));
+
+        const lift = await drag(page, 15, 1);
+        expect(await shift(page)).toBeGreaterThan(60);
+        expect(await scrolled(page)).toBe(0);
+        await lift();
     });
 });

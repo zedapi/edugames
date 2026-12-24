@@ -328,14 +328,24 @@ describe('the true or false card', () => {
         '                    if (question.type === "text") {',
         '                    } else {\n                        content.classList.add("question-content--image")',
     )}                    }\n}`;
+    const helpers = `const helpers = {\n${block(
+        'resources/true-false/script.js',
+        '            unavailableNote() {',
+        '            appendCaption(content, text) {',
+    )},\n${block(
+        'resources/true-false/script.js',
+        '            appendCaption(content, text) {',
+        '            renderCards() {',
+    )}};\nhelpers`;
 
     const render = (question) => {
         const document = fakeDocument();
         const content = document.make('div');
-        const context = { document };
+        const context = { document, window: {} };
 
         vm.runInNewContext(slice, context);
-        context.renderUnavailableQuestion.call({ labels: { imageUnavailable: 'Rasm mavjud emas' } }, content, question);
+        const game = Object.assign(vm.runInNewContext(helpers, context), { labels: { imageUnavailable: 'Rasm mavjud emas' } });
+        context.renderUnavailableQuestion.call(game, content, question);
 
         return content;
     };

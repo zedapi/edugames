@@ -200,6 +200,7 @@
                 this.dragCurrentX = 0;
                 this.dragCurrentY = 0;
                 this.isDragging = false;
+                this.mayScroll = false;
                 this.resizeTimer = null;
                 this.fitFrame = 0;
                 this.navbarObserver = null;
@@ -476,8 +477,10 @@
                     return;
                 }
 
+                const touch = !e.type.includes("mouse");
+                this.mayScroll = touch && e.target.closest(".question-content.is-scrollable") !== null;
                 this.isDragging = true;
-                const clientX = e.type.includes("mouse") ? e.clientX : e.touches[0].clientX;
+                const clientX = touch ? e.touches[0].clientX : e.clientX;
                 const clientY = e.type.includes("mouse") ? e.clientY : e.touches[0].clientY;
 
                 this.dragStartX = clientX;
@@ -498,16 +501,31 @@
                     );
                 }
 
-                this.playMoverSound();
+                if (!this.mayScroll) {
+                    this.playMoverSound();
+                }
             }
 
             handleDragMove(e) {
                 if (!this.isDragging || this.isProcessing) return;
 
-                e.preventDefault();
-
                 const clientX = e.type.includes("mouse") ? e.clientX : e.touches[0].clientX;
                 const clientY = e.type.includes("mouse") ? e.clientY : e.touches[0].clientY;
+
+                if (this.mayScroll) {
+                    const moved = Math.abs(clientX - this.dragStartX) - Math.abs(clientY - this.dragStartY);
+
+                    if (moved < 0) {
+                        this.handleDragEnd(e);
+                    }
+
+                    if (moved <= 0) return;
+
+                    this.mayScroll = false;
+                    this.playMoverSound();
+                }
+
+                e.preventDefault();
 
                 this.dragCurrentX = clientX;
                 this.dragCurrentY = clientY;
@@ -663,6 +681,28 @@
                 }
             }
 
+            unavailableNote() {
+                const note = document.createElement("div");
+                note.className = "question-image-unavailable";
+                note.setAttribute("role", "status");
+                note.textContent = this.labels.imageUnavailable || "";
+
+                return note;
+            }
+
+            appendCaption(content, text) {
+                if (!text) return;
+
+                const caption = document.createElement("div");
+                caption.className = "question-caption";
+                if (window.QuizMathJax && window.QuizMathJax.renderRichText) {
+                    window.QuizMathJax.renderRichText(caption, text, { displayAuto: false });
+                } else {
+                    caption.textContent = text;
+                }
+                content.appendChild(caption);
+            }
+
             renderCards() {
                 const cardStack = document.getElementById("cardStack");
                 if (!cardStack) return;
@@ -708,18 +748,9 @@
                             content.textContent = question.content;
                         }
                     } else if (question.image_unavailable) {
-                        const note = document.createElement("div");
-                        note.className = "question-image-unavailable";
-                        note.setAttribute("role", "status");
-                        note.textContent = this.labels.imageUnavailable || "";
-                        content.appendChild(note);
-
-                        if (question.caption) {
-                            const caption = document.createElement("div");
-                            caption.className = "question-caption";
-                            caption.textContent = question.caption;
-                            content.appendChild(caption);
-                        }
+                        content.classList.add("question-content--image");
+                        content.appendChild(this.unavailableNote());
+                        this.appendCaption(content, question.caption);
                     } else {
                         content.classList.add("question-content--image");
                         const img = document.createElement("img");
@@ -728,19 +759,14 @@
                             img.srcset = question.content_srcset;
                             img.sizes = imageSizes;
                         }
+                        img.addEventListener("error", () => {
+                            img.replaceWith(this.unavailableNote());
+                            this.fitCardContent(card);
+                        });
                         img.src = question.content;
                         img.alt = this.labels.questionAlt;
                         content.appendChild(img);
-                        if (question.caption) {
-                            const caption = document.createElement("div");
-                            caption.className = "question-caption";
-                            if (window.QuizMathJax && window.QuizMathJax.renderRichText) {
-                                window.QuizMathJax.renderRichText(caption, question.caption, { displayAuto: false });
-                            } else {
-                                caption.textContent = question.caption;
-                            }
-                            content.appendChild(caption);
-                        }
+                        this.appendCaption(content, question.caption);
                     }
 
                     contentWrapper.appendChild(content);

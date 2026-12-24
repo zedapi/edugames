@@ -346,6 +346,7 @@
             overflow-y: auto;
             padding-right: 8px;
             -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
         }
 
         .question-content.is-scrollable::-webkit-scrollbar {
@@ -415,13 +416,13 @@
             line-height: 1.2;
         }
 
-        @media (max-width: 640px), (max-height: 559.98px) {
+        @media (max-width: 640px), (max-height: 479.98px) {
             .question-content--image {
                 gap: 10px;
             }
 
             .question-content--image img {
-                min-height: 72px;
+                min-height: 56px;
             }
 
             .question-caption {
@@ -1069,13 +1070,35 @@
             }
         }
 
-        @media (max-height: 559.98px) {
+        @media (max-height: 479.98px) {
             .question-content-wrapper:has(> .question-content--image) {
                 padding-block: 14px 6px;
             }
 
             .question-content-wrapper:has(> .question-content--image) + .button-container {
                 padding-block: 8px 12px;
+            }
+
+            .question-content--image img {
+                min-height: 40px;
+            }
+        }
+
+        @media (max-height: 339.98px) {
+            .question-content-wrapper:has(> .question-content--image) {
+                padding-block: 8px 4px;
+            }
+
+            .question-content--image {
+                gap: 6px;
+            }
+
+            .question-content-wrapper:has(> .question-content--image) + .button-container {
+                padding-block: 4px 8px;
+            }
+
+            .question-content-wrapper:has(> .question-content--image) + .button-container .answer-btn {
+                height: 48px;
             }
         }
 
@@ -1181,7 +1204,6 @@
     font-size: 1rem;
     font-style: italic;
     justify-content: center;
-    min-height: 6rem;
     overflow-wrap: anywhere;
     padding: 1rem;
     text-align: center;
