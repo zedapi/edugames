@@ -341,11 +341,16 @@ describe('the true or false card', () => {
     const render = (question) => {
         const document = fakeDocument();
         const content = document.make('div');
-        const context = { document, window: {} };
+        const rich = [];
+        const context = {
+            document,
+            window: { QuizMathJax: { renderRichText: (node, text) => { rich.push(text); node.textContent = text; } } },
+        };
 
         vm.runInNewContext(slice, context);
         const game = Object.assign(vm.runInNewContext(helpers, context), { labels: { imageUnavailable: 'Rasm mavjud emas' } });
         context.renderUnavailableQuestion.call(game, content, question);
+        content.rich = rich;
 
         return content;
     };
@@ -354,6 +359,7 @@ describe('the true or false card', () => {
         const content = render({ image_unavailable: true, caption: 'Izoh' });
 
         assert.deepEqual(content.children.map((child) => child.textContent), ['Rasm mavjud emas', 'Izoh']);
+        assert.deepEqual(content.rich, ['Izoh']);
         assert.equal(content.children[0].getAttribute('role'), 'status');
     });
 

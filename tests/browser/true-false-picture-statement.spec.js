@@ -13,7 +13,7 @@ const STATEMENT = "Bu rasmdagi jonivor qo'yning bolasi bo'lib, uni qo'zichoq deb
 
 const LONG_STATEMENT = `${STATEMENT}. `.repeat(12);
 
-const harness = (question) => `<!doctype html>
+const harness = (question, formulas) => `<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>true false picture harness</title>
 <link rel="stylesheet" href="/true-false/style.css">
@@ -21,7 +21,16 @@ const harness = (question) => `<!doctype html>
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .harness-topbar { height: var(--game-play-topbar-block); }
 </style>
-<script>window.__TRUE_FALSE__ = ${JSON.stringify({ questions: [question], i18n: { imageUnavailable: 'Rasm mavjud emas' } })};</script>
+<script>window.__TRUE_FALSE__ = ${JSON.stringify({ questions: [question], checkUrl: '/check', i18n: { imageUnavailable: 'Rasm mavjud emas' } })};</script>
+${formulas ? `<script>window.QuizMathJax = { renderRichText(node, text) {
+    node.textContent = text;
+    window.setTimeout(() => {
+        const formula = document.createElement('span');
+        formula.className = 'late-formula';
+        formula.style.cssText = 'display: inline-block; width: 2em; height: ' + (node.classList.contains('question-caption') ? '9em' : '16em');
+        node.append(formula);
+    }, 120);
+} };</script>` : ''}
 <script type="module" src="/true-false/script.js"></script>
 </head>
 <body>
@@ -42,13 +51,13 @@ const imageQuestion = (caption, [width, height] = [1200, 900]) => ({
     caption,
 });
 
-async function openCard(page, viewport, question) {
+async function openCard(page, viewport, question, formulas = false) {
     await page.setViewportSize(viewport);
     await page.route(`${ORIGIN}/**`, (route) => {
         const { pathname } = new URL(route.request().url());
 
         if (pathname === '/play') {
-            return route.fulfill({ contentType: 'text/html', body: harness(question) });
+            return route.fulfill({ contentType: 'text/html', body: harness(question, formulas) });
         }
 
         if (SERVED.test(pathname)) {
@@ -146,6 +155,47 @@ test.describe('True or false: the statement stands below its picture', () => {
         await expect(page.locator('#questionCard .question-caption')).toHaveCSS('font-size', '22px');
     });
 
+    test('a long statement under the unavailable note shrinks and scrolls', async ({ page }) => {
+        await openCard(page, { width: 390, height: 640 }, {
+            ...imageQuestion(LONG_STATEMENT), content: '', image_unavailable: true,
+        });
+
+        await expect(page.locator('#questionCard .question-caption')).toHaveCSS('font-size', '20px');
+        await expect(page.locator('#questionCard .question-content')).toHaveClass(/is-scrollable/);
+    });
+
+    for (const card of [
+        { name: 'under a picture', question: imageQuestion(STATEMENT) },
+        { name: 'under the unavailable note', question: { ...imageQuestion(STATEMENT), content: '', image_unavailable: true } },
+        { name: 'on its own', question: { id: 1, type: 'text', content: STATEMENT, caption: null } },
+    ]) {
+        test(`a formula drawn late ${card.name} stays within reach`, async ({ page }) => {
+            await openCard(page, { width: 1093, height: 500 }, card.question, true);
+            await expect(page.locator('#questionCard .late-formula')).toHaveCount(1);
+
+            const content = page.locator('#questionCard .question-content');
+            await expect(content).toHaveClass(/is-scrollable/);
+            expect(await content.evaluate((node) => {
+                node.scrollTop = node.scrollHeight;
+
+                return Math.round(node.querySelector('.late-formula').getBoundingClientRect().bottom
+                    - node.getBoundingClientRect().bottom);
+            })).toBeLessThanOrEqual(0);
+        });
+    }
+
+    test('a mouse drag over a long statement still moves the card', async ({ page }) => {
+        await openCard(page, { width: 1280, height: 720 }, imageQuestion(LONG_STATEMENT));
+        const box = await page.locator('#questionCard .question-content').boundingBox();
+        await page.mouse.move(box.x + 200, box.y + 200);
+        await page.mouse.down();
+        await page.mouse.move(box.x + 205, box.y + 260, { steps: 4 });
+
+        const card = await page.locator('#questionCard').boundingBox();
+        expect(Math.round(card.y + card.height / 2)).toBeGreaterThan(440);
+        await page.mouse.up();
+    });
+
     test('a picture that fails to load is replaced by the note', async ({ page }) => {
         await openCard(page, { width: 390, height: 844 }, { ...imageQuestion(STATEMENT), content: '/missing.webp' });
 
@@ -193,12 +243,39 @@ test.describe('True or false: a long statement under a finger', () => {
         });
     }
 
-    test('a sideways drag over it still moves the card', async ({ page }) => {
+    test('a finger that scrolls and then turns sideways answers nothing', async ({ page }) => {
+        const checks = [];
+        page.on('request', (request) => request.method() === 'POST' && checks.push(request.url()));
+        await openCard(page, { width: 390, height: 640 }, imageQuestion(LONG_STATEMENT));
+        const box = await page.locator('#questionCard .question-content').boundingBox();
+        const session = await page.context().newCDPSession(page);
+        const at = { x: box.x + 60, y: box.y + box.height * 0.75 };
+        const touch = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+        await touch('touchStart', [at]);
+        for (let step = 1; step <= 4; step += 1) {
+            await touch('touchMove', [{ x: at.x, y: at.y - 15 * step }]);
+        }
+        for (let step = 1; step <= 10; step += 1) {
+            await touch('touchMove', [{ x: at.x + 19 * step, y: at.y - 60 }]);
+        }
+        await touch('touchEnd', []);
+        await page.waitForTimeout(150);
+
+        expect(await shift(page)).toBe(0);
+        expect(checks).toEqual([]);
+        await expect(page.locator('#questionCard')).not.toHaveClass(/swipe-|is-answered/);
+    });
+
+    test('a sideways swipe over it moves the card and answers', async ({ page }) => {
+        const checks = [];
+        page.on('request', (request) => request.method() === 'POST' && checks.push(request.url()));
         await openCard(page, { width: 390, height: 640 }, imageQuestion(LONG_STATEMENT));
 
-        const lift = await drag(page, 15, 1);
+        const lift = await drag(page, 21, 1);
         expect(await shift(page)).toBeGreaterThan(60);
         expect(await scrolled(page)).toBe(0);
         await lift();
+        await expect.poll(() => checks.length).toBe(1);
     });
 });

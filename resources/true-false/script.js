@@ -203,6 +203,9 @@
                 this.mayScroll = false;
                 this.resizeTimer = null;
                 this.fitFrame = 0;
+                this.textObserver = typeof ResizeObserver === "function"
+                    ? new ResizeObserver(() => this.scheduleContentFit())
+                    : null;
                 this.navbarObserver = null;
                 this.iconTemplates = new Map(
                     [...document.querySelectorAll("[data-icon-template]")]
@@ -515,11 +518,12 @@
                 if (this.mayScroll) {
                     const moved = Math.abs(clientX - this.dragStartX) - Math.abs(clientY - this.dragStartY);
 
-                    if (moved < 0) {
-                        this.handleDragEnd(e);
-                    }
+                    if (clientX === this.dragStartX && clientY === this.dragStartY) return;
 
-                    if (moved <= 0) return;
+                    if (moved <= 0) {
+                        this.handleDragEnd(e);
+                        return;
+                    }
 
                     this.mayScroll = false;
                     this.playMoverSound();
@@ -701,6 +705,7 @@
                     caption.textContent = text;
                 }
                 content.appendChild(caption);
+                this.textObserver?.observe(caption);
             }
 
             renderCards() {
@@ -708,6 +713,7 @@
                 if (!cardStack) return;
 
                 cardStack.innerHTML = "";
+                this.textObserver?.disconnect();
 
                 for (let i = 0; i < 3; i++) {
                     const questionIndex = this.currentRound + i;
@@ -747,6 +753,7 @@
                         } else {
                             content.textContent = question.content;
                         }
+                        this.textObserver?.observe(content);
                     } else if (question.image_unavailable) {
                         content.classList.add("question-content--image");
                         content.appendChild(this.unavailableNote());
