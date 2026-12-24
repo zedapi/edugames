@@ -99,6 +99,8 @@ class CheckoutService
 
     public const RESUMABLE_PROVIDERS = ['click', 'paynet'];
 
+    private const SIBLING_BOOKABLE_PROVIDERS = ['click', 'click_card', 'paynet'];
+
     /**
      * The rails a card issued outside Uzbekistan can be charged on. They lead the order a
      * visitor resolved elsewhere is offered; membership of the list itself stays in
@@ -3285,6 +3287,7 @@ class CheckoutService
             ->whereNull('organization_subscription_id')
             ->where('metadata->campaign_discount_minor', '>', 0)
             ->get()
+            ->reject(fn (PaymentIntent $intent): bool => (bool) data_get($intent->metadata, 'charge_pending'))
             ->each(function (PaymentIntent $intent): void {
                 $transitioned = PaymentIntent::query()
                     ->whereKey($intent->getKey())
@@ -4004,7 +4007,7 @@ class CheckoutService
         if (! $this->intentIsResumable($intent)) {
             throw ValidationException::withMessages([
                 'intent' => __(match (true) {
-                    in_array((string) $intent->status, ['pending', 'expired'], true) && $this->chargeMayBeInFlight($intent) => 'billing.result.pending.message',
+                    in_array((string) $intent->status, ['pending', 'expired', 'cancelled', 'failed'], true) && $this->chargeMayBeInFlight($intent) => 'billing.result.pending.message',
                     $this->purchaseSettledSince($intent) => 'billing.errors.order_overtaken',
                     default => 'billing.errors.payment_session_expired',
                 }),
@@ -4054,12 +4057,16 @@ class CheckoutService
         $intent->loadMissing(['provider', 'payment']);
         $status = (string) $intent->status;
 
-        if (! in_array((string) $intent->provider?->code, self::RESUMABLE_PROVIDERS, true)
+        $code = (string) $intent->provider?->code;
+
+        if (! in_array($code, self::SIBLING_BOOKABLE_PROVIDERS, true)
             || $intent->organization_subscription_id !== null) {
             return $status;
         }
 
-        $refused = $status === 'pending' && ($this->refusesUpgradeCredit($intent) || $this->promoSpent($intent));
+        $refused = $status === 'pending'
+            && in_array($code, self::RESUMABLE_PROVIDERS, true)
+            && ($this->refusesUpgradeCredit($intent) || $this->promoSpent($intent));
 
         if ($this->chargeMayBeInFlight($intent)) {
             return 'pending';
@@ -4069,12 +4076,21 @@ class CheckoutService
             return 'overtaken';
         }
 
-        return $refused || $status === 'expired' ? 'expired' : 'pending';
+        return $refused ? 'expired' : $status;
     }
 
     public function chargeMayBeInFlight(PaymentIntent $intent): bool
     {
         if ((string) $intent->status === 'pending' && $this->hasChargeTransaction($intent)) {
+            return true;
+        }
+
+        if (PaymentIntent::query()
+            ->where('user_id', $intent->user_id)
+            ->whereNull('organization_subscription_id')
+            ->where('status', 'pending')
+            ->where('metadata->charge_pending', true)
+            ->exists()) {
             return true;
         }
 

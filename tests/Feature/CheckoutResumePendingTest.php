@@ -652,3 +652,141 @@ it('does not count another buyer\'s redemption against the per-user promo limit'
         ->postJson('/uz/checkout/resume', ['intent' => $intent->public_id])
         ->assertOk();
 });
+
+function closeOrder(PaymentIntent $intent, string $status): PaymentIntent
+{
+    $intent->forceFill(['status' => $status])->save();
+    $intent->payment->forceFill(['status' => $status])->save();
+
+    return $intent->fresh(['payment', 'provider', 'plan']);
+}
+
+function heldCardOrder(User $user, array $metadata = []): PaymentIntent
+{
+    return pendingIntentFor($user, 'click_card', ['metadata' => array_merge(['charge_pending' => true], $metadata)]);
+}
+
+it('tells an expired card order\'s buyer about money that may be on its way', function (string $case, string $state): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = pendingIntentFor($user, 'click_card');
+    $this->travel(1)->minutes();
+    $sibling = pendingIntentFor($user);
+    $intent = expireOrder($intent);
+
+    if ($case === 'sibling paid') {
+        $sibling->payment->forceFill(['status' => 'paid'])->save();
+    } else {
+        openChargeFor($case === 'own open charge' ? $intent : $sibling);
+    }
+
+    $main = mainContent($this->actingAs($user)
+        ->get('/uz/payments/return/click_card?intent='.$intent->public_id)
+        ->assertOk()
+        ->assertViewHas('state', $state)
+        ->getContent());
+
+    expect($main)->not->toContain('/pricing');
+})->with([
+    'own open charge' => ['own open charge', 'pending'],
+    'sibling open charge' => ['sibling open charge', 'pending'],
+    'sibling paid' => ['sibling paid', 'overtaken'],
+]);
+
+it('offers a retry on a closed order only while nothing else may be paid', function (string $status, string $case, string $state): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = pendingIntentFor($user);
+    $this->travel(1)->minutes();
+
+    if ($case !== 'alone') {
+        $sibling = pendingIntentFor($user);
+        $case === 'sibling paid'
+            ? $sibling->payment->forceFill(['status' => 'paid'])->save()
+            : openChargeFor($sibling);
+    }
+
+    $intent = closeOrder($intent, $status);
+
+    $main = mainContent($this->actingAs($user)->get(returnPage($intent))->assertOk()->assertViewHas('state', $state)->getContent());
+
+    $retry = e(__('billing.result.cta_retry', [], 'uz'));
+
+    $case === 'alone'
+        ? expect($main)->toContain($retry)
+        : expect($main)->not->toContain($retry)->not->toContain('/pricing');
+})->with([
+    'cancelled, sibling open' => ['cancelled', 'sibling open', 'pending'],
+    'cancelled, sibling paid' => ['cancelled', 'sibling paid', 'overtaken'],
+    'cancelled, alone' => ['cancelled', 'alone', 'cancelled'],
+    'failed, sibling open' => ['failed', 'sibling open', 'pending'],
+    'failed, sibling paid' => ['failed', 'sibling paid', 'overtaken'],
+    'failed, alone' => ['failed', 'alone', 'failed'],
+]);
+
+it('answers a resume of a closed order with the pending message while a sibling is being confirmed', function (string $status): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = closeOrder(pendingIntentFor($user), $status);
+    openChargeFor(pendingIntentFor($user));
+
+    $this->actingAs($user)
+        ->postJson('/uz/checkout/resume', ['intent' => $intent->public_id])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.intent.0.message', __('billing.result.pending.message'));
+})->with(['cancelled', 'failed']);
+
+it('offers no continue button while a saved-card charge is held', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $held = heldCardOrder($user);
+    $intent = pendingIntentFor($user);
+
+    $this->actingAs($user)
+        ->get(returnPage($intent))
+        ->assertOk()
+        ->assertViewHas('state', 'pending')
+        ->assertViewHas('resumable', false)
+        ->assertViewHas('restartable', false);
+
+    $this->get('/uz/payments/return/click_card?intent='.$held->public_id)
+        ->assertOk()
+        ->assertViewHas('state', 'pending');
+});
+
+it('leaves a held card order pending when a new campaign order supersedes the others', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $campaign = \App\Models\PlanPriceCampaign::query()->create([
+        'plan_id' => Plan::query()->where('code', 'plus')->value('id'),
+        'name' => 'Launch',
+        'amount_minor' => 1_900_000,
+        'starts_at' => now()->subHour(),
+        'ends_at' => now()->addDay(),
+        'hold_minutes' => 10,
+        'is_active' => true,
+    ]);
+    \App\Models\PlanPriceCampaignHold::query()->create([
+        'user_id' => $user->getKey(),
+        'campaign_id' => $campaign->getKey(),
+        'started_at' => now(),
+        'expires_at' => now()->addMinutes(10),
+        'lapsed_on' => app(\App\Services\Billing\PlanPriceCampaignService::class)->localDay(),
+    ]);
+    $held = heldCardOrder($user, ['campaign_discount_minor' => 1_900_000]);
+    $unheld = pendingIntentFor($user, 'click', ['metadata' => ['campaign_discount_minor' => 1_900_000]]);
+
+    app(\App\Services\Billing\CheckoutService::class)->createIntent($user, 'plus', 'click', null);
+
+    expect($unheld->fresh()->status)->toBe('expired')
+        ->and($held->fresh()->status)->toBe('pending')
+        ->and($held->payment->fresh()->status->value)->toBe('pending');
+});
+
+it('keeps a failed card charge with nothing else open failed with a retry', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = closeOrder(pendingIntentFor($user, 'click_card', ['metadata' => ['charge_pending' => false]]), 'failed');
+
+    $main = mainContent($this->actingAs($user)
+        ->get('/uz/payments/return/click_card?intent='.$intent->public_id)
+        ->assertOk()
+        ->assertViewHas('state', 'failed')
+        ->getContent());
+
+    expect($main)->toContain(e(__('billing.result.cta_retry', [], 'uz')));
+});

@@ -147,13 +147,15 @@ class PaymentHistoryController extends Controller
             ->first();
 
         $state = $this->resolveResultState($intent);
-        if ($intent !== null && in_array($state, ['pending', 'expired'], true)) {
+        $reconsidered = ['pending', 'expired', 'cancelled', 'failed'];
+
+        if ($intent !== null && in_array($state, $reconsidered, true)) {
             $verdict = $checkout->returnState($intent);
 
             if ($verdict !== $state) {
                 $intent = $intent->fresh(['plan.features', 'provider', 'payment', 'subscription']);
                 $current = $this->resolveResultState($intent);
-                $state = in_array($current, ['pending', 'expired'], true) ? $verdict : $current;
+                $state = in_array($current, $reconsidered, true) ? $verdict : $current;
             }
         }
 
