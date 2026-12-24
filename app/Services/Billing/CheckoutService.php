@@ -4088,8 +4088,10 @@ class CheckoutService
         if (PaymentIntent::query()
             ->where('user_id', $intent->user_id)
             ->whereNull('organization_subscription_id')
-            ->where('status', 'pending')
             ->where('metadata->charge_pending', true)
+            ->where(fn (Builder $held) => $held->where('status', 'pending')
+                ->orWhere(fn (Builder $expired) => $expired->where('status', 'expired')
+                    ->where('expires_at', '>', now())))
             ->exists()) {
             return true;
         }

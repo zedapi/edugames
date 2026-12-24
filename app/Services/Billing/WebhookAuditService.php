@@ -6,11 +6,15 @@ use App\Models\PaymentProvider;
 use App\Models\WebhookEvent;
 use App\Support\AuditTrace;
 use App\Support\PayloadEncoding;
+use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class WebhookAuditService
 {
+    use DetectsConcurrencyErrors;
+
     /** @var array<string, int> The key segment carrying a payer-typed account reference. */
     private const TRACED_KEY_SEGMENT = ['click' => 3, 'click_card' => 3];
 
@@ -25,6 +29,10 @@ class WebhookAuditService
         try {
             return $this->write($providerCode, $externalEventId, $payload, $status);
         } catch (Throwable $exception) {
+            if (DB::transactionLevel() > 0 && $this->causedByConcurrencyError($exception)) {
+                throw $exception;
+            }
+
             report($exception);
 
             return null;
