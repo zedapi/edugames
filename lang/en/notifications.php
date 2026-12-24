@@ -80,6 +80,10 @@ Every <b>:tarifname</b> feature stays open to you.
 <b>Payment ID:</b> <code>:payment_id</code>
 <b>Payment method:</b> :provider · :platform
 <b>:thanks</b>',
+        'payment_withheld_title' => 'Payment received, plan not activated',
+        'payment_withheld_message' => 'Your payment of :amount :currency was received, but it did not activate a plan. Please contact support. Payment ID: <code>:payment_id</code>.',
+        'payment_licence_deferred_title' => 'Payment received, school licence not activated yet',
+        'payment_licence_deferred_message' => 'Your payment of :amount :currency was received, but it has not activated the school licence yet. Please contact support. Payment ID: <code>:payment_id</code>.',
         'payment_failed_title' => 'Payment not completed',
         'subscription_renewal_held_title' => 'Payment not confirmed',
         'subscription_renewal_held_message' => 'We could not confirm your card renewal, so access has paused. You can pay again now. If the earlier charge still goes through, it is added to your plan as an extra period — nothing is lost.',

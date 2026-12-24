@@ -431,3 +431,23 @@ it('does not refuse a held card charge when Click confirms it through the webhoo
         ->and(rowState($user))->toBe($state)
         ->and(withheldEvents())->toBe(1);
 });
+
+it('sends a withheld confirmation one warning notice and no success notice, replay included', function (): void {
+    $user = buyerWithPlus();
+    $first = creditOrder($user, 'premium');
+    $second = creditOrder($user, 'premium');
+    settleOrder($first);
+    $second->forceFill(['provider_id' => PaymentProvider::query()->firstOrCreate(['code' => 'lemon_squeezy'], ['name' => 'Lemon Squeezy'])->getKey()])->save();
+    $recipient = fn () => App\Models\Notification::query()->whereIn('id', App\Models\NotificationRecipient::query()->where('user_id', $user->getKey())->select('notification_id'));
+    $successes = $recipient()->where('message_key', 'like', 'notifications.billing.payment_success%')->count();
+
+    settleOrder($second);
+    settleOrder($second->fresh());
+
+    $notice = $recipient()->where('message_key', 'notifications.billing.payment_withheld_message')->sole();
+
+    expect($notice->type)->toBe('warning')
+        ->and($notice->title)->toBe(__('notifications.billing.payment_withheld_title', [], $user->preferredLocale()))
+        ->and($notice->message)->toContain($second->payment->fresh()->displayReference())
+        ->and($recipient()->where('message_key', 'like', 'notifications.billing.payment_success%')->count())->toBe($successes);
+});

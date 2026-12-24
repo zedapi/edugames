@@ -149,7 +149,11 @@ class PaymentHistoryController extends Controller
         $state = $this->resolveResultState($intent);
         $payment = $intent?->payment;
 
-        if (in_array($state, ['paid', 'withheld'], true) && $intent instanceof PaymentIntent && ! $impersonation->isActive($request)) {
+        if ($state === 'pending' && $intent !== null && $checkout->isRefusedForGood($intent)) {
+            $state = 'expired';
+        }
+
+        if (in_array($state, ['paid', 'withheld', 'licence_deferred'], true) && $intent instanceof PaymentIntent && ! $impersonation->isActive($request)) {
             AnalyticsGoals::queueCheckoutPaid((string) $intent->public_id);
         }
 
@@ -194,7 +198,11 @@ class PaymentHistoryController extends Controller
         }
 
         return match ((string) $intent->status) {
-            'paid' => data_get($intent->metadata, CheckoutService::ACTIVATION_WITHHELD) === true ? 'withheld' : 'paid',
+            'paid' => match (true) {
+                data_get($intent->metadata, CheckoutService::ACTIVATION_WITHHELD) === true => 'withheld',
+                app(CheckoutService::class)->licenceActivationDeferred($intent) => 'licence_deferred',
+                default => 'paid',
+            },
             'failed' => 'failed',
             'cancelled' => 'cancelled',
             'expired' => 'expired',

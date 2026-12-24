@@ -218,8 +218,12 @@ return [
             'message' => 'Ihr Abonnement ist aktiv und alle Premium-Funktionen sind freigeschaltet.',
         ],
         'withheld' => [
-            'title' => 'Tarif nicht aktiviert',
-            'message' => 'Zahlung erhalten, der Tarif wurde jedoch nicht aktiviert. Bitte wenden Sie sich an den Support.',
+            'title' => 'Diese Zahlung hat keinen Tarif aktiviert',
+            'message' => 'Zahlung erhalten, aber diese Zahlung hat keinen Tarif aktiviert. Bitte wenden Sie sich an den Support.',
+        ],
+        'licence_deferred' => [
+            'title' => 'Schullizenz noch nicht aktiviert',
+            'message' => 'Zahlung erhalten, die Schullizenz wurde dadurch jedoch noch nicht aktiviert. Bitte wenden Sie sich an den Support.',
         ],
         'pending' => [
             'title' => 'Zahlung wird bestätigt',
@@ -292,7 +296,8 @@ return [
         'activation_method' => 'Aktivierungsart',
         'activation_security_action' => 'Wenn Sie diese Aktivierung nicht erwartet haben, wenden Sie sich an den Support.',
         'account_holder' => 'Kontoinhaber',
-        'activation_withheld' => 'Zahlung erhalten, der Tarif wurde jedoch nicht aktiviert. Bitte wenden Sie sich an den Support.',
+        'activation_withheld' => 'Zahlung erhalten, aber diese Zahlung hat keinen Tarif aktiviert. Bitte wenden Sie sich an den Support.',
+        'licence_deferred' => 'Zahlung erhalten, die Schullizenz wurde dadurch jedoch noch nicht aktiviert. Bitte wenden Sie sich an den Support.',
         'note' => 'Die in Ihrem Tarif enthaltenen Funktionen sind jetzt aktiv.',
         'security_title' => 'Sicherheitshinweis',
         'security_copy' => 'Diese Zahlung ist sicher geschützt. Wir speichern keine Kartendaten.',

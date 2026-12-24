@@ -218,8 +218,12 @@ return [
             'message' => 'Obunangiz faollashtirildi. Barcha premium imkoniyatlar ochildi.',
         ],
         'withheld' => [
-            'title' => 'Tarif yoqilmadi',
-            'message' => 'To\'lov qabul qilindi, lekin tarif yoqilmadi. Yordam markaziga murojaat qiling.',
+            'title' => 'Bu to\'lov tarifni yoqmadi',
+            'message' => 'To\'lov qabul qilindi, lekin bu to\'lov hech qanday tarifni yoqmadi. Yordam markaziga murojaat qiling.',
+        ],
+        'licence_deferred' => [
+            'title' => 'Maktab litsenziyasi hali yoqilmadi',
+            'message' => 'To\'lov qabul qilindi, lekin u maktab litsenziyasini hali yoqmadi. Yordam markaziga murojaat qiling.',
         ],
         'pending' => [
             'title' => "To'lov tekshirilmoqda",
@@ -292,7 +296,8 @@ return [
         'activation_method' => 'Faollashtirish usuli',
         'activation_security_action' => 'Agar ushbu faollashtirishni kutmagan bo\'lsangiz, yordam markaziga murojaat qiling.',
         'account_holder' => 'Foydalanuvchi',
-        'activation_withheld' => 'To\'lov qabul qilindi, lekin tarif yoqilmadi. Yordam markaziga murojaat qiling.',
+        'activation_withheld' => 'To\'lov qabul qilindi, lekin bu to\'lov hech qanday tarifni yoqmadi. Yordam markaziga murojaat qiling.',
+        'licence_deferred' => 'To\'lov qabul qilindi, lekin u maktab litsenziyasini hali yoqmadi. Yordam markaziga murojaat qiling.',
         'note' => 'Tarifingizga kiritilgan imkoniyatlar faollashtirildi.',
         'security_title' => 'Xavfsizlik eslatmasi',
         'security_copy' => "To'lov xavfsiz himoyalangan. Biz karta ma'lumotlarini saqlamaymiz.",

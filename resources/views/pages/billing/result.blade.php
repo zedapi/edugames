@@ -4,6 +4,7 @@
     $states = [
         'paid' => ['icon' => 'check', 'tone' => 'success'],
         'withheld' => ['icon' => 'warning', 'tone' => 'error'],
+        'licence_deferred' => ['icon' => 'warning', 'tone' => 'error'],
         'pending' => ['icon' => 'clock', 'tone' => 'brand'],
         'failed' => ['icon' => 'warning', 'tone' => 'error'],
         'cancelled' => ['icon' => 'x', 'tone' => 'error'],
@@ -29,7 +30,7 @@
     $amountCurrency = (string) ($intent?->currency ?: 'UZS');
     $amount = $intent ? \App\Support\Money::fromMinor((int) $intent->amount_minor, $amountCurrency) : null;
     $hasAmount = $amount !== null && $amount !== '';
-    $showSummary = $intent && in_array($state, ['paid', 'withheld', 'pending'], true);
+    $showSummary = $intent && in_array($state, ['paid', 'withheld', 'licence_deferred', 'pending'], true);
 
     $subscription = $subscription ?? null;
     $payment = $payment ?? null;
@@ -50,7 +51,7 @@
             ['label' => __('billing.result.cta_dashboard'), 'href' => \App\Support\Localization::path('/dashboard'), 'primary' => true, 'icon' => 'sparkles'],
             ['label' => __('billing.result.cta_history'), 'href' => \App\Support\Localization::path('/payments'), 'primary' => false, 'icon' => 'clipboard-list'],
         ],
-        'withheld' => [
+        'withheld', 'licence_deferred' => [
             ['label' => __('billing.result.cta_support'), 'href' => \App\Support\Localization::path('/support'), 'primary' => true, 'icon' => 'support'],
             ['label' => __('billing.result.cta_history'), 'href' => \App\Support\Localization::path('/payments'), 'primary' => false, 'icon' => 'clipboard-list'],
         ],
@@ -87,6 +88,12 @@
                         </div>
                     </div>
                     <p class="dashboard-page-subtitle">{{ __('billing.result.'.$state.'.message') }}</p>
+                    @error('intent')
+                        <p class="mt-2 flex items-start gap-1.5 text-sm text-error-600 dark:text-error-400" role="alert">
+                            <x-menu.icon name="warning" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span class="min-w-0">{{ $message }}</span>
+                        </p>
+                    @enderror
                 </div>
 
                 <div class="dashboard-page-actions">
@@ -98,12 +105,6 @@
                                 <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
                                 {{ __('billing.pending_payment_continue') }}
                             </button>
-                            @error('intent')
-                                <p class="mt-2 flex items-start gap-1.5 text-sm text-error-600 dark:text-error-400" role="alert">
-                                    <x-menu.icon name="warning" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                                    <span class="min-w-0">{{ $message }}</span>
-                                </p>
-                            @enderror
                         </form>
                     @endif
                     @foreach ($ctas as $cta)
@@ -162,7 +163,7 @@
                                 </div>
                             @endif
 
-                            @if ($payment && in_array($state, ['paid', 'withheld'], true))
+                            @if ($payment && in_array($state, ['paid', 'withheld', 'licence_deferred'], true))
                                 <a href="{{ route('payments.receipts.download', ['locale' => app()->getLocale(), 'payment' => $payment->public_id]) }}"
                                     class="mt-1 inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/[0.06]">
                                     <x-menu.icon name="download" class="h-4 w-4" aria-hidden="true" />

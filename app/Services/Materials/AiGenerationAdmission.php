@@ -70,6 +70,8 @@ class AiGenerationAdmission
 
             try {
                 [$usage, $attempt] = DB::transaction(function () use ($user, $kind, $locale): array {
+                    User::query()->whereKey($user->getKey())->lockForUpdate()->first();
+
                     $reservation = $this->materialUsage->reserve($user, AiMaterialAttempt::featureKeyFor($kind));
 
                     return [$reservation['usage'], AiMaterialAttempt::query()->create([

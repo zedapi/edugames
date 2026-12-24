@@ -218,8 +218,12 @@ return [
             'message' => 'Your subscription is active and all premium features are unlocked.',
         ],
         'withheld' => [
-            'title' => 'Plan not activated',
-            'message' => 'Payment received, but the plan was not activated. Please contact support.',
+            'title' => 'This payment did not activate a plan',
+            'message' => 'Payment received, but this payment did not activate a plan. Please contact support.',
+        ],
+        'licence_deferred' => [
+            'title' => 'School licence not activated yet',
+            'message' => 'Payment received, but it has not activated the school licence yet. Please contact support.',
         ],
         'pending' => [
             'title' => 'Confirming payment',
@@ -292,7 +296,8 @@ return [
         'activation_method' => 'Activation method',
         'activation_security_action' => 'If you did not expect this activation, contact support.',
         'account_holder' => 'Account holder',
-        'activation_withheld' => 'Payment received, but the plan was not activated. Please contact support.',
+        'activation_withheld' => 'Payment received, but this payment did not activate a plan. Please contact support.',
+        'licence_deferred' => 'Payment received, but it has not activated the school licence yet. Please contact support.',
         'note' => 'The features included in your plan are now active.',
         'security_title' => 'Security notice',
         'security_copy' => 'This payment is securely protected. We do not store card data.',

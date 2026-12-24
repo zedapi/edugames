@@ -466,3 +466,79 @@ it('counts a captured payment deferred on a licence that already started a perio
         ->and((string) data_get($intent->refresh()->metadata, 'licence_activation_error'))->toBe('seats_below_used')
         ->and(app(BillingInvariantMonitor::class)->snapshot()['organization_paid_without_active_licence'])->toBe(1);
 });
+
+it('tells the school owner that a deferred licence payment activated nothing', function (string $case): void {
+    $owner = User::factory()->create();
+    $organization = OrganizationTestSupport::organization($owner);
+    $licence = OrganizationTestSupport::licence($organization, 3);
+    $licence->forceFill(['seats_used' => 5])->save();
+    $intent = licenceIntegrityIntent($owner, (int) $licence->getKey(), 1, 19_900_000);
+    $this->travel(5)->minutes();
+    app(CheckoutService::class)->confirmPaid($intent, 'ext-deferred-page', []);
+    $intent->refresh();
+    expect(data_get($intent->metadata, 'licence_activation_error'))->not->toBeNull();
+
+    if ($case !== 'deferred') {
+        $licence->forceFill(['current_period_starts_at' => now()->addMinute()])->save();
+    }
+
+    if ($case === 'seats') {
+        $intent->forceFill(['metadata' => array_merge($intent->metadata, ['licence_action' => CheckoutService::LICENCE_ACTION_ADD_SEATS])])->save();
+    }
+
+    $state = $case === 'activated later' ? 'paid' : 'licence_deferred';
+
+    $this->actingAs($owner)
+        ->get(route('payments.return', ['locale' => 'uz', 'provider' => 'paynet', 'intent' => $intent->public_id]))
+        ->assertOk()
+        ->assertViewHas('state', $state)
+        ->assertSee(__('billing.result.'.$state.'.title', [], 'uz'))
+        ->assertSee(__('billing.receipt.download', [], 'uz'));
+})->with(['deferred', 'seats', 'activated later']);
+
+it('announces a team payment as active only when the licence was activated', function (bool $deferred): void {
+    Illuminate\Support\Facades\Bus::fake([App\Jobs\SendPaymentReceiptEmailJob::class]);
+    $owner = User::factory()->create();
+    $organization = OrganizationTestSupport::organization($owner);
+    $licence = OrganizationTestSupport::licence($organization, 3);
+
+    if ($deferred) {
+        $licence->forceFill(['seats_used' => 5])->save();
+    }
+
+    $intent = licenceIntegrityIntent($owner, (int) $licence->getKey(), 3, 19_900_000);
+    $this->travel(5)->minutes();
+
+    app(CheckoutService::class)->confirmPaid($intent, 'ext-announce', []);
+    app(CheckoutService::class)->confirmPaid($intent->fresh(), 'ext-announce', []);
+
+    $notices = App\Models\Notification::query()
+        ->whereIn('id', App\Models\NotificationRecipient::query()->where('user_id', $owner->getKey())->select('notification_id'))
+        ->where('message_key', 'like', 'notifications.billing.payment_%')
+        ->get();
+
+    expect($notices)->toHaveCount(1)
+        ->and($notices[0]->type)->toBe($deferred ? 'warning' : 'success')
+        ->and(str_starts_with($notices[0]->message_key, 'notifications.billing.payment_success'))->toBe(! $deferred);
+
+    if ($deferred) {
+        expect($notices[0]->message_key)->toBe('notifications.billing.payment_licence_deferred_message');
+        Illuminate\Support\Facades\Bus::assertNotDispatched(App\Jobs\SendPaymentReceiptEmailJob::class);
+    } else {
+        Illuminate\Support\Facades\Bus::assertDispatched(App\Jobs\SendPaymentReceiptEmailJob::class);
+    }
+
+    $document = app(App\Services\Billing\PaymentReceiptService::class)->data($intent->payment->fresh(), 'en');
+    $notice = __('billing.receipt.licence_deferred', [], 'en');
+
+    if ($deferred) {
+        expect($document['documentSubtitle'])->toBe($notice)
+            ->and($document['security']['points'][0])->toBe($notice)
+            ->and($document['security']['points'])->not->toContain(__('billing.receipt.note', [], 'en'))
+            ->and($document['receipt']['end_date'])->toBe('')
+            ->and($document['receipt']['duration'])->toBe('');
+    } else {
+        expect($document['documentSubtitle'])->not->toBe($notice)
+            ->and($document['security']['points'])->toContain(__('billing.receipt.note', [], 'en'));
+    }
+})->with(['deferred' => true, 'activated' => false]);

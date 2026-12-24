@@ -168,14 +168,49 @@ it('reads payments and redemptions under a lock after a lock wait', function (st
 
     $unlocked = unlockedReads(match ($path) {
         'moved periods' => fn () => $call(SubscriptionQueue::class, null, 'movePaidPeriods', [(int) $row->getKey(), 60]),
-        'one per user' => fn () => $call(CheckoutService::class, app(CheckoutService::class), 'promoUserLimitReached', [$intent]),
         'upgrade basis' => fn () => $call(RefundRules::class, null, 'settledBefore', [$second, true]),
         'second purchase' => fn () => $call(CheckoutService::class, app(CheckoutService::class), 'awaitsProviderLink', [$row, $intent]),
         'refunded time' => fn () => $call(RefundService::class, app(RefundService::class), 'removeRefundedTime', [$row, $second, RefundRules::freePlan(), 'refund']),
     });
 
     expect($unlocked)->toBe([]);
-})->with(['moved periods', 'one per user', 'upgrade basis', 'second purchase', 'refunded time']);
+})->with(['moved periods', 'upgrade basis', 'second purchase', 'refunded time']);
+
+it('locks the per-user redemption count and looks the order up without a lock', function (): void {
+    $intent = app(CheckoutService::class)->createIntent(lockBuyer(), 'plus', 'click', null)['intent']->fresh();
+    $promo = App\Models\PromoCode::query()->create(['code' => 'LOCK', 'type' => 'percent', 'value_minor' => 1000, 'currency' => 'UZS', 'per_user_limit' => 1, 'is_active' => true]);
+    $intent->metadata = array_merge((array) $intent->metadata, ['promo' => ['id' => $promo->getKey()]]);
+
+    $unlocked = unlockedReads(fn () => DB::transaction(fn () => (new ReflectionMethod(CheckoutService::class, 'promoUserLimitReached'))->invoke(app(CheckoutService::class), $intent)));
+
+    expect($unlocked)->toHaveCount(1)
+        ->and($unlocked[0])->toContain('"payment_intent_id"');
+});
+
+it('locks the teacher row before it reserves an AI generation', function (): void {
+    Illuminate\Support\Facades\Queue::fake();
+    $user = lockBuyer();
+    DB::connection()->setQueryGrammar(new class(DB::connection()) extends SQLiteGrammar
+    {
+        protected function compileLock(Builder $query, $value)
+        {
+            return $value ? '/* locked */' : '';
+        }
+    });
+    $baseline = DB::transactionLevel();
+    $inside = [];
+    DB::listen(function ($query) use (&$inside, $baseline): void {
+        if (DB::transactionLevel() > $baseline) {
+            $inside[] = $query->sql;
+        }
+    });
+
+    app(App\Services\Materials\AiGenerationAdmission::class)->admit($user, App\Models\AiMaterialAttempt::KIND_CROSSWORD, 'uz', ['topic' => 'Tabiat', 'word_count' => 5, 'custom_words' => []], []);
+
+    expect($inside)->not->toBeEmpty()
+        ->and($inside[0])->toContain('from "users"')
+        ->and($inside[0])->toContain('/* locked */');
+});
 
 it('repeats the bought period migration after a partial run', function (): void {
     $migration = require database_path('migrations/2026_12_23_100000_add_bought_period_to_payments_table.php');

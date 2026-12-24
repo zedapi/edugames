@@ -5,6 +5,8 @@ use App\Models\PaymentIntent;
 use App\Models\PaymentProvider;
 use App\Models\PaymentTransaction;
 use App\Models\Plan;
+use App\Models\PromoCode;
+use App\Models\PromoCodeRedemption;
 use App\Models\User;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -291,4 +293,94 @@ it('refuses to resume while a provider-managed subscription holds the account', 
     $this->actingAs($user)
         ->postJson('/uz/checkout/resume', ['intent' => $intent->public_id])
         ->assertStatus(422);
+});
+
+it('keeps a personal order resumable when a school licence payment settles after it', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = pendingIntentFor($user);
+
+    pendingIntentFor($user, 'paynet')->payment->forceFill(['status' => 'paid', 'organization_subscription_id' => 1])->save();
+
+    $this->actingAs($user)
+        ->postJson('/uz/checkout/resume', ['intent' => $intent->public_id])
+        ->assertOk();
+});
+
+function promoOrderFor(User $user, int $usesCount, ?int $maxUses, int $redeemedByUser): PaymentIntent
+{
+    $promo = PromoCode::query()->create(['code' => 'RESUME10', 'type' => 'percent', 'value_minor' => 1000, 'currency' => 'UZS', 'max_uses' => $maxUses, 'per_user_limit' => 1, 'is_active' => true]);
+    $promo->forceFill(['uses_count' => $usesCount])->save();
+    $intent = pendingIntentFor($user);
+    $intent->forceFill(['metadata' => array_merge($intent->metadata, ['promo' => ['id' => $promo->getKey()]])])->save();
+
+    for ($index = 0; $index < $redeemedByUser; $index++) {
+        PromoCodeRedemption::query()->create(['promo_code_id' => $promo->getKey(), 'user_id' => $user->getKey(), 'plan_id' => $intent->plan_id, 'code' => $promo->code, 'amount_before_minor' => 0, 'discount_amount_minor' => 0, 'amount_after_minor' => 0, 'redeemed_at' => now()]);
+    }
+
+    return $intent;
+}
+
+it('resumes a promo order only while the code still has room', function (int $usesCount, ?int $maxUses, int $redeemedByUser, int $status): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = promoOrderFor($user, $usesCount, $maxUses, $redeemedByUser);
+
+    $this->actingAs($user)
+        ->postJson('/uz/checkout/resume', ['intent' => $intent->public_id])
+        ->assertStatus($status);
+})->with([
+    'global limit reached' => [5, 5, 0, 422],
+    'per-user limit reached' => [1, 5, 1, 422],
+    'limits free' => [4, 5, 0, 200],
+]);
+
+function refusedUpgradeOrder(User $user): PaymentIntent
+{
+    $intent = pendingIntentFor($user);
+    $intent->forceFill(['metadata' => array_merge($intent->metadata, ['proration_credit_minor' => 100])])->save();
+
+    return $intent;
+}
+
+it('shows an order confirmation would refuse as expired, with a way to start over', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = refusedUpgradeOrder($user);
+
+    $this->actingAs($user)
+        ->get('/uz/payments/return/click?intent='.$intent->public_id)
+        ->assertOk()
+        ->assertSee(__('billing.result.expired.title', [], 'uz'))
+        ->assertSee(__('billing.result.cta_restart', [], 'uz'))
+        ->assertSee('/uz/pricing', false)
+        ->assertDontSee(__('billing.result.pending.message', [], 'uz'));
+});
+
+it('keeps an order pending while the provider may still be confirming money', function (string $case): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+
+    if ($case === 'overtaken') {
+        $intent = pendingIntentFor($user);
+        pendingIntentFor($user, 'paynet')->payment->forceFill(['status' => 'paid'])->save();
+    } else {
+        $intent = refusedUpgradeOrder($user);
+        PaymentTransaction::query()->create(['payment_id' => $intent->payment->getKey(), 'provider_id' => $intent->provider_id, 'external_id' => 'click-trans-9', 'type' => 'charge', 'status' => 'prepared', 'amount_minor' => (int) $intent->amount_minor]);
+    }
+
+    $this->actingAs($user)
+        ->get('/uz/payments/return/click?intent='.$intent->public_id)
+        ->assertOk()
+        ->assertSee(__('billing.result.pending.title', [], 'uz'))
+        ->assertDontSee(__('billing.result.expired.title', [], 'uz'));
+})->with(['overtaken', 'charge opened']);
+
+it('shows the resume refusal on the result page although nothing is resumable', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = refusedUpgradeOrder($user);
+    $page = '/uz/payments/return/click?intent='.$intent->public_id;
+
+    $this->actingAs($user)
+        ->followingRedirects()
+        ->from($page)
+        ->post('/uz/checkout/resume', ['intent' => $intent->public_id])
+        ->assertOk()
+        ->assertSee(__('billing.errors.payment_session_expired', [], 'uz'));
 });

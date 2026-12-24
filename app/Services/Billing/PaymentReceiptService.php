@@ -104,8 +104,13 @@ class PaymentReceiptService
         $currencyLabel = $this->currencyLabel($payment, $locale);
 
         $withheld = data_get($intentMetadata, CheckoutService::ACTIVATION_WITHHELD) === true;
-        $withheldNotice = $this->translated('billing.receipt.activation_withheld', $locale, fallbackLiteral: 'Payment received, but the plan was not activated. Please contact support.');
+        $withheldNotice = $this->translated('billing.receipt.activation_withheld', $locale, fallbackLiteral: 'Payment received, but this payment did not activate a plan. Please contact support.');
         $security = $this->security($payment, $locale, $isActivation);
+
+        if ($payment->intent !== null && app(CheckoutService::class)->licenceActivationDeferred($payment->intent)) {
+            $withheld = true;
+            $withheldNotice = $this->translated('billing.receipt.licence_deferred', $locale, fallbackLiteral: 'Payment received, but it has not activated the school licence yet. Please contact support.');
+        }
 
         if ($withheld) {
             $periodStartsAt = null;
