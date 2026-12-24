@@ -4,6 +4,7 @@ use App\Models\Plan;
 use App\Models\ReadingPassage;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\Games\GameSessionState;
 use App\Services\Reading\ReadingPassageText;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -223,6 +224,12 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
     config()->set('speech.socket_origin', 'https://speech.test-origin.uz');
     $this->seed(PlansSeeder::class);
 
+    // A guest on a read-aloud passage sees the mode closed: the state most visitors meet.
+    $boards['uz_locked'] = readingBoardMarkup(
+        (string) $this->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->getContent(),
+        url('/'),
+    );
+
     $reader = User::factory()->create();
     $plan = Plan::query()->where('code', 'premium')->firstOrFail();
     $now = now();
@@ -250,6 +257,24 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         url('/'),
     );
 
+    $longTitle = ReadingPassage::query()->create([
+        'public_id' => '00000000-0000-4000-8000-000000000003',
+        'user_id' => null,
+        'title' => 'Kuzning so\'nggi kunlarida bobosi bilan bog\'ga borgan Anvarning unutilmas sarguzashtlari va do\'stlari haqida',
+        'language' => 'uz',
+        'grade_label' => '3-sinf',
+        'body' => $body,
+        'word_count' => ReadingPassageText::wordCount($body),
+        'visibility' => ReadingPassage::VISIBILITY_PUBLIC,
+        'source' => ReadingPassage::SOURCE_MANUAL,
+    ]);
+    $state = app(GameSessionState::class);
+    $state->putIn($state->userScope((int) $reader->getKey()), 'speech:day:'.now()->toDateString(), config('speech.daily_seconds_per_reader'), 3600);
+    $boards['uz_spent_long_title'] = readingBoardMarkup(
+        (string) $this->actingAs($reader)->get('/uz/games/speed-reading/'.$longTitle->public_id)->assertOk()->getContent(),
+        url('/'),
+    );
+
     $fixture = [
         'entries' => readingBoardViteEntries(),
         'scene' => $scene,
@@ -271,6 +296,8 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         ->and((string) ($stored['boards']['de'] ?? ''))->toBe($boards['de'])
         ->and((string) ($stored['boards']['uz_syllables'] ?? ''))->toBe($boards['uz_syllables'])
         ->and((string) ($stored['boards']['uz_read_aloud'] ?? ''))->toBe($boards['uz_read_aloud'])
+        ->and((string) ($stored['boards']['uz_locked'] ?? ''))->toBe($boards['uz_locked'])
+        ->and((string) ($stored['boards']['uz_spent_long_title'] ?? ''))->toBe($boards['uz_spent_long_title'])
         ->and((string) ($stored['boards']['de_read_aloud'] ?? ''))->toBe($boards['de_read_aloud'])
         ->and((string) ($stored['boards']['ru'] ?? ''))->toBe($boards['ru'])
         ->and((string) ($stored['boards']['ru_read_aloud'] ?? ''))->toBe($boards['ru_read_aloud'])
@@ -299,7 +326,7 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         ->toContain('--app-cookie-consent-reserve')
         ->toContain('</script>');
 
-    expect($boards['uz'])->toContain('sread-prepare')
+    expect($boards['uz'])->toContain('game-setup__body')
         ->toContain('sread-result__headline')
         ->toContain('sread-word');
 
