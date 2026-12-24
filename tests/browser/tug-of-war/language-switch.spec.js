@@ -3,11 +3,11 @@ import { expect, test } from '@playwright/test';
 
 const DEMO_PATH = '/uz/games/tug-of-war/chemistry';
 const QUESTION = { uz: 'Savol', ru: 'Вопрос', de: 'Frage' };
-const RIGHT_ANSWER = '[data-answer-hash="3t3a"]';
+const RIGHT_ANSWER = { uz: '3t3a', ru: '3t3b', de: '3t3c' };
 
 const list = (lang) => Array.from({ length: 12 }, (_, index) => ({
     question: `${QUESTION[lang]} ${index + 1}`,
-    h: '3t3a',
+    h: RIGHT_ANSWER[lang],
     options: ['a', 'b', 'c', 'd'],
 }));
 
@@ -47,7 +47,12 @@ async function startRound(page) {
 }
 
 async function answerRight(page, side, score) {
-    await page.locator(`#${side}QuizKeypad ${RIGHT_ANSWER}:not([disabled])`).click();
+    const keypad = page.locator(`#${side}QuizKeypad`);
+    await expect(keypad.locator('.quiz-btn').first()).toBeEnabled();
+    const question = await page.locator(`#${side}ProblemText`).textContent();
+    const lang = Object.keys(QUESTION).find((key) => question.includes(QUESTION[key]));
+
+    await keypad.locator(`[data-answer-hash="${RIGHT_ANSWER[lang]}"]`).click();
     await expect(page.locator(`#${side}Score`)).toHaveText(String(score));
 }
 

@@ -143,7 +143,8 @@ describe('tug-of-war fresh questions', () => {
 });
 
 const LOAD_ERROR = 'Savollar yuklanmadi';
-const RIGHT_ANSWER = '3t3a';
+const RIGHT_ANSWERS = { english: '3t3a', russian: '3t3b', german: '3t3c' };
+const rightAnswer = (name) => RIGHT_ANSWERS[name.split(' ').at(-1)];
 const SUBJECT_DEMO = {
     mode: 'quiz',
     demoSlug: 'chemistry',
@@ -294,7 +295,7 @@ function openBoard({ config = SUBJECT_DEMO, abortable = true, fullscreen = async
                 return {
                     body: (name) => body(Array.from({ length: 4 }, (_, index) => ({
                         question: `${name} ${index + 1}`,
-                        h: RIGHT_ANSWER,
+                        h: rightAnswer(name),
                         options: ['a', 'b', 'c', 'd'],
                     }))),
                 };
@@ -417,7 +418,7 @@ function openBoard({ config = SUBJECT_DEMO, abortable = true, fullscreen = async
             await settle();
         },
         async answerRight(side) {
-            nodes[`${side}QuizKeypad`].children.find((button) => button.dataset.answerHash === RIGHT_ANSWER).click();
+            nodes[`${side}QuizKeypad`].children.find((button) => button.dataset.answerHash === rightAnswer(shown(side))).click();
             await clock.advance(800);
         },
         async pause() {
@@ -793,7 +794,7 @@ describe('tug-of-war language press: the refresh of the next round', () => {
         await board.clock.advance(COUNTDOWN_MS);
         assert.equal(board.running(), true);
 
-        response.body('late');
+        response.body('late english');
         await settle();
         assert.equal(board.list(), 'english');
         await board.answerRight('left');
