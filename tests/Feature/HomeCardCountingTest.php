@@ -724,6 +724,20 @@ it('takes a click until the last second of the day after the page, and its card 
         ]]));
 });
 
+it('starts no cohort from an expired page', function (string $moment, string $event): void {
+    $this->cards->at($moment);
+    $this->cards->send('one', $this->cards->context('one', '20270203'), [homeCardOpening()[$event]])
+        ->assertStatus(422)
+        ->assertExactJson(['accepted' => 0, 'ignored' => 0, 'refused' => 1, 'cohort' => null]);
+
+    expect($this->cards->counted(str_replace('-', '', substr($moment, 0, 10))))->toBe(['||' => ['events_refused_context_expired|' => 1]])
+        ->and($this->cards->keys('home-cards:*:cohort:*'))->toBe([]);
+})->with([
+    'exposed' => ['2027-02-05 00:00:00', 'exposed'],
+    'click' => ['2027-02-05 00:00:00', 'click'],
+    'arrived' => ['2027-02-06 00:00:00', 'arrived'],
+]);
+
 it('counts browser results through cohort day plus six and only the card path after it', function (): void {
     homeCardSend($this, 'exposed');
     $round = fn (string $id): array => ['event' => 'round_started', 'game' => 'tug_of_war', 'round' => $id];
