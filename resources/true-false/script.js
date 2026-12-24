@@ -204,7 +204,9 @@
                 this.resizeTimer = null;
                 this.fitFrame = 0;
                 this.textObserver = typeof ResizeObserver === "function"
-                    ? new ResizeObserver(() => this.scheduleContentFit())
+                    ? new ResizeObserver((entries) => window.requestAnimationFrame(() => {
+                        entries.forEach(({ target }) => this.fitCardContent(target.closest(".question-card")));
+                    }))
                     : null;
                 this.navbarObserver = null;
                 this.iconTemplates = new Map(

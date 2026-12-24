@@ -21,15 +21,16 @@ const harness = (question, formulas) => `<!doctype html>
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .harness-topbar { height: var(--game-play-topbar-block); }
 </style>
-<script>window.__TRUE_FALSE__ = ${JSON.stringify({ questions: [question], checkUrl: '/check', i18n: { imageUnavailable: 'Rasm mavjud emas' } })};</script>
+<script>window.__TRUE_FALSE__ = ${JSON.stringify({ questions: [question].flat(), checkUrl: '/check', i18n: { imageUnavailable: 'Rasm mavjud emas' } })};</script>
 ${formulas ? `<script>window.QuizMathJax = { renderRichText(node, text) {
     node.textContent = text;
+    if (text.includes('no formula')) return;
     window.setTimeout(() => {
         const formula = document.createElement('span');
         formula.className = 'late-formula';
         formula.style.cssText = 'display: inline-block; width: 2em; height: ' + (node.classList.contains('question-caption') ? '9em' : '16em');
         node.append(formula);
-    }, 120);
+    }, Number(new URLSearchParams(location.search).get('after')) || 120);
 } };</script>` : ''}
 <script type="module" src="/true-false/script.js"></script>
 </head>
@@ -51,7 +52,7 @@ const imageQuestion = (caption, [width, height] = [1200, 900]) => ({
     caption,
 });
 
-async function openCard(page, viewport, question, formulas = false) {
+async function openCard(page, viewport, question, formulas = false, after = 120) {
     await page.setViewportSize(viewport);
     await page.route(`${ORIGIN}/**`, (route) => {
         const { pathname } = new URL(route.request().url());
@@ -70,7 +71,7 @@ async function openCard(page, viewport, question, formulas = false) {
         return route.fulfill({ status: 404, body: '' });
     });
 
-    await page.goto(`${ORIGIN}/play`);
+    await page.goto(`${ORIGIN}/play?after=${after}`);
     await expect(page.locator('#questionCard')).toBeVisible();
     await page.waitForFunction(() => [...document.images].every((image) => image.complete));
     await page.evaluate(() => new Promise((resolve) => {
@@ -184,6 +185,26 @@ test.describe('True or false: the statement stands below its picture', () => {
         });
     }
 
+    test('a formula drawn on the next card leaves the scroll of this one alone', async ({ page }) => {
+        const quiet = { id: 1, type: 'text', content: `no formula ${LONG_STATEMENT.repeat(2)}`, caption: null };
+        await page.addInitScript(() => { Math.random = () => 0.999; });
+        await openCard(page, { width: 1093, height: 500 }, [quiet, { ...imageQuestion(STATEMENT), id: 2 }], true, 900);
+
+        const content = page.locator('#questionCard .question-content');
+        await expect(content).toHaveClass(/is-scrollable/);
+        await expect(page.locator('.late-formula')).toHaveCount(0);
+        const before = await content.evaluate((node) => {
+            node.scrollTop = 150;
+
+            return node.scrollTop;
+        });
+        expect(before).toBeGreaterThan(100);
+
+        await expect(page.locator('.late-formula')).toHaveCount(1);
+        await page.waitForTimeout(200);
+        expect(await content.evaluate((node) => node.scrollTop)).toBe(before);
+    });
+
     test('a mouse drag over a long statement still moves the card', async ({ page }) => {
         await openCard(page, { width: 1280, height: 720 }, imageQuestion(LONG_STATEMENT));
         const box = await page.locator('#questionCard .question-content').boundingBox();
@@ -242,6 +263,15 @@ test.describe('True or false: a long statement under a finger', () => {
             await lift();
         });
     }
+
+    test('an exact diagonal scrolls and leaves the card in place', async ({ page }) => {
+        await openCard(page, { width: 390, height: 640 }, imageQuestion(LONG_STATEMENT));
+
+        const lift = await drag(page, 15, -15);
+        await expect.poll(() => scrolled(page)).toBeGreaterThan(40);
+        expect(await shift(page)).toBe(0);
+        await lift();
+    });
 
     test('a finger that scrolls and then turns sideways answers nothing', async ({ page }) => {
         const checks = [];
