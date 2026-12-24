@@ -111,16 +111,42 @@ async function deliver(events) {
 }
 
 function receive(events, answer) {
-    const ignoredGoal = events[0].event === 'played_60s' && answer?.ignored > 0;
+    const ignored = answer?.ignored > 0;
+    const isGoal = events[0].event === 'played_60s';
 
     advance();
 
-    if (adoptCohort(answer) || ignoredGoal) {
-        clearActive(page.game);
-        page.rounds.forEach((round) => {
-            round.dayMs = 0;
-        });
+    const savedMs = Math.min(page.latest?.savedMs ?? 0, activeTotal(page.game).ms);
+
+    if (adoptCohort(answer) || (ignored && isGoal)) {
+        if (ignored) {
+            forgetRounds();
+        }
+
+        restartTotal(ignored ? 0 : savedMs, isGoal && !ignored);
         schedule();
+    }
+}
+
+function forgetRounds() {
+    [page.latest, ...page.rounds].forEach((round) => {
+        if (round) {
+            round.dayMs = 0;
+            round.savedMs = 0;
+        }
+    });
+}
+
+function restartTotal(keptMs, goalAccepted) {
+    clearActive(page.game);
+    addActive(page.game, keptMs);
+
+    const queued = page.queue.findIndex(({ event }) => event === 'played_60s');
+
+    if (goalAccepted || (queued !== -1 && keptMs >= ACTIVE_GOAL_MS)) {
+        setActiveSent(page.game);
+    } else if (queued !== -1) {
+        page.queue.splice(queued, 1);
     }
 }
 
@@ -137,11 +163,13 @@ function advance() {
     }
 
     const now = performance.now();
+    const wallNow = Date.now();
     const elapsed = now - round.since;
     const passed = Math.min(elapsed, MAX_STEP_MS);
 
-    round.stoodStill = round.stoodStill || elapsed > MAX_STEP_MS;
+    round.stoodStill = round.stoodStill || Math.max(elapsed, wallNow - round.wallSince) > MAX_STEP_MS;
     round.since = now;
+    round.wallSince = wallNow;
     round.clockMs += passed;
     round.dayMs += passed;
     round.cardMs += passed;
@@ -154,6 +182,7 @@ function save(round) {
 
     if (round.dayMs > 0) {
         addActive(page.game, round.dayMs);
+        round.savedMs += round.dayMs;
         round.dayMs = 0;
     }
 
@@ -227,6 +256,7 @@ function runClock() {
 
     if (runs && round.since === null) {
         round.since = performance.now();
+        round.wallSince = Date.now();
     } else if (!runs) {
         advance();
         round.since = null;
@@ -241,6 +271,24 @@ function dropOldRound() {
     if (page.round && Date.now() - page.round.startedAt > ROUND_LIMIT_MS) {
         endRound(false);
     }
+}
+
+function confirmOnceShown(round) {
+    if (page.wasShown) {
+        confirmRound(round);
+    } else {
+        page.unshown.add(round);
+    }
+}
+
+function noteShown() {
+    if (page.wasShown || document.visibilityState !== 'visible') {
+        return;
+    }
+
+    page.wasShown = true;
+    page.unshown.forEach(confirmRound);
+    page.unshown.clear();
 }
 
 function confirmRound(round) {
@@ -302,7 +350,7 @@ function endRound(finished, roundMs = 0) {
         save(round);
         closeRound(round);
     } else if (round.endsWait) {
-        confirmRound(round);
+        confirmOnceShown(round);
     }
 }
 
@@ -326,7 +374,10 @@ export function boot({ guestGate = () => null, playRecorded = Promise.resolve() 
             playRecorded,
             card: null,
             round: null,
+            latest: null,
             rounds: new Set(),
+            unshown: new Set(),
+            wasShown: document.visibilityState === 'visible',
             queue: [],
             inFlight: 0,
             timer: null,
@@ -346,6 +397,7 @@ export function boot({ guestGate = () => null, playRecorded = Promise.resolve() 
                 leave();
             } else {
                 runClock();
+                noteShown();
             }
         }));
         window.addEventListener('pagehide', quietly(() => {
@@ -388,8 +440,10 @@ export const start = quietly(({ until = null } = {}) => {
         id: randomId(),
         startedAt: Date.now(),
         since: null,
+        wallSince: 0,
         clockMs: 0,
         dayMs: 0,
+        savedMs: 0,
         cardMs: 0,
         paused: false,
         stoodStill: false,
@@ -397,9 +451,10 @@ export const start = quietly(({ until = null } = {}) => {
         finished: false,
         endsWait: until !== null,
     };
-    const confirm = quietly(() => confirmRound(round));
+    const confirm = quietly(() => confirmOnceShown(round));
 
     page.round = round;
+    page.latest = round;
     page.rounds.add(round);
     runClock();
     Promise.all([page.playRecorded, until]).then(confirm, confirm);
