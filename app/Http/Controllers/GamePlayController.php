@@ -1248,8 +1248,8 @@ class GamePlayController extends Controller
     }
 
     /**
-     * Every enabled locale's tug-of-war UI dictionary. The game switches
-     * language in-page without a reload, so the browser needs all of them.
+     * Every enabled locale's tug-of-war UI dictionary. The maths demo
+     * and user sets switch language without a reload, so the browser needs all of them.
      *
      * @return array<string, array<string, mixed>>
      */

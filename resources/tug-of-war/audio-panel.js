@@ -132,6 +132,9 @@ import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
   }
 
   function detectLang() {
+    var active = String(window.i18n?.currentLang || "");
+    if (TEXT[active]) return active;
+
     var settings = readSettings();
     var saved = String(settings.lang || "").trim().toLowerCase();
     if (TEXT[saved]) return saved;
