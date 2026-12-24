@@ -25,6 +25,7 @@ function loadGame({ fresh = true } = {}) {
     const context = {
         window,
         document: { addEventListener: () => {} },
+        homeCardRound: { start: () => {}, stop: () => {} },
         AbortController,
         fetch: (url, options) => new Promise((resolve, reject) => {
             calls.push({ url, signal: options.signal, resolve, reject });
