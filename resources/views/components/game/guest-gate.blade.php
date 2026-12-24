@@ -7,29 +7,11 @@
 @if ($force || (is_array($state) && $state !== []))
     @php
         $gateId = 'guest-gate-'.\Illuminate\Support\Str::random(8);
-        $gateCopy = [
-            'soft' => [
-                'title' => __('games.guest_gate.title_soft'),
-                'body' => __('games.guest_gate.body_soft'),
-            ],
-            'hard' => [
-                'title' => __('games.guest_gate.title_hard'),
-                'body' => __('games.guest_gate.body_hard'),
-            ],
-            // A visitor with no durable identity is refused for a different reason, and
-            // `control`'s copy would tell them a day they never spent is spent.
-            'unbound' => [
-                'title' => __('games.guest_gate.title_unbound'),
-                'body' => __('games.guest_gate.body_unbound'),
-            ],
-            'resets' => __('games.guest_gate.resets_line', ['time' => ':time']),
-            // Overridable with the rest: on a game the close control means "keep playing",
-            // and on a book it would be nonsense.
-            'actions' => [
-                'dismiss' => __('games.guest_gate.action_dismiss'),
-            ],
-        ];
+        $gateCopy = \App\Support\GuestGateCopy::for(app()->getLocale());
+        $gateActions = \App\Support\GuestGateCopy::actions(app()->getLocale());
 
+        // Overridable with the rest: on a game the close control means "keep playing",
+        // and on a book it would be nonsense.
         if (is_array($copy)) {
             $gateCopy = array_replace_recursive($gateCopy, $copy);
         }
@@ -57,22 +39,22 @@
                 <a data-guest-gate-google data-guest-gate-initial-focus href="{{ $state['google_url'] ?? '#' }}"
                     class="guest-gate__action guest-gate__action--google">
                     @include('partials.auth.google-mark')
-                    <span>{{ __('games.guest_gate.action_google') }}</span>
+                    <span data-guest-gate-google-label>{{ $gateActions['google'] }}</span>
                 </a>
                 <a data-guest-gate-register href="{{ $state['register_url'] ?? '#' }}"
                     class="guest-gate__action guest-gate__action--primary">
                     <x-menu.icon name="plus" aria-hidden="true" />
-                    {{ __('games.guest_gate.action_register') }}
+                    <span data-guest-gate-register-label>{{ $gateActions['register'] }}</span>
                 </a>
                 <a data-guest-gate-login href="{{ $state['login_url'] ?? '#' }}"
                     class="guest-gate__action guest-gate__action--link">
                     <x-menu.icon name="login" aria-hidden="true" />
-                    {{ __('games.guest_gate.action_login') }}
+                    <span data-guest-gate-login-label>{{ $gateActions['login'] }}</span>
                 </a>
                 <button type="button" data-guest-gate-dismiss hidden
                     class="guest-gate__action guest-gate__action--ghost">
                     <x-menu.icon :name="$dismissIcon" aria-hidden="true" />
-                    {{ $gateCopy['actions']['dismiss'] }}
+                    <span data-guest-gate-dismiss-label>{{ $gateCopy['actions']['dismiss'] }}</span>
                 </button>
             </div>
         </div>
