@@ -326,7 +326,7 @@ class PaynetWebhookService
             }
 
             return $this->performResolvedTransaction($id, $params, $ipAddress, $auditId, $rpc, $transactionId, $amountMinor, $rawFields);
-        });
+        }, 3);
     }
 
     /**
@@ -542,7 +542,7 @@ class PaynetWebhookService
                 'timestamp' => now()->toDateTimeString(),
                 'transactionState' => 2,
             ]);
-        });
+        }, 3);
     }
 
     private function getStatement(mixed $id, array $params): JsonResponse

@@ -3,18 +3,23 @@
 use App\Enums\PaymentStatus;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
+use App\Models\PaymentIntent;
 use App\Models\PaymentMethod;
 use App\Models\PaymentProvider;
+use App\Models\PaymentTransaction;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Models\WebhookEvent;
 use App\Services\Auth\AdminUserManagementService;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\RefundRules;
 use App\Services\Billing\RefundService;
 use App\Services\Billing\SubscriptionQueue;
 use App\Services\Profile\AccountDeletionService;
+use App\Support\Money;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\Grammars\SQLiteGrammar;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -168,14 +173,49 @@ it('reads payments and redemptions under a lock after a lock wait', function (st
 
     $unlocked = unlockedReads(match ($path) {
         'moved periods' => fn () => $call(SubscriptionQueue::class, null, 'movePaidPeriods', [(int) $row->getKey(), 60]),
-        'one per user' => fn () => $call(CheckoutService::class, app(CheckoutService::class), 'promoUserLimitReached', [$intent]),
         'upgrade basis' => fn () => $call(RefundRules::class, null, 'settledBefore', [$second, true]),
         'second purchase' => fn () => $call(CheckoutService::class, app(CheckoutService::class), 'awaitsProviderLink', [$row, $intent]),
         'refunded time' => fn () => $call(RefundService::class, app(RefundService::class), 'removeRefundedTime', [$row, $second, RefundRules::freePlan(), 'refund']),
     });
 
     expect($unlocked)->toBe([]);
-})->with(['moved periods', 'one per user', 'upgrade basis', 'second purchase', 'refunded time']);
+})->with(['moved periods', 'upgrade basis', 'second purchase', 'refunded time']);
+
+it('locks the per-user redemption count and looks the order up without a lock', function (): void {
+    $intent = app(CheckoutService::class)->createIntent(lockBuyer(), 'plus', 'click', null)['intent']->fresh();
+    $promo = App\Models\PromoCode::query()->create(['code' => 'LOCK', 'type' => 'percent', 'value_minor' => 1000, 'currency' => 'UZS', 'per_user_limit' => 1, 'is_active' => true]);
+    $intent->metadata = array_merge((array) $intent->metadata, ['promo' => ['id' => $promo->getKey()]]);
+
+    $unlocked = unlockedReads(fn () => DB::transaction(fn () => (new ReflectionMethod(CheckoutService::class, 'promoUserLimitReached'))->invoke(app(CheckoutService::class), $intent)));
+
+    expect($unlocked)->toHaveCount(1)
+        ->and($unlocked[0])->toContain('"payment_intent_id"');
+});
+
+it('locks the teacher row before it reserves an AI generation', function (): void {
+    Illuminate\Support\Facades\Queue::fake();
+    $user = lockBuyer();
+    DB::connection()->setQueryGrammar(new class(DB::connection()) extends SQLiteGrammar
+    {
+        protected function compileLock(Builder $query, $value)
+        {
+            return $value ? '/* locked */' : '';
+        }
+    });
+    $baseline = DB::transactionLevel();
+    $inside = [];
+    DB::listen(function ($query) use (&$inside, $baseline): void {
+        if (DB::transactionLevel() > $baseline) {
+            $inside[] = $query->sql;
+        }
+    });
+
+    app(App\Services\Materials\AiGenerationAdmission::class)->admit($user, App\Models\AiMaterialAttempt::KIND_CROSSWORD, 'uz', ['topic' => 'Tabiat', 'word_count' => 5, 'custom_words' => []], []);
+
+    expect($inside)->not->toBeEmpty()
+        ->and($inside[0])->toContain('from "users"')
+        ->and($inside[0])->toContain('/* locked */');
+});
 
 it('repeats the bought period migration after a partial run', function (): void {
     $migration = require database_path('migrations/2026_12_23_100000_add_bought_period_to_payments_table.php');
@@ -190,4 +230,229 @@ it('repeats the bought period migration after a partial run', function (): void 
     $migration->down();
 
     expect(Schema::hasColumn('payments', 'period_starts_at'))->toBeFalse();
+});
+
+it('locks the owner row before it claims a renewal', function (): void {
+    $user = lockBuyer();
+    $payment = lockPay($user, 'plus');
+    $subscription = Subscription::query()->findOrFail($payment->subscription_id);
+    DB::connection()->setQueryGrammar(new class(DB::connection()) extends SQLiteGrammar
+    {
+        protected function compileLock(Builder $query, $value)
+        {
+            return $value ? '/* locked */' : '';
+        }
+    });
+    $baseline = DB::transactionLevel();
+    $inside = [];
+    DB::listen(function ($query) use (&$inside, $baseline): void {
+        if (DB::transactionLevel() > $baseline) {
+            $inside[] = $query->sql;
+        }
+    });
+
+    (new ReflectionMethod(CheckoutService::class, 'claimRenewal'))->invoke(app(CheckoutService::class), $subscription);
+
+    expect($inside)->not->toBeEmpty()
+        ->and($inside[0])->toContain('from "users"')
+        ->and($inside[0])->toContain('/* locked */');
+});
+
+function retryOutermostTransactions(Closure $action): mixed
+{
+    $manager = DB::getFacadeRoot();
+    DB::swap(new class($manager, $manager->connection()->transactionLevel())
+    {
+        public function __construct(private readonly object $manager, private readonly int $outermost) {}
+
+        public function transaction(Closure $callback, int $attempts = 1): mixed
+        {
+            $connection = $this->manager->connection();
+
+            if ($connection->transactionLevel() !== $this->outermost) {
+                return $connection->transaction($callback, $attempts);
+            }
+
+            for ($attempt = 1; ; $attempt++) {
+                $connection->beginTransaction();
+
+                try {
+                    $result = $callback($connection);
+                    $connection->commit();
+
+                    return $result;
+                } catch (Throwable $exception) {
+                    $connection->rollBack($this->outermost);
+
+                    if ($attempt >= $attempts || ! str_contains($exception->getMessage(), 'Deadlock found')) {
+                        throw $exception;
+                    }
+                }
+            }
+        }
+
+        public function __call(string $method, array $arguments): mixed
+        {
+            return $this->manager->{$method}(...$arguments);
+        }
+    });
+
+    try {
+        return $action();
+    } finally {
+        DB::swap($manager);
+    }
+}
+
+function deadlockOnCreating(string $model, int $times): Closure
+{
+    $thrown = 0;
+    $model::creating(function () use (&$thrown, $times): void {
+        if ($thrown < $times) {
+            $thrown++;
+
+            throw new QueryException('sqlite', 'insert', [], new PDOException('Deadlock found when trying to get lock'));
+        }
+    });
+
+    return function () use (&$thrown): int {
+        return $thrown;
+    };
+}
+
+function retryClickOrder(): array
+{
+    config([
+        'edugames.payments.click.service_id' => 'service-1',
+        'edugames.payments.click.secret_key' => 'click-secret',
+        'edugames.payments.click.allowed_ips' => [],
+    ]);
+    PaymentProvider::query()->where('code', 'click')->delete();
+    [$user, $plan, , $intent] = idempotencyBoundIntent('click', ['merchant_trans_id' => 'CLICK-RETRY', 'transaction_param' => 'CLICK-RETRY', 'order_id' => 'CLICK-RETRY'], 'CLICK-RETRY');
+    $prepare = ['click_trans_id' => 61001, 'service_id' => 'service-1', 'click_paydoc_id' => 62001, 'merchant_trans_id' => 'CLICK-RETRY', 'amount' => Money::major((int) $plan->price_minor), 'action' => 0, 'sign_time' => (string) now()->timestamp];
+    $prepare['sign_string'] = signClickWebhook($prepare, 'click-secret');
+
+    return [$user, $intent, $prepare];
+}
+
+function retryClickComplete(array $prepare, int $prepareId): array
+{
+    $complete = array_merge($prepare, ['merchant_prepare_id' => $prepareId, 'action' => 1, 'error' => 0]);
+    $complete['sign_string'] = signClickWebhook($complete, 'click-secret', true);
+
+    return $complete;
+}
+
+function expectSingleSettlement(User $user, PaymentIntent $intent): void
+{
+    expect($intent->fresh()->status)->toBe('paid')
+        ->and(Payment::query()->where('user_id', $user->getKey())->where('status', PaymentStatus::Paid)->count())->toBe(1)
+        ->and(Subscription::query()->where('user_id', $user->getKey())->where('source', 'payment')->count())->toBe(1)
+        ->and(PaymentTransaction::query()->where('type', 'charge')->count())->toBe(1);
+}
+
+it('retries a click prepare that deadlocks once', function (): void {
+    [, , $prepare] = retryClickOrder();
+    $thrown = deadlockOnCreating(PaymentTransaction::class, 1);
+
+    retryOutermostTransactions(fn () => $this->postJson('/payments/click/webhook', $prepare))
+        ->assertOk()
+        ->assertJsonPath('error', 0);
+
+    expect($thrown())->toBe(1)
+        ->and(PaymentTransaction::query()->where('type', 'charge')->where('status', 'prepared')->count())->toBe(1);
+});
+
+it('retries a click complete that deadlocks once and settles it once', function (): void {
+    [$user, $intent, $prepare] = retryClickOrder();
+    $prepareId = $this->postJson('/payments/click/webhook', $prepare)->assertJsonPath('error', 0)->json('merchant_prepare_id');
+    $thrown = deadlockOnCreating(Subscription::class, 1);
+
+    retryOutermostTransactions(fn () => $this->postJson('/payments/click/webhook', retryClickComplete($prepare, $prepareId)))
+        ->assertOk()
+        ->assertJsonPath('error', 0);
+
+    expect($thrown())->toBe(1);
+    expectSingleSettlement($user, $intent);
+});
+
+it('settles once when the closing audit write of a click complete deadlocks', function (): void {
+    [$user, $intent, $prepare] = retryClickOrder();
+    $prepareId = $this->postJson('/payments/click/webhook', $prepare)->assertJsonPath('error', 0)->json('merchant_prepare_id');
+    $outside = DB::transactionLevel();
+    $thrown = 0;
+    WebhookEvent::saving(function (WebhookEvent $event) use (&$thrown, $outside): void {
+        if ($event->status === 'processed' && DB::transactionLevel() > $outside && $thrown++ === 0) {
+            throw new QueryException('sqlite', 'update', [], new PDOException('Deadlock found when trying to get lock'));
+        }
+    });
+
+    retryOutermostTransactions(fn () => $this->postJson('/payments/click/webhook', retryClickComplete($prepare, $prepareId)))
+        ->assertOk()
+        ->assertJsonPath('error', 0);
+
+    expect($thrown)->toBe(2)
+        ->and(WebhookEvent::query()->where('status', 'processed')->count())->toBe(2);
+    expectSingleSettlement($user, $intent);
+});
+
+it('answers -7 when a click complete deadlocks on every attempt', function (): void {
+    [, $intent, $prepare] = retryClickOrder();
+    $prepareId = $this->postJson('/payments/click/webhook', $prepare)->assertJsonPath('error', 0)->json('merchant_prepare_id');
+    $thrown = deadlockOnCreating(Subscription::class, PHP_INT_MAX);
+
+    retryOutermostTransactions(fn () => $this->postJson('/payments/click/webhook', retryClickComplete($prepare, $prepareId)))
+        ->assertOk()
+        ->assertJsonPath('error', -7);
+
+    expect($thrown())->toBe(3)
+        ->and($intent->fresh()->status)->toBe('pending')
+        ->and(Subscription::query()->where('source', 'payment')->count())->toBe(0);
+});
+
+it('retries a paynet perform that deadlocks once and settles it once', function (): void {
+    config([
+        'edugames.payments.paynet.service_id' => 'paynet-service',
+        'edugames.payments.paynet.basic_auth_username' => 'paynet-user',
+        'edugames.payments.paynet.basic_auth_password' => 'paynet-pass',
+        'edugames.payments.paynet.allowed_ips' => [],
+    ]);
+    PaymentProvider::query()->where('code', 'paynet')->delete();
+    [$user, $plan, , $intent] = idempotencyBoundIntent('paynet', ['account' => 'PAYNET-RETRY', 'order_id' => 'PAYNET-RETRY'], 'PAYNET-RETRY');
+    $payload = ['jsonrpc' => '2.0', 'id' => 5, 'method' => 'PerformTransaction', 'params' => ['serviceId' => 'paynet-service', 'transactionId' => '990500', 'amount' => (int) $plan->price_minor, 'fields' => ['account' => 'PAYNET-RETRY', 'order_id' => 'PAYNET-RETRY', 'username' => $user->username]]];
+    $thrown = deadlockOnCreating(Subscription::class, 1);
+
+    retryOutermostTransactions(fn () => $this->withBasicAuth('paynet-user', 'paynet-pass')->postJson('/payments/paynet/webhook', $payload))
+        ->assertOk()
+        ->assertJsonPath('result.providerTrnId', Payment::query()->where('payment_intent_id', $intent->getKey())->value('id'));
+
+    expect($thrown())->toBe(1);
+    expectSingleSettlement($user, $intent);
+});
+
+it('asks for three attempts when a paynet cancel opens its transaction', function (): void {
+    config([
+        'edugames.payments.paynet.service_id' => 'paynet-service',
+        'edugames.payments.paynet.basic_auth_username' => 'paynet-user',
+        'edugames.payments.paynet.basic_auth_password' => 'paynet-pass',
+        'edugames.payments.paynet.allowed_ips' => [],
+    ]);
+    PaymentProvider::query()->where('code', 'paynet')->delete();
+    [, $plan, $provider, $intent, $payment] = idempotencyBoundIntent('paynet', ['account' => 'PAYNET-UNDO', 'order_id' => 'PAYNET-UNDO'], 'PAYNET-UNDO');
+    PaymentTransaction::query()->create(['payment_id' => $payment->getKey(), 'provider_id' => $provider->getKey(), 'external_id' => '990600', 'type' => 'charge', 'status' => 'prepared', 'amount_minor' => $plan->price_minor]);
+    $thrown = 0;
+    PaymentTransaction::updating(function () use (&$thrown): void {
+        if ($thrown++ === 0) {
+            throw new QueryException('sqlite', 'update', [], new PDOException('Deadlock found when trying to get lock'));
+        }
+    });
+
+    retryOutermostTransactions(fn () => $this->withBasicAuth('paynet-user', 'paynet-pass')->postJson('/payments/paynet/webhook', [
+        'jsonrpc' => '2.0', 'id' => 6, 'method' => 'CancelTransaction', 'params' => ['serviceId' => 'paynet-service', 'transactionId' => '990600'],
+    ]))
+        ->assertOk()
+        ->assertJsonPath('result.transactionState', 2);
+
+    expect($thrown)->toBe(2)
+        ->and($intent->fresh()->status)->toBe('cancelled');
 });

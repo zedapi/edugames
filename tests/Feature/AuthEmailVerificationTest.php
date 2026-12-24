@@ -71,3 +71,28 @@ it('bounces email verification back to registration when there is no pending ses
 
     $this->assertGuest();
 });
+
+it('tells a pending sign-up what to do when its address cannot receive mail', function (bool $viaGoogle, string $messageKey): void {
+    $user = User::factory()->unverified()->create(['email' => 'teacher@gamil.com']);
+
+    $this->withSession([
+        'auth.pending_verification_user_id' => $user->getKey(),
+        'auth.pending_verification_via_google' => $viaGoogle,
+    ])->from('/uz/register/verify')
+        ->post('/uz/register/verify/resend')
+        ->assertRedirect('/uz/register/verify')
+        ->assertSessionHasErrors(['email' => __($messageKey)]);
+
+    $page = $this->get('/uz/register/verify')->assertOk();
+
+    if ($viaGoogle) {
+        $page->assertSeeInOrder(['role="alert" data-verify-email-error', e(__($messageKey)), 'id="code"'], false)
+            ->assertDontSee('id="change-email"', false);
+    } else {
+        $page->assertSee('id="change-email"', false)
+            ->assertDontSee('data-verify-email-error', false);
+    }
+})->with([
+    'google' => [true, 'auth.messages.email_cannot_receive_mail_google'],
+    'email' => [false, 'auth.messages.email_cannot_receive_mail'],
+]);

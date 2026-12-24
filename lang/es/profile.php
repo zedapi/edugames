@@ -121,6 +121,7 @@ return [
     'account_delete_warning_profile' => 'Se eliminarán su perfil y contenido.',
     'account_delete_warning_content' => 'Se limpiarán los archivos subidos.',
     'account_delete_warning_sessions' => 'Las sesiones activas finalizarán.',
+    'account_delete_warning_renewal' => 'La renovación automática se desactivará.',
     'account_delete_warning_window' => 'Puede restaurar la cuenta con su contraseña durante :days días; después, su nombre, email y materiales privados se borran definitivamente.',
     'account_delete_password_text' => 'Ingrese su contraseña actual.',
     'account_delete_google_text' => 'Confirme con esta misma cuenta de Google.',

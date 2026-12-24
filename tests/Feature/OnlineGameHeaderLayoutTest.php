@@ -47,3 +47,10 @@ it('renders the leave button and timer exactly once each', function (): void {
     expect(substr_count($html, 'id="leaveBtn"'))->toBe(1);
     expect(substr_count($html, 'id="timeValue"'))->toBe(1);
 });
+
+it('announces the room dialog messages to assistive technology', function (): void {
+    $this->get('/uz/games/online')
+        ->assertOk()
+        ->assertSee('<div class="alert-box" id="joinAlertBox" role="alert" hidden></div>', false)
+        ->assertSee('<div class="alert-box" id="alertBox" role="alert" hidden></div>', false);
+});

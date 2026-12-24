@@ -30,12 +30,21 @@ class SubscriptionsTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => self::withLastPurchase($query))
+            ->modifyQueryUsing(fn (Builder $query): Builder => self::withLastPurchase($query)
+                ->with(['user' => fn ($owner) => $owner->withTrashed()]))
             ->columns([
+                TextColumn::make('id')
+                    ->label(AdminIcon::label('heroicon-o-hashtag', __('admin.fields.id')))
+                    ->prefix('#')
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereKey((int) (ctype_digit($id = ltrim($search, '#')) ? $id : 0)))
+                    ->sortable(),
                 TextColumn::make('user.name')
                     ->label(AdminIcon::label('heroicon-o-user-circle', __('admin.fields.user')))
                     ->searchable()
-                    ->description(fn (Subscription $record): ?string => filled($record->user?->username) ? '@'.$record->user->username : null)
+                    ->description(fn (Subscription $record): ?string => collect([
+                        filled($record->user?->username) ? '@'.$record->user->username : null,
+                        $record->user?->trashed() ? __('admin.subscriptions.owner_closed') : null,
+                    ])->filter()->implode(' · ') ?: null)
                     ->placeholder('-')
                     ->wrap(),
                 TextColumn::make('plan.name')
@@ -190,8 +199,9 @@ class SubscriptionsTable
                     ->icon('heroicon-o-arrow-top-right-on-square')
                     ->color('gray')
                     ->authorize(fn (Subscription $record): bool => $record->user !== null
+                        && ! $record->user->trashed()
                         && Gate::allows('view', $record->user))
-                    ->url(fn (Subscription $record): ?string => $record->user !== null
+                    ->url(fn (Subscription $record): ?string => $record->user !== null && ! $record->user->trashed()
                         ? UserResource::getUrl('view', ['record' => $record->user])
                         : null),
                 Action::make('cancel_at_provider')
@@ -202,7 +212,7 @@ class SubscriptionsTable
                     ->visible(fn (Subscription $record): bool => app(ProviderCancellationService::class)->isCancellable($record))
                     ->requiresConfirmation()
                     ->modalHeading(__('admin.subscriptions.provider_cancel_heading'))
-                    ->modalDescription(__('admin.subscriptions.provider_cancel_description'))
+                    ->modalDescription(fn (Subscription $record): string => self::cancelDescription($record))
                     ->modalSubmitActionLabel(__('admin.actions.cancel_at_provider'))
                     ->modalCancelActionLabel(__('admin.actions.cancel'))
                     ->action(fn (Subscription $record) => self::cancelAtProvider($record)),
@@ -216,6 +226,23 @@ class SubscriptionsTable
     private static function withOwner(Subscription $record): Subscription
     {
         return (clone $record)->setRelation('user', $record->user()->withTrashed()->first());
+    }
+
+    private static function cancelDescription(Subscription $record): string
+    {
+        $owner = self::withOwner($record)->user;
+
+        return implode(' ', array_filter([
+            __('admin.subscriptions.provider_cancel_subject', [
+                'owner' => filled($owner?->username) ? $owner->name.' (@'.$owner->username.')' : ($owner?->name ?? '-'),
+                'plan' => $record->plan?->name ?? '-',
+                'id' => $record->getKey(),
+            ]),
+            __('admin.subscriptions.provider_cancel_description'),
+            $owner === null || $owner->trashed() || $owner->is_ban ? null : __($record->grantsAccess()
+                ? 'admin.subscriptions.provider_cancel_access_kept'
+                : 'admin.subscriptions.provider_cancel_access_none'),
+        ]));
     }
 
     private static function cancelAtProvider(Subscription $record): void

@@ -1622,6 +1622,37 @@ it('asks the provider for the renewed period when the stored date only names the
         ->and(Payment::query()->where('status', PaymentStatus::Paid->value)->count())->toBe(2);
 });
 
+it('leaves the paid period where it was when the provider names no future renewal date', function (array $attributes): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = LemonSqueezyTestSupport::startCheckout($user, 'premium');
+    LemonSqueezyTestSupport::post($this, LemonSqueezyTestSupport::orderCreated($intent))->assertOk();
+
+    $subscription = LemonSqueezyTestSupport::linkProviderSubscription(
+        Subscription::query()->where('user_id', $user->getKey())->firstOrFail(),
+    );
+    $end = $subscription->current_period_ends_at;
+
+    Http::fake([
+        'api.lemonsqueezy.com/v1/subscriptions/*' => Http::response(['data' => ['id' => 'sub-2001', 'attributes' => $attributes]], 200),
+    ]);
+
+    LemonSqueezyTestSupport::post($this, LemonSqueezyTestSupport::invoiceEvent(
+        'subscription_payment_success',
+        (string) $subscription->provider_subscription_id,
+        ['billing_reason' => 'renewal', 'total' => (int) $intent->amount_minor, 'identifier' => 'INV-undated'],
+        'inv-undated-1',
+    ))->assertStatus(503);
+
+    $fresh = $subscription->fresh();
+
+    expect($fresh->current_period_ends_at->equalTo($end))->toBeTrue()
+        ->and($fresh->ends_at->equalTo($end))->toBeTrue()
+        ->and($fresh->renews_at)->toBeNull();
+})->with([
+    'no date' => [['status' => 'active']],
+    'a past date' => [['status' => 'active', 'renews_at' => '2020-01-01T00:00:00.000000Z']],
+]);
+
 /**
  * QA-01: the intent id alone never resolves an order. `{intent, user, plan}` is the binding
  * the hosted checkout carried, so an order naming another account activates nothing — not

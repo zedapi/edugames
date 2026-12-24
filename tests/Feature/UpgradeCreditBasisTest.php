@@ -431,3 +431,62 @@ it('does not refuse a held card charge when Click confirms it through the webhoo
         ->and(rowState($user))->toBe($state)
         ->and(withheldEvents())->toBe(1);
 });
+
+it('sends a withheld confirmation one warning notice and no success notice, replay included', function (): void {
+    $user = buyerWithPlus();
+    $first = creditOrder($user, 'premium');
+    $second = creditOrder($user, 'premium');
+    settleOrder($first);
+    $second->forceFill(['provider_id' => PaymentProvider::query()->firstOrCreate(['code' => 'lemon_squeezy'], ['name' => 'Lemon Squeezy'])->getKey()])->save();
+    $recipient = fn () => App\Models\Notification::query()->whereIn('id', App\Models\NotificationRecipient::query()->where('user_id', $user->getKey())->select('notification_id'));
+    $successes = $recipient()->where('message_key', 'like', 'notifications.billing.payment_success%')->count();
+
+    settleOrder($second);
+    settleOrder($second->fresh());
+
+    $notice = $recipient()->where('message_key', 'notifications.billing.payment_withheld_message')->sole();
+
+    expect($notice->type)->toBe('warning')
+        ->and($notice->title)->toBe(__('notifications.billing.payment_withheld_title', [], $user->preferredLocale()))
+        ->and($notice->message)->toContain($second->payment->fresh()->displayReference())
+        ->and($recipient()->where('message_key', 'like', 'notifications.billing.payment_success%')->count())->toBe($successes);
+});
+
+it('words the withheld notices in the buyer\'s language', function (string $locale, string $pageTitle, string $pageMessage, string $noticeTitle, string $before, string $after): void {
+    $user = buyerWithPlus();
+    $user->forceFill(['locale' => $locale, 'email_verified_at' => now()])->save();
+    $first = creditOrder($user, 'premium');
+    $second = creditOrder($user, 'premium');
+    settleOrder($first);
+    $second->forceFill(['provider_id' => PaymentProvider::query()->firstOrCreate(['code' => 'lemon_squeezy'], ['name' => 'Lemon Squeezy'])->getKey()])->save();
+    settleOrder($second);
+    $payment = $second->payment->fresh();
+
+    $notice = App\Models\Notification::query()->where('message_key', 'notifications.billing.payment_withheld_message')->sole();
+
+    expect($notice->title)->toBe($noticeTitle)
+        ->and($notice->message)->toBe($before.Money::fromMinor((int) $second->amount_minor, 'UZS').$after.$payment->displayReference().'</code>.');
+
+    $this->actingAs($user->fresh())
+        ->get(route('payments.return', ['locale' => $locale, 'provider' => 'click', 'intent' => $second->public_id]))
+        ->assertOk()
+        ->assertSee($pageTitle)
+        ->assertSee($pageMessage);
+})->with([
+    'uz' => [
+        'uz',
+        "Bu to'lov tarifni yoqmadi",
+        "To'lov qabul qilindi, lekin bu to'lov hech qanday tarifni yoqmadi. Yordam markaziga murojaat qiling.",
+        "Bu to'lov hech qanday tarifni yoqmadi",
+        "To'lovingiz (",
+        " so'm) qabul qilindi, lekin u hech qanday tarifni yoqmadi. Yordam markaziga murojaat qiling. To'lov ID: <code>",
+    ],
+    'ru' => [
+        'ru',
+        'Этот платёж не активировал тариф',
+        'Платёж получен, но этот платёж не активировал тариф. Обратитесь в поддержку.',
+        'Этот платёж не активировал тариф',
+        'Ваш платёж ',
+        ' сум получен, но он не активировал тариф. Обратитесь в поддержку. ID платежа: <code>',
+    ],
+]);

@@ -607,6 +607,7 @@ return [
     ],
 
     'fields' => [
+        'id' => 'ID',
         'is_team' => 'Jamoa tarifi',
         'seat_min' => 'Eng kam o\'rin',
         'seat_max' => 'Eng ko\'p o\'rin',
@@ -1073,12 +1074,16 @@ return [
             'overdue' => 'Yangilanish sanasi o\'tgan',
         ],
         'open_user' => 'Hisobni ochish',
+        'owner_closed' => 'Hisob yopilgan',
         'empty' => 'Bu yerda obuna yo\'q',
         'empty_description' => 'Boshqa obunalarni ko\'rish uchun filtrlarni o\'zgartiring yoki boshqa tabga o\'ting.',
         'schedule_cancel_heading' => 'Obuna davr oxirida bekor qilinsinmi?',
         'schedule_cancel_description' => 'Foydalanuvchi joriy davr tugaguncha kirish huquqini saqlab qoladi. Shu sanadan keyin obuna kirish huquqini bermaydi.',
         'provider_cancel_heading' => 'Bu obuna provayderda bekor qilinsinmi?',
-        'provider_cancel_description' => 'To\'lov provayderida avtomatik yangilanish to\'xtaydi. To\'langan muddat oxirigacha kirish saqlanadi.',
+        'provider_cancel_subject' => 'Hisob: :owner. Tarif: :plan, obuna #:id.',
+        'provider_cancel_description' => 'To\'lov provayderida avtomatik yangilanish to\'xtaydi.',
+        'provider_cancel_access_kept' => 'To\'langan muddat oxirigacha kirish saqlanadi.',
+        'provider_cancel_access_none' => 'Bu obuna hozir kirish huquqini bermaydi, yangilanishni to\'xtatish buni o\'zgartirmaydi.',
         'provider_cancel_success' => 'Provayder bekor qilishni tasdiqladi.',
         'provider_cancel_failed' => 'Provayder bekor qilishni tasdiqlamadi. Keyinroq qayta urinib ko\'ring.',
         'errors' => [
@@ -1478,12 +1483,12 @@ return [
         'confirmations' => [
             'ban' => [
                 'heading' => 'Ban qilishni tasdiqlash',
-                'description' => 'Ushbu amalni tasdiqlaysizmi? :user ban qilinadi, tizimga kira olmaydi va mavjud sessiyalari bekor qilinadi.',
+                'description' => 'Ushbu amalni tasdiqlaysizmi? :user ban qilinadi, tizimga kira olmaydi va mavjud sessiyalari bekor qilinadi. Avtomatik yangilanish ham o\'chiriladi.',
                 'submit' => 'Ban qilish',
             ],
             'unban' => [
                 'heading' => 'Banni olib tashlash',
-                'description' => 'Ushbu amalni tasdiqlaysizmi? :user uchun ban holati olib tashlanadi.',
+                'description' => 'Ushbu amalni tasdiqlaysizmi? :user uchun ban holati olib tashlanadi. Avtomatik yangilanish o\'chiq qoladi.',
                 'submit' => 'Banni olib tashlash',
             ],
             'verify' => [
@@ -1521,6 +1526,7 @@ return [
         'roles_superadmin_only' => 'Rollarni faqat superadmin o\'zgartira oladi.',
         'email_superadmin_only' => 'Elektron pochta manzilini faqat superadmin o\'zgartira oladi.',
         'restore_self_erased_refused' => 'Bu hisobni egasining o\'zi o\'chirgan, uni tiklab bo\'lmaydi.',
+        'delete_renewal_note' => 'Avtomatik yangilanish ham o\'chiriladi.',
         'delete_organization_owner_refused' => 'Bu foydalanuvchi maktab egasi. Avval maktabni boshqa egaga o\'tkazing, keyin hisobni o\'chiring.',
         'restore_erased_refused' => "Bu hisob butunlay o'chirilgan, uni tiklab bo'lmaydi.",
         'google_unlink' => [

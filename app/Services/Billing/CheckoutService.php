@@ -99,6 +99,8 @@ class CheckoutService
 
     public const RESUMABLE_PROVIDERS = ['click', 'paynet'];
 
+    private const SIBLING_BOOKABLE_PROVIDERS = ['click', 'click_card', 'paynet'];
+
     /**
      * The rails a card issued outside Uzbekistan can be charged on. They lead the order a
      * visitor resolved elsewhere is offered; membership of the list itself stays in
@@ -117,6 +119,8 @@ class CheckoutService
     private const UNSENT_RECONCILE_MAX_ATTEMPTS = 288;
 
     private const CARD_CHARGE_STALE_AFTER_HOURS = 48;
+
+    private const CHARGE_IN_FLIGHT_HOURS = 24;
 
     /**
      * Longer than the provider call it spans (30s read plus 10s connect), so the lock cannot
@@ -2189,6 +2193,8 @@ class CheckoutService
     private function claimRenewal(Subscription $subscription): ?Subscription
     {
         return DB::transaction(function () use ($subscription): ?Subscription {
+            User::withTrashed()->whereKey($subscription->user_id)->lockForUpdate()->first();
+
             // `whereKey()->first()` rather than `find()`: the latter also accepts a key list, so
             // its return type is a subscription or a collection and every later read of `$locked`
             // is untyped.
@@ -3060,11 +3066,13 @@ class CheckoutService
             $subscription = null;
 
             $activation = null;
+            $licenceDeferred = false;
 
             if ($locked->organization_subscription_id === null) {
                 $subscription = $this->activateSubscription($locked, $activation, (bool) $taken);
             } else {
                 $this->activateOrganizationLicence($locked);
+                $licenceDeferred = filled(data_get($locked->metadata, 'licence_activation_error'));
             }
 
             $locked->forceFill([
@@ -3148,7 +3156,11 @@ class CheckoutService
                 && $subscription === null
                 && (int) data_get($locked->metadata, 'renewal_subscription_id') > 0;
 
-            if (! $renewalRefused && ! $creditWithheld) {
+            if ($creditWithheld) {
+                $this->notifyPaymentNotActivated($locked, 'notifications.billing.payment_withheld');
+            } elseif ($licenceDeferred) {
+                $this->notifyPaymentNotActivated($locked, 'notifications.billing.payment_licence_deferred');
+            } elseif (! $renewalRefused) {
                 $this->notifyPaymentSuccess($locked, $activation);
             }
 
@@ -3177,7 +3189,7 @@ class CheckoutService
                 }
             });
 
-            if (! $creditWithheld) {
+            if (! $creditWithheld && ! $licenceDeferred) {
                 SendPaymentReceiptEmailJob::dispatch((int) $payment->getKey())->afterCommit();
             }
 
@@ -3275,6 +3287,7 @@ class CheckoutService
             ->whereNull('organization_subscription_id')
             ->where('metadata->campaign_discount_minor', '>', 0)
             ->get()
+            ->reject(fn (PaymentIntent $intent): bool => (bool) data_get($intent->metadata, 'charge_pending'))
             ->each(function (PaymentIntent $intent): void {
                 $transitioned = PaymentIntent::query()
                     ->whereKey($intent->getKey())
@@ -3993,7 +4006,11 @@ class CheckoutService
 
         if (! $this->intentIsResumable($intent)) {
             throw ValidationException::withMessages([
-                'intent' => __('billing.errors.payment_session_expired'),
+                'intent' => __(match (true) {
+                    in_array((string) $intent->status, ['pending', 'expired', 'cancelled', 'failed'], true) && $this->chargeMayBeInFlight($intent) => 'billing.result.pending.message',
+                    $this->purchaseSettledSince($intent) => 'billing.errors.order_overtaken',
+                    default => 'billing.errors.payment_session_expired',
+                }),
             ]);
         }
 
@@ -4024,19 +4041,100 @@ class CheckoutService
             || $this->resumeReference($intent) === null
             || $this->purchaseSettledSince($intent)
             || $this->refusesUpgradeCredit($intent)
+            || $this->promoSpent($intent)
             || $this->campaignIntentOutsideHold($intent)
             || $this->purchaseRefusedNow($intent)) {
             return false;
         }
 
-        $paymentId = $intent->payment?->getKey();
-
         // A rail that has already opened a transaction against this reference holds the
         // payment: re-opening the link would start a second one for the same purchase.
-        return $paymentId === null || ! PaymentTransaction::query()
+        return ! $this->chargeMayBeInFlight($intent);
+    }
+
+    public function returnState(PaymentIntent $intent): string
+    {
+        $intent->loadMissing(['provider', 'payment']);
+        $status = (string) $intent->status;
+
+        $code = (string) $intent->provider?->code;
+
+        if (! in_array($code, self::SIBLING_BOOKABLE_PROVIDERS, true)
+            || $intent->organization_subscription_id !== null) {
+            return $status;
+        }
+
+        $refused = $status === 'pending'
+            && in_array($code, self::RESUMABLE_PROVIDERS, true)
+            && ($this->refusesUpgradeCredit($intent) || $this->promoSpent($intent));
+
+        if ($this->chargeMayBeInFlight($intent)) {
+            return 'pending';
+        }
+
+        if ($this->purchaseSettledSince($intent)) {
+            return 'overtaken';
+        }
+
+        return $refused ? 'expired' : $status;
+    }
+
+    public function chargeMayBeInFlight(PaymentIntent $intent): bool
+    {
+        if ((string) $intent->status === 'pending' && $this->hasChargeTransaction($intent)) {
+            return true;
+        }
+
+        if (PaymentIntent::query()
+            ->where('user_id', $intent->user_id)
+            ->whereNull('organization_subscription_id')
+            ->where('metadata->charge_pending', true)
+            ->where(fn (Builder $held) => $held->where('status', 'pending')
+                ->orWhere(fn (Builder $expired) => $expired->where('status', 'expired')
+                    ->where('expires_at', '>', now())))
+            ->exists()) {
+            return true;
+        }
+
+        return PaymentTransaction::query()
+            ->where('type', 'charge')
+            ->where('status', 'prepared')
+            ->where('created_at', '>=', now()->subHours(self::CHARGE_IN_FLIGHT_HOURS))
+            ->whereIn('payment_id', Payment::query()
+                ->where('user_id', $intent->user_id)
+                ->whereNull('organization_subscription_id')
+                ->where('status', '!=', 'paid')
+                ->select('id'))
+            ->exists();
+    }
+
+    private function hasChargeTransaction(PaymentIntent $intent): bool
+    {
+        $paymentId = $intent->payment?->getKey();
+
+        return $paymentId !== null && PaymentTransaction::query()
             ->where('payment_id', $paymentId)
             ->where('type', 'charge')
             ->exists();
+    }
+
+    private function promoSpent(PaymentIntent $intent): bool
+    {
+        $promoId = (int) data_get($intent->metadata, 'promo.id');
+        $promo = $promoId > 0 ? PromoCode::query()->whereKey($promoId)->first() : null;
+
+        if (! $promo || PromoCodeRedemption::query()->where('payment_intent_id', $intent->getKey())->exists()) {
+            return false;
+        }
+
+        if ($promo->max_uses !== null && (int) $promo->uses_count >= (int) $promo->max_uses) {
+            return true;
+        }
+
+        return PromoCodeRedemption::query()
+            ->where('promo_code_id', $promo->id)
+            ->where('user_id', $intent->user_id)
+            ->count() >= max(1, (int) $promo->per_user_limit);
     }
 
     /**
@@ -4075,6 +4173,7 @@ class CheckoutService
 
         return Payment::query()
             ->where('user_id', $intent->user_id)
+            ->whereNull('organization_subscription_id')
             ->where('status', 'paid')
             ->where(fn (Builder $query) => $query
                 ->where('created_at', '>=', $openedAt)
@@ -4259,6 +4358,21 @@ class CheckoutService
             'intent' => $intent->fresh(['payment', 'plan', 'provider']),
             'checkout' => $checkout,
         ];
+    }
+
+    public function licenceActivationDeferred(PaymentIntent $intent): bool
+    {
+        if (blank(data_get($intent->metadata, 'licence_activation_error'))) {
+            return false;
+        }
+
+        if (data_get($intent->metadata, 'licence_action') === self::LICENCE_ACTION_ADD_SEATS) {
+            return true;
+        }
+
+        $startsAt = OrganizationSubscription::query()->find($intent->organization_subscription_id)?->current_period_starts_at;
+
+        return $startsAt === null || $intent->confirmed_at === null || $startsAt->lessThan($intent->confirmed_at);
     }
 
     private function activateOrganizationLicence(PaymentIntent $intent): void
@@ -4730,7 +4844,7 @@ class CheckoutService
         $promoId = (int) data_get($intent->metadata, 'promo.id');
         $promo = $promoId > 0 ? PromoCode::query()->whereKey($promoId)->lockForUpdate()->first() : null;
 
-        if (! $promo || $this->redemptions()->where('payment_intent_id', $intent->id)->exists()) {
+        if (! $promo || PromoCodeRedemption::query()->where('payment_intent_id', $intent->id)->exists()) {
             return false;
         }
 
@@ -5147,8 +5261,12 @@ class CheckoutService
      */
     private function notifyPaymentSuccess(PaymentIntent $intent, ?array $activation = null): void
     {
-        $intent->loadMissing(['user', 'plan', 'payment', 'provider']);
-        $user = $intent->user;
+        $intent->loadMissing(['plan', 'payment', 'provider']);
+        $user = User::query()->find($intent->user_id);
+
+        if (! $user instanceof User) {
+            return;
+        }
 
         $locale = $user->locale ?: app()->getLocale();
         $previousLocale = app()->getLocale();
@@ -5228,6 +5346,46 @@ class CheckoutService
             'notification_id' => $notification->getKey(),
             'user_id' => $user->getKey(),
             'created_at' => now(),
+        ]);
+    }
+
+    private function notifyPaymentNotActivated(PaymentIntent $intent, string $keyPrefix): void
+    {
+        $intent->loadMissing(['payment']);
+        $user = User::query()->find($intent->user_id);
+
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $locale = $user->locale ?: app()->getLocale();
+        $params = [
+            'name' => $user->name ?: $user->username ?: $user->email,
+            'amount' => Money::fromMinor((int) $intent->amount_minor, (string) $intent->currency),
+            'currency_code' => strtoupper(trim((string) $intent->currency)) ?: 'UZS',
+            'currency' => Money::currencyLabel((string) $intent->currency, $locale),
+            'payment_id' => $intent->payment?->displayReference()
+                ?: Payment::formatDisplayReference($intent->confirmed_at ?: $intent->created_at, $intent->public_id),
+            'support_url' => Localization::appAbsoluteUrl(Localization::path('/support', $locale)),
+        ];
+        $now = now();
+
+        $notification = Notification::query()->create([
+            'sender_type' => Notification::SENDER_TYPE_SYSTEM,
+            'sender_id' => null,
+            'type' => 'warning',
+            'title' => __($keyPrefix.'_title', $params, $locale),
+            'message' => __($keyPrefix.'_message', $params, $locale),
+            'message_key' => $keyPrefix.'_message',
+            'params' => $params,
+            'link' => Localization::appAbsoluteUrl(Localization::path('/payments', $locale)),
+            'created_at' => $now,
+        ]);
+
+        NotificationRecipient::query()->create([
+            'notification_id' => $notification->getKey(),
+            'user_id' => $user->getKey(),
+            'created_at' => $now,
         ]);
     }
 

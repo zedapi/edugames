@@ -111,7 +111,7 @@ class ClickWebhookService
                 }
 
                 return $this->prepareClaimed($payload, $ids, $amountMinor, $ipAddress, $auditId);
-            });
+            }, 3);
         } catch (PDOException $exception) {
             if (! $this->causedByConcurrencyError($exception)) {
                 throw $exception;
@@ -348,7 +348,7 @@ class ClickWebhookService
             $this->audit->record('click', $auditId, $payload, 'processed');
 
             return $this->successResponse($payload, $confirmedIntent->payment?->id);
-        });
+        }, 3);
     }
 
     private function findTransaction(string $externalId, bool $lock = false): ?PaymentTransaction
