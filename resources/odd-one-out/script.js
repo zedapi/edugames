@@ -334,8 +334,11 @@ class OddOneOutGame {
 
     renderQuestion(moveFocus) {
         const question = this.questions[this.index];
+        const pictureOptions = question.options.some(
+            (option) => Boolean(option.imageUrl) || option.imageUnavailable === true,
+        );
         const card = document.createElement("section");
-        card.className = "oo-card";
+        card.className = pictureOptions ? "oo-card oo-card--images" : "oo-card";
 
         const badge = document.createElement("span");
         badge.className = "oo-card__badge";
@@ -372,7 +375,7 @@ class OddOneOutGame {
         }
 
         const grid = document.createElement("div");
-        grid.className = "oo-grid";
+        grid.className = pictureOptions ? "oo-grid oo-grid--images" : "oo-grid";
         grid.setAttribute("role", "group");
         grid.setAttribute("aria-labelledby", prompt.id);
 
