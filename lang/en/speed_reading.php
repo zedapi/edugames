@@ -84,7 +84,7 @@ return [
         'exit_confirm_body' => 'The marks of this reading are not saved.',
         'exit_confirm_action' => 'Leave',
         'prepare_title' => 'Ready to read',
-        'prepare_description' => 'Choose the length, then the reading starts after a 3-2-1 count.',
+        'prepare_description' => 'Choose the length, then the reading starts after a short count.',
         'duration' => 'Length',
         'duration_option' => ':count min',
         'duration_option_seconds' => ':count sec',

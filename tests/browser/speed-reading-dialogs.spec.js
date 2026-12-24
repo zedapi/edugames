@@ -105,7 +105,7 @@ const measureDialog = (selector) => (page) => page.evaluate((bodySelector) => {
     };
 }, selector);
 
-const measurePrepare = measureDialog('.sread-prepare');
+const measurePrepare = measureDialog('.game-setup__body');
 const measureResult = measureDialog('.sread-result');
 
 for (const viewport of [
@@ -122,7 +122,7 @@ for (const viewport of [
         test('the start dialog fills its panel and shows every control', async ({ page }) => {
             await open(page, locale);
 
-            const dialog = page.locator('.sread-prepare');
+            const dialog = page.locator('.game-setup__body');
             await expect(dialog).toBeVisible();
             await settled(page);
 
@@ -131,12 +131,10 @@ for (const viewport of [
             expect(metrics.offCentre, 'the body is centred in the panel').toBeLessThanOrEqual(8);
             expect(metrics.overflowsRight, 'the body stays inside the panel').toBe(false);
 
-            // four reading lengths and the two sound choices share the chip class; the
-            // review group on the board behind the dialog carries it too, so the count is
-            // taken inside the dialog
-            await expect(dialog.locator('.sread-duration__option')).toHaveCount(6);
+            // four reading lengths and the two sound choices
+            await expect(dialog.locator('.game-setup__option')).toHaveCount(6);
 
-            for (const control of await dialog.locator('.sread-duration__option').all()) {
+            for (const control of await dialog.locator('.game-setup__option').all()) {
                 await expect(control).toBeVisible();
             }
 
@@ -214,7 +212,7 @@ for (const viewport of [
             await open(page, 'uz');
             await settled(page);
 
-            const box = await panelBox('.sread-prepare')(page);
+            const box = await panelBox('.game-setup__body')(page);
 
             expect(box.width, 'the panel is wider than the phone cap it used to carry').toBeGreaterThan(512);
             expect(box.ratio, 'no wider than sixteen by nine').toBeLessThanOrEqual(16 / 9 + 0.01);
@@ -239,13 +237,71 @@ for (const viewport of [
 test.describe('phone (390x844)', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test('a phone keeps the one-column dialog it had', async ({ page }) => {
+    test('a phone gives the start dialog the whole screen', async ({ page }) => {
         await open(page, 'uz');
         await settled(page);
 
-        const box = await panelBox('.sread-prepare')(page);
+        const box = await panelBox('.game-setup__body')(page);
 
-        expect(box.width).toBeLessThanOrEqual(390 - 32);
+        expect(box.width).toBe(390);
+        expect(box.height).toBe(844);
         expect(box.columns, 'one column on a phone').toBe(1);
     });
 });
+
+for (const viewport of [
+    { width: 320, height: 640 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+    { width: 768, height: 1024 },
+    { width: 1440, height: 900 },
+]) {
+    test.describe(`the start dialog design holds at ${viewport.width}x${viewport.height}`, () => {
+        test.use({ viewport });
+
+        test('one solid action, whole artwork, whole words, and focus off Cancel', async ({ page }) => {
+            await open(page, 'de');
+            await settled(page);
+
+            const design = await page.evaluate(() => {
+                const panel = document.querySelector('.game-setup');
+                const scroller = panel.querySelector('[data-modal-body]').getBoundingClientRect();
+                const art = panel.querySelector('.game-setup__art');
+                const artBox = art.getBoundingClientRect();
+                const start = panel.querySelector('.game-setup__start');
+                const solid = getComputedStyle(start).backgroundColor;
+                const startBox = start.getBoundingClientRect();
+                const lines = (node) => {
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+
+                    return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
+                };
+
+                return {
+                    solid: [...panel.querySelectorAll('button')].filter((node) => getComputedStyle(node).backgroundColor === solid).length,
+                    artClipped: artBox.width > 0 && (artBox.top < scroller.top - 1 || artBox.right > scroller.right + 1),
+                    artLoaded: artBox.width === 0 || art.naturalWidth > 0,
+                    brokenFacts: [...panel.querySelectorAll('.game-setup__meta span')].filter((node) => lines(node) > 1).length,
+                    focusOnOption: document.activeElement.matches('.game-setup__option[aria-pressed="true"]'),
+                    startOnScreen: startBox.top >= 0 && startBox.bottom <= window.innerHeight,
+                    smallTargets: [...panel.querySelectorAll('button, input')].filter((node) => {
+                        const box = node.getBoundingClientRect();
+
+                        return box.width > 0 && (box.width < 44 || box.height < 44);
+                    }).length,
+                };
+            });
+
+            expect(design).toEqual({
+                solid: 1,
+                artClipped: false,
+                artLoaded: true,
+                brokenFacts: 0,
+                focusOnOption: true,
+                startOnScreen: true,
+                smallTargets: 0,
+            });
+        });
+    });
+}

@@ -355,29 +355,29 @@
             tone="primary"
             :title="__('speed_reading.board.prepare_title')"
             title-id="speed-reading-prepare-modal-title"
+            :subtitle="__('speed_reading.board.prepare_description')"
+            initial-focus=".game-setup__option[aria-pressed=true]"
             max-width-class=""
-            panel-class="sread-dialog"
+            panel-class="game-setup"
         >
-            <div class="sread-prepare">
-                <div class="sread-prepare__passage">
-                    <span class="sread-prepare__cover" aria-hidden="true">
-                        <x-menu.icon name="book-open" class="h-5 w-5" />
-                    </span>
-                    <span class="min-w-0">
-                        <span class="sread-prepare__title" lang="{{ $passage->language }}">{{ $passage->title }}</span>
-                        <span class="sread-prepare__meta">
-                            {{ $languageName }} · {{ __('speed_reading.list.word_count', ['count' => $passage->word_count]) }}@php($gradeBadge = $passage->gradeBadge() ?? $passage->grade_label)@if ($gradeBadge) · {{ $gradeBadge }}@endif
-                        </span>
-                    </span>
+            <div class="game-setup__body">
+                <div class="game-setup__hero">
+                    <div class="min-w-0">
+                        <p class="game-setup__name" lang="{{ $passage->language }}">{{ $passage->title }}</p>
+                        <p class="game-setup__meta">
+                            @foreach (array_filter([$languageName, __('speed_reading.list.word_count', ['count' => $passage->word_count]), $passage->gradeBadge() ?? $passage->grade_label]) as $fact)<span class="whitespace-nowrap">{{ $fact }}</span>@unless ($loop->last) · @endunless@endforeach
+                        </p>
+                    </div>
+                    <img class="game-setup__art" src="{{ asset('images/games/setup/reading.svg') }}" alt="" width="1362" height="842" decoding="async">
                 </div>
 
                 @if ($readAloud !== \App\Services\Speech\ReadAloudAvailability::ABSENT)
                     <div>
-                        <p class="sread-prepare__label" id="speed-reading-mode-label">{{ __('speed_reading.board.mode') }}</p>
-                        <div class="sread-duration sread-duration--pair" role="group" aria-labelledby="speed-reading-mode-label">
+                        <p class="game-setup__label game-setup__label--mode" id="speed-reading-mode-label"><span aria-hidden="true"><x-menu.icon name="book-open" class="h-5 w-5" /></span>{{ __('speed_reading.board.mode') }}</p>
+                        <div class="game-setup__options game-setup__options--pair" role="group" aria-labelledby="speed-reading-mode-label">
                             <button
                                 type="button"
-                                class="sread-duration__option"
+                                class="game-setup__option"
                                 x-bind:aria-pressed="readAloudChosen ? 'false' : 'true'"
                                 x-on:click="chooseMode('tap')"
                             >
@@ -387,7 +387,7 @@
                             @php($readAloudOpen = $readAloud === \App\Services\Speech\ReadAloudAvailability::OPEN)
                             <button
                                 type="button"
-                                class="sread-duration__option"
+                                class="game-setup__option"
                                 data-sread-read-aloud="{{ $readAloud }}"
                                 @if ($readAloudOpen)
                                     x-bind:aria-pressed="readAloudChosen ? 'true' : 'false'"
@@ -413,26 +413,26 @@
                         </div>
 
                         @if ($readAloudOpen)
-                            <p class="sread-prepare__hint" x-cloak x-show="micRefusedHere">{{ __('speed_reading.board.mode_blocked') }}</p>
+                            <p class="game-setup__hint" x-cloak x-show="micRefusedHere">{{ __('speed_reading.board.mode_blocked') }}</p>
                         @endif
 
                         @if ($readAloud === \App\Services\Speech\ReadAloudAvailability::LOCKED)
-                            <p class="sread-prepare__hint">{{ __('speed_reading.board.mode_locked') }}</p>
+                            <p class="game-setup__hint">{{ __('speed_reading.board.mode_locked') }}</p>
                         @elseif ($readAloud === \App\Services\Speech\ReadAloudAvailability::SPENT)
-                            <p class="sread-prepare__hint">{{ __('speed_reading.board.mode_spent') }}</p>
+                            <p class="game-setup__hint">{{ __('speed_reading.board.mode_spent') }}</p>
                         @else
-                            <p class="sread-prepare__hint" x-cloak x-show="readAloudChosen">{{ __('speed_reading.board.mode_read_aloud_description') }}</p>
+                            <p class="game-setup__hint" x-cloak x-show="readAloudChosen">{{ __('speed_reading.board.mode_read_aloud_description') }}</p>
                         @endif
                     </div>
                 @endif
 
                 <div>
-                    <p class="sread-prepare__label" id="speed-reading-duration-label">{{ __('speed_reading.board.duration') }}</p>
-                    <div class="sread-duration" role="group" aria-labelledby="speed-reading-duration-label">
+                    <p class="game-setup__label game-setup__label--time" id="speed-reading-duration-label"><span aria-hidden="true"><x-menu.icon name="clock" class="h-5 w-5" /></span>{{ __('speed_reading.board.duration') }}</p>
+                    <div class="game-setup__options" role="group" aria-labelledby="speed-reading-duration-label">
                         @foreach ($durations as $duration)
                             <button
                                 type="button"
-                                class="sread-duration__option"
+                                class="game-setup__option"
                                 x-bind:aria-pressed="isChosenDuration({{ $duration }}) ? 'true' : 'false'"
                                 x-on:click="chooseDuration({{ $duration }})"
                             >{{ $duration % 60 === 0
@@ -443,11 +443,11 @@
                 </div>
 
                 <div>
-                    <p class="sread-prepare__label" id="speed-reading-sound-label">{{ __('speed_reading.board.sound') }}</p>
-                    <div class="sread-duration sread-duration--pair" role="group" aria-labelledby="speed-reading-sound-label">
+                    <p class="game-setup__label game-setup__label--sound" id="speed-reading-sound-label"><span aria-hidden="true"><x-menu.icon name="music" class="h-5 w-5" /></span>{{ __('speed_reading.board.sound') }}</p>
+                    <div class="game-setup__options game-setup__options--pair" role="group" aria-labelledby="speed-reading-sound-label">
                         <button
                             type="button"
-                            class="sread-duration__option"
+                            class="game-setup__option"
                             x-bind:aria-pressed="soundOn ? 'true' : 'false'"
                             x-on:click="soundOn || toggleSound()"
                         >
@@ -456,7 +456,7 @@
                         </button>
                         <button
                             type="button"
-                            class="sread-duration__option"
+                            class="game-setup__option"
                             x-bind:aria-pressed="soundOn ? 'false' : 'true'"
                             x-on:click="soundOn && toggleSound()"
                         >
@@ -467,34 +467,29 @@
                 </div>
 
                 <div>
-                    <label class="sread-prepare__label" for="speed-reading-reader">{{ __('speed_reading.board.reader') }}</label>
+                    <label class="game-setup__label game-setup__label--player" for="speed-reading-reader"><span aria-hidden="true"><x-menu.icon name="user" class="h-5 w-5" /></span>{{ __('speed_reading.board.reader') }}</label>
                     <input
                         id="speed-reading-reader"
                         type="text"
-                        class="sread-field"
+                        class="game-setup__field"
                         maxlength="80"
                         autocomplete="off"
                         placeholder="{{ __('speed_reading.board.reader_placeholder') }}"
                         aria-describedby="speed-reading-reader-hint"
                         x-model="readerName"
                     >
-                    <p class="sread-prepare__hint" id="speed-reading-reader-hint">{{ __('speed_reading.board.reader_hint') }}</p>
+                    <p class="game-setup__hint" id="speed-reading-reader-hint">{{ __('speed_reading.board.reader_hint') }}</p>
                 </div>
 
-                <p class="sread-prepare__note sread-prepare__note--warning" role="status" x-cloak x-show="message !== ''" x-text="message"></p>
-
-                <p class="sread-prepare__note" x-show="message === ''">
-                    <x-menu.icon name="hourglass" class="h-4 w-4 shrink-0 text-brand-500" aria-hidden="true" />
-                    {{ __('speed_reading.board.prepare_description') }}
-                </p>
+                <p class="game-setup__alert" role="status" x-cloak x-show="message !== ''" x-text="message"></p>
             </div>
 
             <x-slot:actions>
-                <button type="button" class="sread-button" data-modal-cancel x-on:click="cancelPrepare()">
+                <button type="button" class="game-setup__cancel" data-modal-cancel x-on:click="cancelPrepare()">
                     {{ __('speed_reading.actions.cancel') }}
                 </button>
-                <button type="button" class="sread-button sread-button--brand" x-on:click="confirmPrepare()">
-                    <x-menu.icon name="play" class="h-4 w-4" aria-hidden="true" />
+                <button type="button" class="game-setup__start" x-on:click="confirmPrepare()">
+                    <x-menu.icon name="play" class="h-5 w-5" aria-hidden="true" />
                     {{ __('speed_reading.board.start') }}
                 </button>
             </x-slot:actions>

@@ -84,7 +84,7 @@ return [
         'exit_confirm_body' => 'Отметки этого чтения не сохранятся.',
         'exit_confirm_action' => 'Выйти',
         'prepare_title' => 'Подготовка к чтению',
-        'prepare_description' => 'Выберите длительность, чтение начнётся после отсчёта 3-2-1.',
+        'prepare_description' => 'Выберите длительность, чтение начнётся после короткого отсчёта.',
         'duration' => 'Длительность',
         'duration_option' => ':count мин',
         'duration_option_seconds' => ':count сек',

@@ -102,11 +102,11 @@ test.describe('the reading screen', () => {
         const dialog = page.getByRole('dialog').filter({ hasText: /./ }).first();
         await expect(dialog).toBeVisible();
 
-        const oneMinute = dialog.locator('.sread-duration__option').first();
+        const oneMinute = dialog.locator('.game-setup__options:not(.game-setup__options--pair) .game-setup__option').first();
         await oneMinute.click();
         await expect(oneMinute).toHaveAttribute('aria-pressed', 'true');
 
-        await dialog.locator('button.sread-button--brand').click();
+        await dialog.locator('button.game-setup__start').click();
 
         await expect(page.locator('.sread-countdown')).toBeVisible();
         await expect(page.locator('.sread-word--current')).toBeVisible({ timeout: 10000 });

@@ -84,7 +84,7 @@ return [
         'exit_confirm_body' => 'Las marcas de esta lectura no se guardan.',
         'exit_confirm_action' => 'Salir',
         'prepare_title' => 'Preparación de la lectura',
-        'prepare_description' => 'Elija la duración; la lectura empieza tras una cuenta de 3-2-1.',
+        'prepare_description' => 'Elija la duración; la lectura empieza tras una breve cuenta atrás.',
         'duration' => 'Duración',
         'duration_option' => ':count min',
         'duration_option_seconds' => ':count seg',

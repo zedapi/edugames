@@ -84,7 +84,7 @@ return [
         'exit_confirm_body' => 'Bu o\'qishdagi belgilar saqlanmaydi.',
         'exit_confirm_action' => 'Chiqish',
         'prepare_title' => 'O\'qishga tayyorgarlik',
-        'prepare_description' => 'Vaqtni tanlang, so\'ng 3-2-1 sanoqdan keyin o\'qish boshlanadi.',
+        'prepare_description' => 'Vaqtni tanlang, qisqa sanoqdan keyin o\'qish boshlanadi.',
         'duration' => 'Vaqt',
         'duration_option' => ':count daq',
         'duration_option_seconds' => ':count soniya',

@@ -84,7 +84,7 @@ return [
         'exit_confirm_body' => 'Die Markierungen dieser Messung werden nicht gespeichert.',
         'exit_confirm_action' => 'Verlassen',
         'prepare_title' => 'Bereit zum Lesen',
-        'prepare_description' => 'Wählen Sie die Dauer, danach startet das Lesen nach einem 3-2-1-Countdown.',
+        'prepare_description' => 'Wählen Sie die Dauer, nach einem kurzen Countdown beginnt das Lesen.',
         'duration' => 'Dauer',
         'duration_option' => ':count Min.',
         'duration_option_seconds' => ':count Sek.',

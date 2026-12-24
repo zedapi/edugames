@@ -11,6 +11,8 @@
     'panelClass' => '',
     'closeOnBackdrop' => false,
     'closeWatcher' => false,
+    'subtitle' => '',
+    'initialFocus' => '[data-modal-cancel], [data-modal-actions] button',
 ])
 
 @php
@@ -21,6 +23,7 @@
     // notifications list), so the fallback id is unique per render, not per title.
     $resolvedTitleId = $titleId ?: 'confirm-modal-'.\Illuminate\Support\Str::random(10);
     $resolvedDescriptionId = $resolvedTitleId.'-description';
+    $resolvedSubtitleId = $resolvedTitleId.'-subtitle';
     $dialogRole = $tone === 'danger' ? 'alertdialog' : 'dialog';
 
     $iconClasses = match ($tone) {
@@ -35,7 +38,7 @@
 
 <template x-teleport="body">
     <div
-        x-data="uiModal({ close() { {{ $cancel }} }, initialFocus: '[data-modal-cancel], [data-modal-actions] button', closeWatcher: {{ $closeWatcher ? 'true' : 'false' }} })"
+        x-data="uiModal({ close() { {{ $cancel }} }, initialFocus: '{{ $initialFocus }}', closeWatcher: {{ $closeWatcher ? 'true' : 'false' }} })"
         x-effect="sync(Boolean({{ $open }}))"
         x-show="{{ $open }}"
         x-cloak
@@ -76,14 +79,23 @@
             role="{{ $dialogRole }}"
             aria-modal="true"
             aria-labelledby="{{ $resolvedTitleId }}"
-            @if ($hasBody) aria-describedby="{{ $resolvedDescriptionId }}" @endif
+            @if ($hasBody) aria-describedby="{{ $subtitle === '' ? $resolvedDescriptionId : $resolvedSubtitleId }}" @endif
             tabindex="-1"
             @click.stop
         >
             <div class="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
+@if ($subtitle === '')
                 <h3 id="{{ $resolvedTitleId }}" class="min-w-0 text-base font-semibold leading-6 text-gray-900 dark:text-white sm:text-lg">
                     {{ $title }}
                 </h3>
+@else
+                <div class="min-w-0">
+                    <h3 id="{{ $resolvedTitleId }}" data-modal-title class="text-base font-semibold leading-6 text-gray-900 dark:text-white sm:text-lg">
+                        {{ $title }}
+                    </h3>
+                    <p id="{{ $resolvedSubtitleId }}" data-modal-subtitle class="text-sm leading-6 text-gray-600 dark:text-gray-300">{{ $subtitle }}</p>
+                </div>
+@endif
 
                 @if ($showCloseButton)
                     <button
