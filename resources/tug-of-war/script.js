@@ -1,4 +1,5 @@
 import { applyGateResponse, guestGate, isQuotaRefusal, readGateState } from "../js/lib/guest-gate.js";
+import * as homeCardRound from "../js/lib/home-cards-play.js";
 import { goHomeOrBack } from "../js/lib/home-nav.js";
 import {
   buildArithmeticPrompt,
@@ -1871,6 +1872,7 @@ class TugOfWarGame {
     const pausedAt = Date.now();
 
     if (wasActive) {
+      homeCardRound.pause();
       this.state.isActive = false;
       this.updateSideEnabledStates();
     }
@@ -1898,6 +1900,7 @@ class TugOfWarGame {
         }
 
         this.state.isActive = true;
+        homeCardRound.resume();
         this.updateSideEnabledStates();
         this.updateTimerDisplay();
 
@@ -1964,6 +1967,7 @@ class TugOfWarGame {
   }
 
   resetGame() {
+    homeCardRound.stop();
     this.setSetupStatusMessage("");
     this.state.position = 0;
     this.state.isActive = false;
@@ -2441,6 +2445,7 @@ class TugOfWarGame {
 
     this.state.isActive = true;
     this.state.startTime = Date.now();
+    homeCardRound.start({ until: this.roundStart ?? this.nextRoundStart() });
     this.updateSideEnabledStates();
 
     this.startTimer();
@@ -2448,7 +2453,14 @@ class TugOfWarGame {
     this.generateRoundPrompt("right");
   }
 
+  nextRoundStart() {
+    return new Promise((resolve) => {
+      this.onRoundStart = resolve;
+    });
+  }
+
   abortCountdown(message = "") {
+    homeCardRound.stop();
     this.clearCountdownTimers();
 
     if (this.timerInterval) {
@@ -3140,6 +3152,15 @@ class TugOfWarGame {
 
     const result = { winnerSide, isDraw, isNoAction, elapsedMs };
     this.state.lastResult = result;
+
+    if (isNoAction) {
+      homeCardRound.stop();
+    } else {
+      homeCardRound.finish(
+        reason === "time" ? { roundMs: this.state.timeLimitMs } : {},
+      );
+    }
+
     this.reachGoal("game_finish");
     this.renderGameOverQuestionPanels(result);
     this.renderWinnerSummary(result);
@@ -3452,6 +3473,7 @@ class TugOfWarGame {
     });
 
     this.roundStart = roundStart;
+    this.onRoundStart?.(roundStart);
 
     return roundStart.then(({ token }) => {
       if (this.roundStart === roundStart) {

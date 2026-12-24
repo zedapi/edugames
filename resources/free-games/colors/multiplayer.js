@@ -1,3 +1,4 @@
+import * as homeCardRound from '../../js/lib/home-cards-play.js';
 import { rankPanels } from '../shared/game-core.js';
 import { PLAYER_BONUS_MS, PLAYER_TIME_MS, buildColors, extendPlayerTime, fitGridSide, nextLevel, rand } from './core';
 
@@ -416,6 +417,7 @@ export function startMultiplayerSession({
     function finish() {
         if (finished || destroyed) return;
         finished = true;
+        homeCardRound.finish();
         clearInterval(tickId);
         showRemaining(0);
 
@@ -497,6 +499,7 @@ export function startMultiplayerSession({
 
     function pause() {
         if (finished || destroyed || pausedAt) return;
+        homeCardRound.pause();
         const now = performance.now();
         pausedAt = now;
 
@@ -519,6 +522,7 @@ export function startMultiplayerSession({
         if (!pausedAt) return;
         const gap = performance.now() - pausedAt;
         pausedAt = 0;
+        homeCardRound.resume();
         deadline += gap;
 
         panels.forEach((panel) => {
@@ -533,6 +537,7 @@ export function startMultiplayerSession({
 
     function destroy() {
         if (destroyed) return;
+        if (!finished) homeCardRound.stop();
         destroyed = true;
         finished = true;
         clearInterval(tickId);
@@ -544,6 +549,8 @@ export function startMultiplayerSession({
         stage.removeEventListener('pointercancel', releasePointer);
         stage.replaceChildren();
     }
+
+    homeCardRound.start();
 
     return { destroy, pause, resume, getPanels: () => panels };
 }

@@ -1,3 +1,4 @@
+import * as homeCardRound from "../js/lib/home-cards-play.js";
 import { goHomeOrBack } from "../js/lib/home-nav.js";
 import { trapDialogFocus } from "../js/lib/modal-focus.js";
 import { playClip } from "../free-games/shared/sound.js";
@@ -200,6 +201,7 @@ class OddOneOutGame {
 
         this.startTimer();
         this.renderQuestion(false);
+        homeCardRound.start();
         this.playSound("intro");
     }
 
@@ -826,6 +828,7 @@ class OddOneOutGame {
         const dialog = byId("resultDialog");
         if (!layer || !dialog) return;
 
+        homeCardRound.finish();
         byId("finalScore").textContent = `${this.score}/${this.questions.length}`;
         byId("finalTime").textContent = formatTime(this.elapsed);
         this.renderReview();

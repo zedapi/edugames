@@ -1,3 +1,4 @@
+import * as homeCardRound from "../js/lib/home-cards-play.js";
 import { goHomeOrBack } from "../js/lib/home-nav.js";
 import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
 
@@ -79,6 +80,7 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
   let introRetryTimeout = null;
   let viewControlsOpen = false;
   let viewControlsHideTimer = null;
+  let homeCardRoundBegun = false;
   const modalReturnFocus = new WeakMap();
 
   function focusableElements(modal) {
@@ -1030,6 +1032,8 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
   }
 
   function resetGame(closeFinish) {
+    homeCardRound.stop();
+    homeCardRoundBegun = false;
     stopTimer();
     state.questions.forEach((question) => {
       question.used = false;
@@ -1056,6 +1060,12 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
     state.openedQuestionId = question.id;
     state.answerRevealed = false;
     fillModal(question);
+
+    if (!homeCardRoundBegun) {
+      homeCardRoundBegun = true;
+      homeCardRound.start();
+    }
+
     beginModalFocus(refs.questionModal, refs.revealAnswerBtn);
     refs.questionModal.hidden = false;
     document.body.style.overflow = "hidden";
@@ -1266,6 +1276,7 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
 
   function showFinishModal() {
     if (!refs.finishModal) return;
+    homeCardRound.finish();
     if (refs.finishRanking) {
       const ranked = [...state.teams]
         .map((team, index) => ({ ...team, idx: index }))

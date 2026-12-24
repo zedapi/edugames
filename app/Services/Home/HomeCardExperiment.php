@@ -37,7 +37,7 @@ class HomeCardExperiment
             return false;
         }
 
-        if (preg_match(self::ID_PATTERN, $this->id()) !== 1 || $this->salt() === '') {
+        if (preg_match(self::ID_PATTERN, $this->id()) !== 1 || $this->salt() === '' || ! $this->visitorCookie()) {
             $this->reportMisconfigured();
 
             return false;
@@ -96,12 +96,18 @@ class HomeCardExperiment
         return trim((string) config('home.cards.experiment.salt', ''));
     }
 
+    private function visitorCookie(): bool
+    {
+        return (bool) config('edugames.analytics.visitor_cookie_enabled', false);
+    }
+
     private function reportMisconfigured(): void
     {
         HomeCardWarning::write('misconfigured', [
             'id_present' => $this->id() !== '',
             'id_valid' => preg_match(self::ID_PATTERN, $this->id()) === 1,
             'salt_present' => $this->salt() !== '',
+            'visitor_cookie' => $this->visitorCookie(),
         ]);
     }
 }
