@@ -349,7 +349,7 @@ it('draws a fresh round from the bank of the page locale and keeps the page samp
 
     $sample = function () use ($locale): string {
         $html = $this->get('/'.$locale.'/games/tug-of-war/geography')->assertOk()->getContent();
-        preg_match('/<ol class="demo-about__list">.*?<\/ol>/s', $html, $matches);
+        preg_match('/<ol class="demo-about__list"[^>]*>.*?<\/ol>/s', $html, $matches);
 
         return (string) ($matches[0] ?? '');
     };

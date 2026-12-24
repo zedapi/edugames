@@ -324,7 +324,7 @@
                             <p id="demoAboutMeta" class="demo-about__meta">{{ __('games.demo_about.meta', ['count' => count($demoAbout['questions']), 'language' => $demoAbout['language']]) }}</p>
                             <details id="demoAboutSamplesBlock" class="demo-about__samples">
                                 <summary id="demoAboutSamples" class="demo-about__subtitle">{{ __('games.demo_about.samples') }}</summary>
-                                <ol class="demo-about__list">
+                                <ol class="demo-about__list" lang="{{ app()->getLocale() }}">
                                     @foreach ($demoAbout['questions'] as $demoQuestion)
                                         <li class="demo-about__item">
                                             <span class="demo-about__question">{{ $demoQuestion['question'] }}</span>
