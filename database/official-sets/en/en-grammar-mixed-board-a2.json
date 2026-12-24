@@ -1,0 +1,146 @@
+{
+  "source": "en-grammar-mixed-board-a2",
+  "game_key": "jeopardy",
+  "title": "English Grammar: Mixed Grammar Board — Medium (A2)",
+  "description": "A Jeopardy board of English grammar: past simple, comparing, prepositions, pronouns and question words. A2 level for grades 5–7.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Past Simple",
+    "Comparing",
+    "Prepositions",
+    "Pronouns & Possessives",
+    "Question Words"
+  ],
+  "questions": [
+    {
+      "category": "Past Simple",
+      "points": 100,
+      "prompt": "What is the past simple form of \"go\"?",
+      "answer": "went"
+    },
+    {
+      "category": "Past Simple",
+      "points": 200,
+      "prompt": "What is the past simple form of \"buy\"?",
+      "answer": "bought"
+    },
+    {
+      "category": "Past Simple",
+      "points": 300,
+      "prompt": "What is the past simple form of \"write\"?",
+      "answer": "wrote"
+    },
+    {
+      "category": "Past Simple",
+      "points": 400,
+      "prompt": "What is the past simple form of \"teach\"?",
+      "answer": "taught"
+    },
+    {
+      "category": "Comparing",
+      "points": 100,
+      "prompt": "What is the comparative form of \"big\"?",
+      "answer": "bigger"
+    },
+    {
+      "category": "Comparing",
+      "points": 200,
+      "prompt": "What is the comparative form of \"happy\"?",
+      "answer": "happier"
+    },
+    {
+      "category": "Comparing",
+      "points": 300,
+      "prompt": "What is the comparative form of \"good\"?",
+      "answer": "better"
+    },
+    {
+      "category": "Comparing",
+      "points": 400,
+      "prompt": "What is the superlative form of \"bad\"?",
+      "answer": "(the) worst"
+    },
+    {
+      "category": "Prepositions",
+      "points": 100,
+      "prompt": "Complete the sentence with one word: \"Happy birthday ___ you!\"",
+      "answer": "to"
+    },
+    {
+      "category": "Prepositions",
+      "points": 200,
+      "prompt": "Complete the question with one word: \"What is ___ TV tonight?\"",
+      "answer": "on"
+    },
+    {
+      "category": "Prepositions",
+      "points": 300,
+      "prompt": "Complete the sentence with one word: \"She is interested ___ science.\"",
+      "answer": "in"
+    },
+    {
+      "category": "Prepositions",
+      "points": 400,
+      "prompt": "Complete the sentence with one word: \"He is afraid ___ spiders.\"",
+      "answer": "of"
+    },
+    {
+      "category": "Pronouns & Possessives",
+      "points": 100,
+      "prompt": "Complete the sentence with one word: \"This is my sister. ___ name is Anna.\"",
+      "answer": "Her"
+    },
+    {
+      "category": "Pronouns & Possessives",
+      "points": 200,
+      "prompt": "Complete the sentence with one word: \"Where are my shoes? I can't find ___.\"",
+      "answer": "them"
+    },
+    {
+      "category": "Pronouns & Possessives",
+      "points": 300,
+      "prompt": "Complete the sentence with one word: \"This book belongs to me, so it is ___.\"",
+      "answer": "mine"
+    },
+    {
+      "category": "Pronouns & Possessives",
+      "points": 400,
+      "prompt": "Complete the sentence with a word that ends in \"-selves\": \"We painted the room ___.\"",
+      "answer": "ourselves"
+    },
+    {
+      "category": "Question Words",
+      "points": 100,
+      "prompt": "Complete the question with one word: \"___ do you live?\" — \"In Berlin.\"",
+      "answer": "Where"
+    },
+    {
+      "category": "Question Words",
+      "points": 200,
+      "prompt": "Complete the question with one word: \"___ is your birthday?\" — \"In June.\"",
+      "answer": "When"
+    },
+    {
+      "category": "Question Words",
+      "points": 300,
+      "prompt": "Complete the question with one word: \"How ___ brothers do you have?\" — \"Two.\"",
+      "answer": "many"
+    },
+    {
+      "category": "Question Words",
+      "points": 400,
+      "prompt": "Complete the question with one word: \"___ bag is this?\" — \"It is Tom's.\"",
+      "answer": "Whose"
+    }
+  ]
+}

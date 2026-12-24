@@ -1,0 +1,97 @@
+{
+  "source": "en-grammar-prepositions-a2",
+  "game_key": "true_false",
+  "title": "English Grammar: Prepositions — Medium (A2)",
+  "description": "Is the sentence grammatically correct? Practice prepositions of time and place and common phrases at A2 level for grades 5–7.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "questions": [
+    {
+      "prompt": "My birthday is in July.",
+      "correct": true
+    },
+    {
+      "prompt": "I get up on seven o'clock every day.",
+      "correct": false
+    },
+    {
+      "prompt": "We have a math test on Monday.",
+      "correct": true
+    },
+    {
+      "prompt": "My sister was born at May.",
+      "correct": false
+    },
+    {
+      "prompt": "He is interested for music.",
+      "correct": false
+    },
+    {
+      "prompt": "The movie starts at eight o'clock.",
+      "correct": true
+    },
+    {
+      "prompt": "The picture is on the wall.",
+      "correct": true
+    },
+    {
+      "prompt": "We arrived to the airport at noon.",
+      "correct": false
+    },
+    {
+      "prompt": "I am listening the radio.",
+      "correct": false
+    },
+    {
+      "prompt": "She is afraid of spiders.",
+      "correct": true
+    },
+    {
+      "prompt": "We waited for the bus for ten minutes.",
+      "correct": true
+    },
+    {
+      "prompt": "The cat is sleeping under of the table.",
+      "correct": false
+    },
+    {
+      "prompt": "The store is open from nine to five.",
+      "correct": true
+    },
+    {
+      "prompt": "The new school year starts in Monday.",
+      "correct": false
+    },
+    {
+      "prompt": "My brother is good at math.",
+      "correct": true
+    },
+    {
+      "prompt": "The price depends of the size.",
+      "correct": false
+    },
+    {
+      "prompt": "We go to school with bus every day.",
+      "correct": false
+    },
+    {
+      "prompt": "The bank is between the school and the library.",
+      "correct": true
+    },
+    {
+      "prompt": "My house is next of the park.",
+      "correct": false
+    },
+    {
+      "prompt": "We walked through the forest.",
+      "correct": true
+    }
+  ]
+}

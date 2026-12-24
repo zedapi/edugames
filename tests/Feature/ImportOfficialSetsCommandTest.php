@@ -592,7 +592,7 @@ it('plans every committed official set file without errors', function (string $l
         }
     }
 })->with([
-    'en' => ['en', 63],
+    'en' => ['en', 69],
     'ru' => ['ru', 63],
     'uz' => ['uz', 28],
     'de' => ['de', 48],
@@ -620,7 +620,7 @@ it('ships exactly one valid shared cover file per declared cover, 43 in all', fu
     $declared = collect(glob(base_path('database/official-sets/*/*.json')))
         ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
 
-    expect($declared)->toHaveCount(250)
+    expect($declared)->toHaveCount(256)
         ->and($declared->filter())->toHaveCount(144)
         ->and($files)->toHaveCount(43)
         ->and($declared->filter()->unique()->sort()->values()->all())
@@ -647,7 +647,7 @@ it('ships one unique 16:9 WebP preview for every English set', function (): void
     ));
     $hashes = [];
 
-    expect(glob(base_path('database/official-sets/en/*.json')))->toHaveCount(63)
+    expect(glob(base_path('database/official-sets/en/*.json')))->toHaveCount(69)
         ->and($files)->toHaveCount(36);
 
     foreach ($files as $file) {
@@ -666,8 +666,17 @@ it('ships one unique 16:9 WebP preview for every English set', function (): void
 });
 
 it('mirrors the English set matrix in every other language', function (string $language): void {
+    $englishOnly = [
+        'en-grammar-there-is-are-a1.json',
+        'en-grammar-comparatives-a2.json',
+        'en-grammar-prepositions-a2.json',
+        'en-vocab-everyday-board-a1.json',
+        'en-vocab-word-power-board-a2.json',
+        'en-grammar-mixed-board-a2.json',
+    ];
     $shapes = fn (string $lang): array => collect(glob(base_path("database/official-sets/{$lang}/*.json")))
         ->reject(fn (string $file): bool => str_contains(basename($file), '-odd-one-out-'))
+        ->reject(fn (string $file): bool => in_array(basename($file), $englishOnly, true))
         ->map(fn (string $file): string => implode('|', officialSetShape($file, $lang)))
         ->sort()
         ->values()
