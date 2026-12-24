@@ -40,10 +40,14 @@
 .grouping-game[data-card-size='m'] { --gg-column: 15rem; }
 .grouping-game[data-card-size='l'] { --gg-column: 20rem; }
 
+@media (max-width: 359.98px) {
+    .grouping-game[data-card-size='s'] { --gg-column: 8.5rem; }
+}
+
 .grouping-game [data-tone='emerald'] { --gg-tone: #137A3F; }
 .grouping-game [data-tone='blue'] { --gg-tone: #2340E6; }
 .grouping-game [data-tone='violet'] { --gg-tone: #7A2FD0; }
-.grouping-game [data-tone='amber'] { --gg-tone: #8A4B12; }
+.grouping-game [data-tone='amber'] { --gg-tone: #8F6A00; }
 .grouping-game [data-tone='rose'] { --gg-tone: #C2185B; }
 .grouping-game [data-tone='cyan'] { --gg-tone: #0B7285; }
 .grouping-game [data-tone='lime'] { --gg-tone: #4A6B12; }
@@ -52,7 +56,7 @@
 .dark .grouping-game [data-tone='emerald'] { --gg-tone: #7FDBA3; }
 .dark .grouping-game [data-tone='blue'] { --gg-tone: #A9B8FF; }
 .dark .grouping-game [data-tone='violet'] { --gg-tone: #CDA6FF; }
-.dark .grouping-game [data-tone='amber'] { --gg-tone: #F0BC86; }
+.dark .grouping-game [data-tone='amber'] { --gg-tone: #F2D272; }
 .dark .grouping-game [data-tone='rose'] { --gg-tone: #FF9CC2; }
 .dark .grouping-game [data-tone='cyan'] { --gg-tone: #7ED6E6; }
 .dark .grouping-game [data-tone='lime'] { --gg-tone: #C3DE8C; }
@@ -117,6 +121,7 @@
     min-height: 48px;
     grid-template-areas: 'media name count';
     grid-template-columns: auto minmax(0, 1fr) auto;
+    align-content: start;
     align-items: center;
     gap: 4px 8px;
     border: 1px solid var(--gg-line);
@@ -160,11 +165,16 @@
     grid-area: name;
     overflow: hidden;
     color: var(--gg-ink);
-    font-size: 1rem;
-    font-weight: 600;
+    font-size: 1.125rem;
+    font-weight: 700;
     line-height: 1.25;
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+.grouping-game[data-layout='many'] .gg-tile__name {
+    font-size: 1rem;
     -webkit-line-clamp: 2;
 }
 
@@ -215,6 +225,10 @@
     display: none;
 }
 
+.grouping-game.is-ready .gg-groups {
+    padding-top: 12px;
+}
+
 .gg-cards,
 .gg-group__placed {
     display: grid;
@@ -231,7 +245,6 @@
     padding: 0 12px 12px;
 }
 
-.gg-group:last-child:nth-child(odd),
 .gg-group.is-lone {
     grid-column: 1 / -1;
 }
@@ -299,9 +312,18 @@
     background: color-mix(in srgb, var(--gg-tone) 12%, var(--gg-ground));
 }
 
+.gg-group:not(.has-items) .gg-group__placed::before {
+    min-height: var(--gg-placed-height);
+    align-self: start;
+    border: 2px dashed color-mix(in srgb, var(--gg-tone) 40%, var(--gg-ground));
+    border-radius: var(--radius-control);
+    content: '';
+}
+
 .gg-card {
     display: grid;
     min-width: 0;
+    scroll-margin-bottom: 12px;
     min-height: var(--gg-card-height);
     cursor: grab;
     grid-template-columns: minmax(0, 1fr);
@@ -327,7 +349,7 @@
     transition: border-color 0.16s, background-color 0.16s;
 }
 
-.grouping-game[data-scrolls] .gg-card {
+.grouping-game [data-scrolls] .gg-card {
     touch-action: pan-y;
 }
 
@@ -364,16 +386,8 @@
     font-weight: 400;
 }
 
-.grouping-game .gg-card.is-selected {
-    border-color: var(--color-brand-500);
-    background: var(--color-brand-50);
-    color: var(--color-brand-700);
-}
-
-.dark .grouping-game .gg-card.is-selected {
-    border-color: var(--color-brand-400);
-    background: color-mix(in srgb, var(--color-brand-500) 24%, var(--gg-ground));
-    color: var(--color-white);
+.dark .grouping-game .gg-pool .gg-card {
+    background: var(--color-gray-800);
 }
 
 .grouping-game .gg-card.is-dragging {
@@ -436,6 +450,18 @@
 .dark .gg-card.is-correct .gg-card__status { color: var(--color-success-300); }
 .dark .gg-card.is-incorrect .gg-card__status { color: var(--color-error-300); }
 
+.grouping-game .gg-card.is-selected {
+    border-color: var(--color-brand-500);
+    background: var(--color-brand-50);
+    color: var(--color-brand-700);
+}
+
+.dark .grouping-game :is(.gg-pool, .gg-group) .gg-card.is-selected {
+    border-color: var(--color-brand-400);
+    background: color-mix(in srgb, var(--color-brand-500) 24%, var(--gg-ground));
+    color: var(--color-white);
+}
+
 .grouping-game.is-receiving :is(.gg-tile, .gg-group) {
     border: 2px dashed var(--color-brand-500);
     background: var(--color-brand-50);
@@ -459,6 +485,15 @@
     background: color-mix(in srgb, var(--color-brand-500) 34%, var(--gg-ground));
 }
 
+.gg-pool.is-over {
+    border-radius: var(--radius-card);
+    background: var(--color-brand-100);
+}
+
+.dark .gg-pool.is-over {
+    background: color-mix(in srgb, var(--color-brand-500) 34%, var(--gg-ground));
+}
+
 .grouping-game .gg-drag-ghost {
     position: fixed;
     z-index: 100050;
@@ -468,7 +503,7 @@
     pointer-events: none;
     box-shadow: var(--shadow-float);
     transition: none;
-    animation: none;
+    animation: none !important;
     will-change: transform;
 }
 
@@ -580,6 +615,10 @@
     border-color: var(--gg-line-strong);
     background: var(--gg-ground);
     color: var(--gg-ink-soft);
+}
+
+.grouping-game:has(.view-controls.is-open) .gg-check {
+    visibility: hidden;
 }
 
 .gg-check__icon {
@@ -900,6 +939,34 @@ html::backdrop {
     }
 }
 
+@media (min-width: 1024px), (min-width: 568px) and (max-height: 479.98px) {
+    .gg-group:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (min-width: 640px), (min-width: 568px) and (max-height: 479.98px) {
+    .grouping-game:has(.view-controls.is-open) .gg-check {
+        visibility: visible;
+    }
+
+    .grouping-game:has(.view-controls.is-open) .gg-note {
+        visibility: hidden;
+    }
+}
+
+@media (max-width: 639.98px) and (min-height: 480px) {
+    .gg-actions:has(.gg-return[hidden]) {
+        column-gap: 0;
+    }
+}
+
+@media (min-width: 1024px) {
+    .gg-actions {
+        padding-right: max(24px, (100% - 1680px) / 2);
+    }
+}
+
 @media (min-width: 1024px) and (max-width: 1279.98px) {
     .grouping-game:not(.is-ready) .gg-stage {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -915,7 +982,7 @@ html::backdrop {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    .grouping-game:is([data-total='3'], [data-total='6']) .gg-group:last-child {
+    .grouping-game[data-total='3'] .gg-group:last-child {
         grid-column: auto;
     }
 }
@@ -1050,6 +1117,23 @@ html::backdrop {
     }
 }
 
+@media (min-width: 1440px) and (min-height: 860px) {
+    .grouping-game {
+        --gg-column: 7.125rem;
+        --gg-card-height: 72px;
+    }
+
+    .grouping-game[data-card-size='s'] { --gg-column: 10.5rem; }
+
+    .gg-card {
+        font-size: 1.125rem;
+    }
+
+    .gg-card.is-placed {
+        font-size: 1rem;
+    }
+}
+
 @media (min-width: 1600px) and (min-height: 860px) {
     .grouping-game {
         --gg-column: 7.875rem;
@@ -1107,6 +1191,10 @@ html::backdrop {
     html body,
     .grouping-game,
     .grouping-game .gg-group,
+    .gg-group:not(.has-items) .gg-group__placed::before {
+        content: none;
+    }
+
     .grouping-game .gg-group__placed,
     .grouping-game .gg-card {
         background: var(--color-white) !important;

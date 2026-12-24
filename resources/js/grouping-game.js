@@ -3,6 +3,7 @@ import '../css/grouping-game.css';
 import { goHomeOrBack } from './lib/home-nav.js';
 import { renderRich } from './lib/render-rich.js';
 import { trapDialogFocus } from './lib/modal-focus.js';
+import { isCsrfMismatch, sendWithCsrfRetry } from './lib/csrf-session.js';
 import './lib/play-record.js';
 
 const shuffle = (items) => {
@@ -32,6 +33,14 @@ const cardSizeFor = (elements) => {
     if (longest > 28) return 'm';
 
     return longest > 10 || atLeastShort ? 's' : 'xs';
+};
+
+const refusalFor = (response) => {
+    if (!response) return 'request_failed';
+
+    return response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)
+        ? 'check_stale'
+        : 'check_unavailable';
 };
 
 const overflows = (node) => Boolean(node) && node.scrollHeight > node.clientHeight + 1;
@@ -130,7 +139,10 @@ class GroupingGame {
 
     bindControls() {
         this.root.querySelector('[data-restart]')?.addEventListener('click', () => this.restart());
-        this.root.querySelector('[data-play-again]')?.addEventListener('click', () => this.restart());
+        this.root.querySelector('[data-play-again]')?.addEventListener('click', () => {
+            this.restart();
+            this.nodes.cards.querySelector('.gg-card')?.focus();
+        });
         this.nodes.check?.addEventListener('click', () => void this.checkAnswers());
         this.nodes.returnSelected?.addEventListener('click', () => {
             const id = this.selectedId;
@@ -248,7 +260,7 @@ class GroupingGame {
             tile.className = 'gg-tile';
             tile.append(
                 many ? this.blankMedia() : this.groupMedia(group, PHOTO_SIZES),
-                this.groupName(group, 'span', 'gg-tile__name'),
+                this.groupName(group, 'gg-tile__name'),
                 this.groupCount(),
             );
             this.bindGroupTarget(tile, group);
@@ -257,13 +269,12 @@ class GroupingGame {
             const panel = document.createElement('article');
             panel.className = 'gg-group';
             const heading = document.createElement('h2');
-            heading.className = 'gg-group__heading';
             const target = document.createElement('button');
             target.type = 'button';
             target.className = 'gg-group__target';
             target.append(
                 this.groupMedia(group, many ? THUMB_SIZES : PHOTO_SIZES),
-                this.groupName(group, 'span', 'gg-group__title'),
+                this.groupName(group, 'gg-group__title'),
                 this.groupCount(),
             );
             heading.append(target);
@@ -282,6 +293,7 @@ class GroupingGame {
         node.addEventListener('click', (event) => {
             if (Date.now() < this.suppressClickUntil || event.target.closest('.gg-card')) return;
             if (this.selectedId !== null) this.moveCard(this.selectedId, node.dataset.groupKey);
+            else if (!this.isReady()) this.showNotice('start');
         });
     }
 
@@ -298,6 +310,7 @@ class GroupingGame {
             image.sizes = sizes;
             image.srcset = String(group.background_srcset);
         }
+        if (sizes === THUMB_SIZES) image.loading = 'lazy';
         image.src = String(group.background_url);
 
         return image;
@@ -312,8 +325,8 @@ class GroupingGame {
         return blank;
     }
 
-    groupName(group, tag, className) {
-        const name = document.createElement(tag);
+    groupName(group, className) {
+        const name = document.createElement('span');
         name.className = className;
         renderRich(name, String(group.name || ''), { displayAuto: true });
 
@@ -419,7 +432,7 @@ class GroupingGame {
                 card,
                 startX: event.clientX,
                 startY: event.clientY,
-                sharesScroll: event.pointerType === 'touch' && this.root.hasAttribute('data-scrolls'),
+                sharesScroll: event.pointerType === 'touch' && card.closest('[data-scrolls]') !== null,
                 active: false,
                 moved: false,
                 ghost: null,
@@ -525,7 +538,7 @@ class GroupingGame {
         }
         this.updatePointerTarget(lastX, lastY);
 
-        const scroll = this.autoScrollFor(lastX, lastY);
+        const scroll = drag.moved ? this.autoScrollFor(lastX, lastY) : null;
 
         if (scroll) {
             const before = scroll.node.scrollTop;
@@ -622,7 +635,7 @@ class GroupingGame {
 
         if (!card || !target || this.assignments.get(id) === groupKey) return;
 
-        this.clearResults();
+        this.clearResult(id, card);
         this.assignments.set(id, groupKey);
         card.classList.add('is-placed');
         card.dataset.tone = zone.dataset.tone;
@@ -630,6 +643,7 @@ class GroupingGame {
         this.selectedId = null;
         this.notice = null;
         this.updateInterface();
+        this.pulseCount(groupKey);
         this.announce(this.labels.moved);
     }
 
@@ -639,7 +653,7 @@ class GroupingGame {
         const card = this.cardFor(id);
         if (!card) return;
 
-        this.clearResults();
+        this.clearResult(id, card);
         this.assignments.delete(id);
         card.classList.remove('is-placed');
         delete card.dataset.tone;
@@ -650,56 +664,54 @@ class GroupingGame {
         this.announce(this.labels.returned);
     }
 
-    clearResults() {
-        if (this.results.size === 0) return;
+    showNotice(key) {
+        this.notice = key;
+        this.updateControls();
+        this.announce(this.labels[key]);
+    }
 
-        this.results.clear();
-        this.root.querySelectorAll('.gg-card').forEach((card) => {
-            card.classList.remove('is-correct', 'is-incorrect');
-            card.querySelector('.gg-card__status')?.replaceChildren();
-            card.removeAttribute('aria-label');
-        });
+    pulseCount(groupKey) {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        [...this.nodes.bar.children, ...this.nodes.groups.children]
+            .filter((zone) => zone.dataset.groupKey === String(groupKey))
+            .forEach((zone) => zone.querySelector('[data-group-count]')?.animate?.(
+                [{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }],
+                { duration: 180, easing: 'ease-out' },
+            ));
+    }
+
+    clearResult(id, card) {
         this.closeModal(false);
+        if (!this.results.delete(id)) return;
+
+        card.classList.remove('is-correct', 'is-incorrect');
+        card.querySelector('.gg-card__status')?.replaceChildren();
+        card.removeAttribute('aria-label');
     }
 
     async checkAnswers() {
         if (this.checking) return;
 
         if (this.assignments.size !== this.elements.length) {
-            this.notice = 'assign_all';
-            this.updateControls();
-            this.announce(this.labels.assign_all);
+            this.showNotice('assign_all');
 
             return;
         }
 
         const round = this.round;
-        let response;
+        let response = null;
         let results;
 
         this.cleanupPointerDrag();
         this.checking = true;
         this.notice = null;
+        this.selectedId = null;
+        this.updateSelection();
         this.updateControls();
 
         try {
-            response = await fetchWithTimeout(this.checkUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-Locale': document.documentElement.lang || '',
-                },
-                credentials: 'same-origin',
-                body: JSON.stringify({
-                    placements: [...this.assignments].map(([elementId, groupKey]) => ({
-                        element_id: Number(elementId),
-                        group_key: String(groupKey),
-                    })),
-                }),
-            });
+            ({ response } = await sendWithCsrfRetry((csrf) => this.postPlacements(csrf)));
             results = response.ok ? (await response.json())?.data?.results : null;
         } catch {
             results = null;
@@ -710,9 +722,7 @@ class GroupingGame {
         this.checking = false;
 
         if (!Array.isArray(results)) {
-            this.notice = response ? 'check_unavailable' : 'request_failed';
-            this.updateControls();
-            this.announce(this.labels[this.notice]);
+            this.showNotice(refusalFor(response));
 
             return;
         }
@@ -729,11 +739,13 @@ class GroupingGame {
         const allCorrect = correctCount === this.elements.length;
         this.applyResults();
         this.updateInterface();
+        this.root.querySelector('.gg-card.is-incorrect')?.scrollIntoView({ block: 'end' });
         this.beep(allCorrect ? 640 : 220);
-        this.announce(this.interpolate(this.labels.results_summary, {
+        const summary = this.interpolate(this.labels.results_summary, {
             correct: correctCount,
             total: this.elements.length,
-        }));
+        });
+        this.announce(allCorrect ? summary : `${summary} ${this.labels.wrong}`);
 
         if (allCorrect) {
             setTimeout(() => {
@@ -743,6 +755,28 @@ class GroupingGame {
                 if (stillComplete) this.openModal();
             }, 450);
         }
+    }
+
+    async postPlacements(csrf) {
+        const response = await fetchWithTimeout(this.checkUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': csrf || (document.querySelector('meta[name="csrf-token"]')?.content ?? ''),
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-Locale': document.documentElement.lang || '',
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+                placements: [...this.assignments].map(([elementId, groupKey]) => ({
+                    element_id: Number(elementId),
+                    group_key: String(groupKey),
+                })),
+            }),
+        });
+
+        return { response, csrfMismatch: isCsrfMismatch(response) };
     }
 
     applyResults() {
@@ -800,11 +834,13 @@ class GroupingGame {
 
         panels.forEach((panel) => panel.classList.toggle('is-lone', panel === lone));
 
-        const scrolls = stacked
-            ? overflows(this.nodes.stage)
-            : overflows(this.nodes.pool) || overflows(this.nodes.groups);
+        const stage = stacked && overflows(this.nodes.stage);
+        const pool = !stacked && overflows(this.nodes.pool);
+        const groups = !stacked && overflows(this.nodes.groups);
 
-        this.root.toggleAttribute('data-scrolls', scrolls);
+        this.nodes.stage.toggleAttribute('data-scrolls', stage);
+        this.nodes.pool.toggleAttribute('data-scrolls', pool);
+        this.nodes.groups.toggleAttribute('data-scrolls', groups);
     }
 
     updateSelection() {
@@ -813,6 +849,7 @@ class GroupingGame {
             card.classList.toggle('is-selected', active);
             card.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
+        this.updateGroupLabels();
     }
 
     updateGroupCounts() {
@@ -820,12 +857,22 @@ class GroupingGame {
             const groupKey = zone.dataset.groupKey;
             const count = [...this.assignments.values()].filter((value) => value === groupKey).length;
             const node = zone.querySelector('[data-group-count]');
-            const name = this.groups.find((group) => String(group.key) === groupKey)?.name ?? '';
-            const button = zone.matches('button') ? zone : zone.querySelector('.gg-group__target');
 
             if (node) node.textContent = String(count);
-            button?.setAttribute('aria-label', `${this.labels.drop_here || ''}: ${name} (${count})`);
             zone.classList.toggle('has-items', count > 0);
+        });
+        this.updateGroupLabels();
+    }
+
+    updateGroupLabels() {
+        const action = this.selectedId === null ? '' : `${this.labels.drop_here}: `;
+
+        this.root.querySelectorAll('[data-group-key]').forEach((zone) => {
+            const name = this.groups.find((group) => String(group.key) === zone.dataset.groupKey)?.name ?? '';
+            const count = zone.querySelector('[data-group-count]')?.textContent ?? '0';
+            const button = zone.matches('button') ? zone : zone.querySelector('.gg-group__target');
+
+            button?.setAttribute('aria-label', `${action}${name} (${count})`);
         });
     }
 
@@ -857,7 +904,7 @@ class GroupingGame {
 
     noteState() {
         if (this.checking) return { key: 'checking' };
-        if (this.notice === 'request_failed' || this.notice === 'check_unavailable') {
+        if (['request_failed', 'check_unavailable', 'check_stale'].includes(this.notice)) {
             return { key: this.notice, tone: 'error', icon: 'warning' };
         }
         if (this.notice) return { key: this.notice, tone: 'accent' };

@@ -60,7 +60,7 @@
             <section class="gg-pool" data-pool aria-label="{{ __('grouping.elements') }}">
                 <div class="gg-cards" data-card-pool></div>
             </section>
-            <section class="gg-groups" data-group-grid aria-label="{{ __('grouping.groups') }}"></section>
+            <section class="gg-groups" data-group-grid aria-label="{{ __('grouping.play_ui.placed_cards') }}"></section>
         </main>
 
         <div class="gg-actions" data-actions data-guest-gate-seal>
