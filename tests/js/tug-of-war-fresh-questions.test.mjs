@@ -329,6 +329,7 @@ function openBoard({ config = SUBJECT_DEMO, abortable = true, fullscreen = async
     };
     const context = {
         window,
+        homeCardRound: { start: () => {}, pause: () => {}, resume: () => {}, stop: () => {}, finish: () => {} },
         document: {
             body: fakeNode(),
             documentElement: { requestFullscreen: fullscreen },

@@ -12,6 +12,7 @@ import {
 const ACTIVE_GOAL_MS = 60 * 1000;
 const SAVE_INTERVAL_MS = 5 * 1000;
 const MIN_TICK_MS = 20;
+const MAX_STEP_MS = 10 * 1000;
 const ARRIVAL_LIMIT_MS = 60 * 1000;
 const ROUND_LIMIT_MS = 48 * 60 * 60 * 1000;
 const BATCH_LIMIT = 20;
@@ -136,8 +137,10 @@ function advance() {
     }
 
     const now = performance.now();
-    const passed = now - round.since;
+    const elapsed = now - round.since;
+    const passed = Math.min(elapsed, MAX_STEP_MS);
 
+    round.stoodStill = round.stoodStill || elapsed > MAX_STEP_MS;
     round.since = now;
     round.clockMs += passed;
     round.dayMs += passed;
