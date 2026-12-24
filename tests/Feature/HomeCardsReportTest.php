@@ -163,7 +163,7 @@ it('prints every figure of the groups against a table worked out by hand', funct
         ['games_fixed', '200', '0', '0', '0', '200', '40.00 %'],
         ['games_random', '0', '60', '40', '0', '100', '20.00 %'],
     ])
-        ->and($report['text'])->toContain('three degrees of freedom: p < 0.0001.')
+        ->and($report['text'])->toContain('three degrees of freedom: p < 0.001.')
         ->and($figures[0])->toBe(['Figure', 'Group', 'Limit label', 'Browsers', 'Out of', 'Share', '95 % interval'])
         ->and($figures)->toHaveCount(1 + 15 * 4 * 5)
         ->and(homeCardRowsOf($figures, 'Clicked a card'))->toBe([
@@ -402,6 +402,20 @@ it('gives the first 48 hours their figures while every day is pending', function
         ->and(homeCardRowsOf(homeCardTable($report, $health, 'Messages received'), 'refused, context_invalid'))->toBe([['refused, context_invalid', '7', '7.00 %']])
         ->and(homeCardTable($report, $health, 'Pool cards replaced'))->toBe([['Group', 'Pool', 'Page views'], ['games_fixed', 'jeopardy_math', '5']]);
 });
+
+it('prints a p-value on the side of the limit where it lies', function (array $browsers, string $p): void {
+    homeCardStore($this, '2027-02-03', array_combine(
+        ['subjects_fixed|soft|uz', 'subjects_random|soft|uz', 'games_fixed|soft|uz', 'games_random|soft|uz'],
+        array_map(fn (int $count): array => ['exposed|' => $count], $browsers),
+    ));
+    $text = homeCardReport(['--from' => '2027-02-03', '--to' => '2027-02-03'])['text'];
+    preg_match_all('/^Chi-square test .*$/m', $text, $lines);
+
+    expect($lines[0])->toBe(array_fill(0, 2, 'Chi-square test against 25 % each, three degrees of freedom: p '.$p.'. Below 0.001 the groups are not equal beyond chance.'));
+})->with([
+    '0.000997 is below' => [[1090, 910, 1006, 994], '< 0.001'],
+    '0.001008 is not' => [[1090, 910, 1005, 995], '= 0.0010'],
+]);
 
 it('splits a range at the start of term and adds nothing over it', function (): void {
     $this->cards->at('2027-02-01 10:00:00');

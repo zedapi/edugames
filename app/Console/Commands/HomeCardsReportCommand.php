@@ -50,6 +50,8 @@ class HomeCardsReportCommand extends Command
 
     private const CARD_WINDOW_DAYS = 2;
 
+    private const UNEQUAL_BELOW = 0.001;
+
     private const COMPLETE = 'complete';
 
     private const NO_DATA = 'no data';
@@ -512,9 +514,9 @@ class HomeCardsReportCommand extends Command
         $this->table(['Group', ...self::LABELS, self::ALL, 'Share'], $rows);
         $this->line('Chi-square test against 25 % each, three degrees of freedom: p '.match (true) {
             $p === null => self::DASH,
-            $p < 0.0001 => '< 0.0001',
+            $p < self::UNEQUAL_BELOW => '< '.self::UNEQUAL_BELOW,
             default => '= '.number_format($p, 4),
-        }.'. Below 0.001 the groups are not equal beyond chance.');
+        }.'. Below '.self::UNEQUAL_BELOW.' the groups are not equal beyond chance.');
     }
 
     /**
