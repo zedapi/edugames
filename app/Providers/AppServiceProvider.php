@@ -863,6 +863,8 @@ class AppServiceProvider extends ServiceProvider
         // address together: either alone is a bucket a client can mint.
         RateLimiter::for('blog.react', fn (Request $request) => $this->identityAndIpLimits($request, 'blog.react', 60, 600));
 
+        RateLimiter::for('home-cards.events', fn (Request $request) => $this->identityAndIpLimits($request, 'home-cards.events', 120, 3000));
+
         // Generous ceilings: pages legitimately load many images, and one shared address
         // is a whole classroom, but a public GET must not become an unbounded
         // CDN-fetch / DB-write amplifier.

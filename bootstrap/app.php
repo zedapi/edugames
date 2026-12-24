@@ -349,6 +349,7 @@ return Application::configure(basePath: dirname(__DIR__))
             // RFC 8058 one-click unsubscribe: mailbox providers post here with
             // no session. The URL signature authorises the write instead.
             'email/unsubscribe/*',
+            'api/v1/home-cards/events',
         ]);
 
         $middleware->alias([

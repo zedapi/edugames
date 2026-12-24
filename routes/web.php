@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminImpersonationController;
 use App\Http\Controllers\Api\BarabanRosterController;
+use App\Http\Controllers\Api\V1\HomeCardEventController;
 use App\Http\Controllers\Api\V1\LibraryReaderController;
 use App\Http\Controllers\Api\V1\LocalePreferenceController;
 use App\Http\Controllers\Auth\AuthController;
@@ -196,6 +197,10 @@ Route::post('/api/v1/games/{contentSet}/plays', [GamePlayController::class, 'sto
     ->middleware(['games.refusals:play-count,play', 'browser.api', 'throttle:games.play'])
     ->whereUuid('contentSet')
     ->name('api.games.plays.store');
+
+Route::post('/api/v1/home-cards/events', [HomeCardEventController::class, 'store'])
+    ->middleware(['browser.api', 'throttle:home-cards.events'])
+    ->name('api.home-cards.events.store');
 
 Route::post('/api/v1/blog/{post}/reaction', [\App\Http\Controllers\Api\V1\BlogReactionController::class, 'store'])
     ->middleware(['auth', 'blog.ready', 'browser.api', 'throttle:blog.react'])
