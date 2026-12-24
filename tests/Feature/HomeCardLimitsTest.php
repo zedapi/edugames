@@ -152,6 +152,52 @@ it('starts twenty thousand cohorts in a day and marks the day that lost one', fu
     expect($this->cards->stored('2027-02-03')['||']['incomplete|'])->toBe(1);
 });
 
+it('refuses a new browser at three hundred thousand cohorts of the run, also on the next day', function (): void {
+    $warnings = $this->cards->warnings();
+    Redis::set($this->cards->key('cohorts'), 299999);
+    $this->cards->send('one', $this->cards->context('one', '20270203'), [['event' => 'exposed']])
+        ->assertOk()->assertJsonPath('cohort', $this->cards->id.'|20270203');
+
+    expect(Redis::get($this->cards->key('cohorts')))->toBe('300000')
+        ->and($this->cards->limited('20270203'))->toBeFalse();
+
+    $this->cards->send('two', $this->cards->context('two', '20270203'), [['event' => 'exposed']])
+        ->assertOk()->assertJsonPath('cohort', null)->assertJsonPath('refused', 0);
+    $this->cards->send('one', $this->cards->context('one', '20270203'), [['event' => 'opened', 'game' => 'chess']])
+        ->assertOk()->assertJsonPath('cohort', $this->cards->id.'|20270203');
+
+    $counted = $this->cards->counted('20270203');
+
+    expect($counted['games_random|soft|ru'])->toBe(['exposed|' => 1, 'opened_other|' => 1, 'opened_other|game:chess' => 1])
+        ->and($counted['||']['events_over_limit|'])->toBe(1)
+        ->and($this->cards->limited('20270203'))->toBeTrue()
+        ->and($warnings->getArrayCopy())->toBe([['warning', 'home_cards.limit_reached', []]]);
+
+    $this->cards->at('2027-02-04 10:00:00')->send('two', $this->cards->context('two', '20270204'), [['event' => 'exposed']])
+        ->assertOk()->assertJsonPath('cohort', null);
+
+    expect($this->cards->limited('20270204'))->toBeTrue()
+        ->and(Redis::get($this->cards->key('cohorts')))->toBe('300000')
+        ->and($this->cards->keys('home-cards:*:cohort:*'))->toHaveCount(1);
+});
+
+it('counts the cohorts of the run over days and keeps the number as long as the run', function (): void {
+    foreach (['one' => '03', 'two' => '04'] as $browser => $day) {
+        $this->cards->at("2027-02-{$day} 10:00:00")
+            ->send($browser, $this->cards->context($browser, '202702'.$day), [['event' => 'exposed']])->assertOk();
+    }
+
+    expect(Redis::get($this->cards->key('cohorts')))->toBe('2');
+
+    Redis::expire($this->cards->key('cohorts'), 60);
+    Redis::expire($this->cards->key('run'), 60);
+    $this->cards->send('one', $this->cards->context('one', '20270204'), [['event' => 'opened', 'game' => 'chess']])->assertOk();
+
+    expect(Redis::ttl($this->cards->key('cohorts')))->toBeGreaterThan(10367940)->toBeLessThanOrEqual(10368000)
+        ->and(Redis::ttl($this->cards->key('run')))->toBeGreaterThan(10367940)->toBeLessThanOrEqual(10368000)
+        ->and(Redis::get($this->cards->key('cohorts')))->toBe('2');
+});
+
 it('keeps the numbers of new keys for two days', function (array $event): void {
     $this->cards->send('one', $this->cards->context('one', '20270203'), [$event])->assertOk();
 

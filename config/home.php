@@ -10,6 +10,7 @@ return [
         'limits' => [
             'keys_per_day' => 200000,
             'cohorts_per_day' => 20000,
+            'cohorts_total' => 300000,
         ],
         'pool_ttl_seconds' => 600,
         'pool_min_questions' => 20,
