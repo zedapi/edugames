@@ -3,6 +3,7 @@
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Home\HomeCardFold;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -328,4 +329,29 @@ it('holds one row for an identity, under the named index, without an empty key c
     $defaults = DB::table('daily_home_card_stats')->where('stat_date', '2027-02-04')->first(['experiment', 'variant', 'gate_variant', 'locale', 'metric', 'dimension']);
 
     expect((array) $defaults)->toBe(['experiment' => '', 'variant' => '', 'gate_variant' => '', 'locale' => '', 'metric' => '', 'dimension' => '']);
+});
+
+it('creates the table and its unique key each only when it is missing', function (): void {
+    $migration = require database_path('migrations/2026_12_24_180000_create_daily_home_card_stats_table.php');
+    $keys = fn (): array => array_values(array_diff(array_column(Schema::getIndexes('daily_home_card_stats'), 'name'), ['primary']));
+    DB::table('daily_home_card_stats')->insert(['stat_date' => '2027-02-03', 'value' => 7]);
+
+    $migration->up();
+
+    expect($keys())->toBe(['dhcs_identity_unique']);
+
+    Schema::table('daily_home_card_stats', fn (Blueprint $table) => $table->dropUnique('dhcs_identity_unique'));
+    $migration->up();
+
+    expect($keys())->toBe(['dhcs_identity_unique'])
+        ->and(DB::table('daily_home_card_stats')->pluck('value')->all())->toBe([7]);
+
+    $migration->down();
+    $migration->down();
+
+    expect(Schema::hasTable('daily_home_card_stats'))->toBeFalse();
+
+    $migration->up();
+
+    expect($keys())->toBe(['dhcs_identity_unique']);
 });

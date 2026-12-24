@@ -7,12 +7,8 @@ use App\Services\Home\HomeCardExperiment;
 use App\Services\Reading\ReadingPassageText;
 use Database\Seeders\EducationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Log\Events\MessageLogged;
-use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
-use Monolog\Handler\NullHandler;
 use Tests\Support\GameSetFactory;
 use Tests\Support\HomeCardRun;
 
@@ -291,12 +287,13 @@ it('refuses each malformed event and lets the good one of the same request count
     ]);
 });
 
-it('refuses a malformed body and counts nothing of it', function (Closure $body): void {
+it('refuses a malformed body and counts it as one refused message', function (Closure $body): void {
     $this->cards->browse('one')->postJson(HomeCardRun::URL, $body($this->cards), ['X-Requested-With' => 'XMLHttpRequest', 'Origin' => 'http://localhost'])
         ->assertStatus(422)
         ->assertJsonMissingPath('accepted');
 
-    expect($this->cards->keys('home-cards:*'))->toBe([]);
+    expect($this->cards->counted('20270203'))->toBe(['||' => ['events_refused_event_invalid|' => 1]])
+        ->and($this->cards->keys('home-cards:*:cohort:*'))->toBe([]);
 })->with([
     'no events' => [fn (HomeCardRun $cards) => ['context' => null]],
     'an empty list' => [fn (HomeCardRun $cards) => ['context' => null, 'events' => []]],
@@ -304,7 +301,70 @@ it('refuses a malformed body and counts nothing of it', function (Closure $body)
     'events with names' => [fn (HomeCardRun $cards) => ['context' => null, 'events' => ['first' => ['event' => 'exposed']]]],
     'an event that is text' => [fn (HomeCardRun $cards) => ['context' => null, 'events' => ['exposed']]],
     'a context that is a list' => [fn (HomeCardRun $cards) => ['context' => ['a'], 'events' => [['event' => 'exposed']]]],
+    'a context of 4,097 characters' => [fn (HomeCardRun $cards) => ['context' => str_repeat('a', 4097), 'events' => [['event' => 'exposed']]]],
 ]);
+
+it('reads a context of 4,096 characters', function (): void {
+    $this->cards->send('one', str_repeat('a', 4096), [['event' => 'exposed']])
+        ->assertStatus(422)->assertJsonPath('refused', 1);
+
+    expect($this->cards->counted('20270203'))->toBe(['||' => ['events_refused_context_invalid|' => 1]]);
+});
+
+it('takes a body of 65,536 bytes and refuses one more byte', function (): void {
+    $body = ['context' => $this->cards->context('one', '20270203'), 'events' => [['event' => 'exposed']], 'padding' => ''];
+    $body['padding'] = str_repeat('a', 65536 - strlen(json_encode($body)));
+    $headers = ['X-Requested-With' => 'XMLHttpRequest', 'Origin' => 'http://localhost'];
+
+    $this->cards->browse('one')->postJson(HomeCardRun::URL, $body, $headers)->assertOk()->assertJsonPath('accepted', 1);
+    $this->cards->browse('two')->postJson(HomeCardRun::URL, [...$body, 'padding' => $body['padding'].'a'], $headers)->assertStatus(413);
+    $this->cards->browse('two')->postJson(HomeCardRun::URL, [...$body, 'padding' => $body['padding'].'a'], [...$headers, 'User-Agent' => 'bingbot/2.0'])->assertStatus(413);
+
+    expect($this->cards->counted('20270203'))->toBe([
+        'games_random|soft|ru' => ['exposed|' => 1],
+        '||' => ['events_accepted|' => 1, 'events_ignored|' => 1, 'events_refused_event_invalid|' => 1],
+    ]);
+});
+
+it('gives a refused body its own answer while Redis is away', function (): void {
+    $this->cards->breakRedis();
+
+    $this->cards->send('one', null, [])->assertStatus(422);
+    $this->cards->send('one', null, [['event' => 'exposed', 'padding' => str_repeat('a', 65536)]])->assertStatus(413);
+});
+
+it('refuses an event with a field its row does not list', function (array $event): void {
+    $context = $this->cards->context('one', '20270203');
+
+    $this->cards->send('one', $context, [$event])->assertStatus(422)
+        ->assertExactJson(['accepted' => 0, 'ignored' => 0, 'refused' => 1, 'cohort' => null]);
+    $this->cards->send('one', $context, [['event' => 'exposed']])->assertOk();
+    $this->cards->send('one', $context, [$event])->assertStatus(422);
+
+    expect($this->cards->counted('20270203'))->toBe([
+        'games_random|soft|ru' => ['exposed|' => 1],
+        '||' => ['events_accepted|' => 1, 'events_refused_event_invalid|' => 2],
+    ])->and($this->cards->keys('home-cards:*:round:*'))->toBe([]);
+})->with(function (): array {
+    $card = ['slot' => 2, 'visit' => HOME_CARD_OPENING];
+    $game = ['game' => 'true_false'];
+    $round = ['round' => HOME_CARD_GAME_ROUND];
+
+    return [
+        '60 seconds with a round' => [['event' => 'played_60s', ...$game, ...$round]],
+        '60 seconds with a round that is a list' => [['event' => 'played_60s', ...$game, 'round' => [HOME_CARD_GAME_ROUND]]],
+        '60 seconds with a card' => [['event' => 'played_60s', ...$game, ...$card]],
+        '60 seconds of a card with a round' => [['event' => 'card_played_60s', ...$game, ...$card, ...$round]],
+        '60 seconds of a card with a round that is a list' => [['event' => 'card_played_60s', ...$game, ...$card, 'round' => [HOME_CARD_GAME_ROUND]]],
+        'exposed with slots' => [['event' => 'exposed', 'slots' => [1]]],
+        'seen with a visit' => [['event' => 'seen', 'slots' => [1], 'visit' => HOME_CARD_OPENING]],
+        'a click with a game' => [['event' => 'click', ...$card, ...$game]],
+        'arrived with a round' => [['event' => 'arrived', ...$card, ...$round]],
+        'a start with slots' => [['event' => 'round_started', ...$game, ...$round, ...$card, 'slots' => [2]]],
+        'an end with a field nobody knows' => [['event' => 'finished', ...$game, ...$round, 'score' => 7]],
+        'opened with an empty round' => [['event' => 'opened', 'game' => 'chess', 'round' => null]],
+    ];
+});
 
 it('takes twenty events', function (): void {
     $this->cards->send('one', $this->cards->context('one', '20270203'), array_fill(0, 20, ['event' => 'exposed']))
@@ -363,6 +423,53 @@ it('does not exist while the experiment is off', function (string $setting, mixe
     'no salt' => ['home.cards.experiment.salt', ''],
 ]);
 
+it('is switched off by an experiment id that is not of small letters, digits and hyphens', function (string $id, bool $valid): void {
+    $warnings = $this->cards->warnings();
+    config()->set('home.cards.experiment.id', $id);
+
+    $this->cards->send('one', null, [['event' => 'opened', 'game' => 'chess']])->assertStatus($valid ? 200 : 404);
+
+    expect($warnings->getArrayCopy())->toBe($valid ? [] : [['warning', 'home_cards.misconfigured', ['id_present' => true, 'id_valid' => false, 'salt_present' => true]]])
+        ->and($this->cards->keys('home-cards:'.$id.':count:*'))->toHaveCount($valid ? 1 : 0);
+})->with([
+    'one character' => ['a', true],
+    '64 characters' => [str_repeat('home-9-a', 8), true],
+    '65 characters' => [str_repeat('home-9-a', 8).'b', false],
+    'a capital' => ['Home-cards', false],
+    'an underscore' => ['home_cards', false],
+    'the separator of a key' => ['home:cards', false],
+    'the separator of a counter' => ['home|cards', false],
+    'a space inside' => ['home cards', false],
+    'a letter outside a to z' => ['höme', false],
+]);
+
+it('takes sixty requests a minute from one browser and holds back no other', function (): void {
+    foreach (range(1, 60) as $message) {
+        $this->cards->send('one', null, [['event' => 'opened', 'game' => 'chess']])->assertOk();
+    }
+
+    $this->cards->send('one', null, [['event' => 'opened', 'game' => 'chess']])->assertStatus(429);
+    $this->cards->send('two', null, [['event' => 'opened', 'game' => 'chess']])->assertOk();
+    $this->cards->at('2027-02-03 10:01:01')->send('one', null, [['event' => 'opened', 'game' => 'chess']])->assertOk();
+
+    expect($this->cards->counted('20270203'))->toBe(['||' => ['events_ignored|' => 62]]);
+});
+
+it('writes one warning for a request when the store that throttles it is of no use', function (string $store): void {
+    config()->set('database.redis.home_cards_away', [...config('database.redis.default'), 'port' => 1]);
+    config()->set('cache.stores.home_cards_away', ['driver' => 'redis', 'connection' => 'home_cards_away']);
+    config()->set('cache.stores.home_cards_none', ['driver' => 'null']);
+    config()->set('home.cards.experiment.salt', '');
+    $warnings = $this->cards->warnings();
+    config()->set('cache.default', $store);
+
+    foreach ([1, 2] as $request) {
+        $this->cards->browse('one')->get('/uz')->assertOk();
+
+        expect(array_count_values(array_column($warnings->getArrayCopy(), 1)))->toBe(['home_cards.misconfigured' => $request]);
+    }
+})->with(['home_cards_away', 'home_cards_none']);
+
 it('refuses a request that is not from a page of the site', function (array $headers, int $status): void {
     $this->cards->send('one', $this->cards->context('one', '20270203'), [['event' => 'exposed']], $headers)->assertStatus($status);
 
@@ -420,19 +527,12 @@ it('answers 503 while Redis is away, warns once without personal data, and the p
     $context = $this->cards->context('one', '20270203');
     $this->cards->send('one', $context, [['event' => 'exposed']])->assertOk();
     $this->cards->breakRedis();
-    $warnings = [];
-    config()->set('logging.channels.home_cards_capture', ['driver' => 'monolog', 'handler' => NullHandler::class, 'level' => 'debug']);
-    Log::setDefaultDriver('home_cards_capture');
-    Event::listen(MessageLogged::class, function (MessageLogged $message) use (&$warnings): void {
-        if (str_starts_with($message->message, 'home_cards.')) {
-            $warnings[] = [$message->level, $message->message, $message->context];
-        }
-    });
+    $warnings = $this->cards->warnings();
 
     $this->cards->send('one', $context, [['event' => 'opened', 'game' => 'chess']])->assertStatus(503);
     $this->cards->send('two', $this->cards->context('two', '20270203'), [['event' => 'exposed']])->assertStatus(503);
 
-    expect($warnings)->toBe([['warning', 'home_cards.events_unavailable', [
+    expect($warnings->getArrayCopy())->toBe([['warning', 'home_cards.events_unavailable', [
         'exception' => App\Services\Home\HomeCardStoreUnavailable::class,
         'reason' => 'home_cards.store_unreachable',
     ]]]);

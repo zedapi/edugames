@@ -5,6 +5,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Redis;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
+use Redis as RedisClient;
 use Tests\Support\HomeCardRun;
 
 uses(RefreshDatabase::class);
@@ -308,11 +309,12 @@ it('counts the whole opening once when messages change places', function (string
     ]],
 ]);
 
-it('keeps every numerator within its denominator in lossy, repeated and shuffled traffic', function (int $seed): void {
+it('keeps every numerator within its denominator in lossy, repeated and shuffled traffic', function (int $seed, bool $idsUsedAgain): void {
     $random = new Randomizer(new Mt19937($seed));
     $slots = array_values(HomeCardRun::SLOTS);
     $games = ['tug_of_war', 'true_false', 'odd_one_out', 'jeopardy', 'colors', 'tug_of_war', 'true_false', 'odd_one_out', 'jeopardy', 'tug_of_war', 'tug_of_war', 'tug_of_war'];
-    $id = fn (): string => bin2hex($random->getBytes(16));
+    $ids = [HOME_CARD_VISIT, HOME_CARD_ROUND];
+    $id = fn (): string => $idsUsedAgain ? $ids[$random->getInt(0, 1)] : bin2hex($random->getBytes(16));
 
     for ($browser = 0; $browser < 24; $browser++) {
         $order = $random->shuffleArray(range(0, 11));
@@ -403,7 +405,7 @@ it('keeps every numerator within its denominator in lossy, repeated and shuffled
         ->and($pairs)->toBeGreaterThan(150)
         ->and($counted['games_random|soft|ru']['repaired_clicked|'])->toBeGreaterThan(0)
         ->and($counted['subjects_random|soft|ru']['repaired_card_arrived|'])->toBeGreaterThan(0);
-})->with([11, 2026, 90210]);
+})->with([11, 2026, 90210])->with(['ids of their own' => false, 'two ids for everything' => true]);
 
 it('counts every game of the five through its own card', function (int $slot, string $game, string $card): void {
     $visit = ['slot' => $slot, 'visit' => HOME_CARD_VISIT];
@@ -519,6 +521,52 @@ it('counts two different finished messages of one round once, and a second round
     expect($this->cards->counted('20270203'))->toBe(homeCardChanged([
         'games_random|soft|ru' => ['rounds_started|game:true_false' => 2, 'rounds_finished|game:true_false' => 2],
         '||' => ['events_accepted|' => 12],
+    ]));
+});
+
+it('keeps the games apart that use one round id', function (): void {
+    $round = ['round' => HOME_CARD_ROUND];
+    $this->cards->send('one', $this->cards->context('one', '20270203'), [
+        ['event' => 'exposed'],
+        ['event' => 'round_started', 'game' => 'true_false', ...$round],
+        ['event' => 'finished', 'game' => 'colors', ...$round],
+        ['event' => 'finished', 'game' => 'colors', ...$round],
+    ])->assertOk();
+
+    expect($this->cards->counted('20270203')['games_random|soft|ru'])->toBe(HomeCardRun::sorted([[
+        'exposed|' => 1, 'started|' => 1, 'started|game:true_false' => 1, 'started|game:colors' => 1,
+        'rounds_started|game:true_false' => 1, 'rounds_started|game:colors' => 1, 'repaired_rounds_started|' => 1,
+        'finished|' => 1, 'finished|game:colors' => 1, 'rounds_finished|game:colors' => 1,
+    ]])[0]);
+});
+
+it('keeps the cards apart that use one visit id, by slot and by page view', function (): void {
+    $visit = ['visit' => HOME_CARD_VISIT];
+    $turned = $this->cards->context('one', '20270203', render: '00000000000000bb', slots: array_reverse(HomeCardRun::SLOTS));
+    $this->cards->send('one', $this->cards->context('one', '20270203'), [
+        ['event' => 'exposed'],
+        ['event' => 'click', 'slot' => 2, ...$visit],
+        ['event' => 'arrived', 'slot' => 3, ...$visit],
+    ])->assertOk();
+    $this->cards->send('one', $turned, [
+        ['event' => 'arrived', 'slot' => 2, ...$visit],
+        ['event' => 'arrived', 'slot' => 2, ...$visit],
+    ])->assertOk();
+
+    expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
+        'games_random|soft|ru' => [
+            'exposed|' => 1, 'clicked|' => 1, 'repaired_card_clicked|' => 2,
+            'card_clicked|card:true_false_math' => 1,
+            'card_clicked|card:odd_one_out_math' => 1, 'card_arrived|card:odd_one_out_math' => 1,
+            'card_clicked|card:tug_biology' => 1, 'card_arrived|card:tug_biology' => 1,
+        ],
+        'games_random||' => [
+            'slot_seen|card_slot:true_false_math:2' => 1, 'slot_clicked|card_slot:true_false_math:2' => 1,
+            'slot_seen|card_slot:odd_one_out_math:3' => 1, 'slot_clicked|card_slot:odd_one_out_math:3' => 1,
+            'slot_seen|card_slot:tug_biology:2' => 1, 'slot_clicked|card_slot:tug_biology:2' => 1,
+            'repaired_slot_seen|' => 3, 'repaired_slot_clicked|' => 2,
+        ],
+        '||' => ['events_accepted|' => 5],
     ]));
 });
 
@@ -847,6 +895,29 @@ it('keeps each key for its own time and writes under the prefix only', function 
         ->and(Redis::sMembers('home-cards:experiments'))->toBe([$this->cards->id])
         ->and($this->cards->rawKeys('home-cards:*'.$this->cards->id.'*'))->toBe([])
         ->and(Redis::hGet($this->cards->key('count:20270203'), '__run'))->toBe(Redis::get($this->cards->key('run')));
+});
+
+it('names no browser in what it keeps', function (): void {
+    homeCardSend($this, 'exposed seen click arrived round_started card_played_60s finished');
+    $kept = '';
+
+    foreach ($this->cards->keys('home-cards:*') as $key) {
+        $kept .= $key.json_encode(match (Redis::command('type', [$key])) {
+            RedisClient::REDIS_HASH => Redis::hGetAll($key),
+            RedisClient::REDIS_SET => Redis::sMembers($key),
+            default => Redis::get($key),
+        });
+    }
+
+    $first = $this->cards->keys('home-cards:*:cohort:*');
+    config()->set('home.cards.experiment.salt', 'another-salt');
+    homeCardSend($this, 'exposed');
+
+    expect($kept)->not->toContain($this->cards->hash('one'))
+        ->not->toContain($this->cards->binding('one'))
+        ->not->toContain('127.0.0.1')
+        ->and($first)->toHaveCount(1)
+        ->and($this->cards->keys('home-cards:*:cohort:*'))->toHaveCount(2);
 });
 
 it('names the run even when only an ignored or a refused message arrived', function (): void {

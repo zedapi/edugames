@@ -6,11 +6,16 @@ use App\Services\Home\HomeCardContext;
 use App\Services\Home\HomeCardContexts;
 use App\Services\Home\HomeCardFold;
 use App\Support\GuestBinding;
+use ArrayObject;
 use Carbon\CarbonImmutable;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Testing\TestResponse;
+use Monolog\Handler\NullHandler;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -156,12 +161,34 @@ final class HomeCardRun
         $fields = Redis::hGetAll('home-cards:'.($id ?? $this->id).':count:'.$day);
         $counted = [];
 
-        foreach (array_diff_key($fields, ['__run' => true]) as $field => $value) {
+        foreach (array_diff_key($fields, ['__run' => true, '__limited' => true]) as $field => $value) {
             [$group, $label, $language, $counter] = explode('|', $field, 4);
             $counted[$group.'|'.$label.'|'.$language][$counter] = (int) $value;
         }
 
         return self::sorted($counted);
+    }
+
+    public function limited(string $day): bool
+    {
+        return (bool) Redis::hExists($this->key('count:'.$day), '__limited');
+    }
+
+    /**
+     * @return ArrayObject<int, array{0: string, 1: string, 2: array<string, mixed>}>
+     */
+    public function warnings(): ArrayObject
+    {
+        $warnings = new ArrayObject;
+        config()->set('logging.channels.home_cards_capture', ['driver' => 'monolog', 'handler' => NullHandler::class, 'level' => 'debug']);
+        Log::setDefaultDriver('home_cards_capture');
+        Event::listen(MessageLogged::class, function (MessageLogged $message) use ($warnings): void {
+            if (str_starts_with($message->message, 'home_cards.')) {
+                $warnings->append([$message->level, $message->message, $message->context]);
+            }
+        });
+
+        return $warnings;
     }
 
     /**
