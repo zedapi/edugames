@@ -40,6 +40,7 @@ class RecordVisitorAnalytics
         'bot', 'crawl', 'spider', 'slurp', 'facebookexternalhit', 'preview',
         'monitor', 'headless', 'wget', 'curl', 'python-requests', 'httpclient',
         'whatsapp/', 'viber/',
+        'google-inspectiontool', 'googleother', 'mediapartners-google',
     ];
 
     private bool $reported = false;

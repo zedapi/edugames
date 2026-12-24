@@ -149,3 +149,22 @@ it('tells the play page whether the set is ranked', function (): void {
         ->assertSee('data-unranked', false)
         ->assertDontSee('data-rank-form', false);
 });
+
+it('offers no saving on the play page of an official set that has a level and is unranked', function (string $locale, string $notice): void {
+    $set = ooratSet('easy', 'test-source');
+    $set->forceFill(['language' => $locale, 'config' => [...(array) $set->config, 'official_ranked' => false]])->save();
+
+    $html = $this->get('/'.$locale.'/games/odd-one-out/'.$set->uuid)
+        ->assertOk()
+        ->assertSee('rankable: false', false)
+        ->assertDontSee('rankable: true', false)
+        ->assertDontSee('data-rank-form', false)
+        ->assertDontSee('data-rank-submit', false)
+        ->getContent();
+
+    expect(preg_match('/<p[^>]*data-unranked[^>]*>(.*?)<\/p>/su', $html, $line))->toBe(1)
+        ->and(trim(html_entity_decode(strip_tags($line[1]), ENT_QUOTES)))->toBe($notice);
+})->with([
+    'uz' => ['uz', "Bu to'plamdagi bosqichlar reytingga kirmaydi. Reytingga kiradigan to'plamlar Ortiqchasini top sahifasida."],
+    'ru' => ['ru', 'Раунды этого набора не входят в рейтинг. Наборы с рейтингом есть на странице игры «Найди лишнее».'],
+]);

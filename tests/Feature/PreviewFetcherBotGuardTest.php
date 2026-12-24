@@ -38,6 +38,16 @@ it('refuses a messenger that fetches a shared link for its preview', function (s
     'Viber' => ['Viber/22.4.0.0'],
 ]);
 
+it('refuses the agents Google declares without the word bot', function (string $agent): void {
+    expect(RecordVisitorAnalytics::isBotAgent($agent))->toBeTrue();
+})->with([
+    'Google-InspectionTool, mobile' => ['Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 (compatible; Google-InspectionTool/1.0)'],
+    'Google-InspectionTool, desktop' => ['Mozilla/5.0 (compatible; Google-InspectionTool/1.0)'],
+    'GoogleOther' => ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GoogleOther) Chrome/140.0.0.0 Safari/537.36'],
+    'GoogleOther-Image' => ['GoogleOther-Image/1.0'],
+    'Mediapartners-Google' => ['Mediapartners-Google'],
+]);
+
 it('still refuses every marker it carried before', function (string $agent): void {
     expect(RecordVisitorAnalytics::isBotAgent($agent))->toBeTrue();
 })->with([
@@ -64,6 +74,8 @@ it('still counts a person, including one who tapped the link inside a messenger'
     'Chrome on Android' => ['Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'],
     'Safari on iOS' => ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'],
     'Firefox on desktop' => ['Mozilla/5.0 (Windows NT 10.0; rv:129.0) Gecko/20100101 Firefox/129.0'],
+    'the Google app on iOS' => ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/340.0.0 Mobile/15E148 Safari/604.1'],
+    'the browser of a Google TV' => ['Mozilla/5.0 (X11; U; Linux i686; en-US) AppleWebKit/533.4 (KHTML, like Gecko) Chrome/5.0.375.127 Large Screen Safari/533.4 GoogleTV/162671'],
 ]);
 
 it('keeps the page-view counter and the guard answering the same way', function (string $agent, bool $counted): void {
@@ -73,5 +85,6 @@ it('keeps the page-view counter and the guard answering the same way', function 
 })->with([
     'WhatsApp preview fetch' => ['WhatsApp/2.23.20.0 A', false],
     'Viber preview fetch' => ['Viber/22.4.0.0', false],
+    'GoogleOther fetch' => ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GoogleOther) Chrome/140.0.0.0 Safari/537.36', false],
     'a person on Android' => ['Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', true],
 ]);

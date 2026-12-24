@@ -87,6 +87,42 @@ it('excludes public sets that are not published from the sitemap', function () {
         ->assertDontSee('/uz/games/'.$draftUuid, false);
 });
 
+it('leaves a set that is not indexed out of the sitemap and keeps every other public set', function () {
+    $owner = User::factory()->create();
+    $configs = [
+        'hidden' => ['game_key' => GameContentService::GAME_TRUE_FALSE, 'official_indexed' => false],
+        'indexed' => ['game_key' => GameContentService::GAME_TRUE_FALSE, 'official_indexed' => true],
+        'unflagged' => ['game_key' => GameContentService::GAME_JEOPARDY],
+        'unconfigured' => null,
+    ];
+    $uuids = [];
+
+    foreach ($configs as $name => $config) {
+        $uuids[$name] = (string) Str::uuid();
+
+        ContentSet::query()->create([
+            'public_id' => (string) Str::ulid(),
+            'uuid' => $uuids[$name],
+            'owner_id' => $owner->getKey(),
+            'type' => GameContentService::SET_TYPE,
+            'title' => 'Set '.$name,
+            'slug' => 'set-'.$name,
+            'language' => 'uz',
+            'visibility' => GameContentService::VISIBILITY_PUBLIC,
+            'status' => 'published',
+            'items_count' => 0,
+            'config' => $config,
+        ]);
+    }
+
+    $this->get('/sitemap.xml')
+        ->assertOk()
+        ->assertDontSee($uuids['hidden'], false)
+        ->assertSee('/uz/games/'.$uuids['indexed'], false)
+        ->assertSee('/uz/games/'.$uuids['unflagged'], false)
+        ->assertSee('/uz/games/'.$uuids['unconfigured'], false);
+});
+
 /*
  * QA-07: the sitemap advertised `/games/online-quiz` in five locales and the hub sends a guest to
  * login — a crawler is a guest. The rule, not the one URL: a `loc` this file publishes is a page an
