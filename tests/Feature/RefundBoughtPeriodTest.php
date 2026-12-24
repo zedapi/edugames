@@ -243,6 +243,16 @@ it('refuses to refund on its own a payment carried into a paid upgrade', functio
         ->and(RefundRequest::query()->count())->toBe(0);
 })->with(['stored basis' => true, 'order from before the basis was stored' => false]);
 
+it('publishes the carried-payment refusal in the refund policy of every locale', function (string $locale, string $clause): void {
+    $this->get("/{$locale}/refund")->assertOk()->assertSee($clause);
+})->with([
+    'uz' => ['uz', "yuqoriroq tarif to'lovi amalda turgan paytda avvalgi to'lov alohida qaytarilmaydi"],
+    'ru' => ['ru', 'этот платёж нельзя вернуть отдельно, пока действует платёж за более высокий тариф'],
+    'en' => ['en', 'that payment cannot be refunded on its own while the payment for the higher plan stands'],
+    'de' => ['de', 'kann diese Zahlung nicht einzeln erstattet werden, solange die Zahlung für den höheren Tarif besteht'],
+    'es' => ['es', 'ese pago no puede reembolsarse por separado mientras siga vigente el pago del plan superior'],
+]);
+
 it('refuses to approve a request once the payment was carried into an upgrade', function (): void {
     $user = User::factory()->create();
     $plus = boughtPayment($user, 'plus')->fresh();
