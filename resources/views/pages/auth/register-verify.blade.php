@@ -24,6 +24,13 @@
 
                         @include('partials.form-feedback')
 
+                        @if (! $canChangeEmail && $errors->has('email'))
+                            <div role="alert" data-verify-email-error class="mb-4 flex items-start gap-3 rounded-[10px] border border-error-200 bg-error-50 p-4 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-200">
+                                <x-menu.icon name="warning" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                                <p class="min-w-0 break-words">{{ $errors->first('email') }}</p>
+                            </div>
+                        @endif
+
                         <form method="post" action="{{ \App\Support\Localization::path('/register/verify') }}" data-recaptcha-action="{{ config('edugames.recaptcha.actions.register_verify', 'auth_register_verify') }}">
                             @csrf
                             @include('partials.auth.recaptcha-field')

@@ -379,7 +379,7 @@
                     <button type="button" class="modal-close" id="closeCreateModal" aria-label="{{ __('navigation.close') }}"><x-menu.icon name="x" aria-hidden="true" /></button>
                 </div>
                 <div class="modal-body gm-body">
-                    <div class="alert-box" id="alertBox" hidden></div>
+                    <div class="alert-box" id="alertBox" role="alert" hidden></div>
                     @if (! $isAuthenticated)
                         <div class="auth-note" id="hostAuthNote">
                             <x-menu.icon name="warning" aria-hidden="true" />
@@ -562,7 +562,7 @@
                     <button type="button" class="modal-close" id="closeJoinModal" aria-label="{{ __('navigation.close') }}"><x-menu.icon name="x" aria-hidden="true" /></button>
                 </div>
                 <div class="modal-body gm-body">
-                    <div class="alert-box" id="joinAlertBox" hidden></div>
+                    <div class="alert-box" id="joinAlertBox" role="alert" hidden></div>
                     <label class="field">
                         <span><x-menu.icon name="key" aria-hidden="true" /> {{ __('online-game.join.room_code') }}</span>
                         <input type="text" id="joinCodeInput" maxlength="6" inputmode="numeric" placeholder="{{ __('online-game.join.room_code_placeholder') }}">

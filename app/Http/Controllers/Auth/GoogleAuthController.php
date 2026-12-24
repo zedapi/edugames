@@ -385,7 +385,7 @@ class GoogleAuthController extends Controller
         $issued = $this->codes->issue($user, AuthCodeService::PURPOSE_EMAIL_VERIFICATION, app()->getLocale());
 
         if ($issued->isBlocked()) {
-            return ['status' => null, 'errors' => ['email' => __('auth.messages.email_cannot_receive_mail')]];
+            return ['status' => null, 'errors' => ['email' => __('auth.messages.email_cannot_receive_mail_google')]];
         }
 
         if (! $issued->isSent()) {

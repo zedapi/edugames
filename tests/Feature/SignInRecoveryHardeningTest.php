@@ -553,6 +553,14 @@ it('keeps the address on file for a verification started with Google', function 
         ->and(AuthVerificationCode::query()->where('email', 'moved@example.test')->exists())->toBeFalse();
 })->with(['callback', 'one tap']);
 
+it('sends a Google sign-up whose address cannot receive mail back to sign-up', function (string $door): void {
+    $this->mock(AuthCodeMailService::class, fn ($mock) => $mock->shouldReceive('sendTo')->andReturn(MailSendResult::Blocked));
+    linkedGoogleUser(['email' => 'other@example.test', 'email_verified_at' => null]);
+    $response = $door === 'callback' ? googleCallback($this) : googleOneTap($this);
+
+    $response->assertSessionHasErrors(['email' => __('auth.messages.email_cannot_receive_mail_google')]);
+})->with(['callback', 'one tap']);
+
 it('offers the address change again after a password sign-in', function (): void {
     $user = User::factory()->unverified()->create(['password' => Hash::make('Secret12345')]);
 

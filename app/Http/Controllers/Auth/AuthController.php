@@ -334,7 +334,9 @@ class AuthController extends Controller
         $issued = $this->codes->issueToRecipient($user, AuthCodeService::PURPOSE_EMAIL_VERIFICATION, $this->pendingVerificationEmail($user), (string) $user->name, app()->getLocale());
 
         if ($issued->isBlocked()) {
-            return back()->withErrors(['email' => __('auth.messages.email_cannot_receive_mail')]);
+            return back()->withErrors(['email' => __(session('auth.pending_verification_via_google')
+                ? 'auth.messages.email_cannot_receive_mail_google'
+                : 'auth.messages.email_cannot_receive_mail')]);
         }
 
         if (! $issued->isSent()) {

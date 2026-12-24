@@ -607,6 +607,7 @@ return [
     ],
 
     'fields' => [
+        'id' => 'ID',
         'is_team' => 'Team plan',
         'seat_min' => 'Minimum seats',
         'seat_max' => 'Maximum seats',
@@ -1073,12 +1074,16 @@ return [
             'overdue' => 'Renewal date passed',
         ],
         'open_user' => 'Open account',
+        'owner_closed' => 'Account closed',
         'empty' => 'No subscriptions here',
         'empty_description' => 'Change the filters or switch tabs to see other subscriptions.',
         'schedule_cancel_heading' => 'Schedule cancellation for period end?',
         'schedule_cancel_description' => 'Access remains available until the current billing period ends. The subscription will stop granting access after that date.',
         'provider_cancel_heading' => 'Cancel this subscription at the provider?',
-        'provider_cancel_description' => 'Renewal stops at the payment provider. Access stays until the paid period ends.',
+        'provider_cancel_subject' => 'Account: :owner. Plan: :plan, subscription #:id.',
+        'provider_cancel_description' => 'Renewal stops at the payment provider.',
+        'provider_cancel_access_kept' => 'Access stays until the paid period ends.',
+        'provider_cancel_access_none' => 'This subscription gives no access now, and stopping renewal does not change that.',
         'provider_cancel_success' => 'The provider confirmed the cancellation.',
         'provider_cancel_failed' => 'The provider did not confirm the cancellation. Try again later.',
         'errors' => [
@@ -1479,12 +1484,12 @@ return [
         'confirmations' => [
             'ban' => [
                 'heading' => 'Confirm ban',
-                'description' => 'Do you confirm this action? :user will be banned, blocked from signing in, and existing sessions will be revoked.',
+                'description' => 'Do you confirm this action? :user will be banned, blocked from signing in, and existing sessions will be revoked. Automatic renewal is also turned off.',
                 'submit' => 'Ban user',
             ],
             'unban' => [
                 'heading' => 'Remove ban',
-                'description' => 'Do you confirm this action? The ban will be removed for :user.',
+                'description' => 'Do you confirm this action? The ban will be removed for :user. Automatic renewal stays off.',
                 'submit' => 'Remove ban',
             ],
             'verify' => [
