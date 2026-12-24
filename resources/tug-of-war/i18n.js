@@ -78,23 +78,15 @@ const GameSettingsStore = {
 
 window.__TUG_GAME_SETTINGS__ = GameSettingsStore;
 
-function questionsFollowPageLanguage() {
+function isSubjectDemo() {
   const config = window.__GAME_CONFIG__ || {};
   return Boolean(config.demoSlug) && config.mode !== "math";
 }
 
 class I18n {
   constructor() {
-    this.pageLang = this.readPageLang();
     this.currentLang = this.resolveInitialLang();
     this.init();
-  }
-
-  readPageLang() {
-    return String(document.documentElement.getAttribute("lang") || "")
-      .trim()
-      .toLowerCase()
-      .split("-")[0];
   }
 
   resolveInitialLang() {
@@ -102,7 +94,7 @@ class I18n {
       .trim()
       .toLowerCase()
       .split("-")[0];
-    if (questionsFollowPageLanguage() && translations[docLang]) return docLang;
+    if (isSubjectDemo() && translations[docLang]) return docLang;
 
     const stored = GameSettingsStore.get("lang", "");
     if (stored && translations[stored]) return stored;
@@ -170,32 +162,10 @@ class I18n {
 
   selectLanguage(lang) {
     if (!translations[lang]) return;
+    if (isSubjectDemo() && lang === this.currentLang) return;
 
-    if (questionsFollowPageLanguage()) {
-      const page = window.__GAME_CONFIG__?.localeUrls?.[lang]?.page;
-      if (!page || lang === this.currentLang) return;
-
-      GameSettingsStore.update({ lang });
-      this.replaceAddress(page);
-    } else {
-      GameSettingsStore.update({ lang });
-    }
-
+    GameSettingsStore.update({ lang });
     this.updateLanguage(lang);
-  }
-
-  replaceAddress(page) {
-    const { history, location } = window;
-
-    try {
-      history.replaceState(
-        history.state,
-        "",
-        page + location.search + location.hash,
-      );
-    } catch (_) {
-      return;
-    }
   }
 
   toggleLangMenu() {
@@ -299,7 +269,7 @@ class I18n {
     if (!translations[lang]) return;
 
     this.currentLang = lang;
-    if (!questionsFollowPageLanguage()) GameSettingsStore.update({ lang });
+    if (!isSubjectDemo()) GameSettingsStore.update({ lang });
     document.documentElement.setAttribute("lang", lang);
 
     (this.langButtons || document.querySelectorAll(".lang-btn")).forEach((btn) => {
@@ -448,17 +418,9 @@ class I18n {
     syncQuestionPlaceholder("leftProblemText");
     syncQuestionPlaceholder("rightProblemText");
 
-    if (!questionsFollowPageLanguage()) return;
+    if (!isSubjectDemo()) return;
 
-    this.syncRenderedSamples();
     if (demo.page) this.translateServerTexts(demo.page);
-  }
-
-  syncRenderedSamples() {
-    ["demoAboutMeta", "demoAboutSamplesBlock"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.hidden = this.currentLang !== this.pageLang;
-    });
   }
 
   translateServerTexts(page) {
@@ -475,7 +437,6 @@ class I18n {
 
     document.title = page.title;
     setText(".game-play-topbar h1", page.heading);
-    setAttr(".game-play-topbar__brand", "href", page.brandUrl);
     setText(
       "#leftProblemImageUnavailable, #rightProblemImageUnavailable",
       page.imageUnavailable,
@@ -497,6 +458,10 @@ class I18n {
     });
 
     guestGate()?.localize(page.guestGate);
+  }
+
+  questionLang() {
+    return isSubjectDemo() ? window.__GAME_CONFIG__.questionLang || "" : "";
   }
 
   t(key) {

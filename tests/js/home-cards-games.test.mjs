@@ -49,7 +49,7 @@ describe('home cards in tug of war', () => {
             view: 'resources/views/pages/games/tug-of-war.blade.php',
             serve: (path) => (path === '/questions' ? reply(200, QUESTIONS) : path === '/rounds' ? startRound() : reply(200, { ok: true })),
             globals: {
-                i18n: { currentLang: 'uz', t: (key) => key, getCountdown: String },
+                i18n: { currentLang: 'uz', questionLang: () => '', t: (key) => key, getCountdown: String },
                 __GAME_CONFIG__: { mode: 'quiz', questionsUrl: '/questions', startRoundUrl: '/rounds', securityEnabled: false },
             },
         });

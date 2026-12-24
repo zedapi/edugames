@@ -11,17 +11,14 @@ const list = (lang) => Array.from({ length: 12 }, (_, index) => ({
     options: ['a', 'b', 'c', 'd'],
 }));
 
-async function openDemo(page, { held = {} } = {}) {
+async function openDemo(page) {
     const requests = [];
     const documents = [];
 
     await page.route('**/questions', async (route) => {
         const { pathname } = new URL(route.request().url());
-        const lang = pathname.split('/')[1];
-
         requests.push(pathname);
-        await held[lang];
-        await route.fulfill({ contentType: 'application/json', body: JSON.stringify(list(lang)) });
+        await route.fulfill({ contentType: 'application/json', body: JSON.stringify(list(pathname.split('/')[1])) });
     });
     page.on('request', (request) => {
         if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents.push(request.url());
@@ -96,17 +93,44 @@ const gateMarkup = () => {
     };
 };
 
-test('a flag in a round keeps the round and turns both sides to the new language', async ({ page }) => {
-    let release;
-    const held = { ru: new Promise((resolve) => { release = resolve; }) };
-    const { requests, documents } = await openDemo(page, { held });
+const UZ_QUESTIONS = '/uz/games/tug-of-war/chemistry/questions';
+
+const address = (page) => {
+    const { pathname, search, hash } = new URL(page.url());
+
+    return pathname + search + hash;
+};
+
+const watchHistory = (page) => page.evaluate(() => {
+    window.historyCalls = [];
+    for (const name of ['pushState', 'replaceState']) {
+        const original = history[name].bind(history);
+        history[name] = (...args) => {
+            window.historyCalls.push(name);
+            original(...args);
+        };
+    }
+});
+const historyCalls = (page) => page.evaluate(() => window.historyCalls);
+
+async function expectQuestions(page, side, language) {
+    await expect(page.locator(`#${side}ProblemText`)).toContainText(QUESTION[language]);
+    await expect(page.locator(`#${side}ProblemText`)).toHaveAttribute('lang', language);
+    for (const button of await page.locator(`#${side}QuizKeypad .quiz-btn`).all()) {
+        await expect(button).toHaveAttribute('lang', language);
+    }
+}
+
+test('a flag changes the interface of a subject demo and never its questions', async ({ page }) => {
+    const { requests, documents } = await openDemo(page);
+    await watchHistory(page);
 
     await page.locator('.time-btn[data-time="300"]').click();
     await page.locator('#setupNextBtn').click();
     await page.locator('#teamLeftName').fill('Burgutlar');
     await page.locator('#teamRightName').fill('Lochinlar');
     await startRound(page);
-    await expect(page.locator('#leftProblemText')).toContainText('Savol');
+    await expectQuestions(page, 'left', 'uz');
     await answerRight(page, 'left', 1);
     await expect.poll(() => secondsLeft(page)).toBeLessThan(298);
 
@@ -115,36 +139,51 @@ test('a flag in a round keeps the round and turns both sides to the new language
     await pressFlag(page, 'ru');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
-    expect(new URL(page.url()).pathname + new URL(page.url()).search + new URL(page.url()).hash)
-        .toBe('/ru/games/tug-of-war/chemistry?utm_source=x#board');
+    await expect(page.locator('.game-play-topbar h1')).toHaveText('Химия');
+    await expect(page.locator('#leftQuizKeypad')).toHaveAttribute('aria-label', 'Варианты ответов');
+    expect(address(page)).toBe('/uz/games/tug-of-war/chemistry?utm_source=x#board');
     await expect(page.locator('#leftScore')).toHaveText('1');
     await expect(page.locator('#leftTeamHeader')).toHaveText('Burgutlar');
     await expect(page.locator('#rightTeamHeader')).toHaveText('Lochinlar');
     await expect(page.locator('#rightProblemText')).toHaveText(question);
+    await expectQuestions(page, 'right', 'uz');
     const after = await secondsLeft(page);
     expect(after).toBeLessThanOrEqual(before);
     expect(after).toBeGreaterThan(before - 10);
 
-    await expect.poll(() => requests).toEqual([
-        '/uz/games/tug-of-war/chemistry/questions',
-        '/ru/games/tug-of-war/chemistry/questions',
-    ]);
-    const arrived = page.waitForResponse((response) => new URL(response.url()).pathname === '/ru/games/tug-of-war/chemistry/questions');
-    release();
-    await arrived;
-    await expect(page.locator('#rightProblemText')).toHaveText(question);
     await answerRight(page, 'right', 1);
     expect(await secondsLeft(page)).toBeLessThanOrEqual(before);
     await answerRight(page, 'left', 2);
-    await expect(page.locator('#leftProblemText')).toContainText('Вопрос');
-    await expect(page.locator('#rightProblemText')).toContainText('Вопрос');
+    await expect(page.locator('#leftQuizKeypad .quiz-btn').first()).toBeEnabled();
+    await expect(page.locator('#rightQuizKeypad .quiz-btn').first()).toBeEnabled();
+    await expectQuestions(page, 'left', 'uz');
+    await expectQuestions(page, 'right', 'uz');
+    expect(requests).toEqual([UZ_QUESTIONS]);
 
-    expect(requests).toHaveLength(2);
+    for (let score = 3; score <= 7; score += 1) await answerRight(page, 'left', score);
+    await expect(page.locator('#playAgainBtn')).toBeVisible();
+    await expect(page.locator('#leftProblemText')).not.toHaveAttribute('lang');
+
+    await page.locator('#playAgainBtn').click();
+    await expect(page.locator('#leftQuizKeypad .quiz-btn').first()).toBeEnabled();
+    await expectQuestions(page, 'left', 'uz');
+    await expectQuestions(page, 'right', 'uz');
+
+    expect(requests).toEqual([UZ_QUESTIONS, UZ_QUESTIONS]);
+    expect(await historyCalls(page)).toEqual([]);
     expect(documents).toHaveLength(1);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('html')).toHaveAttribute('lang', 'uz');
+    await expect(page.locator('#startBtnText')).toHaveText('Boshlash');
+    expect(address(page)).toBe('/uz/games/tug-of-war/chemistry?utm_source=x#board');
 });
 
-test('a flag in the setup dialog turns the whole page, and a refresh keeps it', async ({ page }) => {
+test('a flag in the setup dialog turns the interface and keeps the questions, the address and the home', async ({ page }) => {
     const { requests, documents } = await openDemo(page);
+    await watchHistory(page);
+    const brand = await page.locator('.game-play-topbar__brand').getAttribute('href');
+    const meta = await page.locator('#demoAboutMeta').textContent();
     await expect(page.locator('#demoAboutMeta')).not.toHaveAttribute('hidden');
     await expect(page.locator('#demoAboutSamplesBlock')).not.toHaveAttribute('hidden');
 
@@ -152,7 +191,7 @@ test('a flag in the setup dialog turns the whole page, and a refresh keeps it', 
 
     await expect(page).toHaveTitle('Перетягивание каната: Химия - EduGames.uz');
     await expect(page.locator('.game-play-topbar h1')).toHaveText('Химия');
-    await expect(page.locator('.game-play-topbar__brand')).toHaveAttribute('href', '/ru/games');
+    await expect(page.locator('.game-play-topbar__brand')).toHaveAttribute('href', brand);
     await expect(page.locator('#leftProblemImageUnavailable')).toHaveText('Изображение недоступно');
     await expect(page.locator('#rightProblemImageUnavailable')).toHaveText('Изображение недоступно');
     await expect(page.locator('[data-game-bg-toggle]')).toHaveAttribute('aria-label', 'Фон');
@@ -168,27 +207,25 @@ test('a flag in the setup dialog turns the whole page, and a refresh keeps it', 
     await expect(page.locator('[data-audio-select="default"]')).toHaveAttribute('aria-label', /: Андижан полькаси$/);
     await expect(page.locator('[data-audio-preview="energy"]')).toHaveAttribute('aria-label', /: Ритм$/);
     await expect(page.locator('.tug-audio-trigger')).toHaveAttribute('aria-label', /: Андижан полькаси$/);
-    await expect(page.locator('#demoAboutMeta')).toHaveAttribute('hidden');
-    await expect(page.locator('#demoAboutSamplesBlock')).toHaveAttribute('hidden');
-
-    await pressFlag(page, 'uz');
-    await expect(page.locator('.game-play-topbar h1')).toHaveText('Kimyo');
     await expect(page.locator('#demoAboutMeta')).not.toHaveAttribute('hidden');
     await expect(page.locator('#demoAboutSamplesBlock')).not.toHaveAttribute('hidden');
+    await expect(page.locator('#demoAboutMeta')).not.toHaveText(meta);
+    await expect(page.locator('#demoAboutMeta')).toContainText('UZ');
+    expect(address(page)).toBe('/uz/games/tug-of-war/chemistry?utm_source=x#board');
 
-    await pressFlag(page, 'ru');
     await startRound(page);
-    await expect(page.locator('#leftProblemText')).toContainText('Вопрос');
-    expect(requests).toHaveLength(4);
+    await expectQuestions(page, 'left', 'uz');
+    await expectQuestions(page, 'right', 'uz');
+    expect(requests).toEqual([UZ_QUESTIONS]);
+    expect(await historyCalls(page)).toEqual([]);
     expect(documents).toHaveLength(1);
 
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
-    await expect(page.locator('#startBtnText')).toHaveText('Начать');
-    expect(requests.at(-1)).toBe('/ru/games/tug-of-war/chemistry/questions');
+    await page.route((url) => url.pathname === '/uz', (route) => route.fulfill({ contentType: 'text/html', body: 'home' }));
+    await page.locator('#homeBtn').click();
+    await page.waitForURL((url) => url.pathname === '/uz');
 });
 
-test('a flag after the end gives the replay and the copied link the new language', async ({ page, context }) => {
+test('a flag after the end keeps the replay and the copied link in the page language', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const { requests } = await openDemo(page);
 
@@ -199,18 +236,21 @@ test('a flag after the end gives the replay and the copied link the new language
     await pressFlag(page, 'de');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await expect(page.locator('#playAgainBtn')).toBeVisible();
+    await expect(page.locator('#leftProblemText')).not.toHaveAttribute('lang');
     await page.locator('#copyGameLinkBtn').click();
     const link = await page.evaluate(() => navigator.clipboard.readText());
-    expect(new URL(link).pathname).toBe('/de/games/tug-of-war/chemistry');
+    expect(new URL(link).pathname).toBe('/uz/games/tug-of-war/chemistry');
 
     await page.locator('#playAgainBtn').click();
-    await expect(page.locator('#leftProblemText')).toContainText('Frage');
-    await expect(page.locator('#rightProblemText')).toContainText('Frage');
-    expect(requests).toHaveLength(2);
+    await expect(page.locator('#leftQuizKeypad .quiz-btn').first()).toBeEnabled();
+    await expectQuestions(page, 'left', 'uz');
+    await expectQuestions(page, 'right', 'uz');
+    expect(requests).toEqual([UZ_QUESTIONS, UZ_QUESTIONS]);
 
-    await page.goto(link, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-    await expect(page.locator('.game-play-topbar h1')).toHaveText('Chemie');
+    const opened = await context.newPage();
+    await opened.goto(link, { waitUntil: 'domcontentloaded' });
+    await expect(opened.locator('html')).toHaveAttribute('lang', 'uz');
+    await expect(opened.locator('.game-play-topbar h1')).toHaveText('Kimyo');
 });
 
 test('the guest window opened after a flag speaks the new language', async ({ page }) => {
@@ -243,7 +283,7 @@ test('the guest window opened after a flag speaks the new language', async ({ pa
         const href = new URL(await gate.locator(`[data-guest-gate-${action}]`).getAttribute('href'));
 
         expect(href.pathname).toBe(`/ru/games/continue/${action}`);
-        expect(href.searchParams.get('path')).toBe('/ru/games/tug-of-war/chemistry?utm_source=x');
+        expect(href.searchParams.get('path')).toBe('/uz/games/tug-of-war/chemistry?utm_source=x');
     }
 
     await expect(gate).not.toContainText('Eski');

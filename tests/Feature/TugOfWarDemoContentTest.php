@@ -349,7 +349,7 @@ it('draws a fresh round from the bank of the page locale and keeps the page samp
 
     $sample = function () use ($locale): string {
         $html = $this->get('/'.$locale.'/games/tug-of-war/geography')->assertOk()->getContent();
-        preg_match('/<ol class="demo-about__list">.*?<\/ol>/s', $html, $matches);
+        preg_match('/<ol class="demo-about__list"[^>]*>.*?<\/ol>/s', $html, $matches);
 
         return (string) ($matches[0] ?? '');
     };
@@ -388,7 +388,9 @@ it('labels a demo with the language of the bank served on the page', function (s
 
     expect($demo['language'])->toBe($language)
         ->and($html)->toContain(e(trans('games.demo_about.meta', ['count' => 12, 'language' => $language], $locale)))
-        ->and($card)->toMatch('/>\s*'.$language.'\s*<\/span>/');
+        ->and($card)->toMatch('/>\s*'.$language.'\s*<\/span>/')
+        ->and($html)->toContain('questionLang: "'.strtolower($language).'"')
+        ->toContain('<ol class="demo-about__list" lang="'.strtolower($language).'">');
 
     foreach ($dictionaries as $dictionaryLocale => $dictionary) {
         expect($dictionary['demoAboutMeta'])
