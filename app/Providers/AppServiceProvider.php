@@ -863,7 +863,7 @@ class AppServiceProvider extends ServiceProvider
         // address together: either alone is a bucket a client can mint.
         RateLimiter::for('blog.react', fn (Request $request) => $this->identityAndIpLimits($request, 'blog.react', 60, 600));
 
-        RateLimiter::for('home-cards.events', fn (Request $request) => $this->identityAndIpLimits($request, 'home-cards.events', 60, 3000));
+        RateLimiter::for('home-cards.events', fn (Request $request) => $this->identityAndIpLimits($request, 'home-cards.events', 60, 3000, GuestBinding::existingHash($request->hasSession() ? $request->session() : null)));
 
         // Generous ceilings: pages legitimately load many images, and one shared address
         // is a whole classroom, but a public GET must not become an unbounded
@@ -970,11 +970,11 @@ class AppServiceProvider extends ServiceProvider
      *
      * @return array<int, Limit>
      */
-    private function identityAndIpLimits(Request $request, string $prefix, int $identityAttempts, int $ipAttempts): array
+    private function identityAndIpLimits(Request $request, string $prefix, int $identityAttempts, int $ipAttempts, ?string $browser = null): array
     {
         $ip = $request->ip() ?: 'unknown';
         $limits = [$this->apiLimit($prefix.'|ip|'.$ip, 1, $ipAttempts)];
-        $identity = $this->requestIdentityKey($request);
+        $identity = $browser ?? $this->requestIdentityKey($request);
 
         if ($identity !== null) {
             $limits[] = $this->apiLimit($prefix.'|id|'.$identity, 1, $identityAttempts);

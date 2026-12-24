@@ -472,6 +472,32 @@ it('takes sixty requests a minute from one browser and holds back no other', fun
     expect($this->cards->counted('20270203'))->toBe(['||' => ['events_ignored|' => 62]]);
 });
 
+it('gives each browser of one account its own sixty requests a minute', function (): void {
+    $this->actingAs(User::factory()->create());
+
+    foreach (range(1, 60) as $message) {
+        $this->cards->send('one', null, [['event' => 'opened', 'game' => 'chess']])->assertOk();
+    }
+
+    $this->cards->send('one', null, [['event' => 'opened', 'game' => 'chess']])->assertStatus(429);
+    $this->cards->send('two', null, [['event' => 'opened', 'game' => 'chess']])->assertOk();
+});
+
+it('limits an account without a browser id by the account', function (): void {
+    $send = fn (string $address) => $this->withServerVariables(['REMOTE_ADDR' => $address])->postJson(
+        HomeCardRun::URL,
+        ['context' => null, 'events' => [['event' => 'opened', 'game' => 'chess']]],
+        ['Origin' => 'http://localhost', 'X-Requested-With' => 'XMLHttpRequest', 'User-Agent' => HomeCardRun::AGENT],
+    );
+    $this->actingAs(User::factory()->create());
+
+    foreach (range(1, 60) as $message) {
+        $send('198.51.100.7')->assertOk();
+    }
+
+    $send('198.51.100.8')->assertStatus(429);
+});
+
 it('writes one warning for a request when the store that throttles it is of no use', function (string $store): void {
     config()->set('database.redis.home_cards_away', [...config('database.redis.default'), 'port' => 1]);
     config()->set('cache.stores.home_cards_away', ['driver' => 'redis', 'connection' => 'home_cards_away']);
@@ -525,7 +551,7 @@ it('answers 503 when a script or a read ends in an error, and writes nothing', f
     }
 
     Redis::del($name);
-    $key === ':run' ? Redis::sAdd($name, 'broken') : Redis::set($name, 'broken');
+    in_array($key, [':run', ':cohorts'], true) ? Redis::sAdd($name, 'broken') : Redis::set($name, 'broken');
 
     $answer = $this->cards->send('one', $context, [['event' => 'click', 'slot' => 3, 'visit' => HOME_CARD_OPENING]])->assertStatus(503);
 
@@ -535,6 +561,7 @@ it('answers 503 when a script or a read ends in an error, and writes nothing', f
     'the cohort' => [':cohort:*'],
     'the counters' => [':count:20270203'],
     'the run number' => [':run'],
+    'the number of cohorts' => [':cohorts'],
     'the list of experiments' => ['experiments'],
     'a marker' => [':visit:'],
 ]);

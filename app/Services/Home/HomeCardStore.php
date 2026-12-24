@@ -37,10 +37,13 @@ class HomeCardStore
 
     private const JOIN_SCRIPT = <<<'LUA'
         if redis.call('HEXISTS', KEYS[1], 'd') == 0 then
-            if tonumber(redis.call('HGET', KEYS[3], 'cohorts') or 0) >= tonumber(ARGV[8]) then
+            if tonumber(redis.call('HGET', KEYS[3], 'cohorts') or 0) >= tonumber(ARGV[8])
+                or tonumber(redis.call('GET', KEYS[4]) or 0) >= tonumber(ARGV[10]) then
                 return {}
             end
 
+            redis.call('INCR', KEYS[4])
+            redis.call('EXPIRE', KEYS[4], ARGV[2])
             redis.call('HINCRBY', KEYS[3], 'cohorts', 1)
             redis.call('EXPIRE', KEYS[3], ARGV[9])
             redis.call('SET', KEYS[2], ARGV[1], 'EX', ARGV[2], 'NX')
@@ -64,6 +67,7 @@ class HomeCardStore
 
         redis.call('SET', KEYS[1], ARGV[1], 'EX', plan.keys[1].ttl, 'NX')
         redis.call('EXPIRE', KEYS[1], plan.keys[1].ttl)
+        redis.call('EXPIRE', KEYS[4], plan.keys[1].ttl)
         redis.call('SADD', KEYS[2], ARGV[2])
 
         local run = redis.call('GET', KEYS[1])
@@ -167,10 +171,11 @@ class HomeCardStore
         return $this->guarded(function () use ($browser, $group, $gate, $language, $day): ?array {
             $answer = $this->script(
                 self::JOIN_SCRIPT,
-                [$this->key('cohort:'.$browser), $this->key('run'), $this->key('limits:'.$day)],
+                [$this->key('cohort:'.$browser), $this->key('run'), $this->key('limits:'.$day), $this->key('cohorts')],
                 [
                     $this->newRunNumber(), self::RUN_TTL_SECONDS, self::COHORT_TTL_SECONDS, $group, $gate, $language, $day,
                     (int) config('home.cards.limits.cohorts_per_day'), self::LIMITS_TTL_SECONDS,
+                    (int) config('home.cards.limits.cohorts_total'),
                 ],
             );
 
@@ -198,6 +203,7 @@ class HomeCardStore
                 $this->key('run') => ['kind' => 'string', 'ttl' => self::RUN_TTL_SECONDS],
                 self::EXPERIMENTS_KEY => ['kind' => 'set', 'ttl' => 0],
                 $this->key('limits:'.$today) => ['kind' => 'hash', 'ttl' => self::LIMITS_TTL_SECONDS],
+                $this->key('cohorts') => ['kind' => 'string', 'ttl' => self::RUN_TTL_SECONDS],
                 $this->key('count:'.$today) => ['kind' => 'hash', 'ttl' => self::COUNT_TTL_SECONDS],
             ];
             $days = [];

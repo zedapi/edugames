@@ -191,6 +191,14 @@ it('reads the switch, the id and the salt from the environment and is off with a
         ['HOME_CARDS_EXPERIMENT_ENABLED' => 'true', 'HOME_CARDS_EXPERIMENT_ID' => 'home-cards-env', 'HOME_CARDS_EXPERIMENT_SALT' => 'env-salt'],
         ['enabled' => true, 'id' => 'home-cards-env', 'salt' => 'env-salt'],
     ],
+    'one' => [['HOME_CARDS_EXPERIMENT_ENABLED' => '1'], ['enabled' => true, 'id' => 'home-cards-2026-12', 'salt' => '']],
+    'on' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'on'], ['enabled' => true, 'id' => 'home-cards-2026-12', 'salt' => '']],
+    'yes' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'yes'], ['enabled' => true, 'id' => 'home-cards-2026-12', 'salt' => '']],
+    'false' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'false'], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
+    'off' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'off'], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
+    'no' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'no'], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
+    'an empty value' => [['HOME_CARDS_EXPERIMENT_ENABLED' => ''], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
+    'an unknown word' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'maybe'], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
 ]);
 
 it('keeps the pools of the configuration equal to the manifest and to the files it names', function (): void {

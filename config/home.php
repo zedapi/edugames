@@ -2,14 +2,15 @@
 
 return [
     'cards' => [
-        'enabled' => (bool) env('HOME_CARDS_EXPERIMENT_ENABLED', false),
+        'enabled' => filter_var(env('HOME_CARDS_EXPERIMENT_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
         'experiment' => [
             'id' => env('HOME_CARDS_EXPERIMENT_ID', 'home-cards-2026-12'),
             'salt' => env('HOME_CARDS_EXPERIMENT_SALT', ''),
         ],
         'limits' => [
-            'keys_per_day' => 200000,
+            'keys_per_day' => 100000,
             'cohorts_per_day' => 20000,
+            'cohorts_total' => 300000,
         ],
         'pool_ttl_seconds' => 600,
         'pool_min_questions' => 20,
