@@ -215,6 +215,7 @@
                     answerTrue: i18n.answerTrue || "True",
                     answerFalse: i18n.answerFalse || "False",
                     questionAlt: i18n.questionAlt || "Question",
+                    imageUnavailable: i18n.imageUnavailable || "Image unavailable",
                     checkFailed: i18n.checkFailed || "Check failed. Try again.",
                 };
                 const soundBase = (boot.soundBase || "/assets/true-false/sound").replace(/\/+$/, "");
@@ -616,9 +617,15 @@
 
                 const wrapper = card.querySelector(".question-content-wrapper");
                 const content = card.querySelector(".question-content");
-                if (!wrapper || !content || content.querySelector("img")) return;
+                if (!wrapper || !content) return;
 
                 content.classList.remove("is-scrollable");
+
+                if (content.classList.contains("question-content--image")) {
+                    this.fitCaption(content);
+                    return;
+                }
+
                 content.style.fontSize = "";
 
                 const minFontSize = window.innerWidth <= 480 ? 18 : window.innerWidth <= 768 ? 20 : 22;
@@ -633,6 +640,25 @@
                 }
 
                 if (content.scrollHeight > wrapper.clientHeight || content.scrollWidth > wrapper.clientWidth) {
+                    content.classList.add("is-scrollable");
+                }
+            }
+
+            fitCaption(content) {
+                const caption = content.querySelector(".question-caption");
+                if (!caption) return;
+
+                caption.style.fontSize = "";
+                const styles = window.getComputedStyle(caption);
+                const minFontSize = parseFloat(styles.getPropertyValue("--tf-caption-min"));
+                let fontSize = parseFloat(styles.fontSize);
+
+                while (content.scrollHeight > content.clientHeight && fontSize > minFontSize) {
+                    fontSize -= 1;
+                    caption.style.fontSize = `${fontSize}px`;
+                }
+
+                if (content.scrollHeight > content.clientHeight) {
                     content.classList.add("is-scrollable");
                 }
             }
@@ -690,13 +716,12 @@
 
                         if (question.caption) {
                             const caption = document.createElement("div");
-                            caption.className = "question-image-unavailable-caption";
+                            caption.className = "question-caption";
                             caption.textContent = question.caption;
                             content.appendChild(caption);
                         }
                     } else {
-                        const imgWrapper = document.createElement("div");
-                        imgWrapper.style.cssText = "position:relative; display:inline-block;";
+                        content.classList.add("question-content--image");
                         const img = document.createElement("img");
                         const imageSizes = heightCappedSizes(question.content_width, question.content_height, TRUE_FALSE_HEIGHT_CAPS);
                         if (question.content_srcset && imageSizes !== "") {
@@ -705,18 +730,17 @@
                         }
                         img.src = question.content;
                         img.alt = this.labels.questionAlt;
-                        imgWrapper.appendChild(img);
+                        content.appendChild(img);
                         if (question.caption) {
                             const caption = document.createElement("div");
-                            caption.style.cssText = "position:absolute; bottom:8px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.75); color:#fff; padding:8px 16px; border-radius:8px; font-size:15px; font-weight:500; width:90%; text-align:center; line-height:1.4; word-wrap:break-word;";
+                            caption.className = "question-caption";
                             if (window.QuizMathJax && window.QuizMathJax.renderRichText) {
                                 window.QuizMathJax.renderRichText(caption, question.caption, { displayAuto: false });
                             } else {
                                 caption.textContent = question.caption;
                             }
-                            imgWrapper.appendChild(caption);
+                            content.appendChild(caption);
                         }
-                        content.appendChild(imgWrapper);
                     }
 
                     contentWrapper.appendChild(content);

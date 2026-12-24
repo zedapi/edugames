@@ -326,7 +326,7 @@ describe('the true or false card', () => {
     const slice = `function renderUnavailableQuestion(content, question) {\n${block(
         'resources/true-false/script.js',
         '                    if (question.type === "text") {',
-        '                    } else {\n                        const imgWrapper',
+        '                    } else {\n                        content.classList.add("question-content--image")',
     )}                    }\n}`;
 
     const render = (question) => {
