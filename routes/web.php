@@ -199,7 +199,24 @@ Route::post('/api/v1/games/{contentSet}/plays', [GamePlayController::class, 'sto
     ->name('api.games.plays.store');
 
 Route::post('/api/v1/home-cards/events', [HomeCardEventController::class, 'store'])
-    ->middleware(['browser.api', 'throttle:home-cards.events'])
+    ->withoutMiddleware([
+        \Illuminate\Session\Middleware\StartSession::class,
+        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+        \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+        \App\Http\Middleware\EnsureUserIsNotBanned::class,
+        \App\Http\Middleware\RecordVisitorAnalytics::class,
+        \App\Http\Middleware\CaptureCampaignAttribution::class,
+        \App\Http\Middleware\CaptureReferralTouch::class,
+        \App\Http\Middleware\SyncAuthenticatedDevice::class,
+        \App\Http\Middleware\SetLocale::class,
+        \App\Http\Middleware\SetRobotsHeader::class,
+    ])
+    ->middleware([
+        \App\Http\Middleware\ReadOnlyImageSession::class,
+        \App\Http\Middleware\RecallUserReadOnly::class,
+        'browser.api',
+        'throttle:home-cards.events',
+    ])
     ->name('api.home-cards.events.store');
 
 Route::post('/api/v1/blog/{post}/reaction', [\App\Http\Controllers\Api\V1\BlogReactionController::class, 'store'])

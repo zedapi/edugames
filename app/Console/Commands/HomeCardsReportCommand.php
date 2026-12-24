@@ -713,6 +713,8 @@ class HomeCardsReportCommand extends Command
             $rows[] = ['accepted, but its card part refused, '.$reason, $count, $this->share($count, $total)];
         }
 
+        $rows[] = ['steps not counted, over a limit on new keys', $counts['events_over_limit'][''] ?? 0, ''];
+
         $this->line('Messages received on these days, whatever the group:');
         $this->table(['Answer', 'Messages', 'Share'], $rows);
     }

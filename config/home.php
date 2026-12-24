@@ -7,6 +7,10 @@ return [
             'id' => env('HOME_CARDS_EXPERIMENT_ID', 'home-cards-2026-12'),
             'salt' => env('HOME_CARDS_EXPERIMENT_SALT', ''),
         ],
+        'limits' => [
+            'keys_per_day' => 200000,
+            'cohorts_per_day' => 20000,
+        ],
         'pool_ttl_seconds' => 600,
         'pool_min_questions' => 20,
         'pools' => [
