@@ -55,6 +55,12 @@ class HomeCards
         'jeopardy_english' => 'english',
     ];
 
+    private const POOL_IMAGES = [
+        'true_false_english' => 'images/games/english-true-false.webp',
+        'odd_one_out_english' => 'images/games/english-odd-one-out.webp',
+        'jeopardy_english' => 'images/games/english-jeopardy.webp',
+    ];
+
     private const SUBSTITUTES = ['chemistry', 'geography', 'literature', 'physics', 'russian', 'native', 'turkish'];
 
     private const DEMO_PREFIX = 'tug_';
@@ -226,7 +232,7 @@ class HomeCards
             'name' => __('home.subjects.items.'.self::POOL_SUBJECTS[$pool].'.name').': '.__((string) $game['label']),
             'text' => __('home.cards.'.$pool),
             'url' => route((string) $game['play_route_name'], ['locale' => $language, 'contentSet' => $uuid]),
-            'image' => $this->catalogueImage((string) $game['image']),
+            'image' => $this->catalogueImage(self::POOL_IMAGES[$pool] ?? (string) $game['image']),
             'button' => __('games.play'),
             'target' => $uuid,
         ];
