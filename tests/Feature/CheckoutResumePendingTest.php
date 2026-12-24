@@ -8,6 +8,8 @@ use App\Models\Plan;
 use App\Models\PromoCode;
 use App\Models\PromoCodeRedemption;
 use App\Models\User;
+use App\Services\Billing\CheckoutService;
+use App\Support\Money;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -789,4 +791,50 @@ it('keeps a failed card charge with nothing else open failed with a retry', func
         ->getContent());
 
     expect($main)->toContain(e(__('billing.result.cta_retry', [], 'uz')));
+});
+
+it('keeps a held card order in flight after it expired, until its window passes', function (string $status): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $sibling = pendingIntentFor($user);
+    $held = pendingIntentFor($user, 'click_card', ['status' => $status, 'metadata' => ['charge_pending' => true]]);
+    $checkout = app(CheckoutService::class);
+
+    expect($checkout->returnState($held))->toBe('pending')
+        ->and($checkout->isResumable($sibling))->toBeFalse();
+
+    $held->forceFill(['expires_at' => now()->subMinute()])->save();
+
+    expect($checkout->returnState($held->fresh()))->not->toBe('pending')
+        ->and($checkout->isResumable($sibling->fresh()))->toBeTrue();
+})->with(['expired', 'cancelled']);
+
+it('keeps a pending held card order in flight whatever its window says', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $sibling = pendingIntentFor($user);
+    pendingIntentFor($user, 'click_card', ['expires_at' => now()->subMinute(), 'metadata' => ['charge_pending' => true]]);
+
+    expect(app(CheckoutService::class)->isResumable($sibling))->toBeFalse();
+});
+
+it('refuses a click payment by username while a card order of the same price is held', function (): void {
+    config([
+        'edugames.payments.click.service_id' => 'service-1',
+        'edugames.payments.click.secret_key' => 'click-secret',
+        'edugames.payments.click.allowed_ips' => [],
+    ]);
+    $user = User::factory()->create(['email_verified_at' => now(), 'username' => 'held_payer']);
+    $publicId = (string) Str::ulid();
+    $held = pendingIntentFor($user, 'click_card', [
+        'public_id' => $publicId,
+        'amount_minor' => (int) Plan::query()->where('code', 'premium')->value('price_minor'),
+        'metadata' => ['charge_pending' => true, 'merchant_reference' => $publicId, 'provider_binding' => ['merchant_trans_id' => $publicId, 'transaction_param' => $publicId, 'order_id' => $publicId]],
+    ]);
+    $prepare = ['click_trans_id' => 71001, 'service_id' => 'service-1', 'click_paydoc_id' => 72001, 'merchant_trans_id' => 'held_payer', 'amount' => Money::major((int) $held->amount_minor), 'action' => 0, 'sign_time' => (string) now()->timestamp];
+    $prepare['sign_string'] = signClickWebhook($prepare, 'click-secret');
+
+    $this->postJson('/payments/click/webhook', $prepare)->assertOk()->assertJsonPath('error', -5);
+
+    expect(PaymentIntent::query()->sole()->status)->toBe('pending')
+        ->and(data_get($held->fresh()->metadata, 'charge_pending'))->toBeTrue()
+        ->and(PaymentTransaction::query()->count())->toBe(0);
 });
