@@ -188,7 +188,7 @@ it('keeps every demo bank file large, unique, answerable and free of mojibake', 
             $broken[] = $name.' size';
         }
 
-        if (! str_contains($name, '/') && str_contains((string) file_get_contents($file), "\u{2019}")) {
+        if (! str_contains($name, '/') && preg_match('/[\x{2018}\x{2019}\x{02BB}]/u', (string) file_get_contents($file)) === 1) {
             $broken[] = $name.' curly apostrophe';
         }
 
