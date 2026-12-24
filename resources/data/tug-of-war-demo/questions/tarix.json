@@ -1,6 +1,6 @@
 [
     {
-        "question": "O'zbekiston qaysi qit’ada joylashgan",
+        "question": "O'zbekiston qaysi qit'ada joylashgan",
         "answer": "Osiyo",
         "options": [
             "Yevropa",
@@ -30,12 +30,12 @@
         ]
     },
     {
-        "question": "O'zbekiston davlat mustaqilligi 1991-yilning qaysi oyida e’lon qilingan",
+        "question": "O'zbekiston davlat mustaqilligi 1991-yilning qaysi oyida e'lon qilingan",
         "answer": "Avgust",
         "options": [
             "Avgust",
-            "Sentyabr",
-            "Oktyabr",
+            "Sentabr",
+            "Oktabr",
             "Dekabr"
         ]
     },
@@ -125,7 +125,7 @@
         "options": [
             "Afrosiyob",
             "Teshiktosh g'ori",
-            "Toproqqal’a",
+            "Toproqqal'a",
             "Xiva"
         ]
     },
@@ -246,7 +246,7 @@
             "Xamsa",
             "Boburnoma",
             "Shohnoma",
-            "Devon"
+            "O'tkan kunlar"
         ]
     },
     {
@@ -260,7 +260,7 @@
         ]
     },
     {
-        "question": "Buxoro amirligi qaysi shaharda joylashgan",
+        "question": "Buxoro amirligining poytaxti qaysi shahar bo'lgan",
         "answer": "Buxoro",
         "options": [
             "Samarqand",
@@ -280,7 +280,7 @@
         ]
     },
     {
-        "question": "O'zbekiston qachon BMTga a’zo bo'lgan",
+        "question": "O'zbekiston qachon BMTga a'zo bo'lgan",
         "answer": "1992-yil",
         "options": [
             "1991-yil",
@@ -313,8 +313,8 @@
         "question": "O'zbekiston Konstitutsiyasi qaysi oyda qabul qilingan",
         "answer": "Dekabr",
         "options": [
-            "Sentyabr",
-            "Oktyabr",
+            "Sentabr",
+            "Oktabr",
             "Noyabr",
             "Dekabr"
         ]

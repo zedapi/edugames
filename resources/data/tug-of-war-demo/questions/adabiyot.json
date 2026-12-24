@@ -10,7 +10,7 @@
         ]
     },
     {
-        "question": "Alisher Navoiy forsiy she’rlarini qaysi taxallus bilan yozgan",
+        "question": "Alisher Navoiy forsiy she'rlarini qaysi taxallus bilan yozgan",
         "answer": "Foniy",
         "options": [
             "Foniy",
@@ -83,7 +83,7 @@
         "question": "«Boburnoma» qaysi janrga mansub",
         "answer": "Memuar",
         "options": [
-            "She’r",
+            "She'r",
             "Roman",
             "Memuar",
             "Drama"
@@ -123,7 +123,7 @@
         "question": "«O'tkan kunlar» asari qaysi janrda yozilgan",
         "answer": "Roman",
         "options": [
-            "She’r",
+            "She'r",
             "Qissa",
             "Roman",
             "Drama"
@@ -133,7 +133,7 @@
         "question": "Abdulla Qodiriy qaysi asrda yashagan",
         "answer": "XX asr",
         "options": [
-            "XIX asr",
+            "XVI asr",
             "XX asr",
             "XVIII asr",
             "XVII asr"
@@ -173,7 +173,7 @@
         "question": "«Kecha va kunduz» qaysi janrga mansub",
         "answer": "Roman",
         "options": [
-            "She’r",
+            "She'r",
             "Qissa",
             "Roman",
             "Doston"
@@ -183,7 +183,7 @@
         "question": "Cho'lpon qaysi asrda yashagan",
         "answer": "XX asr",
         "options": [
-            "XIX asr",
+            "XVII asr",
             "XX asr",
             "XV asr",
             "XVI asr"
@@ -310,7 +310,7 @@
         ]
     },
     {
-        "question": "Erkin Vohidovning mashhur she’ri qaysi",
+        "question": "Erkin Vohidovning mashhur she'ri qaysi",
         "answer": "O'zbegim",
         "options": [
             "O'zbegim",
@@ -353,7 +353,7 @@
         "question": "«Alpomish» qanday asar",
         "answer": "Doston",
         "options": [
-            "She’r",
+            "She'r",
             "Qissa",
             "Roman",
             "Doston"
@@ -376,7 +376,7 @@
             "Roman",
             "Ertak",
             "Hikoya",
-            "Drama"
+            "G'azal"
         ]
     },
     {
@@ -391,10 +391,10 @@
     },
     {
         "question": "O'zbek adabiyotini o'rganish nima uchun kerak",
-        "answer": "Ma’naviyat uchun",
+        "answer": "Ma'naviyat uchun",
         "options": [
             "Faqat baho uchun",
-            "Ma’naviyat uchun",
+            "Ma'naviyat uchun",
             "O'yin uchun",
             "Hisoblash uchun"
         ]

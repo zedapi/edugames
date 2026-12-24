@@ -10,7 +10,7 @@
         ]
     },
     {
-        "question": "“Merhaba” so'zining ma’nosi nima",
+        "question": "“Merhaba” so'zining ma'nosi nima",
         "answer": "Salom",
         "options": [
             "Xayr",
@@ -60,7 +60,7 @@
         ]
     },
     {
-        "question": "“Su” so'zining ma’nosi nima",
+        "question": "“Su” so'zining ma'nosi nima",
         "answer": "Suv",
         "options": [
             "Choy",
@@ -90,7 +90,7 @@
         ]
     },
     {
-        "question": "“Ben üniversite öğrencisiyim” jumlasining ma’nosi",
+        "question": "“Ben üniversite öğrencisiyim” jumlasining ma'nosi",
         "answer": "Men universitet talabasiman",
         "options": [
             "Men o'qituvchiman",
@@ -130,7 +130,7 @@
         ]
     },
     {
-        "question": "“Çok” so'zining ma’nosi",
+        "question": "“Çok” so'zining ma'nosi",
         "answer": "Ko'p",
         "options": [
             "Kam",
@@ -140,7 +140,7 @@
         ]
     },
     {
-        "question": "“Az” so'zining ma’nosi",
+        "question": "“Az” so'zining ma'nosi",
         "answer": "Kam",
         "options": [
             "Ko'p",
@@ -170,7 +170,7 @@
         ]
     },
     {
-        "question": "“İyi” so'zining ma’nosi",
+        "question": "“İyi” so'zining ma'nosi",
         "answer": "Yaxshi",
         "options": [
             "Yomon",
@@ -180,7 +180,7 @@
         ]
     },
     {
-        "question": "“Kötü” so'zining ma’nosi",
+        "question": "“Kötü” so'zining ma'nosi",
         "answer": "Yomon",
         "options": [
             "Yaxshi",
@@ -200,7 +200,7 @@
         ]
     },
     {
-        "question": "“Zor” so'zining ma’nosi",
+        "question": "“Zor” so'zining ma'nosi",
         "answer": "Qiyin",
         "options": [
             "Oson",
@@ -290,7 +290,7 @@
         ]
     },
     {
-        "question": "“Saat kaç” savolining ma’nosi",
+        "question": "“Saat kaç” savolining ma'nosi",
         "answer": "Soat nechchi",
         "options": [
             "Bugun qaysi kun",
@@ -300,7 +300,7 @@
         ]
     },
     {
-        "question": "“Benim adım Ali” ma’nosi",
+        "question": "“Benim adım Ali” ma'nosi",
         "answer": "Mening ismim Ali",
         "options": [
             "Uning ismi Ali",
@@ -310,7 +310,7 @@
         ]
     },
     {
-        "question": "“Nasılsın” savolining ma’nosi",
+        "question": "“Nasılsın” savolining ma'nosi",
         "answer": "Qalaysan",
         "options": [
             "Qayerdasan",
@@ -330,7 +330,7 @@
         ]
     },
     {
-        "question": "“Lütfen” so'zining ma’nosi",
+        "question": "“Lütfen” so'zining ma'nosi",
         "answer": "Iltimos",
         "options": [
             "Rahmat",

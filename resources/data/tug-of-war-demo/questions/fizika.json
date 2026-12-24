@@ -81,12 +81,12 @@
     },
     {
         "question": "Kuch nima",
-        "answer": "Jism harakatini yoki shaklini o'zgartiruvchi ta’sir",
+        "answer": "Jism harakatini yoki shaklini o'zgartiruvchi ta'sir",
         "options": [
             "Harakat",
             "Tezlik",
             "Energiya",
-            "Jism harakatini yoki shaklini o'zgartiruvchi ta’sir"
+            "Jism harakatini yoki shaklini o'zgartiruvchi ta'sir"
         ]
     },
     {
@@ -124,7 +124,7 @@
         "answer": "Joul",
         "options": [
             "Nyuton",
-            "Pascal",
+            "Paskal",
             "Joul",
             "Volt"
         ]
@@ -155,7 +155,7 @@
         "options": [
             "Barometr",
             "Termometr",
-            "Tarozu",
+            "Tarozi",
             "Sekundomer"
         ]
     },
@@ -170,7 +170,7 @@
         ]
     },
     {
-        "question": "Qattiq modda misoli qaysi",
+        "question": "Qattiq moddaga misol qaysi",
         "answer": "Tosh",
         "options": [
             "Suv",
@@ -180,7 +180,7 @@
         ]
     },
     {
-        "question": "Suyuq modda misoli qaysi",
+        "question": "Suyuq moddaga misol qaysi",
         "answer": "Suv",
         "options": [
             "Tosh",
@@ -190,7 +190,7 @@
         ]
     },
     {
-        "question": "Gaz modda misoli qaysi",
+        "question": "Gazsimon moddaga misol qaysi",
         "answer": "Havo",
         "options": [
             "Suv",
@@ -201,21 +201,21 @@
     },
     {
         "question": "Bosim nima",
-        "answer": "Yuza birligiga ta’sir qiluvchi kuch",
+        "answer": "Yuza birligiga ta'sir qiluvchi kuch",
         "options": [
             "Energiya",
             "Tezlik",
             "Massa",
-            "Yuza birligiga ta’sir qiluvchi kuch"
+            "Yuza birligiga ta'sir qiluvchi kuch"
         ]
     },
     {
         "question": "Bosimning o'lchov birligi qaysi",
-        "answer": "Pascal",
+        "answer": "Paskal",
         "options": [
             "Nyuton",
             "Joul",
-            "Pascal",
+            "Paskal",
             "Volt"
         ]
     },
@@ -261,11 +261,11 @@
     },
     {
         "question": "Elektr toki nima",
-        "answer": "Zaryadlangan zarrachalar harakati",
+        "answer": "Zaryadlangan zarrachalarning tartibli harakati",
         "options": [
             "Issiqlik",
             "Yorug'lik",
-            "Zaryadlangan zarrachalar harakati",
+            "Zaryadlangan zarrachalarning tartibli harakati",
             "Bosim"
         ]
     },
@@ -315,7 +315,7 @@
         "options": [
             "Gumanitar fan",
             "Tabiiy fan",
-            "San’at",
+            "San'at",
             "Til fani"
         ]
     },

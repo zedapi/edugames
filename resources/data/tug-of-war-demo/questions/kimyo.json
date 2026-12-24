@@ -171,10 +171,10 @@
     },
     {
         "question": "Kimyoviy reaksiya nima",
-        "answer": "Moddalarning o'zgarishi",
+        "answer": "Moddalarning boshqa moddalarga aylanishi",
         "options": [
             "Faqat erish",
-            "Moddalarning o'zgarishi",
+            "Moddalarning boshqa moddalarga aylanishi",
             "Qizish",
             "Sovish"
         ]
@@ -190,7 +190,7 @@
         ]
     },
     {
-        "question": "Reaksiya vaqtida issiqlik yutilsa",
+        "question": "Reaksiya vaqtida issiqlik yutilsa, u qanday reaksiya",
         "answer": "Endotermik",
         "options": [
             "Ekzotermik",
@@ -215,8 +215,8 @@
         "options": [
             "H",
             "OH",
-            "CO3",
-            "SO4"
+            "CO₃",
+            "SO₄"
         ]
     },
     {
@@ -260,17 +260,17 @@
         ]
     },
     {
-        "question": "Suvning formulasi",
-        "answer": "H2O",
+        "question": "Kalsiyning kimyoviy belgisi",
+        "answer": "Ca",
         "options": [
-            "HO",
-            "H2O",
-            "O2",
-            "H2O2"
+            "K",
+            "C",
+            "Ca",
+            "Cl"
         ]
     },
     {
-        "question": "CO2 nima",
+        "question": "CO₂ nima",
         "answer": "Karbonat angidrid",
         "options": [
             "Is gazi",
@@ -281,22 +281,22 @@
     },
     {
         "question": "Ammiak formulasi",
-        "answer": "NH3",
+        "answer": "NH₃",
         "options": [
-            "NH3",
-            "NO2",
-            "N2O",
-            "NH4"
+            "NH₃",
+            "NO₂",
+            "N₂O",
+            "NH₄"
         ]
     },
     {
         "question": "Metan formulasi",
-        "answer": "CH4",
+        "answer": "CH₄",
         "options": [
-            "C2H6",
-            "CH4",
-            "CO2",
-            "CH3"
+            "C₂H₆",
+            "CH₄",
+            "CO₂",
+            "CH₃"
         ]
     },
     {

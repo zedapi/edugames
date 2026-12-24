@@ -71,7 +71,7 @@
       "correct": true
     },
     {
-      "prompt": "The sun rise in the east.",
+      "prompt": "My father get up early every day.",
       "correct": false
     },
     {
@@ -91,7 +91,7 @@
       "correct": true
     },
     {
-      "prompt": "Birds is flying south in winter.",
+      "prompt": "The children is playing outside now.",
       "correct": false
     }
   ]

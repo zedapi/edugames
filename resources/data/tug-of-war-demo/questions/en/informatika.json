@@ -90,13 +90,13 @@
         ]
     },
     {
-        "question": "Which of these is the strongest password?",
-        "answer": "Tg7#qL9!wz",
+        "question": "What is an operating system?",
+        "answer": "The main program that runs the computer",
         "options": [
-            "123456",
-            "Tg7#qL9!wz",
-            "your name",
-            "password"
+            "A type of monitor",
+            "The main program that runs the computer",
+            "A computer game",
+            "An internet cable"
         ]
     },
     {
@@ -300,7 +300,7 @@
         ]
     },
     {
-        "question": "What is a firewall?",
+        "question": "What is a firewall on a computer?",
         "answer": "A barrier that blocks unwanted traffic",
         "options": [
             "A barrier that blocks unwanted traffic",
@@ -510,11 +510,11 @@
         ]
     },
     {
-        "question": "In most languages, what does \"==\" check?",
-        "answer": "If two values are equal",
+        "question": "In most programming languages, what does \"==\" do?",
+        "answer": "Checks if two values are equal",
         "options": [
             "Ends the program",
-            "If two values are equal",
+            "Checks if two values are equal",
             "Assigns a value",
             "Adds two numbers"
         ]

@@ -176,10 +176,10 @@
         "question": "Which word is an adverb",
         "answer": "Quickly",
         "options": [
-            "Quick",
+            "Happy",
             "Quickly",
-            "Quicker",
-            "Quickest"
+            "Teacher",
+            "Green"
         ]
     },
     {
@@ -475,7 +475,7 @@
             "I learning English",
             "I learn English",
             "I learned English",
-            "I will learn English"
+            "I learns English"
         ],
         "locales": [
             "uz"
