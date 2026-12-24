@@ -188,6 +188,10 @@ it('keeps every demo bank file large, unique, answerable and free of mojibake', 
             $broken[] = $name.' size';
         }
 
+        if (! str_contains($name, '/') && str_contains((string) file_get_contents($file), "\u{2019}")) {
+            $broken[] = $name.' curly apostrophe';
+        }
+
         $texts = array_map(static function (array $question): string {
             $options = $question['options'] ?? [];
             sort($options);
