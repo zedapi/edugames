@@ -363,6 +363,7 @@ it('draws a fresh round from the bank of the page locale and keeps the page samp
 it('asks only subject demo pages for a fresh draw each round', function (): void {
     expect($this->get('/uz/games/tug-of-war/geography')->assertOk()->getContent())
         ->toContain('freshQuestionsEachRound: true')
+        ->toContain('demoSlug: "geography"')
         ->and($this->get('/uz/games/tug-of-war/math')->assertOk()->getContent())
         ->toContain('freshQuestionsEachRound: false');
 });
