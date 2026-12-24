@@ -7,9 +7,12 @@ use App\Models\MediaAsset;
 use App\Models\OnlineQuizSubject;
 use App\Models\User;
 use App\Services\Games\GameContentService;
+use App\Services\Games\GameProjectionService;
 use App\Support\MediaAssetUrl;
+use Database\Seeders\EducationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Tests\Support\GameSetFactory;
 
 uses(RefreshDatabase::class);
 
@@ -252,6 +255,7 @@ it('sends grouping players a srcset for element cards and the medium group backg
     $data = app(GameContentService::class)->groupingData($set, 'uz');
 
     expect($data['groups'][0]['background_url'])->toBe(data_get($background->metadata, 'cdn.variants.medium'))
+        ->and($data['groups'][0]['background_srcset'])->toBe(MediaAssetUrl::srcset($background))
         ->and($data['elements'][0]['image_url'])->toBe(data_get($element->metadata, 'cdn.preview_url'))
         ->and($data['elements'][0]['image_srcset'])->toBe(MediaAssetUrl::srcset($element))
         ->and($data['elements'][0]['image_srcset'])->toContain('_thumb.webp 256w');
@@ -259,6 +263,16 @@ it('sends grouping players a srcset for element cards and the medium group backg
     $this->get('/uz/games/grouping/'.$set->uuid)
         ->assertOk()
         ->assertSee(str_replace('/', '\\/', data_get($element->metadata, 'cdn.variants.thumb')).' 256w', false);
+});
+
+it('carries an empty background srcset on a projected grouping board', function (): void {
+    $this->seed(EducationSeeder::class);
+    $set = GameSetFactory::create($this->owner, GameContentService::GAME_MATCH_PAIRS);
+
+    $payload = app(GameProjectionService::class)->payloadFor($set, GameContentService::GAME_GROUPING, 'uz');
+
+    expect($payload['groups'])->not->toBeEmpty()
+        ->and(array_column($payload['groups'], 'background_srcset'))->toBe(array_fill(0, count($payload['groups']), ''));
 });
 
 it('sends true-false players a srcset for an image question', function (): void {

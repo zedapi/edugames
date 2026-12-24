@@ -3,6 +3,7 @@ import '../css/grouping-game.css';
 import { goHomeOrBack } from './lib/home-nav.js';
 import { renderRich } from './lib/render-rich.js';
 import { trapDialogFocus } from './lib/modal-focus.js';
+import { isCsrfMismatch, sendWithCsrfRetry } from './lib/csrf-session.js';
 import './lib/play-record.js';
 
 const shuffle = (items) => {
@@ -17,22 +18,32 @@ const shuffle = (items) => {
 };
 
 const CHECK_TIMEOUT_MS = 15000;
+const DRAG_SLOP = 6;
+const SCROLL_SLOP = 10;
+const HOLD_MS = 200;
+const TONES = ['emerald', 'blue', 'violet', 'amber', 'rose', 'cyan', 'lime', 'orange'];
+const PHOTO_SIZES = '(max-height: 479.98px) 44px, (min-width: 1024px) 32rem, calc(50vw - 1.5rem)';
+const THUMB_SIZES = '(min-width: 1024px) and (min-height: 480px) 20rem, 44px';
 
-// Text-only cards get one of these tones. The pick is a hash of the element id,
-// never Math.random(), so a card keeps its colour through re-render, drag and
-// restart. Each tone carries its own light and dark surface/ink pair in CSS.
-const CARD_TONE_COUNT = 8;
+const cardSizeFor = (elements) => {
+    const longest = elements.reduce((length, element) => Math.max(length, [...String(element.text || '')].length), 0);
+    const atLeastShort = elements.some((element) => element.type === 'image' || String(element.text || '').includes('`'));
 
-const toneForElement = (id) => {
-    const source = String(id ?? '');
-    let hash = 5381;
+    if (longest > 90) return 'l';
+    if (longest > 28) return 'm';
 
-    for (let index = 0; index < source.length; index += 1) {
-        hash = ((hash * 33) ^ source.charCodeAt(index)) >>> 0;
-    }
-
-    return hash % CARD_TONE_COUNT;
+    return longest > 10 || atLeastShort ? 's' : 'xs';
 };
+
+const refusalFor = (response) => {
+    if (!response) return 'request_failed';
+
+    return response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)
+        ? 'check_stale'
+        : 'check_unavailable';
+};
+
+const overflows = (node) => Boolean(node) && node.scrollHeight > node.clientHeight + 1;
 
 const fetchWithTimeout = (url, options = {}) => {
     const controller = new AbortController();
@@ -62,8 +73,10 @@ class GroupingGame {
         this.releaseModalFocus = null;
         this.viewControlsOpen = false;
         this.viewPanelHideTimer = null;
-        this.densityFrame = null;
+        this.notice = null;
+        this.layoutFrame = null;
         this.nodes = {
+            bar: root.querySelector('[data-group-bar]'),
             groups: root.querySelector('[data-group-grid]'),
             cards: root.querySelector('[data-card-pool]'),
             progress: root.querySelector('[data-progress]'),
@@ -73,13 +86,14 @@ class GroupingGame {
             remaining: root.querySelector('[data-remaining]'),
             live: root.querySelector('[data-live]'),
             modal: root.querySelector('[data-modal]'),
-            modalCorrect: root.querySelector('[data-modal-correct]'),
-            modalMistakes: root.querySelector('[data-modal-mistakes]'),
             empty: root.querySelector('[data-empty]'),
+            actions: root.querySelector('[data-actions]'),
+            note: root.querySelector('[data-note]'),
+            noteIcon: root.querySelector('[data-note-icon]'),
+            noteText: root.querySelector('[data-note-text]'),
             check: root.querySelector('[data-check]'),
             checkIcon: root.querySelector('[data-check-icon]'),
             checkLabel: root.querySelector('[data-check-label]'),
-            checkHint: root.querySelector('[data-check-hint]'),
             returnSelected: root.querySelector('[data-return-selected]'),
             pool: root.querySelector('[data-pool]'),
             stage: root.querySelector('[data-stage]'),
@@ -107,29 +121,45 @@ class GroupingGame {
         this.setViewControlsOpen(false);
 
         if (this.groups.length < 2 || this.elements.length < 2) {
-            this.root.querySelector('main')?.setAttribute('hidden', 'hidden');
-            this.root.querySelector('.gg-submit-bar')?.setAttribute('hidden', 'hidden');
+            this.nodes.stage?.setAttribute('hidden', 'hidden');
+            this.nodes.actions?.setAttribute('hidden', 'hidden');
             this.nodes.empty.hidden = false;
 
             return;
         }
 
+        this.root.dataset.cardSize = cardSizeFor(this.elements);
+        this.root.dataset.total = String(this.groups.length);
+        this.root.dataset.layout = this.groups.length === 2 ? 'two' : (this.groups.length < 5 ? 'few' : 'many');
+        this.root.dataset.photos = this.groups.some((group) => group.background_url) ? 'true' : 'false';
         this.bindControls();
         this.restart();
+        this.watchLayout();
     }
 
     bindControls() {
         this.root.querySelector('[data-restart]')?.addEventListener('click', () => this.restart());
-        this.root.querySelector('[data-play-again]')?.addEventListener('click', () => this.restart());
+        this.root.querySelector('[data-play-again]')?.addEventListener('click', () => {
+            this.restart();
+            this.nodes.cards.querySelector('.gg-card')?.focus();
+        });
         this.nodes.check?.addEventListener('click', () => void this.checkAnswers());
         this.nodes.returnSelected?.addEventListener('click', () => {
-            if (this.selectedId !== null) this.returnToPool(this.selectedId);
+            const id = this.selectedId;
+            if (id === null) return;
+
+            this.returnToPool(id);
+            this.cardFor(id)?.focus();
+        });
+        [this.nodes.cards, this.nodes.groups].forEach((container) => {
+            container?.addEventListener('touchmove', (event) => {
+                if (this.pointerDrag?.active && event.cancelable) event.preventDefault();
+            }, { passive: false });
         });
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && this.nodes.modal && !this.nodes.modal.hidden) this.closeModal();
             else if (event.key === 'Escape' && this.viewControlsOpen) this.setViewControlsOpen(false);
         });
-        window.addEventListener('resize', () => this.scheduleDensity(), { passive: true });
     }
 
     bindViewControls() {
@@ -174,11 +204,10 @@ class GroupingGame {
     bindFullscreen() {
         this.root.querySelector('[data-fullscreen]')?.addEventListener('click', async () => {
             try {
-                // On <html> so the page-scope game background keeps painting.
                 if (document.fullscreenElement) await document.exitFullscreen();
                 else await document.documentElement.requestFullscreen();
-            } catch (_) {
-                this.announce(this.labels.request_failed);
+            } catch {
+                return;
             }
         });
         document.addEventListener('fullscreenchange', () => {
@@ -189,7 +218,7 @@ class GroupingGame {
             if (button) button.dataset.fullscreenState = active ? 'exit' : 'enter';
             button?.setAttribute('aria-label', label);
             button?.setAttribute('title', label);
-            this.scheduleDensity();
+            this.scheduleLayout();
         });
     }
 
@@ -212,6 +241,7 @@ class GroupingGame {
         this.results.clear();
         this.selectedId = null;
         this.checking = false;
+        this.notice = null;
         this.closeModal(false);
         this.renderGroups();
         this.renderCards(shuffle(this.elements));
@@ -219,47 +249,101 @@ class GroupingGame {
     }
 
     renderGroups() {
+        this.nodes.bar.replaceChildren();
         this.nodes.groups.replaceChildren();
 
         this.groups.forEach((group) => {
-            const zone = document.createElement('article');
-            zone.className = `gg-group gg-group--${String(group.color || 'emerald')}`;
-            zone.dataset.groupKey = String(group.key || '');
+            const many = this.root.dataset.layout === 'many';
 
-            if (group.background_url) {
-                zone.style.setProperty('--group-image', `url("${String(group.background_url).replace(/["\\]/g, '\\$&')}")`);
-                zone.classList.add('has-image');
-            }
+            const tile = document.createElement('button');
+            tile.type = 'button';
+            tile.className = 'gg-tile';
+            tile.append(
+                many ? this.blankMedia() : this.groupMedia(group, PHOTO_SIZES),
+                this.groupName(group, 'gg-tile__name'),
+                this.groupCount(),
+            );
+            this.bindGroupTarget(tile, group);
+            this.nodes.bar.append(tile);
 
-            const header = document.createElement('div');
-            header.className = 'gg-group__header';
-            const icon = this.icon('group');
+            const panel = document.createElement('article');
+            panel.className = 'gg-group';
             const heading = document.createElement('h2');
-            heading.className = 'gg-group__title';
-            renderRich(heading, String(group.name || ''), { displayAuto: true });
-            const count = document.createElement('span');
-            count.className = 'gg-group__count';
-            count.textContent = '0';
-            count.dataset.groupCount = '';
-            header.append(icon, heading, count);
-
             const target = document.createElement('button');
             target.type = 'button';
             target.className = 'gg-group__target';
-            const targetLabel = document.createElement('span');
-            targetLabel.textContent = String(this.labels.drop_here || '');
-            target.append(this.icon('drop'), targetLabel);
-            target.setAttribute('aria-label', `${this.labels.drop_here || ''}: ${String(group.name || '')}`);
-            target.addEventListener('click', () => {
-                if (this.selectedId !== null) this.moveCard(this.selectedId, zone.dataset.groupKey);
-            });
-
+            target.append(
+                this.groupMedia(group, many ? THUMB_SIZES : PHOTO_SIZES),
+                this.groupName(group, 'gg-group__title'),
+                this.groupCount(),
+            );
+            heading.append(target);
             const placed = document.createElement('div');
             placed.className = 'gg-group__placed';
             placed.dataset.groupPlaced = '';
-            zone.append(header, target, placed);
-            this.nodes.groups.append(zone);
+            panel.append(heading, placed);
+            this.bindGroupTarget(panel, group);
+            this.nodes.groups.append(panel);
         });
+    }
+
+    bindGroupTarget(node, group) {
+        node.dataset.groupKey = String(group.key || '');
+        node.dataset.tone = TONES.includes(group.color) ? group.color : TONES[0];
+        node.addEventListener('click', (event) => {
+            if (Date.now() < this.suppressClickUntil || event.target.closest('.gg-card')) return;
+            if (this.selectedId !== null) this.moveCard(this.selectedId, node.dataset.groupKey);
+            else if (!this.isReady()) this.showNotice('start');
+        });
+    }
+
+    groupMedia(group, sizes) {
+        if (!group.background_url) return this.blankMedia();
+
+        const image = document.createElement('img');
+        image.className = 'gg-media';
+        image.alt = '';
+        image.decoding = 'async';
+        image.draggable = false;
+        image.addEventListener('error', () => image.replaceWith(this.blankMedia()), { once: true });
+        if (group.background_srcset) {
+            image.sizes = sizes;
+            image.srcset = String(group.background_srcset);
+        }
+        if (sizes === THUMB_SIZES) image.loading = 'lazy';
+        image.src = String(group.background_url);
+
+        return image;
+    }
+
+    blankMedia() {
+        const blank = document.createElement('span');
+        blank.className = 'gg-media gg-media--blank';
+        blank.setAttribute('aria-hidden', 'true');
+        blank.append(this.icon('group'));
+
+        return blank;
+    }
+
+    groupName(group, className) {
+        const name = document.createElement('span');
+        name.className = className;
+        renderRich(name, String(group.name || ''), { displayAuto: true });
+
+        return name;
+    }
+
+    groupCount() {
+        const count = document.createElement('span');
+        count.className = 'gg-count';
+        count.textContent = '0';
+        count.dataset.groupCount = '';
+
+        return count;
+    }
+
+    cardFor(id) {
+        return this.root.querySelector(`[data-element-id="${id}"]`);
     }
 
     renderCards(cards) {
@@ -272,7 +356,6 @@ class GroupingGame {
             card.dataset.elementId = String(element.id);
             card.dataset.label = String(element.text || '');
             card.setAttribute('aria-pressed', 'false');
-            card.dataset.tone = String(toneForElement(element.id));
 
             if (element.type === 'image' && element.image_unavailable) {
                 const wrapper = document.createElement('span');
@@ -295,11 +378,12 @@ class GroupingGame {
                 const image = document.createElement('img');
                 if (element.image_srcset) {
                     image.srcset = String(element.image_srcset);
-                    image.sizes = '7.5rem';
+                    image.sizes = '10rem';
                 }
                 image.src = String(element.image_url);
                 image.alt = String(element.text || '');
                 image.draggable = false;
+                card.classList.add('is-picture');
                 card.append(image);
 
                 if (element.text) {
@@ -328,35 +412,46 @@ class GroupingGame {
 
                 this.selectCard(Number(element.id));
             });
+            card.addEventListener('contextmenu', (event) => {
+                if (this.pointerDrag?.card === card) event.preventDefault();
+            });
             this.bindPointerDrag(card, Number(element.id));
             this.nodes.cards.append(card);
         });
     }
 
     bindPointerDrag(card, id) {
-        // A single Pointer Events pipeline handles mouse, touch and pen. The ghost
-        // and drop-target lookups are throttled through requestAnimationFrame so a
-        // burst of pointermove events collapses into at most one paint per frame.
         card.addEventListener('pointerdown', (event) => {
             if (!event.isPrimary || this.checking) return;
             if (event.pointerType === 'mouse' && event.button !== 0) return;
 
             this.cleanupPointerDrag();
-            this.pointerDrag = {
+            const drag = {
                 pointerId: event.pointerId,
                 id,
                 card,
                 startX: event.clientX,
                 startY: event.clientY,
+                sharesScroll: event.pointerType === 'touch' && card.closest('[data-scrolls]') !== null,
                 active: false,
+                moved: false,
                 ghost: null,
                 target: null,
                 lastX: event.clientX,
                 lastY: event.clientY,
-                scrollDirection: 0,
+                holdTimer: null,
                 frame: null,
             };
+            this.pointerDrag = drag;
             card.setPointerCapture?.(event.pointerId);
+
+            if (drag.sharesScroll) {
+                drag.holdTimer = window.setTimeout(() => {
+                    if (this.pointerDrag !== drag || drag.active) return;
+                    this.activatePointerDrag(drag);
+                    this.requestDragFrame();
+                }, HOLD_MS);
+            }
         });
         card.addEventListener('pointermove', (event) => {
             const drag = this.pointerDrag;
@@ -364,10 +459,20 @@ class GroupingGame {
 
             drag.lastX = event.clientX;
             drag.lastY = event.clientY;
+            const across = Math.abs(event.clientX - drag.startX);
+            const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+            drag.moved = drag.moved || distance >= DRAG_SLOP;
 
             if (!drag.active) {
-                const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
-                if (distance < 6) return;
+                if (drag.sharesScroll) {
+                    if (across <= DRAG_SLOP || across <= Math.abs(event.clientY - drag.startY)) {
+                        if (distance >= SCROLL_SLOP) this.cleanupPointerDrag();
+
+                        return;
+                    }
+                } else if (distance < DRAG_SLOP) {
+                    return;
+                }
                 this.activatePointerDrag(drag);
             }
 
@@ -378,8 +483,7 @@ class GroupingGame {
             const drag = this.pointerDrag;
             if (!drag || drag.pointerId !== event.pointerId) return;
 
-            if (!drag.active) {
-                // A tap/click without movement: let the click handler select the card.
+            if (!drag.active || !drag.moved) {
                 this.cleanupPointerDrag();
 
                 return;
@@ -394,7 +498,7 @@ class GroupingGame {
             this.cleanupPointerDrag();
 
             if (target?.matches('[data-group-key]')) this.moveCard(id, target.dataset.groupKey);
-            else if (target?.matches('.gg-pool')) this.returnToPool(id);
+            else if (target?.matches('[data-pool]')) this.returnToPool(id);
         });
         card.addEventListener('pointercancel', () => this.cleanupPointerDrag());
     }
@@ -407,11 +511,12 @@ class GroupingGame {
         ghost.classList.add('gg-drag-ghost');
         ghost.style.width = `${rect.width}px`;
         ghost.style.height = `${rect.height}px`;
-        document.body.append(ghost);
+        ghost.style.transform = `translate3d(${drag.lastX}px, ${drag.lastY}px, 0) translate(-50%, -50%)`;
+        this.root.append(ghost);
         drag.active = true;
         drag.ghost = ghost;
         drag.card.classList.add('is-dragging');
-        this.root.classList.add('is-pointer-dragging');
+        this.root.classList.add('is-pointer-dragging', 'is-receiving');
     }
 
     requestDragFrame() {
@@ -433,25 +538,57 @@ class GroupingGame {
         }
         this.updatePointerTarget(lastX, lastY);
 
-        const edge = Math.min(96, window.innerHeight * 0.18);
-        drag.scrollDirection = lastY < edge ? -1 : (lastY > window.innerHeight - edge ? 1 : 0);
+        const scroll = drag.moved ? this.autoScrollFor(lastX, lastY) : null;
 
-        if (drag.scrollDirection !== 0) {
-            const scroller = this.nodes.stage || document.scrollingElement;
-            scroller?.scrollBy({ top: drag.scrollDirection * 12, left: 0, behavior: 'auto' });
-            // Keep the loop alive so auto-scroll continues even while the pointer is held still.
-            drag.frame = requestAnimationFrame(() => this.runDragFrame());
+        if (scroll) {
+            const before = scroll.node.scrollTop;
+            scroll.node.scrollBy({ top: scroll.direction * 12, left: 0, behavior: 'auto' });
+            if (scroll.node.scrollTop !== before) {
+                drag.frame = requestAnimationFrame(() => this.runDragFrame());
+            }
         }
+    }
+
+    isStacked() {
+        return getComputedStyle(this.nodes.bar).display !== 'none';
+    }
+
+    autoScrollFor(x, y) {
+        let node;
+        let top;
+        let bottom;
+
+        if (this.isStacked()) {
+            const bar = this.nodes.bar.getBoundingClientRect();
+
+            if (y >= bar.top && y <= bar.bottom) {
+                node = this.nodes.bar;
+                ({ top, bottom } = bar);
+            } else {
+                node = this.nodes.stage;
+                top = bar.bottom;
+                bottom = node.getBoundingClientRect().bottom;
+            }
+        } else {
+            node = x >= this.nodes.groups.getBoundingClientRect().left ? this.nodes.groups : this.nodes.pool;
+            ({ top, bottom } = node.getBoundingClientRect());
+        }
+
+        if (!overflows(node)) return null;
+
+        const edge = Math.min(72, (bottom - top) / 4);
+        const direction = y < top + edge ? -1 : (y > bottom - edge ? 1 : 0);
+
+        return direction === 0 ? null : { node, direction };
     }
 
     updatePointerTarget(clientX, clientY) {
         const drag = this.pointerDrag;
         if (!drag?.active) return;
 
-        // The ghost has pointer-events:none, so elementFromPoint already sees through it.
         const element = document.elementFromPoint(clientX, clientY);
         const group = element?.closest?.('[data-group-key]');
-        const pool = element?.closest?.('.gg-pool');
+        const pool = element?.closest?.('[data-pool]');
         const target = group && this.root.contains(group)
             ? group
             : (pool && this.root.contains(pool) ? pool : null);
@@ -467,19 +604,22 @@ class GroupingGame {
         const drag = this.pointerDrag;
         if (!drag) return;
 
+        window.clearTimeout(drag.holdTimer);
         drag.target?.classList.remove('is-over');
         if (drag.frame !== null) cancelAnimationFrame(drag.frame);
         drag.ghost?.remove();
         drag.card?.classList.remove('is-dragging');
+        this.pointerDrag = null;
         if (drag.card?.hasPointerCapture?.(drag.pointerId)) drag.card.releasePointerCapture(drag.pointerId);
         this.root.classList.remove('is-pointer-dragging');
-        this.pointerDrag = null;
+        this.root.classList.toggle('is-receiving', this.selectedId !== null);
     }
 
     selectCard(id) {
         if (this.checking) return;
 
         this.selectedId = this.selectedId === id ? null : id;
+        this.notice = null;
         this.updateSelection();
         this.updateControls();
         if (this.selectedId !== null) this.announce(this.labels.selected);
@@ -488,99 +628,101 @@ class GroupingGame {
     moveCard(id, groupKey) {
         if (this.checking || !this.groups.some((group) => String(group.key) === String(groupKey))) return;
 
-        const card = this.root.querySelector(`[data-element-id="${id}"]`);
-        const zone = [...this.root.querySelectorAll('[data-group-key]')]
+        const card = this.cardFor(id);
+        const zone = [...this.nodes.groups.children]
             .find((candidate) => candidate.dataset.groupKey === String(groupKey));
         const target = zone?.querySelector('[data-group-placed]');
 
         if (!card || !target || this.assignments.get(id) === groupKey) return;
 
-        this.clearResults();
+        this.clearResult(id, card);
         this.assignments.set(id, groupKey);
         card.classList.add('is-placed');
+        card.dataset.tone = zone.dataset.tone;
         target.append(card);
         this.selectedId = null;
+        this.notice = null;
         this.updateInterface();
+        this.pulseCount(groupKey);
         this.announce(this.labels.moved);
     }
 
     returnToPool(id) {
         if (this.checking || !this.assignments.has(id)) return;
 
-        const card = this.root.querySelector(`[data-element-id="${id}"]`);
+        const card = this.cardFor(id);
         if (!card) return;
 
-        this.clearResults();
+        this.clearResult(id, card);
         this.assignments.delete(id);
         card.classList.remove('is-placed');
+        delete card.dataset.tone;
         this.nodes.cards.append(card);
         this.selectedId = null;
+        this.notice = null;
         this.updateInterface();
         this.announce(this.labels.returned);
     }
 
-    clearResults() {
-        if (this.results.size === 0) return;
+    showNotice(key) {
+        this.notice = key;
+        this.updateControls();
+        this.announce(this.labels[key]);
+    }
 
-        this.results.clear();
-        this.root.querySelectorAll('.gg-card').forEach((card) => {
-            card.classList.remove('is-correct', 'is-incorrect');
-            card.querySelector('.gg-card__status')?.replaceChildren();
-            card.removeAttribute('aria-label');
-        });
+    pulseCount(groupKey) {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        [...this.nodes.bar.children, ...this.nodes.groups.children]
+            .filter((zone) => zone.dataset.groupKey === String(groupKey))
+            .forEach((zone) => zone.querySelector('[data-group-count]')?.animate?.(
+                [{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }],
+                { duration: 180, easing: 'ease-out' },
+            ));
+    }
+
+    clearResult(id, card) {
         this.closeModal(false);
+        if (!this.results.delete(id)) return;
+
+        card.classList.remove('is-correct', 'is-incorrect');
+        card.querySelector('.gg-card__status')?.replaceChildren();
+        card.removeAttribute('aria-label');
     }
 
     async checkAnswers() {
-        if (this.checking || this.assignments.size !== this.elements.length) {
-            if (!this.checking) this.announce(this.labels.assign_all);
+        if (this.checking) return;
+
+        if (this.assignments.size !== this.elements.length) {
+            this.showNotice('assign_all');
 
             return;
         }
 
-        // Grading is server-side: the answer keys never reach the browser, so a
-        // player cannot read the payload to learn where each element belongs.
         const round = this.round;
-        let payload;
+        let response = null;
+        let results;
 
+        this.cleanupPointerDrag();
         this.checking = true;
+        this.notice = null;
+        this.selectedId = null;
+        this.updateSelection();
         this.updateControls();
 
         try {
-            const response = await fetchWithTimeout(this.checkUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-Locale': document.documentElement.lang || '',
-                },
-                credentials: 'same-origin',
-                body: JSON.stringify({
-                    placements: [...this.assignments].map(([elementId, groupKey]) => ({
-                        element_id: Number(elementId),
-                        group_key: String(groupKey),
-                    })),
-                }),
-            });
-
-            if (!response.ok) throw new Error(`grouping check failed: ${response.status}`);
-
-            payload = await response.json();
+            ({ response } = await sendWithCsrfRetry((csrf) => this.postPlacements(csrf)));
+            results = response.ok ? (await response.json())?.data?.results : null;
         } catch {
-            this.checking = false;
-            this.updateControls();
-            this.announce(this.labels.request_failed);
-
-            return;
+            results = null;
         }
+
+        if (round !== this.round) return;
 
         this.checking = false;
 
-        // A restart while the request was in flight retires these results.
-        if (round !== this.round) {
-            this.updateControls();
+        if (!Array.isArray(results)) {
+            this.showNotice(refusalFor(response));
 
             return;
         }
@@ -588,7 +730,7 @@ class GroupingGame {
         this.results = new Map();
         let correctCount = 0;
 
-        (payload?.data?.results ?? []).forEach((result) => {
+        results.forEach((result) => {
             const correct = result.correct === true;
             this.results.set(Number(result.element_id), correct);
             if (correct) correctCount += 1;
@@ -597,11 +739,13 @@ class GroupingGame {
         const allCorrect = correctCount === this.elements.length;
         this.applyResults();
         this.updateInterface();
+        this.root.querySelector('.gg-card.is-incorrect')?.scrollIntoView({ block: 'end' });
         this.beep(allCorrect ? 640 : 220);
-        this.announce(this.interpolate(this.labels.results_summary, {
+        const summary = this.interpolate(this.labels.results_summary, {
             correct: correctCount,
             total: this.elements.length,
-        }));
+        });
+        this.announce(allCorrect ? summary : `${summary} ${this.labels.wrong}`);
 
         if (allCorrect) {
             setTimeout(() => {
@@ -613,8 +757,30 @@ class GroupingGame {
         }
     }
 
+    async postPlacements(csrf) {
+        const response = await fetchWithTimeout(this.checkUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': csrf || (document.querySelector('meta[name="csrf-token"]')?.content ?? ''),
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-Locale': document.documentElement.lang || '',
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+                placements: [...this.assignments].map(([elementId, groupKey]) => ({
+                    element_id: Number(elementId),
+                    group_key: String(groupKey),
+                })),
+            }),
+        });
+
+        return { response, csrfMismatch: isCsrfMismatch(response) };
+    }
+
     applyResults() {
-        this.root.querySelectorAll('.gg-card').forEach((card) => {
+        this.root.querySelectorAll('[data-element-id]').forEach((card) => {
             const id = Number(card.dataset.elementId);
             const correct = this.results.get(id);
             const status = card.querySelector('.gg-card__status');
@@ -635,47 +801,46 @@ class GroupingGame {
         this.updateGroupCounts();
         this.updateStats();
         this.updateControls();
-        this.updatePoolState();
-        this.scheduleDensity();
+        this.root.classList.toggle('is-ready', this.isReady());
+        this.scheduleLayout();
     }
 
-    // Once every element is placed the pool has nothing left to show, so it
-    // collapses instead of holding a tall empty card open above the check bar.
-    updatePoolState() {
-        const empty = this.assignments.size === this.elements.length && this.elements.length > 0;
-
-        this.nodes.pool?.classList.toggle('is-complete', empty);
-        this.root.classList.toggle('is-ready', empty);
+    isReady() {
+        return this.elements.length > 0 && this.assignments.size === this.elements.length;
     }
 
-    scheduleDensity() {
-        if (this.densityFrame !== null) return;
+    watchLayout() {
+        if (!window.ResizeObserver) return;
 
-        this.densityFrame = requestAnimationFrame(() => {
-            this.densityFrame = null;
-            this.applyDensity();
+        const observer = new ResizeObserver(() => this.scheduleLayout());
+        [this.nodes.stage, this.nodes.pool, this.nodes.cards, this.nodes.groups]
+            .forEach((node) => observer.observe(node));
+    }
+
+    scheduleLayout() {
+        if (this.layoutFrame !== null) return;
+
+        this.layoutFrame = requestAnimationFrame(() => {
+            this.layoutFrame = null;
+            this.applyLayout();
         });
     }
 
-    // One batched read per frame: every group is measured first, then written, so
-    // the loop never interleaves layout reads with writes.
-    applyDensity() {
-        const zones = [...this.root.querySelectorAll('[data-group-key]')];
-        if (zones.length === 0) return;
+    applyLayout() {
+        const stacked = this.isStacked();
+        const panels = [...this.nodes.groups.children];
+        const filled = panels.filter((panel) => panel.classList.contains('has-items'));
+        const lone = stacked && filled.length % 2 === 1 ? filled.at(-1) : null;
 
-        const measurements = zones.map((zone) => ({
-            zone,
-            width: zone.clientWidth,
-            count: zone.querySelectorAll('[data-group-placed] .gg-card').length,
-        }));
+        panels.forEach((panel) => panel.classList.toggle('is-lone', panel === lone));
 
-        measurements.forEach(({ zone, width, count }) => {
-            const density = count >= 24 || width < 260
-                ? 'compact'
-                : (count >= 12 ? 'dense' : 'roomy');
+        const stage = stacked && overflows(this.nodes.stage);
+        const pool = !stacked && overflows(this.nodes.pool);
+        const groups = !stacked && overflows(this.nodes.groups);
 
-            if (zone.dataset.density !== density) zone.dataset.density = density;
-        });
+        this.nodes.stage.toggleAttribute('data-scrolls', stage);
+        this.nodes.pool.toggleAttribute('data-scrolls', pool);
+        this.nodes.groups.toggleAttribute('data-scrolls', groups);
     }
 
     updateSelection() {
@@ -684,6 +849,7 @@ class GroupingGame {
             card.classList.toggle('is-selected', active);
             card.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
+        this.updateGroupLabels();
     }
 
     updateGroupCounts() {
@@ -691,8 +857,22 @@ class GroupingGame {
             const groupKey = zone.dataset.groupKey;
             const count = [...this.assignments.values()].filter((value) => value === groupKey).length;
             const node = zone.querySelector('[data-group-count]');
+
             if (node) node.textContent = String(count);
             zone.classList.toggle('has-items', count > 0);
+        });
+        this.updateGroupLabels();
+    }
+
+    updateGroupLabels() {
+        const action = this.selectedId === null ? '' : `${this.labels.drop_here}: `;
+
+        this.root.querySelectorAll('[data-group-key]').forEach((zone) => {
+            const name = this.groups.find((group) => String(group.key) === zone.dataset.groupKey)?.name ?? '';
+            const count = zone.querySelector('[data-group-count]')?.textContent ?? '0';
+            const button = zone.matches('button') ? zone : zone.querySelector('.gg-group__target');
+
+            button?.setAttribute('aria-label', `${action}${name} (${count})`);
         });
     }
 
@@ -707,24 +887,42 @@ class GroupingGame {
         this.nodes.remaining.textContent = String(Math.max(0, this.elements.length - assigned));
         this.nodes.progress.textContent = `${percentage}%`;
         this.nodes.progressBar.style.width = `${percentage}%`;
-        this.nodes.modalCorrect.textContent = String(correct);
-        this.nodes.modalMistakes.textContent = String(incorrect);
     }
 
     updateControls() {
-        const ready = this.assignments.size === this.elements.length;
-        // The hint is not printed on the bar, so the button carries it instead.
-        const hint = String((ready ? this.labels.ready_check : this.labels.assign_all) || '');
+        const ready = this.isReady();
 
-        this.nodes.check.disabled = !ready || this.checking;
-        this.nodes.check.title = hint;
+        this.nodes.check.setAttribute('aria-disabled', ready ? 'false' : 'true');
+        if (this.checking) this.nodes.check.setAttribute('aria-busy', 'true');
+        else this.nodes.check.removeAttribute('aria-busy');
         this.nodes.checkLabel.textContent = this.checking ? this.labels.checking : this.labels.check;
-        this.nodes.checkHint.textContent = hint;
-        this.nodes.checkIcon.replaceChildren(this.icon(this.checking ? 'checking' : 'check'));
-        this.nodes.returnSelected.disabled = this.selectedId === null || !this.assignments.has(this.selectedId) || this.checking;
-        this.root.querySelectorAll('.gg-group__target').forEach((target) => {
-            target.disabled = this.selectedId === null || this.checking;
-        });
+        this.nodes.checkIcon.replaceChildren(...(this.checking ? [this.icon('checking')] : []));
+        this.nodes.returnSelected.hidden = this.selectedId === null || !this.assignments.has(this.selectedId) || this.checking;
+        this.root.classList.toggle('is-receiving', this.selectedId !== null && !this.checking);
+        this.updateNote();
+    }
+
+    noteState() {
+        if (this.checking) return { key: 'checking' };
+        if (['request_failed', 'check_unavailable', 'check_stale'].includes(this.notice)) {
+            return { key: this.notice, tone: 'error', icon: 'warning' };
+        }
+        if (this.notice) return { key: this.notice, tone: 'accent' };
+        if (this.selectedId !== null) return { key: 'selected', tone: 'accent' };
+        if (this.results.size === this.elements.length && [...this.results.values()].every(Boolean)) {
+            return { key: 'right', tone: 'success', icon: 'correct' };
+        }
+        if ([...this.results.values()].includes(false)) return { key: 'wrong', tone: 'error', icon: 'incorrect' };
+
+        return { key: this.isReady() ? 'ready_check' : 'start' };
+    }
+
+    updateNote() {
+        const { key, tone = 'plain', icon = null } = this.noteState();
+
+        this.nodes.note.dataset.tone = tone;
+        this.nodes.noteIcon.replaceChildren(...(icon ? [this.icon(icon)] : []));
+        this.nodes.noteText.textContent = String(this.labels[key] || '');
     }
 
     interpolate(template, values) {

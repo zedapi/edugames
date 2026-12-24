@@ -18,8 +18,6 @@
         data-home-url="{{ \App\Support\Localization::path('/', app()->getLocale()) }}"
     >
         @php
-            // Built here, not inside @json(): Blade's json directive splits its argument on every
-            // comma, so a nested array in the expression compiles to a syntax error
             $groupingPayload = [
                 'groups' => $grouping['groups'],
                 'elements' => $grouping['elements'],
@@ -30,13 +28,10 @@
         @endphp
         <script type="application/json" data-game-payload>@json($groupingPayload)</script>
 
-        {{-- Icons for nodes the bundle builds at runtime: cloned from here so the
-             dynamic markup uses the same canonical set as the server-rendered UI. --}}
-        <template data-icon-template="group"><x-menu.icon name="layout-grid" class="gg-group__icon" aria-hidden="true" /></template>
-        <template data-icon-template="drop"><x-menu.icon name="download" aria-hidden="true" /></template>
+        <template data-icon-template="group"><x-menu.icon name="layout-grid" aria-hidden="true" /></template>
         <template data-icon-template="correct"><x-menu.icon name="check" aria-hidden="true" /></template>
         <template data-icon-template="incorrect"><x-menu.icon name="x" aria-hidden="true" /></template>
-        <template data-icon-template="check"><x-menu.icon name="clipboard-list" aria-hidden="true" /></template>
+        <template data-icon-template="warning"><x-menu.icon name="warning" aria-hidden="true" /></template>
         <template data-icon-template="checking"><x-menu.icon name="refresh" class="gg-spin" aria-hidden="true" /></template>
 
         <x-games.play-topbar :brand-href="route('games.grouping.hub', ['locale' => app()->getLocale()])" :heading="$contentSet->title">
@@ -62,36 +57,29 @@
         <div class="gg-live sr-only" data-live aria-live="polite"></div>
 
         <main class="gg-stage" data-stage data-guest-gate-seal>
-            <div class="gg-surface">
-                <section class="gg-groups" data-group-grid aria-label="{{ __('grouping.groups') }}"></section>
-                <section class="gg-pool" aria-label="{{ __('grouping.elements') }}" data-pool>
-                    <div class="gg-pool__header">
-                        <h2 class="gg-pool__title">
-                            <x-menu.icon name="layout-grid" class="h-3.5 w-3.5" aria-hidden="true" />
-                            {{ __('grouping.elements') }}
-                        </h2>
-                        <button type="button" data-return-selected disabled>
-                            <x-menu.icon name="arrow-up-left" class="h-3.5 w-3.5" aria-hidden="true" />
-                            {{ __('grouping.play_ui.return_selected') }}
-                        </button>
-                    </div>
-                    <div class="gg-cards" data-card-pool></div>
-                </section>
-
-                <div class="gg-submit-bar">
-                    <span id="ggCheckHint" class="sr-only" data-check-hint>{{ __('grouping.play_ui.assign_all') }}</span>
-                    <button type="button" data-check aria-describedby="ggCheckHint" title="{{ __('grouping.play_ui.assign_all') }}" disabled>
-                        <span class="gg-submit-bar__icon" data-check-icon><x-menu.icon name="clipboard-list" aria-hidden="true" /></span>
-                        <span data-check-label>{{ __('grouping.play_ui.check') }}</span>
-                    </button>
-                </div>
-            </div>
+            <section class="gg-bar" data-group-bar aria-label="{{ __('grouping.groups') }}"></section>
+            <section class="gg-pool" data-pool aria-label="{{ __('grouping.elements') }}">
+                <div class="gg-cards" data-card-pool></div>
+            </section>
+            <section class="gg-groups" data-group-grid aria-label="{{ __('grouping.play_ui.placed_cards') }}"></section>
         </main>
 
+        <div class="gg-actions" data-actions data-guest-gate-seal>
+            <p class="gg-note" data-note>
+                <span class="gg-note__icon" data-note-icon></span>
+                <span data-note-text>{{ __('grouping.play_ui.start') }}</span>
+            </p>
+            <button type="button" class="gg-return" data-return-selected hidden>{{ __('grouping.play_ui.return_selected') }}</button>
+            <button type="button" class="gg-check" data-check aria-disabled="true">
+                <span class="gg-check__icon" data-check-icon></span>
+                <span data-check-label>{{ __('grouping.play_ui.check') }}</span>
+            </button>
+        </div>
+
         <section class="gg-empty" data-empty hidden>
-            <span class="gg-empty__icon"><x-menu.icon name="warning" class="h-7 w-7" aria-hidden="true" /></span>
             <h2>{{ __('grouping.play_ui.empty_title') }}</h2>
             <p>{{ __('grouping.play_ui.empty_text') }}</p>
+            <a class="gg-empty__back" href="{{ route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}">{{ __('grouping.play_ui.back') }}</a>
         </section>
 
         <div class="view-controls is-collapsed" data-view-controls>
@@ -127,16 +115,14 @@
 
         <div class="gg-modal" data-modal hidden>
             <div class="gg-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="grouping-complete-title" tabindex="-1">
-                <div class="gg-confetti" aria-hidden="true"><x-menu.icon name="trophy" class="h-8 w-8" /></div>
-                <h2 id="grouping-complete-title">{{ __('grouping.play_ui.complete_title') }}</h2>
-                <p>{{ __('grouping.play_ui.complete_text') }}</p>
-                <div class="gg-result">
-                    <span><x-menu.icon name="check" class="h-4 w-4" aria-hidden="true" />{{ __('grouping.play_ui.correct') }} <strong data-modal-correct>0</strong></span>
-                    <span><x-menu.icon name="warning" class="h-4 w-4" aria-hidden="true" />{{ __('grouping.play_ui.mistakes') }} <strong data-modal-mistakes>0</strong></span>
+                <div class="gg-modal__body">
+                    <img class="gg-modal__art" src="{{ asset('images/games/grouping/sorted.webp') }}" alt="" width="560" height="413" loading="lazy" decoding="async">
+                    <h2 id="grouping-complete-title">{{ __('grouping.play_ui.complete_title') }}</h2>
+                    <p>{{ __('grouping.play_ui.complete_text') }}</p>
                 </div>
                 <div class="gg-modal__actions">
-                    <button type="button" data-play-again><x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />{{ __('grouping.play_ui.again') }}</button>
-                    <a href="{{ route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}"><x-menu.icon name="chevron-left" class="h-4 w-4" aria-hidden="true" />{{ __('grouping.play_ui.back') }}</a>
+                    <button type="button" class="gg-modal__again" data-play-again><x-menu.icon name="refresh" aria-hidden="true" />{{ __('grouping.play_ui.again') }}</button>
+                    <a class="gg-modal__back" href="{{ route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}">{{ __('grouping.play_ui.back') }}</a>
                 </div>
             </div>
         </div>

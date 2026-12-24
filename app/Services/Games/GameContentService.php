@@ -1087,6 +1087,7 @@ class GameContentService
                     'name' => (string) $item->prompt,
                     'color' => (string) ($payload['color'] ?? 'emerald'),
                     'background_url' => $this->questionImageVariantUrl($item->media, 'medium', $set, $locale) ?? '',
+                    'background_srcset' => $this->questionImageSrcset($item->media) ?? '',
                     ...($editor ? [
                         'existing_background_uuid' => $item->media instanceof MediaAsset ? (string) $item->media->uuid : null,
                         'background_name' => $item->media instanceof MediaAsset ? (string) $item->media->original_name : '',
