@@ -967,6 +967,8 @@ class GamePlayController extends Controller
         // rather than left to the fetch that populates the board.
         $demoQuestions = $isMathMode ? [] : $this->games->tugOfWarDemoSampleQuestions($demo['slug'], $locale);
 
+        $questionLanguageName = (string) config('localization.enabled.'.strtolower((string) $demo['language']).'.native', (string) $demo['language']);
+
         return view('pages.games.tug-of-war', [
             'seo' => ['description' => (string) $demo['description']],
             'title' => __('games.tug_of_war_title', ['title' => $demo['title']]),
@@ -974,6 +976,7 @@ class GamePlayController extends Controller
                 'title' => (string) $demo['title'],
                 'description' => (string) $demo['description'],
                 'language' => (string) $demo['language'],
+                'languageName' => $questionLanguageName,
                 'questions' => $demoQuestions,
             ],
             'contentSet' => new Fluent([
@@ -989,7 +992,7 @@ class GamePlayController extends Controller
                 ]),
             'audioConfig' => $this->audioConfig(),
             'tugI18n' => $this->tugOfWarI18n(),
-            'demoAboutI18n' => $this->tugOfWarDemoAboutI18n($demo['slug'], count($demoQuestions), (string) $demo['language']),
+            'demoAboutI18n' => $this->tugOfWarDemoAboutI18n($demo['slug'], count($demoQuestions), $questionLanguageName),
             'gameConfig' => [
                 'mode' => $isMathMode ? 'math' : 'quiz',
                 'guestGate' => $this->quota->pageState($request->user(), $request),
@@ -1281,7 +1284,7 @@ class GamePlayController extends Controller
      *
      * @return array<string, array<string, mixed>>
      */
-    private function tugOfWarDemoAboutI18n(string $slug, int $questionCount, string $language): array
+    private function tugOfWarDemoAboutI18n(string $slug, int $questionCount, string $languageName): array
     {
         $dictionaries = [];
 
@@ -1297,7 +1300,7 @@ class GamePlayController extends Controller
                 'demoAboutLead' => (string) $demo['description'],
                 'demoAboutMeta' => (string) trans('games.demo_about.meta', [
                     'count' => $questionCount,
-                    'language' => $language,
+                    'language' => $languageName,
                 ], $locale),
                 'demoAboutSamples' => (string) trans('games.demo_about.samples', [], $locale),
             ];

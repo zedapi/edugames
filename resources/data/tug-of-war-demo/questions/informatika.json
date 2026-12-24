@@ -131,11 +131,11 @@
     },
     {
         "question": "Papka nima",
-        "answer": "Fayllar saqlanadigan joy",
+        "answer": "Fayllar uchun joy",
         "options": [
             "Fayl turi",
             "Dastur",
-            "Fayllar saqlanadigan joy",
+            "Fayllar uchun joy",
             "Qurilma"
         ]
     },

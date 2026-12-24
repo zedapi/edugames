@@ -74,6 +74,7 @@ return [
     'copyGameLinkText' => 'Enlace',
     'copyGameLinkCopied' => 'Copiado',
     'viewSettings' => 'Ajustes de vista',
+    'interfaceLanguage' => 'Idioma de la interfaz',
     'questionsLoadError' => 'No se pudieron cargar las preguntas.',
     'resultSaveFailed' => 'El resultado de la partida no se guardó. Comprueba tu conexión y recarga la página.',
     'resultSaveBlocked' => 'El resultado de la partida no se guardó: tu navegador bloquea las cookies. Permítelas para este sitio y recarga la página.',

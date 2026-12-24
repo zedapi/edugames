@@ -74,6 +74,7 @@ return [
     'copyGameLinkText' => 'Link',
     'copyGameLinkCopied' => 'Kopiert',
     'viewSettings' => 'Ansichtseinstellungen',
+    'interfaceLanguage' => 'Sprache der Oberfläche',
     'questionsLoadError' => 'Fragen konnten nicht geladen werden.',
     'resultSaveFailed' => 'Das Spielergebnis wurde nicht gespeichert. Prüfe deine Verbindung und lade die Seite neu.',
     'resultSaveBlocked' => 'Das Spielergebnis wurde nicht gespeichert: Dein Browser blockiert Cookies. Erlaube sie für diese Seite und lade die Seite neu.',

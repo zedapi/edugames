@@ -1234,9 +1234,24 @@ class TugOfWarGame {
 
     return Array.from(
       this.elements.startModalContent.querySelectorAll(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
       ),
-    ).filter((element) => !element.closest("[hidden], [inert]"));
+    ).filter(
+      (element) =>
+        !element.closest("[hidden], [inert], details:not([open]) > :not(summary)") &&
+        element.getClientRects().length > 0,
+    );
+  }
+
+  setupDialogLanguageElements() {
+    const selector = document.getElementById("languageSelector");
+    if (!selector) return [];
+
+    return Array.from(
+      selector.querySelectorAll(
+        selector.classList.contains("open") ? "#langToggle, .lang-btn" : "#langToggle",
+      ),
+    );
   }
 
   trapSetupDialogFocus(event) {
@@ -1252,16 +1267,24 @@ class TugOfWarGame {
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     const active = document.activeElement;
+    const flags = this.setupDialogLanguageElements();
+    const flagIndex = flags.indexOf(active);
+
+    if (flagIndex !== -1) {
+      event.preventDefault();
+      (flags[flagIndex + (event.shiftKey ? -1 : 1)] || (event.shiftKey ? last : first)).focus();
+      return;
+    }
 
     if (event.shiftKey && (active === first || !dialog.contains(active))) {
       event.preventDefault();
-      last.focus();
+      (flags[flags.length - 1] || last).focus();
       return;
     }
 
     if (!event.shiftKey && (active === last || !dialog.contains(active))) {
       event.preventDefault();
-      first.focus();
+      (active === last && flags[0] ? flags[0] : first).focus();
     }
   }
 

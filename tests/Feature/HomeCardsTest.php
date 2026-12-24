@@ -502,6 +502,7 @@ it('prints the catalogue image of each new game and the unchanged image of each 
     $images = array_column(homeCardsPrinted(homeCardsPage(HOME_CARDS_GAMES_FIXED)), 'image');
     $control = array_column(homeCardsPrinted(homeCardsPage(HOME_CARDS_SUBJECTS_FIXED)), 'image', 'path');
     $new = fn (string $file): array => ['src' => 'images/games/'.$file, 'srcset' => null, 'width' => '1672', 'height' => '941'];
+    $english = fn (string $file): array => ['src' => 'images/games/'.$file, 'srcset' => null, 'width' => '1024', 'height' => '576'];
 
     expect($images)->toBe([
         $control['/uz/games/tug-of-war/math'],
@@ -510,13 +511,14 @@ it('prints the catalogue image of each new game and the unchanged image of each 
         $new('ac598e37-6d8a-5bc9-a3c5-961d2ef8a15e.webp'),
         $new('e6c11fe0-ce0c-53c5-a5e9-9d40c253faca.webp'),
         $control['/uz/games/tug-of-war/en'],
-        $new('ea2d78f1-b624-5827-a24d-1eac104cc0b0.webp'),
-        $new('odd-one-out.webp'),
-        $new('ac598e37-6d8a-5bc9-a3c5-961d2ef8a15e.webp'),
+        $english('english-true-false.webp'),
+        $english('english-odd-one-out.webp'),
+        $english('english-jeopardy.webp'),
         $control['/uz/games/tug-of-war/history'],
         $control['/uz/games/tug-of-war/biology'],
         $control['/uz/games/tug-of-war/informatics'],
     ])
+        ->and(array_unique(array_column($images, 'src')))->toHaveCount(12)
         ->and($images[0]['src'])->toBe('images/games/tug-of-war-demo/97566b1a-b527-58eb-bd65-fa2effb533c5-textless.webp')
         ->and($images[0]['width'])->toBe('1280')
         ->and($images[0]['height'])->toBe('720')
