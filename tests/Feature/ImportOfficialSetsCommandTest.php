@@ -538,6 +538,38 @@ it('stores no level for an unranked set, reports it unchanged and restores the l
         ->and($status())->toBe('unchanged');
 });
 
+it('removes the level an unranked set was stored with before the rule', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-odd-one-out-animals', ['game_key' => 'odd_one_out', 'level' => 'medium', 'ranked' => false]));
+    $status = fn (): string => app(OfficialSetImporter::class)->plan($this->setsDir.'/en-odd-one-out-animals.json', $this->owner)['status'];
+    $import = fn () => $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
+    $import();
+    $set = officialSetsFor($this->owner)->sole();
+    $set->forceFill(['config' => [...(array) $set->config, 'official_level' => 'medium']])->save();
+
+    expect($set->fresh()->config)->toMatchArray(['official_level' => 'medium', 'official_ranked' => false])
+        ->and($status())->toBe('update');
+
+    $import();
+
+    expect($set->fresh()->config)->toHaveKey('official_level', null)
+        ->and($status())->toBe('unchanged');
+});
+
+it('leaves a set stored without a level key unchanged', function (array $flags): void {
+    writeOfficialSet($this->setsDir, officialSet('en-odd-one-out-animals', ['game_key' => 'odd_one_out', 'level' => 'medium', ...$flags]));
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
+    $set = officialSetsFor($this->owner)->sole();
+    $config = (array) $set->config;
+    unset($config['official_level']);
+    $set->forceFill(['config' => $config])->save();
+
+    expect($set->fresh()->config)->not->toHaveKey('official_level')
+        ->and(app(OfficialSetImporter::class)->plan($this->setsDir.'/en-odd-one-out-animals.json', $this->owner)['status'])->toBe('unchanged');
+})->with([
+    'ranked' => [[]],
+    'unranked' => [['ranked' => false]],
+]);
+
 function failWhenOfficialKeysAreStored(object $test): void
 {
     $test->storingFails = true;

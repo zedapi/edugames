@@ -6,6 +6,7 @@ use App\Support\HomeCards;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
+use Illuminate\Http\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
@@ -14,6 +15,7 @@ use Monolog\Handler\NullHandler;
 
 beforeEach(function (): void {
     config([
+        'edugames.analytics.visitor_cookie_enabled' => true,
         'home.cards.enabled' => true,
         'home.cards.experiment.id' => 'home-cards-test',
         'home.cards.experiment.salt' => 'test-salt',
@@ -94,30 +96,39 @@ it('draws every order as a permutation in which each card is equally likely to c
         ->and(max($first))->toBeLessThan(1150);
 });
 
-it('refuses a missing salt or id and says so once an hour without the salt', function (string $id, string $salt, array $context): void {
-    config(['home.cards.experiment.id' => $id, 'home.cards.experiment.salt' => $salt]);
+it('refuses a missing salt, id or visitor cookie and says so once an hour without the salt', function (string $id, string $salt, bool $visitorCookie, array $context): void {
+    config([
+        'home.cards.experiment.id' => $id,
+        'home.cards.experiment.salt' => $salt,
+        'edugames.analytics.visitor_cookie_enabled' => $visitorCookie,
+    ]);
 
     $warnings = homeCardMisconfiguredWarnings();
-    $experiment = app(HomeCardExperiment::class);
+    $enabledOnNextRequest = function (): bool {
+        app()->instance('request', Request::create('/uz'));
+
+        return app(HomeCardExperiment::class)->enabled();
+    };
 
     $this->freezeTime();
 
-    expect($experiment->enabled())->toBeFalse()
-        ->and($experiment->enabled())->toBeFalse()
+    expect($enabledOnNextRequest())->toBeFalse()
+        ->and($enabledOnNextRequest())->toBeFalse()
         ->and($warnings->getArrayCopy())->toBe([$context]);
 
     $this->travel(59)->minutes();
-    $experiment->enabled();
+    $enabledOnNextRequest();
     expect($warnings)->toHaveCount(1);
 
     $this->travel(2)->minutes();
-    $experiment->enabled();
+    $enabledOnNextRequest();
     expect($warnings)->toHaveCount(2);
 })->with([
-    'no salt' => ['home-cards-test', '', ['id_present' => true, 'salt_present' => false]],
-    'a blank salt' => ['home-cards-test', '  ', ['id_present' => true, 'salt_present' => false]],
-    'no id' => ['', 'test-salt', ['id_present' => false, 'salt_present' => true]],
-    'a blank id' => ['  ', 'test-salt', ['id_present' => false, 'salt_present' => true]],
+    'no salt' => ['home-cards-test', '', true, ['id_present' => true, 'id_valid' => true, 'salt_present' => false, 'visitor_cookie' => true]],
+    'a blank salt' => ['home-cards-test', '  ', true, ['id_present' => true, 'id_valid' => true, 'salt_present' => false, 'visitor_cookie' => true]],
+    'no id' => ['', 'test-salt', true, ['id_present' => false, 'id_valid' => false, 'salt_present' => true, 'visitor_cookie' => true]],
+    'a blank id' => ['  ', 'test-salt', true, ['id_present' => false, 'id_valid' => false, 'salt_present' => true, 'visitor_cookie' => true]],
+    'no visitor cookie' => ['home-cards-test', 'test-salt', false, ['id_present' => true, 'id_valid' => true, 'salt_present' => true, 'visitor_cookie' => false]],
 ]);
 
 it('warns about nothing while the switch is off', function (): void {
@@ -146,6 +157,41 @@ it('still answers when the warning about a missing salt cannot be throttled', fu
     expect(fn (): bool => app(HomeCardExperiment::class)->enabled())->not->toThrow(RuntimeException::class)
         ->and(app(HomeCardExperiment::class)->enabled())->toBeFalse();
 });
+
+it('reads the switch, the id and the salt from the environment and is off with an empty salt without them', function (array $environment, array $expected): void {
+    $names = ['HOME_CARDS_EXPERIMENT_ENABLED', 'HOME_CARDS_EXPERIMENT_ID', 'HOME_CARDS_EXPERIMENT_SALT'];
+    $previous = [];
+
+    foreach ($names as $name) {
+        $previous[$name] = [getenv($name), $_ENV[$name] ?? null, $_SERVER[$name] ?? null];
+        putenv(isset($environment[$name]) ? $name.'='.$environment[$name] : $name);
+        unset($_ENV[$name], $_SERVER[$name]);
+    }
+
+    try {
+        $cards = (require base_path('config/home.php'))['cards'];
+    } finally {
+        foreach ($previous as $name => [$process, $env, $server]) {
+            putenv($process === false ? $name : $name.'='.$process);
+
+            if ($env !== null) {
+                $_ENV[$name] = $env;
+            }
+
+            if ($server !== null) {
+                $_SERVER[$name] = $server;
+            }
+        }
+    }
+
+    expect(['enabled' => $cards['enabled'], ...$cards['experiment']])->toBe($expected);
+})->with([
+    'absent' => [[], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
+    'set' => [
+        ['HOME_CARDS_EXPERIMENT_ENABLED' => 'true', 'HOME_CARDS_EXPERIMENT_ID' => 'home-cards-env', 'HOME_CARDS_EXPERIMENT_SALT' => 'env-salt'],
+        ['enabled' => true, 'id' => 'home-cards-env', 'salt' => 'env-salt'],
+    ],
+]);
 
 it('keeps the pools of the configuration equal to the manifest and to the files it names', function (): void {
     $manifest = json_decode((string) file_get_contents(base_path('database/official-sets/home-card-pools.json')), true, 32, JSON_THROW_ON_ERROR);
