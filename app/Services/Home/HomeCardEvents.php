@@ -57,7 +57,7 @@ class HomeCardEvents
 
     /**
      * @param  array<int, array<string, mixed>>  $events
-     * @return array{accepted: int, ignored: int, refused: int, joined: bool}
+     * @return array{accepted: int, ignored: int, refused: int, cohort: string|null}
      */
     public function record(Request $request, ?string $signedContext, array $events): array
     {
@@ -67,22 +67,21 @@ class HomeCardEvents
         try {
             $bindingHash = $this->experiment->bindingHashFor($request);
 
+            $cohort = $bindingHash === null ? null : $this->store->cohort($bindingHash);
+
             if ($bindingHash === null || $this->exclusions->excludes($request)) {
                 $totals[self::IGNORED] = count($events);
                 $this->store->count(array_fill(0, count($events), $this->messageStep($today, 'events_ignored')));
 
-                return [...$totals, 'joined' => false];
+                return [...$totals, 'cohort' => $this->cohortLabel($cohort)];
             }
 
             $context = $this->contexts->read($signedContext, $bindingHash);
-            $cohort = $this->store->cohort($bindingHash);
-            $joined = false;
             $steps = [];
 
             foreach ($events as $event) {
-                if (! $joined && $context !== null && ! isset($cohort['counted']['exposed']) && $this->joins($event, $context, $today)) {
-                    $cohort ??= $this->join($request, $bindingHash, $context, $today);
-                    $joined = ! isset($cohort['counted']['exposed']);
+                if ($cohort === null && $context !== null && $this->joins($event, $context, $today)) {
+                    $cohort = $this->join($request, $bindingHash, $context, $today);
                 }
 
                 $verdict = $this->judge($event, $context, $cohort, $bindingHash, $today);
@@ -97,7 +96,7 @@ class HomeCardEvents
 
             $this->store->count($steps);
 
-            return [...$totals, 'joined' => $joined];
+            return [...$totals, 'cohort' => $this->cohortLabel($cohort)];
         } catch (HomeCardStoreUnavailable $exception) {
             $this->store->reportFailure($exception, 'events_unavailable');
 
@@ -145,6 +144,14 @@ class HomeCardEvents
         } catch (Throwable $exception) {
             $this->store->reportFailure($exception, $metric.'_unavailable');
         }
+    }
+
+    /**
+     * @param  Cohort|null  $cohort
+     */
+    private function cohortLabel(?array $cohort): ?string
+    {
+        return $cohort === null ? null : $this->experiment->id().'|'.$cohort['day'];
     }
 
     /**
@@ -327,7 +334,7 @@ class HomeCardEvents
         $steps = [...$steps, ...$step('started', $name !== 'round_started', $game)];
 
         if (isset($event['round'])) {
-            $steps[] = $this->roundStep($cohort, $bindingHash, 'rounds_started', $game, $event['round']);
+            $steps[] = $this->roundStep($cohort, $bindingHash, 'rounds_started', $game, $event['round'], $name !== 'round_started');
         }
 
         return match ($name) {
@@ -405,13 +412,15 @@ class HomeCardEvents
      * @param  Cohort  $cohort
      * @return Step
      */
-    private function roundStep(array $cohort, string $bindingHash, string $metric, string $game, string $round): array
+    private function roundStep(array $cohort, string $bindingHash, string $metric, string $game, string $round, bool $repaired = false): array
     {
+        $prefix = implode('|', [$cohort['group'], $cohort['gate'], $cohort['language']]).'|';
+
         return [
             'marker' => 'round:'.$bindingHash.':'.$round,
             'field' => $metric,
             'day' => $cohort['day'],
-            'counters' => [implode('|', [$cohort['group'], $cohort['gate'], $cohort['language'], $metric, 'game:'.$game])],
+            'counters' => [$prefix.$metric.'|game:'.$game, ...($repaired ? [$prefix.'repaired_'.$metric.'|'] : [])],
         ];
     }
 
