@@ -1,0 +1,602 @@
+[
+    {
+        "question": "Which device is used to type letters?",
+        "answer": "A keyboard",
+        "options": [
+            "A speaker",
+            "A keyboard",
+            "A printer",
+            "A monitor"
+        ]
+    },
+    {
+        "question": "Which part is often called the \"brain\" of the computer?",
+        "answer": "The CPU",
+        "options": [
+            "The monitor",
+            "The mouse",
+            "The webcam",
+            "The CPU"
+        ]
+    },
+    {
+        "question": "Which device shows pictures and text on a screen?",
+        "answer": "A monitor",
+        "options": [
+            "A monitor",
+            "A keyboard",
+            "A scanner",
+            "A microphone"
+        ]
+    },
+    {
+        "question": "What does \"www\" stand for?",
+        "answer": "World Wide Web",
+        "options": [
+            "Web Wide World",
+            "Wide World Web",
+            "World Web Wide",
+            "World Wide Web"
+        ]
+    },
+    {
+        "question": "Which of these is an input device?",
+        "answer": "A mouse",
+        "options": [
+            "A speaker",
+            "A printer",
+            "A projector",
+            "A mouse"
+        ]
+    },
+    {
+        "question": "Which of these is an output device?",
+        "answer": "A printer",
+        "options": [
+            "A keyboard",
+            "A printer",
+            "A mouse",
+            "A scanner"
+        ]
+    },
+    {
+        "question": "Which unit is the biggest?",
+        "answer": "Gigabyte",
+        "options": [
+            "Megabyte",
+            "Kilobyte",
+            "Gigabyte",
+            "Byte"
+        ]
+    },
+    {
+        "question": "What do we call a program that opens websites?",
+        "answer": "A web browser",
+        "options": [
+            "A web browser",
+            "A compiler",
+            "A spreadsheet",
+            "An antivirus"
+        ]
+    },
+    {
+        "question": "Which memory loses its data when the computer is turned off?",
+        "answer": "RAM",
+        "options": [
+            "A hard disk",
+            "RAM",
+            "A USB flash drive",
+            "An SSD"
+        ]
+    },
+    {
+        "question": "Which of these is the strongest password?",
+        "answer": "Tg7#qL9!wz",
+        "options": [
+            "123456",
+            "Tg7#qL9!wz",
+            "your name",
+            "password"
+        ]
+    },
+    {
+        "question": "What does Wi-Fi let you do?",
+        "answer": "Connect to a network without cables",
+        "options": [
+            "Print photos",
+            "Make a computer faster",
+            "Connect to a network without cables",
+            "Charge a phone"
+        ]
+    },
+    {
+        "question": "Which key deletes the character to the left of the cursor?",
+        "answer": "Backspace",
+        "options": [
+            "Enter",
+            "Shift",
+            "Tab",
+            "Backspace"
+        ]
+    },
+    {
+        "question": "What is an email attachment?",
+        "answer": "A file sent with an email",
+        "options": [
+            "A spam message",
+            "The email subject",
+            "A file sent with an email",
+            "The sender's address"
+        ]
+    },
+    {
+        "question": "Which shortcut usually copies selected text?",
+        "answer": "Ctrl + C",
+        "options": [
+            "Ctrl + Z",
+            "Ctrl + P",
+            "Ctrl + V",
+            "Ctrl + C"
+        ]
+    },
+    {
+        "question": "What is malware?",
+        "answer": "Harmful software",
+        "options": [
+            "Harmful software",
+            "A type of cable",
+            "A fast computer",
+            "A search engine"
+        ]
+    },
+    {
+        "question": "How many bits are in one byte?",
+        "answer": "8",
+        "options": [
+            "2",
+            "4",
+            "8",
+            "16"
+        ]
+    },
+    {
+        "question": "Which file type is usually a picture?",
+        "answer": ".jpg",
+        "options": [
+            ".jpg",
+            ".mp3",
+            ".exe",
+            ".txt"
+        ]
+    },
+    {
+        "question": "What should you do before opening a link from a stranger?",
+        "answer": "Check if it is safe",
+        "options": [
+            "Check if it is safe",
+            "Click it quickly",
+            "Share it with friends",
+            "Enter your password"
+        ]
+    },
+    {
+        "question": "What is \"the cloud\" in computing?",
+        "answer": "Storage and services on the internet",
+        "options": [
+            "A computer virus",
+            "Weather software",
+            "Storage and services on the internet",
+            "A type of monitor"
+        ]
+    },
+    {
+        "question": "Which of these is a search engine?",
+        "answer": "Google Search",
+        "options": [
+            "Microsoft Word",
+            "Google Search",
+            "Excel",
+            "PowerPoint"
+        ]
+    },
+    {
+        "question": "What is phishing?",
+        "answer": "A trick to steal your personal data",
+        "options": [
+            "A type of keyboard",
+            "A fishing game",
+            "A fast internet connection",
+            "A trick to steal your personal data"
+        ]
+    },
+    {
+        "question": "Which is the safest password?",
+        "answer": "M4p!e#Tree92",
+        "options": [
+            "password123",
+            "yourname2010",
+            "M4p!e#Tree92",
+            "qwerty"
+        ]
+    },
+    {
+        "question": "What does \"https\" at the start of a web address mean?",
+        "answer": "The connection is encrypted",
+        "options": [
+            "The site is fast",
+            "The connection is encrypted",
+            "The site has no ads",
+            "The site is free"
+        ]
+    },
+    {
+        "question": "A stranger online asks to meet you. What should you do?",
+        "answer": "Tell a trusted adult",
+        "options": [
+            "Agree to meet",
+            "Tell a trusted adult",
+            "Keep it a secret",
+            "Send your address"
+        ]
+    },
+    {
+        "question": "What is two-factor authentication?",
+        "answer": "A second step to prove it is you",
+        "options": [
+            "A second step to prove it is you",
+            "Two passwords on paper",
+            "Two computers at once",
+            "A double internet connection"
+        ]
+    },
+    {
+        "question": "What is cyberbullying?",
+        "answer": "Being mean to someone online",
+        "options": [
+            "Playing online games",
+            "Sharing homework",
+            "Being mean to someone online",
+            "Fixing computers"
+        ]
+    },
+    {
+        "question": "Which information should you keep private?",
+        "answer": "Your home address",
+        "options": [
+            "Your home address",
+            "Today's weather",
+            "Your favorite color",
+            "A movie you liked"
+        ]
+    },
+    {
+        "question": "Before posting a photo online, you should ___.",
+        "answer": "think about who can see it",
+        "options": [
+            "tag strangers",
+            "add your address",
+            "think about who can see it",
+            "post it immediately"
+        ]
+    },
+    {
+        "question": "What is a computer virus?",
+        "answer": "Harmful software that spreads",
+        "options": [
+            "A sick computer user",
+            "A slow cable",
+            "Harmful software that spreads",
+            "A broken screen"
+        ]
+    },
+    {
+        "question": "What should you do with a suspicious email attachment?",
+        "answer": "Don't open it",
+        "options": [
+            "Reply with your password",
+            "Forward it to friends",
+            "Open it quickly",
+            "Don't open it"
+        ]
+    },
+    {
+        "question": "What is a firewall?",
+        "answer": "A barrier that blocks unwanted traffic",
+        "options": [
+            "A barrier that blocks unwanted traffic",
+            "A wall that stops fire",
+            "A type of cable",
+            "A screen saver"
+        ]
+    },
+    {
+        "question": "Why should you update your apps?",
+        "answer": "To fix security problems",
+        "options": [
+            "To fix security problems",
+            "To make them louder",
+            "To delete your files",
+            "To change your name"
+        ]
+    },
+    {
+        "question": "Which is a sign of a fake website?",
+        "answer": "Spelling mistakes in the web address",
+        "options": [
+            "Fast loading",
+            "A padlock icon",
+            "A clear contact page",
+            "Spelling mistakes in the web address"
+        ]
+    },
+    {
+        "question": "What is a digital footprint?",
+        "answer": "The trail of data you leave online",
+        "options": [
+            "A photo of your foot",
+            "The trail of data you leave online",
+            "A computer mouse",
+            "A type of password"
+        ]
+    },
+    {
+        "question": "\"You won a prize! Click here!\" This message is probably ___.",
+        "answer": "a scam",
+        "options": [
+            "a scam",
+            "a real prize",
+            "a school message",
+            "a game update"
+        ]
+    },
+    {
+        "question": "Who should know your passwords?",
+        "answer": "Only you and a parent",
+        "options": [
+            "Everyone online",
+            "Only you and a parent",
+            "Your friends",
+            "Your classmates"
+        ]
+    },
+    {
+        "question": "Public Wi-Fi in a café is ___.",
+        "answer": "less safe for private things",
+        "options": [
+            "faster than home Wi-Fi",
+            "less safe for private things",
+            "only for games",
+            "always perfectly safe"
+        ]
+    },
+    {
+        "question": "What is a privacy setting?",
+        "answer": "A control over who sees your info",
+        "options": [
+            "A game level",
+            "A volume control",
+            "A screen brightness setting",
+            "A control over who sees your info"
+        ]
+    },
+    {
+        "question": "You see something scary online. What should you do?",
+        "answer": "Close it and tell an adult",
+        "options": [
+            "Share it",
+            "Keep watching",
+            "Close it and tell an adult",
+            "Send it to friends"
+        ]
+    },
+    {
+        "question": "A strong password should have ___.",
+        "answer": "letters, numbers and symbols",
+        "options": [
+            "only your name",
+            "only numbers",
+            "your birthday",
+            "letters, numbers and symbols"
+        ]
+    },
+    {
+        "question": "What is an algorithm?",
+        "answer": "A step-by-step set of instructions",
+        "options": [
+            "A programming error",
+            "A type of computer",
+            "A computer virus",
+            "A step-by-step set of instructions"
+        ]
+    },
+    {
+        "question": "What is a bug in programming?",
+        "answer": "An error in the code",
+        "options": [
+            "A fast program",
+            "An insect in the computer",
+            "An error in the code",
+            "A type of variable"
+        ]
+    },
+    {
+        "question": "What is a variable?",
+        "answer": "A named place to store a value",
+        "options": [
+            "A computer part",
+            "A type of loop",
+            "A fixed number",
+            "A named place to store a value"
+        ]
+    },
+    {
+        "question": "What does a loop do?",
+        "answer": "Repeats instructions",
+        "options": [
+            "Stops the program",
+            "Runs only once",
+            "Deletes data",
+            "Repeats instructions"
+        ]
+    },
+    {
+        "question": "Which structure makes a decision in code?",
+        "answer": "An if statement",
+        "options": [
+            "An if statement",
+            "A loop",
+            "A variable",
+            "A comment"
+        ]
+    },
+    {
+        "question": "What is decimal 5 in binary?",
+        "answer": "101",
+        "options": [
+            "100",
+            "111",
+            "101",
+            "110"
+        ]
+    },
+    {
+        "question": "What is binary 1010 in decimal?",
+        "answer": "10",
+        "options": [
+            "10",
+            "5",
+            "12",
+            "8"
+        ]
+    },
+    {
+        "question": "What is a function?",
+        "answer": "A reusable block of code",
+        "options": [
+            "A keyboard key",
+            "A type of error",
+            "A reusable block of code",
+            "A computer screen"
+        ]
+    },
+    {
+        "question": "Which data type stores true or false?",
+        "answer": "Boolean",
+        "options": [
+            "String",
+            "Integer",
+            "Boolean",
+            "Float"
+        ]
+    },
+    {
+        "question": "Which data type stores text?",
+        "answer": "String",
+        "options": [
+            "Boolean",
+            "String",
+            "Integer",
+            "Float"
+        ]
+    },
+    {
+        "question": "What is debugging?",
+        "answer": "Finding and fixing errors",
+        "options": [
+            "Writing comments",
+            "Buying software",
+            "Turning off a computer",
+            "Finding and fixing errors"
+        ]
+    },
+    {
+        "question": "In most languages, what does \"==\" check?",
+        "answer": "If two values are equal",
+        "options": [
+            "Ends the program",
+            "If two values are equal",
+            "Assigns a value",
+            "Adds two numbers"
+        ]
+    },
+    {
+        "question": "What is 7 % 3 (the remainder)?",
+        "answer": "1",
+        "options": [
+            "1",
+            "0",
+            "3",
+            "2"
+        ]
+    },
+    {
+        "question": "Which of these is a programming language?",
+        "answer": "Python",
+        "options": [
+            "Python",
+            "Excel",
+            "Chrome",
+            "Photoshop"
+        ]
+    },
+    {
+        "question": "What is an array (list)?",
+        "answer": "An ordered collection of values",
+        "options": [
+            "A single number",
+            "An ordered collection of values",
+            "An error message",
+            "A type of loop"
+        ]
+    },
+    {
+        "question": "What does a compiler or interpreter do?",
+        "answer": "Translates or runs code",
+        "options": [
+            "Stores files",
+            "Draws pictures",
+            "Connects to Wi-Fi",
+            "Translates or runs code"
+        ]
+    },
+    {
+        "question": "What is pseudocode?",
+        "answer": "Plain-language steps of a program",
+        "options": [
+            "A computer virus",
+            "Plain-language steps of a program",
+            "A broken program",
+            "A secret password"
+        ]
+    },
+    {
+        "question": "What does \"input\" mean in a program?",
+        "answer": "Data given to the program",
+        "options": [
+            "A loop",
+            "Data given to the program",
+            "Data the program shows",
+            "An error"
+        ]
+    },
+    {
+        "question": "In a flowchart, which shape usually means a decision?",
+        "answer": "A diamond",
+        "options": [
+            "A diamond",
+            "An arrow",
+            "A circle",
+            "A rectangle"
+        ]
+    },
+    {
+        "question": "x = 3; x = x + 2; print(x). What is printed?",
+        "answer": "5",
+        "options": [
+            "2",
+            "32",
+            "5",
+            "3"
+        ]
+    }
+]

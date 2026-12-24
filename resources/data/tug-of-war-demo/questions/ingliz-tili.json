@@ -137,6 +137,9 @@
             "Fast",
             "Late",
             "Long"
+        ],
+        "locales": [
+            "uz"
         ]
     },
     {
@@ -217,6 +220,9 @@
             "O'qituvchi",
             "Shifokor",
             "Haydovchi"
+        ],
+        "locales": [
+            "uz"
         ]
     },
     {
@@ -256,7 +262,7 @@
             "I has a car",
             "I have a car",
             "I having a car",
-            "I had a car"
+            "I haves a car"
         ]
     },
     {
@@ -340,7 +346,7 @@
         ]
     },
     {
-        "question": "Opposite of 'old' is:",
+        "question": "Opposite of 'old' (talking about a person) is:",
         "answer": "Young",
         "options": [
             "New",
@@ -363,10 +369,10 @@
         "question": "Choose the correct form:",
         "answer": "Do you like coffee",
         "options": [
-            "You like coffee",
+            "Does you like coffee",
             "Do you like coffee",
             "Like you coffee",
-            "You do like coffee"
+            "Do you likes coffee"
         ]
     },
     {
@@ -377,6 +383,9 @@
             "Do'st",
             "Dushman",
             "Qarindosh"
+        ],
+        "locales": [
+            "uz"
         ]
     },
     {
@@ -436,7 +445,7 @@
             "She have a pen",
             "She has a pen",
             "She having a pen",
-            "She had a pen"
+            "She is have a pen"
         ]
     },
     {
@@ -446,7 +455,7 @@
             "Close",
             "Open",
             "Big",
-            "Shut"
+            "Read"
         ]
     },
     {
@@ -467,6 +476,9 @@
             "I learn English",
             "I learned English",
             "I will learn English"
+        ],
+        "locales": [
+            "uz"
         ]
     }
 ]

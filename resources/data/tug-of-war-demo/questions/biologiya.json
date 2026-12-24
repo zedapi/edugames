@@ -200,7 +200,7 @@
         ]
     },
     {
-        "question": "DNK qayerda joylashgan",
+        "question": "DNKning asosiy qismi hujayraning qayerida joylashgan",
         "answer": "Yadroda",
         "options": [
             "Sitoplazmada",
@@ -376,11 +376,11 @@
             "Avtotrof",
             "Geterotrof",
             "Fotosintez",
-            "Parazit emas"
+            "Xemosintez"
         ]
     },
     {
-        "question": "Qaysi a’zo organizmdan chiqindilarni chiqaradi",
+        "question": "Qaysi a’zo siydik hosil qiladi",
         "answer": "Buyrak",
         "options": [
             "Yurak",

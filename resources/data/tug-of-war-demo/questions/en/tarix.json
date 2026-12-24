@@ -1,0 +1,242 @@
+[
+    {
+        "question": "Which ancient people built the pyramids at Giza?",
+        "answer": "The Egyptians",
+        "options": [
+            "The Romans",
+            "The Greeks",
+            "The Egyptians",
+            "The Maya"
+        ]
+    },
+    {
+        "question": "Who sailed for Spain and reached America in 1492?",
+        "answer": "Christopher Columbus",
+        "options": [
+            "Christopher Columbus",
+            "Vasco da Gama",
+            "Ferdinand Magellan",
+            "Marco Polo"
+        ]
+    },
+    {
+        "question": "Which city was buried by the eruption of Vesuvius in AD 79?",
+        "answer": "Pompeii",
+        "options": [
+            "Athens",
+            "Carthage",
+            "Alexandria",
+            "Pompeii"
+        ]
+    },
+    {
+        "question": "Where were the ancient Olympic Games held?",
+        "answer": "Olympia",
+        "options": [
+            "Athens",
+            "Olympia",
+            "Sparta",
+            "Rome"
+        ]
+    },
+    {
+        "question": "Who developed printing with movable metal type in Europe around 1450?",
+        "answer": "Johannes Gutenberg",
+        "options": [
+            "Johannes Gutenberg",
+            "Leonardo da Vinci",
+            "Galileo Galilei",
+            "Isaac Newton"
+        ]
+    },
+    {
+        "question": "Who was the first human to travel into space?",
+        "answer": "Yuri Gagarin",
+        "options": [
+            "Neil Armstrong",
+            "Buzz Aldrin",
+            "Yuri Gagarin",
+            "John Glenn"
+        ]
+    },
+    {
+        "question": "Which writing system was used in ancient Mesopotamia?",
+        "answer": "Cuneiform",
+        "options": [
+            "The Latin alphabet",
+            "Cuneiform",
+            "Braille",
+            "The Cyrillic alphabet"
+        ]
+    },
+    {
+        "question": "In which country was paper invented?",
+        "answer": "China",
+        "options": [
+            "Egypt",
+            "Greece",
+            "Italy",
+            "China"
+        ]
+    },
+    {
+        "question": "Whose expedition made the first voyage around the world?",
+        "answer": "Ferdinand Magellan",
+        "options": [
+            "Christopher Columbus",
+            "Ferdinand Magellan",
+            "Vasco da Gama",
+            "James Cook"
+        ]
+    },
+    {
+        "question": "Which Roman emperor had a famous wall built in northern Britain?",
+        "answer": "Hadrian",
+        "options": [
+            "Nero",
+            "Augustus",
+            "Hadrian",
+            "Constantine"
+        ]
+    },
+    {
+        "question": "Which ancient Greek city is famous for its democracy?",
+        "answer": "Athens",
+        "options": [
+            "Sparta",
+            "Troy",
+            "Delphi",
+            "Athens"
+        ]
+    },
+    {
+        "question": "In which year did the French Revolution begin?",
+        "answer": "1789",
+        "options": [
+            "1789",
+            "1492",
+            "1815",
+            "1914"
+        ]
+    },
+    {
+        "question": "Which king of Macedon built an empire stretching to India?",
+        "answer": "Alexander the Great",
+        "options": [
+            "Julius Caesar",
+            "Alexander the Great",
+            "Genghis Khan",
+            "Charlemagne"
+        ]
+    },
+    {
+        "question": "In which year did the First World War begin?",
+        "answer": "1914",
+        "options": [
+            "1905",
+            "1918",
+            "1939",
+            "1914"
+        ]
+    },
+    {
+        "question": "Who reached India by sailing around Africa in 1498?",
+        "answer": "Vasco da Gama",
+        "options": [
+            "Vasco da Gama",
+            "Christopher Columbus",
+            "Bartolomeu Dias",
+            "James Cook"
+        ]
+    },
+    {
+        "question": "Which ancient people built the Colosseum?",
+        "answer": "The Romans",
+        "options": [
+            "The Greeks",
+            "The Egyptians",
+            "The Romans",
+            "The Persians"
+        ]
+    },
+    {
+        "question": "Who greatly improved the steam engine in the 18th century?",
+        "answer": "James Watt",
+        "options": [
+            "Thomas Edison",
+            "Alexander Graham Bell",
+            "Michael Faraday",
+            "James Watt"
+        ]
+    },
+    {
+        "question": "Who invented the phonograph in 1877?",
+        "answer": "Thomas Edison",
+        "options": [
+            "Alexander Graham Bell",
+            "Thomas Edison",
+            "Nikola Tesla",
+            "Guglielmo Marconi"
+        ]
+    },
+    {
+        "question": "Which people built the mountain city of Machu Picchu?",
+        "answer": "The Inca",
+        "options": [
+            "The Inca",
+            "The Maya",
+            "The Aztecs",
+            "The Olmecs"
+        ]
+    },
+    {
+        "question": "Ancient Mesopotamia lay between which two rivers?",
+        "answer": "Tigris and Euphrates",
+        "options": [
+            "Nile and Congo",
+            "Indus and Ganges",
+            "Tigris and Euphrates",
+            "Danube and Rhine"
+        ]
+    },
+    {
+        "question": "In which year did the Berlin Wall fall?",
+        "answer": "1989",
+        "options": [
+            "1989",
+            "1961",
+            "1975",
+            "2001"
+        ]
+    },
+    {
+        "question": "Which Venetian traveller’s book made China known to many Europeans?",
+        "answer": "Marco Polo",
+        "options": [
+            "Christopher Columbus",
+            "Ferdinand Magellan",
+            "Amerigo Vespucci",
+            "Marco Polo"
+        ]
+    },
+    {
+        "question": "What were the medieval seafarers from Scandinavia called?",
+        "answer": "Vikings",
+        "options": [
+            "Phoenicians",
+            "Mongols",
+            "Vikings",
+            "Aztecs"
+        ]
+    },
+    {
+        "question": "In which year did people first walk on the Moon?",
+        "answer": "1969",
+        "options": [
+            "1957",
+            "1969",
+            "1961",
+            "1975"
+        ]
+    }
+]

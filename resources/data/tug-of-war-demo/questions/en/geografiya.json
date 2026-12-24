@@ -1,0 +1,602 @@
+[
+    {
+        "question": "What is a very high landform with steep sides?",
+        "answer": "A mountain",
+        "options": [
+            "A mountain",
+            "A beach",
+            "A valley",
+            "A plain"
+        ]
+    },
+    {
+        "question": "What is a large area of flat land?",
+        "answer": "A plain",
+        "options": [
+            "A cliff",
+            "A canyon",
+            "A plain",
+            "A mountain"
+        ]
+    },
+    {
+        "question": "What do we call land with water all around it?",
+        "answer": "An island",
+        "options": [
+            "A peninsula",
+            "A valley",
+            "A plateau",
+            "An island"
+        ]
+    },
+    {
+        "question": "What is land surrounded by water on three sides?",
+        "answer": "A peninsula",
+        "options": [
+            "A delta",
+            "An island",
+            "A desert",
+            "A peninsula"
+        ]
+    },
+    {
+        "question": "What is the low land between hills or mountains?",
+        "answer": "A valley",
+        "options": [
+            "A cliff",
+            "A valley",
+            "A peak",
+            "A plateau"
+        ]
+    },
+    {
+        "question": "Where does a river begin?",
+        "answer": "At its source",
+        "options": [
+            "At its bank",
+            "At its source",
+            "At its mouth",
+            "At its delta"
+        ]
+    },
+    {
+        "question": "Where does a river end and meet the sea or a lake?",
+        "answer": "At its mouth",
+        "options": [
+            "At its bed",
+            "At its source",
+            "At its bank",
+            "At its mouth"
+        ]
+    },
+    {
+        "question": "What is the longest river in Africa?",
+        "answer": "The Nile",
+        "options": [
+            "The Nile",
+            "The Congo",
+            "The Zambezi",
+            "The Niger"
+        ]
+    },
+    {
+        "question": "Which river flows through Uzbekistan toward the Aral Sea?",
+        "answer": "The Amu Darya",
+        "options": [
+            "The Ganges",
+            "The Danube",
+            "The Amu Darya",
+            "The Volga"
+        ]
+    },
+    {
+        "question": "What is a huge body of salt water called?",
+        "answer": "An ocean",
+        "options": [
+            "A pond",
+            "An ocean",
+            "A stream",
+            "A river"
+        ]
+    },
+    {
+        "question": "A mountain that can erupt is a ___.",
+        "answer": "volcano",
+        "options": [
+            "dune",
+            "canyon",
+            "glacier",
+            "volcano"
+        ]
+    },
+    {
+        "question": "A slowly moving river of ice is a ___.",
+        "answer": "glacier",
+        "options": [
+            "dune",
+            "delta",
+            "glacier",
+            "geyser"
+        ]
+    },
+    {
+        "question": "A hill of sand made by the wind is a ___.",
+        "answer": "dune",
+        "options": [
+            "ridge",
+            "delta",
+            "glacier",
+            "dune"
+        ]
+    },
+    {
+        "question": "What is a high, flat area of land?",
+        "answer": "A plateau",
+        "options": [
+            "A valley",
+            "A plateau",
+            "A delta",
+            "A bay"
+        ]
+    },
+    {
+        "question": "What do we call a deep valley with steep sides cut by a river?",
+        "answer": "A canyon",
+        "options": [
+            "A dune",
+            "A plain",
+            "A canyon",
+            "A bay"
+        ]
+    },
+    {
+        "question": "Which is the highest mountain in the world?",
+        "answer": "Mount Everest",
+        "options": [
+            "Kilimanjaro",
+            "Mount Everest",
+            "Mont Blanc",
+            "Elbrus"
+        ]
+    },
+    {
+        "question": "A ___ is a part of the sea that curves into the land.",
+        "answer": "bay",
+        "options": [
+            "bay",
+            "peninsula",
+            "plateau",
+            "valley"
+        ]
+    },
+    {
+        "question": "Land at a river mouth formed from mud and sand is a ___.",
+        "answer": "delta",
+        "options": [
+            "delta",
+            "canyon",
+            "cliff",
+            "dune"
+        ]
+    },
+    {
+        "question": "Which is the largest desert in Africa?",
+        "answer": "The Sahara",
+        "options": [
+            "The Sahara",
+            "The Kyzylkum",
+            "The Kalahari",
+            "The Gobi"
+        ]
+    },
+    {
+        "question": "A small river that flows into a bigger river is a ___.",
+        "answer": "tributary",
+        "options": [
+            "delta",
+            "glacier",
+            "tributary",
+            "canyon"
+        ]
+    },
+    {
+        "question": "Which country's flag has a red maple leaf?",
+        "answer": "Canada",
+        "options": [
+            "Canada",
+            "Japan",
+            "Turkey",
+            "Switzerland"
+        ]
+    },
+    {
+        "question": "Which country's flag is white with a red circle?",
+        "answer": "Japan",
+        "options": [
+            "China",
+            "Japan",
+            "Canada",
+            "South Korea"
+        ]
+    },
+    {
+        "question": "Which country's flag is called the Stars and Stripes?",
+        "answer": "The United States",
+        "options": [
+            "France",
+            "Italy",
+            "The United States",
+            "Brazil"
+        ]
+    },
+    {
+        "question": "Which flag has blue, white and green stripes, a crescent and 12 stars?",
+        "answer": "Uzbekistan",
+        "options": [
+            "Kazakhstan",
+            "Turkmenistan",
+            "Uzbekistan",
+            "Tajikistan"
+        ]
+    },
+    {
+        "question": "Which flag is sky blue with a golden sun and a flying eagle?",
+        "answer": "Kazakhstan",
+        "options": [
+            "Uzbekistan",
+            "Kazakhstan",
+            "Kyrgyzstan",
+            "Mongolia"
+        ]
+    },
+    {
+        "question": "Which flag is red with a yellow sun with 40 rays in the center?",
+        "answer": "Kyrgyzstan",
+        "options": [
+            "Kyrgyzstan",
+            "China",
+            "Vietnam",
+            "Turkey"
+        ]
+    },
+    {
+        "question": "Which country's flag is red with a white crescent and star?",
+        "answer": "Turkey",
+        "options": [
+            "Pakistan",
+            "Algeria",
+            "Malaysia",
+            "Turkey"
+        ]
+    },
+    {
+        "question": "Which flag is green with a yellow diamond and a blue globe?",
+        "answer": "Brazil",
+        "options": [
+            "Argentina",
+            "Brazil",
+            "Mexico",
+            "Portugal"
+        ]
+    },
+    {
+        "question": "Which flag has vertical blue, white and red stripes?",
+        "answer": "France",
+        "options": [
+            "The Netherlands",
+            "Italy",
+            "Russia",
+            "France"
+        ]
+    },
+    {
+        "question": "Which flag has vertical green, white and red stripes and nothing else?",
+        "answer": "Italy",
+        "options": [
+            "Germany",
+            "France",
+            "Ireland",
+            "Italy"
+        ]
+    },
+    {
+        "question": "Which flag has horizontal black, red and gold stripes?",
+        "answer": "Germany",
+        "options": [
+            "Belgium",
+            "Russia",
+            "Germany",
+            "Spain"
+        ]
+    },
+    {
+        "question": "What is the capital of Italy?",
+        "answer": "Rome",
+        "options": [
+            "Venice",
+            "Milan",
+            "Rome",
+            "Naples"
+        ]
+    },
+    {
+        "question": "What is the capital of France?",
+        "answer": "Paris",
+        "options": [
+            "Paris",
+            "Nice",
+            "Lyon",
+            "Marseille"
+        ]
+    },
+    {
+        "question": "In which country is the city of Samarkand?",
+        "answer": "Uzbekistan",
+        "options": [
+            "Kazakhstan",
+            "Afghanistan",
+            "Uzbekistan",
+            "Iran"
+        ]
+    },
+    {
+        "question": "Which country is the largest by area?",
+        "answer": "Russia",
+        "options": [
+            "Canada",
+            "The United States",
+            "China",
+            "Russia"
+        ]
+    },
+    {
+        "question": "Which country is shaped like a boot?",
+        "answer": "Italy",
+        "options": [
+            "Spain",
+            "Chile",
+            "Greece",
+            "Italy"
+        ]
+    },
+    {
+        "question": "In which country do kangaroos live in the wild?",
+        "answer": "Australia",
+        "options": [
+            "Australia",
+            "Egypt",
+            "Brazil",
+            "India"
+        ]
+    },
+    {
+        "question": "In which country is the Taj Mahal?",
+        "answer": "India",
+        "options": [
+            "Pakistan",
+            "India",
+            "Nepal",
+            "Iran"
+        ]
+    },
+    {
+        "question": "In which country is the city of Kyoto?",
+        "answer": "Japan",
+        "options": [
+            "Japan",
+            "South Korea",
+            "Vietnam",
+            "China"
+        ]
+    },
+    {
+        "question": "Which country's flag has a red circle on a green background?",
+        "answer": "Bangladesh",
+        "options": [
+            "Japan",
+            "Bangladesh",
+            "Pakistan",
+            "Nigeria"
+        ]
+    },
+    {
+        "question": "What is the capital of Australia?",
+        "answer": "Canberra",
+        "options": [
+            "Perth",
+            "Melbourne",
+            "Sydney",
+            "Canberra"
+        ]
+    },
+    {
+        "question": "What is the capital of Canada?",
+        "answer": "Ottawa",
+        "options": [
+            "Montreal",
+            "Vancouver",
+            "Ottawa",
+            "Toronto"
+        ]
+    },
+    {
+        "question": "What is the capital of Turkey?",
+        "answer": "Ankara",
+        "options": [
+            "Izmir",
+            "Ankara",
+            "Antalya",
+            "Istanbul"
+        ]
+    },
+    {
+        "question": "What is the capital of Brazil?",
+        "answer": "Brasília",
+        "options": [
+            "Rio de Janeiro",
+            "São Paulo",
+            "Salvador",
+            "Brasília"
+        ]
+    },
+    {
+        "question": "What is the capital of Kazakhstan?",
+        "answer": "Astana",
+        "options": [
+            "Shymkent",
+            "Astana",
+            "Almaty",
+            "Karaganda"
+        ]
+    },
+    {
+        "question": "What is the capital of Switzerland?",
+        "answer": "Bern",
+        "options": [
+            "Zurich",
+            "Basel",
+            "Bern",
+            "Geneva"
+        ]
+    },
+    {
+        "question": "What is the capital of Morocco?",
+        "answer": "Rabat",
+        "options": [
+            "Fez",
+            "Marrakesh",
+            "Casablanca",
+            "Rabat"
+        ]
+    },
+    {
+        "question": "What is the capital of New Zealand?",
+        "answer": "Wellington",
+        "options": [
+            "Wellington",
+            "Christchurch",
+            "Auckland",
+            "Queenstown"
+        ]
+    },
+    {
+        "question": "What is the capital of Vietnam?",
+        "answer": "Hanoi",
+        "options": [
+            "Ho Chi Minh City",
+            "Da Nang",
+            "Hanoi",
+            "Hue"
+        ]
+    },
+    {
+        "question": "What is the capital of Nigeria?",
+        "answer": "Abuja",
+        "options": [
+            "Kano",
+            "Abuja",
+            "Ibadan",
+            "Lagos"
+        ]
+    },
+    {
+        "question": "What is the capital of South Korea?",
+        "answer": "Seoul",
+        "options": [
+            "Daegu",
+            "Seoul",
+            "Incheon",
+            "Busan"
+        ]
+    },
+    {
+        "question": "What is the capital of Kyrgyzstan?",
+        "answer": "Bishkek",
+        "options": [
+            "Bishkek",
+            "Karakol",
+            "Osh",
+            "Naryn"
+        ]
+    },
+    {
+        "question": "What is the capital of Spain?",
+        "answer": "Madrid",
+        "options": [
+            "Madrid",
+            "Barcelona",
+            "Valencia",
+            "Seville"
+        ]
+    },
+    {
+        "question": "What is the capital of Pakistan?",
+        "answer": "Islamabad",
+        "options": [
+            "Islamabad",
+            "Peshawar",
+            "Lahore",
+            "Karachi"
+        ]
+    },
+    {
+        "question": "What is the capital of Tajikistan?",
+        "answer": "Dushanbe",
+        "options": [
+            "Bokhtar",
+            "Kulob",
+            "Dushanbe",
+            "Khujand"
+        ]
+    },
+    {
+        "question": "What is the capital of Argentina?",
+        "answer": "Buenos Aires",
+        "options": [
+            "Rosario",
+            "Buenos Aires",
+            "Córdoba",
+            "Mendoza"
+        ]
+    },
+    {
+        "question": "What is the capital of Egypt?",
+        "answer": "Cairo",
+        "options": [
+            "Alexandria",
+            "Giza",
+            "Luxor",
+            "Cairo"
+        ]
+    },
+    {
+        "question": "What is the capital of Germany?",
+        "answer": "Berlin",
+        "options": [
+            "Frankfurt",
+            "Munich",
+            "Hamburg",
+            "Berlin"
+        ]
+    },
+    {
+        "question": "What is the capital of Japan?",
+        "answer": "Tokyo",
+        "options": [
+            "Tokyo",
+            "Kyoto",
+            "Yokohama",
+            "Osaka"
+        ]
+    },
+    {
+        "question": "What is the capital of Turkmenistan?",
+        "answer": "Ashgabat",
+        "options": [
+            "Dashoguz",
+            "Mary",
+            "Ashgabat",
+            "Türkmenabat"
+        ]
+    }
+]

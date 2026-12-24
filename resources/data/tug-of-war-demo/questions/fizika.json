@@ -160,7 +160,7 @@
         ]
     },
     {
-        "question": "Modda holatlari nechta",
+        "question": "Suv tabiatda nechta agregat holatda uchraydi",
         "answer": "3 ta",
         "options": [
             "2 ta",
@@ -224,7 +224,7 @@
         "answer": "Quyosh",
         "options": [
             "Oy",
-            "Yulduz",
+            "Ko'zgu",
             "Quyosh",
             "Bulut"
         ]

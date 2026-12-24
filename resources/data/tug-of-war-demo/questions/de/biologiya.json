@@ -1,0 +1,202 @@
+[
+    {
+        "question": "Welches Organ pumpt das Blut durch den Körper?",
+        "answer": "Das Herz",
+        "options": [
+            "Die Leber",
+            "Die Lunge",
+            "Das Herz",
+            "Der Magen"
+        ]
+    },
+    {
+        "question": "Mit welchem Organ atmen wir?",
+        "answer": "Mit der Lunge",
+        "options": [
+            "Mit dem Herzen",
+            "Mit den Nieren",
+            "Mit der Lunge",
+            "Mit der Leber"
+        ]
+    },
+    {
+        "question": "Welche Knochen schützen das Gehirn?",
+        "answer": "Die Schädelknochen",
+        "options": [
+            "Die Schädelknochen",
+            "Die Rippen",
+            "Die Beckenknochen",
+            "Die Fingerknochen"
+        ]
+    },
+    {
+        "question": "Wie viele Knochen hat ein erwachsener Mensch ungefähr?",
+        "answer": "Rund 206",
+        "options": [
+            "Rund 50",
+            "Rund 206",
+            "Rund 100",
+            "Rund 500"
+        ]
+    },
+    {
+        "question": "Welches Gas braucht unser Körper aus der Atemluft?",
+        "answer": "Sauerstoff",
+        "options": [
+            "Kohlenstoffdioxid",
+            "Helium",
+            "Sauerstoff",
+            "Wasserstoff"
+        ]
+    },
+    {
+        "question": "Welches Organ steuert unsere Gedanken und Bewegungen?",
+        "answer": "Das Gehirn",
+        "options": [
+            "Das Herz",
+            "Der Magen",
+            "Die Haut",
+            "Das Gehirn"
+        ]
+    },
+    {
+        "question": "Welche Blutgefäße führen das Blut vom Herzen weg?",
+        "answer": "Die Arterien",
+        "options": [
+            "Die Arterien",
+            "Die Venen",
+            "Die Nerven",
+            "Die Sehnen"
+        ]
+    },
+    {
+        "question": "Wo gelangen die meisten Nährstoffe aus der Nahrung ins Blut?",
+        "answer": "Im Dünndarm",
+        "options": [
+            "Im Magen",
+            "In der Speiseröhre",
+            "Im Dünndarm",
+            "Im Mund"
+        ]
+    },
+    {
+        "question": "Welches ist das größte Organ des Menschen?",
+        "answer": "Die Haut",
+        "options": [
+            "Das Herz",
+            "Die Lunge",
+            "Das Gehirn",
+            "Die Haut"
+        ]
+    },
+    {
+        "question": "Was transportieren die roten Blutkörperchen vor allem?",
+        "answer": "Sauerstoff",
+        "options": [
+            "Verdauungssäfte",
+            "Sauerstoff",
+            "Nervensignale",
+            "Fett"
+        ]
+    },
+    {
+        "question": "Mit welchem Sinnesorgan riechen wir?",
+        "answer": "Mit der Nase",
+        "options": [
+            "Mit der Zunge",
+            "Mit der Nase",
+            "Mit den Ohren",
+            "Mit der Haut"
+        ]
+    },
+    {
+        "question": "Was verbindet die Muskeln mit den Knochen?",
+        "answer": "Die Sehnen",
+        "options": [
+            "Die Sehnen",
+            "Die Bänder",
+            "Die Nerven",
+            "Die Adern"
+        ]
+    },
+    {
+        "question": "Welche Organe reinigen das Blut und bilden den Harn?",
+        "answer": "Die Nieren",
+        "options": [
+            "Die Lungen",
+            "Der Magen",
+            "Das Herz",
+            "Die Nieren"
+        ]
+    },
+    {
+        "question": "Welches System des Körpers bekämpft Krankheitserreger?",
+        "answer": "Das Immunsystem",
+        "options": [
+            "Das Verdauungssystem",
+            "Das Skelett",
+            "Das Immunsystem",
+            "Die Muskulatur"
+        ]
+    },
+    {
+        "question": "Welches Vitamin kann die Haut mithilfe von Sonnenlicht bilden?",
+        "answer": "Vitamin D",
+        "options": [
+            "Vitamin D",
+            "Vitamin C",
+            "Vitamin A",
+            "Vitamin B12"
+        ]
+    },
+    {
+        "question": "Wie hoch ist die normale Körpertemperatur eines Menschen?",
+        "answer": "Etwa 37 °C",
+        "options": [
+            "Etwa 37 °C",
+            "Etwa 30 °C",
+            "Etwa 40 °C",
+            "Etwa 42 °C"
+        ]
+    },
+    {
+        "question": "Mit welchen Zähnen zermahlen wir die Nahrung?",
+        "answer": "Mit den Backenzähnen",
+        "options": [
+            "Mit den Schneidezähnen",
+            "Mit den Eckzähnen",
+            "Mit der Zungenspitze",
+            "Mit den Backenzähnen"
+        ]
+    },
+    {
+        "question": "Wo beginnt die Verdauung?",
+        "answer": "Im Mund",
+        "options": [
+            "Im Magen",
+            "Im Mund",
+            "Im Dünndarm",
+            "In der Leber"
+        ]
+    },
+    {
+        "question": "Wie nennt man die Zahl der Herzschläge pro Minute?",
+        "answer": "Den Puls",
+        "options": [
+            "Den Blutdruck",
+            "Die Atemfrequenz",
+            "Den Reflex",
+            "Den Puls"
+        ]
+    },
+    {
+        "question": "Welcher Nährstoff hilft beim Aufbau der Muskeln?",
+        "answer": "Eiweiß",
+        "options": [
+            "Zucker",
+            "Eiweiß",
+            "Ballaststoffe",
+            "Wasser"
+        ]
+    }
+]

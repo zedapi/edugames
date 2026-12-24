@@ -1,0 +1,242 @@
+[
+    {
+        "question": "Wie lautet die chemische Formel von Wasser?",
+        "answer": "H₂O",
+        "options": [
+            "H₂O",
+            "H₂O₂",
+            "CO₂",
+            "NH₃"
+        ]
+    },
+    {
+        "question": "Welches Teilchen im Atom ist negativ geladen?",
+        "answer": "Elektron",
+        "options": [
+            "Proton",
+            "Neutron",
+            "Elektron",
+            "Atomkern"
+        ]
+    },
+    {
+        "question": "Welches chemische Zeichen hat Gold?",
+        "answer": "Au",
+        "options": [
+            "Ag",
+            "Au",
+            "Gd",
+            "Cu"
+        ]
+    },
+    {
+        "question": "Welches Gas nehmen Pflanzen für die Fotosynthese auf?",
+        "answer": "Kohlenstoffdioxid (CO₂)",
+        "options": [
+            "Sauerstoff (O₂)",
+            "Stickstoff (N₂)",
+            "Wasserstoff (H₂)",
+            "Kohlenstoffdioxid (CO₂)"
+        ]
+    },
+    {
+        "question": "Welche Formel hat der Hauptbestandteil von Kochsalz?",
+        "answer": "NaCl",
+        "options": [
+            "KCl",
+            "CaCO₃",
+            "NaCl",
+            "Na₂CO₃"
+        ]
+    },
+    {
+        "question": "Welches chemische Element ist das leichteste?",
+        "answer": "Wasserstoff",
+        "options": [
+            "Wasserstoff",
+            "Helium",
+            "Sauerstoff",
+            "Kohlenstoff"
+        ]
+    },
+    {
+        "question": "Welches Metall ist bei Zimmertemperatur flüssig?",
+        "answer": "Quecksilber",
+        "options": [
+            "Eisen",
+            "Aluminium",
+            "Kupfer",
+            "Quecksilber"
+        ]
+    },
+    {
+        "question": "Welchen pH-Wert hat eine neutrale Lösung bei 25 °C?",
+        "answer": "7",
+        "options": [
+            "0",
+            "7",
+            "1",
+            "14"
+        ]
+    },
+    {
+        "question": "Welches Gas hat den größten Anteil an der Erdatmosphäre?",
+        "answer": "Stickstoff",
+        "options": [
+            "Sauerstoff",
+            "Kohlenstoffdioxid",
+            "Stickstoff",
+            "Argon"
+        ]
+    },
+    {
+        "question": "Welcher Forscher ist für das Periodensystem berühmt?",
+        "answer": "Dmitri Mendelejew",
+        "options": [
+            "Isaac Newton",
+            "Albert Einstein",
+            "Charles Darwin",
+            "Dmitri Mendelejew"
+        ]
+    },
+    {
+        "question": "Aus Atomen welches Elements besteht ein Diamant?",
+        "answer": "Kohlenstoff",
+        "options": [
+            "Kohlenstoff",
+            "Silicium",
+            "Sauerstoff",
+            "Eisen"
+        ]
+    },
+    {
+        "question": "Welches Gas lässt Eisen zusammen mit Wasser rosten?",
+        "answer": "Sauerstoff",
+        "options": [
+            "Stickstoff",
+            "Sauerstoff",
+            "Helium",
+            "Wasserstoff"
+        ]
+    },
+    {
+        "question": "Wie lautet die Formel von Kohlenstoffdioxid?",
+        "answer": "CO₂",
+        "options": [
+            "CO",
+            "C₂H₂",
+            "O₃",
+            "CO₂"
+        ]
+    },
+    {
+        "question": "Welches Element hat das Zeichen Fe?",
+        "answer": "Eisen",
+        "options": [
+            "Fluor",
+            "Eisen",
+            "Blei",
+            "Phosphor"
+        ]
+    },
+    {
+        "question": "Was befindet sich im Zentrum eines Atoms?",
+        "answer": "Der Atomkern",
+        "options": [
+            "Der Atomkern",
+            "Ein Elektron",
+            "Ein Molekül",
+            "Ein Ion"
+        ]
+    },
+    {
+        "question": "Welche Teilchen im Atomkern gibt die Ordnungszahl an?",
+        "answer": "Die Protonen",
+        "options": [
+            "Die Neutronen",
+            "Protonen und Neutronen",
+            "Die Protonen",
+            "Die Moleküle"
+        ]
+    },
+    {
+        "question": "Wie heißt der Übergang von gasförmig zu flüssig?",
+        "answer": "Kondensieren",
+        "options": [
+            "Verdampfen",
+            "Kondensieren",
+            "Schmelzen",
+            "Sublimieren"
+        ]
+    },
+    {
+        "question": "Was davon ist eine chemische Reaktion?",
+        "answer": "Holz verbrennt",
+        "options": [
+            "Eis schmilzt",
+            "Glas zerbricht",
+            "Wasser siedet",
+            "Holz verbrennt"
+        ]
+    },
+    {
+        "question": "Wie lautet die Formel von Ammoniak?",
+        "answer": "NH₃",
+        "options": [
+            "NO₂",
+            "N₂O",
+            "NH₃",
+            "HNO₃"
+        ]
+    },
+    {
+        "question": "Wie lautet die Formel von Methan?",
+        "answer": "CH₄",
+        "options": [
+            "CH₄",
+            "C₂H₆",
+            "C₂H₄",
+            "CH₃OH"
+        ]
+    },
+    {
+        "question": "Welches Gas entsteht, wenn Zink mit Salzsäure reagiert?",
+        "answer": "Wasserstoff",
+        "options": [
+            "Sauerstoff",
+            "Wasserstoff",
+            "Chlor",
+            "Stickstoff"
+        ]
+    },
+    {
+        "question": "Wie nennt man eine Reaktion, die Wärme abgibt?",
+        "answer": "Exotherm",
+        "options": [
+            "Endotherm",
+            "Isotherm",
+            "Exotherm",
+            "Elektrolytisch"
+        ]
+    },
+    {
+        "question": "Welche Farbe nimmt blaues Lackmuspapier in Säure an?",
+        "answer": "Rot",
+        "options": [
+            "Grün",
+            "Gelb",
+            "Es bleibt blau",
+            "Rot"
+        ]
+    },
+    {
+        "question": "Welches dieser Elemente ist ein Edelgas?",
+        "answer": "Neon",
+        "options": [
+            "Neon",
+            "Stickstoff",
+            "Sauerstoff",
+            "Chlor"
+        ]
+    }
+]

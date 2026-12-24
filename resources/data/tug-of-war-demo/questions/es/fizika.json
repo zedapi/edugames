@@ -1,0 +1,202 @@
+[
+    {
+        "question": "¿Qué es una fuerza?",
+        "answer": "Lo que puede cambiar el movimiento o la forma de un cuerpo",
+        "options": [
+            "Un tipo de materia",
+            "Una forma de luz",
+            "Lo que puede cambiar el movimiento o la forma de un cuerpo",
+            "Una unidad de velocidad"
+        ]
+    },
+    {
+        "question": "¿Qué fuerza atrae los objetos hacia la Tierra?",
+        "answer": "La gravedad",
+        "options": [
+            "El rozamiento",
+            "La tensión",
+            "El magnetismo",
+            "La gravedad"
+        ]
+    },
+    {
+        "question": "¿En qué unidad se mide la fuerza en el Sistema Internacional?",
+        "answer": "El newton",
+        "options": [
+            "El vatio",
+            "El pascal",
+            "El julio",
+            "El newton"
+        ]
+    },
+    {
+        "question": "¿Qué fuerza frena una caja que se desliza por el suelo?",
+        "answer": "El rozamiento",
+        "options": [
+            "El empuje",
+            "La sustentación",
+            "El rozamiento",
+            "La fuerza magnética"
+        ]
+    },
+    {
+        "question": "La velocidad media se calcula dividiendo la distancia recorrida entre…",
+        "answer": "el tiempo",
+        "options": [
+            "el tiempo",
+            "la fuerza",
+            "la masa",
+            "la energía"
+        ]
+    },
+    {
+        "question": "La primera ley de Newton también se llama ley de…",
+        "answer": "la inercia",
+        "options": [
+            "la inercia",
+            "la reflexión",
+            "la presión",
+            "la palanca"
+        ]
+    },
+    {
+        "question": "En la fórmula F = m · a, ¿qué representa la letra «a»?",
+        "answer": "La aceleración",
+        "options": [
+            "El área",
+            "La aceleración",
+            "La altura",
+            "La amplitud"
+        ]
+    },
+    {
+        "question": "Un coche pasa de 0 a 20 m/s en 4 s. ¿Cuál es su aceleración?",
+        "answer": "5 m/s²",
+        "options": [
+            "80 m/s²",
+            "5 m/s²",
+            "4 m/s²",
+            "16 m/s²"
+        ]
+    },
+    {
+        "question": "Sobre un cuerpo de 3 kg actúa una fuerza neta de 12 N. ¿Qué aceleración adquiere?",
+        "answer": "4 m/s²",
+        "options": [
+            "4 m/s²",
+            "36 m/s²",
+            "9 m/s²",
+            "15 m/s²"
+        ]
+    },
+    {
+        "question": "¿Cuánto pesa en la Tierra un cuerpo de 10 kg? (g ≈ 10 m/s²)",
+        "answer": "100 N",
+        "options": [
+            "10 N",
+            "1000 N",
+            "1 N",
+            "100 N"
+        ]
+    },
+    {
+        "question": "¿Qué ley dice que a toda acción le corresponde una reacción igual y opuesta?",
+        "answer": "La tercera ley de Newton",
+        "options": [
+            "La primera ley de Newton",
+            "La tercera ley de Newton",
+            "La segunda ley de Newton",
+            "La ley de Ohm"
+        ]
+    },
+    {
+        "question": "La resistencia del aire es un tipo de…",
+        "answer": "rozamiento",
+        "options": [
+            "rozamiento",
+            "gravedad",
+            "tensión",
+            "magnetismo"
+        ]
+    },
+    {
+        "question": "¿Qué mide el velocímetro de un coche?",
+        "answer": "La velocidad",
+        "options": [
+            "La fuerza",
+            "La velocidad",
+            "La masa",
+            "La presión"
+        ]
+    },
+    {
+        "question": "Un cuerpo en reposo sigue en reposo mientras la fuerza neta sobre él sea…",
+        "answer": "cero",
+        "options": [
+            "mayor que su peso",
+            "igual a su masa",
+            "cero",
+            "de 10 N"
+        ]
+    },
+    {
+        "question": "¿Qué le pasa al rozamiento entre las ruedas y una carretera helada?",
+        "answer": "Disminuye",
+        "options": [
+            "Disminuye",
+            "Aumenta",
+            "Se duplica",
+            "No cambia"
+        ]
+    },
+    {
+        "question": "La cantidad de movimiento es igual a la masa multiplicada por…",
+        "answer": "la velocidad",
+        "options": [
+            "el tiempo",
+            "la fuerza",
+            "la velocidad",
+            "el área"
+        ]
+    },
+    {
+        "question": "¿Qué máquina simple es una rampa?",
+        "answer": "El plano inclinado",
+        "options": [
+            "La polea",
+            "La palanca",
+            "El plano inclinado",
+            "El torno"
+        ]
+    },
+    {
+        "question": "El balancín de un parque es un ejemplo de…",
+        "answer": "palanca",
+        "options": [
+            "cuña",
+            "tornillo",
+            "polea",
+            "palanca"
+        ]
+    },
+    {
+        "question": "Un corredor recorre 100 m en 10 s. ¿Cuál es su velocidad media?",
+        "answer": "10 m/s",
+        "options": [
+            "1000 m/s",
+            "10 m/s",
+            "1 m/s",
+            "100 m/s"
+        ]
+    },
+    {
+        "question": "Si viajas a la Luna, ¿qué ocurre con tu masa?",
+        "answer": "No cambia",
+        "options": [
+            "Se vuelve cero",
+            "Se reduce a la sexta parte",
+            "Se duplica",
+            "No cambia"
+        ]
+    }
+]

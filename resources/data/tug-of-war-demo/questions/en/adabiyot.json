@@ -1,0 +1,242 @@
+[
+    {
+        "question": "Who wrote the play “Romeo and Juliet”?",
+        "answer": "William Shakespeare",
+        "options": [
+            "Charles Dickens",
+            "Molière",
+            "William Shakespeare",
+            "Johann Wolfgang von Goethe"
+        ]
+    },
+    {
+        "question": "Which fictional detective lives at 221B Baker Street?",
+        "answer": "Sherlock Holmes",
+        "options": [
+            "Sherlock Holmes",
+            "Hercule Poirot",
+            "Auguste Dupin",
+            "Inspector Maigret"
+        ]
+    },
+    {
+        "question": "Who wrote “The Little Prince”?",
+        "answer": "Antoine de Saint-Exupéry",
+        "options": [
+            "Jules Verne",
+            "Victor Hugo",
+            "Alexandre Dumas",
+            "Antoine de Saint-Exupéry"
+        ]
+    },
+    {
+        "question": "What is a short tale with talking animals and a moral called?",
+        "answer": "Fable",
+        "options": [
+            "Sonnet",
+            "Fable",
+            "Biography",
+            "Elegy"
+        ]
+    },
+    {
+        "question": "Who wrote the novel “Don Quixote”?",
+        "answer": "Miguel de Cervantes",
+        "options": [
+            "Lope de Vega",
+            "Miguel de Cervantes",
+            "Dante Alighieri",
+            "Federico García Lorca"
+        ]
+    },
+    {
+        "question": "In “Treasure Island”, which pirate has only one leg?",
+        "answer": "Long John Silver",
+        "options": [
+            "Captain Flint",
+            "Billy Bones",
+            "Blind Pew",
+            "Long John Silver"
+        ]
+    },
+    {
+        "question": "What do we call matching sounds at the ends of lines in a poem?",
+        "answer": "Rhyme",
+        "options": [
+            "Rhyme",
+            "Rhythm",
+            "Metaphor",
+            "Stanza"
+        ]
+    },
+    {
+        "question": "Who is the captain of the submarine Nautilus in Jules Verne’s novel?",
+        "answer": "Captain Nemo",
+        "options": [
+            "Captain Ahab",
+            "Captain Hook",
+            "Captain Nemo",
+            "Captain Flint"
+        ]
+    },
+    {
+        "question": "Who wrote the novel “Oliver Twist”?",
+        "answer": "Charles Dickens",
+        "options": [
+            "Mark Twain",
+            "Walter Scott",
+            "Oscar Wilde",
+            "Charles Dickens"
+        ]
+    },
+    {
+        "question": "What is a comparison using “like” or “as” called, e.g. “brave as a lion”?",
+        "answer": "Simile",
+        "options": [
+            "Metaphor",
+            "Simile",
+            "Hyperbole",
+            "Personification"
+        ]
+    },
+    {
+        "question": "In which book does the boy Mowgli grow up among wolves?",
+        "answer": "The Jungle Book",
+        "options": [
+            "Robinson Crusoe",
+            "Tarzan of the Apes",
+            "The Jungle Book",
+            "The Call of the Wild"
+        ]
+    },
+    {
+        "question": "Which ancient Greek poet is credited with the “Iliad” and the “Odyssey”?",
+        "answer": "Homer",
+        "options": [
+            "Homer",
+            "Sophocles",
+            "Aesop",
+            "Virgil"
+        ]
+    },
+    {
+        "question": "Who wrote the novel “War and Peace”?",
+        "answer": "Leo Tolstoy",
+        "options": [
+            "Leo Tolstoy",
+            "Fyodor Dostoevsky",
+            "Anton Chekhov",
+            "Ivan Turgenev"
+        ]
+    },
+    {
+        "question": "In Andersen’s tale, what does the “ugly duckling” turn into?",
+        "answer": "A swan",
+        "options": [
+            "A peacock",
+            "A goose",
+            "A swan",
+            "A stork"
+        ]
+    },
+    {
+        "question": "Who wrote “Alice’s Adventures in Wonderland”?",
+        "answer": "Lewis Carroll",
+        "options": [
+            "A. A. Milne",
+            "Lewis Carroll",
+            "J. M. Barrie",
+            "Roald Dahl"
+        ]
+    },
+    {
+        "question": "What is the name of Robinson Crusoe’s companion on the island?",
+        "answer": "Friday",
+        "options": [
+            "Sancho Panza",
+            "Dr Watson",
+            "Passepartout",
+            "Friday"
+        ]
+    },
+    {
+        "question": "What is a poem of fourteen lines usually called?",
+        "answer": "Sonnet",
+        "options": [
+            "Ode",
+            "Limerick",
+            "Sonnet",
+            "Elegy"
+        ]
+    },
+    {
+        "question": "Who wrote “The Adventures of Tom Sawyer”?",
+        "answer": "Mark Twain",
+        "options": [
+            "Jack London",
+            "Mark Twain",
+            "Ernest Hemingway",
+            "O. Henry"
+        ]
+    },
+    {
+        "question": "Which young hero joins Athos, Porthos and Aramis?",
+        "answer": "d’Artagnan",
+        "options": [
+            "Jean Valjean",
+            "Edmond Dantès",
+            "Julien Sorel",
+            "d’Artagnan"
+        ]
+    },
+    {
+        "question": "Which Japanese poem form has just three short lines?",
+        "answer": "Haiku",
+        "options": [
+            "Haiku",
+            "Tanka",
+            "Ballad",
+            "Ode"
+        ]
+    },
+    {
+        "question": "Which storybook character’s nose grows when he tells a lie?",
+        "answer": "Pinocchio",
+        "options": [
+            "Peter Pan",
+            "Pinocchio",
+            "Gulliver",
+            "Tom Thumb"
+        ]
+    },
+    {
+        "question": "In “Gulliver’s Travels”, in which land are the people tiny?",
+        "answer": "Lilliput",
+        "options": [
+            "Brobdingnag",
+            "Laputa",
+            "Neverland",
+            "Lilliput"
+        ]
+    },
+    {
+        "question": "Who wrote the novel “Les Misérables”?",
+        "answer": "Victor Hugo",
+        "options": [
+            "Victor Hugo",
+            "Honoré de Balzac",
+            "Gustave Flaubert",
+            "Émile Zola"
+        ]
+    },
+    {
+        "question": "What do we call the story of a person’s life written by that person?",
+        "answer": "Autobiography",
+        "options": [
+            "Biography",
+            "Novel",
+            "Autobiography",
+            "Chronicle"
+        ]
+    }
+]

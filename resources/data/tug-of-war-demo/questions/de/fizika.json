@@ -1,0 +1,202 @@
+[
+    {
+        "question": "Woran erkennt man, dass eine Kraft auf einen Körper wirkt?",
+        "answer": "Er wird verformt oder ändert seine Bewegung",
+        "options": [
+            "Er wird immer wärmer",
+            "Er wird schwerer",
+            "Er verliert an Masse",
+            "Er wird verformt oder ändert seine Bewegung"
+        ]
+    },
+    {
+        "question": "Welche Kraft zieht alle Gegenstände in Richtung Erdmittelpunkt?",
+        "answer": "Die Gewichtskraft",
+        "options": [
+            "Die Gewichtskraft",
+            "Die Reibungskraft",
+            "Die Auftriebskraft",
+            "Die Magnetkraft"
+        ]
+    },
+    {
+        "question": "In welcher Einheit wird die Kraft angegeben?",
+        "answer": "Newton (N)",
+        "options": [
+            "Joule (J)",
+            "Watt (W)",
+            "Pascal (Pa)",
+            "Newton (N)"
+        ]
+    },
+    {
+        "question": "Welche Kraft bremst eine Kiste, die über den Boden rutscht?",
+        "answer": "Die Reibungskraft",
+        "options": [
+            "Die Auftriebskraft",
+            "Die Reibungskraft",
+            "Die Magnetkraft",
+            "Die Federkraft"
+        ]
+    },
+    {
+        "question": "Mit welcher Formel berechnet man die Geschwindigkeit v aus Weg s und Zeit t?",
+        "answer": "v = s : t",
+        "options": [
+            "v = s : t",
+            "v = s · t",
+            "v = t : s",
+            "v = s + t"
+        ]
+    },
+    {
+        "question": "Das erste newtonsche Gesetz nennt man auch …",
+        "answer": "Trägheitsprinzip",
+        "options": [
+            "Wechselwirkungsprinzip",
+            "Aktionsprinzip",
+            "Trägheitsprinzip",
+            "Energieerhaltungssatz"
+        ]
+    },
+    {
+        "question": "Wofür steht a in der Formel F = m · a?",
+        "answer": "Für die Beschleunigung",
+        "options": [
+            "Für die Arbeit",
+            "Für die Beschleunigung",
+            "Für die Fläche",
+            "Für den Weg"
+        ]
+    },
+    {
+        "question": "Ein Auto beschleunigt in 4 s von 0 auf 20 m/s. Wie groß ist seine Beschleunigung?",
+        "answer": "5 m/s²",
+        "options": [
+            "80 m/s²",
+            "4 m/s²",
+            "5 m/s²",
+            "16 m/s²"
+        ]
+    },
+    {
+        "question": "Auf einen Körper mit 3 kg wirkt eine Kraft von 12 N. Wie groß ist die Beschleunigung?",
+        "answer": "4 m/s²",
+        "options": [
+            "36 m/s²",
+            "9 m/s²",
+            "15 m/s²",
+            "4 m/s²"
+        ]
+    },
+    {
+        "question": "Welche Gewichtskraft hat ein Körper mit 10 kg Masse auf der Erde (g ≈ 10 N/kg)?",
+        "answer": "100 N",
+        "options": [
+            "100 N",
+            "10 N",
+            "1 N",
+            "1000 N"
+        ]
+    },
+    {
+        "question": "Welches Gesetz wird oft kurz mit „actio = reactio“ beschrieben?",
+        "answer": "Das dritte newtonsche Gesetz",
+        "options": [
+            "Das erste newtonsche Gesetz",
+            "Das zweite newtonsche Gesetz",
+            "Das dritte newtonsche Gesetz",
+            "Das hookesche Gesetz"
+        ]
+    },
+    {
+        "question": "Der Luftwiderstand ist eine Form der …",
+        "answer": "Reibung",
+        "options": [
+            "Gewichtskraft",
+            "Reibung",
+            "Magnetkraft",
+            "Federkraft"
+        ]
+    },
+    {
+        "question": "Was zeigt der Tachometer eines Autos an?",
+        "answer": "Die Geschwindigkeit",
+        "options": [
+            "Die Geschwindigkeit",
+            "Die Motortemperatur",
+            "Die Tankfüllung",
+            "Die Masse des Autos"
+        ]
+    },
+    {
+        "question": "Ein ruhender Körper bleibt in Ruhe, solange keine … auf ihn wirkt.",
+        "answer": "Kraft",
+        "options": [
+            "Kraft",
+            "Wärme",
+            "Zeit",
+            "Spannung"
+        ]
+    },
+    {
+        "question": "Was passiert bei Glatteis mit der Reibung zwischen Reifen und Straße?",
+        "answer": "Sie wird kleiner",
+        "options": [
+            "Sie wird größer",
+            "Sie bleibt gleich",
+            "Sie wird kleiner",
+            "Sie verdoppelt sich"
+        ]
+    },
+    {
+        "question": "Der Impuls p eines Körpers ist Masse mal …",
+        "answer": "Geschwindigkeit",
+        "options": [
+            "Beschleunigung",
+            "Geschwindigkeit",
+            "Zeit",
+            "Weg"
+        ]
+    },
+    {
+        "question": "Welche einfache Maschine ist eine Rampe?",
+        "answer": "Die schiefe Ebene",
+        "options": [
+            "Der Hebel",
+            "Die feste Rolle",
+            "Der Flaschenzug",
+            "Die schiefe Ebene"
+        ]
+    },
+    {
+        "question": "Eine Wippe auf dem Spielplatz ist ein Beispiel für …",
+        "answer": "einen Hebel",
+        "options": [
+            "eine schiefe Ebene",
+            "einen Flaschenzug",
+            "einen Hebel",
+            "einen Keil"
+        ]
+    },
+    {
+        "question": "Eine Läuferin schafft 100 m in 10 s. Wie groß ist ihre Durchschnittsgeschwindigkeit?",
+        "answer": "10 m/s",
+        "options": [
+            "1 m/s",
+            "0,1 m/s",
+            "110 m/s",
+            "10 m/s"
+        ]
+    },
+    {
+        "question": "Was passiert mit deiner Masse, wenn du auf dem Mond bist?",
+        "answer": "Sie bleibt gleich",
+        "options": [
+            "Sie wird kleiner",
+            "Sie bleibt gleich",
+            "Sie wird größer",
+            "Sie wird null"
+        ]
+    }
+]

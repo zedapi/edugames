@@ -1,0 +1,242 @@
+[
+    {
+        "question": "¿Quién escribió la obra «Romeo y Julieta»?",
+        "answer": "William Shakespeare",
+        "options": [
+            "Charles Dickens",
+            "Molière",
+            "William Shakespeare",
+            "Johann Wolfgang von Goethe"
+        ]
+    },
+    {
+        "question": "¿Qué detective de ficción vive en el 221B de Baker Street?",
+        "answer": "Sherlock Holmes",
+        "options": [
+            "Sherlock Holmes",
+            "Hércules Poirot",
+            "Auguste Dupin",
+            "El comisario Maigret"
+        ]
+    },
+    {
+        "question": "¿Quién escribió «El principito»?",
+        "answer": "Antoine de Saint-Exupéry",
+        "options": [
+            "Julio Verne",
+            "Victor Hugo",
+            "Alejandro Dumas",
+            "Antoine de Saint-Exupéry"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama un relato breve con animales que hablan y una moraleja?",
+        "answer": "Fábula",
+        "options": [
+            "Soneto",
+            "Fábula",
+            "Biografía",
+            "Elegía"
+        ]
+    },
+    {
+        "question": "¿Quién escribió la novela «Don Quijote de la Mancha»?",
+        "answer": "Miguel de Cervantes",
+        "options": [
+            "Lope de Vega",
+            "Miguel de Cervantes",
+            "Dante Alighieri",
+            "Federico García Lorca"
+        ]
+    },
+    {
+        "question": "En «La isla del tesoro», ¿qué pirata tiene una sola pierna?",
+        "answer": "John Silver el Largo",
+        "options": [
+            "El capitán Flint",
+            "Billy Bones",
+            "Pew el ciego",
+            "John Silver el Largo"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama la coincidencia de sonidos al final de los versos?",
+        "answer": "Rima",
+        "options": [
+            "Rima",
+            "Ritmo",
+            "Metáfora",
+            "Estrofa"
+        ]
+    },
+    {
+        "question": "¿Quién es el capitán del submarino Nautilus en la novela de Julio Verne?",
+        "answer": "El capitán Nemo",
+        "options": [
+            "El capitán Ahab",
+            "El capitán Garfio",
+            "El capitán Nemo",
+            "El capitán Flint"
+        ]
+    },
+    {
+        "question": "¿Quién escribió la novela «Oliver Twist»?",
+        "answer": "Charles Dickens",
+        "options": [
+            "Mark Twain",
+            "Walter Scott",
+            "Oscar Wilde",
+            "Charles Dickens"
+        ]
+    },
+    {
+        "question": "¿Qué figura literaria aparece en «fuerte como un león»?",
+        "answer": "Símil",
+        "options": [
+            "Metáfora",
+            "Símil",
+            "Hipérbole",
+            "Personificación"
+        ]
+    },
+    {
+        "question": "¿En qué libro crece el niño Mowgli entre lobos?",
+        "answer": "El libro de la selva",
+        "options": [
+            "Robinson Crusoe",
+            "Tarzán de los monos",
+            "El libro de la selva",
+            "La llamada de lo salvaje"
+        ]
+    },
+    {
+        "question": "¿A qué poeta griego se atribuyen la «Ilíada» y la «Odisea»?",
+        "answer": "Homero",
+        "options": [
+            "Homero",
+            "Sófocles",
+            "Esopo",
+            "Virgilio"
+        ]
+    },
+    {
+        "question": "¿Quién escribió la novela «Guerra y paz»?",
+        "answer": "León Tolstói",
+        "options": [
+            "León Tolstói",
+            "Fiódor Dostoyevski",
+            "Antón Chéjov",
+            "Iván Turguénev"
+        ]
+    },
+    {
+        "question": "En el cuento de Andersen, ¿en qué se convierte el «patito feo»?",
+        "answer": "En un cisne",
+        "options": [
+            "En un pavo real",
+            "En un ganso",
+            "En un cisne",
+            "En una cigüeña"
+        ]
+    },
+    {
+        "question": "¿Quién escribió «Alicia en el país de las maravillas»?",
+        "answer": "Lewis Carroll",
+        "options": [
+            "A. A. Milne",
+            "Lewis Carroll",
+            "J. M. Barrie",
+            "Roald Dahl"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama el compañero de Robinson Crusoe en la isla?",
+        "answer": "Viernes",
+        "options": [
+            "Sancho Panza",
+            "El doctor Watson",
+            "Passepartout",
+            "Viernes"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama el poema clásico de catorce versos?",
+        "answer": "Soneto",
+        "options": [
+            "Oda",
+            "Limerick",
+            "Soneto",
+            "Elegía"
+        ]
+    },
+    {
+        "question": "¿Quién escribió «Las aventuras de Tom Sawyer»?",
+        "answer": "Mark Twain",
+        "options": [
+            "Jack London",
+            "Mark Twain",
+            "Ernest Hemingway",
+            "O. Henry"
+        ]
+    },
+    {
+        "question": "¿Qué joven héroe se une a Athos, Porthos y Aramis?",
+        "answer": "D’Artagnan",
+        "options": [
+            "Jean Valjean",
+            "Edmundo Dantés",
+            "Julien Sorel",
+            "D’Artagnan"
+        ]
+    },
+    {
+        "question": "¿Qué poema japonés tiene solo tres versos breves?",
+        "answer": "Haiku",
+        "options": [
+            "Haiku",
+            "Tanka",
+            "Balada",
+            "Oda"
+        ]
+    },
+    {
+        "question": "¿A qué personaje de cuento le crece la nariz cuando miente?",
+        "answer": "Pinocho",
+        "options": [
+            "Peter Pan",
+            "Pinocho",
+            "Gulliver",
+            "Pulgarcito"
+        ]
+    },
+    {
+        "question": "En «Los viajes de Gulliver», ¿en qué país la gente es diminuta?",
+        "answer": "Liliput",
+        "options": [
+            "Brobdingnag",
+            "Laputa",
+            "Nunca Jamás",
+            "Liliput"
+        ]
+    },
+    {
+        "question": "¿Quién escribió la novela «Los miserables»?",
+        "answer": "Victor Hugo",
+        "options": [
+            "Victor Hugo",
+            "Honoré de Balzac",
+            "Gustave Flaubert",
+            "Émile Zola"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama el relato de la vida escrito por su protagonista?",
+        "answer": "Autobiografía",
+        "options": [
+            "Biografía",
+            "Novela",
+            "Autobiografía",
+            "Crónica"
+        ]
+    }
+]

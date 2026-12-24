@@ -1,0 +1,202 @@
+[
+    {
+        "question": "What is a force?",
+        "answer": "A push or a pull",
+        "options": [
+            "A kind of matter",
+            "A push or a pull",
+            "A type of light",
+            "A unit of speed"
+        ]
+    },
+    {
+        "question": "Which force pulls objects toward Earth?",
+        "answer": "Gravity",
+        "options": [
+            "Friction",
+            "Tension",
+            "Magnetism",
+            "Gravity"
+        ]
+    },
+    {
+        "question": "Which unit measures force?",
+        "answer": "Newton",
+        "options": [
+            "Watt",
+            "Pascal",
+            "Newton",
+            "Joule"
+        ]
+    },
+    {
+        "question": "Which force slows down a box sliding on the floor?",
+        "answer": "Friction",
+        "options": [
+            "Thrust",
+            "Gravity",
+            "Lift",
+            "Friction"
+        ]
+    },
+    {
+        "question": "Speed = distance ÷ ___.",
+        "answer": "time",
+        "options": [
+            "force",
+            "time",
+            "energy",
+            "mass"
+        ]
+    },
+    {
+        "question": "Newton's first law is also called the law of ___.",
+        "answer": "inertia",
+        "options": [
+            "inertia",
+            "pressure",
+            "reflection",
+            "acceleration"
+        ]
+    },
+    {
+        "question": "In F = m × a, what is \"a\"?",
+        "answer": "Acceleration",
+        "options": [
+            "Area",
+            "Acceleration",
+            "Amplitude",
+            "Altitude"
+        ]
+    },
+    {
+        "question": "A car goes from 0 to 20 m/s in 4 s. What is its acceleration?",
+        "answer": "5 m/s²",
+        "options": [
+            "5 m/s²",
+            "80 m/s²",
+            "4 m/s²",
+            "20 m/s²"
+        ]
+    },
+    {
+        "question": "A force of 12 N acts on a 3 kg mass. What is the acceleration?",
+        "answer": "4 m/s²",
+        "options": [
+            "9 m/s²",
+            "36 m/s²",
+            "4 m/s²",
+            "15 m/s²"
+        ]
+    },
+    {
+        "question": "What is the weight of a 10 kg object on Earth (g ≈ 10 m/s²)?",
+        "answer": "100 N",
+        "options": [
+            "10 N",
+            "100 N",
+            "1000 N",
+            "1 N"
+        ]
+    },
+    {
+        "question": "Which law says every action has an equal and opposite reaction?",
+        "answer": "Newton's third law",
+        "options": [
+            "Newton's first law",
+            "Newton's second law",
+            "Newton's third law",
+            "Ohm's law"
+        ]
+    },
+    {
+        "question": "Air resistance is a type of ___.",
+        "answer": "friction",
+        "options": [
+            "gravity",
+            "tension",
+            "magnetism",
+            "friction"
+        ]
+    },
+    {
+        "question": "What does a speedometer measure?",
+        "answer": "Speed",
+        "options": [
+            "Speed",
+            "Force",
+            "Distance",
+            "Mass"
+        ]
+    },
+    {
+        "question": "An object at rest stays at rest unless a ___ acts on it.",
+        "answer": "force",
+        "options": [
+            "force",
+            "light",
+            "temperature",
+            "shadow"
+        ]
+    },
+    {
+        "question": "What happens to friction on an icy road?",
+        "answer": "It decreases",
+        "options": [
+            "It decreases",
+            "It doubles",
+            "It stays the same",
+            "It increases"
+        ]
+    },
+    {
+        "question": "Momentum = mass × ___.",
+        "answer": "velocity",
+        "options": [
+            "force",
+            "time",
+            "velocity",
+            "area"
+        ]
+    },
+    {
+        "question": "Which simple machine is a ramp?",
+        "answer": "An inclined plane",
+        "options": [
+            "A pulley",
+            "An inclined plane",
+            "A lever",
+            "A wheel and axle"
+        ]
+    },
+    {
+        "question": "A seesaw is an example of a ___.",
+        "answer": "lever",
+        "options": [
+            "wedge",
+            "screw",
+            "lever",
+            "pulley"
+        ]
+    },
+    {
+        "question": "A runner covers 100 m in 10 s. What is the average speed?",
+        "answer": "10 m/s",
+        "options": [
+            "1000 m/s",
+            "1 m/s",
+            "100 m/s",
+            "10 m/s"
+        ]
+    },
+    {
+        "question": "On the Moon, your mass ___.",
+        "answer": "stays the same",
+        "options": [
+            "becomes zero",
+            "becomes one sixth",
+            "doubles",
+            "stays the same"
+        ]
+    }
+]

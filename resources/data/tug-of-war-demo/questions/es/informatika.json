@@ -1,0 +1,602 @@
+[
+    {
+        "question": "¿Qué dispositivo usamos para escribir letras en el ordenador?",
+        "answer": "El teclado",
+        "options": [
+            "El altavoz",
+            "El teclado",
+            "La impresora",
+            "El monitor"
+        ]
+    },
+    {
+        "question": "¿Qué componente se suele llamar el «cerebro» del ordenador?",
+        "answer": "El procesador (CPU)",
+        "options": [
+            "El monitor",
+            "El ratón",
+            "El procesador (CPU)",
+            "La webcam"
+        ]
+    },
+    {
+        "question": "¿Qué dispositivo muestra imágenes y texto en una pantalla?",
+        "answer": "El monitor",
+        "options": [
+            "El teclado",
+            "El escáner",
+            "El monitor",
+            "El micrófono"
+        ]
+    },
+    {
+        "question": "¿Qué significan las siglas «www»?",
+        "answer": "World Wide Web",
+        "options": [
+            "Web Wide World",
+            "World Wide Web",
+            "Wide World Web",
+            "World Web Wide"
+        ]
+    },
+    {
+        "question": "¿Cuál de estos es un dispositivo de entrada?",
+        "answer": "El ratón",
+        "options": [
+            "El ratón",
+            "El altavoz",
+            "La impresora",
+            "El proyector"
+        ]
+    },
+    {
+        "question": "¿Cuál de estos es un dispositivo de salida?",
+        "answer": "La impresora",
+        "options": [
+            "El teclado",
+            "El ratón",
+            "El escáner",
+            "La impresora"
+        ]
+    },
+    {
+        "question": "¿Cuál de estas unidades es la mayor?",
+        "answer": "El gigabyte",
+        "options": [
+            "El gigabyte",
+            "El megabyte",
+            "El kilobyte",
+            "El byte"
+        ]
+    },
+    {
+        "question": "¿Cómo se llama el programa que sirve para abrir páginas web?",
+        "answer": "Navegador",
+        "options": [
+            "Navegador",
+            "Compilador",
+            "Hoja de cálculo",
+            "Antivirus"
+        ]
+    },
+    {
+        "question": "¿Qué memoria pierde sus datos al apagar el ordenador?",
+        "answer": "La RAM",
+        "options": [
+            "El disco duro",
+            "El pendrive",
+            "El SSD",
+            "La RAM"
+        ]
+    },
+    {
+        "question": "¿Cuál de estas contraseñas es la más segura?",
+        "answer": "Tg7#qL9!wz",
+        "options": [
+            "123456",
+            "tu nombre",
+            "Tg7#qL9!wz",
+            "contraseña"
+        ]
+    },
+    {
+        "question": "¿Para qué sirve la wifi?",
+        "answer": "Para conectarse a una red sin cables",
+        "options": [
+            "Para imprimir fotos",
+            "Para cargar el móvil",
+            "Para conectarse a una red sin cables",
+            "Para enfriar el ordenador"
+        ]
+    },
+    {
+        "question": "¿Qué tecla borra el carácter que está a la izquierda del cursor?",
+        "answer": "Retroceso",
+        "options": [
+            "Retroceso",
+            "Intro",
+            "Mayúsculas",
+            "Tabulador"
+        ]
+    },
+    {
+        "question": "¿Qué es un archivo adjunto en un correo electrónico?",
+        "answer": "Un archivo que se envía junto con el correo",
+        "options": [
+            "Un mensaje de spam",
+            "El asunto del correo",
+            "La dirección del remitente",
+            "Un archivo que se envía junto con el correo"
+        ]
+    },
+    {
+        "question": "¿Qué atajo de teclado suele copiar el texto seleccionado?",
+        "answer": "Ctrl + C",
+        "options": [
+            "Ctrl + Z",
+            "Ctrl + C",
+            "Ctrl + P",
+            "Ctrl + V"
+        ]
+    },
+    {
+        "question": "¿Qué es el malware?",
+        "answer": "Software dañino",
+        "options": [
+            "Un tipo de cable",
+            "Un ordenador muy rápido",
+            "Software dañino",
+            "Un buscador"
+        ]
+    },
+    {
+        "question": "¿Cuántos bits tiene un byte?",
+        "answer": "8",
+        "options": [
+            "8",
+            "2",
+            "4",
+            "16"
+        ]
+    },
+    {
+        "question": "¿Qué extensión de archivo suele corresponder a una imagen?",
+        "answer": ".jpg",
+        "options": [
+            ".mp3",
+            ".jpg",
+            ".exe",
+            ".txt"
+        ]
+    },
+    {
+        "question": "¿Qué significa guardar archivos «en la nube»?",
+        "answer": "Guardarlos en servidores de internet",
+        "options": [
+            "Borrarlos para siempre",
+            "Imprimirlos en papel",
+            "Guardarlos solo en la RAM",
+            "Guardarlos en servidores de internet"
+        ]
+    },
+    {
+        "question": "¿Cuál de estos es un buscador de internet?",
+        "answer": "Google",
+        "options": [
+            "Microsoft Word",
+            "Google",
+            "Excel",
+            "PowerPoint"
+        ]
+    },
+    {
+        "question": "¿Qué dispositivo convierte un documento en papel en un archivo digital?",
+        "answer": "El escáner",
+        "options": [
+            "La impresora",
+            "El altavoz",
+            "El monitor",
+            "El escáner"
+        ]
+    },
+    {
+        "question": "¿Qué es el phishing?",
+        "answer": "Un engaño para robar tus datos personales",
+        "options": [
+            "Un tipo de teclado",
+            "Un juego de pesca",
+            "Un engaño para robar tus datos personales",
+            "Una conexión muy rápida"
+        ]
+    },
+    {
+        "question": "¿Cuál es la contraseña más segura de estas?",
+        "answer": "M4p!e#Arbol92",
+        "options": [
+            "contraseña123",
+            "tunombre2010",
+            "qwerty",
+            "M4p!e#Arbol92"
+        ]
+    },
+    {
+        "question": "¿Qué indica «https» al principio de una dirección web?",
+        "answer": "Que la conexión está cifrada",
+        "options": [
+            "Que la conexión está cifrada",
+            "Que la web es rápida",
+            "Que la web no tiene anuncios",
+            "Que la web es gratis"
+        ]
+    },
+    {
+        "question": "Un desconocido de internet quiere quedar contigo. ¿Qué haces?",
+        "answer": "Se lo cuento a un adulto de confianza",
+        "options": [
+            "Quedo con él",
+            "Se lo cuento a un adulto de confianza",
+            "Lo guardo en secreto",
+            "Le envío mi dirección"
+        ]
+    },
+    {
+        "question": "¿Qué es la verificación en dos pasos?",
+        "answer": "Un segundo paso para demostrar que eres tú",
+        "options": [
+            "Dos contraseñas apuntadas en un papel",
+            "Usar dos ordenadores a la vez",
+            "Un segundo paso para demostrar que eres tú",
+            "Tener dos conexiones a internet"
+        ]
+    },
+    {
+        "question": "¿Qué es el ciberacoso?",
+        "answer": "Molestar o humillar a alguien por internet",
+        "options": [
+            "Molestar o humillar a alguien por internet",
+            "Jugar en línea",
+            "Compartir los deberes",
+            "Reparar ordenadores"
+        ]
+    },
+    {
+        "question": "¿Qué información debes mantener en privado?",
+        "answer": "Tu dirección de casa",
+        "options": [
+            "Tu dirección de casa",
+            "El tiempo que hace hoy",
+            "Tu color favorito",
+            "Una película que te gustó"
+        ]
+    },
+    {
+        "question": "Antes de publicar una foto en internet, debes…",
+        "answer": "pensar quién podrá verla",
+        "options": [
+            "etiquetar a desconocidos",
+            "añadir tu dirección",
+            "publicarla sin pensar",
+            "pensar quién podrá verla"
+        ]
+    },
+    {
+        "question": "¿Qué es un virus informático?",
+        "answer": "Un programa dañino que se propaga",
+        "options": [
+            "Un usuario enfermo",
+            "Un programa dañino que se propaga",
+            "Un cable lento",
+            "Una pantalla rota"
+        ]
+    },
+    {
+        "question": "¿Qué debes hacer con un archivo adjunto sospechoso?",
+        "answer": "No abrirlo",
+        "options": [
+            "Responder con tu contraseña",
+            "Reenviarlo a tus amigos",
+            "No abrirlo",
+            "Abrirlo rápido"
+        ]
+    },
+    {
+        "question": "¿Qué es un cortafuegos (firewall)?",
+        "answer": "Una barrera que bloquea conexiones no deseadas",
+        "options": [
+            "Un muro que detiene el fuego",
+            "Un tipo de cable",
+            "Una barrera que bloquea conexiones no deseadas",
+            "Un salvapantallas"
+        ]
+    },
+    {
+        "question": "¿Por qué conviene actualizar las aplicaciones?",
+        "answer": "Para corregir fallos de seguridad",
+        "options": [
+            "Para que suenen más alto",
+            "Para borrar tus archivos",
+            "Para cambiar tu nombre",
+            "Para corregir fallos de seguridad"
+        ]
+    },
+    {
+        "question": "¿Qué puede indicar que una web es falsa?",
+        "answer": "Faltas de ortografía en la dirección web",
+        "options": [
+            "Faltas de ortografía en la dirección web",
+            "Que carga rápido",
+            "Una página de contacto clara",
+            "Un diseño ordenado"
+        ]
+    },
+    {
+        "question": "¿Qué es tu «huella digital» en internet?",
+        "answer": "El rastro de datos que dejas en la red",
+        "options": [
+            "Una foto de tu pie",
+            "El rastro de datos que dejas en la red",
+            "Un ratón de ordenador",
+            "Un tipo de contraseña"
+        ]
+    },
+    {
+        "question": "«¡Has ganado un premio! Haz clic aquí». Este mensaje probablemente es…",
+        "answer": "una estafa",
+        "options": [
+            "un premio de verdad",
+            "un aviso del colegio",
+            "una actualización de un juego",
+            "una estafa"
+        ]
+    },
+    {
+        "question": "¿Quién debería conocer tus contraseñas?",
+        "answer": "Solo tú y tus padres",
+        "options": [
+            "Solo tú y tus padres",
+            "Todo el mundo en internet",
+            "Tus amigos",
+            "Tus compañeros de clase"
+        ]
+    },
+    {
+        "question": "La wifi pública de una cafetería es…",
+        "answer": "menos segura para cosas privadas",
+        "options": [
+            "más rápida que la de casa",
+            "menos segura para cosas privadas",
+            "solo para juegos",
+            "siempre totalmente segura"
+        ]
+    },
+    {
+        "question": "¿Para qué sirven los ajustes de privacidad?",
+        "answer": "Para decidir quién ve tu información",
+        "options": [
+            "Para subir de nivel en un juego",
+            "Para cambiar el volumen",
+            "Para ajustar el brillo",
+            "Para decidir quién ve tu información"
+        ]
+    },
+    {
+        "question": "Ves algo en internet que te da miedo. ¿Qué haces?",
+        "answer": "Lo cierro y se lo cuento a un adulto",
+        "options": [
+            "Lo comparto",
+            "Sigo mirándolo",
+            "Lo cierro y se lo cuento a un adulto",
+            "Se lo envío a mis amigos"
+        ]
+    },
+    {
+        "question": "Una contraseña segura debe tener…",
+        "answer": "letras, números y símbolos",
+        "options": [
+            "solo tu nombre",
+            "letras, números y símbolos",
+            "solo números",
+            "tu fecha de nacimiento"
+        ]
+    },
+    {
+        "question": "¿Qué es un algoritmo?",
+        "answer": "Una serie ordenada de pasos para resolver un problema",
+        "options": [
+            "Una serie ordenada de pasos para resolver un problema",
+            "Un error de programación",
+            "Un tipo de ordenador",
+            "Un virus informático"
+        ]
+    },
+    {
+        "question": "En programación, ¿qué es un «bug»?",
+        "answer": "Un error en el código",
+        "options": [
+            "Un programa muy rápido",
+            "Un insecto dentro del ordenador",
+            "Un error en el código",
+            "Un tipo de variable"
+        ]
+    },
+    {
+        "question": "¿Qué es una variable?",
+        "answer": "Un espacio con nombre que guarda un valor",
+        "options": [
+            "Una pieza del ordenador",
+            "Un espacio con nombre que guarda un valor",
+            "Un tipo de bucle",
+            "Un número que nunca cambia"
+        ]
+    },
+    {
+        "question": "¿Para qué sirve un bucle?",
+        "answer": "Para repetir instrucciones",
+        "options": [
+            "Para repetir instrucciones",
+            "Para detener el programa",
+            "Para borrar datos",
+            "Para ejecutar algo una sola vez"
+        ]
+    },
+    {
+        "question": "¿Qué estructura permite que un programa tome una decisión?",
+        "answer": "La condicional (if)",
+        "options": [
+            "El bucle",
+            "La condicional (if)",
+            "La variable",
+            "El comentario"
+        ]
+    },
+    {
+        "question": "¿Cómo se escribe el número decimal 5 en binario?",
+        "answer": "101",
+        "options": [
+            "100",
+            "101",
+            "111",
+            "110"
+        ]
+    },
+    {
+        "question": "¿Qué número decimal corresponde al binario 1010?",
+        "answer": "10",
+        "options": [
+            "5",
+            "12",
+            "8",
+            "10"
+        ]
+    },
+    {
+        "question": "¿Qué es una función en programación?",
+        "answer": "Un bloque de código reutilizable",
+        "options": [
+            "Una tecla del teclado",
+            "Un tipo de error",
+            "Un bloque de código reutilizable",
+            "Una pantalla del ordenador"
+        ]
+    },
+    {
+        "question": "¿Qué tipo de dato guarda solo «verdadero» o «falso»?",
+        "answer": "Booleano",
+        "options": [
+            "Cadena",
+            "Booleano",
+            "Entero",
+            "Real (decimal)"
+        ]
+    },
+    {
+        "question": "¿Qué tipo de dato se usa para guardar texto?",
+        "answer": "Cadena (string)",
+        "options": [
+            "Cadena (string)",
+            "Booleano",
+            "Entero",
+            "Real (decimal)"
+        ]
+    },
+    {
+        "question": "¿Qué significa depurar un programa?",
+        "answer": "Buscar y corregir sus errores",
+        "options": [
+            "Buscar y corregir sus errores",
+            "Escribir comentarios",
+            "Comprar software",
+            "Apagar el ordenador"
+        ]
+    },
+    {
+        "question": "En muchos lenguajes, ¿qué comprueba el operador «==»?",
+        "answer": "Si dos valores son iguales",
+        "options": [
+            "Si un número es positivo",
+            "Si una variable está vacía",
+            "Si el programa ha terminado",
+            "Si dos valores son iguales"
+        ]
+    },
+    {
+        "question": "¿Cuánto vale 7 % 3 (el resto de la división)?",
+        "answer": "1",
+        "options": [
+            "0",
+            "3",
+            "1",
+            "2"
+        ]
+    },
+    {
+        "question": "¿Cuál de estos es un lenguaje de programación?",
+        "answer": "Python",
+        "options": [
+            "Excel",
+            "Chrome",
+            "Photoshop",
+            "Python"
+        ]
+    },
+    {
+        "question": "¿Qué es un array (o lista)?",
+        "answer": "Una colección ordenada de valores",
+        "options": [
+            "Un único número",
+            "Una colección ordenada de valores",
+            "Un mensaje de error",
+            "Un tipo de bucle"
+        ]
+    },
+    {
+        "question": "¿Qué hace un compilador?",
+        "answer": "Traduce el código a lenguaje máquina",
+        "options": [
+            "Guarda archivos",
+            "Dibuja imágenes",
+            "Conecta el ordenador a la wifi",
+            "Traduce el código a lenguaje máquina"
+        ]
+    },
+    {
+        "question": "¿Qué es el pseudocódigo?",
+        "answer": "Los pasos de un programa en lenguaje sencillo",
+        "options": [
+            "Un virus informático",
+            "Un programa roto",
+            "Los pasos de un programa en lenguaje sencillo",
+            "Una contraseña secreta"
+        ]
+    },
+    {
+        "question": "En un programa, ¿qué son los datos de entrada?",
+        "answer": "Los datos que recibe el programa",
+        "options": [
+            "Los datos que muestra el programa",
+            "Un bucle infinito",
+            "Un mensaje de error",
+            "Los datos que recibe el programa"
+        ]
+    },
+    {
+        "question": "En un diagrama de flujo, ¿qué figura suele indicar una decisión?",
+        "answer": "Un rombo",
+        "options": [
+            "Una flecha",
+            "Un óvalo",
+            "Un rombo",
+            "Un rectángulo"
+        ]
+    },
+    {
+        "question": "x = 3; x = x + 2; print(x). ¿Qué se muestra en pantalla?",
+        "answer": "5",
+        "options": [
+            "5",
+            "2",
+            "32",
+            "3"
+        ]
+    }
+]

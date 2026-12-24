@@ -1,0 +1,242 @@
+[
+    {
+        "question": "Wer schrieb das Drama „Romeo und Julia“?",
+        "answer": "William Shakespeare",
+        "options": [
+            "Charles Dickens",
+            "Molière",
+            "William Shakespeare",
+            "Johann Wolfgang von Goethe"
+        ]
+    },
+    {
+        "question": "Welcher Romandetektiv wohnt in der Baker Street 221b?",
+        "answer": "Sherlock Holmes",
+        "options": [
+            "Sherlock Holmes",
+            "Hercule Poirot",
+            "Auguste Dupin",
+            "Kommissar Maigret"
+        ]
+    },
+    {
+        "question": "Wer schrieb „Der kleine Prinz“?",
+        "answer": "Antoine de Saint-Exupéry",
+        "options": [
+            "Jules Verne",
+            "Victor Hugo",
+            "Alexandre Dumas",
+            "Antoine de Saint-Exupéry"
+        ]
+    },
+    {
+        "question": "Wie heißt eine kurze Tiergeschichte mit einer Lehre am Ende?",
+        "answer": "Fabel",
+        "options": [
+            "Sonett",
+            "Fabel",
+            "Biografie",
+            "Elegie"
+        ]
+    },
+    {
+        "question": "Wer schrieb den Roman „Don Quijote“?",
+        "answer": "Miguel de Cervantes",
+        "options": [
+            "Lope de Vega",
+            "Miguel de Cervantes",
+            "Dante Alighieri",
+            "Federico García Lorca"
+        ]
+    },
+    {
+        "question": "Welcher Pirat in „Die Schatzinsel“ hat nur ein Bein?",
+        "answer": "Long John Silver",
+        "options": [
+            "Käpt’n Flint",
+            "Billy Bones",
+            "Der blinde Pew",
+            "Long John Silver"
+        ]
+    },
+    {
+        "question": "Wie nennt man den Gleichklang am Ende von Gedichtzeilen?",
+        "answer": "Reim",
+        "options": [
+            "Reim",
+            "Rhythmus",
+            "Metapher",
+            "Strophe"
+        ]
+    },
+    {
+        "question": "Wer ist in Jules Vernes Roman der Kapitän des U-Boots „Nautilus“?",
+        "answer": "Kapitän Nemo",
+        "options": [
+            "Kapitän Ahab",
+            "Käpt’n Hook",
+            "Kapitän Nemo",
+            "Käpt’n Flint"
+        ]
+    },
+    {
+        "question": "Wer schrieb den Roman „Oliver Twist“?",
+        "answer": "Charles Dickens",
+        "options": [
+            "Mark Twain",
+            "Walter Scott",
+            "Oscar Wilde",
+            "Charles Dickens"
+        ]
+    },
+    {
+        "question": "Wie heißt das Stilmittel in „stark wie ein Löwe“?",
+        "answer": "Vergleich",
+        "options": [
+            "Metapher",
+            "Vergleich",
+            "Hyperbel",
+            "Personifikation"
+        ]
+    },
+    {
+        "question": "In welchem Buch wächst der Junge Mogli bei Wölfen auf?",
+        "answer": "Das Dschungelbuch",
+        "options": [
+            "Robinson Crusoe",
+            "Tarzan bei den Affen",
+            "Das Dschungelbuch",
+            "Ruf der Wildnis"
+        ]
+    },
+    {
+        "question": "Welchem griechischen Dichter werden „Ilias“ und „Odyssee“ zugeschrieben?",
+        "answer": "Homer",
+        "options": [
+            "Homer",
+            "Sophokles",
+            "Äsop",
+            "Vergil"
+        ]
+    },
+    {
+        "question": "Wer schrieb den Roman „Krieg und Frieden“?",
+        "answer": "Leo Tolstoi",
+        "options": [
+            "Leo Tolstoi",
+            "Fjodor Dostojewski",
+            "Anton Tschechow",
+            "Iwan Turgenew"
+        ]
+    },
+    {
+        "question": "Wozu wird das „hässliche Entlein“ in Andersens Märchen?",
+        "answer": "Zu einem Schwan",
+        "options": [
+            "Zu einem Pfau",
+            "Zu einer Gans",
+            "Zu einem Schwan",
+            "Zu einem Storch"
+        ]
+    },
+    {
+        "question": "Wer schrieb „Alice im Wunderland“?",
+        "answer": "Lewis Carroll",
+        "options": [
+            "A. A. Milne",
+            "Lewis Carroll",
+            "J. M. Barrie",
+            "Roald Dahl"
+        ]
+    },
+    {
+        "question": "Wie heißt Robinson Crusoes Gefährte auf der Insel?",
+        "answer": "Freitag",
+        "options": [
+            "Sancho Panza",
+            "Dr. Watson",
+            "Passepartout",
+            "Freitag"
+        ]
+    },
+    {
+        "question": "Wie heißt die Gedichtform mit vierzehn Versen?",
+        "answer": "Sonett",
+        "options": [
+            "Ode",
+            "Limerick",
+            "Sonett",
+            "Elegie"
+        ]
+    },
+    {
+        "question": "Wer schrieb „Die Abenteuer des Tom Sawyer“?",
+        "answer": "Mark Twain",
+        "options": [
+            "Jack London",
+            "Mark Twain",
+            "Ernest Hemingway",
+            "O. Henry"
+        ]
+    },
+    {
+        "question": "Welcher junge Held schließt sich Athos, Porthos und Aramis an?",
+        "answer": "d’Artagnan",
+        "options": [
+            "Jean Valjean",
+            "Edmond Dantès",
+            "Julien Sorel",
+            "d’Artagnan"
+        ]
+    },
+    {
+        "question": "Welche japanische Gedichtform hat nur drei kurze Zeilen?",
+        "answer": "Haiku",
+        "options": [
+            "Haiku",
+            "Tanka",
+            "Ballade",
+            "Ode"
+        ]
+    },
+    {
+        "question": "Welcher Märchenfigur wächst beim Lügen die Nase?",
+        "answer": "Pinocchio",
+        "options": [
+            "Peter Pan",
+            "Pinocchio",
+            "Gulliver",
+            "Däumling"
+        ]
+    },
+    {
+        "question": "In welchem Land sind die Menschen in „Gullivers Reisen“ winzig?",
+        "answer": "Liliput",
+        "options": [
+            "Brobdingnag",
+            "Laputa",
+            "Nimmerland",
+            "Liliput"
+        ]
+    },
+    {
+        "question": "Wer schrieb den Roman „Die Elenden“?",
+        "answer": "Victor Hugo",
+        "options": [
+            "Victor Hugo",
+            "Honoré de Balzac",
+            "Gustave Flaubert",
+            "Émile Zola"
+        ]
+    },
+    {
+        "question": "Wie nennt man die Beschreibung des eigenen Lebens?",
+        "answer": "Autobiografie",
+        "options": [
+            "Biografie",
+            "Roman",
+            "Autobiografie",
+            "Chronik"
+        ]
+    }
+]

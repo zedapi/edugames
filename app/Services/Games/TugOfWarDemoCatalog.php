@@ -64,7 +64,21 @@ class TugOfWarDemoCatalog
             ->first(fn (array $entry): bool => $this->demoEntryMatchesSlug($entry, $normalizedSlug));
     }
 
-    public function questions(string $slug): array
+    public function roundQuestions(string $slug, ?string $locale = null): array
+    {
+        return collect($this->questionBank($slug, $locale))
+            ->shuffle()
+            ->take(12)
+            ->values()
+            ->all();
+    }
+
+    public function sampleQuestions(string $slug, ?string $locale = null): array
+    {
+        return array_slice($this->questionBank($slug, $locale), 0, 12);
+    }
+
+    private function questionBank(string $slug, ?string $locale = null): array
     {
         $normalizedSlug = trim($slug);
         if ($normalizedSlug === '') {
@@ -82,20 +96,24 @@ class TugOfWarDemoCatalog
             return [];
         }
 
-        if (array_key_exists($source, $this->tugOfWarDemoQuestionsCache)) {
-            return $this->tugOfWarDemoQuestionsCache[$source];
+        $locale = Localization::normalize($locale) ?? app()->getLocale();
+        $cacheKey = $source.'|'.$locale;
+
+        if (array_key_exists($cacheKey, $this->tugOfWarDemoQuestionsCache)) {
+            return $this->tugOfWarDemoQuestionsCache[$cacheKey];
         }
 
-        $raw = $this->readDemoJsonFile($this->tugOfWarDemoQuestionsFile($source));
+        $raw = $this->readDemoJsonFile($this->tugOfWarDemoQuestionsFile($source, $locale));
 
         $questions = collect($raw)
-            ->map(fn ($item): ?array => is_array($item) ? $this->normalizeDemoQuestion($item) : null)
+            ->filter(fn ($item): bool => is_array($item)
+                && (! array_key_exists('locales', $item) || in_array($locale, (array) $item['locales'], true)))
+            ->map(fn (array $item): ?array => $this->normalizeDemoQuestion($item))
             ->filter()
-            ->take(12)
             ->values()
             ->all();
 
-        $this->tugOfWarDemoQuestionsCache[$source] = $questions;
+        $this->tugOfWarDemoQuestionsCache[$cacheKey] = $questions;
 
         return $questions;
     }
@@ -141,7 +159,7 @@ class TugOfWarDemoCatalog
             return 0;
         }
 
-        return count($this->questions($source));
+        return count($this->sampleQuestions($source));
     }
 
     private function tugOfWarDemoCatalogFile(): string
@@ -149,8 +167,16 @@ class TugOfWarDemoCatalog
         return base_path('resources/data/tug-of-war-demo/catalog.json');
     }
 
-    private function tugOfWarDemoQuestionsFile(string $source): string
+    private function tugOfWarDemoQuestionsFile(string $source, string $locale): string
     {
+        if (Localization::isEnabled($locale)) {
+            $localized = base_path('resources/data/tug-of-war-demo/questions/'.$locale.'/'.$source.'.json');
+
+            if (is_file($localized)) {
+                return $localized;
+            }
+        }
+
         return base_path('resources/data/tug-of-war-demo/questions/'.$source.'.json');
     }
 
@@ -322,7 +348,7 @@ class TugOfWarDemoCatalog
         $question = trim((string) ($item['question'] ?? ''));
         $options = collect($item['options'] ?? [])
             ->map(fn ($option): string => trim((string) $option))
-            ->filter()
+            ->filter(fn (string $option): bool => $option !== '')
             ->unique()
             ->values()
             ->all();
@@ -361,8 +387,8 @@ class TugOfWarDemoCatalog
         }
 
         return str_replace(
-            ['â', 'â', 'â', 'â', 'â', 'â', 'вЂ', 'вЂ', 'вЂњ', 'вЂќ', 'вЂ“', 'вЂ”', 'Â'],
-            ["'", "'", '"', '"', '-', '-', "'", "'", '"', '"', '-', '-', ''],
+            ['вЂ', 'вЂ', 'вЂњ', 'вЂќ', 'вЂ“', 'вЂ”'],
+            ["'", "'", '"', '"', '-', '-'],
             $value,
         );
     }

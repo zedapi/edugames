@@ -1,0 +1,602 @@
+[
+    {
+        "question": "Mit welchem Gerät tippst du Buchstaben ein?",
+        "answer": "Mit der Tastatur",
+        "options": [
+            "Mit dem Monitor",
+            "Mit dem Lautsprecher",
+            "Mit dem Drucker",
+            "Mit der Tastatur"
+        ]
+    },
+    {
+        "question": "Welches Bauteil nennt man oft das „Gehirn“ des Computers?",
+        "answer": "Den Prozessor (CPU)",
+        "options": [
+            "Die Festplatte",
+            "Das Netzteil",
+            "Den Prozessor (CPU)",
+            "Das Gehäuse"
+        ]
+    },
+    {
+        "question": "Welches Gerät zeigt Bilder und Texte an?",
+        "answer": "Der Monitor",
+        "options": [
+            "Der Monitor",
+            "Die Maus",
+            "Die Tastatur",
+            "Das Mikrofon"
+        ]
+    },
+    {
+        "question": "Wofür steht „www“ in Internetadressen?",
+        "answer": "World Wide Web",
+        "options": [
+            "World Wide Window",
+            "Web World Wide",
+            "Wide World Web",
+            "World Wide Web"
+        ]
+    },
+    {
+        "question": "Welches dieser Geräte ist ein Eingabegerät?",
+        "answer": "Die Maus",
+        "options": [
+            "Die Maus",
+            "Der Drucker",
+            "Der Lautsprecher",
+            "Der Beamer"
+        ]
+    },
+    {
+        "question": "Welches dieser Geräte ist ein Ausgabegerät?",
+        "answer": "Der Drucker",
+        "options": [
+            "Die Tastatur",
+            "Der Drucker",
+            "Das Mikrofon",
+            "Der Scanner"
+        ]
+    },
+    {
+        "question": "Welche Einheit ist am größten?",
+        "answer": "Gigabyte",
+        "options": [
+            "Gigabyte",
+            "Megabyte",
+            "Kilobyte",
+            "Byte"
+        ]
+    },
+    {
+        "question": "Wie heißt ein Programm, mit dem man Webseiten öffnet?",
+        "answer": "Ein Webbrowser",
+        "options": [
+            "Ein Textverarbeitungsprogramm",
+            "Ein Virenscanner",
+            "Ein Webbrowser",
+            "Ein Taschenrechner"
+        ]
+    },
+    {
+        "question": "Welcher Speicher verliert seine Daten, wenn der Computer ausgeschaltet wird?",
+        "answer": "Der Arbeitsspeicher (RAM)",
+        "options": [
+            "Die Festplatte",
+            "Der Arbeitsspeicher (RAM)",
+            "Der USB-Stick",
+            "Die SSD"
+        ]
+    },
+    {
+        "question": "Was ermöglicht WLAN?",
+        "answer": "Eine Netzwerkverbindung ohne Kabel",
+        "options": [
+            "Drucken ohne Papier",
+            "Strom ohne Steckdose",
+            "Eine Netzwerkverbindung ohne Kabel",
+            "Fotos ohne Kamera"
+        ]
+    },
+    {
+        "question": "Welche Taste löscht das Zeichen links vom Cursor?",
+        "answer": "Die Rücktaste (Backspace)",
+        "options": [
+            "Die Leertaste",
+            "Die Rücktaste (Backspace)",
+            "Die Eingabetaste",
+            "Die Umschalttaste"
+        ]
+    },
+    {
+        "question": "Was ist ein E-Mail-Anhang?",
+        "answer": "Eine Datei, die mit der E-Mail mitgeschickt wird",
+        "options": [
+            "Eine Datei, die mit der E-Mail mitgeschickt wird",
+            "Die Betreffzeile",
+            "Die Adresse des Empfängers",
+            "Ein Spamfilter"
+        ]
+    },
+    {
+        "question": "Mit welcher Tastenkombination kopierst du markierten Text meistens?",
+        "answer": "Strg + C",
+        "options": [
+            "Strg + V",
+            "Strg + Z",
+            "Strg + C",
+            "Strg + P"
+        ]
+    },
+    {
+        "question": "Wie viele Bit hat ein Byte?",
+        "answer": "8",
+        "options": [
+            "2",
+            "10",
+            "16",
+            "8"
+        ]
+    },
+    {
+        "question": "Welche Dateiendung hat meistens ein Foto?",
+        "answer": ".jpg",
+        "options": [
+            ".mp3",
+            ".docx",
+            ".exe",
+            ".jpg"
+        ]
+    },
+    {
+        "question": "Was meint man in der Informatik mit „der Cloud“?",
+        "answer": "Speicher und Dienste im Internet",
+        "options": [
+            "Ein Wetterprogramm",
+            "Speicher und Dienste im Internet",
+            "Einen Teil des Prozessors",
+            "Einen Bildschirmschoner"
+        ]
+    },
+    {
+        "question": "Wozu dient eine Suchmaschine?",
+        "answer": "Webseiten zu einem Suchbegriff finden",
+        "options": [
+            "Viren vom Computer entfernen",
+            "Texte ausdrucken",
+            "Webseiten zu einem Suchbegriff finden",
+            "Den Computer starten"
+        ]
+    },
+    {
+        "question": "Was ist ein Betriebssystem?",
+        "answer": "Software, die den ganzen Computer steuert",
+        "options": [
+            "Ein Computerspiel",
+            "Ein Kabel zum Monitor",
+            "Ein Drucker",
+            "Software, die den ganzen Computer steuert"
+        ]
+    },
+    {
+        "question": "Wozu dient ein USB-Anschluss?",
+        "answer": "Zum Anschließen von Geräten wie Maus oder Stick",
+        "options": [
+            "Zum Kühlen des Prozessors",
+            "Zum Anschließen von Geräten wie Maus oder Stick",
+            "Zum Anzeigen von Bildern",
+            "Zum Speichern von Passwörtern"
+        ]
+    },
+    {
+        "question": "Was ist eine Datei?",
+        "answer": "Gespeicherte Daten mit einem Namen",
+        "options": [
+            "Gespeicherte Daten mit einem Namen",
+            "Ein Teil der Tastatur",
+            "Ein Kabel für den Strom",
+            "Ein Internetanschluss"
+        ]
+    },
+    {
+        "question": "Was ist Phishing?",
+        "answer": "Ein Trick, um an deine persönlichen Daten zu kommen",
+        "options": [
+            "Ein Trick, um an deine persönlichen Daten zu kommen",
+            "Ein Angelspiel im Internet",
+            "Ein besonders schnelles WLAN",
+            "Ein Programm zum Malen"
+        ]
+    },
+    {
+        "question": "Welches Passwort ist am sichersten?",
+        "answer": "M4p!e#Baum92",
+        "options": [
+            "passwort",
+            "12345678",
+            "M4p!e#Baum92",
+            "lisa2014"
+        ]
+    },
+    {
+        "question": "Was bedeutet „https“ am Anfang einer Webadresse?",
+        "answer": "Die Verbindung ist verschlüsselt",
+        "options": [
+            "Die Verbindung ist verschlüsselt",
+            "Die Seite ist kostenlos",
+            "Die Seite ist nur für Kinder",
+            "Die Seite lädt schneller"
+        ]
+    },
+    {
+        "question": "Jemand, den du nur aus dem Internet kennst, will dich treffen. Was tust du?",
+        "answer": "Einem Erwachsenen, dem du vertraust, Bescheid sagen",
+        "options": [
+            "Einem Erwachsenen, dem du vertraust, Bescheid sagen",
+            "Allein zum Treffen gehen",
+            "Ihm deine Adresse schicken",
+            "Es geheim halten"
+        ]
+    },
+    {
+        "question": "Was ist eine Zwei-Faktor-Authentifizierung?",
+        "answer": "Ein zweiter Schritt, der zeigt, dass du es bist",
+        "options": [
+            "Zwei Passwörter auf einem Zettel",
+            "Ein Bildschirm mit zwei Fenstern",
+            "Ein Virus aus zwei Teilen",
+            "Ein zweiter Schritt, der zeigt, dass du es bist"
+        ]
+    },
+    {
+        "question": "Was ist Cybermobbing?",
+        "answer": "Jemanden im Internet beleidigen oder bloßstellen",
+        "options": [
+            "Ein Onlinespiel mit Freunden",
+            "Eine Art Virenschutz",
+            "Ein sicheres Passwort",
+            "Jemanden im Internet beleidigen oder bloßstellen"
+        ]
+    },
+    {
+        "question": "Welche Angabe solltest du im Internet für dich behalten?",
+        "answer": "Deine Wohnadresse",
+        "options": [
+            "Dein Lieblingsessen",
+            "Deine Lieblingsfarbe",
+            "Deine Wohnadresse",
+            "Dein Lieblingstier"
+        ]
+    },
+    {
+        "question": "Bevor du ein Foto online stellst, solltest du …",
+        "answer": "überlegen, wer es sehen kann",
+        "options": [
+            "es möglichst groß machen",
+            "überlegen, wer es sehen kann",
+            "es an Fremde schicken",
+            "deine Adresse dazuschreiben"
+        ]
+    },
+    {
+        "question": "Was ist ein Computervirus?",
+        "answer": "Schadsoftware, die sich selbst verbreitet",
+        "options": [
+            "Ein Fehler im Monitor",
+            "Schadsoftware, die sich selbst verbreitet",
+            "Ein Programm zum Aufräumen",
+            "Eine Art Webbrowser"
+        ]
+    },
+    {
+        "question": "Was machst du mit einem verdächtigen E-Mail-Anhang?",
+        "answer": "Nicht öffnen",
+        "options": [
+            "Nicht öffnen",
+            "Sofort öffnen",
+            "An Freunde weiterleiten",
+            "Herunterladen und starten"
+        ]
+    },
+    {
+        "question": "Was ist eine Firewall?",
+        "answer": "Ein Schutz, der unerwünschten Datenverkehr blockiert",
+        "options": [
+            "Ein Programm zum Brennen von DVDs",
+            "Ein Schutz, der unerwünschten Datenverkehr blockiert",
+            "Ein besonders schnelles Netzwerkkabel",
+            "Ein Bildschirmschoner"
+        ]
+    },
+    {
+        "question": "Warum solltest du Apps regelmäßig aktualisieren?",
+        "answer": "Um Sicherheitslücken zu schließen",
+        "options": [
+            "Damit der Akku schneller leer ist",
+            "Um alle Fotos zu löschen",
+            "Um Sicherheitslücken zu schließen",
+            "Damit das Gerät langsamer wird"
+        ]
+    },
+    {
+        "question": "Woran erkennst du oft eine gefälschte Webseite?",
+        "answer": "An Tippfehlern in der Webadresse",
+        "options": [
+            "An einem Schloss-Symbol",
+            "An Tippfehlern in der Webadresse",
+            "An einer schnellen Ladezeit",
+            "An einem Impressum"
+        ]
+    },
+    {
+        "question": "Was ist ein digitaler Fußabdruck?",
+        "answer": "Die Datenspur, die du im Internet hinterlässt",
+        "options": [
+            "Ein Foto von deinem Fuß",
+            "Ein Passwort aus Zahlen",
+            "Die Datenspur, die du im Internet hinterlässt",
+            "Ein Schuhgeschäft im Internet"
+        ]
+    },
+    {
+        "question": "„Du hast gewonnen! Klick hier!“ Diese Nachricht ist wahrscheinlich …",
+        "answer": "ein Betrugsversuch",
+        "options": [
+            "ein echter Gewinn",
+            "eine Nachricht der Schule",
+            "ein Software-Update",
+            "ein Betrugsversuch"
+        ]
+    },
+    {
+        "question": "Wer darf deine Passwörter kennen?",
+        "answer": "Nur du und deine Eltern",
+        "options": [
+            "Nur du und deine Eltern",
+            "Alle deine Freunde",
+            "Deine ganze Klasse",
+            "Jeder, der danach fragt"
+        ]
+    },
+    {
+        "question": "Öffentliches WLAN in einem Café ist …",
+        "answer": "weniger sicher für private Dinge",
+        "options": [
+            "immer völlig sicher",
+            "nur für Erwachsene erlaubt",
+            "schneller als jedes Heimnetz",
+            "weniger sicher für private Dinge"
+        ]
+    },
+    {
+        "question": "Was regelt eine Privatsphäre-Einstellung?",
+        "answer": "Wer deine Inhalte sehen kann",
+        "options": [
+            "Wie hell der Bildschirm ist",
+            "Wie laut der Ton ist",
+            "Welche Farbe die App hat",
+            "Wer deine Inhalte sehen kann"
+        ]
+    },
+    {
+        "question": "Du siehst online etwas, das dir Angst macht. Was tust du?",
+        "answer": "Schließen und einem Erwachsenen erzählen",
+        "options": [
+            "Es an Freunde schicken",
+            "Schließen und einem Erwachsenen erzählen",
+            "Es immer wieder ansehen",
+            "Niemandem davon erzählen"
+        ]
+    },
+    {
+        "question": "Ein starkes Passwort sollte … enthalten.",
+        "answer": "Buchstaben, Zahlen und Sonderzeichen",
+        "options": [
+            "nur deinen Vornamen",
+            "nur Zahlen",
+            "Buchstaben, Zahlen und Sonderzeichen",
+            "dein Geburtsdatum"
+        ]
+    },
+    {
+        "question": "Was ist ein Algorithmus?",
+        "answer": "Eine eindeutige Schritt-für-Schritt-Anleitung",
+        "options": [
+            "Ein Teil der Hardware",
+            "Ein Computervirus",
+            "Eine Art Bildschirm",
+            "Eine eindeutige Schritt-für-Schritt-Anleitung"
+        ]
+    },
+    {
+        "question": "Was ist ein „Bug“ beim Programmieren?",
+        "answer": "Ein Fehler im Programm",
+        "options": [
+            "Ein schneller Prozessor",
+            "Ein Fehler im Programm",
+            "Eine neue Funktion",
+            "Ein Datenspeicher"
+        ]
+    },
+    {
+        "question": "Was ist eine Variable?",
+        "answer": "Ein benannter Speicherplatz für einen Wert",
+        "options": [
+            "Ein fester Befehl",
+            "Ein Bildschirmfehler",
+            "Ein benannter Speicherplatz für einen Wert",
+            "Eine Programmiersprache"
+        ]
+    },
+    {
+        "question": "Was macht eine Schleife in einem Programm?",
+        "answer": "Sie wiederholt Anweisungen",
+        "options": [
+            "Sie beendet das Programm",
+            "Sie löscht alle Variablen",
+            "Sie wiederholt Anweisungen",
+            "Sie speichert Dateien"
+        ]
+    },
+    {
+        "question": "Mit welcher Struktur trifft ein Programm eine Entscheidung?",
+        "answer": "Mit einer Verzweigung (if)",
+        "options": [
+            "Mit einer Variablen",
+            "Mit einem Kommentar",
+            "Mit einer Liste",
+            "Mit einer Verzweigung (if)"
+        ]
+    },
+    {
+        "question": "Wie lautet die Dezimalzahl 5 im Binärsystem?",
+        "answer": "101",
+        "options": [
+            "110",
+            "111",
+            "100",
+            "101"
+        ]
+    },
+    {
+        "question": "Welcher Dezimalzahl entspricht die Binärzahl 1010?",
+        "answer": "10",
+        "options": [
+            "10",
+            "12",
+            "5",
+            "20"
+        ]
+    },
+    {
+        "question": "Was ist eine Funktion beim Programmieren?",
+        "answer": "Ein wiederverwendbarer Codeblock",
+        "options": [
+            "Ein wiederverwendbarer Codeblock",
+            "Ein einzelnes Zeichen",
+            "Ein Tippfehler",
+            "Ein Ordner auf der Festplatte"
+        ]
+    },
+    {
+        "question": "Welcher Datentyp speichert nur „wahr“ oder „falsch“?",
+        "answer": "Boolean",
+        "options": [
+            "String",
+            "Integer",
+            "Boolean",
+            "Float"
+        ]
+    },
+    {
+        "question": "Welcher Datentyp speichert Text?",
+        "answer": "String",
+        "options": [
+            "Boolean",
+            "String",
+            "Integer",
+            "Float"
+        ]
+    },
+    {
+        "question": "Was bedeutet Debugging?",
+        "answer": "Fehler im Code finden und beheben",
+        "options": [
+            "Ein Programm installieren",
+            "Alle Daten löschen",
+            "Fehler im Code finden und beheben",
+            "Den Computer ausschalten"
+        ]
+    },
+    {
+        "question": "Was prüft der Operator „==“ in den meisten Programmiersprachen?",
+        "answer": "Ob zwei Werte gleich sind",
+        "options": [
+            "Ob ein Wert größer ist",
+            "Er weist einen Wert zu",
+            "Ob eine Zahl gerade ist",
+            "Ob zwei Werte gleich sind"
+        ]
+    },
+    {
+        "question": "Was ergibt 7 % 3 (der Rest der ganzzahligen Division)?",
+        "answer": "1",
+        "options": [
+            "1",
+            "2",
+            "0",
+            "3"
+        ]
+    },
+    {
+        "question": "Welche davon ist eine Programmiersprache?",
+        "answer": "Python",
+        "options": [
+            "Excel",
+            "Python",
+            "Windows",
+            "Google Chrome"
+        ]
+    },
+    {
+        "question": "Was ist ein Array (eine Liste)?",
+        "answer": "Eine geordnete Sammlung von Werten",
+        "options": [
+            "Ein einzelner Wahrheitswert",
+            "Ein Fehler im Code",
+            "Ein Eingabegerät",
+            "Eine geordnete Sammlung von Werten"
+        ]
+    },
+    {
+        "question": "Was macht ein Compiler?",
+        "answer": "Er übersetzt Quellcode in Maschinencode",
+        "options": [
+            "Er zeichnet Grafiken",
+            "Er übersetzt Quellcode in Maschinencode",
+            "Er entfernt Viren",
+            "Er verbindet sich mit dem WLAN"
+        ]
+    },
+    {
+        "question": "Was ist Pseudocode?",
+        "answer": "Programmschritte in einfacher Sprache",
+        "options": [
+            "Programmschritte in einfacher Sprache",
+            "Ein geheimer Zahlencode",
+            "Ein Code, der nicht funktioniert",
+            "Ein Computervirus"
+        ]
+    },
+    {
+        "question": "Was ist die Eingabe (Input) eines Programms?",
+        "answer": "Daten, die das Programm bekommt",
+        "options": [
+            "Daten, die das Programm bekommt",
+            "Das Ergebnis auf dem Bildschirm",
+            "Ein Programmabsturz",
+            "Ein Kommentar im Code"
+        ]
+    },
+    {
+        "question": "Welche Form steht im Programmablaufplan für eine Verzweigung?",
+        "answer": "Die Raute",
+        "options": [
+            "Das Rechteck",
+            "Die Raute",
+            "Das Oval",
+            "Der Pfeil"
+        ]
+    },
+    {
+        "question": "x = 3; x = x + 2; print(x). Was wird ausgegeben?",
+        "answer": "5",
+        "options": [
+            "3",
+            "2",
+            "5",
+            "32"
+        ]
+    }
+]

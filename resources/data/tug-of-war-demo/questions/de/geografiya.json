@@ -1,0 +1,602 @@
+[
+    {
+        "question": "Wie nennt man eine sehr hohe Erhebung mit steilen Hängen?",
+        "answer": "Einen Berg",
+        "options": [
+            "Einen Hügel",
+            "Einen Berg",
+            "Ein Tal",
+            "Eine Ebene"
+        ]
+    },
+    {
+        "question": "Wie heißt ein großes, flaches Gebiet fast ohne Höhenunterschiede?",
+        "answer": "Eine Ebene",
+        "options": [
+            "Ein Gebirge",
+            "Eine Ebene",
+            "Ein Tal",
+            "Eine Schlucht"
+        ]
+    },
+    {
+        "question": "Wie nennt man Land, das ringsum von Wasser umgeben ist?",
+        "answer": "Eine Insel",
+        "options": [
+            "Eine Insel",
+            "Eine Halbinsel",
+            "Eine Bucht",
+            "Ein Kap"
+        ]
+    },
+    {
+        "question": "Wie nennt man Land, das auf drei Seiten von Wasser umgeben ist?",
+        "answer": "Eine Halbinsel",
+        "options": [
+            "Eine Insel",
+            "Eine Oase",
+            "Eine Halbinsel",
+            "Ein Gebirge"
+        ]
+    },
+    {
+        "question": "Wie heißt das tiefer gelegene Land zwischen Bergen oder Hügeln?",
+        "answer": "Ein Tal",
+        "options": [
+            "Ein Tal",
+            "Ein Gipfel",
+            "Eine Hochebene",
+            "Ein Grat"
+        ]
+    },
+    {
+        "question": "Wie nennt man die Stelle, an der ein Fluss entspringt?",
+        "answer": "Die Quelle",
+        "options": [
+            "Die Quelle",
+            "Die Mündung",
+            "Das Delta",
+            "Das Ufer"
+        ]
+    },
+    {
+        "question": "Wie heißt die Stelle, an der ein Fluss ins Meer oder in einen See fließt?",
+        "answer": "Die Mündung",
+        "options": [
+            "Die Quelle",
+            "Das Flussbett",
+            "Die Mündung",
+            "Die Furt"
+        ]
+    },
+    {
+        "question": "Welcher ist der längste Fluss Afrikas?",
+        "answer": "Der Nil",
+        "options": [
+            "Der Kongo",
+            "Der Niger",
+            "Der Sambesi",
+            "Der Nil"
+        ]
+    },
+    {
+        "question": "Welcher Fluss fließt durch Wien und Budapest bis ins Schwarze Meer?",
+        "answer": "Die Donau",
+        "options": [
+            "Die Donau",
+            "Der Rhein",
+            "Die Elbe",
+            "Die Oder"
+        ]
+    },
+    {
+        "question": "Wie nennt man eine riesige Salzwasserfläche zwischen Kontinenten?",
+        "answer": "Einen Ozean",
+        "options": [
+            "Einen See",
+            "Einen Ozean",
+            "Einen Teich",
+            "Einen Fluss"
+        ]
+    },
+    {
+        "question": "Ein Berg, aus dem glühende Lava austreten kann, heißt …",
+        "answer": "Vulkan",
+        "options": [
+            "Gletscher",
+            "Düne",
+            "Vulkan",
+            "Hochebene"
+        ]
+    },
+    {
+        "question": "Eine langsam fließende Masse aus Eis im Gebirge heißt …",
+        "answer": "Gletscher",
+        "options": [
+            "Eisberg",
+            "Lawine",
+            "Hagel",
+            "Gletscher"
+        ]
+    },
+    {
+        "question": "Ein vom Wind aufgehäufter Sandhügel heißt …",
+        "answer": "Düne",
+        "options": [
+            "Deich",
+            "Düne",
+            "Krater",
+            "Oase"
+        ]
+    },
+    {
+        "question": "Wie nennt man eine hoch gelegene, weitgehend flache Landfläche?",
+        "answer": "Eine Hochebene",
+        "options": [
+            "Ein Tiefland",
+            "Ein Tal",
+            "Eine Senke",
+            "Eine Hochebene"
+        ]
+    },
+    {
+        "question": "Wie heißt ein tiefes, enges Tal mit steilen Wänden, das ein Fluss eingeschnitten hat?",
+        "answer": "Eine Schlucht",
+        "options": [
+            "Eine Ebene",
+            "Eine Bucht",
+            "Eine Düne",
+            "Eine Schlucht"
+        ]
+    },
+    {
+        "question": "Welcher ist der höchste Berg der Erde?",
+        "answer": "Der Mount Everest",
+        "options": [
+            "Der Kilimandscharo",
+            "Die Zugspitze",
+            "Der Mount Everest",
+            "Der Montblanc"
+        ]
+    },
+    {
+        "question": "Ein Teil des Meeres, der bogenförmig ins Land hineinreicht, heißt …",
+        "answer": "Bucht",
+        "options": [
+            "Halbinsel",
+            "Kap",
+            "Bucht",
+            "Insel"
+        ]
+    },
+    {
+        "question": "Ein fächerförmiges Schwemmland an einer Flussmündung heißt …",
+        "answer": "Delta",
+        "options": [
+            "Quelle",
+            "Klippe",
+            "Gipfel",
+            "Delta"
+        ]
+    },
+    {
+        "question": "Welche ist die größte Wüste Afrikas?",
+        "answer": "Die Sahara",
+        "options": [
+            "Die Kalahari",
+            "Die Sahara",
+            "Die Namib",
+            "Die Gobi"
+        ]
+    },
+    {
+        "question": "Ein Fluss, der in einen größeren Fluss mündet, heißt …",
+        "answer": "Nebenfluss",
+        "options": [
+            "Nebenfluss",
+            "Hauptfluss",
+            "Kanal",
+            "Stausee"
+        ]
+    },
+    {
+        "question": "Auf der Flagge welches Landes ist ein rotes Ahornblatt zu sehen?",
+        "answer": "Kanada",
+        "options": [
+            "USA",
+            "Kanada",
+            "Schweiz",
+            "Österreich"
+        ]
+    },
+    {
+        "question": "Welches Land hat eine weiße Flagge mit einem roten Kreis in der Mitte?",
+        "answer": "Japan",
+        "options": [
+            "China",
+            "Vietnam",
+            "Indonesien",
+            "Japan"
+        ]
+    },
+    {
+        "question": "Die Flagge welches Landes wird „Stars and Stripes“ genannt?",
+        "answer": "USA",
+        "options": [
+            "Großbritannien",
+            "Kanada",
+            "Frankreich",
+            "USA"
+        ]
+    },
+    {
+        "question": "Welche Flagge hat blaue, weiße und grüne Streifen, einen Halbmond und 12 Sterne?",
+        "answer": "Usbekistan",
+        "options": [
+            "Kasachstan",
+            "Turkmenistan",
+            "Usbekistan",
+            "Aserbaidschan"
+        ]
+    },
+    {
+        "question": "Welche Flagge ist himmelblau mit einer goldenen Sonne und einem fliegenden Adler?",
+        "answer": "Kasachstan",
+        "options": [
+            "Kasachstan",
+            "Kirgisistan",
+            "Usbekistan",
+            "Mongolei"
+        ]
+    },
+    {
+        "question": "Welche Flagge ist rot und zeigt in der Mitte eine gelbe Sonne mit 40 Strahlen?",
+        "answer": "Kirgisistan",
+        "options": [
+            "Vietnam",
+            "China",
+            "Kirgisistan",
+            "Türkei"
+        ]
+    },
+    {
+        "question": "Welches Land hat eine rote Flagge mit weißem Halbmond und weißem Stern?",
+        "answer": "Türkei",
+        "options": [
+            "Pakistan",
+            "Algerien",
+            "Marokko",
+            "Türkei"
+        ]
+    },
+    {
+        "question": "Welche Flagge ist grün mit einer gelben Raute und einer blauen Himmelskugel?",
+        "answer": "Brasilien",
+        "options": [
+            "Argentinien",
+            "Mexiko",
+            "Brasilien",
+            "Portugal"
+        ]
+    },
+    {
+        "question": "Welches Land hat eine Flagge mit senkrechten Streifen in Blau, Weiß und Rot?",
+        "answer": "Frankreich",
+        "options": [
+            "Frankreich",
+            "Russland",
+            "Niederlande",
+            "Italien"
+        ]
+    },
+    {
+        "question": "Welches Land hat eine Flagge mit senkrechten Streifen in Grün, Weiß und Rot ohne Wappen?",
+        "answer": "Italien",
+        "options": [
+            "Irland",
+            "Ungarn",
+            "Italien",
+            "Bulgarien"
+        ]
+    },
+    {
+        "question": "Welche Flagge hat waagerechte Streifen in Schwarz, Rot und Gold?",
+        "answer": "Deutschland",
+        "options": [
+            "Belgien",
+            "Spanien",
+            "Österreich",
+            "Deutschland"
+        ]
+    },
+    {
+        "question": "Welches Land hat eine Flagge mit einem roten Kreis auf grünem Grund?",
+        "answer": "Bangladesch",
+        "options": [
+            "Japan",
+            "Pakistan",
+            "Bangladesch",
+            "Nigeria"
+        ]
+    },
+    {
+        "question": "In welchem Land liegt die Stadt Samarkand?",
+        "answer": "Usbekistan",
+        "options": [
+            "Kasachstan",
+            "Usbekistan",
+            "Tadschikistan",
+            "Turkmenistan"
+        ]
+    },
+    {
+        "question": "Welches Land der Erde hat die größte Fläche?",
+        "answer": "Russland",
+        "options": [
+            "Russland",
+            "Kanada",
+            "China",
+            "USA"
+        ]
+    },
+    {
+        "question": "Welches Land hat auf der Landkarte die Form eines Stiefels?",
+        "answer": "Italien",
+        "options": [
+            "Italien",
+            "Griechenland",
+            "Spanien",
+            "Portugal"
+        ]
+    },
+    {
+        "question": "In welchem Land steht das Taj Mahal?",
+        "answer": "Indien",
+        "options": [
+            "Pakistan",
+            "Indien",
+            "Iran",
+            "Nepal"
+        ]
+    },
+    {
+        "question": "In welchem Land liegt die Stadt Kyoto?",
+        "answer": "Japan",
+        "options": [
+            "China",
+            "Südkorea",
+            "Thailand",
+            "Japan"
+        ]
+    },
+    {
+        "question": "Wie heißt die Hauptstadt Frankreichs?",
+        "answer": "Paris",
+        "options": [
+            "Lyon",
+            "Paris",
+            "Marseille",
+            "Nizza"
+        ]
+    },
+    {
+        "question": "Wie heißt die Hauptstadt Italiens?",
+        "answer": "Rom",
+        "options": [
+            "Mailand",
+            "Rom",
+            "Neapel",
+            "Venedig"
+        ]
+    },
+    {
+        "question": "Welches Land hat eine blaue Flagge mit einem gelben Kreuz?",
+        "answer": "Schweden",
+        "options": [
+            "Schweden",
+            "Finnland",
+            "Dänemark",
+            "Norwegen"
+        ]
+    },
+    {
+        "question": "Wie heißt die Hauptstadt von Australien?",
+        "answer": "Canberra",
+        "options": [
+            "Sydney",
+            "Canberra",
+            "Melbourne",
+            "Perth"
+        ]
+    },
+    {
+        "question": "Welche Stadt ist die Hauptstadt von Kanada?",
+        "answer": "Ottawa",
+        "options": [
+            "Toronto",
+            "Montreal",
+            "Vancouver",
+            "Ottawa"
+        ]
+    },
+    {
+        "question": "Wie heißt die Hauptstadt der Türkei?",
+        "answer": "Ankara",
+        "options": [
+            "Ankara",
+            "Istanbul",
+            "Izmir",
+            "Antalya"
+        ]
+    },
+    {
+        "question": "Welche Stadt ist die Hauptstadt von Brasilien?",
+        "answer": "Brasília",
+        "options": [
+            "Rio de Janeiro",
+            "São Paulo",
+            "Salvador",
+            "Brasília"
+        ]
+    },
+    {
+        "question": "Wie heißt die Hauptstadt von Marokko?",
+        "answer": "Rabat",
+        "options": [
+            "Rabat",
+            "Casablanca",
+            "Marrakesch",
+            "Fès"
+        ]
+    },
+    {
+        "question": "Welche Stadt ist die Hauptstadt von Neuseeland?",
+        "answer": "Wellington",
+        "options": [
+            "Auckland",
+            "Christchurch",
+            "Queenstown",
+            "Wellington"
+        ]
+    },
+    {
+        "question": "Wie heißt die Hauptstadt von Vietnam?",
+        "answer": "Hanoi",
+        "options": [
+            "Ho-Chi-Minh-Stadt",
+            "Da Nang",
+            "Hue",
+            "Hanoi"
+        ]
+    },
+    {
+        "question": "Welche Stadt ist die Hauptstadt von Nigeria?",
+        "answer": "Abuja",
+        "options": [
+            "Abuja",
+            "Lagos",
+            "Kano",
+            "Ibadan"
+        ]
+    },
+    {
+        "question": "Wie heißt die Hauptstadt von Südkorea?",
+        "answer": "Seoul",
+        "options": [
+            "Seoul",
+            "Busan",
+            "Incheon",
+            "Daegu"
+        ]
+    },
+    {
+        "question": "Welche Stadt ist die Hauptstadt von Kirgisistan?",
+        "answer": "Bischkek",
+        "options": [
+            "Osch",
+            "Bischkek",
+            "Karakol",
+            "Naryn"
+        ]
+    },
+    {
+        "question": "Wie heißt die Hauptstadt von Pakistan?",
+        "answer": "Islamabad",
+        "options": [
+            "Karatschi",
+            "Lahore",
+            "Islamabad",
+            "Peschawar"
+        ]
+    },
+    {
+        "question": "Welche Stadt ist die Hauptstadt von Tadschikistan?",
+        "answer": "Duschanbe",
+        "options": [
+            "Duschanbe",
+            "Chudschand",
+            "Kulob",
+            "Chorugh"
+        ]
+    },
+    {
+        "question": "Wie heißt die Hauptstadt von Argentinien?",
+        "answer": "Buenos Aires",
+        "options": [
+            "Córdoba",
+            "Rosario",
+            "Buenos Aires",
+            "Mendoza"
+        ]
+    },
+    {
+        "question": "Welche Stadt ist die Hauptstadt von Turkmenistan?",
+        "answer": "Aschgabat",
+        "options": [
+            "Türkmenabat",
+            "Aschgabat",
+            "Mary",
+            "Balkanabat"
+        ]
+    },
+    {
+        "question": "Wie heißt die Hauptstadt der Vereinigten Staaten von Amerika?",
+        "answer": "Washington, D.C.",
+        "options": [
+            "New York",
+            "Washington, D.C.",
+            "Los Angeles",
+            "Chicago"
+        ]
+    },
+    {
+        "question": "Welche Stadt ist die Hauptstadt von Indien?",
+        "answer": "Neu-Delhi",
+        "options": [
+            "Mumbai",
+            "Kolkata",
+            "Neu-Delhi",
+            "Chennai"
+        ]
+    },
+    {
+        "question": "Wie heißt die Hauptstadt von China?",
+        "answer": "Peking",
+        "options": [
+            "Shanghai",
+            "Guangzhou",
+            "Chengdu",
+            "Peking"
+        ]
+    },
+    {
+        "question": "Welche Stadt ist die Hauptstadt von Japan?",
+        "answer": "Tokio",
+        "options": [
+            "Osaka",
+            "Kyoto",
+            "Tokio",
+            "Yokohama"
+        ]
+    },
+    {
+        "question": "Wie heißt die Hauptstadt von Spanien?",
+        "answer": "Madrid",
+        "options": [
+            "Barcelona",
+            "Sevilla",
+            "Madrid",
+            "Valencia"
+        ]
+    },
+    {
+        "question": "Welche Stadt ist die Hauptstadt von Ägypten?",
+        "answer": "Kairo",
+        "options": [
+            "Alexandria",
+            "Kairo",
+            "Gizeh",
+            "Luxor"
+        ]
+    }
+]
