@@ -299,12 +299,14 @@
   overflow: auto;
   overscroll-behavior: contain;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
   transform: translate3d(0, 8px, 0) scale(0.98);
   transform-origin: bottom left;
   transition:
     opacity 0.24s ease-in-out,
-    transform 0.24s ease-in-out;
+    transform 0.24s ease-in-out,
+    visibility 0.24s ease-in-out;
 }
 
 .language-selector[data-placement="down"] .lang-menu {
@@ -317,8 +319,10 @@
 .language-selector.open .lang-menu,
 .lang-menu.is-open {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
   transform: translate3d(0, 0, 0) scale(1);
+  transition-property: opacity, transform;
 }
 
 .lang-menu .lang-btn {
