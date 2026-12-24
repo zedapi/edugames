@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Games\GameContentService;
 use App\Services\Games\OfficialSetImporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -536,6 +537,79 @@ it('stores no level for an unranked set, reports it unchanged and restores the l
     expect($set->fresh()->config['official_level'])->toBeNull()
         ->and($status())->toBe('unchanged');
 });
+
+function failWhenOfficialKeysAreStored(object $test): void
+{
+    $test->storingFails = true;
+
+    ContentSet::updating(function (ContentSet $set) use ($test): void {
+        if ($test->storingFails && $set->isDirty('config') && data_get($set->config, 'official_hash') !== data_get($set->getOriginal('config'), 'official_hash')) {
+            throw new RuntimeException('The process stopped before the official keys were stored.');
+        }
+    });
+}
+
+it('leaves no set and no cover file when storing the official keys fails, so the next run creates one set', function (): void {
+    $cover = writeOfficialCover($this->setsDir);
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
+    $import = fn () => $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true]);
+    failWhenOfficialKeysAreStored($this);
+
+    expect(fn () => $import()->run())->toThrow(RuntimeException::class, 'The process stopped before the official keys were stored.')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0)
+        ->and(MediaAsset::query()->count())->toBe(0)
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+
+    $this->storingFails = false;
+    $import()->assertSuccessful();
+
+    expect(officialSetsFor($this->owner)->sole()->config)->toHaveKey('official_source', 'en-vocab-animals-a1')
+        ->and(Storage::disk('local')->allFiles())->toHaveCount(1);
+});
+
+it('keeps the stored set as it was when storing the official keys of an update fails', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $import = fn () => $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true]);
+    $import()->assertSuccessful();
+    $before = officialSetsFor($this->owner)->sole();
+
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['title' => 'English Vocabulary: Farm Animals — Easy (A1)']));
+    failWhenOfficialKeysAreStored($this);
+
+    expect(fn () => $import()->run())->toThrow(RuntimeException::class, 'The process stopped before the official keys were stored.');
+
+    $after = officialSetsFor($this->owner)->sole();
+
+    expect($after->title)->toBe('English Vocabulary: Animals — Easy (A1)')
+        ->and($after->config)->toBe($before->config);
+});
+
+it('raises the public version of the game only after the official keys are committed', function (string $title): void {
+    $version = fn (): int => (int) Cache::store((string) config('games.hub_cache.store'))->get('games:hub:tug_of_war:public:version', 0);
+    $level = DB::transactionLevel();
+    $duringSave = [];
+
+    if ($title !== '') {
+        writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['title' => $title]));
+        $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
+    }
+
+    ContentSet::updated(function (ContentSet $set) use (&$duringSave, $version): void {
+        if ($set->wasChanged('config') && data_get($set->config, 'official_source') !== null) {
+            $duringSave = [$version(), DB::transactionLevel()];
+        }
+    });
+
+    $before = $version();
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
+
+    expect($duringSave)->toBe([$before, $level + 1])
+        ->and($version())->toBeGreaterThan($before);
+})->with([
+    'created set' => [''],
+    'updated set' => ['English Vocabulary: Farm Animals — Easy (A1)'],
+]);
 
 it('refuses to re-create a set its owner deleted', function (): void {
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));

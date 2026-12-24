@@ -223,35 +223,35 @@ class OfficialSetImporter
             }
         }
 
+        $storeOfficialKeys = function (ContentSet $set) use ($plan, $coverHash): void {
+            $config = [
+                ...(array) $set->config,
+                self::SOURCE_KEY => $plan['source'],
+                self::HASH_KEY => $plan['hash'],
+                self::LEVEL_KEY => $plan['level'],
+                self::RANKED_KEY => $plan['ranked'],
+                self::INDEXED_KEY => $plan['indexed'],
+            ];
+
+            if (is_string($coverHash)) {
+                $config[self::COVER_HASH_KEY] = $coverHash;
+                $config[self::COVER_MEDIA_KEY] = $set->cover_media_id;
+            }
+
+            $set->forceFill([
+                'config' => $config,
+            ])->save();
+        };
+
         try {
-            $set = $existing !== null
-                ? $this->games->update($owner, $existing, $data)
-                : $this->games->create($owner, $data);
+            return $existing !== null
+                ? $this->games->update($owner, $existing, $data, [], $storeOfficialKeys)
+                : $this->games->create($owner, $data, [], $storeOfficialKeys);
         } finally {
             if (is_string($temporaryCover)) {
                 @unlink($temporaryCover);
             }
         }
-
-        $config = [
-            ...(array) $set->config,
-            self::SOURCE_KEY => $plan['source'],
-            self::HASH_KEY => $plan['hash'],
-            self::LEVEL_KEY => $plan['level'],
-            self::RANKED_KEY => $plan['ranked'],
-            self::INDEXED_KEY => $plan['indexed'],
-        ];
-
-        if (is_string($coverHash)) {
-            $config[self::COVER_HASH_KEY] = $coverHash;
-            $config[self::COVER_MEDIA_KEY] = $set->cover_media_id;
-        }
-
-        $set->forceFill([
-            'config' => $config,
-        ])->save();
-
-        return $set;
     }
 
     /**
