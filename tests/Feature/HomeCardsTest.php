@@ -13,6 +13,7 @@ use App\Support\GuestBinding;
 use Carbon\CarbonImmutable;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\CacheManager;
 use Illuminate\Cache\Repository;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -771,7 +772,7 @@ it('lists the sets of a pool in the order of their sources', function (): void {
     expect(app(HomeCardPools::class)->offered('true_false_math', 'uz'))->toBe([$uuids[1], $uuids[2], $uuids[0]]);
 });
 
-it('answers with the control page and one warning when the pools cannot be read', function (Closure $break, int $warned): void {
+it('answers with the control page and one warning when the pools cannot be read', function (Closure $break): void {
     homeCardsOneSetPerPool('uz');
     $warnings = homeCardsFailureWarnings();
     $break();
@@ -784,26 +785,82 @@ it('answers with the control page and one warning when the pools cannot be read'
             ->and(homeCardsPaths($page))->toBe(homeCardsDemoPaths(HOME_CARDS_SUBJECT_SLUGS));
     }
 
-    expect($warnings)->toHaveCount($warned);
+    expect($warnings)->toHaveCount(1);
 })->with([
     'the hub cache throws' => [function (): void {
         homeCardsBrokenStore();
         config(['games.hub_cache.store' => 'home-cards-fault']);
-    }, 1],
-    'every cache throws, the one that throttles the warning too' => [function (): void {
-        homeCardsBrokenStore();
-        config(['games.hub_cache.store' => 'home-cards-fault', 'cache.default' => 'home-cards-fault']);
-    }, 0],
+    }],
     'Redis is down' => [function (): void {
         $refused = ['host' => '127.0.0.1', 'port' => 1, 'database' => 0, 'timeout' => 0.2];
         Redis::swap(new RedisManager(app(), 'phpredis', ['default' => $refused, 'cache' => $refused]));
         config(['games.hub_cache.store' => 'redis']);
-    }, 1],
+    }],
     'the database query of the pools fails' => [function (): void {
         DB::beforeExecuting(function (string $sql): void {
             if (str_contains($sql, 'from "content_sets"')) {
                 throw new QueryException('sqlite', $sql, [], new PDOException('MySQL server has gone away'));
             }
         });
-    }, 1],
+    }],
 ]);
+
+it('answers with the control page and one warning per visit when the cache that throttles the warning fails too', function (Closure $break): void {
+    homeCardsOneSetPerPool('uz');
+    $warnings = homeCardsFailureWarnings();
+    $break();
+
+    foreach ([1, 2] as $visit) {
+        $page = homeCardsPage(HOME_CARDS_GAMES_FIXED);
+
+        expect($page->viewData('homeCards')['variant'])->toBeNull()
+            ->and(homeCardsPaths($page))->toBe(homeCardsDemoPaths(HOME_CARDS_SUBJECT_SLUGS))
+            ->and($warnings)->toHaveCount($visit);
+    }
+})->with([
+    'every cache call throws' => [function (): void {
+        Cache::swap(new class(app()) extends CacheManager
+        {
+            public function store($name = null)
+            {
+                throw new RuntimeException('cache unavailable');
+            }
+        });
+    }],
+    'every cache write is refused, the one of the throttle without an exception' => [function (): void {
+        Cache::extend('home-cards-full', fn (): Repository => new Repository(new class extends ArrayStore
+        {
+            public function add($key, $value, $seconds): bool
+            {
+                return false;
+            }
+
+            public function put($key, $value, $seconds)
+            {
+                throw new RuntimeException('OOM command not allowed');
+            }
+        }));
+        config([
+            'cache.stores.home-cards-full' => ['driver' => 'home-cards-full'],
+            'games.hub_cache.store' => 'home-cards-full',
+            'cache.default' => 'home-cards-full',
+        ]);
+    }],
+]);
+
+it('answers with the control page when the log fails too', function (): void {
+    $warnings = homeCardsFailureWarnings();
+    homeCardsBrokenStore();
+    config(['games.hub_cache.store' => 'home-cards-fault', 'cache.default' => 'home-cards-fault']);
+    Event::listen(MessageLogged::class, function (MessageLogged $event): void {
+        if ($event->message === 'home_cards.failed') {
+            throw new RuntimeException('log unavailable');
+        }
+    });
+
+    $page = homeCardsPage(HOME_CARDS_GAMES_FIXED);
+
+    expect($page->viewData('homeCards')['variant'])->toBeNull()
+        ->and(homeCardsPaths($page))->toBe(homeCardsDemoPaths(HOME_CARDS_SUBJECT_SLUGS))
+        ->and($warnings)->toHaveCount(1);
+});

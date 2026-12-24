@@ -222,13 +222,23 @@ class HomeCards
 
     private function reportFailure(Throwable $exception): void
     {
-        try {
-            if (! Cache::add('home-cards:failed', true, self::FAILURE_LOG_TTL_SECONDS)) {
-                return;
-            }
+        if ($this->failureLoggedRecently()) {
+            return;
+        }
 
+        try {
             Log::warning('home_cards.failed', SafeExternalFailure::context($exception));
         } catch (Throwable) {
+        }
+    }
+
+    private function failureLoggedRecently(): bool
+    {
+        try {
+            return ! Cache::add('home-cards:failed', true, self::FAILURE_LOG_TTL_SECONDS)
+                && Cache::has('home-cards:failed');
+        } catch (Throwable) {
+            return false;
         }
     }
 }
