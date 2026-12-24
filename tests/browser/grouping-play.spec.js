@@ -702,6 +702,7 @@ test('eight groups never take more than half the stage and stay reachable in the
 
     for (const [width, height, scrolls] of [[390, 844, false], [320, 568, true]]) {
         await page.setViewportSize({ width, height });
+        await bar.evaluate((node) => { node.scrollTop = 0; });
         await frames(page);
 
         const size = await bar.evaluate((node) => ({
