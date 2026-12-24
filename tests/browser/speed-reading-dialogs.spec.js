@@ -405,8 +405,8 @@ test.describe('phone with browser bars (390x664)', () => {
     });
 });
 
-for (const state of ['uz_read_aloud', 'de_read_aloud', 'ru_read_aloud', 'en_read_aloud', 'es_read_aloud', 'uz_locked']) {
-    test(`no length stands alone on its row at any screen in ${state}`, async ({ page }) => {
+for (const state of ['uz_read_aloud', 'de_read_aloud', 'ru_read_aloud', 'en_read_aloud', 'es_read_aloud', 'uz_locked', 'uz_spent_long_title']) {
+    test(`no length stands alone and no label breaks at any screen in ${state}`, async ({ page }) => {
         await open(page, state);
         await settled(page);
 
@@ -420,10 +420,22 @@ for (const state of ['uz_read_aloud', 'de_read_aloud', 'ru_read_aloud', 'en_read
                     rows[top] = (rows[top] || 0) + 1;
                 });
 
-                return { uneven: new Set(Object.values(rows)).size, spill: group.scrollWidth - group.clientWidth };
+                const broken = [...document.querySelectorAll('.game-setup__option, .game-setup__cancel, .game-setup__start')].filter((control) => {
+                    const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+                    const tops = new Set();
+                    while (walker.nextNode()) {
+                        const range = document.createRange();
+                        range.selectNodeContents(walker.currentNode);
+                        [...range.getClientRects()].filter((box) => box.width > 1).forEach((box) => tops.add(Math.round(box.top)));
+                    }
+
+                    return tops.size > 1;
+                }).map((control) => control.textContent.trim());
+
+                return { uneven: new Set(Object.values(rows)).size, spill: group.scrollWidth - group.clientWidth, broken };
             });
 
-            expect(layout, `${width}x${height}`).toEqual({ uneven: 1, spill: 0 });
+            expect(layout, `${width}x${height}`).toEqual({ uneven: 1, spill: 0, broken: [] });
         }
     });
 }
