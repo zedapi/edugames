@@ -181,7 +181,7 @@ class OfficialSetImporter
         $storedLevel = $existing !== null ? data_get($existing->config, self::LEVEL_KEY) : null;
         $plan['status'] = match (true) {
             $existing === null => self::STATUS_CREATE,
-            is_string($storedLevel) && $storedLevel !== $document['level'] => self::STATUS_UPDATE,
+            is_string($storedLevel) && $storedLevel !== $plan['level'] => self::STATUS_UPDATE,
             data_get($existing->config, self::RANKED_KEY, true) !== $plan['ranked'] => self::STATUS_UPDATE,
             data_get($existing->config, self::INDEXED_KEY, true) !== $plan['indexed'] => self::STATUS_UPDATE,
             data_get($existing->config, self::HASH_KEY) === $hash && $coverIsCurrent => self::STATUS_UNCHANGED,

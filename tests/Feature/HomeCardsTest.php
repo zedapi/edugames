@@ -68,14 +68,30 @@ function homeCardsPage(?string $browser, string $path = '/uz', array $headers = 
     return $test->get($path, $headers)->assertOk();
 }
 
-/**
- * @return list<array{path: string, name: string, text: string, button: string, image: array{src: string, srcset: string, width: string, height: string}}>
- */
-function homeCardsPrinted(TestResponse $response): array
+function homeCardsXpath(TestResponse $response): DOMXPath
 {
     $document = new DOMDocument;
     @$document->loadHTML('<?xml encoding="utf-8" ?>'.$response->getContent());
-    $xpath = new DOMXPath($document);
+
+    return new DOMXPath($document);
+}
+
+/**
+ * @return list<string>
+ */
+function homeCardsHubLinks(TestResponse $response): array
+{
+    $links = homeCardsXpath($response)->query('//section[@aria-labelledby="home-subjects-title"]//a[not(.//h3)]');
+
+    return array_map(fn (DOMElement $link): string => trim($link->textContent), iterator_to_array($links, false));
+}
+
+/**
+ * @return list<array{path: string, name: string, text: string, button: string, alt: string, loading: string, image: array{src: string, srcset: string|null, width: string, height: string}}>
+ */
+function homeCardsPrinted(TestResponse $response): array
+{
+    $xpath = homeCardsXpath($response);
     $cards = [];
 
     foreach ($xpath->query('//section[@aria-labelledby="home-subjects-title"]//a[.//h3]') as $link) {
@@ -86,9 +102,11 @@ function homeCardsPrinted(TestResponse $response): array
             'name' => trim($xpath->query('.//h3', $link)->item(0)->textContent),
             'text' => trim($xpath->query('.//p', $link)->item(0)->textContent),
             'button' => trim($xpath->query('.//span', $link)->item(0)->textContent),
+            'alt' => $image->getAttribute('alt'),
+            'loading' => $image->getAttribute('loading'),
             'image' => [
                 'src' => Str::after($image->getAttribute('src'), 'http://localhost/'),
-                'srcset' => $image->getAttribute('srcset'),
+                'srcset' => $image->hasAttribute('srcset') ? $image->getAttribute('srcset') : null,
                 'width' => $image->getAttribute('width'),
                 'height' => $image->getAttribute('height'),
             ],
@@ -283,7 +301,7 @@ it('prints the control page without a group and without a pool query', function 
     'a page without an id' => [[], ['X-Requested-With' => 'XMLHttpRequest'], null],
 ]);
 
-it('prints the same 12 subjects in the same order to the control group in every language', function (string $locale, string $button, array $subjects): void {
+it('prints the same 12 subjects in the same order to the control group in every language', function (string $locale, string $button, string $hub, array $subjects): void {
     $queries = homeCardsPoolQueries();
 
     $page = homeCardsPage(HOME_CARDS_SUBJECTS_FIXED, '/'.$locale);
@@ -292,10 +310,14 @@ it('prints the same 12 subjects in the same order to the control group in every 
     expect($page->viewData('homeCards')['variant'])->toBe('subjects_fixed')
         ->and(array_column($cards, 'path'))->toBe(homeCardsDemoPaths(HOME_CARDS_SUBJECT_SLUGS, $locale))
         ->and(array_map(fn (array $card): array => [$card['name'], $card['text']], $cards))->toBe($subjects)
+        ->and(array_column($cards, 'alt'))->toBe(array_column($subjects, 0))
+        ->and(array_unique(array_column($cards, 'loading')))->toBe(['lazy'])
+        ->and(array_filter(array_column(array_column($cards, 'image'), 'srcset')))->toHaveCount(12)
         ->and(array_unique(array_column($cards, 'button')))->toBe([$button])
+        ->and(homeCardsHubLinks($page))->toBe([$hub])
         ->and($queries->getArrayCopy())->toBe([]);
 })->with([
-    'uz' => ['uz', "O'ynash", [
+    'uz' => ['uz', "O'ynash", "Barcha o'yinlarni ko'rish", [
         ['Matematika', 'Hisoblash va mantiqiy fikrlash'],
         ['Ingliz tili', "So'z boyligi va grammatika"],
         ['Rus tili', "Imlo va lug'at bilan ishlash"],
@@ -309,7 +331,7 @@ it('prints the same 12 subjects in the same order to the control group in every 
         ['Adabiyot', 'Asarlar va mualliflar'],
         ['Turk tili', "Lug'at va grammatika"],
     ]],
-    'en' => ['en', 'Play', [
+    'en' => ['en', 'Play', 'View all subjects', [
         ['Mathematics', 'Calculation and logical thinking'],
         ['English', 'Vocabulary and grammar'],
         ['Russian', 'Spelling and vocabulary'],
@@ -323,7 +345,7 @@ it('prints the same 12 subjects in the same order to the control group in every 
         ['Literature', 'Works and authors'],
         ['Turkish', 'Vocabulary and grammar'],
     ]],
-    'ru' => ['ru', 'Играть', [
+    'ru' => ['ru', 'Играть', 'Посмотреть все предметы', [
         ['Математика', 'Счёт и логическое мышление'],
         ['Английский язык', 'Словарь и грамматика'],
         ['Русский язык', 'Орфография и словарь'],
@@ -337,7 +359,7 @@ it('prints the same 12 subjects in the same order to the control group in every 
         ['Литература', 'Произведения и авторы'],
         ['Турецкий язык', 'Словарь и грамматика'],
     ]],
-    'de' => ['de', 'Spielen', [
+    'de' => ['de', 'Spielen', 'Alle Fächer ansehen', [
         ['Mathematik', 'Rechnen und logisches Denken'],
         ['Englisch', 'Wortschatz und Grammatik'],
         ['Russisch', 'Rechtschreibung und Wortschatz'],
@@ -351,7 +373,7 @@ it('prints the same 12 subjects in the same order to the control group in every 
         ['Literatur', 'Werke und Autoren'],
         ['Türkisch', 'Wortschatz und Grammatik'],
     ]],
-    'es' => ['es', 'Jugar', [
+    'es' => ['es', 'Jugar', 'Ver todas las asignaturas', [
         ['Matemáticas', 'Cálculo y pensamiento lógico'],
         ['Inglés', 'Vocabulario y gramática'],
         ['Ruso', 'Ortografía y vocabulario'],
@@ -478,7 +500,7 @@ it('prints the catalogue image of each new game and the unchanged image of each 
 
     $images = array_column(homeCardsPrinted(homeCardsPage(HOME_CARDS_GAMES_FIXED)), 'image');
     $control = array_column(homeCardsPrinted(homeCardsPage(HOME_CARDS_SUBJECTS_FIXED)), 'image', 'path');
-    $new = fn (string $file): array => ['src' => 'images/games/'.$file, 'srcset' => '', 'width' => '1672', 'height' => '941'];
+    $new = fn (string $file): array => ['src' => 'images/games/'.$file, 'srcset' => null, 'width' => '1672', 'height' => '941'];
 
     expect($images)->toBe([
         $control['/uz/games/tug-of-war/math'],
@@ -773,7 +795,7 @@ it('lists the sets of a pool in the order of their sources', function (): void {
     expect(app(HomeCardPools::class)->offered('true_false_math', 'uz'))->toBe([$uuids[1], $uuids[2], $uuids[0]]);
 });
 
-it('answers with the control page and one warning when the pools cannot be read', function (Closure $break): void {
+it('answers with the control page and one warning when the pools cannot be read', function (Closure $break, array $context): void {
     homeCardsOneSetPerPool('uz');
     $warnings = homeCardsFailureWarnings();
     $break();
@@ -786,25 +808,76 @@ it('answers with the control page and one warning when the pools cannot be read'
             ->and(homeCardsPaths($page))->toBe(homeCardsDemoPaths(HOME_CARDS_SUBJECT_SLUGS));
     }
 
-    expect($warnings)->toHaveCount(1);
+    expect($warnings->getArrayCopy())->toBe([$context]);
 })->with([
     'the hub cache throws' => [function (): void {
         homeCardsBrokenStore();
         config(['games.hub_cache.store' => 'home-cards-fault']);
-    }],
+    }, ['exception' => RuntimeException::class]],
     'Redis is down' => [function (): void {
         $refused = ['host' => '127.0.0.1', 'port' => 1, 'database' => 0, 'timeout' => 0.2];
         Redis::swap(new RedisManager(app(), 'phpredis', ['default' => $refused, 'cache' => $refused]));
         config(['games.hub_cache.store' => 'redis']);
-    }],
+    }, ['exception' => RedisException::class]],
     'the database query of the pools fails' => [function (): void {
         DB::beforeExecuting(function (string $sql): void {
             if (str_contains($sql, 'from "content_sets"')) {
                 throw new QueryException('sqlite', $sql, [], new PDOException('MySQL server has gone away'));
             }
         });
-    }],
+    }, ['exception' => QueryException::class]],
+    'the pools fail with an error that is no exception' => [function (): void {
+        DB::beforeExecuting(function (string $sql): void {
+            if (str_contains($sql, 'from "content_sets"')) {
+                throw new TypeError('Unsupported operand types');
+            }
+        });
+    }, ['exception' => TypeError::class]],
 ]);
+
+it('writes the warning about the failed pools again after an hour', function (): void {
+    $this->freezeTime();
+    $warnings = homeCardsFailureWarnings();
+    homeCardsBrokenStore();
+    config(['games.hub_cache.store' => 'home-cards-fault']);
+
+    homeCardsPage(HOME_CARDS_GAMES_FIXED);
+    expect($warnings)->toHaveCount(1);
+
+    $this->travel(59)->minutes();
+    homeCardsPage(HOME_CARDS_GAMES_FIXED);
+    expect($warnings)->toHaveCount(1);
+
+    $this->travel(2)->minutes();
+    homeCardsPage(HOME_CARDS_GAMES_FIXED);
+    expect($warnings)->toHaveCount(2);
+});
+
+it('keeps the group of a visitor when a full cache refuses the pools without an exception', function (): void {
+    $uuids = homeCardsOneSetPerPool('uz');
+    $warnings = homeCardsFailureWarnings();
+    Cache::extend('home-cards-refusing', fn (): Repository => new Repository(new class extends ArrayStore
+    {
+        public function put($key, $value, $seconds): bool
+        {
+            return false;
+        }
+    }));
+    config([
+        'cache.stores.home-cards-refusing' => ['driver' => 'home-cards-refusing'],
+        'games.hub_cache.store' => 'home-cards-refusing',
+    ]);
+
+    foreach ([1, 2] as $visit) {
+        $page = homeCardsPage(HOME_CARDS_GAMES_FIXED);
+
+        expect($page->viewData('homeCards')['variant'])->toBe('games_fixed')
+            ->and($page->viewData('homeCards')['substitutions'])->toBe([])
+            ->and(homeCardsPaths($page)[1])->toBe('/uz/games/true-false/'.$uuids['true_false_math']);
+    }
+
+    expect($warnings)->toHaveCount(0);
+});
 
 it('answers with the control page and one warning per visit when the cache that throttles the warning fails too', function (Closure $break): void {
     homeCardsOneSetPerPool('uz');
@@ -828,7 +901,7 @@ it('answers with the control page and one warning per visit when the cache that 
             }
         });
     }],
-    'every cache write is refused, the one of the throttle without an exception' => [function (): void {
+    'the write of the pools throws and the write of the throttle is refused without an exception' => [function (): void {
         Cache::extend('home-cards-full', fn (): Repository => new Repository(new class extends ArrayStore
         {
             public function add($key, $value, $seconds): bool

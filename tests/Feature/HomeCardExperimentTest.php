@@ -158,6 +158,41 @@ it('still answers when the warning about a missing salt cannot be throttled', fu
         ->and(app(HomeCardExperiment::class)->enabled())->toBeFalse();
 });
 
+it('reads the switch, the id and the salt from the environment and is off with an empty salt without them', function (array $environment, array $expected): void {
+    $names = ['HOME_CARDS_EXPERIMENT_ENABLED', 'HOME_CARDS_EXPERIMENT_ID', 'HOME_CARDS_EXPERIMENT_SALT'];
+    $previous = [];
+
+    foreach ($names as $name) {
+        $previous[$name] = [getenv($name), $_ENV[$name] ?? null, $_SERVER[$name] ?? null];
+        putenv(isset($environment[$name]) ? $name.'='.$environment[$name] : $name);
+        unset($_ENV[$name], $_SERVER[$name]);
+    }
+
+    try {
+        $cards = (require base_path('config/home.php'))['cards'];
+    } finally {
+        foreach ($previous as $name => [$process, $env, $server]) {
+            putenv($process === false ? $name : $name.'='.$process);
+
+            if ($env !== null) {
+                $_ENV[$name] = $env;
+            }
+
+            if ($server !== null) {
+                $_SERVER[$name] = $server;
+            }
+        }
+    }
+
+    expect(['enabled' => $cards['enabled'], ...$cards['experiment']])->toBe($expected);
+})->with([
+    'absent' => [[], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
+    'set' => [
+        ['HOME_CARDS_EXPERIMENT_ENABLED' => 'true', 'HOME_CARDS_EXPERIMENT_ID' => 'home-cards-env', 'HOME_CARDS_EXPERIMENT_SALT' => 'env-salt'],
+        ['enabled' => true, 'id' => 'home-cards-env', 'salt' => 'env-salt'],
+    ],
+]);
+
 it('keeps the pools of the configuration equal to the manifest and to the files it names', function (): void {
     $manifest = json_decode((string) file_get_contents(base_path('database/official-sets/home-card-pools.json')), true, 32, JSON_THROW_ON_ERROR);
     $pools = (array) config('home.cards.pools');
