@@ -471,12 +471,15 @@ function openPage(browser, fetch, sessionStorage, {
         },
         async leave() {
             context.dispatch('beforeunload');
+
+            const kept = history.state;
+
             context.dispatch('pagehide', { persisted: false });
             hide();
             await settle();
             clock.forget(owner);
 
-            return history.state;
+            return kept;
         },
     };
 }

@@ -41,6 +41,27 @@ async function openPlay({ at, answer, card = false, browser = openBrowser({ at, 
 }
 
 const bodies = (browser) => browser.requests.map(({ body }) => body);
+const storedMs = (browser) => browser.localStorage.json('home-cards-active')?.ms.colors ?? 0;
+const store = (browser, totals) => browser.localStorage.setItem('home-cards-active', JSON.stringify({ day: '20261224', cohort: COHORT, ms: {}, sent: {}, ...totals }));
+
+function heldStart(answer) {
+    let release;
+    const first = new Promise((resolve) => { release = resolve; });
+
+    return {
+        answer: async (count, { names }) => {
+            if (names[0] !== 'round_started') return accepted(count);
+
+            await first;
+
+            return answer(count);
+        },
+        async release() {
+            release();
+            await settle();
+        },
+    };
+}
 
 describe('home cards play: the messages', () => {
     it('tells every step of a card visit with the fields of the contract and no other', async () => {
@@ -278,6 +299,32 @@ describe('home cards play: the clock', () => {
         });
     }
 
+    for (const [step, taken] of [[10_000, 1], [10_001, 0]]) {
+        it(`${taken ? 'takes' : 'does not take'} the time limit when the wall clock alone went ${step} ms ahead`, async () => {
+            const { game, play, clock, count } = await openPlay({ card: true });
+
+            await play(10_000);
+            clock.suspend(step);
+            game.finish({ roundMs: 60_000 });
+            await clock.advance(0);
+
+            assert.deepEqual([count('played_60s'), count('card_played_60s'), count('finished')], [taken, taken, 1]);
+        });
+    }
+
+    for (const [label, jump] of [['forward', HOUR_MS], ['backward', -HOUR_MS]]) {
+        it(`loses no time and gains none when the wall clock is set ${label} in the middle of a round`, async () => {
+            const { play, clock, count } = await openPlay({ card: true });
+
+            await play(32_000);
+            clock.suspend(jump);
+            await clock.advance(27_999);
+            assert.deepEqual([count('played_60s'), count('card_played_60s')], [0, 0]);
+            await clock.advance(1);
+            assert.deepEqual([count('played_60s'), count('card_played_60s')], [1, 1]);
+        });
+    }
+
     it('starts from zero after midnight in Tashkent, the visit does not', async () => {
         const { play, clock, count } = await openPlay({ at: BEFORE_MIDNIGHT, card: true });
 
@@ -334,7 +381,7 @@ describe('home cards play: a round that waits', () => {
         game.finish();
         await settle();
         assert.deepEqual(browser.names(), ['arrived']);
-        assert.equal(browser.localStorage.getItem('home-cards-active')?.includes('colors') ?? false, false);
+        assert.equal(storedMs(browser), 0);
 
         await recorded(200, { data: { counted: true } });
         assert.deepEqual(browser.events.map(({ event }) => event), ['arrived', 'round_started', 'played_60s', 'card_played_60s', 'finished']);
@@ -362,7 +409,7 @@ describe('home cards play: a round that waits', () => {
         await clock.advance(120_000);
 
         assert.deepEqual(browser.names(), ['arrived']);
-        assert.equal(browser.localStorage.json('home-cards-active').ms.colors, undefined);
+        assert.equal(storedMs(browser), 0);
         assert.equal(page.history.state.homeCard.activeMs, 0);
     });
 
@@ -416,11 +463,190 @@ describe('home cards play: a tab nobody has looked at', () => {
         await clock.advance(59_999);
         assert.equal(count('played_60s'), 0);
         await clock.advance(1);
-        assert.equal(count('played_60s'), 1);
+        assert.deepEqual(browser.names(), ['round_started', 'played_60s']);
     });
+
+    it('says nothing of a round when it is closed unseen', async () => {
+        const { browser, page, game, play } = await openPlay({ visible: false, card: true });
+
+        await play(120_000);
+        game.finish({ roundMs: 60_000 });
+        game.start();
+        await settle();
+        await page.leave();
+        await settle();
+
+        assert.deepEqual(browser.names(), ['arrived']);
+    });
+
+    it('tells the rounds that ended unseen in their order once it is shown, without a minute for them', async () => {
+        const { browser, page, game, play, clock } = await openPlay({ visible: false });
+
+        await play(120_000);
+        game.finish({ roundMs: 60_000 });
+        await play(30_000);
+        assert.deepEqual(browser.names(), []);
+
+        await page.show();
+        await page.hide();
+        await page.show();
+        assert.deepEqual(browser.events.map(({ event }) => event), ['round_started', 'finished', 'round_started']);
+
+        const [first, second] = browser.sent('round_started').map(({ round }) => round);
+
+        assert.notEqual(first, second);
+        assert.equal(browser.sent('finished')[0].round, first);
+        assert.equal(storedMs(browser), 0);
+
+        await clock.advance(60_000);
+        game.finish();
+        await settle();
+        assert.deepEqual(browser.events.slice(3).map(({ event }) => event), ['played_60s', 'finished']);
+        assert.equal(browser.sent('finished')[1].round, second);
+
+        await play(1_000);
+        assert.equal(browser.sent('round_started').length, 3);
+    });
+
+    it('waits to be shown also with a round that ended before its own request was answered', async () => {
+        const { browser, page, game } = await openPlay({ visible: false });
+
+        game.start({ until: new Promise(() => {}) });
+        game.finish();
+        await settle();
+        assert.deepEqual(browser.names(), []);
+
+        await page.show();
+        assert.deepEqual(browser.events.map(({ event }) => event), ['round_started', 'finished']);
+    });
+
+    for (const [label, end] of [['still runs', () => {}], ['has ended', (game) => game.finish({ roundMs: 60_000 })]]) {
+        it(`says nothing of a refused round that ${label} when the page is shown`, async () => {
+            const browser = openBrowser();
+
+            browser.serve = () => reply(403, { code: 'guest_round_quota', data: { guest_gate: { variant: 'hard', blocked: true } } });
+
+            const { page, game, play, clock } = await openPlay({ browser, visible: false, playRecord: { url: '/api/v1/games/set/plays', game: 'true-false', token: 'page-token', csrf: 'csrf' } });
+
+            await play(30_000);
+            end(game);
+            await page.show();
+            await clock.advance(120_000);
+            assert.equal(page.context.__guestGate.mode, 'hard');
+            assert.deepEqual(browser.names(), []);
+            assert.equal(storedMs(browser), 0);
+        });
+    }
 });
 
 describe('home cards play: who is in the experiment', () => {
+    it('says the minute once when the cohort comes after it', async () => {
+        const start = heldStart((count) => accepted(count));
+        const { browser, play, clock, count } = await openPlay({ answer: start.answer });
+
+        await play(62_000);
+        assert.deepEqual(browser.names(), ['round_started']);
+        await start.release();
+        assert.deepEqual(browser.names(), ['round_started', 'played_60s']);
+        await clock.advance(1_000);
+        assert.equal(browser.localStorage.json('home-cards-active').cohort, COHORT);
+        await clock.advance(200_000);
+        assert.equal(count('played_60s'), 1);
+    });
+
+    it('keeps the round that ended before its start brought the cohort', async () => {
+        const start = heldStart((count) => accepted(count));
+        const { browser, game, play, clock, count } = await openPlay({ answer: start.answer });
+
+        await play(33_000);
+        game.finish();
+        await clock.advance(5_000);
+        await start.release();
+        assert.deepEqual(browser.names(), ['round_started', 'finished']);
+        assert.equal(storedMs(browser), 33_000);
+
+        await play(26_999);
+        assert.equal(count('played_60s'), 0);
+        await clock.advance(1);
+        assert.equal(count('played_60s'), 1);
+    });
+
+    it('drops what was stored without a cohort and goes on with the round alone', async () => {
+        for (const late of [0, 1_000, 7_000]) {
+            const start = heldStart((count) => accepted(count));
+            const browser = openBrowser({ answer: start.answer });
+
+            store(browser, { cohort: null, ms: { colors: 58_000 } });
+
+            const { game, play, clock, count } = await openPlay({ browser });
+
+            await play(late);
+            await start.release();
+            await clock.advance(8_000 - late);
+            game.finish();
+            await clock.advance(20_000);
+            assert.deepEqual([late, count('played_60s'), storedMs(browser)], [late, 0, 8_000]);
+
+            await play(51_999);
+            assert.equal(count('played_60s'), 0);
+            await clock.advance(1);
+            assert.equal(count('played_60s'), 1);
+        }
+    });
+
+    it('drops the saved and the unsaved time when an ignored start names another cohort', async () => {
+        const start = heldStart((count) => ignored(count, OTHER_COHORT));
+        const browser = openBrowser({ answer: start.answer });
+
+        store(browser, { ms: { colors: 20_000 } });
+
+        const { play, clock, count } = await openPlay({ browser });
+
+        await play(12_000);
+        assert.equal(storedMs(browser), 30_000);
+        await start.release();
+        assert.equal(storedMs(browser), 0);
+        assert.equal(browser.localStorage.json('home-cards-active').cohort, OTHER_COHORT);
+
+        browser.answer = (length) => accepted(length, OTHER_COHORT);
+        await clock.advance(59_999);
+        assert.equal(count('played_60s'), 0);
+        await clock.advance(1);
+        assert.equal(count('played_60s'), 1);
+    });
+
+    it('takes the cohort from the minute itself when the answer to the start was lost, and says it once', async () => {
+        const { browser, game, play, clock, count } = await openPlay({ answer: (length, { names }) => (names[0] === 'round_started' ? offline() : accepted(length)) });
+
+        await play(60_000);
+        assert.deepEqual(browser.names(), ['round_started', 'round_started', 'played_60s']);
+        assert.equal(browser.localStorage.json('home-cards-active').cohort, COHORT);
+
+        await clock.advance(100_000);
+        game.finish();
+        await play(100_000);
+        assert.equal(count('played_60s'), 1);
+    });
+
+    it('keeps only the time of the new day when the cohort comes after midnight', async () => {
+        const start = heldStart((count) => accepted(count));
+        const { browser, game, play, clock, count } = await openPlay({ at: BEFORE_MIDNIGHT, answer: start.answer });
+
+        await play(39_000);
+        game.pause();
+        await clock.advance(2_000);
+        game.resume();
+        await clock.advance(12_000);
+        await start.release();
+        await clock.advance(5_000);
+        assert.deepEqual(browser.localStorage.json('home-cards-active'), { day: '20261225', cohort: COHORT, ms: { colors: 17_000 }, sent: {} });
+
+        await clock.advance(42_999);
+        assert.equal(count('played_60s'), 0);
+        await clock.advance(1);
+        assert.equal(count('played_60s'), 1);
+    });
+
     for (const late of [2_000, 7_000]) {
         it(`keeps the round whose own start brought the cohort, ${late / 1_000} seconds later`, async () => {
             const answers = [];
@@ -467,7 +693,7 @@ describe('home cards play: who is in the experiment', () => {
         await clock.advance(1);
         assert.equal(count('played_60s'), 2);
         await clock.advance(200_000);
-        assert.equal(count('played_60s'), 3);
+        assert.equal(count('played_60s'), 2);
     });
 
     for (const [label, from, to] of [['another', COHORT, OTHER_COHORT], ['no', COHORT, null], ['the first', null, COHORT]]) {

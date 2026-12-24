@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 
 import { loadFreeGame } from './support/free-game-harness.mjs';
-import { CONTEXT, EVENTS_URL, ID, VISIT, arrival, openBrowser, reply, settle } from './support/home-cards-page.mjs';
+import { CONTEXT, EVENTS_URL, ID, VISIT, accepted, arrival, openBrowser, reply, settle } from './support/home-cards-page.mjs';
 
 const originalFetch = globalThis.fetch;
 
@@ -117,6 +117,33 @@ describe('home cards in tug of war', () => {
         await settle();
         assert.deepEqual(story(browser), ['round_started', 'played_60s', 'card_played_60s', 'finished']);
     });
+
+    for (const [label, whole] of [['during it', false], ['after its end', true]]) {
+        it(`counts the round of 60 seconds that brings the cohort ${label} as a whole minute`, async () => {
+            const { browser, game, start, clock } = await openTug();
+            let release;
+            const held = new Promise((resolve) => { release = resolve; });
+
+            browser.answer = async (count, { names }) => {
+                if (names[0] === 'round_started') await held;
+
+                return accepted(count);
+            };
+
+            await start();
+            await clock.advance(33_000);
+            if (!whole) release();
+            await clock.advance(26_000);
+            game.state.scores.left = 1;
+            game.endGame('time');
+            await settle();
+            release();
+            await clock.advance(1_000);
+
+            assert.deepEqual(story(browser), ['round_started', 'played_60s', 'card_played_60s', 'finished']);
+            assert.equal(browser.localStorage.json('home-cards-active').ms.tug_of_war, 60_000);
+        });
+    }
 
     it('does not take a minute from a round won before its limit', async () => {
         const { browser, game, start, clock } = await openTug();
