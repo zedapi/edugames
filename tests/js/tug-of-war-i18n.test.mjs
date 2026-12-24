@@ -43,7 +43,7 @@ describe('tug-of-war language switch', () => {
 });
 
 describe('tug-of-war page language', () => {
-    function load({ config, docLang, stored, path }) {
+    function load({ config, docLang, stored, path, replaceState }) {
         const saved = new Map(stored ? [['tug', JSON.stringify({ lang: stored })]] : []);
         const visited = [];
         const addresses = [];
@@ -57,6 +57,7 @@ describe('tug-of-war page language', () => {
             },
         }));
         const attributes = { lang: docLang };
+        const events = [];
         const context = {
             SETTINGS_STORAGE_KEY: 'tug',
             CustomEvent: class {},
@@ -65,7 +66,7 @@ describe('tug-of-war page language', () => {
                 __TUG_I18N__: { uz: { startBtnText: 'Boshlash' }, ru: { startBtnText: 'Начать' }, de: { startBtnText: 'Start' } },
                 __GAME_CONFIG__: config,
                 location: { pathname: path, search: '?utm_source=x', hash: '#board', assign: (url) => visited.push(url) },
-                history: { state: { card: 'x' }, replaceState: (...args) => addresses.push(args) },
+                history: { state: { card: 'x' }, replaceState: replaceState ?? ((...args) => addresses.push(args)) },
                 addEventListener() {},
             },
             document: {
@@ -73,7 +74,7 @@ describe('tug-of-war page language', () => {
                 getElementById: () => null,
                 querySelectorAll: () => buttons,
                 addEventListener() {},
-                dispatchEvent() {},
+                dispatchEvent: () => events.push(addresses.length),
             },
         };
 
@@ -83,6 +84,8 @@ describe('tug-of-war page language', () => {
             i18n: new context.I18n(),
             visited,
             addresses,
+            events,
+            docLang: () => attributes.lang,
             press: (lang) => buttons.find((button) => button.getAttribute('data-lang') === lang).click(),
             storedLang: () => JSON.parse(saved.get('tug') ?? '{}').lang,
         };
@@ -118,6 +121,53 @@ describe('tug-of-war page language', () => {
         assert.equal(page.storedLang(), 'de');
     });
 
+    it('stores nothing and keeps the address on a press of the language it already shows', () => {
+        const page = load({ config: demo, docLang: 'ru', stored: 'uz', path });
+
+        page.press('ru');
+
+        assert.equal(page.storedLang(), 'uz');
+        assert.deepEqual(page.addresses, []);
+        assert.equal(page.events.length, 1);
+    });
+
+    it('stays in its language when the page has no address for the pressed one', () => {
+        const page = load({ config: demo, docLang: 'ru', stored: 'ru', path });
+
+        page.press('uz');
+
+        assert.equal(page.i18n.currentLang, 'ru');
+        assert.equal(page.storedLang(), 'ru');
+        assert.deepEqual(page.addresses, []);
+    });
+
+    it('changes the address before it announces the new language', () => {
+        const page = load({ config: demo, docLang: 'ru', stored: 'uz', path });
+
+        page.press('de');
+
+        assert.deepEqual(page.events, [0, 1]);
+        assert.equal(page.docLang(), 'de');
+    });
+
+    it('switches even when the browser refuses the new address', () => {
+        const page = load({
+            config: demo,
+            docLang: 'ru',
+            stored: 'uz',
+            path,
+            replaceState: () => {
+                throw new Error('SecurityError');
+            },
+        });
+
+        assert.doesNotThrow(() => page.press('de'));
+
+        assert.equal(page.i18n.currentLang, 'de');
+        assert.equal(page.storedLang(), 'de');
+        assert.equal(page.events.length, 2);
+    });
+
     for (const [name, config] of [['the maths demo', { mode: 'math', demoSlug: 'math' }], ['a user set', { mode: 'quiz', demoSlug: null }]]) {
         it(`keeps the stored language and switches in place on ${name}`, () => {
             const page = load({ config, docLang: 'ru', stored: 'uz', path });
@@ -128,6 +178,7 @@ describe('tug-of-war page language', () => {
             assert.equal(page.i18n.currentLang, 'de');
             assert.equal(page.storedLang(), 'de');
             assert.deepEqual(page.visited, []);
+            assert.deepEqual(page.addresses, []);
         });
     }
 });
@@ -146,5 +197,18 @@ describe('tug-of-war music panel', () => {
     it('speaks the language of the board, not the stored one', () => {
         assert.equal(detect({ i18n: { currentLang: 'ru' } }), 'ru');
         assert.equal(detect({}), 'uz');
+    });
+
+    it('names a track in the language of the board, and as the page wrote it where there is no other', () => {
+        const getTrackText = panel.match(/ {2}function getTrackText\(audio\) \{[\s\S]*?\n {2}\}\n/)[0];
+        const track = (window) => ({ ...vm.runInNewContext(
+            `${getTrackText}\ngetTrackText({ id: 'energy', label: 'Ritm', description: 'Ritmik kuy' });`,
+            { window, state: { lang: 'ru' } },
+        ) });
+        const translated = { page: { audio: { energy: { label: 'Ритм', description: 'Ритмичная дорожка' } } } };
+
+        assert.deepEqual(track({ __TUG_DEMO_I18N__: { ru: translated } }), { label: 'Ритм', description: 'Ритмичная дорожка' });
+        assert.deepEqual(track({ __TUG_DEMO_I18N__: { ru: {} } }), { label: 'Ritm', description: 'Ritmik kuy' });
+        assert.deepEqual(track({}), { label: 'Ritm', description: 'Ritmik kuy' });
     });
 });
