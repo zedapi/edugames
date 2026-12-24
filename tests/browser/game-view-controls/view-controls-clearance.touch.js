@@ -25,6 +25,8 @@ const FIXED_SURFACES = {
     grouping: '.gg-stage',
 };
 
+const NARROW_SURFACES = { grouping: '.gg-note' };
+
 const DOCUMENT_SURFACES = ['online-quiz', 'match-pairs', 'tickets'];
 
 async function open(page, slug, { consent = true } = {}) {
@@ -56,13 +58,14 @@ for (const [slug, surface] of Object.entries(FIXED_SURFACES)) {
         await open(page, slug, { consent: false });
         await expect(page.locator('#cookieConsentBanner')).toBeVisible();
 
+        const narrow = page.viewportSize().width < 640 ? NARROW_SURFACES[slug] : undefined;
         const geometry = await page.evaluate((selector) => {
             const cluster = document.querySelector('.view-controls').getBoundingClientRect();
             const banner = document.querySelector('#cookieConsentBanner .edugames-cookie-consent__card').getBoundingClientRect();
             const board = document.querySelector(selector).getBoundingClientRect();
 
             return { clusterTop: cluster.top, clusterBottom: cluster.bottom, bannerTop: banner.top, boardBottom: board.bottom };
-        }, surface);
+        }, narrow ?? surface);
 
         expect(geometry.clusterBottom).toBeLessThanOrEqual(geometry.bannerTop);
         expect(geometry.clusterTop - geometry.boardBottom).toBeGreaterThanOrEqual(0);

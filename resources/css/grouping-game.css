@@ -1191,10 +1191,6 @@ html::backdrop {
     html body,
     .grouping-game,
     .grouping-game .gg-group,
-    .gg-group:not(.has-items) .gg-group__placed::before {
-        content: none;
-    }
-
     .grouping-game .gg-group__placed,
     .grouping-game .gg-card {
         background: var(--color-white) !important;
@@ -1226,5 +1222,9 @@ html::backdrop {
 
     .grouping-game .gg-group__title {
         color: var(--color-gray-900);
+    }
+
+    .gg-group:not(.has-items) .gg-group__placed::before {
+        content: none;
     }
 }
