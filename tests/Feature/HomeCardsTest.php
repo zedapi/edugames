@@ -315,6 +315,7 @@ it('prints the same 12 subjects in the same order to the control group in every 
         ->and(array_filter(array_column(array_column($cards, 'image'), 'srcset')))->toHaveCount(12)
         ->and(array_unique(array_column($cards, 'button')))->toBe([$button])
         ->and(homeCardsHubLinks($page))->toBe([$hub])
+        ->and(homeCardsXpath($page)->evaluate('string(//section[@aria-labelledby="home-subjects-title"]//a[not(.//h3)]/@href)'))->toEndWith('/'.$locale.'/games/tug-of-war')
         ->and($queries->getArrayCopy())->toBe([]);
 })->with([
     'uz' => ['uz', "O'ynash", "Barcha o'yinlarni ko'rish", [
