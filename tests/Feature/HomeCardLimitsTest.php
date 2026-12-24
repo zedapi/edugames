@@ -66,12 +66,12 @@ it('counts three hundred new keys of a browser in a day and not the next one', f
         ->and($this->cards->keys('home-cards:*:round:*'))->toHaveCount(300);
 });
 
-it('counts two hundred thousand new keys of the experiment in a day and marks the day that lost one', function (): void {
+it('counts one hundred thousand new keys of the experiment in a day and marks the day that lost one', function (): void {
     $warnings = $this->cards->warnings();
     $yesterday = $this->cards->context('one', '20270203');
     $this->cards->send('one', $yesterday, [['event' => 'exposed']])->assertOk();
     $this->cards->at('2027-02-04 10:00:00');
-    Redis::hSet($this->cards->key('limits:20270204'), 'keys', 199999);
+    Redis::hSet($this->cards->key('limits:20270204'), 'keys', 99999);
 
     $this->cards->send('one', $yesterday, [homeCardRound(1)])->assertOk();
 
@@ -115,11 +115,11 @@ it('counts each new card under one visit id as a new key at the limit', function
     expect($cards)->toBe($expected)
         ->and($counted['||'])->toBe(['events_accepted|' => 13, ...($lost === [] ? [] : ['events_over_limit|' => count($lost)])])
         ->and($this->cards->limited('20270203'))->toBe($lost !== [])
-        ->and(Redis::hGet($this->cards->key('limits:20270203'), 'keys'))->toBe('200000')
+        ->and(Redis::hGet($this->cards->key('limits:20270203'), 'keys'))->toBe('100000')
         ->and($this->cards->keys('home-cards:*:visit:*'))->toHaveCount(1);
 })->with([
-    'room for the page view and twelve cards' => [199987, []],
-    'room for one less' => [199988, ['tug_informatics']],
+    'room for the page view and twelve cards' => [99987, []],
+    'room for one less' => [99988, ['tug_informatics']],
 ]);
 
 it('starts twenty thousand cohorts in a day and marks the day that lost one', function (): void {

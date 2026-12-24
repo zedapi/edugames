@@ -8,7 +8,7 @@ return [
             'salt' => env('HOME_CARDS_EXPERIMENT_SALT', ''),
         ],
         'limits' => [
-            'keys_per_day' => 200000,
+            'keys_per_day' => 100000,
             'cohorts_per_day' => 20000,
             'cohorts_total' => 300000,
         ],
