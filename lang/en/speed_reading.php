@@ -205,6 +205,6 @@ return [
         'run_too_long' => 'The reading ran too long, so nothing was stored. Start it again.',
         'topic_required' => 'Name the topic of the passage.',
         'save_failed' => 'The result could not be saved. Try again.',
-        'start_failed' => 'The reading could not start. Check your connection and try again.',
+        'start_failed' => 'The reading could not start. Check your connection or reload the page.',
     ],
 ];

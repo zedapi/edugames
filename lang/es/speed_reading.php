@@ -205,6 +205,6 @@ return [
         'run_too_long' => 'La lectura duró demasiado, así que no se guardó nada. Empiécela de nuevo.',
         'topic_required' => 'Indique el tema del texto.',
         'save_failed' => 'No se ha podido guardar el resultado. Inténtelo de nuevo.',
-        'start_failed' => 'No se ha podido empezar la lectura. Compruebe la conexión e inténtelo de nuevo.',
+        'start_failed' => 'No se ha podido empezar la lectura. Compruebe la conexión o recargue la página.',
     ],
 ];

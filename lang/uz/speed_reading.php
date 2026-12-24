@@ -205,6 +205,6 @@ return [
         'run_too_long' => "O'qish juda uzoq davom etdi, natija saqlanmadi. Qaytadan boshlang.",
         'topic_required' => 'Matn mavzusini yozing.',
         'save_failed' => 'Natijani saqlab bo\'lmadi. Qaytadan urinib ko\'ring.',
-        'start_failed' => 'O\'qishni boshlab bo\'lmadi. Internetni tekshirib, qayta urinib ko\'ring.',
+        'start_failed' => 'O\'qishni boshlab bo\'lmadi. Internetni tekshiring yoki sahifani yangilang.',
     ],
 ];

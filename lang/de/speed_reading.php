@@ -205,6 +205,6 @@ return [
         'run_too_long' => 'Die Messung lief zu lange, es wurde nichts gespeichert. Beginnen Sie neu.',
         'topic_required' => 'Nennen Sie das Thema des Textes.',
         'save_failed' => 'Das Ergebnis konnte nicht gespeichert werden. Versuchen Sie es erneut.',
-        'start_failed' => 'Das Lesen konnte nicht gestartet werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
+        'start_failed' => 'Das Lesen konnte nicht gestartet werden. Prüfen Sie die Verbindung oder laden Sie die Seite neu.',
     ],
 ];

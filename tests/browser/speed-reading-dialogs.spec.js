@@ -391,7 +391,42 @@ test.describe('phone with browser bars (390x664)', () => {
             expect(peek).toBeGreaterThanOrEqual(16);
         });
     }
+
+    test('the fold shows that more settings follow with the voice mode chosen', async ({ page }) => {
+        await open(page, 'uz_read_aloud');
+        await settled(page);
+        await page.locator('.game-setup__options--pair .game-setup__option').nth(1).click();
+        await expect(page.locator('.game-setup__options--pair .game-setup__option').nth(1)).toHaveAttribute('aria-pressed', 'true');
+
+        const peek = await page.evaluate(() => document.querySelector('[data-modal-actions]:has(.game-setup__start)').getBoundingClientRect().top
+            - document.querySelector('.game-setup__label--sound').getBoundingClientRect().top);
+
+        expect(peek).toBeGreaterThanOrEqual(32);
+    });
 });
+
+for (const state of ['uz_read_aloud', 'de_read_aloud', 'ru_read_aloud', 'en_read_aloud', 'es_read_aloud', 'uz_locked']) {
+    test(`no length stands alone on its row at any screen in ${state}`, async ({ page }) => {
+        await open(page, state);
+        await settled(page);
+
+        for (const [width, height] of [[480, 320], [568, 320], [667, 375], [740, 360], [780, 360], [820, 390], [844, 390], [932, 430], [600, 960], [768, 1024], [820, 1180], [1024, 600], [1024, 768], [1100, 800], [1280, 720], [1440, 900]]) {
+            await page.setViewportSize({ width, height });
+
+            const layout = await page.locator('.game-setup__options--time').evaluate((group) => {
+                const rows = {};
+                [...group.children].forEach((node) => {
+                    const top = Math.round(node.getBoundingClientRect().top);
+                    rows[top] = (rows[top] || 0) + 1;
+                });
+
+                return { uneven: new Set(Object.values(rows)).size, spill: group.scrollWidth - group.clientWidth };
+            });
+
+            expect(layout, `${width}x${height}`).toEqual({ uneven: 1, spill: 0 });
+        }
+    });
+}
 
 test.describe('a guest on a computer (1440x900)', () => {
     test.use({ viewport: { width: 1440, height: 900 } });
