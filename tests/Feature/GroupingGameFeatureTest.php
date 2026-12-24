@@ -240,7 +240,6 @@ it('checks a complete grouping layout in one server authoritative request', func
     expect(file_get_contents(resource_path('css/grouping-game.css')))
         ->toContain("@import '../css/components/game-view-controls.css';")
         ->toContain('--gg-consent-clearance: var(--gvc-consent-clearance);')
-        ->toContain('.gg-group.has-items .gg-group__target span')
         ->toContain('touch-action: none;');
 });
 

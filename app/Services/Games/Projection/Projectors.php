@@ -275,6 +275,7 @@ final class Projectors
                 'name' => $group['name'],
                 'color' => $palette[$index % count($palette)],
                 'background_url' => '',
+                'background_srcset' => '',
             ];
         }
 

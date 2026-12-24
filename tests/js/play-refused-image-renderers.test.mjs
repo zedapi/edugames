@@ -282,7 +282,7 @@ describe('the grouping card', () => {
     // anchor the harness locates it by.
     const slice = `function renderUnavailableCard(card, element) {\n${block(
         'resources/js/grouping-game.js',
-        '            card.dataset.tone = String(toneForElement(element.id));',
+        "            card.setAttribute('aria-pressed', 'false');",
         "            } else if (element.type === 'image' && element.image_url) {",
     )}            }\n}`;
 
@@ -290,7 +290,7 @@ describe('the grouping card', () => {
         const document = fakeDocument();
         const card = document.make('div');
         card.dataset = {};
-        const context = { document, toneForElement: () => 2, labels: { image_unavailable: 'Rasm mavjud emas' } };
+        const context = { document, labels: { image_unavailable: 'Rasm mavjud emas' } };
 
         vm.runInNewContext(slice, context);
         context.renderUnavailableCard.call({ labels: context.labels }, card, element);
