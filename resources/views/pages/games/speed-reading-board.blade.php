@@ -2,6 +2,7 @@
 
 @push('head')
     @vite('resources/js/speed-reading.js')
+    @include('partials.home-cards-play', ['game' => 'speed_reading'])
 
     <style nonce="{{ $cspNonce }}">
         :root {

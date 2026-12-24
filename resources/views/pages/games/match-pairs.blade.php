@@ -34,6 +34,7 @@
 
     @include('partials.game-play-record')
     @vite(['resources/js/match-pairs.js'])
+    @include('partials.home-cards-play', ['game' => 'match_pairs'])
 
     @include('partials.game-background')
 

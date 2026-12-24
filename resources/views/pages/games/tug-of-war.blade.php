@@ -38,6 +38,7 @@
     @include('partials.theme-boot', ['forceTheme' => 'light'])
 
     @vite('resources/js/tug-of-war.js')
+    @include('partials.home-cards-play', ['game' => 'tug_of_war'])
 
     @include('partials.game-background')
 

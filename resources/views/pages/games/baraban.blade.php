@@ -52,6 +52,7 @@
     @include('partials.theme-boot')
 
     @vite(['resources/css/baraban.css', 'resources/js/baraban.js'])
+    @include('partials.home-cards-play', ['game' => 'baraban'])
 
     @include('partials.game-background')
 

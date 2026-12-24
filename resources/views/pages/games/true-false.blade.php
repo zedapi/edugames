@@ -34,6 +34,7 @@
 
     @include('partials.game-play-record')
     @vite(['resources/js/true-false.js'])
+    @include('partials.home-cards-play', ['game' => 'true_false'])
 
     @include('partials.game-background')
 

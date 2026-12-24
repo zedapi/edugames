@@ -46,6 +46,7 @@
 
     @include('partials.game-play-record')
     @vite(['resources/js/odd-one-out.js'])
+    @include('partials.home-cards-play', ['game' => 'odd_one_out'])
 
     <style nonce="{{ $cspNonce }}">
         :root {

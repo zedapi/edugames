@@ -50,6 +50,7 @@
     </script>
     @include('partials.game-play-record')
     @vite('resources/js/jeopardy.js')
+    @include('partials.home-cards-play', ['game' => 'jeopardy'])
 </head>
 <body>
     @include('partials.game-projection-note')

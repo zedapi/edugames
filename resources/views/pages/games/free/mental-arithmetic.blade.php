@@ -118,6 +118,7 @@
 
 @push('head')
     @vite('resources/free-games/mental-arithmetic/entry.js')
+    @include('partials.home-cards-play', ['game' => 'mental-arithmetic'])
     @include('partials.game-background')
 @endpush
 

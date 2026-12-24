@@ -227,6 +227,9 @@
     ])),
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) !!}
 </script>
+@if ($homeCards['context'] !== null)
+@vite('resources/js/home-cards.js')
+@endif
 @endpush
 
 @section('content')
@@ -269,7 +272,7 @@
         </section>
 
         {{-- SUBJECTS --}}
-        <section aria-labelledby="home-subjects-title" class="overflow-hidden rounded-[10px] border border-gray-200 bg-white px-6 py-8 dark:border-gray-800 dark:bg-white/[0.03] sm:px-8">
+        <section aria-labelledby="home-subjects-title" class="overflow-hidden rounded-[10px] border border-gray-200 bg-white px-6 py-8 dark:border-gray-800 dark:bg-white/[0.03] sm:px-8"@if ($homeCards['context'] !== null) data-home-cards="{{ $homeCards['context'] }}" data-home-cards-day="{{ $homeCards['day'] }}" data-home-cards-url="{{ route('api.home-cards.events.store') }}"@endif>
             <div class="{{ $sectionHeaderClass }}">
                 <span class="dashboard-page-icon">
                     <x-menu.icon name="book-open" class="h-6 w-6" aria-hidden="true" />
@@ -280,7 +283,7 @@
             <div class="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
                 @foreach ($homeCards['cards'] as $card)
                     @php($cardName = $card['name'])
-                    <a href="{{ $card['url'] }}" class="group flex flex-col overflow-hidden rounded-[10px] border border-gray-200 bg-gray-50/60 transition hover:-translate-y-0.5 hover:border-brand-200 hover:bg-white hover:shadow-theme-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-800 dark:bg-white/[0.03] dark:hover:border-brand-500/30 dark:hover:bg-white/[0.06]">
+                    <a href="{{ $card['url'] }}"@if ($homeCards['context'] !== null) data-home-card-slot="{{ $loop->iteration }}"@endif class="group flex flex-col overflow-hidden rounded-[10px] border border-gray-200 bg-gray-50/60 transition hover:-translate-y-0.5 hover:border-brand-200 hover:bg-white hover:shadow-theme-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-800 dark:bg-white/[0.03] dark:hover:border-brand-500/30 dark:hover:bg-white/[0.06]">
                         @if ($card['image'])
                             <div class="aspect-[16/9] w-full overflow-hidden border-b border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-gray-900">
                                 <img src="{{ $card['image']['src'] }}" @if ($card['image']['srcset'] !== '') srcset="{{ $card['image']['srcset'] }}" sizes="{{ $card['image']['sizes'] }}" @endif width="{{ $card['image']['width'] }}" height="{{ $card['image']['height'] }}" alt="{{ $cardName }}" class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" loading="lazy" decoding="async">

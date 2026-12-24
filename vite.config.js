@@ -171,6 +171,8 @@ export default defineConfig({
                 'resources/css/library-reader.css',
                 'resources/css/filament/admin/theme.css',
                 'resources/js/app.js',
+                'resources/js/home-cards.js',
+                'resources/js/home-cards-play.js',
                 'resources/js/baraban.js',
                 'resources/js/materials/runtime.js',
                 'resources/js/components/game-player-lobby.js',

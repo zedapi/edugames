@@ -2,6 +2,7 @@
 
 @push('head')
     @vite('resources/chess/bot.js')
+    @include('partials.home-cards-play', ['game' => 'chess'])
 @endpush
 
 @section('content')
