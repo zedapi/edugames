@@ -9,6 +9,7 @@
         'failed' => ['icon' => 'warning', 'tone' => 'error'],
         'cancelled' => ['icon' => 'x', 'tone' => 'error'],
         'expired' => ['icon' => 'clock', 'tone' => 'gray'],
+        'overtaken' => ['icon' => 'clock', 'tone' => 'gray'],
         'not_found' => ['icon' => 'info', 'tone' => 'gray'],
     ];
     $config = $states[$state] ?? $states['not_found'];
@@ -30,7 +31,7 @@
     $amountCurrency = (string) ($intent?->currency ?: 'UZS');
     $amount = $intent ? \App\Support\Money::fromMinor((int) $intent->amount_minor, $amountCurrency) : null;
     $hasAmount = $amount !== null && $amount !== '';
-    $showSummary = $intent && in_array($state, ['paid', 'withheld', 'licence_deferred', 'pending'], true);
+    $showSummary = $intent && in_array($state, ['paid', 'withheld', 'licence_deferred', 'pending', 'overtaken'], true);
 
     $subscription = $subscription ?? null;
     $payment = $payment ?? null;
@@ -55,8 +56,14 @@
             ['label' => __('billing.result.cta_support'), 'href' => \App\Support\Localization::path('/support'), 'primary' => true, 'icon' => 'support'],
             ['label' => __('billing.result.cta_history'), 'href' => \App\Support\Localization::path('/payments'), 'primary' => false, 'icon' => 'clipboard-list'],
         ],
+        'overtaken' => [
+            ['label' => __('billing.result.cta_history'), 'href' => \App\Support\Localization::path('/payments'), 'primary' => true, 'icon' => 'clipboard-list'],
+            ['label' => __('billing.result.cta_support'), 'href' => \App\Support\Localization::path('/support'), 'primary' => false, 'icon' => 'support'],
+        ],
         'pending' => [
-            ['label' => __('billing.result.cta_refresh'), 'href' => url()->full(), 'primary' => true, 'icon' => 'refresh'],
+            ($restartable ?? false) && $errors->has('intent')
+                ? ['label' => __('billing.result.cta_restart'), 'href' => \App\Support\Localization::path('/pricing'), 'primary' => true, 'icon' => 'tag']
+                : ['label' => __('billing.result.cta_refresh'), 'href' => url()->full(), 'primary' => true, 'icon' => 'refresh'],
             ['label' => __('billing.result.cta_history'), 'href' => \App\Support\Localization::path('/payments'), 'primary' => false, 'icon' => 'clipboard-list'],
         ],
         'failed', 'cancelled' => [

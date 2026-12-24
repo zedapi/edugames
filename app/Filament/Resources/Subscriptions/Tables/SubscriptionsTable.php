@@ -232,17 +232,17 @@ class SubscriptionsTable
     {
         $owner = self::withOwner($record)->user;
 
-        return implode(' ', [
+        return implode(' ', array_filter([
             __('admin.subscriptions.provider_cancel_subject', [
                 'owner' => filled($owner?->username) ? $owner->name.' (@'.$owner->username.')' : ($owner?->name ?? '-'),
                 'plan' => $record->plan?->name ?? '-',
                 'id' => $record->getKey(),
             ]),
             __('admin.subscriptions.provider_cancel_description'),
-            __($record->grantsAccess()
+            $owner === null || $owner->trashed() || $owner->is_ban ? null : __($record->grantsAccess()
                 ? 'admin.subscriptions.provider_cancel_access_kept'
                 : 'admin.subscriptions.provider_cancel_access_none'),
-        ]);
+        ]));
     }
 
     private static function cancelAtProvider(Subscription $record): void

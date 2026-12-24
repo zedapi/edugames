@@ -80,10 +80,10 @@ Alle <b>:tarifname</b>-Funktionen bleiben Ihnen offen.
 <b>Zahlungs-ID:</b> <code>:payment_id</code>
 <b>Zahlungsart:</b> :provider · :platform
 <b>:thanks</b>',
-        'payment_withheld_title' => 'Zahlung erhalten, Tarif nicht aktiviert',
+        'payment_withheld_title' => 'Diese Zahlung hat keinen Tarif aktiviert',
         'payment_withheld_message' => 'Ihre Zahlung über :amount :currency ist eingegangen, hat jedoch keinen Tarif aktiviert. Bitte wenden Sie sich an den Support. Zahlungs-ID: <code>:payment_id</code>.',
-        'payment_licence_deferred_title' => 'Zahlung erhalten, Schullizenz noch nicht aktiviert',
-        'payment_licence_deferred_message' => 'Ihre Zahlung über :amount :currency ist eingegangen, die Schullizenz wurde dadurch jedoch noch nicht aktiviert. Bitte wenden Sie sich an den Support. Zahlungs-ID: <code>:payment_id</code>.',
+        'payment_licence_deferred_title' => 'Zahlung erhalten, noch nicht auf die Schullizenz angewendet',
+        'payment_licence_deferred_message' => 'Ihre Zahlung über :amount :currency ist eingegangen, wurde jedoch noch nicht auf die Schullizenz angewendet. Bitte wenden Sie sich an den Support. Zahlungs-ID: <code>:payment_id</code>.',
         'payment_failed_title' => 'Zahlung nicht abgeschlossen',
         'subscription_renewal_held_title' => 'Zahlung nicht bestätigt',
         'subscription_renewal_held_message' => 'Wir konnten Ihre Kartenverlängerung nicht bestätigen, deshalb ist der Zugang pausiert. Sie können jetzt erneut zahlen. Geht die frühere Abbuchung doch noch durch, wird sie Ihrem Tarif als zusätzlicher Zeitraum hinzugefügt — es geht nichts verloren.',

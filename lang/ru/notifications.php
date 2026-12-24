@@ -80,10 +80,10 @@ return [
 <b>ID платежа:</b> <code>:payment_id</code>
 <b>Способ оплаты:</b> :provider · :platform
 <b>:thanks</b>',
-        'payment_withheld_title' => 'Платёж получен, тариф не активирован',
+        'payment_withheld_title' => 'Этот платёж не активировал тариф',
         'payment_withheld_message' => 'Ваш платёж :amount :currency получен, но он не активировал тариф. Обратитесь в поддержку. ID платежа: <code>:payment_id</code>.',
-        'payment_licence_deferred_title' => 'Платёж получен, школьная лицензия ещё не активирована',
-        'payment_licence_deferred_message' => 'Ваш платёж :amount :currency получен, но школьная лицензия по нему ещё не активирована. Обратитесь в поддержку. ID платежа: <code>:payment_id</code>.',
+        'payment_licence_deferred_title' => 'Платёж получен, но ещё не применён к школьной лицензии',
+        'payment_licence_deferred_message' => 'Ваш платёж :amount :currency получен, но он ещё не применён к школьной лицензии. Обратитесь в поддержку. ID платежа: <code>:payment_id</code>.',
         'payment_failed_title' => 'Платеж не завершен',
         'subscription_renewal_held_title' => 'Платёж не подтверждён',
         'subscription_renewal_held_message' => 'Мы не смогли подтвердить продление по карте, поэтому доступ приостановлен. Вы можете оплатить снова прямо сейчас. Если прежнее списание всё же пройдёт, оно добавится к тарифу как дополнительный период — ничего не потеряется.',

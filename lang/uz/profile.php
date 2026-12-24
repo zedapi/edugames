@@ -121,7 +121,7 @@ return [
     'account_delete_warning_profile' => "Profil va kontent o'chiriladi.",
     'account_delete_warning_content' => 'Yuklangan fayllar tozalanadi.',
     'account_delete_warning_sessions' => 'Faol sessiyalar tugatiladi.',
-    'account_delete_warning_renewal' => 'Avtomatik yangilanish o\'chiriladi.',
+    'account_delete_warning_renewal' => 'Avtomatik uzaytirish o\'chiriladi.',
     'account_delete_warning_window' => "Akkauntni paroli bilan :days kun ichida tiklash mumkin; shundan keyin ism, email va shaxsiy materiallar butunlay o'chadi.",
     'account_delete_password_text' => 'Joriy parolni kiriting.',
     'account_delete_google_text' => 'Aynan shu Google akkaunt orqali tasdiqlang.',

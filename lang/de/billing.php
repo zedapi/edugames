@@ -222,8 +222,12 @@ return [
             'message' => 'Zahlung erhalten, aber diese Zahlung hat keinen Tarif aktiviert. Bitte wenden Sie sich an den Support.',
         ],
         'licence_deferred' => [
-            'title' => 'Schullizenz noch nicht aktiviert',
-            'message' => 'Zahlung erhalten, die Schullizenz wurde dadurch jedoch noch nicht aktiviert. Bitte wenden Sie sich an den Support.',
+            'title' => 'Zahlung noch nicht auf die Schullizenz angewendet',
+            'message' => 'Zahlung erhalten, sie wurde jedoch noch nicht auf die Schullizenz angewendet. Bitte wenden Sie sich an den Support.',
+        ],
+        'overtaken' => [
+            'title' => 'Eine andere Zahlung ist durchgegangen',
+            'message' => 'Sie haben nach dem Öffnen dieser Bestellung eine andere Zahlung getätigt, daher kann sie nicht fortgesetzt werden. Falls Sie auch diese Bestellung bereits bezahlt haben, zahlen Sie nicht erneut: Prüfen Sie Ihre Zahlungen und wenden Sie sich an den Support, falls eine fehlt.',
         ],
         'pending' => [
             'title' => 'Zahlung wird bestätigt',
@@ -297,7 +301,7 @@ return [
         'activation_security_action' => 'Wenn Sie diese Aktivierung nicht erwartet haben, wenden Sie sich an den Support.',
         'account_holder' => 'Kontoinhaber',
         'activation_withheld' => 'Zahlung erhalten, aber diese Zahlung hat keinen Tarif aktiviert. Bitte wenden Sie sich an den Support.',
-        'licence_deferred' => 'Zahlung erhalten, die Schullizenz wurde dadurch jedoch noch nicht aktiviert. Bitte wenden Sie sich an den Support.',
+        'licence_deferred' => 'Zahlung erhalten, sie wurde jedoch noch nicht auf die Schullizenz angewendet. Bitte wenden Sie sich an den Support.',
         'note' => 'Die in Ihrem Tarif enthaltenen Funktionen sind jetzt aktiv.',
         'security_title' => 'Sicherheitshinweis',
         'security_copy' => 'Diese Zahlung ist sicher geschützt. Wir speichern keine Kartendaten.',
@@ -448,6 +452,7 @@ return [
     ],
     'errors' => [
         'payment_session_expired' => 'Diese Zahlung kann nicht mehr fortgesetzt werden. Starten Sie eine neue.',
+        'order_overtaken' => 'Nach dem Öffnen dieser Bestellung ist eine andere Zahlung von Ihnen durchgegangen. Prüfen Sie Ihren Tarif, bevor Sie erneut bezahlen.',
         'plan_not_found' => 'Tarif nicht gefunden.',
         'provider_not_configured' => 'Die gewählte Zahlungsmethode ist vorübergehend nicht verfügbar. Wählen Sie eine andere Methode oder kontaktieren Sie den Support.',
         'provider_subscription_unknown' => 'Der Zahlungsanbieter kennt dieses Abo nicht, daher konnte die Verwaltungsseite nicht geöffnet werden. Ein erneuter Versuch hilft nicht — bitte wenden Sie sich an den Support.',

@@ -15,14 +15,14 @@
                             <p class="text-sm text-gray-500 dark:text-gray-400">
                                 {{ __('auth.verify_email_subtitle') }}
                             </p>
-                            @if (!empty($pendingEmail) && $errors->first('code') !== __('auth.messages.verification_send_failed'))
+                            @if (!empty($pendingEmail) && $errors->first('code') !== __('auth.messages.verification_send_failed') && ! $errors->has('email'))
                                 <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
                                     {{ __('auth.code_sent_to', ['email' => $pendingEmail]) }}
                                 </p>
                             @endif
                         </div>
 
-                        @include('partials.form-feedback')
+                        @include('partials.form-feedback', ['builderErrorSummary' => ! $canChangeEmail && $errors->has('email')])
 
                         @if (! $canChangeEmail && $errors->has('email'))
                             <div role="alert" data-verify-email-error class="mb-4 flex items-start gap-3 rounded-[10px] border border-error-200 bg-error-50 p-4 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-200">

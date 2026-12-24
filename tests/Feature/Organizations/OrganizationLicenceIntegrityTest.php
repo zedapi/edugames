@@ -542,3 +542,45 @@ it('announces a team payment as active only when the licence was activated', fun
             ->and($document['security']['points'])->toContain(__('billing.receipt.note', [], 'en'));
     }
 })->with(['deferred' => true, 'activated' => false]);
+
+it('marks only the unapplied licence payment in the payment history', function (bool $deferred): void {
+    $owner = User::factory()->create();
+    $organization = OrganizationTestSupport::organization($owner);
+    $licence = OrganizationTestSupport::licence($organization, 3);
+
+    if ($deferred) {
+        $licence->forceFill(['seats_used' => 5])->save();
+    }
+
+    $intent = licenceIntegrityIntent($owner, (int) $licence->getKey(), 3, 19_900_000);
+    $this->travel(5)->minutes();
+    app(CheckoutService::class)->confirmPaid($intent, 'ext-history', []);
+    $see = $deferred ? 'assertSee' : 'assertDontSee';
+
+    $this->actingAs($owner)
+        ->get('/uz/payments')
+        ->assertOk()
+        ->{$see}('data-licence-deferred', false)
+        ->{$see}(__('billing.result.licence_deferred.message', [], 'uz'));
+})->with(['deferred' => true, 'activated' => false]);
+
+it('records a licence payment whose seated owner closed the account before confirmation', function (bool $deferred): void {
+    $owner = User::factory()->create();
+    $organization = OrganizationTestSupport::organization($owner);
+    $licence = OrganizationTestSupport::licence($organization, 3);
+
+    app(SeatService::class)->activate(App\Models\OrganizationMember::query()->where('organization_id', $organization->getKey())->where('user_id', $owner->getKey())->sole());
+
+    if ($deferred) {
+        $licence->refresh()->forceFill(['seats_used' => 5])->save();
+    }
+
+    $intent = licenceIntegrityIntent($owner, (int) $licence->getKey(), 3, 19_900_000);
+    $owner->delete();
+
+    app(CheckoutService::class)->confirmPaid($intent, 'ext-closed-owner', []);
+
+    expect($intent->fresh()->status)->toBe('paid')
+        ->and($intent->payment->fresh()->status->value)->toBe('paid')
+        ->and(App\Models\NotificationRecipient::query()->where('user_id', $owner->getKey())->whereHas('notification', fn ($notice) => $notice->where('message_key', 'like', 'notifications.billing.payment_%'))->count())->toBe(0);
+})->with(['deferred' => true, 'activated' => false]);

@@ -2189,6 +2189,8 @@ class CheckoutService
     private function claimRenewal(Subscription $subscription): ?Subscription
     {
         return DB::transaction(function () use ($subscription): ?Subscription {
+            User::withTrashed()->whereKey($subscription->user_id)->lockForUpdate()->first();
+
             // `whereKey()->first()` rather than `find()`: the latter also accepts a key list, so
             // its return type is a subscription or a collection and every later read of `$locked`
             // is untyped.
@@ -3999,7 +4001,11 @@ class CheckoutService
 
         if (! $this->intentIsResumable($intent)) {
             throw ValidationException::withMessages([
-                'intent' => __('billing.errors.payment_session_expired'),
+                'intent' => __(match (true) {
+                    $this->hasChargeTransaction($intent) => 'billing.result.pending.message',
+                    $this->purchaseSettledSince($intent) => 'billing.errors.order_overtaken',
+                    default => 'billing.errors.payment_session_expired',
+                }),
             ]);
         }
 
@@ -4048,11 +4054,23 @@ class CheckoutService
         return in_array((string) $intent->provider?->code, self::RESUMABLE_PROVIDERS, true)
             && (string) $intent->status === 'pending'
             && $intent->organization_subscription_id === null
+            && ($this->refusesUpgradeCredit($intent) || $this->promoSpent($intent))
             && ! $this->hasChargeTransaction($intent)
-            && ($this->refusesUpgradeCredit($intent) || $this->promoSpent($intent));
+            && ! $this->purchaseSettledSince($intent);
     }
 
-    private function hasChargeTransaction(PaymentIntent $intent): bool
+    public function isOvertaken(PaymentIntent $intent): bool
+    {
+        $intent->loadMissing(['provider', 'payment']);
+
+        return in_array((string) $intent->provider?->code, self::RESUMABLE_PROVIDERS, true)
+            && (string) $intent->status === 'pending'
+            && $intent->organization_subscription_id === null
+            && ! $this->hasChargeTransaction($intent)
+            && $this->purchaseSettledSince($intent);
+    }
+
+    public function hasChargeTransaction(PaymentIntent $intent): bool
     {
         $paymentId = $intent->payment?->getKey();
 
@@ -5205,8 +5223,12 @@ class CheckoutService
      */
     private function notifyPaymentSuccess(PaymentIntent $intent, ?array $activation = null): void
     {
-        $intent->loadMissing(['user', 'plan', 'payment', 'provider']);
-        $user = $intent->user;
+        $intent->loadMissing(['plan', 'payment', 'provider']);
+        $user = User::query()->find($intent->user_id);
+
+        if (! $user instanceof User) {
+            return;
+        }
 
         $locale = $user->locale ?: app()->getLocale();
         $previousLocale = app()->getLocale();
@@ -5291,8 +5313,12 @@ class CheckoutService
 
     private function notifyPaymentNotActivated(PaymentIntent $intent, string $keyPrefix): void
     {
-        $intent->loadMissing(['user', 'payment']);
-        $user = $intent->user;
+        $intent->loadMissing(['payment']);
+        $user = User::query()->find($intent->user_id);
+
+        if (! $user instanceof User) {
+            return;
+        }
 
         $locale = $user->locale ?: app()->getLocale();
         $params = [

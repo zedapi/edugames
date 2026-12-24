@@ -1525,6 +1525,7 @@ return [
         'roles_superadmin_only' => 'Only a superadmin can change roles.',
         'email_superadmin_only' => 'Only a superadmin can change the e-mail address.',
         'restore_self_erased_refused' => 'This account was erased by its owner and cannot be restored.',
+        'delete_renewal_note' => 'Automatic renewal is also turned off.',
         'delete_organization_owner_refused' => 'This user owns a school. Transfer the school to another owner first, then delete the account.',
         'restore_erased_refused' => 'This account was erased and cannot be restored.',
         'google_unlink' => [

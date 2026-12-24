@@ -80,10 +80,10 @@ Todas las funciones de <b>:tarifname</b> siguen disponibles.
 <b>ID de pago:</b> <code>:payment_id</code>
 <b>Método de pago:</b> :provider · :platform
 <b>:thanks</b>',
-        'payment_withheld_title' => 'Pago recibido, plan no activado',
+        'payment_withheld_title' => 'Este pago no activó ningún plan',
         'payment_withheld_message' => 'Recibimos su pago de :amount :currency, pero no activó ningún plan. Contacte con el servicio de soporte. ID de pago: <code>:payment_id</code>.',
-        'payment_licence_deferred_title' => 'Pago recibido, la licencia escolar aún no está activada',
-        'payment_licence_deferred_message' => 'Recibimos su pago de :amount :currency, pero todavía no ha activado la licencia escolar. Contacte con el servicio de soporte. ID de pago: <code>:payment_id</code>.',
+        'payment_licence_deferred_title' => 'Pago recibido, aún no aplicado a la licencia escolar',
+        'payment_licence_deferred_message' => 'Recibimos su pago de :amount :currency, pero todavía no se ha aplicado a la licencia escolar. Contacte con el servicio de soporte. ID de pago: <code>:payment_id</code>.',
         'payment_failed_title' => 'Pago no completado',
         'subscription_renewal_held_title' => 'Pago no confirmado',
         'subscription_renewal_held_message' => 'No pudimos confirmar la renovación con su tarjeta, por lo que el acceso está en pausa. Puede volver a pagar ahora. Si el cargo anterior se completa, se añadirá a su plan como un periodo adicional; no se pierde nada.',

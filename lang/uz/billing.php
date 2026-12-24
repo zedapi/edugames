@@ -222,8 +222,12 @@ return [
             'message' => 'To\'lov qabul qilindi, lekin bu to\'lov hech qanday tarifni yoqmadi. Yordam markaziga murojaat qiling.',
         ],
         'licence_deferred' => [
-            'title' => 'Maktab litsenziyasi hali yoqilmadi',
-            'message' => 'To\'lov qabul qilindi, lekin u maktab litsenziyasini hali yoqmadi. Yordam markaziga murojaat qiling.',
+            'title' => 'To\'lov maktab litsenziyasiga hali qo\'llanmadi',
+            'message' => 'To\'lov qabul qilindi, lekin u maktab litsenziyasiga hali qo\'llanmadi. Yordam markaziga murojaat qiling.',
+        ],
+        'overtaken' => [
+            'title' => 'Boshqa to\'lov o\'tdi',
+            'message' => 'Bu buyurtmani ochganingizdan keyin boshqa to\'lov qilgansiz, shuning uchun uni davom ettirib bo\'lmaydi. Agar bu buyurtma uchun ham to\'lab bo\'lgan bo\'lsangiz, qayta to\'lamang: to\'lovlaringizni tekshiring va birortasi ko\'rinmasa, yordam markaziga murojaat qiling.',
         ],
         'pending' => [
             'title' => "To'lov tekshirilmoqda",
@@ -297,7 +301,7 @@ return [
         'activation_security_action' => 'Agar ushbu faollashtirishni kutmagan bo\'lsangiz, yordam markaziga murojaat qiling.',
         'account_holder' => 'Foydalanuvchi',
         'activation_withheld' => 'To\'lov qabul qilindi, lekin bu to\'lov hech qanday tarifni yoqmadi. Yordam markaziga murojaat qiling.',
-        'licence_deferred' => 'To\'lov qabul qilindi, lekin u maktab litsenziyasini hali yoqmadi. Yordam markaziga murojaat qiling.',
+        'licence_deferred' => 'To\'lov qabul qilindi, lekin u maktab litsenziyasiga hali qo\'llanmadi. Yordam markaziga murojaat qiling.',
         'note' => 'Tarifingizga kiritilgan imkoniyatlar faollashtirildi.',
         'security_title' => 'Xavfsizlik eslatmasi',
         'security_copy' => "To'lov xavfsiz himoyalangan. Biz karta ma'lumotlarini saqlamaymiz.",
@@ -448,6 +452,7 @@ return [
     ],
     'errors' => [
         'payment_session_expired' => "Bu to'lovni davom ettirib bo'lmaydi. Yangi to'lov boshlang.",
+        'order_overtaken' => 'Bu buyurtma ochilgandan keyin boshqa to\'lovingiz o\'tdi. Qayta to\'lashdan oldin tarifingizni tekshiring.',
         'plan_not_found' => 'Tarif topilmadi.',
         'provider_not_configured' => "Tanlangan to'lov usuli vaqtincha mavjud emas. Boshqa usulni tanlang yoki qo'llab-quvvatlashga murojaat qiling.",
         'provider_subscription_unknown' => "To'lov provayderi bu obunani tanimadi, shuning uchun boshqaruv sahifasini ochib bo'lmadi. Qayta urinish yordam bermaydi — qo'llab-quvvatlashga murojaat qiling.",

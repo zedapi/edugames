@@ -1526,6 +1526,7 @@ return [
         'roles_superadmin_only' => 'Rollarni faqat superadmin o\'zgartira oladi.',
         'email_superadmin_only' => 'Elektron pochta manzilini faqat superadmin o\'zgartira oladi.',
         'restore_self_erased_refused' => 'Bu hisobni egasining o\'zi o\'chirgan, uni tiklab bo\'lmaydi.',
+        'delete_renewal_note' => 'Avtomatik yangilanish ham o\'chiriladi.',
         'delete_organization_owner_refused' => 'Bu foydalanuvchi maktab egasi. Avval maktabni boshqa egaga o\'tkazing, keyin hisobni o\'chiring.',
         'restore_erased_refused' => "Bu hisob butunlay o'chirilgan, uni tiklab bo'lmaydi.",
         'google_unlink' => [

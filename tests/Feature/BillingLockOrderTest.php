@@ -226,3 +226,29 @@ it('repeats the bought period migration after a partial run', function (): void 
 
     expect(Schema::hasColumn('payments', 'period_starts_at'))->toBeFalse();
 });
+
+it('locks the owner row before it claims a renewal', function (): void {
+    $user = lockBuyer();
+    $payment = lockPay($user, 'plus');
+    $subscription = Subscription::query()->findOrFail($payment->subscription_id);
+    DB::connection()->setQueryGrammar(new class(DB::connection()) extends SQLiteGrammar
+    {
+        protected function compileLock(Builder $query, $value)
+        {
+            return $value ? '/* locked */' : '';
+        }
+    });
+    $baseline = DB::transactionLevel();
+    $inside = [];
+    DB::listen(function ($query) use (&$inside, $baseline): void {
+        if (DB::transactionLevel() > $baseline) {
+            $inside[] = $query->sql;
+        }
+    });
+
+    (new ReflectionMethod(CheckoutService::class, 'claimRenewal'))->invoke(app(CheckoutService::class), $subscription);
+
+    expect($inside)->not->toBeEmpty()
+        ->and($inside[0])->toContain('from "users"')
+        ->and($inside[0])->toContain('/* locked */');
+});

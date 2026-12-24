@@ -109,7 +109,7 @@ class PaymentReceiptService
 
         if ($payment->intent !== null && app(CheckoutService::class)->licenceActivationDeferred($payment->intent)) {
             $withheld = true;
-            $withheldNotice = $this->translated('billing.receipt.licence_deferred', $locale, fallbackLiteral: 'Payment received, but it has not activated the school licence yet. Please contact support.');
+            $withheldNotice = $this->translated('billing.receipt.licence_deferred', $locale, fallbackLiteral: 'Payment received, but it has not been applied to the school licence yet. Please contact support.');
         }
 
         if ($withheld) {

@@ -81,10 +81,10 @@ return [
 <b>To'lov usuli:</b> :provider · :platform
 <a href=\":support_url\">Agar bu to'lovni siz amalga oshirmagan bo'lsangiz, yordam markaziga murojaat qiling</a>
 <b>:thanks</b>",
-        'payment_withheld_title' => 'To\'lov qabul qilindi, tarif yoqilmadi',
+        'payment_withheld_title' => 'Bu to\'lov hech qanday tarifni yoqmadi',
         'payment_withheld_message' => 'To\'lovingiz (:amount :currency) qabul qilindi, lekin u hech qanday tarifni yoqmadi. Yordam markaziga murojaat qiling. To\'lov ID: <code>:payment_id</code>.',
-        'payment_licence_deferred_title' => 'To\'lov qabul qilindi, maktab litsenziyasi hali yoqilmadi',
-        'payment_licence_deferred_message' => 'To\'lovingiz (:amount :currency) qabul qilindi, lekin u maktab litsenziyasini hali yoqmadi. Yordam markaziga murojaat qiling. To\'lov ID: <code>:payment_id</code>.',
+        'payment_licence_deferred_title' => 'To\'lov qabul qilindi, maktab litsenziyasiga hali qo\'llanmadi',
+        'payment_licence_deferred_message' => 'To\'lovingiz (:amount :currency) qabul qilindi, lekin u maktab litsenziyasiga hali qo\'llanmadi. Yordam markaziga murojaat qiling. To\'lov ID: <code>:payment_id</code>.',
         'payment_failed_title' => "To'lov yakunlanmadi",
         'subscription_renewal_held_title' => 'Avtomatik uzaytirish tasdiqlanmadi',
         'subscription_renewal_held_message' => "<b>Avtomatik uzaytirish tasdiqlanmadi.</b>

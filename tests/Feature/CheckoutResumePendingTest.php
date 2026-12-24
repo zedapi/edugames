@@ -354,7 +354,7 @@ it('shows an order confirmation would refuse as expired, with a way to start ove
         ->assertDontSee(__('billing.result.pending.message', [], 'uz'));
 });
 
-it('keeps an order pending while the provider may still be confirming money', function (string $case): void {
+it('never calls an order expired while money may already be on its way', function (string $case): void {
     $user = User::factory()->create(['email_verified_at' => now()]);
 
     if ($case === 'overtaken') {
@@ -368,7 +368,7 @@ it('keeps an order pending while the provider may still be confirming money', fu
     $this->actingAs($user)
         ->get('/uz/payments/return/click?intent='.$intent->public_id)
         ->assertOk()
-        ->assertSee(__('billing.result.pending.title', [], 'uz'))
+        ->assertSee(__('billing.result.'.($case === 'overtaken' ? 'overtaken' : 'pending').'.title', [], 'uz'))
         ->assertDontSee(__('billing.result.expired.title', [], 'uz'));
 })->with(['overtaken', 'charge opened']);
 
@@ -383,4 +383,80 @@ it('shows the resume refusal on the result page although nothing is resumable', 
         ->post('/uz/checkout/resume', ['intent' => $intent->public_id])
         ->assertOk()
         ->assertSee(__('billing.errors.payment_session_expired', [], 'uz'));
+});
+
+function mainContent(string $html): string
+{
+    return Illuminate\Support\Str::betweenFirst($html, '<div class="dashboard-page">', '</section>');
+}
+
+it('calls an order overtaken by the buyer\'s other order neither expired nor payable', function (string $kind): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+
+    if ($kind === 'promo') {
+        $older = promoOrderFor($user, 0, null, 0);
+    } else {
+        $older = refusedUpgradeOrder($user);
+    }
+
+    $this->travel(1)->minutes();
+    $newer = pendingIntentFor($user);
+    $newer->forceFill(['metadata' => $older->metadata])->save();
+    $newer->payment->forceFill(['status' => 'paid'])->save();
+
+    if ($kind === 'promo') {
+        PromoCodeRedemption::query()->create(['promo_code_id' => data_get($older->metadata, 'promo.id'), 'user_id' => $user->getKey(), 'plan_id' => $older->plan_id, 'payment_intent_id' => $newer->getKey(), 'code' => 'RESUME10', 'amount_before_minor' => 0, 'discount_amount_minor' => 0, 'amount_after_minor' => 0, 'redeemed_at' => now()]);
+    }
+
+    $main = mainContent($this->actingAs($user)->get('/uz/payments/return/click?intent='.$older->public_id)->assertOk()->assertViewHas('state', 'overtaken')->getContent());
+
+    expect($main)
+        ->toContain(e(__('billing.result.overtaken.message', [], 'uz')))
+        ->toContain('/uz/payments"')
+        ->not->toContain('/pricing')
+        ->not->toContain(e(__('billing.result.expired.title', [], 'uz')));
+
+    $this->postJson('/uz/checkout/resume', ['intent' => $older->public_id])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.intent.0.message', __('billing.errors.order_overtaken'));
+})->with(['promo', 'upgrade']);
+
+it('calls a refused order with no later purchase of the buyer expired', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = promoOrderFor($user, 5, 5, 0);
+
+    $this->actingAs($user)
+        ->get('/uz/payments/return/click?intent='.$intent->public_id)
+        ->assertOk()
+        ->assertViewHas('state', 'expired');
+});
+
+it('offers the plans instead of a refresh once resuming a pending order was refused', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = pendingIntentFor($user, 'click', ['expires_at' => now()->subMinute()]);
+    $page = '/uz/payments/return/click?intent='.$intent->public_id;
+
+    $before = mainContent($this->actingAs($user)->get($page)->getContent());
+    $after = mainContent($this->followingRedirects()->from($page)->post('/uz/checkout/resume', ['intent' => $intent->public_id])->assertOk()->assertViewHas('state', 'pending')->getContent());
+
+    expect($before)->toContain(e(__('billing.result.cta_refresh', [], 'uz')))->not->toContain('/uz/pricing')
+        ->and($after)->toContain('/uz/pricing')
+        ->toContain(e(__('billing.result.cta_restart', [], 'uz')))
+        ->not->toContain(e(__('billing.result.cta_refresh', [], 'uz')));
+});
+
+it('does not send a buyer to a new purchase while the provider holds the payment', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = pendingIntentFor($user);
+    PaymentTransaction::query()->create(['payment_id' => $intent->payment->getKey(), 'provider_id' => $intent->provider_id, 'external_id' => 'click-trans-10', 'type' => 'charge', 'status' => 'prepared', 'amount_minor' => (int) $intent->amount_minor]);
+
+    $response = $this->actingAs($user)->followingRedirects()
+        ->from('/uz/payments/return/click?intent='.$intent->public_id)
+        ->post('/uz/checkout/resume', ['intent' => $intent->public_id])
+        ->assertOk()
+        ->assertViewHas('state', 'pending')
+        ->assertDontSee(__('billing.errors.payment_session_expired', [], 'uz'));
+
+    expect(mainContent($response->getContent()))->not->toContain('/uz/pricing')
+        ->toContain(e(__('billing.result.cta_refresh', [], 'uz')));
 });
