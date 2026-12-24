@@ -9,6 +9,7 @@ use App\Models\PaymentProvider;
 use App\Models\PaymentTransaction;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Models\WebhookEvent;
 use App\Services\Auth\AdminUserManagementService;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\RefundRules;
@@ -372,6 +373,26 @@ it('retries a click complete that deadlocks once and settles it once', function 
         ->assertJsonPath('error', 0);
 
     expect($thrown())->toBe(1);
+    expectSingleSettlement($user, $intent);
+});
+
+it('settles once when the closing audit write of a click complete deadlocks', function (): void {
+    [$user, $intent, $prepare] = retryClickOrder();
+    $prepareId = $this->postJson('/payments/click/webhook', $prepare)->assertJsonPath('error', 0)->json('merchant_prepare_id');
+    $outside = DB::transactionLevel();
+    $thrown = 0;
+    WebhookEvent::saving(function (WebhookEvent $event) use (&$thrown, $outside): void {
+        if ($event->status === 'processed' && DB::transactionLevel() > $outside && $thrown++ === 0) {
+            throw new QueryException('sqlite', 'update', [], new PDOException('Deadlock found when trying to get lock'));
+        }
+    });
+
+    retryOutermostTransactions(fn () => $this->postJson('/payments/click/webhook', retryClickComplete($prepare, $prepareId)))
+        ->assertOk()
+        ->assertJsonPath('error', 0);
+
+    expect($thrown)->toBe(2)
+        ->and(WebhookEvent::query()->where('status', 'processed')->count())->toBe(2);
     expectSingleSettlement($user, $intent);
 });
 

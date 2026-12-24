@@ -793,10 +793,10 @@ it('keeps a failed card charge with nothing else open failed with a retry', func
     expect($main)->toContain(e(__('billing.result.cta_retry', [], 'uz')));
 });
 
-it('keeps a held card order in flight after it expired, until its window passes', function (string $status): void {
+it('keeps a held card order in flight after it expired, until its window passes', function (): void {
     $user = User::factory()->create(['email_verified_at' => now()]);
     $sibling = pendingIntentFor($user);
-    $held = pendingIntentFor($user, 'click_card', ['status' => $status, 'metadata' => ['charge_pending' => true]]);
+    $held = pendingIntentFor($user, 'click_card', ['status' => 'expired', 'metadata' => ['charge_pending' => true]]);
     $checkout = app(CheckoutService::class);
 
     expect($checkout->returnState($held))->toBe('pending')
@@ -806,7 +806,16 @@ it('keeps a held card order in flight after it expired, until its window passes'
 
     expect($checkout->returnState($held->fresh()))->not->toBe('pending')
         ->and($checkout->isResumable($sibling->fresh()))->toBeTrue();
-})->with(['expired', 'cancelled']);
+});
+
+it('releases the buyer once Click cancelled the held card order', function (): void {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $sibling = pendingIntentFor($user);
+    $held = pendingIntentFor($user, 'click_card', ['status' => 'cancelled', 'metadata' => ['charge_pending' => true]]);
+
+    expect(app(CheckoutService::class)->returnState($held))->toBe('cancelled')
+        ->and(app(CheckoutService::class)->isResumable($sibling))->toBeTrue();
+});
 
 it('keeps a pending held card order in flight whatever its window says', function (): void {
     $user = User::factory()->create(['email_verified_at' => now()]);
