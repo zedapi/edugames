@@ -143,7 +143,7 @@ function homeCardResult(): array
         '||' => [
             'events_accepted|' => 900, 'events_ignored|' => 50,
             'events_refused_context_invalid|' => 20, 'events_refused_context_expired|' => 10, 'events_refused_event_invalid|' => 20,
-            'events_card_refused_context_expired|' => 4,
+            'events_card_refused_context_expired|' => 4, 'events_over_limit|' => 6,
         ],
     ];
 }
@@ -158,49 +158,49 @@ it('prints every figure of the groups against a table worked out by hand', funct
 
     expect($sizes)->toBe([
         ['Group', 'control', 'soft', 'hard', 'member', 'all', 'Share'],
-        ['subjects_fixed', '0', '80', '0', '20', '100', '20.0 %'],
-        ['subjects_random', '0', '90', '0', '10', '100', '20.0 %'],
-        ['games_fixed', '200', '0', '0', '0', '200', '40.0 %'],
-        ['games_random', '0', '60', '40', '0', '100', '20.0 %'],
+        ['subjects_fixed', '0', '80', '0', '20', '100', '20.00 %'],
+        ['subjects_random', '0', '90', '0', '10', '100', '20.00 %'],
+        ['games_fixed', '200', '0', '0', '0', '200', '40.00 %'],
+        ['games_random', '0', '60', '40', '0', '100', '20.00 %'],
     ])
         ->and($report['text'])->toContain('three degrees of freedom: p < 0.0001.')
         ->and($figures[0])->toBe(['Figure', 'Group', 'Limit label', 'Browsers', 'Out of', 'Share', '95 % interval'])
         ->and($figures)->toHaveCount(1 + 15 * 4 * 5)
         ->and(homeCardRowsOf($figures, 'Clicked a card'))->toBe([
-            ['Clicked a card', 'subjects_fixed', 'all', '10', '100', '10.0 %', '5.5 to 17.4 %'],
+            ['Clicked a card', 'subjects_fixed', 'all', '10', '100', '10.00 %', '5.52 to 17.44 %'],
             ['Clicked a card', 'subjects_fixed', 'control', '0', '0', '–', '–'],
-            ['Clicked a card', 'subjects_fixed', 'soft', '8', '80', '10.0 %', '5.2 to 18.5 %'],
+            ['Clicked a card', 'subjects_fixed', 'soft', '8', '80', '10.00 %', '5.15 to 18.51 %'],
             ['Clicked a card', 'subjects_fixed', 'hard', '0', '0', '–', '–'],
-            ['Clicked a card', 'subjects_fixed', 'member', '2', '20', '10.0 %', '2.8 to 30.1 %'],
-            ['Clicked a card', 'subjects_random', 'all', '20', '100', '20.0 %', '13.3 to 28.9 %'],
+            ['Clicked a card', 'subjects_fixed', 'member', '2', '20', '10.00 %', '2.79 to 30.10 %'],
+            ['Clicked a card', 'subjects_random', 'all', '20', '100', '20.00 %', '13.34 to 28.88 %'],
             ['Clicked a card', 'subjects_random', 'control', '0', '0', '–', '–'],
-            ['Clicked a card', 'subjects_random', 'soft', '20', '90', '22.2 %', '14.9 to 31.8 %'],
+            ['Clicked a card', 'subjects_random', 'soft', '20', '90', '22.22 %', '14.87 to 31.85 %'],
             ['Clicked a card', 'subjects_random', 'hard', '0', '0', '–', '–'],
-            ['Clicked a card', 'subjects_random', 'member', '0', '10', '0.0 %', '0.0 to 27.8 %'],
-            ['Clicked a card', 'games_fixed', 'all', '30', '200', '15.0 %', '10.7 to 20.6 %'],
-            ['Clicked a card', 'games_fixed', 'control', '30', '200', '15.0 %', '10.7 to 20.6 %'],
+            ['Clicked a card', 'subjects_random', 'member', '0', '10', '0.00 %', '0.00 to 27.75 %'],
+            ['Clicked a card', 'games_fixed', 'all', '30', '200', '15.00 %', '10.71 to 20.61 %'],
+            ['Clicked a card', 'games_fixed', 'control', '30', '200', '15.00 %', '10.71 to 20.61 %'],
             ['Clicked a card', 'games_fixed', 'soft', '0', '0', '–', '–'],
             ['Clicked a card', 'games_fixed', 'hard', '0', '0', '–', '–'],
             ['Clicked a card', 'games_fixed', 'member', '0', '0', '–', '–'],
-            ['Clicked a card', 'games_random', 'all', '50', '100', '50.0 %', '40.4 to 59.6 %'],
+            ['Clicked a card', 'games_random', 'all', '50', '100', '50.00 %', '40.38 to 59.62 %'],
             ['Clicked a card', 'games_random', 'control', '0', '0', '–', '–'],
-            ['Clicked a card', 'games_random', 'soft', '30', '60', '50.0 %', '37.7 to 62.3 %'],
-            ['Clicked a card', 'games_random', 'hard', '20', '40', '50.0 %', '35.2 to 64.8 %'],
+            ['Clicked a card', 'games_random', 'soft', '30', '60', '50.00 %', '37.74 to 62.26 %'],
+            ['Clicked a card', 'games_random', 'hard', '20', '40', '50.00 %', '35.20 to 64.80 %'],
             ['Clicked a card', 'games_random', 'member', '0', '0', '–', '–'],
         ])
         ->and(homeCardRowsOf($figures, 'Registered', 'subjects_fixed'))->toBe([
-            ['Registered', 'subjects_fixed', 'all', '4', '80', '5.0 %', '2.0 to 12.2 %'],
+            ['Registered', 'subjects_fixed', 'all', '4', '80', '5.00 %', '1.96 to 12.16 %'],
             ['Registered', 'subjects_fixed', 'control', '0', '0', '–', '–'],
-            ['Registered', 'subjects_fixed', 'soft', '4', '80', '5.0 %', '2.0 to 12.2 %'],
+            ['Registered', 'subjects_fixed', 'soft', '4', '80', '5.00 %', '1.96 to 12.16 %'],
             ['Registered', 'subjects_fixed', 'hard', '0', '0', '–', '–'],
             ['Registered', 'subjects_fixed', 'member', '0', '0', '–', '–'],
         ])
-        ->and(homeCardRowsOf($figures, 'Registered', 'games_random', 'hard'))->toBe([['Registered', 'games_random', 'hard', '3', '40', '7.5 %', '2.6 to 19.9 %']])
-        ->and(homeCardRowsOf($figures, 'Returned the next day', 'subjects_random', 'all'))->toBe([['Returned the next day', 'subjects_random', 'all', '25', '100', '25.0 %', '17.5 to 34.3 %']])
-        ->and(homeCardRowsOf($figures, 'Finished a round', 'games_random', 'all'))->toBe([['Finished a round', 'games_random', 'all', '5', '100', '5.0 %', '2.2 to 11.2 %']])
-        ->and(homeCardRowsOf($figures, 'Finished a round, jeopardy', 'games_random', 'all'))->toBe([['Finished a round, jeopardy', 'games_random', 'all', '5', '100', '5.0 %', '2.2 to 11.2 %']])
-        ->and(homeCardRowsOf($figures, 'Finished a round', 'subjects_random', 'all'))->toBe([['Finished a round', 'subjects_random', 'all', '0', '100', '0.0 %', '0.0 to 3.7 %']])
-        ->and(homeCardRowsOf($figures, 'Played 60 s, colors', 'games_fixed', 'all'))->toBe([['Played 60 s, colors', 'games_fixed', 'all', '5', '200', '2.5 %', '1.1 to 5.7 %']])
+        ->and(homeCardRowsOf($figures, 'Registered', 'games_random', 'hard'))->toBe([['Registered', 'games_random', 'hard', '3', '40', '7.50 %', '2.58 to 19.86 %']])
+        ->and(homeCardRowsOf($figures, 'Returned the next day', 'subjects_random', 'all'))->toBe([['Returned the next day', 'subjects_random', 'all', '25', '100', '25.00 %', '17.55 to 34.30 %']])
+        ->and(homeCardRowsOf($figures, 'Finished a round', 'games_random', 'all'))->toBe([['Finished a round', 'games_random', 'all', '5', '100', '5.00 %', '2.15 to 11.18 %']])
+        ->and(homeCardRowsOf($figures, 'Finished a round, jeopardy', 'games_random', 'all'))->toBe([['Finished a round, jeopardy', 'games_random', 'all', '5', '100', '5.00 %', '2.15 to 11.18 %']])
+        ->and(homeCardRowsOf($figures, 'Finished a round', 'subjects_random', 'all'))->toBe([['Finished a round', 'subjects_random', 'all', '0', '100', '0.00 %', '0.00 to 3.70 %']])
+        ->and(homeCardRowsOf($figures, 'Played 60 s, colors', 'games_fixed', 'all'))->toBe([['Played 60 s, colors', 'games_fixed', 'all', '5', '200', '2.50 %', '1.07 to 5.72 %']])
         ->and(array_values(array_unique(array_column(array_slice($figures, 1), 0))))->toBe([
             'Clicked a card',
             'Played 60 s', 'Played 60 s, tug_of_war', 'Played 60 s, colors', 'Played 60 s, true_false', 'Played 60 s, jeopardy', 'Played 60 s, odd_one_out',
@@ -219,13 +219,13 @@ it('compares two sides by adding browsers, never shares', function (): void {
     $interaction = homeCardTable($report, $term, 'Interaction:');
 
     expect($order[0])->toBe(['Figure', 'Limit label', 'Random', 'Fixed', 'Difference, points', '95 % interval'])
-        ->and($order[1])->toBe(['Clicked a card', 'all', '70/200 35.0 %', '40/300 13.3 %', '+21.7', '+14.1 to +29.3'])
-        ->and(homeCardRowsOf($order, 'Clicked a card', 'hard'))->toBe([['Clicked a card', 'hard', '20/40 50.0 %', '0/0 –', '–', '–']])
-        ->and(homeCardRowsOf($order, 'Registered', 'all'))->toBe([['Registered', 'all', '3/190 1.6 %', '4/280 1.4 %', '+0.2', '-2.3 to +3.2']])
+        ->and($order[1])->toBe(['Clicked a card', 'all', '70/200 35.00 %', '40/300 13.33 %', '+21.67', '+14.06 to +29.30'])
+        ->and(homeCardRowsOf($order, 'Clicked a card', 'hard'))->toBe([['Clicked a card', 'hard', '20/40 50.00 %', '0/0 –', '–', '–']])
+        ->and(homeCardRowsOf($order, 'Registered', 'all'))->toBe([['Registered', 'all', '3/190 1.58 %', '4/280 1.43 %', '+0.15', '-2.27 to +3.24']])
         ->and($list[0])->toBe(['Figure', 'Limit label', 'Games', 'Subjects', 'Difference, points', '95 % interval'])
-        ->and($list[1])->toBe(['Clicked a card', 'all', '80/300 26.7 %', '30/200 15.0 %', '+11.7', '+4.4 to +18.5'])
+        ->and($list[1])->toBe(['Clicked a card', 'all', '80/300 26.67 %', '30/200 15.00 %', '+11.67', '+4.36 to +18.46'])
         ->and($interaction[0])->toBe(['Figure', 'Limit label', 'Difference, points', '95 % interval'])
-        ->and($interaction[1])->toBe(['Clicked a card', 'all', '+25.0', '+10.3 to +39.7'])
+        ->and($interaction[1])->toBe(['Clicked a card', 'all', '+25.00', '+10.07 to +39.51'])
         ->and(homeCardRowsOf($interaction, 'Clicked a card', 'soft'))->toBe([['Clicked a card', 'soft', '–', '–']]);
 });
 
@@ -238,20 +238,21 @@ it('prints repaired shares, answers, games outside the five and rounds', functio
     $rounds = homeCardTable($report, $term, 'Rounds, plain counts');
 
     expect($repaired[0])->toBe(['Group', 'Limit label', 'exposed', 'clicked', 'started', 'rounds_started', 'played_60s'])
-        ->and(homeCardRowsOf($repaired, 'games_random', 'all'))->toBe([['games_random', 'all', '0/100 0.0 %', '6/50 12.0 %', '1/20 5.0 %', '5/50 10.0 %', '0/0 –']])
-        ->and(homeCardRowsOf($repaired, 'games_random', 'soft'))->toBe([['games_random', 'soft', '0/60 0.0 %', '6/30 20.0 %', '1/20 5.0 %', '5/50 10.0 %', '0/0 –']])
+        ->and(homeCardRowsOf($repaired, 'games_random', 'all'))->toBe([['games_random', 'all', '0/100 0.00 %', '6/50 12.00 %', '1/20 5.00 %', '5/50 10.00 %', '0/0 –']])
+        ->and(homeCardRowsOf($repaired, 'games_random', 'soft'))->toBe([['games_random', 'soft', '0/60 0.00 %', '6/30 20.00 %', '1/20 5.00 %', '5/50 10.00 %', '0/0 –']])
         ->and(homeCardTable($report, $term, 'Messages received'))->toBe([
             ['Answer', 'Messages', 'Share'],
-            ['accepted', '900', '90.0 %'],
-            ['ignored', '50', '5.0 %'],
-            ['refused, context_invalid', '20', '2.0 %'],
-            ['refused, context_expired', '10', '1.0 %'],
-            ['refused, event_invalid', '20', '2.0 %'],
-            ['accepted, but its card part refused, context_invalid', '0', '0.0 %'],
-            ['accepted, but its card part refused, context_expired', '4', '0.4 %'],
+            ['accepted', '900', '90.00 %'],
+            ['ignored', '50', '5.00 %'],
+            ['refused, context_invalid', '20', '2.00 %'],
+            ['refused, context_expired', '10', '1.00 %'],
+            ['refused, event_invalid', '20', '2.00 %'],
+            ['accepted, but its card part refused, context_invalid', '0', '0.00 %'],
+            ['accepted, but its card part refused, context_expired', '4', '0.40 %'],
+            ['steps not counted, over a limit on new keys', '6', ''],
         ])
         ->and(array_column(homeCardRowsOf($other, 'all'), 2))->toBe(['0', '0', '0', '5'])
-        ->and(homeCardRowsOf($other, 'chess', 'games_random'))->toBe([['chess', 'games_random', '3', '100', '3.0 %', '1.0 to 8.5 %']])
+        ->and(homeCardRowsOf($other, 'chess', 'games_random'))->toBe([['chess', 'games_random', '3', '100', '3.00 %', '1.03 to 8.45 %']])
         ->and(homeCardRowsOf($other, 'flags', 'games_random')[0][2])->toBe('4')
         ->and($other)->toHaveCount(1 + 10 * 4)
         ->and(homeCardRowsOf($rounds, 'jeopardy', 'games_random'))->toBe([['jeopardy', 'games_random', '40', '25']])
@@ -259,7 +260,8 @@ it('prints repaired shares, answers, games outside the five and rounds', functio
         ->and($rounds)->toHaveCount(1 + 5 * 4)
         ->and($report['text'])->toContain('exploratory')
         ->toContain('It is not attention.')
-        ->toContain('Only declared bots and the listed networks are left out.');
+        ->toContain('Only declared bots and the listed networks are left out.')
+        ->toContain('An outage of the counting store marks no day');
 });
 
 /**
@@ -298,26 +300,26 @@ it('prints the path of a card, its slots, and the same by day and by language', 
         'Played 60 s / started', 'Played 60 s / clicked', 'Finished / started', 'Finished / clicked',
     ])
         ->and(homeCardRowsOf($path, 'games_random', 'colors'))->toBe([
-            ['games_random', 'colors', 'all', '100', '40', '32/40 80.0 %', '16/32 50.0 %', '6/16 37.5 %', '6/40 15.0 %', '8/16 50.0 %', '8/40 20.0 %'],
+            ['games_random', 'colors', 'all', '100', '40', '32/40 80.00 %', '16/32 50.00 %', '6/16 37.50 %', '6/40 15.00 %', '8/16 50.00 %', '8/40 20.00 %'],
             ['games_random', 'colors', 'control', '', '0', '0/0 –', '0/0 –', '0/0 –', '0/0 –', '0/0 –', '0/0 –'],
-            ['games_random', 'colors', 'soft', '', '24', '18/24 75.0 %', '12/18 66.7 %', '6/12 50.0 %', '6/24 25.0 %', '8/12 66.7 %', '8/24 33.3 %'],
-            ['games_random', 'colors', 'hard', '', '16', '14/16 87.5 %', '4/14 28.6 %', '0/4 0.0 %', '0/16 0.0 %', '0/4 0.0 %', '0/16 0.0 %'],
+            ['games_random', 'colors', 'soft', '', '24', '18/24 75.00 %', '12/18 66.67 %', '6/12 50.00 %', '6/24 25.00 %', '8/12 66.67 %', '8/24 33.33 %'],
+            ['games_random', 'colors', 'hard', '', '16', '14/16 87.50 %', '4/14 28.57 %', '0/4 0.00 %', '0/16 0.00 %', '0/4 0.00 %', '0/16 0.00 %'],
             ['games_random', 'colors', 'member', '', '0', '0/0 –', '0/0 –', '0/0 –', '0/0 –', '0/0 –', '0/0 –'],
         ])
         ->and($path)->toHaveCount(1 + 4 * 12 * 5)
         ->and(homeCardTable($report, $term, 'Click rate of a card in a slot'))->toBe([
             ['Group', 'Card', 'Slot', 'Seen', 'Clicked', 'Share'],
-            ['games_random', 'colors', '5', '80', '30', '37.5 %'],
-            ['games_random', 'colors', '12', '20', '0', '0.0 %'],
-            ['games_random', 'tug_math', '1', '100', '0', '0.0 %'],
+            ['games_random', 'colors', '5', '80', '30', '37.50 %'],
+            ['games_random', 'colors', '12', '20', '0', '0.00 %'],
+            ['games_random', 'tug_math', '1', '100', '0', '0.00 %'],
         ])
-        ->and(homeCardRowsOf(homeCardTable($report, $term, 'Repaired: steps', 1), 'games_random', 'all'))->toBe([['games_random', 'all', '4/40 10.0 %', '2/32 6.3 %', '0/16 0.0 %']])
-        ->and(homeCardRowsOf(homeCardTable($report, $term, 'Repaired page views'), 'games_random'))->toBe([['games_random', '0/200 0.0 %', '6/30 20.0 %']])
+        ->and(homeCardRowsOf(homeCardTable($report, $term, 'Repaired: steps', 1), 'games_random', 'all'))->toBe([['games_random', 'all', '4/40 10.00 %', '2/32 6.25 %', '0/16 0.00 %']])
+        ->and(homeCardRowsOf(homeCardTable($report, $term, 'Repaired page views'), 'games_random'))->toBe([['games_random', '0/200 0.00 %', '6/30 20.00 %']])
         ->and(homeCardRowsOf($byDay, '2027-02-04', 'games_random', 'colors', 'all'))->toBe([
-            ['2027-02-04', 'games_random', 'colors', 'all', '50', '20', '16/20 80.0 %', '8/16 50.0 %', '3/8 37.5 %', '3/20 15.0 %', '4/8 50.0 %', '4/20 20.0 %'],
+            ['2027-02-04', 'games_random', 'colors', 'all', '50', '20', '16/20 80.00 %', '8/16 50.00 %', '3/8 37.50 %', '3/20 15.00 %', '4/8 50.00 %', '4/20 20.00 %'],
         ])
         ->and(homeCardRowsOf($byLanguage, '2027-02-03', 'de', 'games_random', 'colors', 'all'))->toBe([
-            ['2027-02-03', 'de', 'games_random', 'colors', 'all', '8', '7/8 87.5 %', '2/7 28.6 %', '0/2 0.0 %', '0/8 0.0 %', '0/2 0.0 %', '0/8 0.0 %'],
+            ['2027-02-03', 'de', 'games_random', 'colors', 'all', '8', '7/8 87.50 %', '2/7 28.57 %', '0/2 0.00 %', '0/8 0.00 %', '0/2 0.00 %', '0/8 0.00 %'],
         ])
         ->and(homeCardRowsOf($byLanguage, '2027-02-03', 'uz', 'games_random', 'colors', 'all')[0][5])->toBe('12')
         ->and($plain['text'])->not->toContain('Path of a card');
@@ -350,8 +352,21 @@ it('leaves each unfinished day out of the totals and names its reason', function
         ->and($report['text'])->toContain('Figures of browsers: 2 finished days.')
         ->toContain('Cards and slots: 3 finished days.')
         ->toContain('The run must end and start again under a new experiment id, because browsers would be counted twice.')
-        ->and(homeCardRowsOf(homeCardTable($report, $term, 'Browsers in the cohort'), 'games_random'))->toBe([['games_random', '0', '3', '0', '0', '3', '100.0 %']])
+        ->and(homeCardRowsOf(homeCardTable($report, $term, 'Browsers in the cohort'), 'games_random'))->toBe([['games_random', '0', '3', '0', '0', '3', '100.00 %']])
         ->and(homeCardRowsOf(homeCardTable($report, $term, 'Clicked and not arrived'), 'games_random', 'colors', 'all')[0][4])->toBe('50003');
+});
+
+it('finds a second run outside the range it is asked for', function (): void {
+    $rows = ['games_random|soft|uz' => ['exposed|' => 10]];
+    homeCardStore($this, '2027-02-03', $rows);
+    homeCardStore($this, '2027-02-10', $rows, ['run|run:one' => null, 'run|run:two' => 1]);
+    $warning = 'This experiment has more than one run number. The run must end and start again under a new experiment id, because browsers would be counted twice.';
+    $before = homeCardReport(['--from' => '2027-02-03', '--to' => '2027-02-04']);
+    $after = homeCardReport(['--from' => '2027-02-09', '--to' => '2027-02-10']);
+
+    expect($before['text'])->toContain($warning)->toContain('Figures of browsers: 1 finished days.')
+        ->and($after['text'])->toContain($warning)->not->toContain('finished days.')
+        ->and(homeCardTable($after, 'Days left out', '')[2])->toBe(['2027-02-10', 'incomplete: new run', 'incomplete: new run']);
 });
 
 it('has no totals without a finished day', function (): void {
@@ -381,10 +396,10 @@ it('gives the first 48 hours their figures while every day is pending', function
         ->toContain('three degrees of freedom: p = 0.0500.')
         ->toContain('No finished day for the figures of browsers, so no totals.')
         ->and(array_column(homeCardTable($report, $health, 'Browsers in the cohort'), 5))->toBe(['all', '1062', '938', '1008', '992'])
-        ->and(homeCardRowsOf(homeCardTable($report, $health, 'Repaired: steps'), 'games_fixed', 'all')[0][3])->toBe('7/100 7.0 %')
-        ->and(homeCardRowsOf(homeCardTable($report, $health, 'Repaired: steps', 1), 'games_fixed', 'all')[0][2])->toBe('1/50 2.0 %')
-        ->and(homeCardRowsOf(homeCardTable($report, $health, 'Repaired page views'), 'games_fixed')[0][1])->toBe('8/200 4.0 %')
-        ->and(homeCardRowsOf(homeCardTable($report, $health, 'Messages received'), 'refused, context_invalid'))->toBe([['refused, context_invalid', '7', '7.0 %']])
+        ->and(homeCardRowsOf(homeCardTable($report, $health, 'Repaired: steps'), 'games_fixed', 'all')[0][3])->toBe('7/100 7.00 %')
+        ->and(homeCardRowsOf(homeCardTable($report, $health, 'Repaired: steps', 1), 'games_fixed', 'all')[0][2])->toBe('1/50 2.00 %')
+        ->and(homeCardRowsOf(homeCardTable($report, $health, 'Repaired page views'), 'games_fixed')[0][1])->toBe('8/200 4.00 %')
+        ->and(homeCardRowsOf(homeCardTable($report, $health, 'Messages received'), 'refused, context_invalid'))->toBe([['refused, context_invalid', '7', '7.00 %']])
         ->and(homeCardTable($report, $health, 'Pool cards replaced'))->toBe([['Group', 'Pool', 'Page views'], ['games_fixed', 'jeopardy_math', '5']]);
 });
 
@@ -395,8 +410,8 @@ it('splits a range at the start of term and adds nothing over it', function (): 
     $report = homeCardReport(['--from' => '2027-01-17', '--to' => '2027-01-18']);
     $clicked = fn (string $period): array => array_slice(homeCardRowsOf(homeCardTable($report, $period, 'Out of the browsers'), 'Clicked a card', 'games_random', 'all')[0], 3, 3);
 
-    expect($clicked('Uzbekistan school holiday, 2027-01-17 to 2027-01-17'))->toBe(['1', '10', '10.0 %'])
-        ->and($clicked('Uzbekistan school term, 2027-01-18 to 2027-01-18'))->toBe(['100', '200', '50.0 %']);
+    expect($clicked('Uzbekistan school holiday, 2027-01-17 to 2027-01-17'))->toBe(['1', '10', '10.00 %'])
+        ->and($clicked('Uzbekistan school term, 2027-01-18 to 2027-01-18'))->toBe(['100', '200', '50.00 %']);
 });
 
 it('names the day and the pool of a replaced card, and the sets missing today', function (): void {
@@ -474,10 +489,10 @@ it('carries one played opening from the requests to one line of the report', fun
 
     expect(homeCardTable($pending, 'Days left out', '')[1])->toBe(['2027-02-03', 'pending: open until the end of 2027-02-09 is folded', 'complete'])
         ->and(homeCardRowsOf($path, 'games_random', 'true_false_math', 'all'))->toBe([
-            ['games_random', 'true_false_math', 'all', '1', '1', '1/1 100.0 %', '1/1 100.0 %', '1/1 100.0 %', '1/1 100.0 %', '1/1 100.0 %', '1/1 100.0 %'],
+            ['games_random', 'true_false_math', 'all', '1', '1', '1/1 100.00 %', '1/1 100.00 %', '1/1 100.00 %', '1/1 100.00 %', '1/1 100.00 %', '1/1 100.00 %'],
         ])
         ->and(homeCardRowsOf($path, 'games_random', 'odd_one_out_math', 'all'))->toBe([
-            ['games_random', 'odd_one_out_math', 'all', '1', '1', '0/1 0.0 %', '0/0 –', '0/0 –', '0/1 0.0 %', '0/0 –', '0/1 0.0 %'],
+            ['games_random', 'odd_one_out_math', 'all', '1', '1', '0/1 0.00 %', '0/0 –', '0/0 –', '0/1 0.00 %', '0/0 –', '0/1 0.00 %'],
         ])
         ->and(homeCardRowsOf(homeCardTable($report, $term, 'Out of the browsers'), 'Finished a round, true_false', 'games_random', 'all')[0][3])->toBe('1')
         ->and(homeCardRowsOf(homeCardTable($report, $term, 'Rounds, plain counts'), 'true_false', 'games_random'))->toBe([['true_false', 'games_random', '3', '3']]);
@@ -501,5 +516,5 @@ it('prints what the fold found for a lost run number, and counts neither run', f
         ['2027-02-03', 'incomplete', 'incomplete'],
         ['2027-02-04', 'no data', 'no data'],
         ['2027-02-05', 'incomplete: new run', 'incomplete: new run'],
-    ])->and($report['text'])->toContain('This range has more than one run number.');
+    ])->and($report['text'])->toContain('This experiment has more than one run number.');
 });

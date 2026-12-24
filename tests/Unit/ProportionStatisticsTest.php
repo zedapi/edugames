@@ -39,16 +39,22 @@ it('gives the published critical values of chi-square with three degrees of free
     '16.266 is 0.001' => [[1090, 910, 1006, 994], 0.001],
 ]);
 
-it('gives the interaction with the normal approximation', function (): void {
-    expect(roundedInterval(ProportionStatistics::interaction([50, 100], [30, 200], [20, 100], [10, 100])))->toBe([0.25, 0.1028, 0.3972])
-        ->and(roundedInterval(ProportionStatistics::interaction([10, 100], [20, 100], [50, 100], [30, 200])))->toBe([-0.45, -0.5972, -0.3028]);
-});
+it('combines the four Wilson intervals of an interaction', function (array $counts, array $result): void {
+    expect(roundedInterval(ProportionStatistics::interaction(...$counts)))->toBe($result);
+})->with([
+    'four shares' => [[[50, 100], [30, 200], [20, 100], [10, 100]], [0.25, 0.1007, 0.3951]],
+    'the same turned round' => [[[10, 100], [20, 100], [50, 100], [30, 200]], [-0.45, -0.5948, -0.3005]],
+    'four of 2300 against three times none is no finding' => [[[4, 2300], [0, 2300], [0, 2300], [0, 2300]], [0.0017, -0.0008, 0.0049]],
+    'Newcombe 1998, 56/70 and 48/80, beside a second factor without uncertainty' => [[[56, 70], [48, 80], [0, 10 ** 12], [0, 10 ** 12]], [0.2, 0.0524, 0.3339]],
+    'the same in the other factor' => [[[0, 10 ** 12], [0, 10 ** 12], [48, 80], [56, 70]], [0.2, 0.0524, 0.3339]],
+    'no variance in any share' => [[[0, 5], [5, 5], [0, 5], [0, 5]], [-1.0, -1.4345, -0.2475]],
+]);
 
-it('has no answer without a denominator, and no margin without a variance', function (): void {
+it('has no answer without a denominator', function (): void {
     expect(ProportionStatistics::wilson(0, 0))->toBeNull()
         ->and(ProportionStatistics::newcombe(1, 2, 0, 0))->toBeNull()
         ->and(ProportionStatistics::newcombe(0, 0, 1, 2))->toBeNull()
         ->and(ProportionStatistics::interaction([1, 2], [0, 0], [1, 2], [1, 2]))->toBeNull()
-        ->and(ProportionStatistics::interaction([0, 5], [5, 5], [0, 5], [0, 5]))->toBe(['difference' => -1, 'low' => null, 'high' => null])
+        ->and(ProportionStatistics::interaction([1, 2], [1, 2], [1, 2], [0, 0]))->toBeNull()
         ->and(ProportionStatistics::equalQuartersP(0, 0, 0, 0))->toBeNull();
 });
