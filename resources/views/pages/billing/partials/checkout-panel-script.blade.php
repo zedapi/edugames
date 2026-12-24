@@ -30,7 +30,6 @@
                     acceptRenewalTerms: false,
                     submitAttempted: false,
                     cardMethodId: null,
-                    cardPhoneMasked: '',
                     cardMasked: '',
                     cardLoading: false,
                     cardError: '',
@@ -710,7 +709,6 @@
                                 expire_date: this.cardExpiry,
                             });
                             this.cardMethodId = payload.method_id;
-                            this.cardPhoneMasked = payload.phone_masked || '';
                             this.cardMasked = payload.card_masked || '';
                             this.cardStep = 'otp';
                         } catch (error) {

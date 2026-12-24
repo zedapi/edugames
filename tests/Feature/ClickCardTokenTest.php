@@ -78,7 +78,7 @@ function activeCard(User $user): PaymentMethod
     ]);
 }
 
-it('registers a card and returns a masked phone without storing the raw token', function (): void {
+it('registers a card without telling the requester where the code went, and stores no raw token', function (): void {
     fakeClickCard();
     $user = User::factory()->create();
 
@@ -88,12 +88,13 @@ it('registers a card and returns a masked phone without storing the raw token', 
             'expire_date' => '12/29',
         ])
         ->assertOk()
-        ->assertJsonPath('phone_masked', '+9989******12')
+        ->assertJsonMissingPath('phone_masked')
         ->assertJsonPath('card_masked', '860012******1234');
 
     $method = PaymentMethod::query()->where('user_id', $user->getKey())->firstOrFail();
     expect($method->status)->toBe(PaymentMethod::STATUS_PENDING)
-        ->and($method->card_type)->toBe('uzcard');
+        ->and($method->card_type)->toBe('uzcard')
+        ->and($method->phone_masked)->toBe('+9989******12');
 
     // Token is encrypted at rest — the raw column value is not the plaintext token.
     $raw = DB::table('payment_methods')->where('id', $method->getKey())->value('card_token');

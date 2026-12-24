@@ -176,7 +176,7 @@ return [
         'auto_renew' => 'Renovación automática',
         'auto_renew_note' => 'La tarjeta se guarda y se cobra automáticamente un día antes de que caduque tu plan. Puedes desactivar la renovación automática cuando quieras en la página de pagos.',
         'connect' => 'Añadir tarjeta',
-        'otp_sent' => 'Código SMS enviado a:',
+        'otp_sent' => 'Se ha enviado un código SMS al número de teléfono vinculado a esta tarjeta.',
         'otp_card' => 'Tarjeta:',
         'otp_label' => 'Código SMS',
         'back' => 'Atrás',

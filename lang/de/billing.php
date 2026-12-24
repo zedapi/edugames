@@ -176,7 +176,7 @@ return [
         'auto_renew' => 'Automatische Verlängerung',
         'auto_renew_note' => 'Die Karte wird gespeichert und einen Tag vor Ablauf Ihres Tarifs automatisch belastet. Die automatische Verlängerung können Sie jederzeit auf der Seite „Zahlungen“ deaktivieren.',
         'connect' => 'Karte hinzufügen',
-        'otp_sent' => 'SMS-Code gesendet an:',
+        'otp_sent' => 'Ein SMS-Code wurde an die mit dieser Karte verknüpfte Telefonnummer gesendet.',
         'otp_card' => 'Karte:',
         'otp_label' => 'SMS-Code',
         'back' => 'Zurück',

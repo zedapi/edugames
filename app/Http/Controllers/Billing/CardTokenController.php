@@ -55,9 +55,11 @@ class CardTokenController extends Controller
 
         $method = $checkout->registerCard($request->user(), $validated['card_number'], $validated['expire_date']);
 
+        // The provider texts the code to the number its issuer holds for the card, which any
+        // signed-in account may submit; returning that number would answer "whose card is this?"
+        // for a stranger's PAN. The client needs only that the code was sent.
         return response()->json([
             'method_id' => $method->getKey(),
-            'phone_masked' => $method->phone_masked,
             'card_masked' => $method->card_number_masked,
         ]);
     }

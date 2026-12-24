@@ -176,7 +176,7 @@ return [
         'auto_renew' => 'Automatic renewal',
         'auto_renew_note' => 'Your card is saved and charged automatically one day before your plan expires. You can turn automatic renewal off at any time on the payments page.',
         'connect' => 'Add card',
-        'otp_sent' => 'SMS code sent to:',
+        'otp_sent' => 'An SMS code was sent to the phone number linked to this card.',
         'otp_card' => 'Card:',
         'otp_label' => 'SMS code',
         'back' => 'Back',
