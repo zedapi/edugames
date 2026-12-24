@@ -4,8 +4,6 @@ namespace App\Services\Home;
 
 use App\Support\SafeExternalFailure;
 use Closure;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 use Throwable;
 
@@ -34,8 +32,6 @@ class HomeCardStore
     private const COUNT_TTL_SECONDS = self::DAY_SECONDS * 16;
 
     private const LIMITS_TTL_SECONDS = self::DAY_SECONDS * 2;
-
-    private const FAILURE_LOG_TTL_SECONDS = 3600;
 
     private const COHORT_FIELDS = ['group' => 'g', 'gate' => 'q', 'language' => 'l', 'day' => 'd'];
 
@@ -251,7 +247,7 @@ class HomeCardStore
             }
 
             if ((int) ($answer[0] ?? 0) === 1) {
-                $this->warnOnce('limit_reached');
+                HomeCardWarning::write('limit_reached');
             }
         });
     }
@@ -308,22 +304,7 @@ class HomeCardStore
 
     public function reportFailure(Throwable $exception, string $event): void
     {
-        $this->warnOnce($event, SafeExternalFailure::context($exception));
-    }
-
-    /**
-     * @param  array<string, mixed>  $context
-     */
-    private function warnOnce(string $event, array $context = []): void
-    {
-        try {
-            if (! Cache::add('home-cards:'.$event, true, self::FAILURE_LOG_TTL_SECONDS)) {
-                return;
-            }
-
-            Log::warning('home_cards.'.$event, $context);
-        } catch (Throwable) {
-        }
+        HomeCardWarning::write($event, SafeExternalFailure::context($exception));
     }
 
     /**
