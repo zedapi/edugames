@@ -1033,6 +1033,13 @@
         </svg>
         @break
 
+    @case('tap')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M9.25 14V6.25C9.25 5.42 9.92 4.75 10.75 4.75C11.58 4.75 12.25 5.42 12.25 6.25V11.25L16.7 12.1C17.95 12.34 18.8 13.52 18.6 14.78L18.13 17.95C17.91 19.42 16.65 20.5 15.17 20.5H12.35C11.4 20.5 10.5 20.05 9.93 19.29L6.1 14.95C5.6 14.3 5.7 13.36 6.34 12.84C6.95 12.34 7.84 12.41 8.37 13L9.25 14Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
+            <path d="M7.1 8.4C6.75 7.76 6.55 7.03 6.55 6.25C6.55 3.93 8.43 2.05 10.75 2.05C13.07 2.05 14.95 3.93 14.95 6.25C14.95 7.03 14.75 7.76 14.4 8.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+        </svg>
+        @break
+
     @case('microphone')
         <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <rect x="9.25" y="3.75" width="5.5" height="10" rx="2.75" stroke="currentColor" stroke-width="1.7"></rect>

@@ -363,9 +363,9 @@
             <div class="game-setup__body">
                 <div class="game-setup__hero">
                     <div class="min-w-0">
-                        <p class="game-setup__name" lang="{{ $passage->language }}">{{ $passage->title }}</p>
+                        <p class="game-setup__name" lang="{{ $passage->language }}" title="{{ $passage->title }}">{{ $passage->title }}</p>
                         <p class="game-setup__meta">
-                            @foreach (array_filter([$languageName, __('speed_reading.list.word_count', ['count' => $passage->word_count]), $passage->gradeBadge() ?? $passage->grade_label]) as $fact)<span class="whitespace-nowrap">{{ $fact }}</span>@unless ($loop->last) · @endunless@endforeach
+                            @foreach (array_filter([$languageName, __('speed_reading.list.word_count', ['count' => $passage->word_count]), $passage->gradeBadge() ?? $passage->grade_label]) as $fact)<span class="whitespace-nowrap">{{ $fact }}</span> @endforeach
                         </p>
                     </div>
                     <img class="game-setup__art" src="{{ asset('images/games/setup/reading.svg') }}" alt="" width="1362" height="842" decoding="async">
@@ -381,7 +381,7 @@
                                 x-bind:aria-pressed="readAloudChosen ? 'false' : 'true'"
                                 x-on:click="chooseMode('tap')"
                             >
-                                <x-menu.icon name="feather" class="h-4 w-4" aria-hidden="true" />
+                                <x-menu.icon name="tap" class="h-5 w-5" aria-hidden="true" />
                                 {{ __('speed_reading.board.mode_tap') }}
                             </button>
                             @php($readAloudOpen = $readAloud === \App\Services\Speech\ReadAloudAvailability::OPEN)
@@ -394,19 +394,20 @@
                                     x-bind:aria-disabled="micRefusedHere ? 'true' : 'false'"
                                     x-bind:aria-label="micRefusedHere ? @js(__('speed_reading.board.mode_blocked_action')) : null"
                                 @else
+                                    @if ($readAloud === \App\Services\Speech\ReadAloudAvailability::SPENT) aria-disabled="true" @endif
                                     aria-label="{{ $readAloud === \App\Services\Speech\ReadAloudAvailability::SPENT
                                         ? __('speed_reading.board.mode_spent_action')
                                         : __('speed_reading.board.mode_locked_action') }}"
                                 @endif
                                 x-on:click="chooseMode('read_aloud')"
                             >
-                                <x-menu.icon name="microphone" class="h-4 w-4" aria-hidden="true" />
+                                <x-menu.icon name="microphone" class="game-setup__mic h-5 w-5" aria-hidden="true" />
                                 {{ __('speed_reading.board.mode_read_aloud') }}
                                 @unless ($readAloudOpen)
-                                    <x-menu.icon name="lock" class="h-3.5 w-3.5" aria-hidden="true" />
+                                    <x-menu.icon name="lock" class="h-4 w-4" aria-hidden="true" />
                                 @else
                                     <span x-cloak x-show="micRefusedHere">
-                                        <x-menu.icon name="lock" class="h-3.5 w-3.5" aria-hidden="true" />
+                                        <x-menu.icon name="lock" class="h-4 w-4" aria-hidden="true" />
                                     </span>
                                 @endunless
                             </button>
@@ -421,6 +422,7 @@
                         @elseif ($readAloud === \App\Services\Speech\ReadAloudAvailability::SPENT)
                             <p class="game-setup__hint">{{ __('speed_reading.board.mode_spent') }}</p>
                         @else
+                            <p class="game-setup__hint" x-show="! readAloudChosen && ! micRefusedHere">{{ __('speed_reading.board.mode_hint') }}</p>
                             <p class="game-setup__hint" x-cloak x-show="readAloudChosen">{{ __('speed_reading.board.mode_read_aloud_description') }}</p>
                         @endif
                     </div>
@@ -428,7 +430,7 @@
 
                 <div>
                     <p class="game-setup__label game-setup__label--time" id="speed-reading-duration-label"><span aria-hidden="true"><x-menu.icon name="clock" class="h-5 w-5" /></span>{{ __('speed_reading.board.duration') }}</p>
-                    <div class="game-setup__options" role="group" aria-labelledby="speed-reading-duration-label">
+                    <div class="game-setup__options game-setup__options--time" role="group" aria-labelledby="speed-reading-duration-label">
                         @foreach ($durations as $duration)
                             <button
                                 type="button"
@@ -451,7 +453,7 @@
                             x-bind:aria-pressed="soundOn ? 'true' : 'false'"
                             x-on:click="soundOn || toggleSound()"
                         >
-                            <x-menu.icon name="volume-high" class="h-4 w-4" aria-hidden="true" />
+                            <x-menu.icon name="volume-high" class="h-5 w-5" aria-hidden="true" />
                             {{ __('speed_reading.board.sound_on') }}
                         </button>
                         <button
@@ -460,31 +462,32 @@
                             x-bind:aria-pressed="soundOn ? 'false' : 'true'"
                             x-on:click="soundOn && toggleSound()"
                         >
-                            <x-menu.icon name="volume-off" class="h-4 w-4" aria-hidden="true" />
+                            <x-menu.icon name="volume-off" class="h-5 w-5" aria-hidden="true" />
                             {{ __('speed_reading.board.sound_off') }}
                         </button>
                     </div>
                 </div>
 
-                <div>
-                    <label class="game-setup__label game-setup__label--player" for="speed-reading-reader"><span aria-hidden="true"><x-menu.icon name="user" class="h-5 w-5" /></span>{{ __('speed_reading.board.reader') }}</label>
-                    <input
-                        id="speed-reading-reader"
-                        type="text"
-                        class="game-setup__field"
-                        maxlength="80"
-                        autocomplete="off"
-                        placeholder="{{ __('speed_reading.board.reader_placeholder') }}"
-                        aria-describedby="speed-reading-reader-hint"
-                        x-model="readerName"
-                    >
-                    <p class="game-setup__hint" id="speed-reading-reader-hint">{{ __('speed_reading.board.reader_hint') }}</p>
-                </div>
-
-                <p class="game-setup__alert" role="status" x-cloak x-show="message !== ''" x-text="message"></p>
+                @unless ($isGuest)
+                    <div>
+                        <label class="game-setup__label game-setup__label--player" for="speed-reading-reader"><span aria-hidden="true"><x-menu.icon name="user" class="h-5 w-5" /></span>{{ __('speed_reading.board.reader') }}</label>
+                        <input
+                            id="speed-reading-reader"
+                            type="text"
+                            class="game-setup__field"
+                            maxlength="80"
+                            autocomplete="off"
+                            placeholder="{{ __('speed_reading.board.reader_placeholder') }}"
+                            aria-describedby="speed-reading-reader-hint"
+                            x-model="readerName"
+                        >
+                        <p class="game-setup__hint" id="speed-reading-reader-hint">{{ __('speed_reading.board.reader_hint') }}</p>
+                    </div>
+                @endunless
             </div>
 
             <x-slot:actions>
+                <p class="game-setup__alert" role="status" x-cloak x-show="message !== ''" x-text="message"></p>
                 <button type="button" class="game-setup__cancel" data-modal-cancel x-on:click="cancelPrepare()">
                     {{ __('speed_reading.actions.cancel') }}
                 </button>

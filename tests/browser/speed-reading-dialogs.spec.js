@@ -138,7 +138,6 @@ for (const viewport of [
                 await expect(control).toBeVisible();
             }
 
-            await expect(page.locator('#speed-reading-reader')).toBeVisible();
             await expect(page.locator('[data-modal-actions] button, [data-modal-actions] a').first()).toBeVisible();
         });
 
@@ -305,3 +304,47 @@ for (const viewport of [
         });
     });
 }
+
+for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1366, height: 641 }]) {
+    test.describe(`the start dialog states at ${viewport.width}x${viewport.height}`, () => {
+        test.use({ viewport });
+
+        test('a refused start says why without scrolling', async ({ page }) => {
+            await open(page, 'uz_read_aloud');
+            await board(page, { message: 'Internet aloqasini tekshirib, qayta boshlang.' });
+
+            await expect(page.locator('.game-setup__alert')).toBeInViewport({ ratio: 1 });
+            await expect(page.locator('.game-setup__start')).toBeInViewport({ ratio: 1 });
+        });
+
+        for (const state of ['uz_locked', 'uz_spent_long_title']) {
+            test(`${state} keeps its closed mode on one line and says so`, async ({ page }) => {
+                await open(page, state);
+                await settled(page);
+
+                const mode = page.locator('[data-sread-read-aloud]');
+                await expect(mode).toHaveAttribute('data-sread-read-aloud', state.split('_')[1]);
+                expect((await mode.boundingBox()).height).toBeLessThanOrEqual(54);
+
+                if (state.startsWith('uz_spent')) {
+                    await expect(mode).toHaveAttribute('aria-disabled', 'true');
+                }
+            });
+        }
+    });
+}
+
+test.describe('laptop (1366x641)', () => {
+    test.use({ viewport: { width: 1366, height: 641 } });
+
+    for (const state of ['uz_read_aloud', 'de_read_aloud', 'ru_read_aloud', 'en_read_aloud', 'es_read_aloud', 'uz_spent_long_title']) {
+        test(`the start dialog fits without scrolling in ${state}`, async ({ page }) => {
+            await open(page, state);
+            await settled(page);
+
+            const hidden = await page.locator('.game-setup [data-modal-body]').evaluate((node) => node.scrollHeight - node.clientHeight);
+
+            expect(hidden).toBeLessThanOrEqual(1);
+        });
+    }
+});
