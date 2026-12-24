@@ -805,3 +805,102 @@ test('a dark board prints dark words on white paper without its controls', async
     expect(Math.max(...(await channels('.gg-group__title', 'color')).slice(0, 3))).toBeLessThan(80);
     await expect(page.locator('.gg-actions, .gg-bar, .gg-pool, .view-controls').filter({ visible: true })).toHaveCount(0);
 });
+
+test('a card reached by keyboard is never left behind the group bar', async ({ page }) => {
+    test.setTimeout(60000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, 'uz');
+
+    for (const [board, width, height] of [['uz', 390, 844], ['uz', 320, 568], ['uz', 740, 360], ['uz_many', 390, 844], ['uz_many', 320, 568], ['uz_image', 320, 568]]) {
+        await page.context().unrouteAll();
+        await page.setViewportSize({ width, height });
+        await open(page, board);
+        await poolCards(page).last().focus();
+        const hidden = [];
+
+        for (let step = await poolCards(page).count(); step > 1; step -= 1) {
+            await page.keyboard.press('Shift+Tab');
+            const seen = await page.evaluate(() => {
+                const node = document.activeElement;
+                const box = node.getBoundingClientRect();
+                const bar = document.querySelector('.gg-bar').getBoundingClientRect();
+                const scroller = node.closest(bar.height ? '.gg-stage' : '.gg-pool').getBoundingClientRect();
+                const top = bar.height ? bar.bottom : scroller.top;
+
+                return {
+                    visible: Math.min(box.bottom, scroller.bottom) - Math.max(box.top, top),
+                    wanted: Math.min(box.height, scroller.bottom - top - 12),
+                };
+            });
+
+            if (seen.visible < seen.wanted - 1) hidden.push(seen);
+        }
+
+        expect(hidden, `${board} ${width}x${height}`).toEqual([]);
+    }
+});
+
+test('a card picture that fails to load says so once and the card can still be sorted', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { elements, labels } = payloadOf('uz_image');
+    const dead = [elements[2], elements[4]];
+    await page.route((url) => dead.some((element) => url.pathname === element.image_url), (route) => route.fulfill({ status: 404, body: '' }));
+    await open(page, 'uz_image');
+
+    for (const element of dead) {
+        const broken = card(page, element.id);
+        await expect(broken.locator('img')).toHaveCount(0);
+        await expect(broken.locator('.gg-card__image-unavailable')).toHaveText(labels.image_unavailable);
+    }
+
+    await expect(card(page, dead[1].id).getByText(dead[1].text)).toHaveCount(1);
+
+    const bare = card(page, dead[0].id);
+    const position = await bare.evaluate((node) => [...node.parentElement.children].indexOf(node) + 1);
+    await expect(bare.locator('.gg-card__label')).toHaveText(String(position));
+    await bare.click();
+    await panelTarget(page, 0).click();
+    await expect(panel(page, 0).locator(`[data-element-id="${dead[0].id}"] .gg-card__label`)).toHaveText(String(position));
+});
+
+test('the group a card already sits in is not offered as a target', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, 'uz');
+    const id = await poolCards(page).first().getAttribute('data-element-id');
+    await card(page, id).click();
+    await panelTarget(page, 0).click();
+    await card(page, id).click();
+
+    const outline = (index) => panel(page, index).evaluate((node) => getComputedStyle(node).borderTopStyle);
+    const { labels } = payloadOf('uz');
+    expect([await outline(0), await outline(1)]).toEqual(['solid', 'dashed']);
+    await expect(panelTarget(page, 0)).not.toHaveAttribute('aria-label', new RegExp(`^${labels.drop_here}`));
+    await expect(panelTarget(page, 1)).toHaveAttribute('aria-label', new RegExp(`^${labels.drop_here}`));
+
+    await card(page, id).click();
+    const from = await centre(card(page, id));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 40, from.y + 40, { steps: 4 });
+    await expect(page.locator('.gg-drag-ghost')).toBeVisible();
+    expect([await outline(0), await outline(1)]).toEqual(['solid', 'dashed']);
+    await page.mouse.up();
+});
+
+test('after a win the main button plays again', async ({ page }) => {
+    const requests = await stubCheck(page, graded(() => true));
+    await open(page, 'uz');
+    await placeAll(page);
+    await check(page).click();
+    await expect(page.locator('[data-modal] [role="dialog"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    const { labels } = payloadOf('uz');
+    await expect(check(page)).toHaveText(labels.again);
+    await check(page).click();
+
+    await expect(poolCards(page)).toHaveCount(26);
+    await expect(check(page)).toHaveText(labels.check);
+    await expect(page.locator('[data-card-pool] .gg-card:focus')).toHaveCount(1);
+    expect(requests).toHaveLength(1);
+});

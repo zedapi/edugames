@@ -71,6 +71,7 @@ class GroupingGame {
         this.pointerDrag = null;
         this.suppressClickUntil = 0;
         this.releaseModalFocus = null;
+        this.won = false;
         this.viewControlsOpen = false;
         this.viewPanelHideTimer = null;
         this.notice = null;
@@ -139,11 +140,11 @@ class GroupingGame {
 
     bindControls() {
         this.root.querySelector('[data-restart]')?.addEventListener('click', () => this.restart());
-        this.root.querySelector('[data-play-again]')?.addEventListener('click', () => {
-            this.restart();
-            this.nodes.cards.querySelector('.gg-card')?.focus();
+        this.root.querySelector('[data-play-again]')?.addEventListener('click', () => this.playAgain());
+        this.nodes.check?.addEventListener('click', () => {
+            if (this.won) this.playAgain();
+            else void this.checkAnswers();
         });
-        this.nodes.check?.addEventListener('click', () => void this.checkAnswers());
         this.nodes.returnSelected?.addEventListener('click', () => {
             const id = this.selectedId;
             if (id === null) return;
@@ -242,10 +243,16 @@ class GroupingGame {
         this.selectedId = null;
         this.checking = false;
         this.notice = null;
+        this.won = false;
         this.closeModal(false);
         this.renderGroups();
         this.renderCards(shuffle(this.elements));
         this.updateInterface();
+    }
+
+    playAgain() {
+        this.restart();
+        this.nodes.cards.querySelector('.gg-card')?.focus();
     }
 
     renderGroups() {
@@ -349,7 +356,8 @@ class GroupingGame {
     renderCards(cards) {
         this.nodes.cards.replaceChildren();
 
-        cards.forEach((element) => {
+        cards.forEach((element, index) => {
+            const number = String(index + 1);
             const card = document.createElement('button');
             card.type = 'button';
             card.className = 'gg-card';
@@ -380,6 +388,20 @@ class GroupingGame {
                     image.srcset = String(element.image_srcset);
                     image.sizes = '10rem';
                 }
+                image.addEventListener('error', () => {
+                    let name = card.querySelector('.gg-card__label');
+
+                    if (!name) {
+                        name = document.createElement('span');
+                        name.className = 'gg-card__label';
+                        name.textContent = number;
+                        image.after(name);
+                        card.dataset.label = number;
+                    }
+
+                    name.after(this.unavailableNote());
+                    image.remove();
+                }, { once: true });
                 image.src = String(element.image_url);
                 image.alt = String(element.text || '');
                 image.draggable = false;
@@ -418,6 +440,14 @@ class GroupingGame {
             this.bindPointerDrag(card, Number(element.id));
             this.nodes.cards.append(card);
         });
+    }
+
+    unavailableNote() {
+        const note = document.createElement('span');
+        note.className = 'gg-card__image-unavailable';
+        note.textContent = String(this.labels.image_unavailable || '');
+
+        return note;
     }
 
     bindPointerDrag(card, id) {
@@ -517,6 +547,7 @@ class GroupingGame {
         drag.ghost = ghost;
         drag.card.classList.add('is-dragging');
         this.root.classList.add('is-pointer-dragging', 'is-receiving');
+        this.updateGroupLabels();
     }
 
     requestDragFrame() {
@@ -613,6 +644,7 @@ class GroupingGame {
         if (drag.card?.hasPointerCapture?.(drag.pointerId)) drag.card.releasePointerCapture(drag.pointerId);
         this.root.classList.remove('is-pointer-dragging');
         this.root.classList.toggle('is-receiving', this.selectedId !== null);
+        if (drag.active) this.updateGroupLabels();
     }
 
     selectCard(id) {
@@ -684,6 +716,8 @@ class GroupingGame {
     clearResult(id, card) {
         this.closeModal(false);
         if (!this.results.delete(id)) return;
+
+        this.won = false;
 
         card.classList.remove('is-correct', 'is-incorrect');
         card.querySelector('.gg-card__status')?.replaceChildren();
@@ -813,7 +847,7 @@ class GroupingGame {
         if (!window.ResizeObserver) return;
 
         const observer = new ResizeObserver(() => this.scheduleLayout());
-        [this.nodes.stage, this.nodes.pool, this.nodes.cards, this.nodes.groups]
+        [this.nodes.stage, this.nodes.bar, this.nodes.pool, this.nodes.cards, this.nodes.groups]
             .forEach((node) => observer.observe(node));
     }
 
@@ -841,6 +875,7 @@ class GroupingGame {
         this.nodes.stage.toggleAttribute('data-scrolls', stage);
         this.nodes.pool.toggleAttribute('data-scrolls', pool);
         this.nodes.groups.toggleAttribute('data-scrolls', groups);
+        this.nodes.stage.style.setProperty('--gg-bar-height', `${this.nodes.bar.offsetHeight}px`);
     }
 
     updateSelection() {
@@ -865,12 +900,17 @@ class GroupingGame {
     }
 
     updateGroupLabels() {
-        const action = this.selectedId === null ? '' : `${this.labels.drop_here}: `;
+        const own = this.assignments.get(this.pointerDrag?.active ? this.pointerDrag.id : this.selectedId);
 
         this.root.querySelectorAll('[data-group-key]').forEach((zone) => {
             const name = this.groups.find((group) => String(group.key) === zone.dataset.groupKey)?.name ?? '';
             const count = zone.querySelector('[data-group-count]')?.textContent ?? '0';
             const button = zone.matches('button') ? zone : zone.querySelector('.gg-group__target');
+            const current = zone.dataset.groupKey === own;
+            const offered = this.selectedId !== null && zone.dataset.groupKey !== this.assignments.get(this.selectedId);
+            const action = offered ? `${this.labels.drop_here}: ` : '';
+
+            zone.classList.toggle('is-own', current);
 
             button?.setAttribute('aria-label', `${action}${name} (${count})`);
         });
@@ -895,7 +935,8 @@ class GroupingGame {
         this.nodes.check.setAttribute('aria-disabled', ready ? 'false' : 'true');
         if (this.checking) this.nodes.check.setAttribute('aria-busy', 'true');
         else this.nodes.check.removeAttribute('aria-busy');
-        this.nodes.checkLabel.textContent = this.checking ? this.labels.checking : this.labels.check;
+        const action = this.won ? this.labels.again : this.labels.check;
+        this.nodes.checkLabel.textContent = this.checking ? this.labels.checking : action;
         this.nodes.checkIcon.replaceChildren(...(this.checking ? [this.icon('checking')] : []));
         this.nodes.returnSelected.hidden = this.selectedId === null || !this.assignments.has(this.selectedId) || this.checking;
         this.root.classList.toggle('is-receiving', this.selectedId !== null && !this.checking);
@@ -953,6 +994,8 @@ class GroupingGame {
     }
 
     openModal() {
+        this.won = true;
+        this.updateControls();
         this.nodes.modal.hidden = false;
         this.releaseModalFocus = trapDialogFocus(this.nodes.modal.querySelector('[role="dialog"]'), {
             onEscape: () => this.closeModal(),
