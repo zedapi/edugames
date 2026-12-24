@@ -1072,8 +1072,8 @@ const splitWords = (page) => page.evaluate(() => [...document.querySelectorAll('
     return split;
 }));
 
-for (const [board, size] of [['uz_plain2', 2], ['uz_plain3', 3], ['ru_plain2', 2], ['ru_plain3', 3]]) {
-    test(`no group name breaks inside a word without photos (${board})`, async ({ page }) => {
+for (const [board, size] of [['uz_plain2', 2], ['uz_plain3', 3], ['ru_plain2', 2], ['ru_plain3', 3], ['uz_many', 8]]) {
+    test(`no group name breaks inside a word (${board})`, async ({ page }) => {
         test.setTimeout(90000);
         const split = [];
 

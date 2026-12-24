@@ -1200,21 +1200,37 @@ html::backdrop {
     }
 }
 
+@media (max-width: 429.98px) {
+    .grouping-game[data-layout='many'] .gg-tile {
+        grid-template-areas:
+            'media count'
+            'name name';
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 4px;
+    }
+
+    .grouping-game[data-layout='many'] .gg-tile .gg-count {
+        min-width: 28px;
+        height: 24px;
+        padding: 0 6px;
+    }
+}
+
 @media (max-width: 389.98px) {
-    .grouping-game:not([data-layout='many'])[data-photos='false'] .gg-bar {
+    .grouping-game:is([data-layout='many'], [data-photos='false']) .gg-bar {
         gap: 4px;
         padding-inline: 4px;
     }
 
-    .grouping-game:not([data-layout='many'])[data-photos='false'] .gg-tile {
+    .grouping-game:is([data-layout='many'], [data-photos='false']) .gg-tile {
         padding-inline: 2px;
     }
 
-    .grouping-game:not([data-layout='many'])[data-photos='false'] .gg-tile > :not(.gg-tile__name) {
+    .grouping-game:is([data-layout='many'], [data-photos='false']) .gg-tile > :not(.gg-tile__name) {
         margin-inline: 6px;
     }
 
-    .grouping-game:not([data-layout='many'])[data-photos='false'] .gg-tile__name {
+    .grouping-game:is([data-layout='many'], [data-photos='false']) .gg-tile__name {
         text-align: center;
     }
 }
