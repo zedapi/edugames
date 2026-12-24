@@ -650,14 +650,26 @@
                     return el ? String(el.textContent || '').replace(/\s+/g, ' ').trim() : '';
                 }
 
+                function scoreMessage() {
+                    return readText(leftNameEl) + ': ' + readText(leftScoreEl)
+                        + ', ' + readText(rightNameEl) + ': ' + readText(rightScoreEl);
+                }
+
+                function writeScore(msg, liveness) {
+                    if (msg === lastScoreMsg) return;
+                    lastScoreMsg = msg;
+                    live.setAttribute('aria-live', liveness);
+                    live.textContent = msg;
+                }
+
                 function announceScore() {
                     scoreTimer = null;
-                    var msg = readText(leftNameEl) + ': ' + readText(leftScoreEl)
-                        + ', ' + readText(rightNameEl) + ': ' + readText(rightScoreEl);
-                    if (msg !== lastScoreMsg) {
-                        lastScoreMsg = msg;
-                        live.textContent = msg;
-                    }
+                    writeScore(scoreMessage(), 'polite');
+                }
+
+                function refreshScoreLanguage() {
+                    if (scoreTimer || !lastScoreMsg) return;
+                    writeScore(scoreMessage(), 'off');
                 }
 
                 function scheduleScore() {
@@ -668,6 +680,9 @@
                 var scoreObserver = new MutationObserver(scheduleScore);
                 [leftScoreEl, rightScoreEl].forEach(function (el) {
                     if (el) { scoreObserver.observe(el, { childList: true, characterData: true, subtree: true }); }
+                });
+                document.addEventListener('languageChanged', function () {
+                    setTimeout(refreshScoreLanguage, 0);
                 });
             }
 

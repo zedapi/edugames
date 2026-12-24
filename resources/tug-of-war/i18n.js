@@ -200,21 +200,25 @@ class I18n {
 
   toggleLangMenu() {
     if (!this.langSelector || !this.langToggle) return;
-    const isOpen = !this.langSelector.classList.contains("open");
-    if (isOpen) {
-      this.syncLangMenuPlacement();
+    if (this.langSelector.classList.contains("open")) {
+      this.closeLangMenu();
+      return;
     }
-    this.langSelector.classList.toggle("open", isOpen);
-    this.langToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
-    if (isOpen) {
-      window.requestAnimationFrame(() => this.syncLangMenuPlacement());
-    }
+
+    this.syncLangMenuPlacement();
+    if (this.langMenu) this.langMenu.inert = false;
+    this.langSelector.classList.add("open");
+    this.langToggle.setAttribute("aria-expanded", "true");
+    window.requestAnimationFrame(() => this.syncLangMenuPlacement());
   }
 
   closeLangMenu() {
     if (!this.langSelector || !this.langToggle) return;
+    const hadFocus = Boolean(this.langMenu?.contains(document.activeElement));
     this.langSelector.classList.remove("open");
     this.langToggle.setAttribute("aria-expanded", "false");
+    if (hadFocus) this.langToggle.focus({ preventScroll: true });
+    if (this.langMenu) this.langMenu.inert = true;
   }
 
   syncLangMenuPlacement() {

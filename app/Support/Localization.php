@@ -7,6 +7,7 @@ use App\Models\BlogPost;
 use App\Models\ContentSet;
 use App\Models\VideoLesson;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class Localization
 {
@@ -601,6 +602,13 @@ class Localization
         $cookieLocale = self::normalize($request->cookie('locale'));
 
         return self::isEnabled($cookieLocale) ? $cookieLocale : null;
+    }
+
+    public static function recordChoice(Request $request, Response $response, string $locale): void
+    {
+        if ($request->cookie('locale') !== $locale) {
+            $response->headers->setCookie(cookie('locale', $locale, 60 * 24 * 365));
+        }
     }
 
     public static function readerPreference(Request $request): ?string
