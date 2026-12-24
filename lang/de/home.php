@@ -118,6 +118,15 @@ return [
             'turkish' => ['name' => 'Türkisch', 'text' => 'Wortschatz und Grammatik'],
         ],
     ],
+    'cards' => [
+        'true_false_math' => 'Stimmt die Gleichung?',
+        'odd_one_out_math' => 'Finde die Aufgabe mit dem anderen Ergebnis',
+        'jeopardy_math' => 'Wähle ein Feld und löse die Aufgabe',
+        'colors' => 'Finde schnell den anderen Farbton',
+        'true_false_english' => 'Ist der englische Satz richtig?',
+        'odd_one_out_english' => 'Finde das englische Wort, das nicht passt',
+        'jeopardy_english' => 'Ein Spielfeld mit Fragen zu Englisch',
+    ],
     'materials' => [
         'section_title' => 'KI-Materialien',
         'section_subtitle' => 'Erstellen Sie schnell Unterrichtsmaterialien und erhalten Sie druckfertige Ergebnisse.',

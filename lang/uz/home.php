@@ -118,6 +118,15 @@ return [
             'turkish' => ['name' => 'Turk tili', 'text' => 'Lug\'at va grammatika'],
         ],
     ],
+    'cards' => [
+        'true_false_math' => 'Tenglik to\'g\'rimi yoki yo\'qmi?',
+        'odd_one_out_math' => 'Qiymati boshqacha ifodani toping',
+        'jeopardy_math' => 'Doskadan misol tanlab yeching',
+        'colors' => 'Tusi boshqacha rangni tez toping',
+        'true_false_english' => 'Inglizcha gap to\'g\'rimi?',
+        'odd_one_out_english' => 'Ortiqcha inglizcha so\'zni toping',
+        'jeopardy_english' => 'Ingliz tili savollari doskasi',
+    ],
     'materials' => [
         'section_title' => 'AI materiallar',
         'section_subtitle' => 'Dars uchun kerakli materiallarni tez yarating va chop etishga tayyor holda oling.',
