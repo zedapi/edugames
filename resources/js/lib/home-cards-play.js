@@ -44,6 +44,18 @@ function saveCard() {
     } catch {}
 }
 
+function keepCard() {
+    const card = history.state?.homeCard ?? null;
+
+    if (card !== null && performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+        saveCard();
+
+        return;
+    }
+
+    page.card = card;
+}
+
 function arrive() {
     const entry = takeVisit();
 
@@ -54,7 +66,7 @@ function arrive() {
     }
 
     if (entry?.path !== location.pathname || !(Date.now() - entry.at <= ARRIVAL_LIMIT_MS)) {
-        page.card = history.state?.homeCard ?? null;
+        keepCard();
 
         return;
     }
@@ -337,6 +349,17 @@ export function boot({ guestGate = () => null, playRecorded = Promise.resolve() 
             page.hidden = true;
             leave();
         }));
+
+        if (page.card) {
+            window.addEventListener('beforeunload', quietly(() => {
+                advance();
+
+                if (page.round) {
+                    save(page.round);
+                }
+            }));
+        }
+
         window.addEventListener('pageshow', quietly(() => {
             page.hidden = false;
             dropOldRound();
