@@ -39,6 +39,13 @@ function loadGame({ fresh = true } = {}) {
     game.elements = {};
     game.state = { questionsLoaded: false, isActive: false };
     game.quizDatabase = [];
+    game.questionsSeq = 0;
+    game.questionsLoad = null;
+    game.questionsRefresh = null;
+    game.questionsLang = '';
+    game.questionsRequestedLang = '';
+    game.questionsAwaited = false;
+    game.questionsPlayed = false;
     game.questionOrder = { left: [], right: [], leftIndex: 0, rightIndex: 0 };
 
     for (const method of ['setSetupStatusMessage', 'updateSideEnabledStates', 'startTimer', 'generateRoundPrompt']) {
