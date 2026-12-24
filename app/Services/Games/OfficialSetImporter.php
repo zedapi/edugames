@@ -26,6 +26,10 @@ class OfficialSetImporter
 
     public const LEVEL_KEY = 'official_level';
 
+    public const RANKED_KEY = 'official_ranked';
+
+    public const INDEXED_KEY = 'official_indexed';
+
     public const COVER_MEDIA_KEY = 'official_cover_media_id';
 
     public const STATUS_CREATE = 'create';
@@ -62,7 +66,7 @@ class OfficialSetImporter
     }
 
     /**
-     * @return array{file: string, source: string, title: string, status: string, errors: list<string>, data: array<string, mixed>|null, hash: string|null, level: string|null, cover_path: string|null, cover_hash: string|null, cover_contents: string|null, set: ContentSet|null}
+     * @return array{file: string, source: string, title: string, status: string, errors: list<string>, data: array<string, mixed>|null, hash: string|null, level: string|null, ranked: bool|null, indexed: bool|null, cover_path: string|null, cover_hash: string|null, cover_contents: string|null, set: ContentSet|null}
      */
     public function plan(string $file, User $owner): array
     {
@@ -75,6 +79,8 @@ class OfficialSetImporter
             'data' => null,
             'hash' => null,
             'level' => null,
+            'ranked' => null,
+            'indexed' => null,
             'cover_path' => null,
             'cover_hash' => null,
             'cover_contents' => null,
@@ -163,6 +169,8 @@ class OfficialSetImporter
         $plan['data'] = $data;
         $plan['hash'] = $hash;
         $plan['level'] = $document['level'];
+        $plan['ranked'] = $document['ranked'] ?? true;
+        $plan['indexed'] = $document['indexed'] ?? true;
         $plan['cover_path'] = $coverPath;
         $plan['cover_hash'] = $coverHash;
         $plan['cover_contents'] = $coverContents;
@@ -174,6 +182,8 @@ class OfficialSetImporter
         $plan['status'] = match (true) {
             $existing === null => self::STATUS_CREATE,
             is_string($storedLevel) && $storedLevel !== $document['level'] => self::STATUS_UPDATE,
+            data_get($existing->config, self::RANKED_KEY, true) !== $plan['ranked'] => self::STATUS_UPDATE,
+            data_get($existing->config, self::INDEXED_KEY, true) !== $plan['indexed'] => self::STATUS_UPDATE,
             data_get($existing->config, self::HASH_KEY) === $hash && $coverIsCurrent => self::STATUS_UNCHANGED,
             default => self::STATUS_UPDATE,
         };
@@ -182,7 +192,7 @@ class OfficialSetImporter
     }
 
     /**
-     * @param  array{source: string, status: string, data: array<string, mixed>|null, hash: string|null, level?: string|null, cover_path?: string|null, cover_hash?: string|null, cover_contents?: string|null, set: ContentSet|null}  $plan
+     * @param  array{source: string, status: string, data: array<string, mixed>|null, hash: string|null, level?: string|null, ranked?: bool|null, indexed?: bool|null, cover_path?: string|null, cover_hash?: string|null, cover_contents?: string|null, set: ContentSet|null}  $plan
      */
     public function apply(User $owner, array $plan): ?ContentSet
     {
@@ -228,6 +238,8 @@ class OfficialSetImporter
             self::SOURCE_KEY => $plan['source'],
             self::HASH_KEY => $plan['hash'],
             self::LEVEL_KEY => $plan['level'],
+            self::RANKED_KEY => $plan['ranked'],
+            self::INDEXED_KEY => $plan['indexed'],
         ];
 
         if (is_string($coverHash)) {
@@ -276,6 +288,12 @@ class OfficialSetImporter
 
         if ($errors !== []) {
             return $errors;
+        }
+
+        foreach (['ranked', 'indexed'] as $key) {
+            if (array_key_exists($key, $document) && ! is_bool($document[$key])) {
+                $errors[] = "{$key} must be true or false.";
+            }
         }
 
         $source = $document['source'];

@@ -45,7 +45,7 @@ return [
         'name_refused' => 'Dieser Name ist nicht erlaubt. Wähle einen anderen.',
         'save_wait' => 'Warte einen Moment und speichere dann erneut.',
         'already_saved' => 'Dieses Ergebnis ist bereits gespeichert.',
-        'not_ranked' => 'Nur Runden aus den fertigen Sets kommen in die Bestenliste, und dieses Set gehört nicht dazu. Wähle ein fertiges Set auf der :link.',
+        'not_ranked' => 'Runden dieses Sets kommen nicht in die Bestenliste. Sets mit Bestenliste findest du auf der :link.',
         'not_ranked_link' => 'Seite „Was passt nicht?“',
         'reason_no_correct' => 'Für die Bestenliste braucht eine Runde mindestens eine richtige Antwort.',
         'reason_too_fast' => 'Diese Runde war schneller, als ein Ergebnis erfasst werden kann.',

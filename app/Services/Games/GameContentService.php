@@ -823,6 +823,10 @@ class GameContentService
             return null;
         }
 
+        if (data_get($set->config, OfficialSetImporter::RANKED_KEY) === false) {
+            return null;
+        }
+
         return self::ODD_ONE_OUT_BOARDS[$level] ?? null;
     }
 

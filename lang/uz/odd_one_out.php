@@ -45,7 +45,7 @@ return [
         'name_refused' => 'Bu ism ruxsat etilmagan. Boshqa ism tanlang.',
         'save_wait' => "Biroz kuting, so'ng qayta saqlang.",
         'already_saved' => 'Bu natija allaqachon saqlangan.',
-        'not_ranked' => "Faqat tayyor to'plamlardagi bosqichlar reytingga kiradi, bu to'plam ulardan biri emas. Tayyor to'plamni :link sahifasidan tanlang.",
+        'not_ranked' => "Bu to'plamdagi bosqichlar reytingga kirmaydi. Reytingga kiradigan to'plamlar :link sahifasida.",
         'not_ranked_link' => 'Ortiqchasini top',
         'reason_no_correct' => "Reytingga kirish uchun bosqichda to'g'ri javob bo'lishi kerak.",
         'reason_too_fast' => 'Bu bosqich natija yozib olinadigan vaqtdan tezroq tugadi.',
