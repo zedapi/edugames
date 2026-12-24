@@ -58,6 +58,18 @@ function boardFlowPassage(array $overrides = []): ReadingPassage
     ], $overrides, ['body' => $body]));
 }
 
+it('asks a signed-in reader whose result it will keep', function (): void {
+    $passage = boardFlowPassage();
+
+    $html = (string) $this->actingAs(User::factory()->create())
+        ->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('id="speed-reading-reader"')
+        ->toContain(e(__('speed_reading.board.reader')))
+        ->toContain(e(__('speed_reading.board.reader_hint')));
+});
+
 it('asks for a reading length before the first word', function (): void {
     $passage = boardFlowPassage();
 
@@ -65,7 +77,8 @@ it('asks for a reading length before the first word', function (): void {
 
     expect($html)
         ->toContain(e(__('speed_reading.board.prepare_title')))
-        ->toContain(e(__('speed_reading.board.reader')))
+        // a guest's result is not kept, so the dialog asks for no name to keep it under
+        ->not->toContain('id="speed-reading-reader"')
         // every length the server offers is on the dialog, the shortest one in seconds
         ->toContain(e(__('speed_reading.board.duration_option_seconds', ['count' => 30])))
         ->toContain(e(__('speed_reading.board.duration_option', ['count' => 1])))
