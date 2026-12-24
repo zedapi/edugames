@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Games\GameContentService;
 use Database\Seeders\EducationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -146,11 +147,11 @@ function groupingPlayBoard(string $html, array $content): string
         '/(<script type="application\/json" data-game-payload>)(.*?)(<\/script>)/s',
         function (array $match) use ($content): string {
             $payload = json_decode($match[2], true, flags: JSON_THROW_ON_ERROR);
-            expect(array_keys($payload))->toEqualCanonicalizing([...array_keys($content), 'labels'])
+            expect(array_keys(Arr::except($payload, 'day_zone')))->toEqualCanonicalizing([...array_keys($content), 'labels'])
                 ->and(array_keys($payload['groups'][0]))->toEqualCanonicalizing(array_keys(groupingPlayGroup(0, '', '')))
                 ->and(array_keys($payload['elements'][0]))->toEqualCanonicalizing(array_keys(groupingPlayElement(0, '')));
 
-            $payload = [...$content, 'labels' => $payload['labels']];
+            $payload = [...$content, 'labels' => $payload['labels'], ...Arr::only($payload, 'day_zone')];
 
             return $match[1].json_encode($payload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT).$match[3];
         },
@@ -290,6 +291,18 @@ function groupingPlayContents(): array
         'elements' => groupingPlayElements(['Olma', 'Sabzi', 'Qovun', 'Nok', 'Piyoz', 'Tarvuz', 'Uzum', 'Karam', 'Oshqovoq', 'Anor', 'Bodring', 'Handalak']),
     ];
 
+    foreach ([
+        'uz_plain2' => ['Umurtqasizlar', 'Umurtqalilar'],
+        'uz_plain3' => ['Uy hayvonlari', 'Yovvoyi hayvonlar', 'Umurtqasizlar'],
+        'ru_plain2' => ['Существительные', 'Прилагательные'],
+        'ru_plain3' => ['Существительные', 'Прилагательные', 'Местоимения'],
+    ] as $board => $names) {
+        $contents[$board] = [
+            'groups' => array_map(static fn (int $i): array => groupingPlayGroup($i, $names[$i], $colors[$i]), array_keys($names)),
+            'elements' => groupingPlayWords(),
+        ];
+    }
+
     $contents['uz_empty'] = ['groups' => [groupingPlayGroup(0, 'Mevalar', 'rose')], 'elements' => []];
     $contents['uz_gate'] = $contents['uz'];
     $contents['uz_note'] = $contents['uz'];
@@ -346,6 +359,11 @@ it('keeps the grouping play fixture equal to the rendered screen', function (): 
     }
 
     $uz = $render('uz', $set);
+    $ru = $render('ru', groupingPlaySet(GameContentService::GAME_GROUPING, '00000000-0000-4000-8000-000000000040', 'ru'));
+
+    foreach (['uz_plain2' => $uz, 'uz_plain3' => $uz, 'ru_plain2' => $ru, 'ru_plain3' => $ru] as $board => $html) {
+        $boards[$board] = groupingPlayBoard($html, $contents[$board]);
+    }
 
     foreach (['uz_many', 'uz_long', 'uz_image', 'uz_three', 'uz_empty'] as $state) {
         $boards[$state] = groupingPlayBoard($uz, $contents[$state]);

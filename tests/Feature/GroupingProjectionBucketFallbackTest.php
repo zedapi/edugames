@@ -81,7 +81,8 @@ it('offers a one-ticket image set as true and false statement groups graded serv
 
     $page = $this->actingAs($owner)->get('/uz/games/grouping/'.$set->uuid);
     $page->assertOk();
-    expect($page->getContent())->not->toContain('group_key');
+    expect($page->getContent())->not->toContain('group_key')
+        ->toContain('"day_zone":'.json_encode(config('app.timezone')));
 
     foreach ($payload['elements'] as $element) {
         $wrongKey = collect($groupKeys)->first(fn (string $key): bool => $key !== $element['group_key']);
@@ -127,7 +128,9 @@ it('still groups a set of two to eight tickets by ticket', function (int $ticket
         ->map(fn (array $element): array => ['element_id' => $element['id'], 'group_key' => $element['group_key']])
         ->all());
 
-    expect($result['all_correct'])->toBeTrue();
+    expect($result['all_correct'])->toBeTrue()
+        ->and($this->actingAs($owner)->get('/uz/games/grouping/'.$set->uuid)->assertOk()->getContent())
+        ->not->toContain('day_zone');
 })->with([2, 8]);
 
 it('falls back to statement groups for nine tickets with distinct answers', function (): void {

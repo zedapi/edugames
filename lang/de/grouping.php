@@ -24,7 +24,7 @@ return [
         'check_unavailable' => 'Prüfen geht gerade nicht. Versuche es gleich noch einmal.', 'check_stale' => 'Diese Seite ist veraltet. Lade sie neu.', 'placed_cards' => 'Platzierte Karten', 'request_failed' => 'Keine Antwort. Prüfe das Internet und versuche es erneut.',
         'home' => 'Startseite', 'fullscreen' => 'Vollbild', 'exit_fullscreen' => 'Vollbild beenden', 'settings' => 'Ansichtseinstellungen', 'sound_on' => 'Ton an', 'sound_off' => 'Ton aus',
         'complete_title' => 'Alle Karten sind richtig gruppiert', 'complete_text' => 'Aufgabe erfolgreich abgeschlossen.', 'again' => 'Noch einmal', 'back' => 'Zurück zum Set',
-        'empty_title' => 'Spiel nicht bereit', 'empty_text' => 'Mindestens zwei Gruppen und zwei Elemente sind erforderlich.',
+        'card_number' => 'Karte :number', 'empty_title' => 'Spiel nicht bereit', 'empty_text' => 'Mindestens zwei Gruppen und zwei Karten sind erforderlich.',
     ],
     'validation' => [
         'group_unique' => 'Gruppennamen müssen eindeutig sein.', 'group_invalid' => 'Wählen Sie eine vorhandene Gruppe aus.', 'text_required' => 'Geben Sie den Textinhalt ein.',

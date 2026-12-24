@@ -1,6 +1,7 @@
 const SESSION_TOKEN_URL = '/session-token';
 const REFRESH_REFUSAL_LIMIT = 2;
 const IDLE_REFRESH_THRESHOLD_MS = 45 * 60 * 1000;
+const REFRESH_TIMEOUT_MS = 15000;
 
 let refusals = 0;
 let unavailable = false;
@@ -31,10 +32,14 @@ export const refreshCsrfToken = async () => {
         return '';
     }
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
+
     try {
         const response = await fetch(SESSION_TOKEN_URL, {
             credentials: 'same-origin',
             headers: { Accept: 'application/json' },
+            signal: controller.signal,
         });
 
         noteServerContact();
@@ -64,6 +69,8 @@ export const refreshCsrfToken = async () => {
         return token;
     } catch (_) {
         return '';
+    } finally {
+        window.clearTimeout(timeoutId);
     }
 };
 
