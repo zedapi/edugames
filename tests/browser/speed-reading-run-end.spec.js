@@ -26,6 +26,17 @@ const html = (dark) => `<!doctype html><html lang="uz" class="h-full${dark ? ' d
 ${viteTags(FIXTURE.entries)}
 </head><body class="h-full">${FIXTURE.consents.uz}${FIXTURE.boards.uz_read_aloud.replace(/http:(?:\\+\/){2}localhost/g, '')}</body></html>`;
 
+const pageErrors = [];
+
+test.beforeEach(({ page }) => {
+    pageErrors.length = 0;
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+});
+
+test.afterEach(() => {
+    expect(pageErrors).toEqual([]);
+});
+
 async function openBoard(page, { dark = false, probes = () => ({ status: 200, body: { data: RESULT } }) } = {}) {
     const calls = [];
     const recognizer = { socket: null, onEnd: () => recognizer.say({ type: 'final', words: [] }) };
@@ -367,6 +378,7 @@ test('a correction that was not saved says so beside its button', async ({ page 
     await expect(note).toBeVisible();
     await expect(note).not.toContainText('Server Error');
     expect(await inside(page, note)).toBe(true);
+    await expect(page.locator('[data-sread-save]')).toBeFocused();
 });
 
 test('the text follows the reader', async ({ page }) => {
@@ -404,3 +416,69 @@ for (const [width, height] of [[568, 320], [592, 304]]) {
         }
     });
 }
+
+test('the keyboard walks a tapped reading word by word', async ({ page }) => {
+    await openBoard(page);
+    await page.locator('.game-setup__option', { hasText: 'Ovoz bilan' }).waitFor();
+    await page.evaluate(() => window.Alpine.$data(document.querySelector('.sread-board')).chooseMode('tap'));
+    await page.locator('.game-setup__start').click();
+    const board = () => page.evaluate(() => window.Alpine.$data(document.querySelector('.sread-board')).phase);
+    await expect.poll(board, { timeout: 8_000 }).toBe('running');
+    await page.locator('[data-sread-index="0"]').click();
+
+    for (let index = 1; index <= 3; index += 1) {
+        await expect(page.locator(`[data-sread-index="${index}"]`)).toBeFocused();
+        await page.keyboard.press('Enter');
+    }
+
+    await expect(page.locator('.sread-word--correct')).toHaveCount(4);
+});
+
+test('an error is told from a right word without its colour', async ({ page }) => {
+    const { recognizer } = await openBoard(page);
+    await readAloud(page, recognizer);
+    recognizer.commit(WORDS.length);
+    await dialog(page).getByRole('button', { name: 'Belgilarni tekshirish' }).click({ timeout: 4_000 });
+    await page.locator('.sread-review').getByRole('button', { name: 'Xato' }).click();
+    await page.locator('.sread-word').nth(2).click();
+
+    const line = (selector) => page.locator(selector).first().evaluate((node) => getComputedStyle(node).textDecorationLine);
+    expect([await line('.sread-word--error'), await line('.sread-word--correct')]).toEqual(['underline', 'none']);
+});
+
+test('the cookie notice leaves no empty strip under the board', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openBoard(page);
+    const reserve = await page.evaluate(() => {
+        const read = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+        return { nav: read('--app-bottom-nav-height'), notice: document.querySelector('.edugames-cookie-consent__card').getBoundingClientRect() };
+    });
+    expect(reserve.nav).toBe('0px');
+    expect(844 - reserve.notice.bottom).toBeLessThan(24);
+});
+
+test('a dialog taken from the page while open keeps nothing from the one beneath', async ({ page }) => {
+    await openBoard(page);
+    const beneath = await page.evaluate(async () => {
+        const make = (log) => {
+            const modal = window.uiModal({ close() { log.push('closed'); this.sync(false); } });
+            Object.assign(modal, { $refs: { dialog: document.createElement('div') }, $nextTick: () => {}, focusInitialElement() {} });
+
+            return modal;
+        };
+        const log = [];
+        const lower = make(log);
+        const upper = make([]);
+        lower.sync(true);
+        upper.sync(true);
+        upper.destroy();
+        upper.sync(true);
+
+        document.addEventListener('keydown', () => lower.requestClose(), { once: true });
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+        return log;
+    });
+    expect(beneath).toEqual(['closed']);
+});

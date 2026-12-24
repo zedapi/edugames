@@ -111,6 +111,7 @@ window.speedReadingBoard = (config = {}) => ({
     // only a read-aloud run opens and closes, and `review` corrects a finished result.
     phase: 'ready',
     prepareOpen: true,
+    preparing: false,
     exitOpen: false,
     restartOpen: false,
     durations: Array.isArray(config.durations) && config.durations.length > 0 ? config.durations : [30, 60, 120, 180],
@@ -783,7 +784,8 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     refusalMessage(code) {
-        const cause = config.messages?.[`refusal_${code}`] || config.messages?.speechStopped || '';
+        const specific = code === 'socket_lost' && this.markedCount === 0 ? '' : config.messages?.[`refusal_${code}`];
+        const cause = specific || config.messages?.speechStopped || '';
 
         if (code === SPEAK_FAILED || cause === '') {
             return cause;
@@ -1137,11 +1139,11 @@ window.speedReadingBoard = (config = {}) => ({
             return;
         }
 
-        this.focusCursor();
+        this.$nextTick?.(() => this.focusCursor());
     },
 
     focusCursor() {
-        const node = this.$el?.querySelector?.(`[data-sread-index="${this.cursor}"]`);
+        const node = (this.page ?? this.$el)?.querySelector?.(`[data-sread-index="${this.cursor}"]`);
 
         // Marking disables the word that was just read, which drops focus to the body:
         // without this the next word is reachable only with a pointer.
@@ -1292,6 +1294,11 @@ window.speedReadingBoard = (config = {}) => ({
 
         if (! ok || typeof payload?.data?.wcpm !== 'number') {
             this.saveFailure = explanation(payload) || config.messages?.correctionFailed || '';
+            this.$nextTick?.(() => {
+                if (! this.page?.contains(document.activeElement)) {
+                    this.page?.querySelector('[data-sread-save]')?.focus({ preventScroll: true });
+                }
+            });
 
             return;
         }

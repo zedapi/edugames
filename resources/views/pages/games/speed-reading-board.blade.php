@@ -330,6 +330,7 @@
                 x-cloak
                 x-show="phase === 'review'"
                 x-bind:disabled="saving || markedCount === 0"
+                data-sread-save
                 x-on:click="saveReview()"
             >
                 <x-menu.icon name="check" class="h-4 w-4" aria-hidden="true" />
@@ -643,7 +644,7 @@
             :title="__('speed_reading.board.exit_confirm_title')"
             title-id="speed-reading-exit-modal-title"
         >
-            <p class="sread-prepare__hint" x-cloak x-show="(busy || saving) && !reviewing">{{ __('speed_reading.board.exit_confirm_body') }}</p>
+            <p class="sread-prepare__hint" x-cloak x-show="busy && !saving && !reviewing">{{ __('speed_reading.board.exit_confirm_body') }}</p>
             <p class="sread-prepare__hint" x-cloak x-show="unsent">{{ __('speed_reading.board.exit_confirm_marks') }}</p>
             <p class="sread-prepare__hint" x-cloak x-show="reviewing">{{ __('speed_reading.board.exit_confirm_review') }}</p>
 

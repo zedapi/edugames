@@ -1666,12 +1666,13 @@ window.uiModal = (config = {}) => ({
     open: Boolean(config.open),
     modalActive: false,
     modalId: 0,
+    removed: false,
     returnFocusElement: null,
     closeWatcher: null,
     sync(open) {
         const nextOpen = Boolean(open);
 
-        if (nextOpen === this.modalActive) {
+        if (this.removed || nextOpen === this.modalActive) {
             return;
         }
 
@@ -1802,6 +1803,7 @@ window.uiModal = (config = {}) => ({
         }
     },
     destroy() {
+        this.removed = true;
         this.unwatchClose();
 
         if (this.modalActive) {

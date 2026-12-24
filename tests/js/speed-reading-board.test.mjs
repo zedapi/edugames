@@ -453,6 +453,7 @@ describe('speedReadingBoard', () => {
     it('moves focus to the word the reader is on', async () => {
         const { board } = loadBoard();
         const focused = [];
+        board.$nextTick = (callback) => callback();
         board.$el = {
             querySelector: (selector) => ({
                 focus: () => focused.push(selector),
@@ -465,6 +466,16 @@ describe('speedReadingBoard', () => {
 
         // marking disables the word that was read, so the next one has to take focus
         assert.deepEqual(focused, ['[data-sread-index="1"]']);
+    });
+
+    it('ignores a press meant for the exit question once the result shows from under it', () => {
+        const { board } = loadBoard();
+        board.resultShownAt = 0;
+        assert.equal(board.pressedTooEarly, false);
+
+        board.exitOpen = true;
+        board.cancelExit();
+        assert.equal(board.pressedTooEarly, true);
     });
 
     it('keeps a refused reading in the dialog and hands it in again without starting its clock', async () => {
@@ -1108,13 +1119,13 @@ describe('speedReadingBoard read aloud', () => {
         const stub = speechStub();
         const { board } = loadBoard({
             ...READ_ALOUD,
-            messages: { refusal_socket_lost: 'cause.', continueStop: 'stop-first.', continueRestart: 'read-again.' },
+            messages: { refusal_socket_lost: 'heard words stay.', speechStopped: 'stopped.', continueStop: 'stop-first.', continueRestart: 'read-again.' },
         }, { speech: stub });
 
         const handlers = await startReadAloud(board, stub);
         handlers.onRefused('socket_lost');
 
-        assert.equal(board.message, 'cause. read-again.');
+        assert.equal(board.message, 'stopped. read-again.');
     });
 
     it('sends the adult to tapping when the microphone never opened at all', async () => {
@@ -1492,7 +1503,7 @@ describe('speedReadingBoard ends a read-aloud run by itself', () => {
 
     it('goes on by tapping when the microphone is refused while the clock is being started', async () => {
         const stub = speechStub();
-        const { board, posted } = loadBoard({ ...TEN, messages: { refusal_socket_lost: 'cause.', continueTap: 'tap-on.' } }, {
+        const { board, posted } = loadBoard({ ...TEN, messages: { speechStopped: 'cause.', continueTap: 'tap-on.' } }, {
             speech: stub,
             clock: (event) => {
                 if (event === 'begin') {
