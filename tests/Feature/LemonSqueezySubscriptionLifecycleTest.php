@@ -2,7 +2,10 @@
 
 use App\Enums\SubscriptionStatus;
 use App\Models\NotificationRecipient;
+use App\Models\Payment;
+use App\Models\PaymentIntent;
 use App\Models\PaymentMethod;
+use App\Models\PaymentProvider;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
@@ -17,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Tests\Feature\Billing\LemonSqueezyTestSupport;
 
 uses(RefreshDatabase::class);
@@ -525,3 +529,102 @@ it('returns the account to its free grant when a refund settles', function (): v
         ->and($active?->plan?->code)->toBe(FreeSubscriptionService::PLAN_CODE)
         ->and($grant->fresh()->current_period_starts_at?->toIso8601String())->toBe($anchor->toIso8601String());
 });
+
+it('records on a held row whether the provider has already ended it', function (array $attributes, bool $ended): void {
+    [, $subscription] = lemonSqueezyLiveSubscription(overrides: [
+        'status' => SubscriptionStatus::Cancelled->value,
+        'cancellation_reason' => Subscription::PROVIDER_DUPLICATE_REASON,
+    ]);
+    $subscription->forceFill(['cancel_at_period_end' => ! $ended])->save();
+
+    LemonSqueezyTestSupport::post($this, LemonSqueezyTestSupport::subscriptionEvent(
+        'subscription_updated',
+        (string) $subscription->provider_subscription_id,
+        $attributes + ['updated_at' => now()->utc()->toIso8601ZuluString()],
+    ))->assertOk()->assertJsonPath('result', 'held_subscription_synced');
+
+    expect((bool) $subscription->fresh()->cancel_at_period_end)->toBe($ended);
+})->with([
+    'cancelled' => [['status' => 'cancelled'], true],
+    'expired' => [['status' => 'expired'], true],
+    'unpaid is only suspended' => [['status' => 'unpaid'], false],
+    'active' => [['status' => 'active'], false],
+]);
+
+it('moves a queued row with the provider period only when it was bought behind that subscription', function (Closure $arrange, bool $moved): void {
+    $this->travelTo(Carbon::parse('2026-06-15 12:00:00'));
+    [$user, $covering] = lemonSqueezyLiveSubscription();
+    $previousEnd = $covering->current_period_ends_at;
+    $newEnd = $previousEnd->copy()->addMonth();
+    $row = fn (CarbonInterface $from, CarbonInterface $to): Subscription => Subscription::query()->create([
+        'user_id' => $user->getKey(),
+        'plan_id' => Plan::query()->where('code', 'plus')->value('id'),
+        'status' => SubscriptionStatus::Active->value,
+        'source' => 'payment',
+        'starts_at' => $from,
+        'ends_at' => $to,
+        'current_period_starts_at' => $from,
+        'current_period_ends_at' => $to,
+    ]);
+    $queued = $row($previousEnd, $previousEnd->copy()->addMonth());
+    $buy = function (Subscription $on, array $metadata = [CheckoutService::QUEUED_PURCHASE => true], string $status = 'paid') use ($user): Payment {
+        $attributes = [
+            'user_id' => $user->getKey(),
+            'plan_id' => $on->plan_id,
+            'provider_id' => PaymentProvider::query()->where('code', LemonSqueezyTestSupport::PROVIDER_CODE)->value('id'),
+            'amount_minor' => 100,
+            'currency' => 'UZS',
+        ];
+        $intent = PaymentIntent::query()->create($attributes + ['public_id' => (string) Str::ulid(), 'status' => 'paid', 'metadata' => $metadata, 'subscription_id' => $on->getKey()]);
+
+        return Payment::query()->create($attributes + [
+            'public_id' => (string) Str::ulid(),
+            'payment_intent_id' => $intent->getKey(),
+            'subscription_id' => $on->getKey(),
+            'status' => $status,
+            'period_starts_at' => $on->current_period_starts_at,
+            'period_ends_at' => $on->current_period_ends_at,
+        ]);
+    };
+    $state = $arrange($buy, $queued, $covering, $row) ?? 'active';
+
+    LemonSqueezyTestSupport::post($this, LemonSqueezyTestSupport::subscriptionEvent(
+        'subscription_updated',
+        (string) $covering->provider_subscription_id,
+        ['status' => $state, 'renews_at' => $newEnd->copy()->utc()->toIso8601ZuluString()],
+    ))->assertOk()->assertJsonPath('result', 'subscription_synced');
+
+    $shift = $moved ? $newEnd->getTimestamp() - $previousEnd->getTimestamp() : 0;
+    $start = $previousEnd->copy()->addSeconds($shift);
+    $end = $previousEnd->copy()->addMonth()->addSeconds($shift);
+    $payment = Payment::query()->where('subscription_id', $queued->getKey())->first();
+
+    expect($covering->fresh()->current_period_ends_at->equalTo($newEnd))->toBeTrue()
+        ->and($queued->fresh()->current_period_starts_at->toDateTimeString())->toBe($start->toDateTimeString())
+        ->and($queued->fresh()->current_period_ends_at->toDateTimeString())->toBe($end->toDateTimeString());
+
+    if ($moved) {
+        expect($payment->period_starts_at->toDateTimeString())->toBe($start->toDateTimeString())
+            ->and($payment->period_ends_at->toDateTimeString())->toBe($end->toDateTimeString());
+    }
+})->with([
+    'bought behind it' => [function (Closure $buy, Subscription $queued): void {
+        $buy($queued);
+    }, true],
+    'granted, not bought' => [fn () => null, false],
+    'its purchase was refunded' => [function (Closure $buy, Subscription $queued): void {
+        $buy($queued, status: 'refunded');
+    }, false],
+    'bought, but not as a queued purchase' => [function (Closure $buy, Subscription $queued): void {
+        $buy($queued, []);
+    }, false],
+    'the bought row is not queued behind it' => [function (Closure $buy, Subscription $queued, Subscription $covering, Closure $row): void {
+        $buy($row(now()->subMonths(3), now()->subMonths(2)));
+    }, false],
+    'the subscription grants no access' => [function (Closure $buy, Subscription $queued, Subscription $covering): string {
+        $buy($queued);
+        $covering->forceFill(['status' => SubscriptionStatus::Expired->value, 'cancellation_reason' => Subscription::PROVIDER_SUSPENDED_REASON])->save();
+
+        return 'unpaid';
+    }, false],
+]);

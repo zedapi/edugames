@@ -559,3 +559,34 @@ it('switches auto-renew on with the surviving copy when a purchase made on a ret
     expect($subscription->auto_renew)->toBeTrue()
         ->and($subscription->payment_method_id)->toBe($new->getKey());
 });
+
+it('keeps a taken charge it cannot confirm for reconciliation and reports it only once', function (): void {
+    fakeClickChargeOutcome(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => 2], clickAnswer(5346, 2));
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $unavailable = true;
+    App\Models\Payment::updating(function (App\Models\Payment $payment) use (&$unavailable): void {
+        if ($unavailable && $payment->isDirty('status') && $payment->status === App\Enums\PaymentStatus::Paid) {
+            throw new RuntimeException('activation store unavailable');
+        }
+    });
+
+    buyWithCard($user, outcomeCard($user))->assertStatus(500);
+
+    $intent = PaymentIntent::query()->where('user_id', $user->getKey())->sole();
+    $reported = fn (): int => App\Models\PaymentEvent::query()->where('event', App\Models\PaymentEvent::CARD_CHARGE_UNCONFIRMED)->count();
+
+    expect($intent->metadata['charge_pending'] ?? false)->toBeTrue()
+        ->and($reported())->toBe(1);
+
+    $this->travel(40)->minutes();
+    $this->artisan('billing:reconcile-card-charges')->assertExitCode(0);
+
+    expect($reported())->toBe(1);
+
+    $unavailable = false;
+    $this->travel(40)->minutes();
+    $this->artisan('billing:reconcile-card-charges')->assertExitCode(0);
+
+    expect($intent->fresh()->status)->toBe('paid')
+        ->and(paidSubscriptionCount($user))->toBe(1);
+});
