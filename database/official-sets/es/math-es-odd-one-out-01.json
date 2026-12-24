@@ -1,0 +1,219 @@
+{
+  "source": "math-es-odd-one-out-01",
+  "game_key": "odd_one_out",
+  "title": "Matemáticas: Operación con resultado distinto 1 — Fácil",
+  "description": "Conjunto 1, 20 preguntas: tres de las cuatro operaciones dan el mismo resultado. Encuentra la que da uno distinto. Números hasta el 100, para alumnos de 1.º a 4.º curso.",
+  "language": "es",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "ranked": false,
+  "indexed": false,
+  "questions": [
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "8 × 4",
+        "37 − 7",
+        "70 − 40",
+        "5 × 6"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "2 × 3",
+        "2 × 4",
+        "36 ÷ 6",
+        "4 + 2"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "5 + 6",
+        "50 − 38",
+        "45 − 34",
+        "22 − 11"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "72 − 67",
+        "58 − 53",
+        "15 ÷ 3",
+        "49 ÷ 7"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "71 − 9",
+        "83 − 21",
+        "13 + 49",
+        "16 + 48"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "69 − 51",
+        "42 − 27",
+        "5 + 10",
+        "4 + 11"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "6 + 3",
+        "54 ÷ 6",
+        "28 ÷ 4",
+        "5 + 4"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "76 − 59",
+        "38 − 24",
+        "49 − 32",
+        "10 + 7"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "87 − 31",
+        "45 + 11",
+        "9 × 6",
+        "7 × 8"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "34 − 26",
+        "6 + 2",
+        "16 − 11",
+        "43 − 35"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "2 × 2",
+        "24 ÷ 6",
+        "2 + 2",
+        "24 ÷ 8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "93 − 8",
+        "23 + 63",
+        "72 + 13",
+        "70 + 15"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "12 + 82",
+        "100 − 3",
+        "99 − 2",
+        "10 + 87"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "14 ÷ 2",
+        "12 − 5",
+        "48 ÷ 6",
+        "99 − 92"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "19 + 54",
+        "86 − 16",
+        "30 + 40",
+        "44 + 26"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "8 × 3",
+        "4 × 6",
+        "49 − 25",
+        "5 × 5"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "86 − 41",
+        "82 − 37",
+        "9 × 5",
+        "8 × 6"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "4 + 80",
+        "79 + 3",
+        "94 − 12",
+        "51 + 31"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "77 + 3",
+        "12 + 68",
+        "98 − 17",
+        "90 − 10"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "¿Qué operación da un resultado distinto al de las otras tres?",
+      "options": [
+        "13 − 10",
+        "18 ÷ 3",
+        "21 ÷ 7",
+        "63 − 60"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

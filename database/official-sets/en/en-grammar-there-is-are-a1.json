@@ -1,0 +1,98 @@
+{
+  "source": "en-grammar-there-is-are-a1",
+  "game_key": "true_false",
+  "title": "English Grammar: There Is / There Are — Easy (A1)",
+  "description": "Is the sentence grammatically correct? Practice there is and there are at A1 level for grades 1–4.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "prompt": "There is a cat on the sofa.",
+      "correct": true
+    },
+    {
+      "prompt": "There are a book on the table.",
+      "correct": false
+    },
+    {
+      "prompt": "There are five apples in the bag.",
+      "correct": true
+    },
+    {
+      "prompt": "Is there a bank near here?",
+      "correct": true
+    },
+    {
+      "prompt": "There is three windows in the classroom.",
+      "correct": false
+    },
+    {
+      "prompt": "Is there two dogs in the yard?",
+      "correct": false
+    },
+    {
+      "prompt": "There isn't any milk in the glass.",
+      "correct": true
+    },
+    {
+      "prompt": "There are some juice in the fridge.",
+      "correct": false
+    },
+    {
+      "prompt": "Are there any children in the park?",
+      "correct": true
+    },
+    {
+      "prompt": "There aren't any chairs in the room.",
+      "correct": true
+    },
+    {
+      "prompt": "Are there a pen in your bag?",
+      "correct": false
+    },
+    {
+      "prompt": "There not is a lamp in my room.",
+      "correct": false
+    },
+    {
+      "prompt": "There is some water in the bottle.",
+      "correct": true
+    },
+    {
+      "prompt": "There aren't a teacher in the classroom.",
+      "correct": false
+    },
+    {
+      "prompt": "How many students are there in your class?",
+      "correct": true
+    },
+    {
+      "prompt": "How many pencils there are in the box?",
+      "correct": false
+    },
+    {
+      "prompt": "There are seven days in a week.",
+      "correct": true
+    },
+    {
+      "prompt": "There have two parks in my town.",
+      "correct": false
+    },
+    {
+      "prompt": "There is a big tree behind our house.",
+      "correct": true
+    },
+    {
+      "prompt": "There is many cars on the road.",
+      "correct": false
+    }
+  ]
+}

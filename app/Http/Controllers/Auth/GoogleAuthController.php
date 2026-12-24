@@ -20,6 +20,7 @@ use App\Services\Auth\RegistrationAvailability;
 use App\Services\Auth\UserAuthService;
 use App\Services\Auth\WelcomeMailService;
 use App\Services\Games\GuestRoundQuota;
+use App\Services\Home\HomeCardEvents;
 use App\Services\Legal\ConsentContext;
 use App\Services\Profile\AccountDeletionService;
 use App\Support\AnalyticsGoals;
@@ -60,6 +61,7 @@ class GoogleAuthController extends Controller
         private readonly AuthCodeService $codes,
         private readonly RegistrationAvailability $registration,
         private readonly GuestRoundQuota $guestQuota,
+        private readonly HomeCardEvents $homeCards,
     ) {}
 
     public function redirect(Request $request): RedirectResponse
@@ -354,6 +356,7 @@ class GoogleAuthController extends Controller
 
         if ($created) {
             $this->guestQuota->recordRegistration($request);
+            $this->homeCards->recordRegistration($request);
             AnalyticsGoals::queue(AnalyticsGoals::REGISTER_COMPLETE);
         }
 
@@ -711,6 +714,7 @@ class GoogleAuthController extends Controller
         if ($created) {
             RateLimiter::hit($registrationKey, 3600);
             $this->guestQuota->recordRegistration($request);
+            $this->homeCards->recordRegistration($request);
             AnalyticsGoals::queue(AnalyticsGoals::REGISTER_COMPLETE);
         }
 

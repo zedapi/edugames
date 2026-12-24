@@ -1,0 +1,146 @@
+{
+  "source": "math-uz-arithmetic-board-02",
+  "game_key": "jeopardy",
+  "title": "Matematika: To'rt amal va noma'lum son 2 — O'rta",
+  "description": "2-doska: 1000 ichida qo'shish, ayirish, ko'paytirish, bo'lish va noma'lum sonni topish, 5–7-sinflar uchun.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "indexed": false,
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Qo'shish",
+    "Ayirish",
+    "Ko'paytirish",
+    "Bo'lish",
+    "Noma'lum son"
+  ],
+  "questions": [
+    {
+      "category": "Qo'shish",
+      "points": 100,
+      "prompt": "67 + 20 nechaga teng?",
+      "answer": "87"
+    },
+    {
+      "category": "Qo'shish",
+      "points": 200,
+      "prompt": "86 + 38 nechaga teng?",
+      "answer": "124"
+    },
+    {
+      "category": "Qo'shish",
+      "points": 300,
+      "prompt": "472 + 19 nechaga teng?",
+      "answer": "491"
+    },
+    {
+      "category": "Qo'shish",
+      "points": 400,
+      "prompt": "599 + 352 nechaga teng?",
+      "answer": "951"
+    },
+    {
+      "category": "Ayirish",
+      "points": 100,
+      "prompt": "95 − 17 nechaga teng?",
+      "answer": "78"
+    },
+    {
+      "category": "Ayirish",
+      "points": 200,
+      "prompt": "153 − 56 nechaga teng?",
+      "answer": "97"
+    },
+    {
+      "category": "Ayirish",
+      "points": 300,
+      "prompt": "395 − 38 nechaga teng?",
+      "answer": "357"
+    },
+    {
+      "category": "Ayirish",
+      "points": 400,
+      "prompt": "816 − 547 nechaga teng?",
+      "answer": "269"
+    },
+    {
+      "category": "Ko'paytirish",
+      "points": 100,
+      "prompt": "12 × 8 nechaga teng?",
+      "answer": "96"
+    },
+    {
+      "category": "Ko'paytirish",
+      "points": 200,
+      "prompt": "51 × 3 nechaga teng?",
+      "answer": "153"
+    },
+    {
+      "category": "Ko'paytirish",
+      "points": 300,
+      "prompt": "87 × 5 nechaga teng?",
+      "answer": "435"
+    },
+    {
+      "category": "Ko'paytirish",
+      "points": 400,
+      "prompt": "135 × 5 nechaga teng?",
+      "answer": "675"
+    },
+    {
+      "category": "Bo'lish",
+      "points": 100,
+      "prompt": "45 ÷ 3 nechaga teng?",
+      "answer": "15"
+    },
+    {
+      "category": "Bo'lish",
+      "points": 200,
+      "prompt": "238 ÷ 7 nechaga teng?",
+      "answer": "34"
+    },
+    {
+      "category": "Bo'lish",
+      "points": 300,
+      "prompt": "426 ÷ 3 nechaga teng?",
+      "answer": "142"
+    },
+    {
+      "category": "Bo'lish",
+      "points": 400,
+      "prompt": "938 ÷ 7 nechaga teng?",
+      "answer": "134"
+    },
+    {
+      "category": "Noma'lum son",
+      "points": 100,
+      "prompt": "? + 80 = 108",
+      "answer": "28"
+    },
+    {
+      "category": "Noma'lum son",
+      "points": 200,
+      "prompt": "? − 101 = 152",
+      "answer": "253"
+    },
+    {
+      "category": "Noma'lum son",
+      "points": 300,
+      "prompt": "? × 7 = 217",
+      "answer": "31"
+    },
+    {
+      "category": "Noma'lum son",
+      "points": 400,
+      "prompt": "? ÷ 4 = 118",
+      "answer": "472"
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import { getGridSize, rand, buildColors, MAX_LEVEL } from './core';
 import { initMultiplayerSettings } from './multiplayer-settings';
 import { startMultiplayerSession } from './multiplayer';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
+import * as homeCardRound from '../../js/lib/home-cards-play.js';
 
 (() => {
     'use strict';
@@ -624,6 +625,7 @@ function onDevToolsDetected(reason = 'unknown') {
     if (devtoolsDetected) return;
     devtoolsDetected = true;
 
+    if (!mpSession) homeCardRound.pause();
     canClick = false;
     clearInterval(roundTimer);
 
@@ -1098,6 +1100,7 @@ async function startGame() {
     updateHighScoreDisplay();
     startRound();
     startTimer();
+    homeCardRound.start();
 }
 
 const colorsSettingsRoot = document.getElementById('colors-settings');
@@ -1220,6 +1223,8 @@ function handleWrong(tile) {
 function showResult(reason, options = {}) {
     if (gameOver) return;
     gameOver = true;
+    if (reason === 'tamper') homeCardRound.stop();
+    else homeCardRound.finish();
     showResultFor(colorsRoundToken);
     flushGuestGate();
     clearPendingFlow();

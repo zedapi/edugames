@@ -85,6 +85,14 @@
         "B2"
       ]
     },
+    "ranked": {
+      "type": "boolean",
+      "default": true
+    },
+    "indexed": {
+      "type": "boolean",
+      "default": true
+    },
     "board_rows": {
       "type": "integer",
       "minimum": 3,

@@ -4,11 +4,28 @@ Platform-authored game sets imported by `php artisan content:import-official-set
 
 ## Layout
 
-- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German and Spanish sets, and the Uzbek `uz/` directory (the Odd One Out bank, 15 sets).
+- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German, Spanish and Uzbek sets. `uz/` holds the 15 Odd One Out word sets and 13 generated maths sets.
+- `home-card-pools.json` — the question pools of the home page cards: `added` lists the 67 sets written for them, `pools` lists every source of each pool by language, the older sets included. It is not a set and lies outside the language directories, so the importer never reads it.
 - `en/plan.md` — the approved list of sets, by phase.
-- `<lang>/<source>.json` (`en`, `ru`, `de`, `es`) — one file per set; the file name equals its `source`.
+- `<lang>/<source>.json` (`uz`, `en`, `ru`, `de`, `es`) — one file per set; the file name equals its `source`.
 - `covers/<name>.webp` — repository-managed 16:9 preview images shared by every language. A set's `cover` field (`covers/<name>.webp`) names one; RU/DE/ES sets reuse the English image of the same topic, and a topic with no matching image has no `cover`. A `<lang>/covers/` directory, if present, takes precedence for that language.
-- Within the 36-set language matrix, `ru/`, `de/`, `es/` mirror the English sets one to one (same game, level, grades, CEFR and subject), see `ru-de-es-plan.md`; the 15 `<lang>-odd-one-out-*` sets in `uz/`, `ru/` and `en/` are outside that matrix and carry no cover. Language sets use the subject of that language: `rus_tili`, `DE_LANG`, `ES_LANG` (the last one added by migration `2026_10_14_120000_add_spanish_language_subject`).
+- Within the 36-set language matrix, `ru/`, `de/`, `es/` mirror the English sets one to one (same game, level, grades, CEFR and subject), see `ru-de-es-plan.md`; the 15 `<lang>-odd-one-out-*` sets in `uz/`, `ru/` and `en/` are outside that matrix and carry no cover. The generated maths sets below are outside it as well, and so are six sets that exist in English only: `en-grammar-there-is-are-a1`, `en-grammar-comparatives-a2`, `en-grammar-prepositions-a2`, `en-vocab-everyday-board-a1`, `en-vocab-word-power-board-a2` and `en-grammar-mixed-board-a2`. Language sets use the subject of that language: `rus_tili`, `DE_LANG`, `ES_LANG` (the last one added by migration `2026_10_14_120000_add_spanish_language_subject`).
+
+## Generated maths sets
+
+The 61 maths sets of the home page cards are written by `scripts/build-home-card-sets.php`, never by hand:
+
+| Files | Game | Languages |
+|---|---|---|
+| `math-<lang>-true-false-01` to `-05` | true/false: ten true and ten false equations | all five |
+| `math-<lang>-odd-one-out-01` to `-05` | odd one out: three expressions with one value and a fourth with another | all five |
+| `math-<lang>-arithmetic-board-01`, `-02` | jeopardy: four operations and a missing number | all five |
+| `math-uz-arithmetic-board-03` | the same board | `uz` only |
+
+- Sets 01 to 03 and boards 01 and 03 are easy (grades 1–4, numbers up to 100); sets 04 and 05 and board 02 are medium (grades 5–7).
+- The seed is fixed and the numbers are the same in every language; only the texts differ. To change a number or a text, change the generator and run it again.
+- `php scripts/build-home-card-sets.php` writes the files. With `--check` it writes nothing and exits non-zero if a committed file differs.
+- They carry no cover, are not indexed, and the odd-one-out sets are not ranked (see the flags below).
 
 ## Field mapping to the builder payload (`StoreGameContentSetRequest`)
 
@@ -20,12 +37,16 @@ Platform-authored game sets imported by `php artisan content:import-official-set
 | `subject_code` | `subject_id` | Resolved through `education_subjects.code`. |
 | `grades` | `grade_ids` | **Grade numbers, not ids.** Resolved through `education_grades.number` (id = number + 1 today, never assume it). |
 | `level`, `cefr` | — | Repository metadata; surfaced to players only through `title` and `description`. |
+| `ranked` | `config.official_ranked` | Optional boolean, default `true`. `false` keeps the rounds of an odd-one-out set out of the leaderboards. Such a set is stored with `config.official_level` set to `null`, so a release that does not know the flag does not rank it either. |
+| `indexed` | `config.official_indexed` | Optional boolean, default `true`. `false` puts `noindex, nofollow` on the set page and on every play page of the set, and leaves the set out of the sitemap. |
 | `board_rows`, `point_step`, `categories` | same | Jeopardy only; `questions` count must equal `categories × board_rows`. |
 | test `prompt`, `options[4]`, `correct_option` | `questions.*.type=test`, `prompt`, `options.*.text`, `correct_option` | |
 | true/false `prompt`, `correct` | `questions.*.type=true_false`, `prompt`, `correct_bool` | Option labels come from `games.true_label`/`false_label` in the set language. |
 | match pair `left`, `right` | `questions.*.left_type=text`, `left_text`, `right_type=text`, `right_text` | |
 | jeopardy `category`, `points`, `prompt`, `answer` | `questions.*.category`, `points`, `content_type=text`, `prompt`, `answer` | `points` is a multiple of `point_step`, one cell per category × row. |
 | `note` | — | Reviewer-facing source note; never imported. |
+
+`ranked` and `indexed` are not part of the payload hash. The importer compares each with the stored value and reports `update` when it differs; a set stored without the keys counts as ranked and indexed.
 
 ## Content rules (summary of the brief)
 
@@ -43,7 +64,10 @@ Edit the file and re-import it; do not edit the set in the builder.
 ## Running
 
 - `php artisan content:import-official-sets database/official-sets/<lang>` prints the plan, including the owner, and writes nothing. Run it once per language directory.
-- Add `--apply` to write. `--owner` defaults to 2 (`qobilbek`).
+- Always do this dry run first and read its table before writing anything.
+- On the first import of the home page card sets, the 67 files listed in `added` of `home-card-pools.json` must show `create` (18 in `en`, 13 in `uz`, 12 each in `ru`, `de` and `es`) and every other file `unchanged`.
+- If any other file shows `update`, do not import the directory: `--apply` would write that file too. Import the 67 files one by one instead. The command also accepts the path of a single file, `database/official-sets/<lang>/<source>.json`, with the sources taken from `added`; dry-run each file, then run it again with `--apply`.
+- Add `--apply` to write. The owner is the account in `edugames.official_sets.owner_id`; the plan prints it.
 - Any invalid file aborts the whole batch.
 
 ## Cover image production

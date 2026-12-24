@@ -16,6 +16,7 @@ use App\Services\Games\GameProjectionService;
 use App\Services\Games\GuestRoundQuota;
 use App\Services\Games\TugOfWarRoundService;
 use App\Support\ApiResponse;
+use App\Support\ContentSetRobots;
 use App\Support\GameBackground;
 use App\Support\GuestGateCopy;
 use App\Support\Localization;
@@ -112,13 +113,19 @@ class GamePlayController extends Controller
     }
 
     /**
-     * @return array{description: string}
+     * @return array{description: string, robots?: string}
      */
     private function setSeo(ContentSet $contentSet): array
     {
         $contentSet->loadMissing('subject:id,name,name_ru,name_en,name_de,name_es');
 
-        return ['description' => $contentSet->seoSummary()];
+        $seo = ['description' => $contentSet->seoSummary()];
+
+        if (! ContentSetRobots::isIndexed($contentSet)) {
+            $seo['robots'] = ContentSetRobots::for($contentSet);
+        }
+
+        return $seo;
     }
 
     /**

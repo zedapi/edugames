@@ -1,0 +1,146 @@
+{
+  "source": "en-vocab-word-power-board-a2",
+  "game_key": "jeopardy",
+  "title": "English Vocabulary: Word Power Board — Medium (A2)",
+  "description": "A Jeopardy board of English words: opposites, jobs, word building, compound words and tricky plurals. A2 level for grades 5–7.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "cefr": "A2",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Opposites",
+    "Jobs",
+    "Word Building",
+    "Compound Words",
+    "Tricky Plurals"
+  ],
+  "questions": [
+    {
+      "category": "Opposites",
+      "points": 100,
+      "prompt": "What is the opposite of \"early\"?",
+      "answer": "Late"
+    },
+    {
+      "category": "Opposites",
+      "points": 200,
+      "prompt": "What is the opposite of \"empty\"?",
+      "answer": "Full"
+    },
+    {
+      "category": "Opposites",
+      "points": 300,
+      "prompt": "What is the opposite of \"buy\"?",
+      "answer": "Sell"
+    },
+    {
+      "category": "Opposites",
+      "points": 400,
+      "prompt": "What is the opposite of \"remember\"?",
+      "answer": "Forget"
+    },
+    {
+      "category": "Jobs",
+      "points": 100,
+      "prompt": "This person's job is to fly airplanes.",
+      "answer": "A pilot"
+    },
+    {
+      "category": "Jobs",
+      "points": 200,
+      "prompt": "This person's job is to put out fires.",
+      "answer": "A firefighter"
+    },
+    {
+      "category": "Jobs",
+      "points": 300,
+      "prompt": "This doctor checks your teeth and fixes holes in them.",
+      "answer": "A dentist"
+    },
+    {
+      "category": "Jobs",
+      "points": 400,
+      "prompt": "This doctor treats sick animals, not people.",
+      "answer": "A vet (veterinarian)"
+    },
+    {
+      "category": "Word Building",
+      "points": 100,
+      "prompt": "Make an adverb from the adjective \"quick\". It ends in \"-ly\".",
+      "answer": "Quickly"
+    },
+    {
+      "category": "Word Building",
+      "points": 200,
+      "prompt": "Make an adjective from the noun \"sun\". It ends in \"-y\".",
+      "answer": "Sunny"
+    },
+    {
+      "category": "Word Building",
+      "points": 300,
+      "prompt": "Make a noun from the adjective \"happy\". It ends in \"-ness\".",
+      "answer": "Happiness"
+    },
+    {
+      "category": "Word Building",
+      "points": 400,
+      "prompt": "Make a noun from the verb \"decide\". It ends in \"-sion\".",
+      "answer": "Decision"
+    },
+    {
+      "category": "Compound Words",
+      "points": 100,
+      "prompt": "Which compound word starts with \"rain\" and names the colors you see in the sky after rain?",
+      "answer": "Rainbow"
+    },
+    {
+      "category": "Compound Words",
+      "points": 200,
+      "prompt": "Which compound word starts with \"tooth\" and names a small brush?",
+      "answer": "Toothbrush"
+    },
+    {
+      "category": "Compound Words",
+      "points": 300,
+      "prompt": "Which compound word starts with \"sun\" and names dark glasses for bright days?",
+      "answer": "Sunglasses"
+    },
+    {
+      "category": "Compound Words",
+      "points": 400,
+      "prompt": "Which compound word starts with \"earth\" and names a time when the ground shakes?",
+      "answer": "Earthquake"
+    },
+    {
+      "category": "Tricky Plurals",
+      "points": 100,
+      "prompt": "What is the plural of \"child\"?",
+      "answer": "Children"
+    },
+    {
+      "category": "Tricky Plurals",
+      "points": 200,
+      "prompt": "What is the plural of \"tooth\"?",
+      "answer": "Teeth"
+    },
+    {
+      "category": "Tricky Plurals",
+      "points": 300,
+      "prompt": "What is the plural of \"leaf\"?",
+      "answer": "Leaves"
+    },
+    {
+      "category": "Tricky Plurals",
+      "points": 400,
+      "prompt": "What is the plural of \"goose\"?",
+      "answer": "Geese"
+    }
+  ]
+}

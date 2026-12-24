@@ -52,14 +52,16 @@ async function startRound(page) {
     await page.waitForTimeout(600);
 }
 
+const questionsOf = (page) => page.waitForResponse((response) => new URL(response.url()).pathname === QUESTIONS_URL);
+
 const key = (text) => (text || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 // The payload carries each question's correct-answer hash and every rendered
 // option carries its own, so the correct option is known without guessing.
 // An option of one question is often an option of another, so the hash has to
 // be taken from the question on screen, not from the whole set.
-async function answerKeyByQuestion(page) {
-    const response = await page.request.get(QUESTIONS_URL);
+async function answerKeyByQuestion(received) {
+    const response = await received;
     expect(response.ok()).toBe(true);
 
     const rows = await response.json();
@@ -225,6 +227,8 @@ for (const viewport of [...DESKTOP_VIEWPORTS, ...STACKED_VIEWPORTS]) {
         test.use({ viewport });
 
         test('keeps the rope video inside the arena, at rest and at the deepest pull', async ({ page }) => {
+            const received = questionsOf(page);
+
             await openDemo(page);
             await dismissConsent(page);
             await startRound(page);
@@ -236,7 +240,7 @@ for (const viewport of [...DESKTOP_VIEWPORTS, ...STACKED_VIEWPORTS]) {
             expect(resting.ropeSlackDesign).toBeGreaterThan(0);
             expect(resting.ropeOffsetDesign).toBe(0);
 
-            const answerKey = await answerKeyByQuestion(page);
+            const answerKey = await answerKeyByQuestion(received);
             const slack = resting.ropeSlackDesign;
             const travel = scriptTravel(resting.arenaClientWidth);
 
@@ -421,11 +425,13 @@ test.describe('the rendered pull step', () => {
     test.use({ viewport: { width: 1920, height: 1080 } });
 
     test('moves the rope 19-21 rendered px at 1920x1080', async ({ page }) => {
+        const received = questionsOf(page);
+
         await openDemo(page);
         await dismissConsent(page);
         await startRound(page);
 
-        const answerKey = await answerKeyByQuestion(page);
+        const answerKey = await answerKeyByQuestion(received);
         const resting = await page.evaluate(geometry);
 
         await answerLeftCorrectly(page, answerKey);

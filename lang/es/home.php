@@ -118,6 +118,15 @@ return [
             'turkish' => ['name' => 'Turco', 'text' => 'Vocabulario y gramática'],
         ],
     ],
+    'cards' => [
+        'true_false_math' => '¿Es correcta la igualdad?',
+        'odd_one_out_math' => 'Encuentra la operación con otro resultado',
+        'jeopardy_math' => 'Elige una casilla y resuelve la operación',
+        'colors' => 'Encuentra rápido el tono diferente',
+        'true_false_english' => '¿Es correcta la frase en inglés?',
+        'odd_one_out_english' => 'Encuentra la palabra inglesa que no encaja',
+        'jeopardy_english' => 'Un tablero de preguntas de inglés',
+    ],
     'materials' => [
         'section_title' => 'Materiales IA',
         'section_subtitle' => 'Crea rápidamente materiales para la clase y obtén resultados listos para imprimir.',

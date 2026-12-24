@@ -10,6 +10,7 @@ use App\Models\SavedItem;
 use App\Models\VideoLesson;
 use App\Services\Games\GameContentService;
 use App\Support\BlogSupport;
+use App\Support\ContentSetRobots;
 use App\Support\DatabaseReadiness;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
@@ -188,13 +189,17 @@ class SitemapController extends Controller
 
         if (DatabaseReadiness::table('content_sets', 'content_sets')) {
             ContentSet::query()
-                ->select(['id', 'uuid', 'language', 'updated_at'])
+                ->select(['id', 'uuid', 'language', 'config', 'updated_at'])
                 ->where('type', GameContentService::SET_TYPE)
                 ->where('status', 'published')
                 ->where('visibility', GameContentService::VISIBILITY_PUBLIC)
                 ->whereNotNull('uuid')
                 ->lazyById(500)
                 ->each(function (ContentSet $set) use ($writeUrl): void {
+                    if (! ContentSetRobots::isIndexed($set)) {
+                        return;
+                    }
+
                     $locale = Localization::contentSetLocale($set);
                     $writeUrl('/games/'.$set->uuid, $locale, $set->updated_at);
                 });

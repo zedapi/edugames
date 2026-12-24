@@ -1,0 +1,147 @@
+{
+  "source": "math-en-arithmetic-board-01",
+  "game_key": "jeopardy",
+  "title": "Math: Four Operations and Missing Numbers 1 — Easy",
+  "description": "Board 1: addition, subtraction, multiplication, division and missing numbers, with numbers up to 100 for grades 1–4.",
+  "language": "en",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "indexed": false,
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Addition",
+    "Subtraction",
+    "Multiplication",
+    "Division",
+    "Missing Number"
+  ],
+  "questions": [
+    {
+      "category": "Addition",
+      "points": 100,
+      "prompt": "What is 9 + 8?",
+      "answer": "17"
+    },
+    {
+      "category": "Addition",
+      "points": 200,
+      "prompt": "What is 19 + 5?",
+      "answer": "24"
+    },
+    {
+      "category": "Addition",
+      "points": 300,
+      "prompt": "What is 16 + 50?",
+      "answer": "66"
+    },
+    {
+      "category": "Addition",
+      "points": 400,
+      "prompt": "What is 45 + 16?",
+      "answer": "61"
+    },
+    {
+      "category": "Subtraction",
+      "points": 100,
+      "prompt": "What is 15 − 7?",
+      "answer": "8"
+    },
+    {
+      "category": "Subtraction",
+      "points": 200,
+      "prompt": "What is 27 − 9?",
+      "answer": "18"
+    },
+    {
+      "category": "Subtraction",
+      "points": 300,
+      "prompt": "What is 38 − 10?",
+      "answer": "28"
+    },
+    {
+      "category": "Subtraction",
+      "points": 400,
+      "prompt": "What is 96 − 19?",
+      "answer": "77"
+    },
+    {
+      "category": "Multiplication",
+      "points": 100,
+      "prompt": "What is 2 × 8?",
+      "answer": "16"
+    },
+    {
+      "category": "Multiplication",
+      "points": 200,
+      "prompt": "What is 4 × 5?",
+      "answer": "20"
+    },
+    {
+      "category": "Multiplication",
+      "points": 300,
+      "prompt": "What is 9 × 5?",
+      "answer": "45"
+    },
+    {
+      "category": "Multiplication",
+      "points": 400,
+      "prompt": "What is 9 × 7?",
+      "answer": "63"
+    },
+    {
+      "category": "Division",
+      "points": 100,
+      "prompt": "What is 16 ÷ 4?",
+      "answer": "4"
+    },
+    {
+      "category": "Division",
+      "points": 200,
+      "prompt": "What is 35 ÷ 5?",
+      "answer": "7"
+    },
+    {
+      "category": "Division",
+      "points": 300,
+      "prompt": "What is 42 ÷ 7?",
+      "answer": "6"
+    },
+    {
+      "category": "Division",
+      "points": 400,
+      "prompt": "What is 63 ÷ 7?",
+      "answer": "9"
+    },
+    {
+      "category": "Missing Number",
+      "points": 100,
+      "prompt": "? + 3 = 17",
+      "answer": "14"
+    },
+    {
+      "category": "Missing Number",
+      "points": 200,
+      "prompt": "? − 6 = 23",
+      "answer": "29"
+    },
+    {
+      "category": "Missing Number",
+      "points": 300,
+      "prompt": "? × 7 = 35",
+      "answer": "5"
+    },
+    {
+      "category": "Missing Number",
+      "points": 400,
+      "prompt": "? ÷ 6 = 9",
+      "answer": "54"
+    }
+  ]
+}

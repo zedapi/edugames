@@ -97,6 +97,7 @@
 
 @push('head')
     @vite('resources/free-games/flags/entry.js')
+    @include('partials.home-cards-play', ['game' => 'flags'])
     <meta name="color-scheme" content="light dark">
     @include('partials.game-background')
 @endpush

@@ -4,6 +4,7 @@
     @include('partials.mathjax-head')
     @include('partials.game-play-record')
     @vite('resources/js/grouping-game.js')
+    @include('partials.home-cards-play', ['game' => 'grouping'])
     @include('partials.game-background', ['scope' => 'page'])
 @endpush
 

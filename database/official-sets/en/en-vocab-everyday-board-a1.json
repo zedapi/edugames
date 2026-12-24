@@ -1,0 +1,147 @@
+{
+  "source": "en-vocab-everyday-board-a1",
+  "game_key": "jeopardy",
+  "title": "English Vocabulary: Everyday Words Board — Easy (A1)",
+  "description": "A Jeopardy board of everyday English words: animals, the body, school, home, numbers and time. A1 level for grades 1–4.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Animals",
+    "The Body",
+    "At School",
+    "At Home",
+    "Numbers & Time"
+  ],
+  "questions": [
+    {
+      "category": "Animals",
+      "points": 100,
+      "prompt": "This farm animal says \"moo\" and gives us milk.",
+      "answer": "A cow"
+    },
+    {
+      "category": "Animals",
+      "points": 200,
+      "prompt": "This animal has a very long neck and eats leaves from tall trees.",
+      "answer": "A giraffe"
+    },
+    {
+      "category": "Animals",
+      "points": 300,
+      "prompt": "This small insect makes honey.",
+      "answer": "A bee"
+    },
+    {
+      "category": "Animals",
+      "points": 400,
+      "prompt": "This black and white bird swims very well, but it cannot fly.",
+      "answer": "A penguin"
+    },
+    {
+      "category": "The Body",
+      "points": 100,
+      "prompt": "You see with these two parts of your face.",
+      "answer": "Eyes"
+    },
+    {
+      "category": "The Body",
+      "points": 200,
+      "prompt": "You smell flowers with this part of your face.",
+      "answer": "The nose"
+    },
+    {
+      "category": "The Body",
+      "points": 300,
+      "prompt": "Your leg bends in the middle at this part.",
+      "answer": "The knee"
+    },
+    {
+      "category": "The Body",
+      "points": 400,
+      "prompt": "This part of your body is between your head and your shoulders.",
+      "answer": "The neck"
+    },
+    {
+      "category": "At School",
+      "points": 100,
+      "prompt": "This person gives lessons to students at school.",
+      "answer": "A teacher"
+    },
+    {
+      "category": "At School",
+      "points": 200,
+      "prompt": "You write with this thing made of wood, and you can erase your mistakes.",
+      "answer": "A pencil"
+    },
+    {
+      "category": "At School",
+      "points": 300,
+      "prompt": "You draw straight lines and measure short things with this.",
+      "answer": "A ruler"
+    },
+    {
+      "category": "At School",
+      "points": 400,
+      "prompt": "You can borrow books from this place and bring them back later.",
+      "answer": "A library"
+    },
+    {
+      "category": "At Home",
+      "points": 100,
+      "prompt": "You sleep in this piece of furniture at night.",
+      "answer": "A bed"
+    },
+    {
+      "category": "At Home",
+      "points": 200,
+      "prompt": "This part of the wall has glass, and you can open it to let in fresh air.",
+      "answer": "A window"
+    },
+    {
+      "category": "At Home",
+      "points": 300,
+      "prompt": "You look into this glass and see your own face.",
+      "answer": "A mirror"
+    },
+    {
+      "category": "At Home",
+      "points": 400,
+      "prompt": "This kitchen machine keeps milk cold but does not freeze it.",
+      "answer": "A refrigerator (fridge)"
+    },
+    {
+      "category": "Numbers & Time",
+      "points": 100,
+      "prompt": "This day comes right after Monday.",
+      "answer": "Tuesday"
+    },
+    {
+      "category": "Numbers & Time",
+      "points": 200,
+      "prompt": "This number comes between eleven and thirteen.",
+      "answer": "Twelve"
+    },
+    {
+      "category": "Numbers & Time",
+      "points": 300,
+      "prompt": "This is the first month of the year.",
+      "answer": "January"
+    },
+    {
+      "category": "Numbers & Time",
+      "points": 400,
+      "prompt": "There are sixty of these in one hour.",
+      "answer": "Minutes"
+    }
+  ]
+}

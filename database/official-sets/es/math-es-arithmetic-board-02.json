@@ -1,0 +1,146 @@
+{
+  "source": "math-es-arithmetic-board-02",
+  "game_key": "jeopardy",
+  "title": "Matemáticas: Cuatro operaciones y número desconocido 2 — Medio",
+  "description": "Tablero 2: suma, resta, multiplicación, división y número desconocido, con números hasta el 1000 para alumnos de 5.º a 7.º curso.",
+  "language": "es",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "indexed": false,
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Suma",
+    "Resta",
+    "Multiplicación",
+    "División",
+    "Número desconocido"
+  ],
+  "questions": [
+    {
+      "category": "Suma",
+      "points": 100,
+      "prompt": "¿Cuánto es 67 + 20?",
+      "answer": "87"
+    },
+    {
+      "category": "Suma",
+      "points": 200,
+      "prompt": "¿Cuánto es 86 + 38?",
+      "answer": "124"
+    },
+    {
+      "category": "Suma",
+      "points": 300,
+      "prompt": "¿Cuánto es 472 + 19?",
+      "answer": "491"
+    },
+    {
+      "category": "Suma",
+      "points": 400,
+      "prompt": "¿Cuánto es 599 + 352?",
+      "answer": "951"
+    },
+    {
+      "category": "Resta",
+      "points": 100,
+      "prompt": "¿Cuánto es 95 − 17?",
+      "answer": "78"
+    },
+    {
+      "category": "Resta",
+      "points": 200,
+      "prompt": "¿Cuánto es 153 − 56?",
+      "answer": "97"
+    },
+    {
+      "category": "Resta",
+      "points": 300,
+      "prompt": "¿Cuánto es 395 − 38?",
+      "answer": "357"
+    },
+    {
+      "category": "Resta",
+      "points": 400,
+      "prompt": "¿Cuánto es 816 − 547?",
+      "answer": "269"
+    },
+    {
+      "category": "Multiplicación",
+      "points": 100,
+      "prompt": "¿Cuánto es 12 × 8?",
+      "answer": "96"
+    },
+    {
+      "category": "Multiplicación",
+      "points": 200,
+      "prompt": "¿Cuánto es 51 × 3?",
+      "answer": "153"
+    },
+    {
+      "category": "Multiplicación",
+      "points": 300,
+      "prompt": "¿Cuánto es 87 × 5?",
+      "answer": "435"
+    },
+    {
+      "category": "Multiplicación",
+      "points": 400,
+      "prompt": "¿Cuánto es 135 × 5?",
+      "answer": "675"
+    },
+    {
+      "category": "División",
+      "points": 100,
+      "prompt": "¿Cuánto es 45 ÷ 3?",
+      "answer": "15"
+    },
+    {
+      "category": "División",
+      "points": 200,
+      "prompt": "¿Cuánto es 238 ÷ 7?",
+      "answer": "34"
+    },
+    {
+      "category": "División",
+      "points": 300,
+      "prompt": "¿Cuánto es 426 ÷ 3?",
+      "answer": "142"
+    },
+    {
+      "category": "División",
+      "points": 400,
+      "prompt": "¿Cuánto es 938 ÷ 7?",
+      "answer": "134"
+    },
+    {
+      "category": "Número desconocido",
+      "points": 100,
+      "prompt": "? + 80 = 108",
+      "answer": "28"
+    },
+    {
+      "category": "Número desconocido",
+      "points": 200,
+      "prompt": "? − 101 = 152",
+      "answer": "253"
+    },
+    {
+      "category": "Número desconocido",
+      "points": 300,
+      "prompt": "? × 7 = 217",
+      "answer": "31"
+    },
+    {
+      "category": "Número desconocido",
+      "points": 400,
+      "prompt": "? ÷ 4 = 118",
+      "answer": "472"
+    }
+  ]
+}

@@ -1,0 +1,218 @@
+{
+  "source": "math-en-odd-one-out-04",
+  "game_key": "odd_one_out",
+  "title": "Math: Expression with a Different Value 4 — Medium",
+  "description": "Set 4, 20 questions: three of the four expressions have the same value. Find the one that is different. Numbers up to 1000, for grades 5–7.",
+  "language": "en",
+  "subject_code": "matematika",
+  "grades": [
+    5,
+    6,
+    7
+  ],
+  "level": "medium",
+  "ranked": false,
+  "indexed": false,
+  "questions": [
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "375 ÷ 3",
+        "41 + 84",
+        "25 × 5",
+        "13 + 122"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "19 × 7",
+        "47 × 3",
+        "85 + 48",
+        "395 − 262"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "552 ÷ 6",
+        "744 ÷ 8",
+        "644 ÷ 7",
+        "63 + 29"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "155 × 3",
+        "122 + 333",
+        "910 ÷ 2",
+        "91 × 5"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "110 + 485",
+        "372 + 223",
+        "875 − 280",
+        "980 − 375"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "233 − 119",
+        "252 − 138",
+        "819 ÷ 7",
+        "684 ÷ 6"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "622 − 584",
+        "141 ÷ 3",
+        "24 + 23",
+        "61 − 14"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "754 − 611",
+        "806 − 665",
+        "14 + 129",
+        "511 − 368"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "819 ÷ 3",
+        "93 × 3",
+        "91 × 3",
+        "48 + 225"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "94 × 9",
+        "980 − 134",
+        "105 × 8",
+        "885 − 39"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "12 + 180",
+        "326 − 134",
+        "268 − 76",
+        "987 − 792"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "738 − 632",
+        "189 − 83",
+        "495 ÷ 5",
+        "212 ÷ 2"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "30 + 39",
+        "207 ÷ 3",
+        "360 ÷ 5",
+        "624 − 555"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "32 + 15",
+        "385 − 336",
+        "949 − 900",
+        "39 + 10"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "262 ÷ 2",
+        "438 − 307",
+        "917 − 786",
+        "417 ÷ 3"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "382 + 303",
+        "729 − 44",
+        "823 − 138",
+        "453 + 235"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "283 × 2",
+        "999 − 433",
+        "851 − 290",
+        "829 − 263"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "31 × 3",
+        "714 ÷ 7",
+        "57 + 45",
+        "34 × 3"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "134 + 54",
+        "89 + 93",
+        "79 + 103",
+        "910 ÷ 5"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which expression has a different value from the other three?",
+      "options": [
+        "25 × 3",
+        "46 + 23",
+        "450 ÷ 6",
+        "30 + 45"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

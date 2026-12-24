@@ -1,0 +1,98 @@
+{
+  "source": "math-de-true-false-01",
+  "game_key": "true_false",
+  "title": "Mathe: Richtige und falsche Gleichungen 1 — Leicht",
+  "description": "Stimmt die Gleichung? Set 1: 20 Aufgaben zu Addition, Subtraktion, Multiplikation und Division mit Zahlen bis 100 für die Klassen 1–4.",
+  "language": "de",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "indexed": false,
+  "questions": [
+    {
+      "prompt": "3 × 4 = 15",
+      "correct": false
+    },
+    {
+      "prompt": "4 × 2 = 12",
+      "correct": false
+    },
+    {
+      "prompt": "6 ÷ 2 = 3",
+      "correct": true
+    },
+    {
+      "prompt": "16 ÷ 8 = 2",
+      "correct": true
+    },
+    {
+      "prompt": "72 − 21 = 51",
+      "correct": true
+    },
+    {
+      "prompt": "2 + 12 = 15",
+      "correct": false
+    },
+    {
+      "prompt": "62 − 17 = 45",
+      "correct": true
+    },
+    {
+      "prompt": "39 − 8 = 21",
+      "correct": false
+    },
+    {
+      "prompt": "38 + 35 = 74",
+      "correct": false
+    },
+    {
+      "prompt": "2 × 7 = 14",
+      "correct": true
+    },
+    {
+      "prompt": "30 ÷ 6 = 4",
+      "correct": false
+    },
+    {
+      "prompt": "6 ÷ 3 = 3",
+      "correct": false
+    },
+    {
+      "prompt": "4 + 3 = 6",
+      "correct": false
+    },
+    {
+      "prompt": "47 − 26 = 21",
+      "correct": true
+    },
+    {
+      "prompt": "5 × 3 = 15",
+      "correct": true
+    },
+    {
+      "prompt": "9 × 3 = 27",
+      "correct": true
+    },
+    {
+      "prompt": "63 ÷ 9 = 8",
+      "correct": false
+    },
+    {
+      "prompt": "39 + 12 = 51",
+      "correct": true
+    },
+    {
+      "prompt": "90 − 18 = 71",
+      "correct": false
+    },
+    {
+      "prompt": "3 + 59 = 62",
+      "correct": true
+    }
+  ]
+}

@@ -14,6 +14,8 @@ use App\Models\DailyUserActivityStat;
 use App\Models\DailyUserCountryStat;
 use App\Services\Auth\AdminImpersonationService;
 use App\Services\Games\GuestPlayExperiment;
+use App\Services\Home\HomeCardEvents;
+use App\Services\Home\HomeCardFold;
 use App\Support\GuestBinding;
 use App\Support\GuestNetworkExclusions;
 use App\Support\RequestCountry;
@@ -204,6 +206,12 @@ class DailyAnalyticsService
     public function recordPageView(): void
     {
         $this->recordGamePlay(self::CONTEXT_PAGE, self::GAME_PAGE_VIEW);
+
+        $request = $this->currentRequest();
+
+        if ($request !== null) {
+            app(HomeCardEvents::class)->recordReturn($request);
+        }
     }
 
     public function recordUserEvent(
@@ -496,7 +504,7 @@ class DailyAnalyticsService
     }
 
     /**
-     * @return array{game_stats:int,user_activities:int,country_stats:int,user_countries:int,guest_countries:int,guest_experiments:int}
+     * @return array{game_stats:int,user_activities:int,country_stats:int,user_countries:int,guest_countries:int,guest_experiments:int,home_cards:int}
      */
     public function flushRecent(?CarbonInterface $throughDate = null, int $days = 7): array
     {
@@ -532,7 +540,18 @@ class DailyAnalyticsService
             $totals['guest_experiments'] += $result['guest_experiments'];
         }
 
-        return $totals;
+        return [...$totals, 'home_cards' => $this->foldHomeCards()];
+    }
+
+    private function foldHomeCards(): int
+    {
+        try {
+            return app(HomeCardFold::class)->run();
+        } catch (\Throwable $e) {
+            Log::error('home_cards.fold_step_failed', SafeExternalFailure::context($e));
+
+            return 0;
+        }
     }
 
     /**

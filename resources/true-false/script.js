@@ -1,3 +1,4 @@
+        import * as homeCardRound from "../js/lib/home-cards-play.js";
         import { goHomeOrBack } from "../js/lib/home-nav.js";
         import { TRUE_FALSE_HEIGHT_CAPS, heightCappedSizes } from "../js/lib/image-sizes.js";
 
@@ -267,6 +268,13 @@
                 this.playIntroSound();
                 this.startTimer();
                 this.loadQuestion();
+                this.startHomeCardRound();
+            }
+
+            startHomeCardRound() {
+                if (this.questions.length > 0) {
+                    homeCardRound.start();
+                }
             }
 
             disableCopyPaste() {
@@ -1032,6 +1040,7 @@
             }
 
             endGame() {
+                homeCardRound.finish();
                 this.stopTimer();
                 setTimeout(() => {
                     document.getElementById("finalScore").textContent =
@@ -1049,6 +1058,7 @@
             }
 
             gameOver() {
+                homeCardRound.finish();
                 this.stopTimer();
                 setTimeout(() => {
                     const gameOverTimeEl = document.getElementById("gameOverTime");
@@ -1094,6 +1104,7 @@
             }
 
             async resetGame() {
+                homeCardRound.stop();
                 this.round += 1;
                 if (this.pendingTimeout) {
                     clearTimeout(this.pendingTimeout);
@@ -1128,6 +1139,7 @@
                 this.startTimer();
                 this.playIntroSound();
                 this.loadQuestion();
+                this.startHomeCardRound();
             }
         }
 

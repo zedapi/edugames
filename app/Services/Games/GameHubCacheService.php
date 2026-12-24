@@ -115,6 +115,36 @@ class GameHubCacheService
         return $this->rememberPayload($cacheKey, $resolver);
     }
 
+    /**
+     * @param  Closure(): list<string>  $resolver
+     * @return list<string>
+     */
+    public function rememberHomeCardPool(string $gameKey, string $pool, string $language, Closure $resolver): array
+    {
+        $store = $this->store();
+        $cacheKey = sprintf(
+            'games:hub:%s:home-cards:%s:%s:v%d',
+            $gameKey,
+            $pool,
+            $language,
+            $this->currentVersion($this->publicVersionKey($gameKey)),
+        );
+        $cached = $this->decodePayload($store->get($cacheKey));
+
+        if ($cached !== null) {
+            return array_values($cached);
+        }
+
+        $payload = $resolver();
+        $store->put(
+            $cacheKey,
+            json_encode($payload, JSON_THROW_ON_ERROR),
+            now()->addSeconds((int) config('home.cards.pool_ttl_seconds', 600)),
+        );
+
+        return $payload;
+    }
+
     public function invalidateForMutation(
         string $gameKey,
         ?int $currentOwnerId,

@@ -25,6 +25,7 @@ function loadGame({ fresh = true } = {}) {
     const context = {
         window,
         document: { addEventListener: () => {} },
+        homeCardRound: { start: () => {}, stop: () => {} },
         AbortController,
         fetch: (url, options) => new Promise((resolve, reject) => {
             calls.push({ url, signal: options.signal, resolve, reject });
@@ -329,6 +330,7 @@ function openBoard({ config = SUBJECT_DEMO, abortable = true, fullscreen = async
     };
     const context = {
         window,
+        homeCardRound: { start: () => {}, pause: () => {}, resume: () => {}, stop: () => {}, finish: () => {} },
         document: {
             body: fakeNode(),
             documentElement: { requestFullscreen: fullscreen },

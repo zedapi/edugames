@@ -319,6 +319,23 @@ it('does not rank a set that carries a source but no level', function (): void {
     expect(FreeGameRanking::query()->count())->toBe(0);
 });
 
+it('ranks an official set with a level only while the set is not marked unranked', function (bool $ranked, ?array $board, int $rows): void {
+    $set = ooorSet('easy');
+    $set->forceFill(['config' => [...(array) $set->config, 'official_ranked' => $ranked]])->save();
+    $set->refresh();
+
+    ooorHumanRound($this, $set, $this->sessionId, 10);
+
+    ooorSubmit($this, $set)->assertOk()->assertJsonPath('data.ranked', $ranked);
+
+    expect(FreeGameRanking::query()->where('game_slug', 'odd-one-out-easy')->count())->toBe($rows)
+        ->and(FreeGameRanking::query()->count())->toBe($rows)
+        ->and(app(GameContentService::class)->oddOneOutBoard($set))->toBe($board);
+})->with([
+    'unranked' => [false, null, 0],
+    'ranked' => [true, ['slug' => 'odd-one-out-easy', 'level' => 1], 1],
+]);
+
 it('refuses a second result for the same pass', function (): void {
     $set = ooorSet();
     ooorHumanRound($this, $set, $this->sessionId, 6);

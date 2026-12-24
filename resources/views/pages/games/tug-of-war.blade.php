@@ -21,7 +21,7 @@
     <meta name="color-scheme" content="light">
     <title id="pageTitle">{{ $seoTitle }}</title>
     <meta name="description" content="{{ $seoDescription }}">
-    <meta name="robots" content="{{ $contentSet->visibility === \App\Services\Games\GameContentService::VISIBILITY_PUBLIC ? 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1' : 'noindex, nofollow' }}">
+    <meta name="robots" content="{{ \App\Support\ContentSetRobots::for($contentSet) }}">
     <meta property="og:type" content="website">
     <meta property="og:title" content="{{ $seoTitle }}">
     <meta property="og:description" content="{{ $seoDescription }}">
@@ -38,6 +38,7 @@
     @include('partials.theme-boot', ['forceTheme' => 'light'])
 
     @vite('resources/js/tug-of-war.js')
+    @include('partials.home-cards-play', ['game' => 'tug_of_war'])
 
     @include('partials.game-background')
 

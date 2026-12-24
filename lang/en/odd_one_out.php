@@ -45,7 +45,7 @@ return [
         'name_refused' => 'This name is not allowed. Choose another one.',
         'save_wait' => 'Wait a moment, then save again.',
         'already_saved' => 'This result is already saved.',
-        'not_ranked' => 'Only rounds of the ready-made sets are ranked, and this set is not one of them. Choose a ready-made set on the :link.',
+        'not_ranked' => 'Rounds of this set are not ranked. Ranked sets are on the :link.',
         'not_ranked_link' => 'Odd One Out page',
         'reason_no_correct' => 'A round needs a correct answer to be ranked.',
         'reason_too_fast' => 'This round was faster than a result can be recorded for.',
