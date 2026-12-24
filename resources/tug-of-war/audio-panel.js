@@ -213,6 +213,16 @@ import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
     return getAudioById(state.selectedId);
   }
 
+  function getTrackText(audio) {
+    var page = window.__TUG_DEMO_I18N__?.[state.lang]?.page;
+    var translated = page?.audio?.[audio.id];
+
+    return {
+      label: translated?.label || audio.label,
+      description: translated?.description || audio.description,
+    };
+  }
+
   function readVolumeSettings() {
     var settings = readSettings();
     var volume = Number(settings.volumePercent);
@@ -671,9 +681,10 @@ import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
   function renderTrigger() {
     var text = getText();
     var selected = getSelectedAudio();
+    var selectedLabel = selected ? getTrackText(selected).label : "";
     var triggerLabel = text.title;
-    if (selected && selected.label) {
-      triggerLabel += ": " + selected.label;
+    if (selectedLabel) {
+      triggerLabel += ": " + selectedLabel;
     }
 
     if (els.triggerLabel) {
@@ -682,7 +693,7 @@ import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
 
     if (els.triggerMeta) {
       els.triggerMeta.textContent = selected
-        ? selected.label
+        ? selectedLabel
         : text.triggerMetaFallback;
     }
 
@@ -709,6 +720,7 @@ import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
       .map(function (audio) {
         var isSelected = audio.id === state.selectedId;
         var isPlaying = audio.id === state.playingId;
+        var track = getTrackText(audio);
         var previewText = isPlaying ? text.pause : text.preview;
         var selectLabel = isSelected ? text.selected : text.select;
 
@@ -724,21 +736,21 @@ import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
           '" aria-pressed="' +
           (isSelected ? "true" : "false") +
           '" aria-label="' +
-          escapeHtml(selectLabel + ": " + audio.label) +
+          escapeHtml(selectLabel + ": " + track.label) +
           '" title="' +
-          escapeHtml(audio.description || audio.label) +
+          escapeHtml(track.description || track.label) +
           '">' +
           '    <span class="tug-audio-card__mark" aria-hidden="true">' +
           iconMarkup(isPlaying ? "volume-high" : "check") +
           "</span>" +
           '    <span class="tug-audio-card__title">' +
-          escapeHtml(audio.label) +
+          escapeHtml(track.label) +
           "</span>" +
           "  </button>" +
           '  <button class="tug-audio-card__preview" type="button" data-audio-preview="' +
           escapeHtml(audio.id) +
           '" aria-label="' +
-          escapeHtml(previewText + ": " + audio.label) +
+          escapeHtml(previewText + ": " + track.label) +
           '" title="' +
           escapeHtml(previewText) +
           '">' +

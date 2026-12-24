@@ -85,6 +85,7 @@ function build(state = STATE) {
     const google = element();
     const register = element();
     const login = element();
+    const labels = Object.fromEntries(['google', 'register', 'login', 'dismiss'].map((name) => [name, element()]));
     const first = element();
     const last = element();
 
@@ -108,6 +109,7 @@ function build(state = STATE) {
         '[data-guest-gate-google]': google,
         '[data-guest-gate-register]': register,
         '[data-guest-gate-login]': login,
+        ...Object.fromEntries(Object.entries(labels).map(([name, node]) => [`[data-guest-gate-${name}-label]`, node])),
     });
 
     const board = element();
@@ -148,7 +150,7 @@ function build(state = STATE) {
 
     return {
         gate, root, dialog, title, body, resets, dismiss,
-        google, register, login, board, play, opener, doc, first, last, context,
+        google, register, login, labels, board, play, opener, doc, first, last, context,
     };
 }
 
@@ -378,5 +380,102 @@ describe('the opening focus', () => {
 
         assert.equal(first.focused, 1);
         assert.equal(last.focused, 0);
+    });
+});
+
+const RUSSIAN = {
+    copy: {
+        soft: { title: 'Больше игр', body: 'С аккаунтом' },
+        hard: { title: 'Игры закончились', body: 'Нужен аккаунт' },
+        unbound: { title: 'Нужны cookie', body: 'Гость не виден' },
+        resets: 'Новые игры в :time.',
+        actions: { dismiss: 'Играть дальше' },
+    },
+    actions: { google: 'Через Google', register: 'Создать аккаунт', login: 'Войти' },
+    urls: {
+        google: 'http://localhost/ru/games/continue/google',
+        register: 'http://localhost/ru/games/continue/register',
+        login: 'http://localhost/ru/games/continue/login',
+    },
+};
+const RUSSIAN_PAGE = '?path=%2Fru%2Fgames%2Fflags';
+
+function texts({ title, body, resets, labels }) {
+    return [
+        title.textContent,
+        body.textContent,
+        resets.textContent.replace(/ в .*$/, ''),
+        labels.google.textContent,
+        labels.register.textContent,
+        labels.login.textContent,
+        labels.dismiss.textContent,
+    ];
+}
+
+const links = ({ google, register, login }) => [google, register, login].map((node) => node.getAttribute('href'));
+
+describe('a gate that changes its language', () => {
+    const russianTexts = [
+        'Игры закончились',
+        'Нужен аккаунт',
+        'Новые игры',
+        'Через Google',
+        'Создать аккаунт',
+        'Войти',
+        'Играть дальше',
+    ];
+    const russianLinks = [
+        `http://localhost/ru/games/continue/google${RUSSIAN_PAGE}`,
+        `http://localhost/ru/games/continue/register${RUSSIAN_PAGE}`,
+        `http://localhost/ru/games/continue/login${RUSSIAN_PAGE}`,
+    ];
+
+    it('opens in the new language on a refusal written in the old one', () => {
+        const harness = build({ ...STATE, blocked: false });
+
+        harness.doc.location.pathname = '/ru/games/flags';
+        harness.gate.localize(RUSSIAN);
+        assert.equal(harness.gate.mode, null);
+        assert.equal(harness.root.hidden, true);
+
+        harness.gate.applyResponse(403, { code: 'guest_round_quota', guest_gate: STATE });
+
+        assert.equal(harness.gate.mode, 'hard');
+        assert.deepEqual(texts(harness), russianTexts);
+        assert.deepEqual(links(harness), russianLinks);
+    });
+
+    it('rewrites an open window and leaves its mode, focus and seal alone', () => {
+        const harness = build();
+        assert.equal(harness.title.textContent, 'Hard title');
+
+        harness.doc.location.pathname = '/ru/games/flags';
+        harness.gate.localize(RUSSIAN);
+
+        assert.deepEqual(texts(harness), russianTexts);
+        assert.deepEqual(links(harness), russianLinks);
+        assert.equal(harness.gate.mode, 'hard');
+        assert.equal(harness.root.hidden, false);
+        assert.equal(harness.first.focused, 1);
+        assert.equal(harness.board.getAttribute('inert'), '');
+        assert.equal(harness.doc.keydownHandlers.length, 1);
+    });
+
+    it('leaves alone every part that is not given', () => {
+        const harness = build();
+
+        harness.gate.localize(RUSSIAN);
+        harness.gate.localize({ urls: { google: 'http://localhost/de/games/continue/google' } });
+        assert.deepEqual(texts(harness), russianTexts);
+        assert.deepEqual(links(harness), [
+            'http://localhost/de/games/continue/google?path=%2Fuz%2Fgames%2Fflags',
+            'http://localhost/ru/games/continue/register?path=%2Fuz%2Fgames%2Fflags',
+            'http://localhost/ru/games/continue/login?path=%2Fuz%2Fgames%2Fflags',
+        ]);
+
+        harness.gate.localize({ actions: { login: 'Anmelden' } });
+        harness.gate.localize({});
+        assert.doesNotThrow(() => harness.gate.localize());
+        assert.deepEqual(texts(harness), russianTexts.with(5, 'Anmelden'));
     });
 });

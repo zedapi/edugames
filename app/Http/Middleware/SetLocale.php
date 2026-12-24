@@ -32,10 +32,8 @@ class SetLocale
             $response->setVary('Cookie', false);
         }
 
-        if (! $isAdminRequest
-            && $this->mayRecordTheChoice($request, $response, $responseLocale)
-            && $request->cookie('locale') !== $responseLocale) {
-            $response->headers->setCookie(cookie('locale', $responseLocale, 60 * 24 * 365));
+        if (! $isAdminRequest && $this->mayRecordTheChoice($request, $response, $responseLocale)) {
+            Localization::recordChoice($request, $response, $responseLocale);
         }
 
         return $response;
