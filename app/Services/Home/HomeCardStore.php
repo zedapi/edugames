@@ -11,7 +11,7 @@ use Throwable;
 
 /**
  * @phpstan-type Cohort array{group: string, gate: string, language: string, day: string, counted: array<string, true>}
- * @phpstan-type Step array{marker: string|null, field: string, day: string, counters: list<string>}
+ * @phpstan-type Step array{marker: string|null, field: string, day: string, counters: list<string>, opened_by?: string}
  */
 class HomeCardStore
 {
@@ -80,7 +80,15 @@ class HomeCardStore
         end
 
         local function mayCount(step)
-            if step.marker == 0 or not plan.keys[step.marker].limited or redis.call('EXISTS', KEYS[step.marker]) == 1 then
+            if step.marker == 0 or not plan.keys[step.marker].limited then
+                return true
+            end
+
+            if step.opened_by and redis.call('HEXISTS', KEYS[step.marker], step.opened_by) == 1 then
+                return true
+            end
+
+            if not step.opened_by and redis.call('EXISTS', KEYS[step.marker]) == 1 then
                 return true
             end
 
@@ -228,6 +236,7 @@ class HomeCardStore
                     'field' => $step['field'],
                     'day' => $index[$this->key('count:'.$step['day'])] + 1,
                     'counters' => $step['counters'],
+                    ...(isset($step['opened_by']) ? ['opened_by' => $step['opened_by']] : []),
                 ], $steps),
             ];
 

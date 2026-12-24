@@ -441,7 +441,7 @@ class HomeCardEvents
 
         return [
             'marker' => 'round:'.$browser.':'.$round,
-            'field' => $metric,
+            'field' => $metric.':'.$game,
             'day' => $cohort['day'],
             'counters' => [$prefix.$metric.'|game:'.$game, ...($repaired ? [$prefix.'repaired_'.$metric.'|'] : [])],
         ];
@@ -456,10 +456,12 @@ class HomeCardEvents
     {
         $context = $card['context'];
         $prefix = implode('|', [$context->variant, $cohort['gate'], $context->locale]).'|';
+        $opening = ':'.$card['slot'].':'.$context->render;
 
         return [
             'marker' => 'visit:'.$browser.':'.$card['visit'],
-            'field' => $metric,
+            'field' => $metric.$opening,
+            'opened_by' => 'card_clicked'.$opening,
             'day' => $context->day,
             'counters' => [
                 $prefix.$metric.'|card:'.$context->cardKey($card['slot']),
