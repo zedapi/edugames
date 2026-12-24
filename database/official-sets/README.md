@@ -37,7 +37,7 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 | `subject_code` | `subject_id` | Resolved through `education_subjects.code`. |
 | `grades` | `grade_ids` | **Grade numbers, not ids.** Resolved through `education_grades.number` (id = number + 1 today, never assume it). |
 | `level`, `cefr` | — | Repository metadata; surfaced to players only through `title` and `description`. |
-| `ranked` | `config.official_ranked` | Optional boolean, default `true`. `false` keeps the rounds of an odd-one-out set out of the leaderboards. |
+| `ranked` | `config.official_ranked` | Optional boolean, default `true`. `false` keeps the rounds of an odd-one-out set out of the leaderboards. Such a set is stored with `config.official_level` set to `null`, so a release that does not know the flag does not rank it either. |
 | `indexed` | `config.official_indexed` | Optional boolean, default `true`. `false` puts `noindex, nofollow` on the set page and on every play page of the set, and leaves the set out of the sitemap. |
 | `board_rows`, `point_step`, `categories` | same | Jeopardy only; `questions` count must equal `categories × board_rows`. |
 | test `prompt`, `options[4]`, `correct_option` | `questions.*.type=test`, `prompt`, `options.*.text`, `correct_option` | |
@@ -64,7 +64,10 @@ Edit the file and re-import it; do not edit the set in the builder.
 ## Running
 
 - `php artisan content:import-official-sets database/official-sets/<lang>` prints the plan, including the owner, and writes nothing. Run it once per language directory.
-- Add `--apply` to write. `--owner` defaults to 2 (`qobilbek`).
+- Always do this dry run first and read its table before writing anything.
+- On the first import of the home page card sets, the 67 files listed in `added` of `home-card-pools.json` must show `create` (18 in `en`, 13 in `uz`, 12 each in `ru`, `de` and `es`) and every other file `unchanged`.
+- If any other file shows `update`, do not import the directory: `--apply` would write that file too. Import the 67 files one by one instead. The command also accepts the path of a single file, `database/official-sets/<lang>/<source>.json`, with the sources taken from `added`; dry-run each file, then run it again with `--apply`.
+- Add `--apply` to write. The owner is the account in `edugames.official_sets.owner_id`; the plan prints it.
 - Any invalid file aborts the whole batch.
 
 ## Cover image production

@@ -102,14 +102,14 @@ class GameContentService
         private readonly GameSessionState $sessionState,
     ) {}
 
-    public function create(User $owner, array $data, array $questionFiles = []): ContentSet
+    public function create(User $owner, array $data, array $questionFiles = [], ?callable $beforeCommit = null): ContentSet
     {
         $gameKey = $this->normalizeGameKey($data['game_key'] ?? null);
         [$subjectId, $configPatch] = $this->resolveSubjectSelection($data);
         [$gradeId, $configPatch] = $this->resolveGradeSelection($data, $configPatch);
         $configPatch = $this->mergeJeopardyBoardConfig($gameKey, $data, $configPatch);
 
-        $set = DB::transaction(function () use ($owner, $data, $questionFiles, $gameKey, $subjectId, $gradeId, $configPatch): ContentSet {
+        $set = DB::transaction(function () use ($owner, $data, $questionFiles, $gameKey, $subjectId, $gradeId, $configPatch, $beforeCommit): ContentSet {
             $gameKey = $this->normalizeGameKey($data['game_key'] ?? null);
             $coverMedia = $this->resolveCoverMedia($owner, new ContentSet, $data);
 
@@ -187,6 +187,10 @@ class GameContentService
                 'visibility' => $this->visibilityForItemCount((string) $set->visibility, $itemsCount, $gameKey),
             ])->save();
 
+            if ($beforeCommit !== null) {
+                $beforeCommit($set);
+            }
+
             return $set->fresh(['grade', 'subject', 'coverMedia', 'items.options']);
         });
 
@@ -200,7 +204,7 @@ class GameContentService
         return $set;
     }
 
-    public function update(User $owner, ContentSet $set, array $data, array $questionFiles = []): ContentSet
+    public function update(User $owner, ContentSet $set, array $data, array $questionFiles = [], ?callable $beforeCommit = null): ContentSet
     {
         $previousVisibility = (string) $set->visibility;
         $previousOwnerId = (int) $set->owner_id;
@@ -209,7 +213,7 @@ class GameContentService
         [$gradeId, $configPatch] = $this->resolveGradeSelection($data, $configPatch);
         $configPatch = $this->mergeJeopardyBoardConfig($gameKey, $data, $configPatch);
 
-        $updated = DB::transaction(function () use ($owner, $set, $data, $questionFiles, $gameKey, $subjectId, $gradeId, $configPatch): ContentSet {
+        $updated = DB::transaction(function () use ($owner, $set, $data, $questionFiles, $gameKey, $subjectId, $gradeId, $configPatch, $beforeCommit): ContentSet {
             $coverMedia = $this->resolveCoverMedia($owner, $set, $data);
             $previousCover = $set->coverMedia;
 
@@ -321,6 +325,10 @@ class GameContentService
                 'items_count' => $itemsCount,
                 'visibility' => $this->visibilityForItemCount((string) $set->visibility, $itemsCount, $gameKey),
             ])->save();
+
+            if ($beforeCommit !== null) {
+                $beforeCommit($set);
+            }
 
             return $set->fresh(['grade', 'subject', 'coverMedia', 'items.options']);
         });
