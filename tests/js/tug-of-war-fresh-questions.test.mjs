@@ -116,6 +116,16 @@ describe('tug-of-war fresh questions', () => {
         assert.deepEqual(harness.shown(), ['first']);
     });
 
+    it('does not start a refresh while a round is active', async () => {
+        const harness = loadGame();
+        await playFirstRound(harness);
+        harness.game.state.isActive = true;
+
+        assert.equal(await harness.game.ensureQuestionsReady(), true);
+        assert.equal(harness.calls.length, 1);
+        assert.deepEqual(harness.shown(), ['first']);
+    });
+
     it('does not fetch again where the page does not ask for it', async () => {
         const harness = loadGame({ fresh: false });
         await playFirstRound(harness);

@@ -103,7 +103,7 @@
         "question": "Abdulla Qodiriy kim",
         "answer": "Yozuvchi",
         "options": [
-            "Shoir",
+            "Rassom",
             "Yozuvchi",
             "Olim",
             "Tarixchi"
@@ -303,7 +303,7 @@
         "question": "Erkin Vohidov kim",
         "answer": "Shoir",
         "options": [
-            "Yozuvchi",
+            "Rassom",
             "Shoir",
             "Olim",
             "Tarixchi"
@@ -323,7 +323,7 @@
         "question": "Abdulla Oripov kim",
         "answer": "Shoir",
         "options": [
-            "Yozuvchi",
+            "Rassom",
             "Shoir",
             "Tarixchi",
             "Olim"

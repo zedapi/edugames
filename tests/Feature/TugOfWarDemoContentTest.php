@@ -266,6 +266,41 @@ it('never serves an uzbek bank question outside the uzbek demo', function (strin
     expect($leaked)->toBe([]);
 })->with(['en', 'ru', 'de', 'es']);
 
+it('writes every localized bank in the language of its folder', function (string $locale): void {
+    $functionWords = [
+        'uz' => ['qaysi', 'nima', 'qanday', 'uchun', 'emas', 'bilan', 'kim', 'necha', 'qancha', 'nechta'],
+        'en' => ['the', 'which', 'what', 'is', 'of', 'who', 'does', 'how'],
+        'ru' => ['какой', 'как', 'что', 'кто', 'какая', 'какое', 'из', 'в', 'на'],
+        'de' => ['der', 'die', 'das', 'welche', 'welches', 'was', 'wer', 'ist', 'wie', 'ein'],
+        'es' => ['el', 'la', 'qué', 'cuál', 'es', 'de', 'los', 'quién', 'una'],
+    ];
+    $broken = [];
+
+    foreach (glob(resource_path('data/tug-of-war-demo/questions/'.$locale.'/*.json')) ?: [] as $file) {
+        $questions = demoBankFile($file);
+        $words = preg_split('/[^\p{L}]+/u', mb_strtolower(implode(' ', array_column($questions, 'question'))), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $score = array_map(static fn (array $list): int => count(array_intersect($words, $list)), $functionWords);
+
+        if (array_search(max($score), $score, true) !== $locale) {
+            $broken[] = basename($file).' language';
+        }
+
+        foreach ($questions as $index => $question) {
+            $text = mb_strtolower(implode(' ', [$question['question'], ...$question['options']]));
+
+            if (preg_match('/\b(?:'.implode('|', $functionWords['uz']).')\b/u', $text) === 1) {
+                $broken[] = basename($file).'#'.($index + 1).' uzbek';
+            }
+
+            if ($locale === 'ru' && preg_match('/\p{Cyrillic}/u', $question['question']) !== 1) {
+                $broken[] = basename($file).'#'.($index + 1).' script';
+            }
+        }
+    }
+
+    expect($broken)->toBe([]);
+})->with(['en', 'ru', 'de', 'es']);
+
 it('serves a question restricted to uzbek only on uzbek pages', function (): void {
     $restricted = [];
 

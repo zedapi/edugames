@@ -262,7 +262,7 @@
             "I has a car",
             "I have a car",
             "I having a car",
-            "I had a car"
+            "I haves a car"
         ]
     },
     {
@@ -369,10 +369,10 @@
         "question": "Choose the correct form:",
         "answer": "Do you like coffee",
         "options": [
-            "You like coffee",
+            "Does you like coffee",
             "Do you like coffee",
             "Like you coffee",
-            "You do like coffee"
+            "Do you likes coffee"
         ]
     },
     {
@@ -445,7 +445,7 @@
             "She have a pen",
             "She has a pen",
             "She having a pen",
-            "She had a pen"
+            "She is have a pen"
         ]
     },
     {
