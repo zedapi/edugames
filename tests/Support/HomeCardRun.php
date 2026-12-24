@@ -59,6 +59,7 @@ final class HomeCardRun
         config()->set('home.cards.enabled', true);
         config()->set('home.cards.experiment.id', $run->id);
         config()->set('home.cards.experiment.salt', 'home-cards-test-salt');
+        config()->set('edugames.analytics.visitor_cookie_enabled', true);
         config()->set('edugames.guest_round_quota.counting_enabled', true);
         config()->set('edugames.guest_round_quota.gate_enabled', true);
         config()->set('edugames.guest_round_quota.experiment.id', 'limit-'.$token);

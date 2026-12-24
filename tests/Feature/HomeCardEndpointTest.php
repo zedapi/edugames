@@ -41,6 +41,20 @@ function homeCardPageAttribute(string $html, string $name): ?string
     return preg_match('/ '.$name.'="([^"]*)"/', $html, $found) === 1 ? html_entity_decode($found[1]) : null;
 }
 
+/**
+ * @return list<string>
+ */
+function homeCardScripts(string $html): array
+{
+    $manifest = json_decode((string) file_get_contents(public_path('build/manifest.json')), true);
+    preg_match_all('#<script[^>]+src="[^"]*/build/([^"]+)"#', $html, $scripts);
+
+    return array_values(array_filter(
+        ['resources/js/home-cards.js', 'resources/js/home-cards-play.js'],
+        fn (string $entry): bool => in_array($manifest[$entry]['file'] ?? null, $scripts[1], true),
+    ));
+}
+
 it('prints on the home page a context of its own cards, signed for this browser', function (string $group): void {
     $browser = homeCardBrowserIn($this, $group);
     $html = $this->cards->browse($browser)->get('/de')->assertOk()->getContent();
@@ -64,7 +78,7 @@ it('prints on the home page a context of its own cards, signed for this browser'
             : [])
         ->and(homeCardPageAttribute($html, 'data-home-cards-day'))->toBe('20270203')
         ->and((string) homeCardPageAttribute($html, 'data-home-cards-url'))->toEndWith('/api/v1/home-cards/events')
-        ->and(preg_match('#/build/assets/home-cards-(?!play)[\w-]+\.js#', $html))->toBe(1);
+        ->and(homeCardScripts($html))->toBe(['resources/js/home-cards.js']);
 
     $this->cards->send($browser, $context, [['event' => 'click', 'slot' => 12, 'visit' => HOME_CARD_OPENING]])->assertOk();
 
@@ -82,13 +96,15 @@ it('prints nothing of the counter without a group', function (string $setting, m
     foreach (['/uz', '/uz/games/colors'] as $path) {
         $html = $this->cards->browse('one')->get($path, ['User-Agent' => $agent])->assertOk()->getContent();
 
-        expect(preg_match('#data-home-card|assets/home-cards#', $html))->toBe(0);
+        expect(preg_match('#data-home-card#', $html))->toBe(0)
+            ->and(homeCardScripts($html))->toBe([]);
     }
 
     expect($this->cards->keys('home-cards:*'))->toBe([]);
 })->with([
     'the switch is off' => ['home.cards.enabled', false, HomeCardRun::AGENT],
     'no salt' => ['home.cards.experiment.salt', '', HomeCardRun::AGENT],
+    'no visitor cookie' => ['edugames.analytics.visitor_cookie_enabled', false, HomeCardRun::AGENT],
     'a declared bot' => ['home.cards.enabled', true, 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'],
 ]);
 
@@ -130,7 +146,7 @@ it('names its game to the counter on every play page', function (): void {
         $html = $this->actingAs($owner)->get($path, ['User-Agent' => HomeCardRun::AGENT])->getContent();
 
         expect([$game, preg_match_all('#<script type="application/json" data-home-cards-play>(.*?)</script>#s', $html, $found)])->toBe([$game, 1])
-            ->and(preg_match('#/build/assets/home-cards-play-[\w-]+\.js#', $html))->toBe(1);
+            ->and(homeCardScripts($html))->toBe(['resources/js/home-cards-play.js']);
 
         $values = json_decode($found[1][0], true);
         expect($values['url'])->toEndWith('/api/v1/home-cards/events');
@@ -421,6 +437,7 @@ it('does not exist while the experiment is off', function (string $setting, mixe
     'the switch' => ['home.cards.enabled', false],
     'no id' => ['home.cards.experiment.id', ''],
     'no salt' => ['home.cards.experiment.salt', ''],
+    'no visitor cookie' => ['edugames.analytics.visitor_cookie_enabled', false],
 ]);
 
 it('is switched off by an experiment id that is not of small letters, digits and hyphens', function (string $id, bool $valid): void {
@@ -429,7 +446,7 @@ it('is switched off by an experiment id that is not of small letters, digits and
 
     $this->cards->send('one', null, [['event' => 'opened', 'game' => 'chess']])->assertStatus($valid ? 200 : 404);
 
-    expect($warnings->getArrayCopy())->toBe($valid ? [] : [['warning', 'home_cards.misconfigured', ['id_present' => true, 'id_valid' => false, 'salt_present' => true]]])
+    expect($warnings->getArrayCopy())->toBe($valid ? [] : [['warning', 'home_cards.misconfigured', ['id_present' => true, 'id_valid' => false, 'salt_present' => true, 'visitor_cookie' => true]]])
         ->and($this->cards->keys('home-cards:'.$id.':count:*'))->toHaveCount($valid ? 1 : 0);
 })->with([
     'one character' => ['a', true],
@@ -523,7 +540,6 @@ it('answers 503 when a script or a read ends in an error, and writes nothing', f
 ]);
 
 it('answers 503 while Redis is away, warns once without personal data, and the pages stay', function (): void {
-    config()->set('edugames.analytics.visitor_cookie_enabled', true);
     $context = $this->cards->context('one', '20270203');
     $this->cards->send('one', $context, [['event' => 'exposed']])->assertOk();
     $this->cards->breakRedis();

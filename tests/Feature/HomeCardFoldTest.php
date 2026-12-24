@@ -227,8 +227,10 @@ it('writes and marks nothing while Redis is away', function (): void {
     homeCardFoldAt($this, '2027-02-04 00:05:00');
     $stored = $this->cards->stored('2027-02-03');
     $this->cards->at('2027-02-05 00:05:00')->breakRedis();
+    $warnings = $this->cards->warnings();
 
     expect(app(DailyAnalyticsService::class)->flushRecent()['home_cards'])->toBe(0)
+        ->and(array_column($warnings->getArrayCopy(), 1))->toBe(['home_cards.fold_unavailable'])
         ->and($this->cards->stored('2027-02-03'))->toBe($stored);
 
     $this->cards->repairRedis();
@@ -241,13 +243,15 @@ it('leaves out only the day whose counters answer with an error', function (): v
     homeCardVisitOn($this, '2027-02-03 10:00:00');
     homeCardVisitOn($this, '2027-02-04 10:00:00', 'two');
     homeCardFoldAt($this, '2027-02-05 00:05:00');
-    $stored = $this->cards->stored('2027-02-03');
-    Redis::del($this->cards->key('count:20270203'));
-    Redis::set($this->cards->key('count:20270203'), 'broken');
+    $stored = $this->cards->stored('2027-02-04');
+    Redis::del($this->cards->key('count:20270204'));
+    Redis::set($this->cards->key('count:20270204'), 'broken');
+    $warnings = $this->cards->warnings();
     homeCardFoldAt($this, '2027-02-06 00:05:00');
 
-    expect($this->cards->stored('2027-02-03'))->toBe($stored)
-        ->and($this->cards->stored('2027-02-04')['||']['folded_through|'])->toBe(20270205);
+    expect($this->cards->stored('2027-02-04'))->toBe($stored)
+        ->and($this->cards->stored('2027-02-03')['||']['folded_through|'])->toBe(20270205)
+        ->and(array_column($warnings->getArrayCopy(), 1))->toBe(['home_cards.fold_unavailable']);
 });
 
 it('writes a day of more than one batch whole or not at all', function (): void {
