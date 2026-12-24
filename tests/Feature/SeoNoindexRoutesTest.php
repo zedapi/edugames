@@ -3,6 +3,7 @@
 use App\Models\BlogPost;
 use App\Models\User;
 use App\Services\Games\GameContentService;
+use App\Services\Games\GameProjectionService;
 use App\Support\Localization;
 use Database\Seeders\EducationSeeder;
 use Database\Seeders\PlansSeeder;
@@ -55,6 +56,47 @@ it('marks the baraban question feed and the jeopardy board noindex for a guest w
         ->assertOk()
         ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
 });
+
+it('answers one robots value on a set page and on every game the set opens as', function (string $gameKey, array $playableAs, bool $indexed, string $ownTag, string $layoutTag): void {
+    config(['edugames.seo.index' => true, 'edugames.seo.robots' => 'index, follow, max-snippet:160']);
+    $this->seed(EducationSeeder::class);
+    Storage::fake('local');
+    Cache::flush();
+
+    $set = GameSetFactory::create(User::factory()->create(), $gameKey, ['visibility' => GameContentService::VISIBILITY_PUBLIC]);
+
+    if (! $indexed) {
+        $set->forceFill(['config' => [...(array) $set->config, 'official_indexed' => false]])->save();
+        $set->refresh();
+    }
+
+    auth()->logout();
+
+    expect(array_column(app(GameProjectionService::class)->playableGames($set), 'game_key'))->toEqualCanonicalizing($playableAs);
+
+    $expected = ['/uz/games/'.$set->uuid => [$layoutTag]];
+
+    foreach ($playableAs as $game) {
+        $expected['/uz/games/'.str_replace('_', '-', $game).'/'.$set->uuid] = [in_array($game, ['grouping', 'tickets'], true) ? $layoutTag : $ownTag];
+    }
+
+    $served = [];
+
+    foreach (array_keys($expected) as $path) {
+        $html = $this->get($path)->assertOk()->getContent();
+        preg_match_all('/<meta name="robots" content="([^"]*)">/', $html, $tags);
+        $served[$path] = $tags[1];
+    }
+
+    expect($served)->toBe($expected);
+})->with([
+    'true or false' => ['true_false', ['true_false', 'tug_of_war', 'baraban', 'jeopardy', 'grouping', 'tickets']],
+    'jeopardy' => ['jeopardy', ['jeopardy', 'tug_of_war', 'baraban', 'match_pairs', 'true_false', 'grouping', 'tickets']],
+    'odd one out' => ['odd_one_out', ['odd_one_out']],
+])->with([
+    'not indexed' => [false, 'noindex, nofollow', 'noindex, nofollow'],
+    'ordinary' => [true, 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1', 'index, follow, max-snippet:160'],
+]);
 
 it('marks a refused or missing page noindex even when indexing is on', function (): void {
     config(['edugames.seo.index' => true]);
