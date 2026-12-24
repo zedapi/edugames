@@ -21,6 +21,7 @@ const CHECK_TIMEOUT_MS = 15000;
 const DRAG_SLOP = 6;
 const SCROLL_SLOP = 10;
 const HOLD_MS = 200;
+const EDGE_REST_MS = 400;
 const TONES = ['emerald', 'blue', 'violet', 'amber', 'rose', 'cyan', 'lime', 'orange'];
 const PHOTO_SIZES = '(max-height: 479.98px) 44px, (min-width: 1024px) 32rem, calc(50vw - 1.5rem)';
 const GROWN_SIZES = '(min-height: 480px) max(32rem, calc(178vh - 44rem))';
@@ -145,6 +146,7 @@ class GroupingGame {
     bindControls() {
         this.root.querySelector('[data-restart]')?.addEventListener('click', () => this.restart());
         this.root.querySelector('[data-play-again]')?.addEventListener('click', () => this.playAgain());
+        this.root.querySelector('[data-modal-close]')?.addEventListener('click', () => this.closeModal());
         this.nodes.check?.addEventListener('click', () => {
             if (this.won) this.playAgain();
             else void this.checkAnswers();
@@ -407,7 +409,6 @@ class GroupingGame {
                         name.className = 'gg-card__label';
                         name.textContent = number;
                         image.after(name);
-                        card.dataset.label = number;
                     }
 
                     name.after(this.unavailableNote());
@@ -430,6 +431,12 @@ class GroupingGame {
                 label.className = 'gg-card__label';
                 renderRich(label, String(element.text || ''), { displayAuto: true });
                 card.append(label);
+            }
+
+            if (element.type === 'image' && !element.text) {
+                card.dataset.name = this.interpolate(this.labels.card_number, { number });
+                card.dataset.label = card.dataset.name;
+                card.setAttribute('aria-label', card.dataset.name);
             }
 
             const status = document.createElement('span');
@@ -482,6 +489,7 @@ class GroupingGame {
                 lastY: event.clientY,
                 holdTimer: null,
                 frame: null,
+                edgeSince: null,
             };
             this.pointerDrag = drag;
             card.setPointerCapture?.(event.pointerId);
@@ -582,13 +590,21 @@ class GroupingGame {
 
         const scroll = drag.moved ? this.autoScrollFor(lastX, lastY) : null;
 
-        if (scroll) {
+        if (!scroll) {
+            drag.edgeSince = null;
+
+            return;
+        }
+
+        drag.edgeSince ??= performance.now();
+
+        if (performance.now() - drag.edgeSince >= EDGE_REST_MS) {
             const before = scroll.node.scrollTop;
             scroll.node.scrollBy({ top: scroll.direction * 12, left: 0, behavior: 'auto' });
-            if (scroll.node.scrollTop !== before) {
-                drag.frame = requestAnimationFrame(() => this.runDragFrame());
-            }
+            if (scroll.node.scrollTop === before) return;
         }
+
+        drag.frame = requestAnimationFrame(() => this.runDragFrame());
     }
 
     isStacked() {
@@ -618,7 +634,7 @@ class GroupingGame {
 
         if (!overflows(node)) return null;
 
-        const edge = Math.min(72, (bottom - top) / 4);
+        const edge = Math.min(40, (bottom - top) / 6);
         const direction = y < top + edge ? -1 : (y > bottom - edge ? 1 : 0);
 
         return direction === 0 ? null : { node, direction };
@@ -732,7 +748,8 @@ class GroupingGame {
 
         card.classList.remove('is-correct', 'is-incorrect');
         card.querySelector('.gg-card__status')?.replaceChildren();
-        card.removeAttribute('aria-label');
+        if (card.dataset.name) card.setAttribute('aria-label', card.dataset.name);
+        else card.removeAttribute('aria-label');
     }
 
     async checkAnswers() {

@@ -811,7 +811,7 @@ test('a card reached by keyboard is never left behind the group bar', async ({ p
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, 'uz');
 
-    for (const [board, width, height] of [['uz', 390, 844], ['uz', 320, 568], ['uz', 740, 360], ['uz_many', 390, 844], ['uz_many', 320, 568], ['uz_image', 320, 568]]) {
+    for (const [board, width, height] of [['uz', 390, 844], ['uz', 640, 512], ['uz', 320, 568], ['uz', 740, 360], ['uz_many', 390, 844], ['uz_many', 320, 568], ['uz_image', 320, 568]]) {
         await page.context().unrouteAll();
         await page.setViewportSize({ width, height });
         await open(page, board);
@@ -1046,4 +1046,149 @@ test('empty groups give their photos the tray until the first card lands', async
     await page.locator('[data-view-settings]').click();
     await page.locator('[data-restart]').click();
     await settled(true);
+});
+
+const NAMES = ['Uy hayvonlari', 'Yovvoyi hayvonlar', 'Umurtqasizlar', 'Umurtqalilar', 'Существительные', 'Прилагательные', 'Местоимения', 'Haustiere auf dem Bauernhof', 'Sustantivos'];
+const splitWords = (page) => page.evaluate(() => [...document.querySelectorAll('.gg-tile__name, .gg-group__title')].flatMap((node) => {
+    if (!node.getClientRects().length) return [];
+
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const split = [];
+
+    while (walker.nextNode()) {
+        const text = walker.currentNode;
+
+        for (const match of text.textContent.matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(text, match.index);
+            range.setEnd(text, match.index + match[0].length);
+            const boxes = [...range.getClientRects()].filter((box) => box.width > 1);
+            const lines = new Set(boxes.map((box) => Math.round(box.top))).size;
+
+            if (lines > 1) split.push(`${match[0]} in ${node.clientWidth}px`);
+        }
+    }
+
+    return split;
+}));
+
+for (const [board, size] of [['uz_plain2', 2], ['uz_plain3', 3], ['ru_plain2', 2], ['ru_plain3', 3]]) {
+    test(`no group name breaks inside a word without photos (${board})`, async ({ page }) => {
+        test.setTimeout(90000);
+        const split = [];
+
+        for (let first = 0; first < NAMES.length; first += size) {
+            FIXTURE.boards[`${board}_named`] = FIXTURE.boards[board].replace(/(data-game-payload>)(.*?)(<\/script>)/s, (match, open, json, close) => {
+                const payload = JSON.parse(json);
+                payload.groups.forEach((group, index) => {
+                    group.name = NAMES[(first + index) % NAMES.length];
+                });
+
+                return open + JSON.stringify(payload) + close;
+            });
+            await page.context().unrouteAll();
+            await page.setViewportSize({ width: 390, height: 844 });
+            await open(page, `${board}_named`);
+
+            for (const [width, height] of [[320, 568], [360, 800], [390, 844], [768, 1024], [820, 1180], [740, 360], [844, 390], [1024, 768], [1366, 768], [1440, 900]]) {
+                await page.setViewportSize({ width, height });
+
+                for (const count of ['0', '26']) {
+                    await frames(page);
+                    await page.locator('[data-group-count]').evaluateAll((nodes, value) => nodes.forEach((node) => {
+                        node.textContent = value;
+                    }), count);
+                    split.push(...(await splitWords(page)).map((word) => `${width}x${height} (${count}) ${word}`));
+                }
+            }
+        }
+
+        expect(split).toEqual([]);
+    });
+}
+
+test('a two group board without photos keeps four rows of cards on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, 'uz_plain2', { notice: false });
+
+    expect((await page.locator('.gg-bar').boundingBox()).height).toBeLessThanOrEqual(115);
+    await expect.poll(() => reachable(poolCards(page))).toBeGreaterThanOrEqual(12);
+});
+
+test('a card dragged to a group near the edge lands in it, and resting at the edge scrolls', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await open(page, 'uz_many', { notice: false });
+    const scroller = page.locator('.gg-groups');
+    const drag = async (id, point) => {
+        const from = await centre(card(page, id));
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(point.x, point.y, { steps: 4 });
+    };
+    const [first, second] = await poolCards(page).evaluateAll((nodes) => nodes.map((node) => node.dataset.elementId));
+    const box = await scroller.boundingBox();
+    const near = { x: box.x + box.width / 4, y: box.y + box.height - 12 };
+    const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('[data-group-key]').dataset.groupKey, near);
+
+    await drag(first, near);
+    await frames(page);
+    await page.mouse.up();
+    await expect(page.locator(`.gg-group[data-group-key="${under}"] [data-element-id="${first}"]`)).toHaveCount(1);
+    expect(await scroller.evaluate((node) => node.scrollTop)).toBe(0);
+
+    await drag(second, near);
+    await expect.poll(() => scroller.evaluate((node) => node.scrollTop)).toBeGreaterThan(100);
+    await page.mouse.up();
+});
+
+test('the win dialog has a close button after play again in the focus order', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await stubCheck(page, graded(() => true));
+    await open(page, 'uz', { notice: false });
+    await placeAll(page);
+    await check(page).click();
+    await expect(page.locator('[data-play-again]')).toBeFocused();
+    const close = page.locator('[data-modal-close]');
+    const box = await close.boundingBox();
+    expect([box.width, box.height]).toEqual([44, 44]);
+    await expect(close).toHaveAttribute('aria-label', /\S/);
+    await close.click();
+
+    await expect(page.locator('[data-modal]')).toBeHidden();
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+});
+
+for (const [width, height] of [[740, 360], [844, 390]]) {
+    test(`a long group name is whole on a sideways phone at ${width}x${height}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await open(page, 'de', { notice: false });
+
+        for (const title of await page.locator('.gg-group__title').all()) {
+            expect(await title.evaluate((node) => [node.scrollHeight - node.clientHeight, parseFloat(getComputedStyle(node).fontSize) >= 16])).toEqual([0, true]);
+        }
+
+        await expect.poll(() => reachable(poolCards(page))).toBeGreaterThanOrEqual(2);
+    });
+}
+
+test('a picture without a caption is named by its position and keeps the name after a mark is cleared', async ({ page }) => {
+    await stubCheck(page, graded(() => false));
+    await open(page, 'uz_image');
+    const { elements, labels } = payloadOf('uz_image');
+    const bare = card(page, elements[2].id);
+    const position = await bare.evaluate((node) => [...node.parentElement.children].indexOf(node) + 1);
+    const name = labels.card_number.replace(':number', position);
+
+    await expect(bare).toHaveAttribute('aria-label', name);
+
+    for (const id of elements.map((element) => element.id)) {
+        await card(page, id).click();
+        await panelTarget(page, 0).or(tile(page, 0)).filter({ visible: true }).click();
+    }
+
+    await check(page).click();
+    await expect(bare).toHaveAttribute('aria-label', `${name}. ${labels.incorrect_state}`);
+    await bare.click();
+    await panelTarget(page, 1).or(tile(page, 1)).filter({ visible: true }).click();
+    await expect(bare).toHaveAttribute('aria-label', name);
 });

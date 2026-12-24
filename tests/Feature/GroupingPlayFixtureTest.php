@@ -291,6 +291,18 @@ function groupingPlayContents(): array
         'elements' => groupingPlayElements(['Olma', 'Sabzi', 'Qovun', 'Nok', 'Piyoz', 'Tarvuz', 'Uzum', 'Karam', 'Oshqovoq', 'Anor', 'Bodring', 'Handalak']),
     ];
 
+    foreach ([
+        'uz_plain2' => ['Umurtqasizlar', 'Umurtqalilar'],
+        'uz_plain3' => ['Uy hayvonlari', 'Yovvoyi hayvonlar', 'Umurtqasizlar'],
+        'ru_plain2' => ['Существительные', 'Прилагательные'],
+        'ru_plain3' => ['Существительные', 'Прилагательные', 'Местоимения'],
+    ] as $board => $names) {
+        $contents[$board] = [
+            'groups' => array_map(static fn (int $i): array => groupingPlayGroup($i, $names[$i], $colors[$i]), array_keys($names)),
+            'elements' => groupingPlayWords(),
+        ];
+    }
+
     $contents['uz_empty'] = ['groups' => [groupingPlayGroup(0, 'Mevalar', 'rose')], 'elements' => []];
     $contents['uz_gate'] = $contents['uz'];
     $contents['uz_note'] = $contents['uz'];
@@ -347,6 +359,11 @@ it('keeps the grouping play fixture equal to the rendered screen', function (): 
     }
 
     $uz = $render('uz', $set);
+    $ru = $render('ru', groupingPlaySet(GameContentService::GAME_GROUPING, '00000000-0000-4000-8000-000000000040', 'ru'));
+
+    foreach (['uz_plain2' => $uz, 'uz_plain3' => $uz, 'ru_plain2' => $ru, 'ru_plain3' => $ru] as $board => $html) {
+        $boards[$board] = groupingPlayBoard($html, $contents[$board]);
+    }
 
     foreach (['uz_many', 'uz_long', 'uz_image', 'uz_three', 'uz_empty'] as $state) {
         $boards[$state] = groupingPlayBoard($uz, $contents[$state]);

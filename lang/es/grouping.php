@@ -24,7 +24,7 @@ return [
         'check_unavailable' => 'Ahora no se puede comprobar. Inténtalo en un momento.', 'check_stale' => 'Esta página ya no está al día. Vuelve a cargarla.', 'placed_cards' => 'Tarjetas colocadas', 'request_failed' => 'No hubo respuesta. Revisa la conexión y reintenta.',
         'home' => 'Inicio', 'fullscreen' => 'Pantalla completa', 'exit_fullscreen' => 'Salir de pantalla completa', 'settings' => 'Ajustes de vista', 'sound_on' => 'Sonido activado', 'sound_off' => 'Sonido desactivado',
         'complete_title' => 'Todas las tarjetas están bien agrupadas', 'complete_text' => 'Actividad completada.', 'again' => 'Jugar otra vez', 'back' => 'Volver al conjunto',
-        'empty_title' => 'El juego no está listo', 'empty_text' => 'Se necesitan al menos dos grupos y dos tarjetas.',
+        'card_number' => 'Tarjeta :number', 'empty_title' => 'El juego no está listo', 'empty_text' => 'Se necesitan al menos dos grupos y dos tarjetas.',
     ],
     'validation' => [
         'group_unique' => 'Los nombres de grupo deben ser únicos.', 'group_invalid' => 'Seleccione un grupo existente.', 'text_required' => 'Introduzca el texto.',
