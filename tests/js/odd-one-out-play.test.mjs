@@ -67,20 +67,73 @@ const find = (node, predicate) => {
     return null;
 };
 
-const question = (options) => ({ id: 1, prompt: 'Which?', imageUrl: '', options });
+const question = (options, extra = {}) => ({ id: 1, prompt: 'Which?', imageUrl: '', options, ...extra });
 
 describe('Odd One Out play: an image-only item', () => {
-    const render = (options) => {
+    const render = (options, extra = {}) => {
         const { play } = harness();
-        play.questions = [question(options)];
+        play.questions = [question(options, extra)];
         play.index = 0;
         play.renderQuestion(false);
 
-        return find(play.stage, (n) => n.className === 'oo-grid');
+        return {
+            card: play.stage.children[0],
+            grid: find(play.stage, (n) => n.className.split(' ').includes('oo-grid')),
+        };
     };
 
+    it('marks the card and the grid as a picture question so the four cards share one screen', () => {
+        const pictures = render([
+            { id: 1, text: '', imageUrl: '/a.png' },
+            { id: 2, text: '', imageUrl: '/b.png' },
+        ]);
+
+        assert.equal(pictures.card.className, 'oo-card oo-card--images');
+        assert.equal(pictures.grid.className, 'oo-grid oo-grid--images');
+
+        const words = render([
+            { id: 1, text: 'cat', imageUrl: '' },
+            { id: 2, text: 'dog', imageUrl: '' },
+        ]);
+
+        assert.equal(words.card.className, 'oo-card');
+        assert.equal(words.grid.className, 'oo-grid');
+    });
+
+    it('marks a question whose every picture is missing, and one that only the question itself illustrates', () => {
+        const missing = render([
+            { id: 1, text: '', imageUnavailable: true },
+            { id: 2, text: '', imageUnavailable: true },
+        ]);
+
+        assert.equal(missing.card.className, 'oo-card oo-card--images');
+        assert.equal(missing.grid.className, 'oo-grid oo-grid--images');
+
+        const illustrated = render(
+            [
+                { id: 1, text: 'cat', imageUrl: '' },
+                { id: 2, text: 'dog', imageUrl: '' },
+            ],
+            { imageUrl: '/question.png' },
+        );
+
+        assert.equal(illustrated.card.className, 'oo-card oo-card--images');
+        assert.equal(illustrated.grid.className, 'oo-grid oo-grid--images');
+
+        const lostIllustration = render(
+            [
+                { id: 1, text: 'cat', imageUrl: '' },
+                { id: 2, text: 'dog', imageUrl: '' },
+            ],
+            { imageUnavailable: true },
+        );
+
+        assert.equal(lostIllustration.card.className, 'oo-card oo-card--images');
+        assert.equal(lostIllustration.grid.className, 'oo-grid oo-grid--images');
+    });
+
     it('names a picture item by its position and appends the unavailable note when the server flags it', () => {
-        const grid = render([
+        const { grid } = render([
             { id: 1, text: '', imageUrl: '/a.png' },
             { id: 2, text: '', imageUnavailable: true },
         ]);
@@ -90,7 +143,7 @@ describe('Odd One Out play: an image-only item', () => {
     });
 
     it('swaps a picture that fails to load for the unavailable note and names the item with it', () => {
-        const grid = render([{ id: 1, text: '', imageUrl: '/a.png' }]);
+        const { grid } = render([{ id: 1, text: '', imageUrl: '/a.png' }]);
         const button = grid.children[0];
         const image = find(button, (n) => n.tagName === 'IMG');
 
