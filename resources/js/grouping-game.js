@@ -62,6 +62,8 @@ class GroupingGame {
         this.elements = Array.isArray(payload.elements) ? payload.elements : [];
         this.labels = payload.labels || {};
         this.checkUrl = String(root.dataset.checkUrl || '');
+        this.dayZone = String(payload.day_zone || '');
+        this.loadedDay = this.today();
         this.assignments = new Map();
         this.results = new Map();
         this.selectedId = null;
@@ -725,7 +727,8 @@ class GroupingGame {
     }
 
     async checkAnswers() {
-        if (this.checking) return;
+        const solved = this.results.size === this.elements.length && [...this.results.values()].every(Boolean);
+        if (this.checking || solved) return;
 
         if (this.assignments.size !== this.elements.length) {
             this.showNotice('assign_all');
@@ -745,7 +748,9 @@ class GroupingGame {
         this.updateControls();
 
         try {
-            ({ response } = await sendWithCsrfRetry((csrf) => this.postPlacements(csrf)));
+            ({ response } = await sendWithCsrfRetry((csrf) => (csrf && this.today() !== this.loadedDay
+                ? { response: { ok: false, status: 419 }, csrfMismatch: false }
+                : this.postPlacements(csrf))));
             results = response.ok ? (await response.json())?.data?.results : null;
         } catch {
             results = null;
@@ -789,6 +794,10 @@ class GroupingGame {
                 if (stillComplete) this.openModal();
             }, 450);
         }
+    }
+
+    today() {
+        return this.dayZone ? new Intl.DateTimeFormat('en-CA', { timeZone: this.dayZone }).format(new Date()) : '';
     }
 
     async postPlacements(csrf) {
@@ -994,6 +1003,8 @@ class GroupingGame {
     }
 
     openModal() {
+        if (!this.nodes.modal.hidden) return;
+
         this.won = true;
         this.updateControls();
         this.nodes.modal.hidden = false;

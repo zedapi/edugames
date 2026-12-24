@@ -24,7 +24,7 @@
                 'labels' => array_merge((array) __('grouping.play_ui'), [
                     'image_unavailable' => __('uploads.image_unavailable'),
                 ]),
-            ];
+            ] + array_filter(['day_zone' => $statementDayZone]);
         @endphp
         <script type="application/json" data-game-payload>@json($groupingPayload)</script>
 

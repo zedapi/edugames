@@ -904,3 +904,113 @@ test('after a win the main button plays again', async ({ page }) => {
     await expect(page.locator('[data-card-pool] .gg-card:focus')).toHaveCount(1);
     expect(requests).toHaveLength(1);
 });
+
+const withPayload = (name, change) => {
+    FIXTURE.boards[name] = FIXTURE.boards.uz.replace(/(data-game-payload>)(.*?)(<\/script>)/s, (match, open, json, close) => {
+        const payload = JSON.parse(json);
+        change(payload);
+
+        return open + JSON.stringify(payload).replaceAll('<', '\\u003C') + close;
+    });
+
+    return name;
+};
+
+test('a second press on a winning check sends nothing and leaves one dialog to close', async ({ page }) => {
+    const requests = await stubCheck(page, graded(() => true));
+    await open(page, 'uz', { notice: false });
+    await placeAll(page);
+    await check(page).click();
+    await expect(note(page)).toHaveText(TEXT.uz.right);
+    await check(page).click();
+
+    const dialog = page.locator('[data-modal] [role="dialog"]');
+    await expect(dialog).toBeVisible();
+    await page.waitForTimeout(600);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    expect(requests).toHaveLength(1);
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+    const before = await page.evaluate(() => document.activeElement.outerHTML);
+    await page.keyboard.press('Shift+Tab');
+    expect(await page.evaluate(() => document.activeElement.outerHTML)).not.toBe(before);
+});
+
+test('while a check is running a card stays where it is and a restart drops the late answer', async ({ page }) => {
+    const held = [];
+    await stubCheck(page, (route, body) => held.push(() => graded(() => false)(route, body)));
+    await open(page, 'uz');
+    const [first] = await placeAll(page);
+    await check(page).click();
+    await expect.poll(() => held.length).toBe(1);
+
+    await card(page, first).click();
+    await panelTarget(page, 1).click();
+    await expect(panel(page, 0).locator(`[data-element-id="${first}"]`)).toHaveCount(1);
+    await expect(page.locator('.gg-card[aria-pressed="true"]')).toHaveCount(0);
+
+    await page.locator('[data-view-settings]').click();
+    await page.locator('[data-restart]').click();
+    const answered = page.waitForResponse('**/check');
+    await held[0]();
+    await answered;
+    await frames(page);
+
+    await expect(poolCards(page)).toHaveCount(26);
+    await expect(page.locator('.gg-card.is-correct, .gg-card.is-incorrect')).toHaveCount(0);
+    await expect(note(page)).toHaveText(TEXT.uz.start);
+});
+
+for (const [name, board, loaded, lapsed, sent, key] of [
+    ['a plain board is reposted after a new token even past midnight', () => 'uz', '2030-01-01T23:59:00+05:00', '2030-01-02T00:01:00+05:00', 2, 'wrong'],
+    ['a statement board is reposted after a new token on the same day', () => withPayload('uz_day', (payload) => { payload.day_zone = 'Asia/Tashkent'; }), '2030-01-01T20:00:00+05:00', '2030-01-01T23:00:00+05:00', 2, 'wrong'],
+    ['a statement board is not reposted on another day', () => withPayload('uz_day', (payload) => { payload.day_zone = 'Asia/Tashkent'; }), '2030-01-01T23:59:00+05:00', '2030-01-02T00:01:00+05:00', 1, 'check_stale'],
+]) {
+    test(name, async ({ page }) => {
+        const tokens = [];
+        await page.clock.install({ time: new Date(loaded) });
+        await open(page, board());
+        await page.route('**/session-token', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"token":"fresh"}' }));
+        await page.route('**/check', (route) => {
+            tokens.push(route.request().headers()['x-csrf-token']);
+
+            return tokens.length === 1
+                ? route.fulfill({ status: 419, contentType: 'application/json', body: '{}' })
+                : graded(() => false)(route, route.request().postDataJSON());
+        });
+        await placeAll(page);
+        await page.clock.setSystemTime(new Date(lapsed));
+        await check(page).click();
+
+        await expect(note(page)).toHaveText(TEXT.uz[key]);
+        expect(tokens).toEqual(['harness', 'fresh'].slice(0, sent));
+    });
+}
+
+test('markup in a group or card name is shown as text', async ({ page }) => {
+    const hostile = '<img src=x onerror="window.pwned=1"><b>Mushuk</b>';
+    await open(page, withPayload('uz_html', (payload) => {
+        payload.groups[0].name = hostile;
+        payload.elements[0].text = hostile;
+    }));
+    const id = payloadOf('uz').elements[0].id;
+
+    await expect(card(page, id).locator('.gg-card__label')).toHaveText(hostile);
+    await expect(panel(page, 0).locator('.gg-group__title')).toHaveText(hostile);
+    await expect(tile(page, 0).locator('.gg-tile__name')).toHaveText(hostile);
+    await expect(page.locator('.gg-card b, .gg-group b, .gg-tile b, img[src="x"]')).toHaveCount(0);
+    expect(await page.evaluate(() => window.pwned)).toBeUndefined();
+});
+
+test('the other fixture boards open without a sideways scroll and show the check', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+
+    for (const board of ['uz_note', 'uz_long', 'uz_image', 'uz_three']) {
+        await page.context().unrouteAll();
+        await open(page, board);
+
+        expect(await page.evaluate(() => [document.documentElement, document.querySelector('.gg-stage')].map((node) => node.scrollWidth - node.clientWidth)), board).toEqual([0, 0]);
+        await expect(check(page), board).toBeInViewport({ ratio: 1 });
+    }
+});

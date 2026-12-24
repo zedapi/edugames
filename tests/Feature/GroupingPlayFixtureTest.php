@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Games\GameContentService;
 use Database\Seeders\EducationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -146,11 +147,11 @@ function groupingPlayBoard(string $html, array $content): string
         '/(<script type="application\/json" data-game-payload>)(.*?)(<\/script>)/s',
         function (array $match) use ($content): string {
             $payload = json_decode($match[2], true, flags: JSON_THROW_ON_ERROR);
-            expect(array_keys($payload))->toEqualCanonicalizing([...array_keys($content), 'labels'])
+            expect(array_keys(Arr::except($payload, 'day_zone')))->toEqualCanonicalizing([...array_keys($content), 'labels'])
                 ->and(array_keys($payload['groups'][0]))->toEqualCanonicalizing(array_keys(groupingPlayGroup(0, '', '')))
                 ->and(array_keys($payload['elements'][0]))->toEqualCanonicalizing(array_keys(groupingPlayElement(0, '')));
 
-            $payload = [...$content, 'labels' => $payload['labels']];
+            $payload = [...$content, 'labels' => $payload['labels'], ...Arr::only($payload, 'day_zone')];
 
             return $match[1].json_encode($payload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT).$match[3];
         },
