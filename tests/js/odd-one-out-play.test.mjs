@@ -76,11 +76,32 @@ describe('Odd One Out play: an image-only item', () => {
         play.index = 0;
         play.renderQuestion(false);
 
-        return find(play.stage, (n) => n.className === 'oo-grid');
+        return {
+            card: play.stage.children[0],
+            grid: find(play.stage, (n) => n.className.split(' ').includes('oo-grid')),
+        };
     };
 
+    it('marks the card and the grid as a picture question so the four cards share one screen', () => {
+        const pictures = render([
+            { id: 1, text: '', imageUrl: '/a.png' },
+            { id: 2, text: '', imageUrl: '/b.png' },
+        ]);
+
+        assert.equal(pictures.card.className, 'oo-card oo-card--images');
+        assert.equal(pictures.grid.className, 'oo-grid oo-grid--images');
+
+        const words = render([
+            { id: 1, text: 'cat', imageUrl: '' },
+            { id: 2, text: 'dog', imageUrl: '' },
+        ]);
+
+        assert.equal(words.card.className, 'oo-card');
+        assert.equal(words.grid.className, 'oo-grid');
+    });
+
     it('names a picture item by its position and appends the unavailable note when the server flags it', () => {
-        const grid = render([
+        const { grid } = render([
             { id: 1, text: '', imageUrl: '/a.png' },
             { id: 2, text: '', imageUnavailable: true },
         ]);
@@ -90,7 +111,7 @@ describe('Odd One Out play: an image-only item', () => {
     });
 
     it('swaps a picture that fails to load for the unavailable note and names the item with it', () => {
-        const grid = render([{ id: 1, text: '', imageUrl: '/a.png' }]);
+        const { grid } = render([{ id: 1, text: '', imageUrl: '/a.png' }]);
         const button = grid.children[0];
         const image = find(button, (n) => n.tagName === 'IMG');
 
