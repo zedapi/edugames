@@ -312,3 +312,10 @@ it('leaves a first terminal purchase as a new one', function (): void {
     expect(data_get($intent->metadata, 'change_type'))->toBe('new')
         ->and(rowOf($payment)->current_period_ends_at->equalTo($this->now->copy()->addMonths(3)))->toBeTrue();
 });
+
+it('names the spent allowance before the upgrade that carried the payment', function (): void {
+    [$user, $plus] = upgradedBuyer();
+    Tests\Feature\Billing\RefundRequestTestSupport::scenario(user: $user, status: PaymentStatus::Refunded->value, paidAt: now()->subMonth());
+
+    expect(app(SupportRefundRequestService::class)->eligibility($user, $plus)->code)->toBe(RefundEligibility::CODE_ALLOWANCE_SPENT);
+});

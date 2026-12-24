@@ -370,7 +370,7 @@ class AdminUserManagementService
                 return false;
             }
 
-            app(ProviderCancellationService::class)->request((int) $target->getKey());
+            $this->stopRenewals((int) $target->getKey());
 
             $rankingEntries = FreeGameRanking::query()
                 ->where('user_id', $target->getKey())

@@ -121,6 +121,7 @@ return [
     'account_delete_warning_profile' => 'Your profile and content will be deleted.',
     'account_delete_warning_content' => 'Uploaded files will be cleaned up.',
     'account_delete_warning_sessions' => 'Active sessions will end.',
+    'account_delete_warning_renewal' => 'Automatic renewal will be turned off.',
     'account_delete_warning_window' => 'You can restore the account with your password for :days days; after that your name, email and private materials are erased for good.',
     'account_delete_password_text' => 'Enter your current password.',
     'account_delete_google_text' => 'Confirm with this same Google account.',

@@ -218,8 +218,16 @@ return [
             'message' => 'Your subscription is active and all premium features are unlocked.',
         ],
         'withheld' => [
-            'title' => 'Plan not activated',
-            'message' => 'Payment received, but the plan was not activated. Please contact support.',
+            'title' => 'This payment did not activate a plan',
+            'message' => 'Payment received, but this payment did not activate a plan. Please contact support.',
+        ],
+        'licence_deferred' => [
+            'title' => 'Payment not applied to the school licence yet',
+            'message' => 'Payment received, but it has not been applied to the school licence yet. Please contact support.',
+        ],
+        'overtaken' => [
+            'title' => 'Another payment went through',
+            'message' => 'You made another payment after opening this order, so it cannot be continued. If you have already paid for this order too, do not pay again: check your payments, and contact support if one is missing.',
         ],
         'pending' => [
             'title' => 'Confirming payment',
@@ -292,7 +300,8 @@ return [
         'activation_method' => 'Activation method',
         'activation_security_action' => 'If you did not expect this activation, contact support.',
         'account_holder' => 'Account holder',
-        'activation_withheld' => 'Payment received, but the plan was not activated. Please contact support.',
+        'activation_withheld' => 'Payment received, but this payment did not activate a plan. Please contact support.',
+        'licence_deferred' => 'Payment received, but it has not been applied to the school licence yet. Please contact support.',
         'note' => 'The features included in your plan are now active.',
         'security_title' => 'Security notice',
         'security_copy' => 'This payment is securely protected. We do not store card data.',
@@ -443,6 +452,7 @@ return [
     ],
     'errors' => [
         'payment_session_expired' => 'This payment can no longer be continued. Start a new one.',
+        'order_overtaken' => 'Another payment of yours went through after this order was opened. Check your plan before paying again.',
         'plan_not_found' => 'Plan not found.',
         'provider_not_configured' => 'The selected payment method is temporarily unavailable. Choose another method or contact support.',
         'provider_subscription_unknown' => 'The payment provider does not recognise this subscription, so its management page could not be opened. Retrying will not help — please contact support.',

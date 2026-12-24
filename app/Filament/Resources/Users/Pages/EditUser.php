@@ -157,6 +157,7 @@ class EditUser extends EditRecord
                 }),
             DeleteAction::make()
                 ->icon('heroicon-o-trash')
+                ->modalDescription(fn (): string => __('filament-actions::modal.confirmation').' '.__('admin.users.delete_renewal_note'))
                 ->using(function (User $record): bool {
                     try {
                         return app(AdminUserManagementService::class)->softDeleteByAdmin(auth()->user(), $record);

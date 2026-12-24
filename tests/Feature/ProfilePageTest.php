@@ -88,6 +88,7 @@ it('renders realtime client side validation hooks for profile details and email 
         ->assertSee(':disabled="!canRequestEmailCode()"', false)
         ->assertSee(':disabled="!canVerifyEmailCode()"', false)
         ->assertSee(__('profile.account_delete_card_title'))
+        ->assertSee(__('profile.account_delete_warning_renewal'))
         ->assertSee('@click="openAccountDeleteModal"', false)
         ->assertSee('x-show="accountDeleteModalOpen"', false)
         ->assertSee('@submit.prevent="deleteAccount"', false)

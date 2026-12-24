@@ -147,9 +147,21 @@ class PaymentHistoryController extends Controller
             ->first();
 
         $state = $this->resolveResultState($intent);
+        $reconsidered = ['pending', 'expired', 'cancelled', 'failed'];
+
+        if ($intent !== null && in_array($state, $reconsidered, true)) {
+            $verdict = $checkout->returnState($intent);
+
+            if ($verdict !== $state) {
+                $intent = $intent->fresh(['plan.features', 'provider', 'payment', 'subscription']);
+                $current = $this->resolveResultState($intent);
+                $state = in_array($current, $reconsidered, true) ? $verdict : $current;
+            }
+        }
+
         $payment = $intent?->payment;
 
-        if (in_array($state, ['paid', 'withheld'], true) && $intent instanceof PaymentIntent && ! $impersonation->isActive($request)) {
+        if (in_array($state, ['paid', 'withheld', 'licence_deferred'], true) && $intent instanceof PaymentIntent && ! $impersonation->isActive($request)) {
             AnalyticsGoals::queueCheckoutPaid((string) $intent->public_id);
         }
 
@@ -161,6 +173,7 @@ class PaymentHistoryController extends Controller
             'subscription' => $intent?->subscription,
             'payment' => $payment,
             'resumable' => $state === 'pending' && $intent !== null && $checkout->isResumable($intent),
+            'restartable' => $state === 'pending' && $intent !== null && ! $checkout->chargeMayBeInFlight($intent),
         ]);
     }
 
@@ -194,7 +207,11 @@ class PaymentHistoryController extends Controller
         }
 
         return match ((string) $intent->status) {
-            'paid' => data_get($intent->metadata, CheckoutService::ACTIVATION_WITHHELD) === true ? 'withheld' : 'paid',
+            'paid' => match (true) {
+                data_get($intent->metadata, CheckoutService::ACTIVATION_WITHHELD) === true => 'withheld',
+                app(CheckoutService::class)->licenceActivationDeferred($intent) => 'licence_deferred',
+                default => 'paid',
+            },
             'failed' => 'failed',
             'cancelled' => 'cancelled',
             'expired' => 'expired',

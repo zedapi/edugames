@@ -431,14 +431,14 @@ class SupportRefundRequestService
             return RefundEligibility::refuse(RefundEligibility::CODE_ALREADY_REQUESTED, $deadline);
         }
 
-        if ($carriedIntoUpgrade()) {
-            return RefundEligibility::refuse(RefundEligibility::CODE_CARRIED_INTO_UPGRADE, $deadline);
-        }
-
         // Reached only after the status check above, so this payment is Paid and can
         // never be the refunded row the lifetime allowance is counted against.
         if ($allowanceIsSpent()) {
             return RefundEligibility::refuse($this->allowanceRefusalCode($payment), $deadline);
+        }
+
+        if ($carriedIntoUpgrade()) {
+            return RefundEligibility::refuse(RefundEligibility::CODE_CARRIED_INTO_UPGRADE, $deadline);
         }
 
         if ($hasOpenRequest()) {
