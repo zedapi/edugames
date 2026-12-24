@@ -39,6 +39,26 @@ import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
       selected: "Selected",
       close: "Close",
     },
+    de: {
+      trigger: "Musik",
+      triggerMetaFallback: "Audio wählen",
+      title: "Musik",
+      preview: "Anhören",
+      pause: "Pause",
+      select: "Auswählen",
+      selected: "Ausgewählt",
+      close: "Schließen",
+    },
+    es: {
+      trigger: "Música",
+      triggerMetaFallback: "Elegir audio",
+      title: "Música",
+      preview: "Escuchar",
+      pause: "Pausa",
+      select: "Elegir",
+      selected: "Elegido",
+      close: "Cerrar",
+    },
   };
 
   TEXT.de = {
@@ -132,6 +152,9 @@ import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
   }
 
   function detectLang() {
+    var active = String(window.i18n?.currentLang || "");
+    if (TEXT[active]) return active;
+
     var settings = readSettings();
     var saved = String(settings.lang || "").trim().toLowerCase();
     if (TEXT[saved]) return saved;

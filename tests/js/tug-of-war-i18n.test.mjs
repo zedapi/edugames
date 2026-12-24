@@ -120,3 +120,31 @@ describe('tug-of-war page language', () => {
         });
     }
 });
+
+describe('tug-of-war music panel', () => {
+    const panel = readFileSync(new URL('../../resources/tug-of-war/audio-panel.js', import.meta.url), 'utf8');
+    const detectLang = panel.match(/ {2}function detectLang\(\) \{[\s\S]*?\n {2}\}\n/)[0];
+
+    const detect = (window) => vm.runInNewContext(`${detectLang}\ndetectLang();`, {
+        window,
+        TEXT: { uz: {}, ru: {} },
+        readSettings: () => ({ lang: 'uz' }),
+        document: { documentElement: { getAttribute: () => 'ru' } },
+    });
+
+    it('has every text in all five languages', () => {
+        const text = vm.runInNewContext(`(${panel.match(/var TEXT = (\{[\s\S]*?\n {2}\});/)[1]})`);
+        const keys = Object.keys(text.uz);
+
+        assert.deepEqual(Object.keys(text).sort(), ['de', 'en', 'es', 'ru', 'uz']);
+
+        for (const texts of Object.values(text)) {
+            assert.deepEqual(Object.keys(texts), keys);
+        }
+    });
+
+    it('speaks the language of the board, not the stored one', () => {
+        assert.equal(detect({ i18n: { currentLang: 'ru' } }), 'ru');
+        assert.equal(detect({}), 'uz');
+    });
+});
