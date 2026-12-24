@@ -3331,3 +3331,488 @@ html.dark .lang-menu .lang-btn.active {
     transition: none;
   }
 }
+
+/* A phone held on its side has the width for three columns and no height to spare. The
+   same query is read by script.js, which picks the answers' columns and their size. */
+@media (orientation: landscape) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+  body {
+    --gpt-height: 44px;
+    --game-play-topbar-block: calc(var(--gpt-height) + env(safe-area-inset-top, 0px));
+    --board-gap: 8px;
+    --board-max-height: 100%;
+    --panel-radius: 16px;
+    --arena-media-padding: 4px;
+    --arena-pull-travel: 8px;
+    --arena-video-shift: 0px;
+    --arena-win-video-shift: 0px;
+  }
+
+  .game-shell {
+    padding:
+      6px
+      max(8px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom), var(--gvc-consent-clearance))
+      max(8px, env(safe-area-inset-left));
+  }
+
+  .game-board {
+    grid-template-columns: minmax(0, 1fr) minmax(136px, 24vw) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'left arena right';
+  }
+
+  .arena-container {
+    margin-bottom: 48px;
+    padding: 6px;
+  }
+
+  .timer-display {
+    top: 16px;
+    padding: 3px 12px;
+    font-size: 16px;
+  }
+
+  body:not(.tug-modal-open, .is-tug-game-over) .view-controls {
+    --gvc-size: 40px;
+    --gvc-size-sm: 40px;
+    --gvc-offset-bottom: max(6px, env(safe-area-inset-bottom), var(--gvc-consent-clearance));
+    inset-inline: 0;
+    width: max-content;
+    margin-inline: auto;
+  }
+
+  .view-controls-panel {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .view-controls:not(.is-collapsed) .view-controls-panel > * {
+    pointer-events: auto;
+  }
+
+  body:not(.tug-modal-open, .is-tug-game-over) .view-controls-panel {
+    bottom: calc(100% + var(--gvc-gap));
+    left: calc(50% - 50vw + 12px);
+    width: calc(100vw - 24px);
+    justify-content: center;
+  }
+
+  .view-controls .game-bg-picker .game-bg-panel {
+    max-height: calc(100dvh - var(--game-bg-sheet-offset) - 8px);
+  }
+
+  /* Beside an open window the round buttons stand in a column of their own. */
+  body:is(.tug-modal-open, .is-tug-game-over) .view-controls {
+    --gvc-size: 40px;
+    --gvc-size-sm: 40px;
+    --gvc-offset-inline: max(8px, env(safe-area-inset-left));
+    --game-bg-sheet-offset: calc(50dvh - 18px);
+    top: 0;
+    bottom: 0;
+    height: max-content;
+    margin-block: auto;
+    flex-flow: column nowrap;
+  }
+
+  body:is(.tug-modal-open, .is-tug-game-over) .view-group--primary {
+    flex-direction: column;
+  }
+
+  body:is(.tug-modal-open, .is-tug-game-over) .view-controls-panel {
+    bottom: 0;
+    left: calc(100% + var(--gvc-gap));
+    width: calc(100vw - 72px);
+    justify-content: flex-start;
+  }
+
+  body:is(.tug-modal-open, .is-tug-game-over) .lang-menu {
+    bottom: 0;
+    inset-inline: calc(100% + var(--gvc-gap)) auto;
+    transform-origin: bottom left;
+  }
+
+  .winner-overlay {
+    padding:
+      48px
+      max(56px, env(safe-area-inset-right) + 48px)
+      calc(8px + var(--gvc-consent-clearance))
+      max(56px, env(safe-area-inset-left) + 48px);
+    background: rgba(15, 23, 42, 0.76);
+  }
+
+  /* The panels repeat the winner's name right behind the result. */
+  body.is-tug-game-over .calculator-panel > * {
+    visibility: hidden;
+  }
+
+  .winner-card {
+    width: min(680px, 100%);
+  }
+
+  .winner-card__shell {
+    padding: 0;
+  }
+
+  .winner-card__main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: center;
+    gap: 8px 20px;
+  }
+
+  .winner-actions {
+    grid-area: 1 / 2 / span 2;
+    gap: 8px;
+  }
+
+  .winner-action-btn {
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+
+  .winner-card__hero,
+  .winner-card__copy {
+    gap: 2px;
+  }
+
+  .trophy-animation {
+    display: none;
+  }
+
+  .winner-title {
+    font-size: 26px;
+    overflow-wrap: anywhere;
+  }
+
+  .winner-message {
+    font-size: 14px;
+  }
+
+  .winner-scoreline {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .winner-scoreline__team {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .winner-scoreline__value {
+    width: 52px;
+    height: 48px;
+    border-radius: 14px;
+    font-size: 28px;
+  }
+
+  .winner-scoreline__label {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .modal-overlay {
+    padding:
+      8px
+      max(56px, env(safe-area-inset-right) + 48px)
+      8px
+      max(56px, env(safe-area-inset-left) + 48px);
+  }
+
+  .modal-overlay > .modal-content,
+  #startScreen .start-modal {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  #startScreen .start-modal {
+    padding: 0 16px;
+  }
+
+  #startScreen .setup-header {
+    display: none;
+  }
+
+  #startScreen .setup-stepper {
+    align-items: center;
+    margin-bottom: 10px;
+    padding-top: 10px;
+  }
+
+  #startScreen .stepper-item {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  #startScreen .stepper-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+  }
+
+  #startScreen .stepper-line {
+    width: clamp(10px, 3vw, 40px);
+    min-width: 10px;
+    margin-top: 0;
+  }
+
+  #startScreen .setup-hint {
+    margin-bottom: 8px;
+  }
+
+  #startScreen .difficulty-buttons,
+  #startScreen .operation-buttons {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  #startScreen .difficulty-btn,
+  #startScreen .operation-btn {
+    grid-column: auto;
+    gap: 6px;
+    min-height: 48px;
+    padding: 4px 8px 4px 6px;
+  }
+
+  #startScreen .op-text {
+    font-size: 13px;
+  }
+
+  #startScreen .op-symbol {
+    width: 28px;
+    height: 28px;
+    flex: none;
+  }
+
+  #startScreen .setup-card-check {
+    top: 3px;
+    right: 3px;
+    width: 16px;
+    height: 16px;
+  }
+
+  #startScreen .difficulty-buttons--digits .difficulty-btn {
+    gap: 2px;
+    padding: 6px 8px;
+  }
+
+  #startScreen .digit-range {
+    font-size: 20px;
+    white-space: nowrap;
+  }
+
+  #startScreen .team-setup {
+    flex-direction: row;
+    gap: 12px;
+  }
+
+  #startScreen .team-box {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  #startScreen .setup-nav {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-top: 10px;
+    padding-block: 8px;
+    background: var(--bg-secondary);
+  }
+
+  .lang-menu {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 264px;
+    max-width: 264px;
+  }
+
+  .lang-menu .lang-btn {
+    min-height: 40px;
+  }
+
+  .lang-menu__title {
+    grid-column: 1 / -1;
+  }
+
+  body:not(.tug-modal-open, .is-tug-game-over) .lang-menu {
+    inset-inline: auto 0;
+    transform-origin: bottom right;
+  }
+
+  .problem-display {
+    flex: 0 1 auto;
+    height: auto;
+    min-height: 27cqh;
+    max-height: 46cqh;
+    margin: 4px 4px 0;
+    padding: 4px 8px;
+    gap: 8px;
+  }
+
+  .problem-display:has(+ .quiz-keypad[data-layout='stack']) {
+    min-height: min(27cqh, 100cqh - 188px);
+  }
+
+  .problem-display[data-has-image='true'] {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    height: 46cqh;
+  }
+
+  .problem-display[data-has-image='true'] > span {
+    flex: 1 1 50%;
+    width: auto;
+    min-width: 0;
+  }
+
+  .problem-image {
+    flex: 0 1 50%;
+    width: auto;
+    min-width: 0;
+    max-width: 50%;
+    max-height: 100%;
+    margin: 0;
+  }
+
+  .quiz-keypad,
+  .quiz-keypad[data-option-count] {
+    --quiz-row-min: 40px;
+    --quiz-option-gap: 6px;
+    --quiz-option-pad-x: 6px;
+    --quiz-option-pad-y: 2px;
+    --quiz-option-badge: 24px;
+    --quiz-option-badge-font: 12px;
+    --quiz-rows: 2;
+    --quiz-row-gap: 4px;
+    flex: 1 0 calc(var(--quiz-rows) * (var(--quiz-row-min) + var(--quiz-row-gap)) + 4px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--quiz-rows), minmax(0, 1fr));
+    gap: var(--quiz-row-gap);
+    padding: 4px;
+    overflow: hidden;
+  }
+
+  .quiz-keypad[data-layout='stack'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quiz-keypad[data-layout='stack'][data-option-count='3'] {
+    --quiz-rows: 3;
+  }
+
+  .quiz-keypad[data-layout='stack'][data-option-count='4'] {
+    --quiz-rows: 4;
+  }
+
+  .quiz-btn {
+    padding: var(--quiz-option-pad-y) var(--quiz-option-pad-x);
+    border-radius: var(--radius-sm);
+  }
+
+  .quiz-keypad:not([data-layout='stack']) .quiz-btn::before,
+  .quiz-keypad:not([data-layout='stack']) .quiz-btn::after {
+    display: none;
+  }
+
+  .quiz-btn-text {
+    line-height: 1.15;
+  }
+
+  body[data-game-mode='math'] .problem-display {
+    flex: 0 0 auto;
+    height: clamp(36px, 15cqh, 48px);
+    min-height: 0;
+    padding: 2px 8px;
+  }
+
+  body[data-game-mode='math'] .math-answer-display {
+    width: calc(100% - 8px);
+    height: clamp(28px, 12cqh, 40px);
+    margin: 4px;
+    padding: 0 8px;
+  }
+
+  body[data-game-mode='math'] .math-keypad,
+  body[data-game-mode='math'] .compare-keypad {
+    gap: 4px;
+    padding: 0 4px 4px;
+  }
+
+  body[data-game-mode='math'] .compare-keypad {
+    align-content: stretch;
+  }
+
+  body[data-game-mode='math'] .compare-btn {
+    min-height: 40px;
+  }
+
+  /* The lowest phones with the cookie notice open: four answers of 40px and two lines above. */
+  @container (max-height: 215px) {
+    .problem-display:has(+ .quiz-keypad[data-layout='stack']) {
+      min-height: 0;
+      margin: 2px 2px 0;
+      padding: 0 4px;
+      font-weight: 500;
+      line-height: 1.12;
+    }
+
+    .quiz-keypad[data-option-count] {
+      --quiz-row-gap: 3px;
+      padding-top: 2px;
+    }
+  }
+
+  /* The typed answer moves beside the question, and the keys spread over four columns. */
+  @container (max-height: 270px) {
+    body[data-game-mode='math'] .problem-display:has(~ .math-keypad:not([hidden])) {
+      width: calc(56% - 6px);
+      height: 40px;
+      margin-bottom: 4px;
+    }
+
+    body[data-game-mode='math'] .math-answer-display {
+      width: calc(44% - 6px);
+      height: 40px;
+      margin: -44px 4px 4px auto;
+    }
+
+    body[data-game-mode='math'] .math-keypad {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+    }
+  }
+}
+
+@media (orientation: landscape) and (max-height: 340px) and (min-aspect-ratio: 7/5) {
+  body {
+    --gpt-height: 40px;
+  }
+
+  .game-board {
+    grid-template-columns: minmax(0, 1fr) minmax(128px, 22vw) minmax(0, 1fr);
+  }
+
+  body:not(.tug-modal-open, .is-tug-game-over) .view-controls {
+    --gvc-gap: 4px;
+  }
+
+  #startScreen .team-box input {
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+
+  .game-shell {
+    padding-top: 4px;
+  }
+
+  .calculator-panel {
+    border-width: 1px;
+  }
+}

@@ -13,6 +13,18 @@ import {
 } from "./storage-keys.js";
 
 const MIN_TARGET_CSS_PX = 24;
+const SIDEWAYS_PHONE_QUERY =
+  "(orientation: landscape) and (max-height: 500px) and (min-aspect-ratio: 7/5)";
+const SIDEWAYS_FONT = { min: 12, option: 20, question: 20 };
+const SIDEWAYS_KEYPAD_PROPS = [
+  "--quiz-option-font",
+  "--quiz-option-min-font",
+  "--quiz-option-gap",
+  "--quiz-option-pad-x",
+  "--quiz-option-pad-y",
+  "--quiz-option-badge",
+  "--quiz-option-badge-font",
+];
 
 const i18n = window.i18n || {
   t(key) {
@@ -4300,6 +4312,11 @@ class TugOfWarGame {
     const buttons = Array.from(keypadEl.querySelectorAll(".quiz-btn"));
     if (!buttons.length) return;
 
+    if (this.isSidewaysPhone()) {
+      this.fitSidewaysPanel(side, keypadEl, buttons);
+      return;
+    }
+
     keypadEl.dataset.layout = this.resolveQuizOptionLayout(keypadEl, buttons);
 
     const metrics = this.getQuizOptionMetrics(keypadEl, buttons);
@@ -4317,6 +4334,83 @@ class TugOfWarGame {
       const label = btn.querySelector(".quiz-btn-text") || btn;
       this.fitTextToBox(label, btn, metrics.minFontPx);
     });
+  }
+
+  isSidewaysPhone() {
+    return window.matchMedia?.(SIDEWAYS_PHONE_QUERY).matches ?? false;
+  }
+
+  /*
+   * One size for the whole question, whole words only. Two by two gives the
+   * bigger targets and one column gives a long word its width, so both are
+   * tried and the one that reads larger is kept.
+   */
+  fitSidewaysPanel(side, keypadEl, buttons) {
+    SIDEWAYS_KEYPAD_PROPS.forEach((name) => keypadEl.style.removeProperty(name));
+
+    const labels = buttons.map((btn) => btn.querySelector(".quiz-btn-text") || btn);
+    const layouts = buttons.length === 4 ? ["grid", "stack"] : ["stack"];
+    const tried = layouts.map((layout) => {
+      keypadEl.dataset.layout = layout;
+      const questionPx = this.fitSidewaysQuestion(side);
+
+      return { layout, questionPx, optionPx: this.fitSidewaysLabels(labels, buttons) };
+    });
+    const best =
+      tried
+        .filter(({ questionPx, optionPx }) => questionPx && optionPx)
+        .sort((left, right) => right.optionPx - left.optionPx)[0] || null;
+
+    keypadEl.dataset.layout = best?.layout ?? layouts[0];
+    if (!this.fitSidewaysQuestion(side)) this.autoFitProblemText(side);
+
+    if (this.fitSidewaysLabels(labels, buttons)) return;
+
+    // No column is wide enough for the longest word: only that one is broken, never cut.
+    labels.forEach((label, index) => {
+      label.classList.toggle(
+        "is-force-wrap",
+        !this.textFits(label, buttons[index]),
+      );
+    });
+    this.fitSidewaysLabels(labels, buttons, 9);
+  }
+
+  fitSidewaysQuestion(side) {
+    const textEl = this.elements[`${side}ProblemText`];
+    const boxEl = this.elements[`${side}ProblemBox`];
+    if (!textEl || !boxEl) return SIDEWAYS_FONT.min;
+
+    textEl.classList.remove("is-force-wrap");
+
+    return this.largestFontPx(SIDEWAYS_FONT.min, SIDEWAYS_FONT.question, (px) => {
+      textEl.style.fontSize = `${px}px`;
+
+      return this.textFits(textEl, boxEl);
+    });
+  }
+
+  fitSidewaysLabels(labels, buttons, minPx = SIDEWAYS_FONT.min) {
+    const wholeWords = minPx === SIDEWAYS_FONT.min;
+    if (wholeWords) {
+      labels.forEach((label) => label.classList.remove("is-force-wrap"));
+    }
+
+    return this.largestFontPx(minPx, wholeWords ? SIDEWAYS_FONT.option : minPx + 3, (px) => {
+      labels.forEach((label) => {
+        label.style.fontSize = `${px}px`;
+      });
+
+      return labels.every((label, index) => this.textFits(label, buttons[index]));
+    });
+  }
+
+  largestFontPx(minPx, maxPx, fits) {
+    for (let px = maxPx; px > minPx; px -= 1) {
+      if (fits(px)) return px;
+    }
+
+    return fits(minPx) ? minPx : null;
   }
 
   resolveQuizOptionLayout(keypadEl, buttons) {
