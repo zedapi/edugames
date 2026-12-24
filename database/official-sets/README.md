@@ -37,7 +37,7 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 | `subject_code` | `subject_id` | Resolved through `education_subjects.code`. |
 | `grades` | `grade_ids` | **Grade numbers, not ids.** Resolved through `education_grades.number` (id = number + 1 today, never assume it). |
 | `level`, `cefr` | — | Repository metadata; surfaced to players only through `title` and `description`. |
-| `ranked` | `config.official_ranked` | Optional boolean, default `true`. `false` keeps the rounds of an odd-one-out set out of the leaderboards. |
+| `ranked` | `config.official_ranked` | Optional boolean, default `true`. `false` keeps the rounds of an odd-one-out set out of the leaderboards. Such a set is stored with `config.official_level` set to `null`, so a release that does not know the flag does not rank it either. |
 | `indexed` | `config.official_indexed` | Optional boolean, default `true`. `false` puts `noindex, nofollow` on the set page and on every play page of the set, and leaves the set out of the sitemap. |
 | `board_rows`, `point_step`, `categories` | same | Jeopardy only; `questions` count must equal `categories × board_rows`. |
 | test `prompt`, `options[4]`, `correct_option` | `questions.*.type=test`, `prompt`, `options.*.text`, `correct_option` | |

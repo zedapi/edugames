@@ -168,8 +168,8 @@ class OfficialSetImporter
 
         $plan['data'] = $data;
         $plan['hash'] = $hash;
-        $plan['level'] = $document['level'];
         $plan['ranked'] = $document['ranked'] ?? true;
+        $plan['level'] = $plan['ranked'] ? $document['level'] : null;
         $plan['indexed'] = $document['indexed'] ?? true;
         $plan['cover_path'] = $coverPath;
         $plan['cover_hash'] = $coverHash;

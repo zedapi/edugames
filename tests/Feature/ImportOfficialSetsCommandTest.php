@@ -507,6 +507,36 @@ it('keeps both flags when the owner edits an imported set in the builder', funct
         ]);
 });
 
+it('stores no level for an unranked set, reports it unchanged and restores the level once it is ranked again', function (): void {
+    $file = $this->setsDir.'/en-odd-one-out-animals.json';
+    $write = fn (array $flags) => writeOfficialSet($this->setsDir, officialSet('en-odd-one-out-animals', ['game_key' => 'odd_one_out', 'level' => 'medium', ...$flags]));
+    $status = fn (): string => app(OfficialSetImporter::class)->plan($file, $this->owner)['status'];
+    $import = fn () => $this->artisan('content:import-official-sets', ['path' => $file, '--apply' => true])->assertSuccessful();
+
+    $write(['ranked' => false]);
+    $import();
+    $set = officialSetsFor($this->owner)->sole();
+
+    expect($set->config)->toHaveKey('official_level')
+        ->and($set->config['official_level'])->toBeNull()
+        ->and($set->config['official_source'])->toBe('en-odd-one-out-animals')
+        ->and($status())->toBe('unchanged');
+
+    $write([]);
+    expect($status())->toBe('update');
+    $import();
+
+    expect($set->fresh()->config)->toMatchArray(['official_level' => 'medium', 'official_ranked' => true])
+        ->and($status())->toBe('unchanged');
+
+    $write(['ranked' => false]);
+    expect($status())->toBe('update');
+    $import();
+
+    expect($set->fresh()->config['official_level'])->toBeNull()
+        ->and($status())->toBe('unchanged');
+});
+
 it('refuses to re-create a set its owner deleted', function (): void {
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
     $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertSuccessful();
