@@ -415,8 +415,11 @@ html.dark .oo-item__image {
 }
 
 .oo-grid--images .oo-item__text {
-    flex: 0 0 auto;
     font-size: clamp(0.9375rem, min(1.8vw, 1.9vh), 1.25rem);
+}
+
+.oo-grid--images .oo-item--with-image .oo-item__text {
+    flex: 0 0 auto;
 }
 
 .oo-grid--images .oo-image-unavailable {
