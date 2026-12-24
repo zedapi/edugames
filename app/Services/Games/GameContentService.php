@@ -987,20 +987,16 @@ class GameContentService
         }
 
         $answer = (bool) ($payload['correct'] ?? false);
-        $contentType = ($payload['content_type'] ?? 'text') === 'image' ? 'image' : 'text';
+        $url = $this->questionImageUrl($item->media, $set, $locale);
+        $unavailable = $url === null && $this->mediaIsUnusable($item->media);
 
-        if ($contentType === 'image') {
-            $url = $this->questionImageUrl($item->media, $set, $locale);
-
+        if (($payload['content_type'] ?? 'text') === 'image' || $url !== null || $unavailable) {
             if ($url === null) {
                 $pending = $payload['pending_media_path'] ?? $payload['legacy_media'] ?? null;
                 $url = is_string($pending) && trim($pending) !== '' ? trim($pending) : null;
             }
 
             $caption = trim((string) $item->prompt);
-            // A picture the CDN will never serve loses the picture, not the question: the answer
-            // is still the answer, and the player is told the image is unavailable
-            $unavailable = $url === null && $this->mediaIsUnusable($item->media);
 
             if ($url === null && ! $unavailable) {
                 return null;
@@ -1013,7 +1009,7 @@ class GameContentService
                 'content_srcset' => $url === null ? '' : ($this->questionImageSrcset($item->media) ?? ''),
                 'content_width' => $url === null ? 0 : (MediaAssetUrl::dimensions($item->media)[0] ?? 0),
                 'content_height' => $url === null ? 0 : (MediaAssetUrl::dimensions($item->media)[1] ?? 0),
-                'image_unavailable' => $unavailable,
+                'image_unavailable' => $url === null,
                 'caption' => $caption !== '' ? $caption : null,
             ];
         }
