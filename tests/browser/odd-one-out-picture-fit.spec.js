@@ -249,4 +249,14 @@ test.describe('Odd One Out picture question on a hand-held screen held sideways'
         expect(geometry.overflow).toBe(0);
         expect(geometry.inside).toBe(geometry.total);
     });
+
+    test('keeps two columns for options that are words, so a word has room for its letters', async ({ page }) => {
+        await openHarness(page);
+
+        const geometry = await read(page, { optionPictures: false, optionText: 'Samarqand viloyati' }, 0);
+
+        expect(geometry.columns).toBe(2);
+        expect(geometry.spilled).toBe(0);
+        expect(geometry.clipped).toBe(0);
+    });
 });

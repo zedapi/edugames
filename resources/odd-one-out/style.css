@@ -446,7 +446,7 @@ html.dark .oo-item__image {
 }
 
 @media (max-height: 559.98px) and (min-width: 560px) and (pointer: coarse) {
-    .oo-grid--images {
+    .oo-grid--images:not(:has(.oo-item:not(.oo-item--with-image))) {
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
