@@ -3,7 +3,9 @@
 use App\Models\ReadingPassage;
 use App\Models\ReadingProbe;
 use App\Models\User;
+use App\Services\Reading\ReadingPassageService;
 use App\Services\Reading\ReadingPassageText;
+use App\Services\Reading\ReadingProbeScorer;
 use App\Services\Reading\ReadingProbeSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -285,6 +287,39 @@ it('refuses a correction that is not the reader\'s, late, or incomplete', functi
     $late = runEndCorrect($passage, $probe, runEndMarks(5))->assertStatus(403)->assertJsonPath('code', 'reading_correction_closed');
     expect($late->json('message'))->toContain('30 daqiqa')
         ->and(ReadingProbe::query()->sole()->getAttributes())->toBe($stored);
+});
+
+it('corrects nothing on a passage the reader may no longer read', function (): void {
+    $reader = User::factory()->create();
+    $this->actingAs($reader);
+    $passage = runEndPassage();
+    $probe = (string) runEndSubmit($passage, runEndStart($passage), runEndMarks(10))->assertOk()->json('data.probe_id');
+    $passage->update(['user_id' => User::factory()->create()->getKey(), 'visibility' => ReadingPassage::VISIBILITY_PRIVATE]);
+
+    runEndCorrect($passage, $probe, runEndMarks(5))->assertNotFound();
+    expect(ReadingProbe::query()->sole()->words_read)->toBe(10);
+});
+
+it('stores the counts of the marks it stores, when two corrections meet', function (): void {
+    $this->actingAs(User::factory()->create());
+    $passage = runEndPassage();
+    runEndSubmit($passage, runEndStart($passage), runEndMarks(33, 13))->assertOk();
+    $service = app(ReadingPassageService::class);
+    $scorer = app(ReadingProbeScorer::class);
+
+    // Both requests read the row before either wrote it.
+    $first = ReadingProbe::query()->sole();
+    $second = ReadingProbe::query()->sole();
+    $service->correctProbe($first, $scorer->score(runEndMarks(34, 12), 46, $first->elapsed_seconds));
+    $service->correctProbe($second, $scorer->score(array_reverse(array_map(
+        static fn (array $mark): array => ['index' => 45 - $mark['index'], 'state' => $mark['state']],
+        runEndMarks(33, 13),
+    )), 46, $second->elapsed_seconds));
+
+    $stored = ReadingProbe::query()->sole();
+    expect($stored->marks[0]['state'])->toBe('error')
+        ->and($stored->correct_count)->toBe(33)
+        ->and($stored->errors_count)->toBe(13);
 });
 
 it('tells the truth about who marked the words, in every language', function (string $locale, string $sentence): void {

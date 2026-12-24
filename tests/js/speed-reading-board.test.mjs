@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import vm from 'node:vm';
+import { isCsrfMismatch } from '../../resources/js/lib/csrf-session.js';
 import { SPEAK_FAILED, createBoardSpeech } from '../../resources/js/speech/board-speech.js';
 
 const source = readFileSync(new URL('../../resources/js/speed-reading.js', import.meta.url), 'utf8')
@@ -9,7 +10,7 @@ const source = readFileSync(new URL('../../resources/js/speed-reading.js', impor
     // imports are put in the context instead, because this harness runs it as a script
     .replace(/^import .*$/gm, '');
 
-function loadBoard(config = {}, { startOk = true, refusal = {}, submit = { wcpm: 42 }, storage = new Map(), now = { value: 1_000_000 }, offline = false, failure = null, speech = null, clock = null } = {}) {
+function loadBoard(config = {}, { startOk = true, refusal = {}, submit = { wcpm: 42 }, storage = new Map(), now = { value: 1_000_000 }, offline = false, failure = null, speech = null, clock = null, session = false } = {}) {
     const timers = [];
     const posted = [];
     // A timer keeps its due moment, so a case can either fire one by hand or let time pass.
@@ -81,6 +82,10 @@ function loadBoard(config = {}, { startOk = true, refusal = {}, submit = { wcpm:
                 return { ok: answer, status: answer ? 200 : 503, json: async () => ({ code: 'clock' }) };
             }
 
+            if (String(url).endsWith('/speech/token') && refusal.code) {
+                return { ok: false, status: 503, json: async () => refusal };
+            }
+
             if (String(url).includes('/speech/')) {
                 return { ok: true, status: 200, json: async () => ({ data: { token: 'speech-token' } }) };
             }
@@ -105,6 +110,12 @@ function loadBoard(config = {}, { startOk = true, refusal = {}, submit = { wcpm:
         },
     };
     context.createBoardSpeech = speech ? speech.factory : createBoardSpeech;
+    context.isCsrfMismatch = isCsrfMismatch;
+    context.sendWithCsrfRetry = async (send) => {
+        const first = await send('');
+
+        return first.csrfMismatch && session ? send('fresh') : first;
+    };
     context.speechWorkletUrl = 'worklet.js';
     context.SPEAK_FAILED = SPEAK_FAILED;
     context.Date = { now: () => now.value };
@@ -457,7 +468,7 @@ describe('speedReadingBoard', () => {
     });
 
     it('keeps a refused reading in the dialog and hands it in again without starting its clock', async () => {
-        const { board, posted } = loadBoard({}, { failure: { status: 503, message: 'busy', once: true } });
+        const { board, posted } = loadBoard({ messages: { saveFailed: 'not saved' } }, { failure: { status: 503, message: 'Server Error', once: true } });
         await startRun(board);
         board.mark(0);
 
@@ -466,7 +477,7 @@ describe('speedReadingBoard', () => {
         assert.equal(board.phase, 'finished');
         assert.equal(board.failure, 'unsent');
         assert.equal(board.resultOpen, true);
-        assert.equal(board.message, 'busy');
+        assert.equal(board.message, 'not saved');
         assert.equal(board.playToken, 'token');
 
         await board.submit();
@@ -476,6 +487,35 @@ describe('speedReadingBoard', () => {
         assert.equal(board.message, '');
         // The end is one fact of one reading: asked again it would move the time read.
         assert.deepEqual(clockEvents(posted), ['end']);
+    });
+
+    it('keeps a reading whose page expired, and sends it with the new session by itself', async () => {
+        const expired = { status: 419, message: 'CSRF token mismatch.' };
+        const kept = loadBoard({ messages: { saveFailed: 'not saved' } }, { failure: { ...expired } });
+        await startRun(kept.board);
+        kept.board.mark(0);
+        await kept.board.finish();
+        assert.equal(kept.board.failure, 'unsent');
+        assert.equal(kept.board.message, 'not saved');
+        assert.equal(kept.board.playToken, 'token');
+
+        const renewed = loadBoard({}, { failure: { ...expired, once: true }, session: true });
+        await startRun(renewed.board);
+        renewed.board.mark(0);
+        await renewed.board.finish();
+        assert.equal(renewed.board.failure, '');
+        assert.equal(renewed.board.result.wcpm, 42);
+    });
+
+    it('starts no reading over one that has ended', async () => {
+        const { board, posted } = loadBoard();
+        await startRun(board);
+        board.mark(0);
+        await board.finish();
+        await board.beginRun();
+
+        assert.equal(board.markedCount, 1);
+        assert.equal(posted.filter((call) => call.url.endsWith('/start')).length, 1);
     });
 
     it('asks before a new reading throws an unsent one away', async () => {
@@ -539,7 +579,7 @@ describe('speedReadingBoard', () => {
     });
 
     it('renders the reason the server gave for refusing a reading', async () => {
-        const { board } = loadBoard({}, { failure: { status: 422, message: 'The reading ran too long.' } });
+        const { board } = loadBoard({}, { failure: { status: 422, code: 'reading_run_too_long', message: 'The reading ran too long.' } });
         await startRun(board);
         board.mark(0);
 
@@ -564,7 +604,7 @@ describe('speedReadingBoard', () => {
     });
 });
 
-function speechStub({ openFails = null, acquireFails = null, onOpen = null, transcript = '', requestId = '', ready = true, expecting = false } = {}) {
+function speechStub({ openFails = null, acquireFails = null, onOpen = null, transcript = '', requestId = '', ready = true, expecting = false, asking = null } = {}) {
     const calls = [];
     let bound = null;
     const stub = {
@@ -574,6 +614,7 @@ function speechStub({ openFails = null, acquireFails = null, onOpen = null, tran
             return {
                 acquire: async () => {
                     calls.push('acquire');
+                    await asking;
 
                     if (acquireFails) {
                         handlers.onRefused(acquireFails);
@@ -587,7 +628,14 @@ function speechStub({ openFails = null, acquireFails = null, onOpen = null, tran
                 },
                 open: async (mint) => {
                     calls.push('open');
-                    await mint();
+
+                    try {
+                        await mint();
+                    } catch (error) {
+                        handlers.onRefused(error.code);
+
+                        return false;
+                    }
 
                     if (openFails) {
                         handlers.onRefused(openFails);
@@ -1132,7 +1180,7 @@ describe('speedReadingBoard read aloud', () => {
 
     it('offers a refused reading again without opening the microphone', async () => {
         const stub = speechStub();
-        const { board } = loadBoard(READ_ALOUD, { speech: stub, failure: { status: 429, message: 'slow down' } });
+        const { board } = loadBoard(READ_ALOUD, { speech: stub, failure: { status: 429, code: 'too_many_requests', message: 'slow down' } });
 
         const handlers = await startReadAloud(board, stub);
         handlers.onMarks([0, 1], [], 2);
@@ -1326,6 +1374,104 @@ describe('speedReadingBoard ends a read-aloud run by itself', () => {
         assert.deepEqual(clockEvents(posted), ['begin']);
         assert.ok(stub.calls.includes('abandon'));
         assert.equal(posted.filter((call) => call.url.endsWith('/speech/release')).length, 1);
+    });
+
+    it('asks for the microphone once, however often Start is pressed', async () => {
+        let answer = null;
+        const stub = speechStub({ asking: new Promise((resolve) => { answer = resolve; }) });
+        const { board, timers } = loadBoard(TEN, { speech: stub });
+        board.chooseMode('read_aloud');
+        board.openPrepare();
+
+        const first = board.confirmPrepare();
+        const second = board.confirmPrepare();
+        assert.equal(stub.calls.filter((call) => call === 'acquire').length, 1);
+        answer();
+        await Promise.all([first, second]);
+
+        assert.equal(board.phase, 'countdown');
+        assert.equal(timers.filter((timer) => timer.every && ! timer.cleared).length, 1);
+    });
+
+    it('counts down for nobody when the dialog was closed during the question', async () => {
+        let answer = null;
+        const stub = speechStub({ asking: new Promise((resolve) => { answer = resolve; }) });
+        const { board } = loadBoard(TEN, { speech: stub });
+        board.chooseMode('read_aloud');
+        board.openPrepare();
+
+        const asked = board.confirmPrepare();
+        board.cancelPrepare();
+        answer();
+        await asked;
+
+        assert.equal(board.phase, 'ready');
+        assert.ok(stub.calls.includes('abandon'));
+
+        board.openPrepare();
+        await board.confirmPrepare();
+        assert.equal(board.phase, 'countdown');
+    });
+
+    it('goes on by tapping when the microphone is refused while the clock is being started', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard({ ...TEN, messages: { refusal_socket_lost: 'cause.', continueTap: 'tap-on.' } }, {
+            speech: stub,
+            clock: (event) => {
+                if (event === 'begin') {
+                    stub.handlers.onRefused('socket_lost');
+                }
+
+                return true;
+            },
+        });
+
+        await startReadAloud(board, stub);
+
+        assert.equal(board.phase, 'running');
+        assert.equal(board.effectiveMode, 'tap');
+        assert.equal(board.message, 'cause. tap-on.');
+        board.mark(0);
+        assert.equal(board.stateOf(0), 'correct');
+        assert.equal(posted.filter((call) => call.url.endsWith('/speech/release')).length, 1);
+    });
+
+    it('releases a claim the server took without giving a token', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(TEN, { speech: stub, refusal: { code: 'speech_unavailable' } });
+        await startReadAloud(board, stub);
+
+        assert.equal(board.effectiveMode, 'tap');
+        assert.equal(posted.filter((call) => call.url.endsWith('/speech/release')).length, 1);
+    });
+
+    it('lets go of the microphone and the claim when the page closes before anybody listens', async () => {
+        for (const leave of ['destroy', 'confirmExit']) {
+            const stub = speechStub({ ready: false });
+            const { board, posted, advance } = loadBoard(TEN, { speech: stub });
+            board.chooseMode('read_aloud');
+            const begun = board.beginRun();
+            await advance(100);
+            assert.equal(board.phase, 'opening');
+
+            board[leave]();
+            assert.equal(posted.filter((call) => call.url.endsWith('/speech/release') && call.keepalive).length, 1);
+            assert.ok(stub.calls.includes('abandon'));
+            await advance(6_000);
+            await begun;
+        }
+    });
+
+    it('names a lost connection when it was the reason that no word was heard', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard({ ...TEN, messages: { nothingHeard: 'nothing heard.', nothingHeardLost: 'connection lost.' } }, { speech: stub });
+        const handlers = await startReadAloud(board, stub);
+
+        handlers.onRefused('socket_lost');
+        await board.stopReading();
+
+        assert.equal(board.failure, 'nothing_heard');
+        assert.equal(board.message, 'connection lost.');
     });
 
     it('gives a token back that arrives after the reading went on without it', async () => {

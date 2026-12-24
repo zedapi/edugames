@@ -134,6 +134,7 @@ return [
 
     'result' => [
         'not_saved' => 'This result was not saved — sign in to keep it.',
+        'not_stored' => 'The result could not be saved. It is shown in this window only.',
         'reader' => 'Reader',
         'title' => 'Result',
         'read_aloud' => 'The computer marked the words as it heard them.',
@@ -204,6 +205,7 @@ return [
         'continue_tap' => 'This reading goes on by tapping the words.',
         'continue_stop' => 'Press Stop reading when the child is done, and correct the marks in the result.',
         'nothing_heard' => 'No word was heard, so there is no result. Sit closer to the microphone and read again.',
+        'nothing_heard_lost' => 'The connection was lost and no word was heard, so there is no result. Read again.',
     ],
 
     'errors' => [
@@ -211,7 +213,7 @@ return [
         'no_words_marked' => 'No word was marked, so there is nothing to score.',
         'body_too_short' => 'The passage is too short: write at least ten words.',
         'body_too_long' => 'The passage is too long: at most :max words.',
-        'run_too_long' => 'The reading ran too long, so nothing was stored. Start it again.',
+        'run_too_long' => 'More than an hour has passed since the reading started, so nothing was stored. Start it again.',
         'topic_required' => 'Name the topic of the passage.',
         'save_failed' => 'The result could not be saved. Try again.',
         'start_failed' => 'The reading could not start. Check your connection or reload the page.',

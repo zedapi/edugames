@@ -51,6 +51,7 @@ export function createBoardSpeech({
     let token = '';
     let committed = '';
     let requestId = '';
+    let abandoned = 0;
     let settledText = '';
     let openText = '';
     let ready = false;
@@ -184,8 +185,10 @@ export function createBoardSpeech({
                 return true;
             }
 
+            const asked = abandoned;
+            let opened;
             try {
-                capture = await startCapture({
+                opened = await startCapture({
                     frameMs: 100,
                     policyAllowed: speech.microphone_allowed !== false,
                     moduleUrl,
@@ -200,11 +203,21 @@ export function createBoardSpeech({
                     },
                 });
             } catch (error) {
-                announce('onRefused', (error && error.code) || 'mic_absent');
+                if (asked === abandoned) {
+                    announce('onRefused', (error && error.code) || 'mic_absent');
+                }
 
                 return false;
             }
 
+            // The browser's question was answered after the dialog had been closed.
+            if (asked !== abandoned) {
+                opened.stop();
+
+                return false;
+            }
+
+            capture = opened;
             announce('onCapture', true);
 
             return true;
@@ -303,6 +316,7 @@ export function createBoardSpeech({
         },
 
         abandon() {
+            abandoned += 1;
             releaseCapture();
             stopAudio();
             dropClips();

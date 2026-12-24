@@ -134,6 +134,7 @@ return [
 
     'result' => [
         'not_saved' => 'Este resultado no se guardó: inicie sesión para conservarlo.',
+        'not_stored' => 'No se pudo guardar el resultado. Solo se ve en esta ventana.',
         'reader' => 'Lector',
         'title' => 'Resultado',
         'read_aloud' => 'El ordenador marcó las palabras según lo que oyó.',
@@ -204,6 +205,7 @@ return [
         'continue_tap' => 'Esta lectura sigue tocando las palabras.',
         'continue_stop' => 'Pulse "Terminar la lectura" cuando el niño acabe y corrija las marcas en el resultado.',
         'nothing_heard' => 'No se oyó ninguna palabra, así que no hay resultado. Acérquese al micrófono y lea de nuevo.',
+        'nothing_heard_lost' => 'Se perdió la conexión y no se oyó ninguna palabra, así que no hay resultado. Lea de nuevo.',
     ],
 
     'errors' => [
@@ -211,7 +213,7 @@ return [
         'no_words_marked' => 'No se marcó ninguna palabra, así que no hay nada que calcular.',
         'body_too_short' => 'El texto es demasiado corto: escriba al menos diez palabras.',
         'body_too_long' => 'El texto es demasiado largo: como máximo :max palabras.',
-        'run_too_long' => 'La lectura duró demasiado, así que no se guardó nada. Empiécela de nuevo.',
+        'run_too_long' => 'Ha pasado más de una hora desde que empezó la lectura, así que no se guardó nada. Empiece de nuevo.',
         'topic_required' => 'Indique el tema del texto.',
         'save_failed' => 'No se ha podido guardar el resultado. Inténtelo de nuevo.',
         'start_failed' => 'No se ha podido empezar la lectura. Compruebe la conexión o recargue la página.',

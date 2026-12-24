@@ -134,6 +134,7 @@ return [
 
     'result' => [
         'not_saved' => 'Dieses Ergebnis wurde nicht gespeichert — melden Sie sich an, um es zu behalten.',
+        'not_stored' => 'Das Ergebnis konnte nicht gespeichert werden. Es ist nur in diesem Fenster zu sehen.',
         'reader' => 'Lesende Person',
         'title' => 'Ergebnis',
         'read_aloud' => 'Der Computer hat die Wörter nach dem Gehörten markiert.',
@@ -204,6 +205,7 @@ return [
         'continue_tap' => 'Dieses Lesen läuft per Tippen auf die Wörter weiter.',
         'continue_stop' => 'Tippen Sie auf "Lesen beenden", wenn das Kind fertig ist, und korrigieren Sie die Markierungen im Ergebnis.',
         'nothing_heard' => 'Es wurde kein Wort gehört, daher gibt es kein Ergebnis. Setzen Sie sich näher ans Mikrofon und lesen Sie noch einmal.',
+        'nothing_heard_lost' => 'Die Verbindung wurde unterbrochen und kein Wort gehört, daher gibt es kein Ergebnis. Lesen Sie noch einmal.',
     ],
 
     'errors' => [
@@ -211,7 +213,7 @@ return [
         'no_words_marked' => 'Es wurde kein Wort markiert, daher gibt es nichts zu berechnen.',
         'body_too_short' => 'Der Text ist zu kurz: schreiben Sie mindestens zehn Wörter.',
         'body_too_long' => 'Der Text ist zu lang: höchstens :max Wörter.',
-        'run_too_long' => 'Die Messung lief zu lange, es wurde nichts gespeichert. Beginnen Sie neu.',
+        'run_too_long' => 'Seit Beginn des Lesens ist mehr als eine Stunde vergangen, daher wurde nichts gespeichert. Beginnen Sie von vorn.',
         'topic_required' => 'Nennen Sie das Thema des Textes.',
         'save_failed' => 'Das Ergebnis konnte nicht gespeichert werden. Versuchen Sie es erneut.',
         'start_failed' => 'Das Lesen konnte nicht gestartet werden. Prüfen Sie die Verbindung oder laden Sie die Seite neu.',

@@ -27,7 +27,7 @@ function fakeSession() {
     return session;
 }
 
-function harness({captureFails = null, speech = {}} = {}) {
+function harness({captureFails = null, slowCapture = false, speech = {}} = {}) {
     const session = fakeSession();
     const events = [];
     const stops = [];
@@ -57,6 +57,11 @@ function harness({captureFails = null, speech = {}} = {}) {
             return session;
         },
         startCapture: async ({onFrame}) => {
+            if (slowCapture) {
+                await new Promise((resolve) => {
+                    captures.allow = resolve;
+                });
+            }
             if (captureFails) {
                 throw Object.assign(new Error('refused'), {code: captureFails});
             }
@@ -410,4 +415,26 @@ test('a reading given up while its token was on the way does not open the microp
     assert.equal(await opened, false);
     assert.equal(captures.length, 0);
     assert.ok(! events.includes('capture:true'));
+});
+
+test('a microphone allowed after the dialog was closed is let go at once', async () => {
+    const {board, captures, stops, events} = harness({slowCapture: true});
+    const asked = board.acquire();
+    board.abandon();
+    captures.allow();
+
+    assert.equal(await asked, false);
+    assert.equal(board.capturing, false);
+    assert.ok(stops.includes('capture'));
+    assert.ok(! events.includes('capture:true'));
+});
+
+test('a microphone refused after the dialog was closed is announced to nobody', async () => {
+    const {board, captures, events} = harness({slowCapture: true, captureFails: 'mic_denied'});
+    const asked = board.acquire();
+    board.abandon();
+    captures.allow();
+
+    assert.equal(await asked, false);
+    assert.deepEqual(events.filter((event) => event.startsWith('refused')), []);
 });

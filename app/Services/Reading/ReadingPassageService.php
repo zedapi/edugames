@@ -14,6 +14,7 @@ use App\Support\MediaAssetReferences;
 use App\Support\UploadPolicy;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -329,7 +330,7 @@ class ReadingPassageService
      */
     public function correctProbe(ReadingProbe $probe, array $score): void
     {
-        $probe->update([
+        $probe->fill([
             'marks' => $score['marks'],
             'words_read' => $score['words_read'],
             'errors_count' => $score['errors_count'],
@@ -337,6 +338,13 @@ class ReadingPassageService
             'wcpm' => $score['wcpm'],
             'accuracy' => $score['accuracy'],
         ]);
+
+        // Every column, changed or not: a save of the changed ones only would leave the
+        // counts of another correction made at the same moment beside these marks.
+        $probe->newQuery()->whereKey($probe->getKey())->update(Arr::only($probe->getAttributes(), [
+            'marks', 'words_read', 'errors_count', 'correct_count', 'wcpm', 'accuracy',
+        ]));
+        $probe->syncOriginal();
     }
 
     /**

@@ -134,6 +134,7 @@ return [
 
     'result' => [
         'not_saved' => 'Natija saqlanmadi — saqlash uchun hisobingizga kiring.',
+        'not_stored' => 'Natijani saqlab bo\'lmadi, u faqat shu oynada ko\'rinadi.',
         'reader' => 'O\'quvchi',
         'title' => 'Natija',
         'read_aloud' => 'So\'zlarni kompyuter eshitib belgiladi.',
@@ -204,6 +205,7 @@ return [
         'continue_tap' => 'Bu o\'qish so\'zlarni bosish orqali davom etadi.',
         'continue_stop' => 'O\'qib bo\'lgach "O\'qishni tugatish" tugmasini bosing, belgilarni natijada tuzatasiz.',
         'nothing_heard' => 'Birorta so\'z eshitilmadi, shuning uchun natija yo\'q. Mikrofonga yaqinroq o\'tirib, qaytadan o\'qing.',
+        'nothing_heard_lost' => 'Aloqa uzildi va birorta so\'z eshitilmadi, shuning uchun natija yo\'q. Qaytadan o\'qing.',
     ],
 
     'errors' => [
@@ -211,7 +213,7 @@ return [
         'no_words_marked' => 'Birorta so\'z belgilanmadi, shuning uchun hisoblanadigan natija yo\'q.',
         'body_too_short' => 'Matn juda qisqa: kamida o\'nta so\'z yozing.',
         'body_too_long' => 'Matn juda uzun: ko\'pi bilan :max ta so\'z.',
-        'run_too_long' => "O'qish juda uzoq davom etdi, natija saqlanmadi. Qaytadan boshlang.",
+        'run_too_long' => 'O\'qish boshlanganiga bir soatdan oshdi, shuning uchun natija saqlanmadi. Qaytadan boshlang.',
         'topic_required' => 'Matn mavzusini yozing.',
         'save_failed' => 'Natijani saqlab bo\'lmadi. Qaytadan urinib ko\'ring.',
         'start_failed' => 'O\'qishni boshlab bo\'lmadi. Internetni tekshiring yoki sahifani yangilang.',

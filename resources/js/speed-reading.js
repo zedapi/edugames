@@ -1,15 +1,16 @@
 import '../css/speed-reading.css';
 import {SPEAK_FAILED, createBoardSpeech} from './speech/board-speech.js';
+import {isCsrfMismatch, sendWithCsrfRetry} from './lib/csrf-session.js';
 import speechWorkletUrl from './speech/pcm-worklet.js?url';
 
 const FONT_SCALES = [0.85, 1, 1.15, 1.35, 1.6];
 const FONT_STORAGE_KEY = 'edugames:speed-reading:font-step';
 const SOUND_STORAGE_KEY = 'edugames:speed-reading:sound';
 const DEFAULT_FONT_STEP = 1;
-// A transport failure, a validation refusal and a throttle all answer before the run
-// is spent, so the reader can hand the same reading in again. The one 422 raised after
-// the spend names itself, and that reading is over.
-const RECOVERABLE_SUBMIT_STATUSES = [0, 422, 429];
+// A transport failure, an expired page, a validation refusal and a throttle all answer
+// before the run is spent, so the reader can hand the same reading in again. The one 422
+// raised after the spend names itself, and that reading is over.
+const RECOVERABLE_SUBMIT_STATUSES = [0, 419, 422, 429];
 const isResendable = (status) => RECOVERABLE_SUBMIT_STATUSES.includes(status) || status >= 500;
 const SPENT_RUN_CODE = 'reading_run_too_long';
 const SCROLL_BAND = 0.6;
@@ -57,6 +58,17 @@ const requestJson = async (method, url, body, options) => {
 };
 
 const postJson = (url, body, options) => requestJson('POST', url, body, options);
+
+// Signing in again in another tab changes the session's token under an open board.
+const sendInSession = (method, url, body) => sendWithCsrfRetry(async () => {
+    const answer = await requestJson(method, url, body);
+
+    return { ...answer, csrfMismatch: isCsrfMismatch(answer, answer.payload || {}) };
+});
+
+// A refusal the application wrote carries its code or its field errors; anything else is
+// the framework's own English.
+const explanation = (payload) => ((payload?.code || payload?.errors) && payload.message) || '';
 
 const readStoredFontStep = () => {
     try {
@@ -392,6 +404,7 @@ window.speedReadingBoard = (config = {}) => ({
 
     cancelPrepare() {
         this.prepareOpen = false;
+        this.preparing = false;
         this.abandonSpeech();
     },
 
@@ -425,7 +438,7 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     async confirmPrepare() {
-        if (this.busy) {
+        if (this.busy || this.preparing) {
             return;
         }
 
@@ -436,7 +449,16 @@ window.speedReadingBoard = (config = {}) => ({
             // reading runs costs the child the seconds it is shown for, and a run stopped
             // during the prompt would have left the microphone open behind it.
             this.preparing = true;
-            const acquired = await this.acquireSpeech();
+            this.buildSpeech();
+            this.refusal = '';
+            const speech = this.speech;
+            const acquired = await speech.acquire();
+
+            // The dialog was closed while the browser was asking.
+            if (this.speech !== speech) {
+                return;
+            }
+
             this.preparing = false;
 
             if (! acquired) {
@@ -446,13 +468,6 @@ window.speedReadingBoard = (config = {}) => ({
 
         this.prepareOpen = false;
         this.runCountdown();
-    },
-
-    async acquireSpeech() {
-        this.buildSpeech();
-        this.refusal = '';
-
-        return this.speech.acquire();
     },
 
     runCountdown() {
@@ -492,7 +507,7 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     async beginRun() {
-        if (this.starting || this.phase === 'opening' || this.phase === 'running') {
+        if (this.starting || (this.phase !== 'ready' && this.phase !== 'countdown')) {
             return;
         }
 
@@ -501,15 +516,14 @@ window.speedReadingBoard = (config = {}) => ({
         this.setMessage('');
         // The mode is declared before the clock, and the server stores it with the token:
         // the submit cannot restate it afterwards.
-        const { ok, payload } = await postJson(config.startUrl, {
+        const { ok, payload } = await sendInSession('POST', config.startUrl, {
             marking_mode: readAloud ? 'read_aloud' : 'tap',
             duration: this.durationSeconds,
         });
         this.starting = false;
 
         if (! ok || ! payload?.data?.play_token) {
-            const explained = Boolean(payload?.code || payload?.errors);
-            this.refuseStart((explained && payload.message) || '');
+            this.refuseStart(explanation(payload));
 
             return;
         }
@@ -543,6 +557,11 @@ window.speedReadingBoard = (config = {}) => ({
 
                 return;
             }
+
+            // The microphone can be refused while the start of the clock is on its way.
+            if (this.readAloudRun && this.refusal !== '') {
+                this.fallBackToTap(this.refusal);
+            }
         }
 
         this.remaining = this.durationSeconds;
@@ -567,7 +586,7 @@ window.speedReadingBoard = (config = {}) => ({
 
         for (let attempt = 0; attempt < CLOCK_ATTEMPTS; attempt += 1) {
             const { ok } = await Promise.race([
-                postJson(config.clockUrl || '', { play_token: token, event }),
+                sendInSession('POST', config.clockUrl || '', { play_token: token, event }),
                 new Promise((resolve) => {
                     window.setTimeout(() => resolve({ ok: false }), CLOCK_TIMEOUT_MS);
                 }),
@@ -627,15 +646,14 @@ window.speedReadingBoard = (config = {}) => ({
     async mintSpeechToken() {
         const holder = this.speech;
         const playToken = this.playToken;
+        // The server takes the reader's one speech claim before it answers, and keeps it
+        // when it could not issue a token: from here the run holds it.
+        this.claimedRun = true;
         const { ok, payload } = await postJson(config.speech?.token_url || '', {
             passage: config.speech?.passage || '',
             play_token: playToken,
             language: config.speech?.language || '',
         });
-
-        if (! ok || typeof payload?.data?.token !== 'string') {
-            throw Object.assign(new Error('mint'), { code: payload?.code || 'speech_unavailable' });
-        }
 
         // The reading went on without the microphone while this was on its way: its claim
         // would refuse the reader's next run for the token's whole life.
@@ -645,9 +663,9 @@ window.speedReadingBoard = (config = {}) => ({
             return '';
         }
 
-        // From here the run holds the reader's one speech claim, whatever the socket,
-        // the microphone or the submit do next.
-        this.claimedRun = true;
+        if (! ok || typeof payload?.data?.token !== 'string') {
+            throw Object.assign(new Error('mint'), { code: payload?.code || SPEECH_UNAVAILABLE });
+        }
 
         return payload.data.token;
     },
@@ -696,15 +714,17 @@ window.speedReadingBoard = (config = {}) => ({
             .then((opened) => opened || this.settleSpeech?.(false))
             .catch(() => this.settleSpeech?.(false));
 
-        if (await ready) {
-            return;
+        if (! await ready) {
+            this.fallBackToTap(this.refusal || SPEECH_UNAVAILABLE);
         }
+    },
 
+    fallBackToTap(refusal) {
         this.releaseSpeechRun();
         this.abandonSpeech();
         this.effectiveMode = 'tap';
-        this.refusal = this.refusal === '' ? SPEECH_UNAVAILABLE : this.refusal;
-        this.setMessage(this.refusalMessage(this.refusal));
+        this.refusal = refusal;
+        this.setMessage(this.refusalMessage(refusal));
     },
 
     speechRefused(code) {
@@ -1139,7 +1159,7 @@ window.speedReadingBoard = (config = {}) => ({
 
             if (this.readAloudRun) {
                 this.failure = 'nothing_heard';
-                this.setMessage(config.messages?.nothingHeard || '');
+                this.setMessage((this.micOff ? config.messages?.nothingHeardLost : config.messages?.nothingHeard) || '');
                 this.resultOpen = true;
 
                 return;
@@ -1171,7 +1191,7 @@ window.speedReadingBoard = (config = {}) => ({
         this.failure = '';
         await this.clockEnd;
 
-        const { ok, status, payload } = await postJson(config.submitUrl, {
+        const { ok, status, payload } = await sendInSession('POST', config.submitUrl, {
             play_token: token,
             marks: Object.values(this.marks),
             reader_name: this.readerName.trim(),
@@ -1184,7 +1204,7 @@ window.speedReadingBoard = (config = {}) => ({
         if (! ok || typeof payload?.data?.wcpm !== 'number') {
             this.setMessage(status === 401
                 ? (config.messages?.signInToSave || '')
-                : (payload?.message || config.messages?.saveFailed || ''));
+                : (explanation(payload) || config.messages?.saveFailed || ''));
 
             // A dropped connection or a refused request never spent the run, so the
             // reading is handed in again rather than lost: only a spent or expired
@@ -1240,14 +1260,14 @@ window.speedReadingBoard = (config = {}) => ({
 
         this.saving = true;
 
-        const { ok, payload } = await requestJson('PATCH', `${config.submitUrl}/${this.result.probe_id}`, {
+        const { ok, payload } = await sendInSession('PATCH', `${config.submitUrl}/${this.result.probe_id}`, {
             marks: Object.values(this.marks),
         });
 
         this.saving = false;
 
         if (! ok || typeof payload?.data?.wcpm !== 'number') {
-            this.setMessage((payload?.code && payload.message) || config.messages?.correctionFailed || '');
+            this.setMessage(explanation(payload) || config.messages?.correctionFailed || '');
 
             return;
         }

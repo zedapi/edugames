@@ -138,6 +138,9 @@ export function createLiveSession({
         try {
             token = await mint();
         } catch (error) {
+            if (stopped) {
+                return false;
+            }
             left = 0;
             refuse(error && typeof error.code === 'string' ? error.code : TOKEN_FAILED);
 

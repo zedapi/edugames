@@ -47,6 +47,7 @@
                 go: @js(__('speed_reading.board.countdown_go')),
                 speechStopped: @js(__('speed_reading.speech.stopped')),
                 nothingHeard: @js(__('speed_reading.speech.nothing_heard')),
+                nothingHeardLost: @js(__('speed_reading.speech.nothing_heard_lost')),
                 reviewOpened: @js(__('speed_reading.speech.review_opened')),
                 correctionFailed: @js(__('speed_reading.errors.correction_failed')),
                 refusal_mic_denied: @js(__('speed_reading.speech.mic_denied')),
@@ -510,7 +511,7 @@
                 <button type="button" class="game-setup__cancel" data-modal-cancel x-on:click="cancelPrepare()">
                     {{ __('speed_reading.actions.cancel') }}
                 </button>
-                <button type="button" class="game-setup__start" x-on:click="confirmPrepare()">
+                <button type="button" class="game-setup__start" x-bind:aria-busy="preparing ? 'true' : null" x-on:click="confirmPrepare()">
                     <x-menu.icon name="play" class="h-5 w-5" aria-hidden="true" />
                     {{ __('speed_reading.board.start') }}
                 </button>
@@ -545,7 +546,7 @@
 
                 <p class="sread-result__notice" x-cloak x-show="result?.saved === false">
                     <x-menu.icon name="info" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {{ __('speed_reading.result.not_saved') }}
+                    {{ auth()->check() ? __('speed_reading.result.not_stored') : __('speed_reading.result.not_saved') }}
                 </p>
 
                 <p class="sread-result__notice" data-sread-time-is-limit x-cloak x-show="result?.time_is_limit === true">
@@ -592,10 +593,12 @@
                     {{ __('speed_reading.actions.history') }}
                 </a>
 
+                @guest
                 <a class="sread-button" href="{{ \App\Support\Localization::path('/login') }}" x-cloak x-show="result?.saved === false">
                     <x-menu.icon name="login" class="h-4 w-4" aria-hidden="true" />
                     {{ __('auth.sign_in') }}
                 </a>
+                @endguest
                 <button type="button" class="sread-button" x-cloak x-show="canCorrect" x-on:click="openReview()">
                     <x-menu.icon name="edit" class="h-4 w-4" aria-hidden="true" />
                     {{ __('speed_reading.board.check_marks') }}
@@ -631,7 +634,7 @@
             :title="__('speed_reading.board.exit_confirm_title')"
             title-id="speed-reading-exit-modal-title"
         >
-            <p class="sread-prepare__hint" x-show="!reviewing && !unsent">{{ __('speed_reading.board.exit_confirm_body') }}</p>
+            <p class="sread-prepare__hint" x-cloak x-show="(busy || saving) && !reviewing">{{ __('speed_reading.board.exit_confirm_body') }}</p>
             <p class="sread-prepare__hint" x-cloak x-show="unsent">{{ __('speed_reading.board.exit_confirm_marks') }}</p>
             <p class="sread-prepare__hint" x-cloak x-show="reviewing">{{ __('speed_reading.board.exit_confirm_review') }}</p>
 

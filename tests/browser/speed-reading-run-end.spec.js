@@ -180,7 +180,7 @@ test.describe('the smallest phone', () => {
 
         const value = dialog(page).locator('.sread-result__headline-value');
         await expect(value).toHaveText('50', { timeout: 4_000 });
-        await expect(dialog(page).locator('[data-sread-time-is-limit]')).toHaveCount(1);
+        await expect(dialog(page).locator('[data-sread-time-is-limit]')).toBeVisible();
         expect(await inside(page, value)).toBe(true);
 
         for (const button of await dialog(page).locator('.sread-button:visible').all()) {
