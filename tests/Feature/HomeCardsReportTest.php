@@ -417,6 +417,28 @@ it('prints a p-value on the side of the limit where it lies', function (array $b
     '0.001008 is not' => [[1090, 910, 1005, 995], '= 0.0010'],
 ]);
 
+it('keeps a day of a second run out of the first 48 hours', function (): void {
+    $expose = function (string $browser, string $day): void {
+        $this->cards->send($browser, $this->cards->context($browser, $day), [['event' => 'exposed']])->assertOk();
+    };
+    $this->cards->at('2027-02-03 10:00:00');
+    $expose('one', '20270203');
+    $this->cards->at('2027-02-10 00:05:00')->fold();
+    Redis::del(...$this->cards->keys('home-cards:*'));
+
+    $this->cards->at('2027-02-11 10:00:00');
+    $expose('two', '20270211');
+    $expose('three', '20270211');
+    $this->cards->at('2027-02-12 00:05:00')->fold();
+    $report = homeCardReport(['--from' => '2027-02-03']);
+
+    expect($this->cards->stored('2027-02-11')['games_random|soft|ru'])->toMatchArray(['exposed|' => 2])
+        ->and(homeCardRowsOf(homeCardTable($report, 'Days left out', ''), '2027-02-11'))->toBe([['2027-02-11', 'incomplete: new run', 'incomplete: new run']])
+        ->and(preg_match('/^Days: .*$/m', $report['text'], $days))->toBe(1)
+        ->and($days[0])->toBe('Days: 2027-02-03.')
+        ->and(array_column(homeCardTable($report, 'Health of the run', 'Browsers in the cohort'), 5))->toBe(['all', '0', '0', '0', '1']);
+});
+
 it('splits a range at the start of term and adds nothing over it', function (): void {
     $this->cards->at('2027-02-01 10:00:00');
     homeCardStore($this, '2027-01-17', ['games_random|soft|uz' => ['exposed|' => 10, 'clicked|' => 1]], ['folded_through|' => 20270131]);

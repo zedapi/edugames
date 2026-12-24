@@ -791,6 +791,26 @@ it('takes a click until the last second of the day after the page, and its card 
         ]]));
 });
 
+it('starts a cohort with an arrival in the last second of the second day after the page', function (): void {
+    $this->cards->at('2027-02-05 23:59:59');
+    $this->cards->send('one', $this->cards->context('one', '20270203'), [homeCardOpening()['arrived']])
+        ->assertOk()
+        ->assertExactJson(['accepted' => 1, 'ignored' => 0, 'refused' => 0, 'cohort' => $this->cards->id.'|20270205']);
+
+    expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
+        'games_random|soft|ru' => [
+            'card_clicked|card:true_false_math' => 1, 'repaired_card_clicked|' => 1, 'card_arrived|card:true_false_math' => 1,
+        ],
+        'games_random||' => [
+            'slot_seen|card_slot:true_false_math:2' => 1, 'repaired_slot_seen|' => 1,
+            'slot_clicked|card_slot:true_false_math:2' => 1, 'repaired_slot_clicked|' => 1,
+        ],
+    ]))->and($this->cards->counted('20270205'))->toBe(HomeCardRun::sorted([
+        'games_random|soft|ru' => ['exposed|' => 1, 'repaired_exposed|' => 1, 'clicked|' => 1, 'repaired_clicked|' => 1],
+        '||' => ['events_accepted|' => 1],
+    ]));
+});
+
 it('starts no cohort from an expired page', function (string $moment, string $event): void {
     $this->cards->at($moment);
     $this->cards->send('one', $this->cards->context('one', '20270203'), [homeCardOpening()[$event]])

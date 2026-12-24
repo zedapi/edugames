@@ -100,6 +100,28 @@ it('counts two hundred thousand new keys of the experiment in a day and marks th
         ->and($this->cards->stored('2027-02-04')['||'])->toMatchArray(['incomplete|' => 0, 'events_over_limit|' => 2]);
 });
 
+it('counts each new card under one visit id as a new key at the limit', function (int $before, array $lost): void {
+    Redis::hSet($this->cards->key('limits:20270203'), 'keys', $before);
+    $context = $this->cards->context('one', '20270203');
+    $click = fn (int $slot, string $event = 'click'): array => ['event' => $event, 'slot' => $slot, 'visit' => HOME_CARD_LIMIT_VISIT];
+    $this->cards->send('one', $context, array_map($click, range(1, 12)))->assertOk()->assertJsonPath('accepted', 12);
+    $this->cards->send('one', $context, [$click(1, 'arrived')])->assertOk();
+
+    $counted = $this->cards->counted('20270203');
+    $cards = array_filter($counted['games_random|soft|ru'], fn (string $name): bool => str_starts_with($name, 'card_'), ARRAY_FILTER_USE_KEY);
+    $expected = ['card_arrived|card:tug_math' => 1, ...array_fill_keys(array_map(fn (string $card): string => 'card_clicked|card:'.$card, array_diff(HomeCardRun::SLOTS, $lost)), 1)];
+    ksort($expected);
+
+    expect($cards)->toBe($expected)
+        ->and($counted['||'])->toBe(['events_accepted|' => 13, ...($lost === [] ? [] : ['events_over_limit|' => count($lost)])])
+        ->and($this->cards->limited('20270203'))->toBe($lost !== [])
+        ->and(Redis::hGet($this->cards->key('limits:20270203'), 'keys'))->toBe('200000')
+        ->and($this->cards->keys('home-cards:*:visit:*'))->toHaveCount(1);
+})->with([
+    'room for the page view and twelve cards' => [199987, []],
+    'room for one less' => [199988, ['tug_informatics']],
+]);
+
 it('starts twenty thousand cohorts in a day and marks the day that lost one', function (): void {
     $warnings = $this->cards->warnings();
     Redis::hSet($this->cards->key('limits:20270203'), 'cohorts', 19999);
