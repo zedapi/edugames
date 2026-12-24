@@ -25,7 +25,7 @@ return [
         'check_unavailable' => 'Checking is not possible right now. Try again in a moment.', 'check_stale' => 'This page is out of date. Reload it.', 'placed_cards' => 'Placed cards', 'request_failed' => 'No answer came. Check your connection and try again.',
         'home' => 'Home', 'fullscreen' => 'Fullscreen', 'exit_fullscreen' => 'Exit fullscreen', 'settings' => 'View settings', 'sound_on' => 'Sound on', 'sound_off' => 'Sound off',
         'complete_title' => 'Every card is grouped correctly', 'complete_text' => 'You completed the activity.', 'again' => 'Play again', 'back' => 'Back to set',
-        'empty_title' => 'Game is not ready', 'empty_text' => 'At least two groups and two elements are required.',
+        'empty_title' => 'Game is not ready', 'empty_text' => 'At least two groups and two cards are required.',
     ],
     'validation' => [
         'group_unique' => 'Group names must be unique.', 'group_invalid' => 'Select an existing group for the element.', 'text_required' => 'Enter the text element content.',

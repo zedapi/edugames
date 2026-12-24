@@ -39,7 +39,7 @@ return [
         'home' => 'Bosh sahifa', 'fullscreen' => "To'liq ekran", 'exit_fullscreen' => "To'liq ekrandan chiqish", 'settings' => "Ko'rinish sozlamalari",
         'sound_on' => 'Ovoz yoqilgan', 'sound_off' => "Ovoz o'chirilgan",
         'complete_title' => "Barcha kartalar to'g'ri guruhlandi", 'complete_text' => 'Topshiriq muvaffaqiyatli yakunlandi.',
-        'again' => "Yana o'ynash", 'back' => "To'plamga qaytish", 'empty_title' => "O'yin tayyor emas", 'empty_text' => 'Kamida ikkita guruh va ikkita element kerak.',
+        'again' => "Yana o'ynash", 'back' => "To'plamga qaytish", 'empty_title' => "O'yin tayyor emas", 'empty_text' => 'Kamida ikkita guruh va ikkita karta kerak.',
     ],
     'validation' => [
         'group_unique' => 'Guruh nomlari takrorlanmasligi kerak.', 'group_invalid' => 'Element uchun mavjud guruhni tanlang.',
