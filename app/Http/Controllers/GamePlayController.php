@@ -832,6 +832,7 @@ class GamePlayController extends Controller
             'title' => __('grouping.play_title', ['title' => $contentSet->title]),
             'contentSet' => $contentSet,
             'grouping' => $grouping,
+            'statementDayZone' => $this->projection->dealsDailyStatements($contentSet) ? config('app.timezone') : null,
             'checkUrl' => route('games.grouping.check', [
                 'locale' => $locale,
                 'contentSet' => $contentSet,

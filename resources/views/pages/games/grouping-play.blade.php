@@ -24,7 +24,7 @@
                 'labels' => array_merge((array) __('grouping.play_ui'), [
                     'image_unavailable' => __('uploads.image_unavailable'),
                 ]),
-            ];
+            ] + array_filter(['day_zone' => $statementDayZone]);
         @endphp
         <script type="application/json" data-game-payload>@json($groupingPayload)</script>
 
@@ -124,6 +124,7 @@
                     <button type="button" class="gg-modal__again" data-play-again><x-menu.icon name="refresh" aria-hidden="true" />{{ __('grouping.play_ui.again') }}</button>
                     <a class="gg-modal__back" href="{{ route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}">{{ __('grouping.play_ui.back') }}</a>
                 </div>
+                <button type="button" class="gg-modal__close" data-modal-close aria-label="{{ __('navigation.close') }}" title="{{ __('navigation.close') }}"><x-menu.icon name="x" aria-hidden="true" /></button>
             </div>
         </div>
     </div>

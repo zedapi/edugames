@@ -702,6 +702,7 @@ test('eight groups never take more than half the stage and stay reachable in the
 
     for (const [width, height, scrolls] of [[390, 844, false], [320, 568, true]]) {
         await page.setViewportSize({ width, height });
+        await bar.evaluate((node) => { node.scrollTop = 0; });
         await frames(page);
 
         const size = await bar.evaluate((node) => ({
@@ -804,4 +805,450 @@ test('a dark board prints dark words on white paper without its controls', async
 
     expect(Math.max(...(await channels('.gg-group__title', 'color')).slice(0, 3))).toBeLessThan(80);
     await expect(page.locator('.gg-actions, .gg-bar, .gg-pool, .view-controls').filter({ visible: true })).toHaveCount(0);
+});
+
+test('a card reached by keyboard is never left behind the group bar', async ({ page }) => {
+    test.setTimeout(60000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, 'uz');
+
+    for (const [board, width, height] of [['uz', 390, 844], ['uz', 640, 512], ['uz', 320, 568], ['uz', 740, 360], ['uz_many', 390, 844], ['uz_many', 320, 568], ['uz_image', 320, 568]]) {
+        await page.context().unrouteAll();
+        await page.setViewportSize({ width, height });
+        await open(page, board);
+        await poolCards(page).last().focus();
+        const hidden = [];
+
+        for (let step = await poolCards(page).count(); step > 1; step -= 1) {
+            await page.keyboard.press('Shift+Tab');
+            const seen = await page.evaluate(() => {
+                const node = document.activeElement;
+                const box = node.getBoundingClientRect();
+                const bar = document.querySelector('.gg-bar').getBoundingClientRect();
+                const scroller = node.closest(bar.height ? '.gg-stage' : '.gg-pool').getBoundingClientRect();
+                const top = bar.height ? bar.bottom : scroller.top;
+
+                return {
+                    visible: Math.min(box.bottom, scroller.bottom) - Math.max(box.top, top),
+                    wanted: Math.min(box.height, scroller.bottom - top - 12),
+                };
+            });
+
+            if (seen.visible < seen.wanted - 1) hidden.push(seen);
+        }
+
+        expect(hidden, `${board} ${width}x${height}`).toEqual([]);
+    }
+});
+
+test('a card picture that fails to load says so once and the card can still be sorted', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { elements, labels } = payloadOf('uz_image');
+    const dead = [elements[2], elements[4]];
+    await page.route((url) => dead.some((element) => url.pathname === element.image_url), (route) => route.fulfill({ status: 404, body: '' }));
+    await open(page, 'uz_image');
+
+    for (const element of dead) {
+        const broken = card(page, element.id);
+        await expect(broken.locator('img')).toHaveCount(0);
+        await expect(broken.locator('.gg-card__image-unavailable')).toHaveText(labels.image_unavailable);
+    }
+
+    await expect(card(page, dead[1].id).getByText(dead[1].text)).toHaveCount(1);
+
+    const bare = card(page, dead[0].id);
+    const position = await bare.evaluate((node) => [...node.parentElement.children].indexOf(node) + 1);
+    await expect(bare.locator('.gg-card__label')).toHaveText(String(position));
+    await bare.click();
+    await panelTarget(page, 0).click();
+    await expect(panel(page, 0).locator(`[data-element-id="${dead[0].id}"] .gg-card__label`)).toHaveText(String(position));
+});
+
+test('the group a card already sits in is not offered as a target', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, 'uz');
+    const id = await poolCards(page).first().getAttribute('data-element-id');
+    await card(page, id).click();
+    await panelTarget(page, 0).click();
+    await card(page, id).click();
+
+    const outline = (index) => panel(page, index).evaluate((node) => getComputedStyle(node).borderTopStyle);
+    const { labels } = payloadOf('uz');
+    expect([await outline(0), await outline(1)]).toEqual(['solid', 'dashed']);
+    await expect(panelTarget(page, 0)).not.toHaveAttribute('aria-label', new RegExp(`^${labels.drop_here}`));
+    await expect(panelTarget(page, 1)).toHaveAttribute('aria-label', new RegExp(`^${labels.drop_here}`));
+
+    await card(page, id).click();
+    const from = await centre(card(page, id));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 40, from.y + 40, { steps: 4 });
+    await expect(page.locator('.gg-drag-ghost')).toBeVisible();
+    expect([await outline(0), await outline(1)]).toEqual(['solid', 'dashed']);
+    await page.mouse.up();
+});
+
+test('after a win the main button plays again', async ({ page }) => {
+    const requests = await stubCheck(page, graded(() => true));
+    await open(page, 'uz');
+    await placeAll(page);
+    await check(page).click();
+    await expect(page.locator('[data-modal] [role="dialog"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    const { labels } = payloadOf('uz');
+    await expect(check(page)).toHaveText(labels.again);
+    await check(page).click();
+
+    await expect(poolCards(page)).toHaveCount(26);
+    await expect(check(page)).toHaveText(labels.check);
+    await expect(page.locator('[data-card-pool] .gg-card:focus')).toHaveCount(1);
+    expect(requests).toHaveLength(1);
+});
+
+const withPayload = (name, change) => {
+    FIXTURE.boards[name] = FIXTURE.boards.uz.replace(/(data-game-payload>)(.*?)(<\/script>)/s, (match, open, json, close) => {
+        const payload = JSON.parse(json);
+        change(payload);
+
+        return open + JSON.stringify(payload).replaceAll('<', '\\u003C') + close;
+    });
+
+    return name;
+};
+
+test('a second press on a winning check sends nothing and leaves one dialog to close', async ({ page }) => {
+    const requests = await stubCheck(page, graded(() => true));
+    await open(page, 'uz', { notice: false });
+    await placeAll(page);
+    await check(page).click();
+    await expect(note(page)).toHaveText(TEXT.uz.right);
+    await check(page).click();
+
+    const dialog = page.locator('[data-modal] [role="dialog"]');
+    await expect(dialog).toBeVisible();
+    await page.waitForTimeout(600);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    expect(requests).toHaveLength(1);
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+    const before = await page.evaluate(() => document.activeElement.outerHTML);
+    await page.keyboard.press('Shift+Tab');
+    expect(await page.evaluate(() => document.activeElement.outerHTML)).not.toBe(before);
+});
+
+test('while a check is running a card stays where it is and a restart drops the late answer', async ({ page }) => {
+    const held = [];
+    await stubCheck(page, (route, body) => held.push(() => graded(() => false)(route, body)));
+    await open(page, 'uz');
+    const [first] = await placeAll(page);
+    await check(page).click();
+    await expect.poll(() => held.length).toBe(1);
+
+    await card(page, first).click();
+    await panelTarget(page, 1).click();
+    await expect(panel(page, 0).locator(`[data-element-id="${first}"]`)).toHaveCount(1);
+    await expect(page.locator('.gg-card[aria-pressed="true"]')).toHaveCount(0);
+
+    await page.locator('[data-view-settings]').click();
+    await page.locator('[data-restart]').click();
+    const answered = page.waitForResponse('**/check');
+    await held[0]();
+    await answered;
+    await frames(page);
+
+    await expect(poolCards(page)).toHaveCount(26);
+    await expect(page.locator('.gg-card.is-correct, .gg-card.is-incorrect')).toHaveCount(0);
+    await expect(note(page)).toHaveText(TEXT.uz.start);
+});
+
+for (const [name, board, loaded, lapsed, sent, key] of [
+    ['a plain board is reposted after a new token even past midnight', () => 'uz', '2030-01-01T23:59:00+05:00', '2030-01-02T00:01:00+05:00', 2, 'wrong'],
+    ['a statement board is reposted after a new token on the same day', () => withPayload('uz_day', (payload) => { payload.day_zone = 'Asia/Tashkent'; }), '2030-01-01T20:00:00+05:00', '2030-01-01T23:00:00+05:00', 2, 'wrong'],
+    ['a statement board is not reposted on another day', () => withPayload('uz_day', (payload) => { payload.day_zone = 'Asia/Tashkent'; }), '2030-01-01T23:59:00+05:00', '2030-01-02T00:01:00+05:00', 1, 'check_stale'],
+]) {
+    test(name, async ({ page }) => {
+        const tokens = [];
+        await page.clock.install({ time: new Date(loaded) });
+        await open(page, board());
+        await page.route('**/session-token', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"token":"fresh"}' }));
+        await page.route('**/check', (route) => {
+            tokens.push(route.request().headers()['x-csrf-token']);
+
+            return tokens.length === 1
+                ? route.fulfill({ status: 419, contentType: 'application/json', body: '{}' })
+                : graded(() => false)(route, route.request().postDataJSON());
+        });
+        await placeAll(page);
+        await page.clock.setSystemTime(new Date(lapsed));
+        await check(page).click();
+
+        await expect(note(page)).toHaveText(TEXT.uz[key]);
+        expect(tokens).toEqual(['harness', 'fresh'].slice(0, sent));
+    });
+}
+
+test('markup in a group or card name is shown as text', async ({ page }) => {
+    const hostile = '<img src=x onerror="window.pwned=1"><b>Mushuk</b>';
+    await open(page, withPayload('uz_html', (payload) => {
+        payload.groups[0].name = hostile;
+        payload.elements[0].text = hostile;
+    }));
+    const id = payloadOf('uz').elements[0].id;
+
+    await expect(card(page, id).locator('.gg-card__label')).toHaveText(hostile);
+    await expect(panel(page, 0).locator('.gg-group__title')).toHaveText(hostile);
+    await expect(tile(page, 0).locator('.gg-tile__name')).toHaveText(hostile);
+    await expect(page.locator('.gg-card b, .gg-group b, .gg-tile b, img[src="x"]')).toHaveCount(0);
+    expect(await page.evaluate(() => window.pwned)).toBeUndefined();
+});
+
+test('the other fixture boards open without a sideways scroll and show the check', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+
+    for (const board of ['uz_note', 'uz_long', 'uz_image', 'uz_three']) {
+        await page.context().unrouteAll();
+        await open(page, board);
+
+        expect(await page.evaluate(() => [document.documentElement, document.querySelector('.gg-stage')].map((node) => node.scrollWidth - node.clientWidth)), board).toEqual([0, 0]);
+        await expect(check(page), board).toBeInViewport({ ratio: 1 });
+    }
+});
+
+test('empty groups give their photos the tray until the first card lands', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, 'uz', { notice: false });
+    const photos = () => page.locator('.gg-group__target .gg-media').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
+    const settled = async (grown) => {
+        await expect.poll(async () => (await photos())[0] > 300).toBe(grown);
+        await expect.poll(async () => new Set(await photos()).size).toBe(1);
+    };
+
+    await settled(true);
+    const id = await poolCards(page).first().getAttribute('data-element-id');
+    await card(page, id).click();
+    await panelTarget(page, 1).click();
+    await settled(false);
+    await card(page, id).click();
+    await page.locator('[data-return-selected]').click();
+    await settled(true);
+
+    const from = await centre(card(page, id));
+    const to = await centre(panel(page, 1));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await settled(true);
+    await page.mouse.up();
+
+    await expect(panel(page, 1).locator(`[data-element-id="${id}"]`)).toBeVisible();
+    await settled(false);
+    await page.locator('[data-view-settings]').click();
+    await page.locator('[data-restart]').click();
+    await settled(true);
+});
+
+const NAMES = ['Uy hayvonlari', 'Yovvoyi hayvonlar', 'Umurtqasizlar', 'Umurtqalilar', 'Существительные', 'Прилагательные', 'Местоимения', 'Haustiere auf dem Bauernhof', 'Sustantivos'];
+const splitWords = (page) => page.evaluate(() => [...document.querySelectorAll('.gg-tile__name, .gg-group__title')].flatMap((node) => {
+    if (!node.getClientRects().length) return [];
+
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const split = [];
+
+    while (walker.nextNode()) {
+        const text = walker.currentNode;
+
+        for (const match of text.textContent.matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(text, match.index);
+            range.setEnd(text, match.index + match[0].length);
+            const boxes = [...range.getClientRects()].filter((box) => box.width > 1);
+            const lines = new Set(boxes.map((box) => Math.round(box.top))).size;
+
+            if (lines > 1) split.push(`${match[0]} in ${node.clientWidth}px`);
+        }
+    }
+
+    return split;
+}));
+
+for (const [board, size] of [['uz_plain2', 2], ['uz_plain3', 3], ['ru_plain2', 2], ['ru_plain3', 3], ['uz_many', 8], ['uz', 2], ['uz_three', 3]]) {
+    test(`no group name breaks inside a word (${board})`, async ({ page }) => {
+        test.setTimeout(90000);
+        const split = [];
+
+        for (let first = 0; first < NAMES.length; first += size) {
+            FIXTURE.boards[`${board}_named`] = FIXTURE.boards[board].replace(/(data-game-payload>)(.*?)(<\/script>)/s, (match, open, json, close) => {
+                const payload = JSON.parse(json);
+                payload.groups.forEach((group, index) => {
+                    group.name = NAMES[(first + index) % NAMES.length];
+                });
+
+                return open + JSON.stringify(payload) + close;
+            });
+            await page.context().unrouteAll();
+            await page.setViewportSize({ width: 390, height: 844 });
+            await open(page, `${board}_named`);
+
+            for (const [width, height] of [[320, 568], [360, 800], [390, 844], [430, 932], [470, 900], [768, 1024], [820, 1180], [740, 360], [844, 390], [1024, 768], [1366, 768], [1440, 900], [1728, 1117], [1920, 1080]]) {
+                await page.setViewportSize({ width, height });
+
+                for (const count of ['0', '26']) {
+                    await frames(page);
+                    await page.locator('[data-group-count]').evaluateAll((nodes, value) => nodes.forEach((node) => {
+                        node.textContent = value;
+                    }), count);
+                    split.push(...(await splitWords(page)).map((word) => `${width}x${height} (${count}) ${word}`));
+                }
+            }
+        }
+
+        expect(split).toEqual([]);
+    });
+}
+
+for (const board of ['uz', 'uz_plain2', 'uz_three', 'uz_many']) {
+    test(`picking up a card moves no group tile (${board})`, async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await open(page, board, { notice: false });
+        const boxes = () => page.locator('.gg-tile').evaluateAll((nodes) => nodes.map((node) => {
+            const box = node.getBoundingClientRect();
+            const name = node.querySelector('.gg-tile__name').getBoundingClientRect();
+
+            return [box.x, box.y, box.width, box.height, name.x, name.y, name.width].map((value) => Math.round(value * 2) / 2);
+        }));
+
+        for (const [width, height] of [[320, 568], [360, 800], [390, 844], [412, 915], [470, 900]]) {
+            await page.setViewportSize({ width, height });
+            await frames(page);
+            const before = await boxes();
+
+            await poolCards(page).first().click();
+            await expect(page.locator('#groupingGame')).toHaveClass(/is-receiving/);
+            await frames(page);
+            expect(await boxes(), `${width}x${height}`).toEqual(before);
+            await poolCards(page).first().click();
+            await expect(page.locator('#groupingGame')).not.toHaveClass(/is-receiving/);
+        }
+    });
+}
+
+test('eight long names fit the bar at 390 without the notice and scroll with it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const hidden = () => page.locator('.gg-bar').evaluate((node) => node.scrollHeight - node.clientHeight);
+
+    await open(page, 'uz_many');
+    expect(await hidden()).toBeGreaterThan(0);
+
+    await page.context().unrouteAll();
+    await open(page, 'uz_many', { notice: false });
+    expect(await hidden()).toBe(0);
+});
+
+test('a card moved slowly along the edge does not scroll the groups away', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await open(page, 'uz_many', { notice: false });
+    const scroller = page.locator('.gg-groups');
+    const box = await scroller.boundingBox();
+    const y = box.y + box.height - 12;
+    const from = await centre(poolCards(page).first());
+
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 40, y, { steps: 4 });
+
+    for (let step = 1; step <= 8; step += 1) {
+        await page.waitForTimeout(100);
+        await page.mouse.move(box.x + 40 + step * 12, y);
+    }
+
+    expect(await scroller.evaluate((node) => node.scrollTop)).toBe(0);
+    await page.mouse.up();
+});
+
+test('a two group board without photos keeps four rows of cards on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, 'uz_plain2', { notice: false });
+
+    expect((await page.locator('.gg-bar').boundingBox()).height).toBeLessThanOrEqual(115);
+    await expect.poll(() => reachable(poolCards(page))).toBeGreaterThanOrEqual(12);
+});
+
+test('a card dragged to a group near the edge lands in it, and resting at the edge scrolls', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await open(page, 'uz_many', { notice: false });
+    const scroller = page.locator('.gg-groups');
+    const drag = async (id, point) => {
+        const from = await centre(card(page, id));
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(point.x, point.y, { steps: 4 });
+    };
+    const [first, second] = await poolCards(page).evaluateAll((nodes) => nodes.map((node) => node.dataset.elementId));
+    const box = await scroller.boundingBox();
+    const near = { x: box.x + box.width / 4, y: box.y + box.height - 12 };
+    const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('[data-group-key]').dataset.groupKey, near);
+
+    await drag(first, near);
+    await frames(page);
+    await page.mouse.up();
+    await expect(page.locator(`.gg-group[data-group-key="${under}"] [data-element-id="${first}"]`)).toHaveCount(1);
+    expect(await scroller.evaluate((node) => node.scrollTop)).toBe(0);
+
+    await drag(second, near);
+    await expect.poll(() => scroller.evaluate((node) => node.scrollTop)).toBeGreaterThan(100);
+    await page.mouse.up();
+});
+
+test('the win dialog has a close button after play again in the focus order', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await stubCheck(page, graded(() => true));
+    await open(page, 'uz', { notice: false });
+    await placeAll(page);
+    await check(page).click();
+    await expect(page.locator('[data-play-again]')).toBeFocused();
+    const close = page.locator('[data-modal-close]');
+    const box = await close.boundingBox();
+    expect([box.width, box.height]).toEqual([44, 44]);
+    await expect(close).toHaveAttribute('aria-label', /\S/);
+    await close.click();
+
+    await expect(page.locator('[data-modal]')).toBeHidden();
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+});
+
+for (const [width, height] of [[740, 360], [844, 390]]) {
+    test(`a long group name is whole on a sideways phone at ${width}x${height}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await open(page, 'de', { notice: false });
+
+        for (const title of await page.locator('.gg-group__title').all()) {
+            expect(await title.evaluate((node) => [node.scrollHeight - node.clientHeight, parseFloat(getComputedStyle(node).fontSize) >= 16])).toEqual([0, true]);
+        }
+
+        await expect.poll(() => reachable(poolCards(page))).toBeGreaterThanOrEqual(2);
+    });
+}
+
+test('a picture without a caption is named by its position and keeps the name after a mark is cleared', async ({ page }) => {
+    await stubCheck(page, graded(() => false));
+    await open(page, 'uz_image');
+    const { elements, labels } = payloadOf('uz_image');
+    const bare = card(page, elements[2].id);
+    const position = await bare.evaluate((node) => [...node.parentElement.children].indexOf(node) + 1);
+    const name = labels.card_number.replace(':number', position);
+
+    await expect(bare).toHaveAttribute('aria-label', name);
+
+    for (const id of elements.map((element) => element.id)) {
+        await card(page, id).click();
+        await panelTarget(page, 0).or(tile(page, 0)).filter({ visible: true }).click();
+    }
+
+    await check(page).click();
+    await expect(bare).toHaveAttribute('aria-label', `${name}. ${labels.incorrect_state}`);
+    await bare.click();
+    await panelTarget(page, 1).or(tile(page, 1)).filter({ visible: true }).click();
+    await expect(bare).toHaveAttribute('aria-label', name);
 });
