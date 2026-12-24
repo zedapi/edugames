@@ -41,3 +41,82 @@ describe('tug-of-war language switch', () => {
         assert.equal(nodes.winnerMessage.textContent, 'Congratulations');
     });
 });
+
+describe('tug-of-war page language', () => {
+    function load({ config, docLang, stored, path }) {
+        const saved = new Map(stored ? [['tug', JSON.stringify({ lang: stored })]] : []);
+        const visited = [];
+        const buttons = ['uz', 'ru', 'de'].map((lang) => ({
+            classList: { toggle() {} },
+            getAttribute: (name) => (name === 'data-lang' ? lang : null),
+            setAttribute() {},
+            querySelector: () => null,
+            addEventListener(_, handler) {
+                this.click = handler;
+            },
+        }));
+        const attributes = { lang: docLang };
+        const context = {
+            SETTINGS_STORAGE_KEY: 'tug',
+            CustomEvent: class {},
+            localStorage: { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) },
+            window: {
+                __TUG_I18N__: { uz: { startBtnText: 'Boshlash' }, ru: { startBtnText: 'Начать' }, de: { startBtnText: 'Start' } },
+                __GAME_CONFIG__: config,
+                location: { pathname: path, search: '?utm_source=x', assign: (url) => visited.push(url) },
+                addEventListener() {},
+            },
+            document: {
+                documentElement: { getAttribute: (name) => attributes[name], setAttribute: (name, value) => { attributes[name] = value; } },
+                getElementById: () => null,
+                querySelectorAll: () => buttons,
+                addEventListener() {},
+                dispatchEvent() {},
+            },
+        };
+
+        vm.runInNewContext(source, context);
+
+        return {
+            i18n: new context.I18n(),
+            visited,
+            press: (lang) => buttons.find((button) => button.getAttribute('data-lang') === lang).click(),
+            storedLang: () => JSON.parse(saved.get('tug') ?? '{}').lang,
+        };
+    }
+
+    const demo = { mode: 'quiz', demoSlug: 'geography' };
+    const path = '/ru/games/tug-of-war/geography';
+
+    it('shows a subject demo in the page language and keeps the stored choice', () => {
+        const page = load({ config: demo, docLang: 'ru', stored: 'uz', path });
+
+        assert.equal(page.i18n.currentLang, 'ru');
+        assert.equal(page.storedLang(), 'uz');
+    });
+
+    it('opens the subject demo in the language of the pressed flag', () => {
+        const page = load({ config: demo, docLang: 'ru', stored: 'uz', path });
+
+        page.press('ru');
+        assert.deepEqual(page.visited, []);
+
+        page.press('de');
+        assert.deepEqual(page.visited, ['/de/games/tug-of-war/geography?utm_source=x']);
+        assert.equal(page.i18n.currentLang, 'ru');
+        assert.equal(page.storedLang(), 'de');
+    });
+
+    for (const [name, config] of [['the maths demo', { mode: 'math', demoSlug: 'math' }], ['a user set', { mode: 'quiz', demoSlug: null }]]) {
+        it(`keeps the stored language and switches in place on ${name}`, () => {
+            const page = load({ config, docLang: 'ru', stored: 'uz', path });
+
+            assert.equal(page.i18n.currentLang, 'uz');
+
+            page.press('de');
+            assert.equal(page.i18n.currentLang, 'de');
+            assert.equal(page.storedLang(), 'de');
+            assert.deepEqual(page.visited, []);
+        });
+    }
+});

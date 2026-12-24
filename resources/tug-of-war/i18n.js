@@ -77,6 +77,11 @@ const GameSettingsStore = {
 
 window.__TUG_GAME_SETTINGS__ = GameSettingsStore;
 
+function questionsFollowPageLanguage() {
+  const config = window.__GAME_CONFIG__ || {};
+  return Boolean(config.demoSlug) && config.mode !== "math";
+}
+
 class I18n {
   constructor() {
     this.currentLang = this.resolveInitialLang();
@@ -84,13 +89,15 @@ class I18n {
   }
 
   resolveInitialLang() {
-    const stored = GameSettingsStore.get("lang", "");
-    if (stored && translations[stored]) return stored;
-
     const docLang = String(document.documentElement.getAttribute("lang") || "")
       .trim()
       .toLowerCase()
       .split("-")[0];
+    if (questionsFollowPageLanguage() && translations[docLang]) return docLang;
+
+    const stored = GameSettingsStore.get("lang", "");
+    if (stored && translations[stored]) return stored;
+
     if (translations[docLang]) return docLang;
 
     return "uz";
@@ -112,8 +119,8 @@ class I18n {
     this.langButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
         const lang = btn.getAttribute("data-lang");
-        this.updateLanguage(lang);
         this.closeLangMenu();
+        this.selectLanguage(lang);
       });
     });
 
@@ -150,6 +157,22 @@ class I18n {
     });
 
     this.updateToggleDisplay(this.currentLang);
+  }
+
+  selectLanguage(lang) {
+    if (!translations[lang]) return;
+
+    GameSettingsStore.update({ lang });
+
+    if (!questionsFollowPageLanguage()) {
+      this.updateLanguage(lang);
+      return;
+    }
+
+    if (lang === this.currentLang) return;
+
+    const { pathname, search } = window.location;
+    window.location.assign(pathname.replace(/^\/[^/]+/, `/${lang}`) + search);
   }
 
   toggleLangMenu() {
@@ -249,7 +272,7 @@ class I18n {
     if (!translations[lang]) return;
 
     this.currentLang = lang;
-    GameSettingsStore.update({ lang });
+    if (!questionsFollowPageLanguage()) GameSettingsStore.update({ lang });
     document.documentElement.setAttribute("lang", lang);
 
     (this.langButtons || document.querySelectorAll(".lang-btn")).forEach((btn) => {
