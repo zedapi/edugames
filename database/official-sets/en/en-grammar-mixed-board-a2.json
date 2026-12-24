@@ -97,13 +97,13 @@
     {
       "category": "Pronouns & Possessives",
       "points": 100,
-      "prompt": "Complete the sentence with one word: \"This is my sister. ___ name is Anna.\"",
+      "prompt": "Complete the sentence with one word: \"Do you know that girl? ___ name is Anna.\"",
       "answer": "Her"
     },
     {
       "category": "Pronouns & Possessives",
       "points": 200,
-      "prompt": "Complete the sentence with one word: \"Where are my shoes? I can't find ___.\"",
+      "prompt": "Complete the sentence with one word: \"My shoes are not here. Can you see ___?\"",
       "answer": "them"
     },
     {
