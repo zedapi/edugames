@@ -916,8 +916,8 @@ test('after a win the main button plays again', async ({ page }) => {
     expect(requests).toHaveLength(1);
 });
 
-const withPayload = (name, change) => {
-    FIXTURE.boards[name] = FIXTURE.boards.uz.replace(/(data-game-payload>)(.*?)(<\/script>)/s, (match, open, json, close) => {
+const withPayload = (name, change, base = 'uz') => {
+    FIXTURE.boards[name] = FIXTURE.boards[base].replace(/(data-game-payload>)(.*?)(<\/script>)/s, (match, open, json, close) => {
         const payload = JSON.parse(json);
         change(payload);
 
@@ -1390,6 +1390,30 @@ for (const board of ['uz', 'uz_plain2', 'uz_three', 'uz_many']) {
             await poolCards(page).first().click();
             await expect(page.locator('#groupingGame')).not.toHaveClass(/is-receiving/);
         }
+    });
+}
+
+const threeGroups = (language) => withPayload(`${language}_three`, (payload) => {
+    payload.groups = payloadOf('uz_plain3').groups.map((group, index) => ({ ...group, name: ['Tiere', 'Obst', 'Gemüse'][index] }));
+}, language);
+
+for (const [language, width, height, notice] of [['de', 375, 547, false], ['de', 360, 540, false], ['ru', 375, 690, true], ['es', 320, 540, false]]) {
+    test(`the group bar holds still from pick to pick at ${width}x${height} (${language})`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await open(page, threeGroups(language), { notice });
+        const bar = () => page.locator('.gg-bar').evaluate((node) => Math.round(node.getBoundingClientRect().height * 2) / 2);
+        const before = await bar();
+        const id = await poolCards(page).first().getAttribute('data-element-id');
+        const steps = [];
+
+        for (const target of [card(page, id), tile(page, 1), card(page, id), tile(page, 2)]) {
+            await target.click();
+            await frames(page);
+            steps.push(await bar());
+        }
+
+        await expect(panel(page, 2).locator(`[data-element-id="${id}"]`)).toHaveCount(1);
+        expect(steps).toEqual([before, before, before, before]);
     });
 }
 

@@ -1283,7 +1283,7 @@ html::backdrop {
         }
     }
 
-    @container gg-stage (max-height: 359.98px) {
+    @media (max-height: 699.98px) {
         .grouping-game[data-layout='few'] .gg-bar {
             gap: 4px;
             padding: 4px;
@@ -1306,6 +1306,7 @@ html::backdrop {
 
         .grouping-game[data-layout='few'][data-photos][data-total] .gg-tile .gg-count {
             height: 22px;
+            margin-inline: 6px;
         }
 
         .grouping-game[data-layout='few'][data-photos][data-total] .gg-tile:last-child:nth-child(odd) {
