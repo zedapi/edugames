@@ -68,7 +68,7 @@ return [
     'noActionMessage' => 'Se acabó el tiempo. El juego terminó en empate.',
     'winnerStatus' => 'Ganador',
     'drawStatus' => 'Empate',
-    'copyGameLinkText' => 'Enlace',
+    'copyGameLinkText' => 'Copiar enlace',
     'copyGameLinkCopied' => 'Copiado',
     'resultHomeText' => 'Volver a los juegos',
     'viewSettings' => 'Ajustes de vista',

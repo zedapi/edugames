@@ -68,7 +68,7 @@ return [
     'noActionMessage' => 'Die Zeit ist um. Das Spiel endet unentschieden.',
     'winnerStatus' => 'Sieger',
     'drawStatus' => 'Unentschieden',
-    'copyGameLinkText' => 'Link',
+    'copyGameLinkText' => 'Link kopieren',
     'copyGameLinkCopied' => 'Kopiert',
     'resultHomeText' => 'Zu den Spielen',
     'viewSettings' => 'Ansichtseinstellungen',

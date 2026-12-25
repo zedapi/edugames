@@ -68,7 +68,7 @@ return [
     'noActionMessage' => 'Time is up. The game ended in a draw.',
     'winnerStatus' => 'Winner',
     'drawStatus' => 'Draw',
-    'copyGameLinkText' => 'Link',
+    'copyGameLinkText' => 'Copy link',
     'copyGameLinkCopied' => 'Copied',
     'resultHomeText' => 'Back to games',
     'viewSettings' => 'View settings',

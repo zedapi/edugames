@@ -68,7 +68,7 @@ return [
     'noActionMessage' => 'Время вышло. Игра завершилась вничью.',
     'winnerStatus' => 'Победитель',
     'drawStatus' => 'Ничья',
-    'copyGameLinkText' => 'Ссылка',
+    'copyGameLinkText' => 'Скопировать ссылку',
     'copyGameLinkCopied' => 'Скопировано',
     'resultHomeText' => 'К играм',
     'viewSettings' => 'Настройки вида',

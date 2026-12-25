@@ -7,16 +7,18 @@
     'notice' => null,
 ])
 
-<div id="{{ $id }}" {{ $attributes->class(['game-result']) }} data-tone="finished" hidden>
-    <div
-        class="game-result__window"
-        data-result-window
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="{{ $id }}Title"
-        aria-describedby="{{ $id }}Message"
-        tabindex="-1"
-    >
+<div
+    id="{{ $id }}"
+    {{ $attributes->class(['game-result']) }}
+    data-tone="finished"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="{{ $id }}Title"
+    aria-describedby="{{ $id }}Message"
+    tabindex="-1"
+    hidden
+>
+    <div class="game-result__window">
         <div class="game-result__summary">
             <span class="game-result__trophy" aria-hidden="true"><x-menu.icon name="trophy" /></span>
             <p class="game-result__eyebrow" data-result-eyebrow>{{ $eyebrow }}</p>

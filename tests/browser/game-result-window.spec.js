@@ -20,6 +20,26 @@ async function winRound(page, locale = 'uz') {
     }).toPass({ timeout: 20_000 });
 }
 
+const boxes = (page, selector) => page.locator(selector).evaluateAll((nodes) => nodes
+    .filter((node) => node.getClientRects().length > 0)
+    .map((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const { left, right, top, bottom } = range.getBoundingClientRect();
+
+        return { left, right, top, bottom };
+    }));
+
+const farIcons = (page) => page.locator(`${WINDOW} .game-result__action`).evaluateAll((nodes) => nodes.map((node) => {
+    const icon = node.querySelector('svg').getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(node.querySelector('span'));
+    const text = range.getBoundingClientRect();
+    const gap = Math.max(text.left - icon.right, text.top - icon.bottom);
+
+    return { id: node.id, width: icon.width, gap };
+}).filter(({ width, gap }) => width < 16 || gap > 12));
+
 const brokenWords = (page) => page.evaluate((css) => [...document.querySelectorAll(css)].flatMap((node) => {
     const box = node.getBoundingClientRect();
     const range = document.createRange();
@@ -52,10 +72,13 @@ for (const [width, height] of [[320, 568], [390, 844], [568, 320], [740, 360], [
                 await expect(winner(page)).toBeVisible();
                 await page.waitForTimeout(400);
 
-                const actions = await insideTheScreen(page, `${ACTIONS}, #homeBtn, #viewSettingsBtn, #langToggle`);
+                const actions = await insideTheScreen(page, `${ACTIONS}, #viewSettingsBtn, #langToggle`);
                 expect(actions.length).toBeGreaterThanOrEqual(8);
                 expect(actions.filter((action) => ! action.whole || ! action.reached)).toEqual([]);
                 expect(await brokenWords(page)).toEqual([]);
+                expect(await farIcons(page)).toEqual([]);
+                await expect(page.locator('#homeBtn')).toBeHidden();
+                await expect(page.locator('#cookieConsentBanner')).toBeHidden();
 
                 const texts = await insideTheScreen(page, `${WINDOW} [data-result-title], ${WINDOW} [data-result-message], ${WINDOW} .game-result__score`);
                 expect(texts).toHaveLength(4);
@@ -80,6 +103,8 @@ test.describe('the end of a round', () => {
         const shown = await winner(page).locator('.game-result__score').allTextContents();
         expect(shown).toEqual([await page.locator('#leftScore').textContent(), await page.locator('#rightScore').textContent()].map((text) => text.trim()));
         expect(Number(shown[0])).toBeGreaterThan(0);
+
+        expect(await page.locator('#ropeVideo, #blueWinVideo, #redWinVideo').evaluateAll((films) => films.every((film) => film.paused))).toBe(true);
 
         const clock = () => page.locator('.timer-display').textContent();
         const before = await clock();
@@ -128,7 +153,8 @@ test.describe('the end of a round', () => {
             await page.keyboard.press('Tab');
         }
 
-        expect(visited.size).toBe(count);
+        expect(visited.size).toBe(count + 2);
+        expect([...visited]).toEqual(expect.arrayContaining(['viewSettingsBtn', 'langToggle']));
         await page.keyboard.press('Escape');
         await expect(winner(page)).toBeVisible();
     });
@@ -163,7 +189,7 @@ test.describe('the end of a round', () => {
         await winRound(page);
         await expect(winner(page)).toBeVisible({ timeout: 3_000 });
 
-        const notice = winner(page).locator('#winnerSaveNotice');
+        const notice = page.getByRole('dialog', { name: 'Ko\'k jamoa' }).locator('#winnerSaveNotice');
         await expect(notice).toBeVisible();
         await expect(notice).toHaveAttribute('data-state', 'pending');
         answerStart({ body: { round_token: 'r'.repeat(40) } });
@@ -183,7 +209,7 @@ test.describe('the end of a round', () => {
         await expect(winner(page)).toBeHidden();
     });
 
-    for (const [name, toggle, panel] of [['language', '#langToggle', '#langMenu'], ['settings', '#viewSettingsBtn', '#viewControlsPanel']]) {
+    for (const [name, toggle] of [['language', '#langToggle'], ['settings', '#viewSettingsBtn']]) {
         test(`leaves Escape and Tab to the ${name} panel opened beside it`, async ({ page }) => {
             await openRound(page);
             await winRound(page);
@@ -200,6 +226,24 @@ test.describe('the end of a round', () => {
             await page.keyboard.press('Tab');
             await page.keyboard.press('Tab');
             expect(await winner(page).evaluate((node) => node.contains(document.activeElement))).toBe(true);
+        });
+    }
+
+    for (const [width, height] of [[568, 320], [740, 360], [844, 390]]) {
+        test(`the row of settings leaves the score free at ${width}x${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await openRound(page);
+            await winRound(page);
+            await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+            await page.waitForTimeout(300);
+            await page.locator('#viewSettingsBtn').click();
+            await expect(page.locator('#viewControlsPanel')).toBeVisible();
+
+            const [row] = await page.locator('#viewControlsPanel').evaluateAll(([node]) => [node.getBoundingClientRect().toJSON()]);
+            const texts = await boxes(page, `${WINDOW} .game-result__score, ${WINDOW} .game-result__team-name, ${WINDOW} [data-result-title]`);
+            expect(texts).toHaveLength(5);
+            expect(texts.filter((text) => text.bottom > row.top && text.top < row.bottom && text.right > row.left)).toEqual([]);
+            expect(row.bottom).toBeLessThanOrEqual(height);
         });
     }
 

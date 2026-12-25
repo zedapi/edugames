@@ -68,7 +68,7 @@ return [
     'noActionMessage' => 'Vaqt tugadi. O\'yin durrang yakunlandi.',
     'winnerStatus' => 'G\'olib',
     'drawStatus' => 'Durrang',
-    'copyGameLinkText' => 'Havola',
+    'copyGameLinkText' => 'Havolani nusxalash',
     'copyGameLinkCopied' => 'Nusxalandi',
     'resultHomeText' => 'O\'yinlarga qaytish',
     'viewSettings' => 'Ko\'rinish sozlamalari',

@@ -17,17 +17,21 @@
     max(var(--result-pad-inline), env(safe-area-inset-left));
   background: rgba(11, 18, 32, 0.92);
   color: #fff;
+  outline: none;
 }
 
 .game-result[hidden] {
   display: none;
 }
 
+body:has(.game-result:not([hidden])) .edugames-cookie-consent {
+  visibility: hidden;
+}
+
 .game-result__window {
   width: min(560px, 100%);
   display: grid;
   gap: 24px;
-  outline: none;
   animation: game-result-in 0.24s ease-out both;
 }
 
@@ -196,16 +200,6 @@
   flex: none;
 }
 
-@container (max-width: 340px) {
-  .game-result__action {
-    padding-inline: 6px;
-    font-size: 14px;
-  }
-
-  .game-result__action svg {
-    display: none;
-  }
-}
 
 .game-result__links {
   display: flex;
@@ -345,6 +339,31 @@
   .game-result__action {
     padding: 6px 8px;
     font-size: 14px;
+  }
+}
+
+@container (max-width: 380px) {
+  .game-result__action {
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+}
+
+@container (max-width: 260px) {
+  .game-result__action {
+    font-size: 13px;
+  }
+
+  .game-result__links {
+    gap: 0 4px;
+  }
+
+  .game-result__link {
+    gap: 6px;
+    padding: 0 8px;
   }
 }
 

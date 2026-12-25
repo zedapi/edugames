@@ -308,7 +308,12 @@ class TugOfWarGame {
     };
     this.resultWindow = createResultWindow(
       document.getElementById("winnerDisplay"),
-      { layerAbove: () => document.querySelector(OPEN_CONTROLS) !== null },
+      {
+        layerAbove: () => document.querySelector(OPEN_CONTROLS) !== null,
+        beside: () => [
+          ...document.querySelectorAll("#viewSettingsBtn, #langToggle"),
+        ],
+      },
     );
   }
 
@@ -3215,6 +3220,7 @@ class TugOfWarGame {
     this.resultTimer = null;
     document.body.classList.add("is-tug-result-open");
     this.resultWindow?.open(this.resultSummary(result));
+    this.pauseFilms();
     this.flushGuestGate();
   }
 
@@ -4200,6 +4206,14 @@ class TugOfWarGame {
     });
   }
 
+  pauseFilms() {
+    [
+      this.elements.ropeVideo,
+      this.elements.blueWinVideo,
+      this.elements.redWinVideo,
+    ].forEach((video) => video?.pause());
+  }
+
   hideWinVideos() {
     this.winVideoToken += 1;
 
@@ -4249,7 +4263,7 @@ class TugOfWarGame {
       video.style.display = "block";
       try {
         video.currentTime = 0;
-        video.play().catch(() => {});
+        if (!this.resultWindow?.isOpen) video.play().catch(() => {});
       } catch (_) {}
     };
 

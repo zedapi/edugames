@@ -7,20 +7,15 @@ const source = readFileSync(new URL('../../resources/js/lib/result-window.js', i
     .replace(/^import[\s\S]*?;\s*$/gm, '')
     .replace('export function createResultWindow', 'globalThis.createResultWindow = createResultWindow; function createResultWindow');
 
-function openStub({ withDialog = true } = {}) {
+function openStub({ beside } = {}) {
     const nodes = {};
     const listeners = {};
     const traps = [];
     const clock = { now: 1_000 };
-    const dialog = {};
     const root = {
         hidden: true,
         dataset: { tone: 'finished' },
         querySelector(selector) {
-            if (selector === '[data-result-window]') {
-                return withDialog ? dialog : null;
-            }
-
             return nodes[selector] ??= { textContent: '' };
         },
         addEventListener(type, listener, capture) {
@@ -47,7 +42,7 @@ function openStub({ withDialog = true } = {}) {
         return event.stopped && event.prevented;
     };
 
-    return { result: context.createResultWindow(root), root, dialog, body, clock, traps, press, text: (name) => nodes[`[data-result-${name}]`]?.textContent };
+    return { create: context.createResultWindow, result: context.createResultWindow(root, { beside }), root, body, clock, traps, press, text: (name) => nodes[`[data-result-${name}]`]?.textContent };
 }
 
 const DATA = {
@@ -57,7 +52,8 @@ const DATA = {
 
 describe('the shared result window', () => {
     it('writes what the game gives it, zero included, and takes the focus once', () => {
-        const { result, root, dialog, traps, text } = openStub();
+        const beside = () => [];
+        const { result, root, traps, text } = openStub({ beside });
         result.open(DATA);
 
         assert.equal(root.hidden, false);
@@ -65,7 +61,8 @@ describe('the shared result window', () => {
         assert.equal(root.dataset.tone, 'won');
         assert.deepEqual(['eyebrow', 'title', 'message', 'team-1-name', 'team-1-score', 'team-2-name', 'team-2-score'].map(text), ['Over', 'Blue', 'Won!', 'Blue', '6', 'Red', '0']);
         assert.equal(traps.length, 1);
-        assert.equal(traps[0].target, dialog);
+        assert.equal(traps[0].target, root);
+        assert.equal(traps[0].options.beside, beside);
         assert.equal(traps[0].options.initialFocus, '[data-result-main]:not([disabled])');
 
         result.open({ title: 'Again' });
@@ -124,6 +121,6 @@ describe('the shared result window', () => {
     });
 
     it('is nothing on a page without the window', () => {
-        assert.equal(openStub({ withDialog: false }).result, null);
+        assert.equal(openStub().create(null), null);
     });
 });

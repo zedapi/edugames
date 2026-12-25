@@ -1900,6 +1900,10 @@ body.is-tug-result-open .calculator-panel > * {
   visibility: hidden;
 }
 
+body.is-tug-result-open #homeBtn {
+  display: none;
+}
+
 #gameBoard:focus {
   outline: none;
 }
@@ -3113,6 +3117,12 @@ html.dark .lang-menu .lang-btn.active {
     height: max-content;
     margin-block: auto;
     flex-flow: column nowrap;
+  }
+
+  body.is-tug-result-open .view-controls {
+    --game-bg-sheet-offset: 56px;
+    top: auto;
+    bottom: 8px;
   }
 
   body:is(.tug-modal-open, .is-tug-result-open) .view-group--primary {
