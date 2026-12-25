@@ -51,7 +51,7 @@ class PresentationDeckGenerator
                 $raw = $this->client->call($input, $timeout, $repair, ! $replacement, $jobStartedAt + AiGenerationConfig::jobTimeoutSeconds() - 5);
                 $answered = true;
                 $answers++;
-                $slides = deck_normalize_slides($raw, $input);
+                $slides = deck_normalize_slides($raw, $input, true);
                 $advisory = deck_script_advisory($slides, $input);
 
                 if ($advisory === null) {

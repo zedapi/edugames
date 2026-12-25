@@ -25,6 +25,21 @@ const DECK_LAYOUTS = [
     'timeline', 'table', 'fact', 'bullets', 'quiz', 'summary', 'closing',
 ];
 
+const DECK_ALL_CORRECT_OPTIONS = [
+    "barchasi to'g'ri", "barcha javoblar to'g'ri", "hammasi to'g'ri", "hamma javoblar to'g'ri",
+    'все ответы верны', 'все ответы правильные', 'все варианты верны', 'все перечисленное', 'всё перечисленное',
+    'all of the above', 'all of these', 'all answers are correct',
+    'бардыгы туура', 'баары туура',
+    'все вышеперечисленное', 'всё вышеперечисленное', 'все варианты правильные', 'все варианты правильны', 'все ответы правильны',
+    'yuqoridagilarning barchasi', 'yuqoridagilarning hammasi', "barcha variantlar to'g'ri", "hamma variantlar to'g'ri",
+    'all of the above are correct', 'all options are correct',
+    'alle antworten sind richtig', 'alle genannten', 'alle oben genannten',
+    'todas las anteriores', 'todas son correctas', 'todas las respuestas son correctas',
+    "yuqoridagilarning barchasi to'g'ri", "yuqoridagilarning hammasi to'g'ri", "barcha javob to'g'ri", 'barchasi',
+    'все перечисленные', 'бардык жооптор туура', 'жогорудагылардын баары',
+    'alle antworten sind korrekt', 'todas las anteriores son correctas',
+];
+
 require_once __DIR__.'/DeckScriptMap.php';
 
 final class DeckValidationException extends RuntimeException {}
@@ -106,6 +121,16 @@ function deck_bind_operands(string $formula): string
     $bound = preg_replace('/\s*([\/:])\s*/u', "\u{00A0}$1\u{00A0}", $formula);
 
     return $bound ?? $formula;
+}
+
+function deck_is_all_correct_option(string $option): bool
+{
+    $phrase = trim(str_replace(['**', '=='], '', $option));
+    $phrase = preg_replace('/^\(?[\p{L}\d][).:]\s*/u', '', $phrase) ?? $phrase;
+    $phrase = preg_replace('/[\s.!?…;,:]+$/u', '', $phrase) ?? $phrase;
+    $phrase = str_replace(['‘', '’', 'ʻ', 'ʼ', '`', '´'], "'", mb_strtolower($phrase));
+
+    return in_array($phrase, DECK_ALL_CORRECT_OPTIONS, true);
 }
 
 function deck_clean_text(mixed $value, int $max = 500): string
@@ -274,7 +299,7 @@ closing: title, subtitle, homework[2-3]
 
 Rules:
 - Return exactly the planned number of slides, in the planned order. Slide 1 is title, the last slide is closing. Never stop early and never merge two planned slides into one.
-- `answer` repeats one option word for word. Never answer with a letter.
+- `answer` repeats one option word for word, never a letter.
 - The closing slide needs all three: `title` a short thank-you line in the deck language, `subtitle` one sentence carrying the lesson's idea and not a repeat of the title, `homework` 2 to 3 items.
 - Short classroom text: one sentence per bullet, normally 3-6 list items.
 - Every slide carries teachable substance: a rule, a formula, concrete numbers or a worked case. Never restate the title; an example that names letters without values is worthless.
@@ -284,7 +309,7 @@ Rules:
 - Every slide but title and closing carries a short `kicker` naming its section, in the deck language.
 - Only verified facts; omit uncertain dates, names, numbers and formulas.
 - Write in the requested language and in that language's own alphabet. Uzbek is Latin with ASCII apostrophes: o'simliklar, g'oya, ta'rif. Never leave a word cut off.
-- Quiz options are plausible answers from the same school subject.
+- Quiz options are plausible answers from the same school subject; only one is correct.
 - Inline markup allowed only: **bold**, ==highlight==, CO_{2}, x^{2}. No links, citations, markdown lists or images.
 - Quiz questions carry four options unless the brief asks for another number; if the brief asks for a test, add a quiz slide of 3-5 questions and make one of them open (options: null).
 - If the brief asks for a survey or questions, include a bullets slide of 4-6 discussion questions.
@@ -461,7 +486,7 @@ function deck_build_prompt(array $request, ?string $repair = null): array
     ];
 }
 
-function deck_normalize_slide(array $raw): array
+function deck_normalize_slide(array $raw, bool $repairAllCorrect = false): array
 {
     $layout = deck_clean_text($raw['layout'] ?? '', 40);
     if (! in_array($layout, DECK_LAYOUTS, true)) {
@@ -592,6 +617,7 @@ function deck_normalize_slide(array $raw): array
             return $common + ['layout' => 'summary', 'points' => $points];
         case 'quiz':
             $questions = [];
+            $answersAll = [];
             foreach ((array) ($raw['questions'] ?? []) as $item) {
                 $item = deck_object($item);
                 $question = deck_text($item['question'] ?? null, 280);
@@ -599,21 +625,51 @@ function deck_normalize_slide(array $raw): array
                 if ($question === null || $answer === null) {
                     continue;
                 }
-                $options = deck_text_list($item['options'] ?? [], 4, 180);
+                $offered = deck_text_list($item['options'] ?? [], PHP_INT_MAX, 180);
+                $options = array_slice($offered, 0, 4);
                 $explanation = deck_text($item['explanation'] ?? null, 320);
                 if (count($options) !== 4) {
                     $options = null;
                 } else {
                     [$answer, $explanation, $options] = deck_repair_quiz_answer($answer, $explanation, $options);
                 }
+                $allIsAnswer = $repairAllCorrect && deck_is_all_correct_option($answer);
+                if ($repairAllCorrect && ! $allIsAnswer && array_filter($offered, deck_is_all_correct_option(...)) !== []) {
+                    $options = null;
+                }
+                $answersAll[] = $allIsAnswer;
                 $questions[] = ['question' => $question, 'options' => $options, 'answer' => $answer, 'explanation' => $explanation];
             }
+            $questions = deck_skip_all_correct_answers($questions, $answersAll);
             if (count($questions) < 3) {
                 throw new DeckValidationException('quiz needs 3-5 valid questions');
             }
 
             return $common + ['layout' => 'quiz', 'questions' => array_slice($questions, 0, 5)];
     }
+}
+
+function deck_skip_all_correct_answers(array $questions, array $answersAll): array
+{
+    $spare = max(0, 3 - count(array_keys($answersAll, false, true)));
+    $kept = [];
+    $skippedOpen = null;
+
+    foreach ($questions as $index => $question) {
+        if (! $answersAll[$index] || $spare-- > 0) {
+            $kept[$index] = $question;
+        } elseif ($question['options'] === null) {
+            $skippedOpen ??= $index;
+        }
+    }
+
+    $open = array_filter(array_slice($kept, 0, 5), fn (array $question): bool => $question['options'] === null);
+    if ($open === [] && $skippedOpen !== null) {
+        $kept[$skippedOpen] = $questions[$skippedOpen];
+        ksort($kept);
+    }
+
+    return array_values($kept);
 }
 
 function deck_normalize_column(mixed $raw): ?array
@@ -741,7 +797,7 @@ function deck_fit_requested_count(array $slides, array $request): array
     return $slides;
 }
 
-function deck_normalize_slides(array $raw, array $request): array
+function deck_normalize_slides(array $raw, array $request, bool $repairAllCorrect = false): array
 {
     $sourceSlides = is_array($raw['slides'] ?? null) ? $raw['slides'] : [];
     $slides = [];
@@ -751,7 +807,7 @@ function deck_normalize_slides(array $raw, array $request): array
     foreach ($sourceSlides as $slide) {
         try {
             if (is_array($slide)) {
-                $slides[] = deck_normalize_slide($slide);
+                $slides[] = deck_normalize_slide($slide, $repairAllCorrect);
             } else {
                 $dropped++;
             }
