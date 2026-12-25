@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export -n RELEASE_GITHUB_TOKEN
 
 usage() {
     cat <<'USAGE'
