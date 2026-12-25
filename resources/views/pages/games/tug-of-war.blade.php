@@ -515,6 +515,22 @@
                 @endif
             </x-slot:links>
 
+            @if ($createOfferUrl ?? null)
+                <x-slot:offer>
+                    <div class="game-result__offer" data-result-offer>
+                        <span class="game-result__offer-icon" aria-hidden="true"><x-menu.icon name="sparkles" /></span>
+                        <p class="game-result__offer-copy">
+                            <strong id="resultCreateTitle">{{ __('tug_of_war.resultCreateTitle') }}</strong>
+                            <span id="resultCreateText">{{ __('tug_of_war.resultCreateText') }}</span>
+                        </p>
+                        <a class="game-result__create" id="resultCreateBtn" href="{{ $createOfferUrl }}" aria-describedby="resultCreateTitle">
+                            <x-menu.icon name="plus" aria-hidden="true" />
+                            <span id="resultCreateButtonText">{{ __('tug_of_war.resultCreateButton') }}</span>
+                        </a>
+                    </div>
+                </x-slot:offer>
+            @endif
+
             <x-slot:notice>
                 <p id="winnerSaveNotice" class="game-result__notice" role="status" data-state="failed" hidden>
                     <span class="game-result__notice-state game-result__notice-state--pending">

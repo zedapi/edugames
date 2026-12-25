@@ -17,6 +17,10 @@ function openStub({ beside } = {}) {
         hidden: true,
         dataset: { tone: 'finished' },
         querySelector(selector) {
+            if (selector === '[data-result-offer]' || selector === '.game-result__notice') {
+                return null;
+            }
+
             return nodes[selector] ??= { textContent: '' };
         },
         addEventListener(type, listener, capture) {

@@ -20,5 +20,5 @@ export const expandResultWindow = (source, translate = (key) => key) => source
             .replace(/\{\{ \$attributes[^}]*\}\}/, 'class="game-result"')
             .replace(/\{\{ \$id \}\}/g, id)
             .replace(/\{\{ \$eyebrow \}\}/, () => translate(eyebrow))
-            .replace(/\{\{ \$(actions|links|notice) \}\}/g, (match, name) => slot(body, name));
+            .replace(/\{\{ \$(actions|links|offer|notice) \}\}/g, (match, name) => slot(body, name));
     });

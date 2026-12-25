@@ -32,6 +32,86 @@ export function createResultWindow(root, { layerAbove = null, beside = null } = 
     let release = null;
     let openedAt = 0;
 
+    const offer = root.querySelector('[data-result-offer]');
+    const notice = root.querySelector('.game-result__notice');
+
+    let noticeStood = false;
+
+    const holdFocus = (change) => {
+        const held = offer.contains(document.activeElement);
+
+        change();
+
+        if (held && (offer.hidden || offer.getAttribute('aria-hidden') === 'true')) {
+            root.focus({ preventScroll: true });
+        }
+    };
+
+    const fitOffer = () => {
+        if (! offer || root.hidden) {
+            return;
+        }
+
+        const content = root.querySelector('.game-result__window');
+        const fits = () => {
+            const style = getComputedStyle(root);
+
+            const title = offer.querySelector('strong');
+            const cramped = title !== null && offer.parentElement.clientWidth <= 260
+                && title.offsetHeight > 2.5 * parseFloat(getComputedStyle(title).lineHeight);
+
+            return ! cramped && content.offsetHeight <= root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+                && (! notice || notice.hidden || content.offsetTop >= notice.offsetTop + notice.offsetHeight);
+        };
+
+        offer.hidden = false;
+        delete offer.dataset.compact;
+        delete root.dataset.offerTight;
+
+        if (offer.getClientRects().length === 0) {
+            offer.hidden = true;
+
+            return;
+        }
+
+        if (fits()) {
+            return;
+        }
+
+        offer.dataset.compact = '';
+
+        if (fits()) {
+            return;
+        }
+
+        noticeStood ||= Boolean(notice) && ! notice.hidden;
+
+        if (! noticeStood) {
+            root.dataset.offerTight = '';
+        }
+
+        if (! fits()) {
+            delete root.dataset.offerTight;
+            offer.hidden = true;
+        }
+    };
+
+    // aria-hidden keeps the reserved space and takes the link out of the focus trap.
+    const yieldToNotice = () => holdFocus(() => {
+        offer.setAttribute('aria-hidden', String(! notice.hidden));
+        fitOffer();
+    });
+    const refit = () => holdFocus(fitOffer);
+
+    if (offer) {
+        window.addEventListener('resize', refit);
+
+        if (notice) {
+            new MutationObserver(yieldToNotice).observe(notice, { attributeFilter: ['hidden', 'data-state'] });
+            yieldToNotice();
+        }
+    }
+
     const write = (name, value) => {
         const node = root.querySelector(`[data-result-${name}]`);
 
@@ -57,6 +137,8 @@ export function createResultWindow(root, { layerAbove = null, beside = null } = 
             write(`team-${index + 1}-name`, name);
             write(`team-${index + 1}-score`, score);
         });
+
+        fitOffer();
     };
 
     return {
@@ -67,8 +149,10 @@ export function createResultWindow(root, { layerAbove = null, beside = null } = 
         update,
 
         open(data = {}) {
+            noticeStood &&= release !== null;
             update(data);
             root.hidden = false;
+            fitOffer();
 
             if (release !== null) {
                 return;
