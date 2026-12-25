@@ -2564,14 +2564,18 @@ class CheckoutService
      * at the moment the buyer agreed to it — a later price change may not reach them.
      */
     /**
-     * The reduction a premium offer put on this intent, or zero. Read from the offer row's own
-     * link, never from the code: a code the buyer typed carries no such link and so can never
-     * reach a renewal.
+     * The reduction a premium offer put on this intent, or zero. The buyer's offer is found by its
+     * link to the intent or by its generated code, because a charge can settle before the link is
+     * written; an ordinary typed code belongs to no offer and so can never reach a renewal.
      */
     private function premiumOfferDiscountMinor(PaymentIntent $intent): int
     {
+        $promoId = (int) data_get($intent->metadata, 'promo.id');
         $soldOnOffer = PremiumOffer::query()
-            ->where('payment_intent_id', $intent->getKey())
+            ->where('user_id', $intent->user_id)
+            ->where(fn (Builder $offer) => $offer
+                ->where('payment_intent_id', $intent->getKey())
+                ->when($promoId > 0, fn (Builder $offer) => $offer->orWhere('promo_code_id', $promoId)))
             ->exists();
 
         if (! $soldOnOffer) {

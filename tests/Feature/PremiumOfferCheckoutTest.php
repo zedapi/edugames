@@ -578,6 +578,205 @@ it('freezes the renewal at the offer price on the saved-card rail', function ():
     expect($frozen())->toBe(13_930_000);
 });
 
+function pendingOfferCard(User $buyer): App\Models\PaymentMethod
+{
+    return App\Models\PaymentMethod::query()->create([
+        'user_id' => $buyer->getKey(),
+        'provider' => 'click_card',
+        'card_token' => 'TOK-OFFER',
+        'card_number_masked' => '**** **** **** 1234',
+        'card_type' => 'uzcard',
+        'status' => App\Models\PaymentMethod::STATUS_PENDING,
+    ]);
+}
+
+function fakeOfferCardRail(array|Closure $payment, ?Closure $status = null): void
+{
+    Illuminate\Support\Facades\Http::fake([
+        '*card_token/verify' => Illuminate\Support\Facades\Http::response(['card_number' => '860012******1234', 'error_code' => 0]),
+        '*card_token/payment' => $payment instanceof Closure ? $payment : Illuminate\Support\Facades\Http::response($payment),
+        '*payment/status*' => $status ?? Illuminate\Support\Facades\Http::response(['error_code' => 0]),
+        '*' => Illuminate\Support\Facades\Http::response(['error_code' => 0]),
+    ]);
+}
+
+function payVipWithPendingCard(User $buyer, array $extra = []): Illuminate\Testing\TestResponse
+{
+    return test()->actingAs($buyer)->postJson(route('checkout.card.verify', ['locale' => 'uz']), [
+        'method_id' => pendingOfferCard($buyer)->getKey(),
+        'sms_code' => '12345',
+        'plan_code' => 'vip',
+        ...$extra,
+    ]);
+}
+
+function deliverClickWebhook(PaymentIntent $intent, int $action, ?int $prepareId = null): Illuminate\Testing\TestResponse
+{
+    $payload = [
+        'click_trans_id' => 40077,
+        'service_id' => 'click-service',
+        'click_paydoc_id' => 40078,
+        'merchant_trans_id' => $intent->public_id,
+        'amount' => App\Support\Money::major((int) $intent->amount_minor),
+        'action' => $action,
+        'error' => 0,
+        'sign_time' => (string) now()->timestamp,
+        ...($prepareId === null ? [] : ['merchant_prepare_id' => $prepareId]),
+    ];
+    $payload['sign_string'] = signClickWebhook($payload, 'click-secret', $action === 1);
+
+    return test()->postJson('/payments/click/webhook', $payload);
+}
+
+function paidSubscriptionOf(User $buyer): App\Models\Subscription
+{
+    return App\Models\Subscription::query()
+        ->where('user_id', $buyer->getKey())
+        ->where('source', 'payment')
+        ->sole();
+}
+
+it('renews at the offer price when the card charge is answered at once', function (): void {
+    publishLegalArchive();
+    fakeOfferCardRail(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => 2]);
+    selectWithOffer($this->buyer, $this->offer);
+
+    payVipWithPendingCard($this->buyer, ['expected_amount_minor' => 13_930_000])
+        ->assertOk()
+        ->assertJsonPath('status', 'paid');
+
+    $intent = PaymentIntent::query()->where('user_id', $this->buyer->getKey())->sole();
+    $subscription = paidSubscriptionOf($this->buyer);
+
+    expect((int) $intent->amount_minor)->toBe(13_930_000)
+        ->and($subscription->auto_renew)->toBeTrue()
+        ->and($subscription->renewal_amount_minor)->toBe(13_930_000)
+        ->and($subscription->renewal_amount_minor)->not->toBe(19_900_000)
+        ->and((int) $this->offer->fresh()->payment_intent_id)->toBe((int) $intent->getKey());
+});
+
+it('renews at the offer price when the provider callback settles the charge first', function (): void {
+    publishLegalArchive();
+    config(['edugames.payments.click.allowed_ips' => []]);
+    $settledByCallback = null;
+
+    fakeOfferCardRail(function ($request) use (&$settledByCallback) {
+        $intent = PaymentIntent::query()->where('public_id', $request['transaction_parameter'])->sole();
+        $prepared = deliverClickWebhook($intent, 0)->assertOk()->assertJsonPath('error', 0);
+        deliverClickWebhook($intent, 1, (int) $prepared->json('merchant_prepare_id'))->assertOk()->assertJsonPath('error', 0);
+
+        $settledByCallback = [
+            $intent->fresh()->status,
+            paidSubscriptionOf($this->buyer)->renewal_amount_minor,
+            $this->offer->fresh()->payment_intent_id,
+        ];
+
+        return Illuminate\Support\Facades\Http::response(['error_code' => 0, 'payment_id' => 40077, 'payment_status' => 2]);
+    });
+    selectWithOffer($this->buyer, $this->offer);
+
+    payVipWithPendingCard($this->buyer)->assertOk()->assertJsonPath('status', 'paid');
+
+    expect($settledByCallback)->toBe(['paid', 13_930_000, null])
+        ->and(paidSubscriptionOf($this->buyer)->renewal_amount_minor)->toBe(13_930_000);
+});
+
+it('renews at the offer price when a held charge is confirmed by reconciliation', function (bool $linked): void {
+    publishLegalArchive();
+    fakeOfferCardRail(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => 1], clickAnswer(5346, 2));
+    selectWithOffer($this->buyer, $this->offer);
+
+    payVipWithPendingCard($this->buyer)->assertOk()->assertJsonPath('status', 'pending');
+
+    expect($this->offer->fresh()->payment_intent_id)->not->toBeNull();
+
+    if (! $linked) {
+        $this->offer->fresh()->forceFill(['payment_intent_id' => null])->save();
+    }
+
+    $this->travel(3)->minutes();
+    $this->artisan('billing:reconcile-card-charges')->assertExitCode(0);
+
+    expect(paidSubscriptionOf($this->buyer)->renewal_amount_minor)->toBe(13_930_000);
+})->with([
+    'the order linked to the offer' => [true],
+    'the request ended before the link was written' => [false],
+]);
+
+function ordinaryVipCode(Plan $plan): App\Models\PromoCode
+{
+    $promo = App\Models\PromoCode::query()->create([
+        'code' => 'TYPED30',
+        'type' => 'percent',
+        'value_minor' => 3000,
+        'currency' => 'UZS',
+        'per_user_limit' => 1,
+        'is_active' => true,
+    ]);
+    $promo->plans()->sync([$plan->getKey()]);
+
+    return $promo;
+}
+
+it('renews at the list price after a purchase with an ordinary promo code', function (): void {
+    publishLegalArchive();
+    fakeOfferCardRail(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => 2]);
+    $promo = ordinaryVipCode($this->plan);
+
+    payVipWithPendingCard($this->buyer, ['promo_code' => 'TYPED30'])->assertOk()->assertJsonPath('status', 'paid');
+
+    $intent = PaymentIntent::query()->where('user_id', $this->buyer->getKey())->sole();
+
+    expect((int) $intent->amount_minor)->toBe(13_930_000)
+        ->and((int) data_get($intent->metadata, 'promo.id'))->toBe((int) $promo->getKey())
+        ->and(paidSubscriptionOf($this->buyer)->renewal_amount_minor)->toBe(19_900_000);
+});
+
+it('counts only the buyer own offer code toward the renewal price', function (Closure $arrange, int $expected): void {
+    $promoId = $arrange->call($this);
+
+    $intent = PaymentIntent::query()->create([
+        'public_id' => 'pi-offer-code',
+        'user_id' => $this->buyer->getKey(),
+        'plan_id' => $this->plan->getKey(),
+        'provider_id' => App\Models\PaymentProvider::query()->where('code', 'click_card')->value('id'),
+        'amount_minor' => 13_930_000,
+        'currency' => 'UZS',
+        'status' => 'pending',
+        'expires_at' => now()->addHour(),
+        'metadata' => [
+            'discount_amount_minor' => 5_970_000,
+            'promo' => $promoId === null ? null : ['id' => $promoId, 'code' => 'ANY'],
+        ],
+    ]);
+
+    $service = app(App\Services\Billing\CheckoutService::class);
+
+    expect((new ReflectionMethod($service, 'openingRenewalAmountMinor'))->invoke($service, $intent->fresh()))->toBe($expected);
+})->with([
+    'the buyer own offer' => [fn () => (int) $this->offer->promo_code_id, 13_930_000],
+    'an offer of another user' => [function () {
+        $promo = ordinaryVipCode($this->plan);
+        $this->offer->replicate()->forceFill([
+            'public_id' => str_repeat('b', 24),
+            'user_id' => User::factory()->create()->getKey(),
+            'promo_code_id' => $promo->getKey(),
+        ])->save();
+
+        return (int) $promo->getKey();
+    }, 19_900_000],
+    'an offer without a code and an order without one' => [function () {
+        $this->offer->forceFill(['promo_code_id' => null])->save();
+
+        return null;
+    }, 19_900_000],
+    'an offer without a code and a zero code id' => [function () {
+        $this->offer->forceFill(['promo_code_id' => null])->save();
+
+        return 0;
+    }, 19_900_000],
+]);
+
 it('tells an offer buyer on a renewing rail that the offer price is what renews', function (): void {
     selectWithOffer($this->buyer, $this->offer);
 
