@@ -11,10 +11,12 @@ use App\Models\User;
 use App\Support\Money;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Tests\Feature\Organizations\OrganizationTestSupport;
 
 uses(RefreshDatabase::class);
 
@@ -100,11 +102,18 @@ function phoneClickOrder(string $plan): PaymentIntent
     return PaymentIntent::query()->where('public_id', $response->json('intent.id'))->sole();
 }
 
-function phonePremiumOwner(): void
+function phonePaidOrder(): Payment
 {
     $order = phoneClickOrder('premium');
     $prepared = phoneClick($order, 0)->assertJsonPath('error', 0);
     phoneClick($order, 1, ['merchant_prepare_id' => $prepared->json('merchant_prepare_id')])->assertJsonPath('error', 0);
+
+    return $order->payment()->sole();
+}
+
+function phonePremiumOwner(): void
+{
+    phonePaidOrder();
     test()->travel(5)->days();
 }
 
@@ -312,4 +321,72 @@ it('tells an expired card apart from a date that cannot be read', function (stri
     ['uz', '01/20', 'Kartaning muddati tugagan. Sanani tekshiring yoki boshqa karta kiriting.'],
     ['ru', '01/20', 'Срок действия карты истёк. Проверьте дату или введите другую карту.'],
     ['uz', '13/30', "Amal qilish muddatini MM/YY ko'rinishida kiriting."],
+]);
+
+it('names a payment made an hour ago and still takes a new order', function (string $locale, string $title, string $line): void {
+    $this->travelTo('2026-12-25 14:05:00');
+    $this->actingAs($this->buyer);
+    phonePaidOrder();
+    $this->travel(1)->hours();
+
+    DB::enableQueryLog();
+    $panel = $this->get("/{$locale}/checkout/panel?plan=vip")->assertOk();
+    $reads = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'plan_name'));
+    DB::disableQueryLog();
+
+    $text = preg_replace('/[ \\n]+/', ' ', html_entity_decode(strip_tags($panel->getContent()), ENT_QUOTES));
+    expect($text)->toContain($title.' '.$line)
+        ->and($panel->getContent())->toContain('href="/'.$locale.'/payments" class="checkout-ghost-button h-11"')
+        ->and($reads)->toHaveCount(1);
+
+    $this->postJson("/{$locale}/checkout", ['plan_code' => 'vip', 'payment_method' => 'click'])->assertOk();
+    expect(PaymentIntent::query()->where('status', 'pending')->count())->toBe(1);
+})->with([
+    ['uz', "Oxirgi to'lovingiz qabul qilindi", "PREMIUM · 96\u{A0}000\u{A0}so'm · 25-dekabr 2026, 14:05"],
+    ['ru', 'Ваш последний платёж принят', "PREMIUM · 96\u{A0}000\u{A0}сум · 25 декабря 2026, 14:05"],
+    ['de', 'Ihre letzte Zahlung ist eingegangen', "PREMIUM · 96\u{A0}000\u{A0}UZS · 25. Dezember 2026, 14:05"],
+]);
+
+it('does not name a payment that is no fresh payment of this person', function (string $case): void {
+    $this->actingAs($this->buyer);
+    $payment = phonePaidOrder();
+    expect($this->get('/uz/checkout/panel')->viewData('lastPayment'))->not->toBeNull();
+
+    match ($case) {
+        'day old' => $this->travel(25)->hours(),
+        'refunded' => $payment->forceFill(['status' => 'refunded', 'refunded_at' => now()])->save(),
+        'given for free' => $payment->forceFill(['is_synthetic' => true])->save(),
+        'of an organization' => $payment->forceFill([
+            'organization_subscription_id' => OrganizationTestSupport::licence(OrganizationTestSupport::organization($this->buyer))->getKey(),
+        ])->save(),
+        'of another person' => $this->actingAs(User::factory()->create(['email_verified_at' => now()])),
+    };
+
+    expect($this->get('/uz/checkout/panel')->assertOk()->viewData('lastPayment'))->toBeNull();
+})->with(['day old', 'refunded', 'given for free', 'of an organization', 'of another person']);
+
+it('leaves the place to an unfinished order and to a charge in progress', function (): void {
+    $this->actingAs($this->buyer);
+    phonePaidOrder();
+    $this->travel(5)->minutes();
+    $order = phoneClickOrder('vip');
+
+    $unfinished = $this->get('/uz/checkout/panel')->assertOk()->assertDontSee('Oxirgi to', false);
+    expect($unfinished->viewData('pendingPayment'))->not->toBeNull()->and($unfinished->viewData('lastPayment'))->toBeNull();
+
+    phoneClick($order, 0, ['click_trans_id' => 7003])->assertJsonPath('error', 0);
+
+    $charging = $this->get('/uz/checkout/panel')->assertOk()->assertDontSee('Oxirgi to', false);
+    expect($charging->viewData('openCharge'))->not->toBeNull()->and($charging->viewData('lastPayment'))->toBeNull();
+});
+
+it('names the new amount of a refused order in the words of the screen', function (string $locale, string $amount): void {
+    $this->actingAs($this->buyer)
+        ->postJson("/{$locale}/checkout", ['plan_code' => 'vip', 'payment_method' => 'click', 'expected_amount_minor' => 100])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.amount.0.message', __('billing.errors.amount_changed', ['amount' => $amount], $locale));
+})->with([
+    ['uz', "259\u{A0}000\u{A0}so'm"],
+    ['ru', "259\u{A0}000\u{A0}сум"],
+    ['de', "259\u{A0}000\u{A0}UZS"],
 ]);

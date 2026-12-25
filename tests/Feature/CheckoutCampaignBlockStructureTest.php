@@ -40,7 +40,8 @@ it('renders every total behind the server-quote gate', function (): void {
     $html = campaignPanelHtml();
 
     expect(substr_count($html, 'formatMoney(totalAmount)'))->toBe(1)
-        ->and(substr_count($html, 'x-show="totalKnown"'))->toBe(1)
+        ->and(substr_count($html, '<span x-show="totalKnown" x-text="priceText(totalAmount)">'))->toBe(1)
+        ->and(substr_count($html, 'x-show="totalKnown"'))->toBe(2)
         ->and($html)->toContain('get totalKnown()')
         ->and($html)->toContain('&& this.totalKnown');
 });
@@ -85,7 +86,7 @@ it('says the reduction could not be loaded even where the entry quote stands', f
 it('gives the unknown total an accessible value, not a bare dash', function (): void {
     $html = campaignPanelHtml();
 
-    expect(substr_count($html, '<span class="sr-only">Summa hozircha noma'))->toBe(1)
+    expect(substr_count($html, '<span class="sr-only">Summa hozircha noma'))->toBe(2)
         ->and($html)->not->toContain('x-cloak aria-hidden="true">&mdash;');
 });
 

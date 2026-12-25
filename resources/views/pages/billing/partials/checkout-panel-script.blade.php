@@ -246,7 +246,7 @@
                             }
 
                             return String(config.texts.recurringNotice || '')
-                                .replace(':amount', `${this.formatMoney(this.totalAmount)} ${this.currencyLabel}`)
+                                .replace(':amount', this.priceText(this.totalAmount))
                                 .replace(':months', String(months));
                         }
 
@@ -268,9 +268,7 @@
                         // button the buyer presses.
                         if (!this.totalKnown) return config.texts.payButton;
 
-                        const amount = `${this.formatMoney(this.totalAmount)} ${this.currencyLabel}`;
-
-                        return String(config.texts.payButtonAmount || '').replace(':amount', amount);
+                        return String(config.texts.payButtonAmount || '').replace(':amount', this.priceText(this.totalAmount));
                     },
                     init() {
                         this.syncPendingCountdown();
@@ -427,10 +425,7 @@
                     get pendingSummary() {
                         if (!this.pending) return '';
 
-                        const amount = window.edugamesMoney.format(this.pending.amount_minor, this.pending.currency);
-                        const currency = config.currencyLabels?.[this.pending.currency] || this.pending.currency;
-
-                        return `${this.pending.plan_name} · ${amount} ${currency} · ${this.pending.provider_title}`;
+                        return `${this.pending.plan_name} · ${this.priceText(this.pending.amount_minor, this.pending.currency)} · ${this.pending.provider_title}`;
                     },
                     get pendingCountdown() {
                         const total = Math.max(0, this.pendingSecondsLeft);
@@ -552,6 +547,9 @@
                     formatMoney(minor, currency = null) {
                         return window.edugamesMoney.format(minor, currency || this.currentCurrency);
                     },
+                    priceText(minor, currency = this.currentCurrency) {
+                        return `${this.formatMoney(minor, currency)} ${config.currencyLabels?.[currency] || currency}`.replace(/ /g, '\u00A0');
+                    },
                     normalizePromoCode(value) {
                         return String(value || '')
                             .replace(/\s+/g, '')
@@ -634,7 +632,7 @@
                             // may not report a reduction of zero as a code that worked.
                             this.promoMessage = payload.promo_code === null && Number(payload.campaign_discount_minor || 0) > 0
                                 ? config.texts.campaignPromoSuperseded
-                                : config.texts.promoSuccess.replace(':amount', this.formatMoney(this.discountAmount));
+                                : config.texts.promoSuccess.replace(':amount', this.priceText(this.discountAmount));
                             return true;
                         } catch (error) {
                             this.forgetPromoQuote();
@@ -729,7 +727,7 @@
                     },
                     amountChangedMessage() {
                         return String(config.texts.amountChanged || '')
-                            .replace(':amount', `${this.formatMoney(this.totalAmount)} ${this.currencyLabel}`);
+                            .replace(':amount', this.priceText(this.totalAmount));
                     },
                     markSubmitAttempt() {
                         this.submitAttempted = true;

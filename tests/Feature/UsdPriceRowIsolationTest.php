@@ -69,8 +69,8 @@ it('states an older soum charge in soum on the payment history page', function (
 
     $content = $this->actingAs($user)->get('/uz/payments')->assertOk()->getContent();
 
-    expect($content)->toContain('69 000 '.e(__('pricing.currency_label', [], 'uz')))
-        ->and($content)->not->toContain('69 000 USD');
+    expect($content)->toContain("69\u{A0}000\u{A0}".e(__('pricing.currency_label', [], 'uz')))
+        ->and($content)->not->toContain("69\u{A0}000\u{A0}USD");
 });
 
 it('states a dollar charge in dollars beside it', function (): void {
@@ -90,6 +90,6 @@ it('states a dollar charge in dollars beside it', function (): void {
 
     $content = $this->actingAs($user)->get('/uz/payments')->assertOk()->getContent();
 
-    expect($content)->toContain('11.99 USD')
-        ->and($content)->not->toContain('11.99 '.e(__('pricing.currency_label', [], 'uz')));
+    expect($content)->toContain("11.99\u{A0}USD")
+        ->and($content)->not->toContain("11.99\u{A0}".e(__('pricing.currency_label', [], 'uz')));
 });

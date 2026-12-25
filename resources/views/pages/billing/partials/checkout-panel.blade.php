@@ -135,6 +135,17 @@
     @checkout:open.window="openedFor($event.detail?.plan)"
 >
     <div class="checkout-panel__main">
+        <p x-show="currentPlan" class="checkout-brief">
+            <span class="checkout-brief__plan">
+                <x-menu.icon name="crown" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span class="min-w-0" x-text="currentPlan?.name || '—'"></span>
+            </span>
+            <span class="checkout-brief__total">
+                {{ __('billing.total') }}:
+                <strong><span x-show="totalKnown" x-text="priceText(totalAmount)"></span><span x-show="!totalKnown" x-cloak><span class="sr-only">{{ __('billing.campaign.amount_unknown') }}</span><span aria-hidden="true">&mdash;</span></span></strong>
+            </span>
+        </p>
+
         <section x-show="pendingVisible" x-cloak class="checkout-pending">
             <div class="checkout-pending__copy">
                 <p class="checkout-pending__title">
@@ -172,6 +183,24 @@
                     <a href="{{ $openCharge['url'] }}" class="checkout-ghost-button h-11">
                         <x-menu.icon name="arrow-right" class="h-4 w-4 shrink-0" aria-hidden="true" />
                         {{ __('billing.open_charge_link') }}
+                    </a>
+                </div>
+            </section>
+        @endif
+
+        @if ($lastPayment ?? null)
+            <section class="checkout-pending">
+                <div class="checkout-pending__copy">
+                    <p class="checkout-pending__title">
+                        <x-menu.icon name="check" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{{ __('billing.last_payment_title') }}</span>
+                    </p>
+                    <p class="checkout-pending__text">{{ $lastPayment }}</p>
+                </div>
+                <div class="checkout-pending__actions">
+                    <a href="{{ $paymentsUrl }}" class="checkout-ghost-button h-11">
+                        <x-menu.icon name="clipboard-list" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {{ __('billing.history_title') }}
                     </a>
                 </div>
             </section>
@@ -274,7 +303,7 @@
 
                 <div id="checkout-promo-fields" x-show="promoEnabled" x-cloak class="checkout-promo__fields">
                     <label for="checkout-promo" class="sr-only">{{ __('billing.promo_code') }}</label>
-                    <div class="flex items-stretch gap-2">
+                    <div class="flex flex-wrap items-stretch gap-2 sm:flex-nowrap">
                         <input
                             id="checkout-promo"
                             name="promo_code"
@@ -290,7 +319,7 @@
                             placeholder="{{ __('billing.promo_placeholder') }}"
                         >
                         <button type="button" class="checkout-promo__apply" @click="checkPromo" :disabled="checkingPromo || !promoCode.trim()" aria-label="{{ __('billing.apply_promo') }}">
-                            <span x-show="!checkingPromo" class="inline-flex items-center gap-1.5"><x-menu.icon name="check" class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="hidden sm:inline">{{ __('billing.apply_promo') }}</span></span>
+                            <span x-show="!checkingPromo" class="inline-flex items-center gap-1.5"><x-menu.icon name="check" class="h-4 w-4 shrink-0" aria-hidden="true" /><span>{{ __('billing.apply_promo') }}</span></span>
                             <span x-show="checkingPromo">{{ __('billing.checking') }}</span>
                         </button>
                     </div>
@@ -401,18 +430,18 @@
 
                 <div x-show="cardStep === 'idle'" class="mt-4 space-y-3">
                     <div class="flex flex-wrap items-end gap-3">
-                        <div class="min-w-[7rem] flex-1">
+                        <div class="min-w-[min(100%,13.75rem)] flex-1 sm:min-w-[7rem]">
                             <label for="card-number" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">{{ __('billing.card.number') }}</label>
-                            <input id="card-number" x-model="cardNumber" :aria-invalid="cardErrorField === 'card_number' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'card_number' ? 'checkout-card-error' : false" @input="cardNumber = formatCardNumber($event.target.value)" inputmode="numeric" autocomplete="cc-number" maxlength="19" placeholder="8600 0000 0000 0000" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-sm tracking-wide text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+                            <input id="card-number" x-model="cardNumber" :aria-invalid="cardErrorField === 'card_number' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'card_number' ? 'checkout-card-error' : false" @input="cardNumber = formatCardNumber($event.target.value)" inputmode="numeric" autocomplete="cc-number" maxlength="19" placeholder="8600 0000 0000 0000" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-base tracking-wide max-2xsm:px-2 max-2xsm:tracking-tight text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white sm:text-sm">
                         </div>
                         <div class="w-[6.75rem] shrink-0">
                             <label for="card-expiry" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">{{ __('billing.card.expiry') }}</label>
-                            <input id="card-expiry" x-model="cardExpiry" :aria-invalid="cardErrorField === 'expire_date' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'expire_date' ? 'checkout-card-error' : false" @input="cardExpiry = formatExpiry($event.target.value)" inputmode="numeric" autocomplete="cc-exp" maxlength="7" placeholder="{{ __('billing.card.expiry_placeholder') }}" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-sm tracking-wide text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+                            <input id="card-expiry" x-model="cardExpiry" :aria-invalid="cardErrorField === 'expire_date' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'expire_date' ? 'checkout-card-error' : false" @input="cardExpiry = formatExpiry($event.target.value)" inputmode="numeric" autocomplete="cc-exp" maxlength="7" placeholder="{{ __('billing.card.expiry_placeholder') }}" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-base tracking-wide text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white sm:text-sm">
                         </div>
                     </div>
 
                     <button type="button" @click="requestCard()" :disabled="cardLoading || restartingCampaign || !totalKnown" class="checkout-primary-button">
-                        <span x-show="!cardLoading" class="inline-flex items-center gap-2"><x-menu.icon name="lock" class="h-4 w-4" aria-hidden="true" />{{ __('billing.card.connect') }}</span>
+                        <span x-show="!cardLoading" class="inline-flex flex-wrap items-center justify-center gap-x-2"><x-menu.icon name="lock" class="h-4 w-4" aria-hidden="true" />{{ __('billing.card.connect') }}</span>
                         <span x-show="cardLoading">{{ __('billing.processing') }}</span>
                     </button>
                 </div>

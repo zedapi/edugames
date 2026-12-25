@@ -347,7 +347,7 @@ it('names the period, the reference and a zero total on the payment result page'
         ->toMatch($row(__('billing.result.valid_until'), $subscription->current_period_ends_at->format('d.m.Y')))
         ->toMatch($row(__('billing.result.payment_id'), $intent->payment->displayReference()))
         // The zero total is the row that used to vanish: "0" is falsy to @if.
-        ->toMatch('/'.preg_quote(e(__('billing.total')), '/').'<\/dt>.{0,400}?>\s*0\s/s')
+        ->toMatch('/'.preg_quote(e(__('billing.total')), '/').'<\/dt>.{0,400}?>\s*0\x{A0}/su')
         ->toContain(__('billing.result.unlocked_title'));
 });
 it('uses username-based bindings for outbound click, click_card, and paynet checkout payloads', function () {

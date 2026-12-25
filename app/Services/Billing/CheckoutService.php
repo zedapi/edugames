@@ -891,7 +891,7 @@ class CheckoutService
 
         return ValidationException::withMessages([
             'amount' => __('billing.errors.amount_changed', [
-                'amount' => Money::format((int) $quote['amount_after_minor'], (string) $quote['currency']),
+                'amount' => Money::nonBreaking(Money::formatLocalized((int) $quote['amount_after_minor'], (string) $quote['currency'])),
             ]),
         ]);
     }
@@ -911,7 +911,7 @@ class CheckoutService
 
         throw ValidationException::withMessages([
             'amount' => __('billing.errors.amount_changed', [
-                'amount' => Money::format((int) $quote['amount_after_minor'], (string) ($quote['currency'] ?? 'UZS')),
+                'amount' => Money::nonBreaking(Money::formatLocalized((int) $quote['amount_after_minor'], (string) ($quote['currency'] ?? 'UZS'))),
             ]),
         ]);
     }

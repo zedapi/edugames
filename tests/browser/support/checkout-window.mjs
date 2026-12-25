@@ -6,6 +6,7 @@ export const ORIGIN = 'https://checkout-window-harness.test';
 const VIEWS = 'resources/views';
 const PANEL = `${VIEWS}/pages/billing/partials/checkout-panel.blade.php`;
 const SCRIPT = `${VIEWS}/pages/billing/partials/checkout-panel-script.blade.php`;
+const BODY = `${VIEWS}/pages/billing/partials/checkout-modal-body.blade.php`;
 const DIALOG = `${VIEWS}/components/billing/checkout-modal.blade.php`;
 const MODAL = `${VIEWS}/components/ui/modal.blade.php`;
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2' };
@@ -79,7 +80,7 @@ const words = (source, __, values = {}) => source
     .replace(/\{\{[^}]*\}\}/g, '')
     .replace(/\{!![\s\S]*?!!\}/g, '');
 
-export function panelMarkup({ locale = 'uz', token = 'live-token', openCharge = null, config = {} } = {}) {
+export function panelMarkup({ locale = 'uz', token = 'live-token', openCharge = null, lastPayment = null, config = {} } = {}) {
     const __ = translator(locale);
     const view = read(PANEL);
     const [, , rest] = between(view, '@php', '@endphp');
@@ -105,13 +106,17 @@ export function panelMarkup({ locale = 'uz', token = 'live-token', openCharge = 
         .replace(/@error\([\s\S]*?@enderror/g, '')
         .replace(/@if \(\$plans->isEmpty\(\)\)[\s\S]*?@endif/g, '')
         .replace(/@if \(\$openCharge \?\? null\)([\s\S]*?)@endif/g, (_, block) => (openCharge ? block : ''))
+        .replace(/@if \(\$lastPayment \?\? null\)([\s\S]*?)@endif/g, (_, block) => (lastPayment ? block : ''))
         .replace('@csrf', `<input type="hidden" name="_token" value="${token}">`);
 
-    return `${head}x-data="billingCheckout(${escapeHtml(JSON.stringify(merged))})"${words(markup, __, {
+    const panel = `${head}x-data="billingCheckout(${escapeHtml(JSON.stringify(merged))})"${words(markup, __, {
         '$paymentsUrl': merged.paymentsUrl,
         "$openCharge['summary']": openCharge?.summary,
         "$openCharge['url']": openCharge?.url,
+        '$lastPayment': lastPayment,
     })}`;
+
+    return words(read(BODY), __).replace(/@include\('pages\.billing\.partials\.checkout-panel'[^\n]*\)/, () => panel);
 }
 
 function modalMarkup(attributes, slot, __) {
@@ -240,7 +245,7 @@ export function shop({ locale = 'uz' } = {}) {
 
             return data.expected_amount_minor === due
                 ? null
-                : this.refuse('amount', __('billing.errors.amount_changed').replace(':amount', `${amount(due)} UZS`));
+                : this.refuse('amount', __('billing.errors.amount_changed').replace(':amount', `${amount(due)} ${__('pricing.currency_label')}`.replace(/ /g, '\u00A0')));
         },
         answer(key, data) {
             if (key === 'checkout/hold' || key === 'checkout/hold/restart') return { status: 200, body: this.price({ ...data, promo_code: '' }) };

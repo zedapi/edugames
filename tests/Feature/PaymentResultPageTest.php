@@ -139,3 +139,21 @@ it('links the result page to the payment history only when that payment is liste
     'cancelled' => ['cancelled', false, null, 'billing.result.cta_retry'],
     'failed' => ['failed', false, null, 'billing.result.cta_retry'],
 ]);
+
+it('answers another account the same way as for a payment that does not exist and names the way out', function (string $locale, string $sentence): void {
+    $owner = User::factory()->create();
+    $intent = resultIntent($owner, 'paid');
+    $this->actingAs(User::factory()->create());
+
+    $words = function (string $id) use ($locale): string {
+        preg_match('/<p class="dashboard-page-subtitle">(.*?)<\/p>/s', $this->get("/{$locale}/payments/return/click?intent={$id}")->assertOk()->assertViewHas('state', 'not_found')->getContent(), $match);
+
+        return html_entity_decode($match[1], ENT_QUOTES);
+    };
+
+    expect($words($intent->public_id))->toEndWith(' '.$sentence)
+        ->and($words($intent->public_id))->toBe($words('does-not-exist'));
+})->with([
+    ['uz', "Agar boshqa hisobdan to'lagan bo'lsangiz, o'sha hisob bilan kiring."],
+    ['ru', 'Если вы платили с другого аккаунта, войдите в него.'],
+]);

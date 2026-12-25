@@ -1,8 +1,7 @@
 @extends('layouts.app')
 
 @php
-    $formatMoney = static fn (int $amountMinor, ?string $currency = 'UZS'): string => \App\Support\Money::fromMinor($amountMinor, (string) ($currency ?: 'UZS'));
-    $currencyLabel = static fn (?string $currency): string => \App\Support\Money::currencyLabel($currency);
+    $formatMoney = static fn (int $amountMinor, ?string $currency = 'UZS'): string => \App\Support\Money::nonBreaking(\App\Support\Money::formatLocalized($amountMinor, $currency));
     $statusTones = [
         'paid' => ['icon' => 'check', 'class' => 'text-success-700 dark:text-success-300'],
         'refunded' => ['icon' => 'banknote', 'class' => 'text-gray-600 dark:text-gray-300'],
@@ -20,18 +19,9 @@
         'rejected' => ['icon' => 'warning', 'class' => 'text-error-700 dark:text-error-300'],
         'refunded' => ['icon' => 'banknote', 'class' => 'text-success-700 dark:text-success-300'],
     ];
-    $historyLocale = app()->getLocale();
-    $historyDate = static function (?\DateTimeInterface $moment) use ($historyLocale): string {
-        if (! $moment) {
-            return '-';
-        }
-
-        $text = \Carbon\CarbonImmutable::instance($moment)
-            ->locale(\App\Support\DateLocale::carbon($historyLocale))
-            ->translatedFormat(__('billing.history_item.date_format'));
-
-        return $historyLocale === 'uz' ? mb_strtolower($text) : $text;
-    };
+    $historyDate = static fn (?\DateTimeInterface $moment): string => $moment
+        ? \App\Support\DateLocale::format($moment, __('billing.history_item.date_format'))
+        : '-';
     $methodLabel = static function (\App\Models\Payment $payment): string {
         $code = (string) $payment->provider?->code;
         $key = 'billing.providers.'.$code.'.title';
@@ -322,7 +312,7 @@
                                     x-on:blur="hintHovered = false"
                                     :aria-expanded="hintOpen.toString()"
                                     aria-controls="new-payment-hint"
-                                    class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 transition hover:border-brand-200 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-300 dark:hover:border-brand-500/30 dark:hover:text-brand-200"
+                                    class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 transition hover:border-brand-200 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-300 dark:hover:border-brand-500/30 dark:hover:text-brand-200"
                                 >
                                     <x-menu.icon name="question-circle" class="h-4 w-4" aria-hidden="true" />
                                     <span class="sr-only">{{ __('billing.new_payment') }}</span>
@@ -388,7 +378,7 @@
                                     href="{{ route('payments.subscription.portal', ['locale' => app()->getLocale(), 'subscription' => $providerSubscription->id]) }}"
                                     target="_blank"
                                     rel="noopener"
-                                    class="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/[0.06]"
+                                    class="inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/[0.06]"
                                 >
                                     <x-menu.icon name="external-link" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                                     {{ __('billing.subscription.portal') }}
@@ -398,7 +388,7 @@
                                     <button
                                         type="button"
                                         x-on:click="cancelRenewalOpen = true"
-                                        class="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold text-error-600 transition hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10"
+                                        class="inline-flex h-11 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold text-error-600 transition hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10"
                                     >
                                         <x-menu.icon name="x" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                                         {{ __('billing.subscription.cancel') }}
@@ -466,7 +456,7 @@
                         <ul class="mt-4 space-y-3">
                             @foreach ($savedCards as $card)
                                 @php $cardSub = $autoRenewByCard[$card->id] ?? null; @endphp
-                                <li class="flex flex-col gap-3 rounded-[10px] border border-gray-200 p-3 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
+                                <li x-data="{ stopRenewalOpen: false, removeCardOpen: false }" class="flex flex-col gap-3 rounded-[10px] border border-gray-200 p-3 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
                                     <div class="flex items-center gap-3">
                                         <span class="flex h-10 w-12 shrink-0 items-center justify-center rounded-[10px] border border-gray-200 bg-gray-50 text-gray-500 dark:border-gray-700 dark:bg-white/[0.03]">
                                             <x-menu.icon name="credit-card" class="h-5 w-5" aria-hidden="true" />
@@ -489,15 +479,22 @@
                                                 <x-menu.icon name="refresh" class="h-3.5 w-3.5" aria-hidden="true" />
                                                 {{ $cardSub->auto_renew ? __('billing.cards.auto_renew_active') : __('billing.cards.auto_renew_inactive') }}
                                             </span>
-                                            <form method="POST" action="{{ route('payments.auto_renew.toggle', ['locale' => app()->getLocale(), 'subscription' => $cardSub->id]) }}">
-                                                @csrf
-                                                @method('PATCH')
-                                                <input type="hidden" name="auto_renew" value="{{ $cardSub->auto_renew ? '0' : '1' }}">
-                                                <button type="submit" class="inline-flex h-9 items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200">
+                                            @if ($cardSub->auto_renew)
+                                                <button type="button" x-on:click="stopRenewalOpen = true" class="inline-flex h-11 items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200">
                                                     <x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />
-                                                    {{ $cardSub->auto_renew ? __('billing.cards.disable') : __('billing.cards.enable') }}
+                                                    {{ __('billing.cards.disable') }}
                                                 </button>
-                                            </form>
+                                            @else
+                                                <form method="POST" action="{{ route('payments.auto_renew.toggle', ['locale' => app()->getLocale(), 'subscription' => $cardSub->id]) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="auto_renew" value="1">
+                                                    <button type="submit" class="inline-flex h-11 items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200">
+                                                        <x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />
+                                                        {{ __('billing.cards.enable') }}
+                                                    </button>
+                                                </form>
+                                            @endif
                                         @else
                                             {{-- Every other state in this row names its reason; without this the card
                                                  would show a Remove button and nothing else. --}}
@@ -505,15 +502,82 @@
                                                 {{ ($recurringEnabled ?? false) ? __('billing.cards.no_subscription') : __('billing.errors.recurring_unavailable') }}
                                             </p>
                                         @endif
-                                        <form method="POST" action="{{ route('payments.cards.destroy', ['locale' => app()->getLocale(), 'card' => $card->id]) }}">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="inline-flex h-9 items-center gap-1 rounded-[10px] px-3 text-xs font-semibold text-error-600 transition hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10">
-                                                <x-menu.icon name="trash" class="h-3.5 w-3.5" aria-hidden="true" />
-                                                {{ __('billing.cards.remove') }}
-                                            </button>
-                                        </form>
+                                        <button type="button" x-on:click="removeCardOpen = true" class="inline-flex h-11 items-center gap-1 rounded-[10px] px-3 text-xs font-semibold text-error-600 transition hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10">
+                                            <x-menu.icon name="trash" class="h-3.5 w-3.5" aria-hidden="true" />
+                                            {{ __('billing.cards.remove') }}
+                                        </button>
                                     </div>
+
+                                    @if (($recurringEnabled ?? false) && $cardSub?->auto_renew)
+                                        <x-ui.confirm-modal
+                                            open="stopRenewalOpen"
+                                            cancel="stopRenewalOpen = false"
+                                            :title="__('billing.subscription.cancel_confirm_title')"
+                                            icon="refresh"
+                                            tone="warning"
+                                            :title-id="'card-renewal-stop-title-'.$card->id"
+                                        >
+                                            <p class="font-semibold text-gray-900 dark:text-white">{{ $card->card_number_masked ?: '****' }}</p>
+                                            <p class="mt-2">{{ __('billing.subscription.cancel_confirm_text') }}</p>
+
+                                            <x-slot:actions>
+                                                <button
+                                                    type="button"
+                                                    data-modal-cancel
+                                                    x-on:click="stopRenewalOpen = false"
+                                                    class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 shadow-theme-xs transition hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/5"
+                                                >
+                                                    <x-menu.icon name="chevron-left" class="h-4 w-4" aria-hidden="true" />
+                                                    {{ __('profile.cancel') }}
+                                                </button>
+                                                <form method="POST" action="{{ route('payments.auto_renew.toggle', ['locale' => app()->getLocale(), 'subscription' => $cardSub->id]) }}" class="w-full">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="auto_renew" value="0">
+                                                    <button
+                                                        type="submit"
+                                                        class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-error-500 px-4 text-sm font-medium text-white shadow-theme-xs transition hover:bg-error-600"
+                                                    >
+                                                        <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
+                                                        {{ __('billing.subscription.cancel') }}
+                                                    </button>
+                                                </form>
+                                            </x-slot:actions>
+                                        </x-ui.confirm-modal>
+                                    @endif
+
+                                    <x-ui.confirm-modal
+                                        open="removeCardOpen"
+                                        cancel="removeCardOpen = false"
+                                        :title="__('billing.cards.remove_confirm_title')"
+                                        :title-id="'card-remove-title-'.$card->id"
+                                    >
+                                        <p class="font-semibold text-gray-900 dark:text-white">{{ $card->card_number_masked ?: '****' }}</p>
+                                        <p class="mt-2">{{ __('billing.cards.remove_confirm_text') }}</p>
+
+                                        <x-slot:actions>
+                                            <button
+                                                type="button"
+                                                data-modal-cancel
+                                                x-on:click="removeCardOpen = false"
+                                                class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 shadow-theme-xs transition hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/5"
+                                            >
+                                                <x-menu.icon name="chevron-left" class="h-4 w-4" aria-hidden="true" />
+                                                {{ __('profile.cancel') }}
+                                            </button>
+                                            <form method="POST" action="{{ route('payments.cards.destroy', ['locale' => app()->getLocale(), 'card' => $card->id]) }}" class="w-full">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button
+                                                    type="submit"
+                                                    class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-error-500 px-4 text-sm font-medium text-white shadow-theme-xs transition hover:bg-error-600"
+                                                >
+                                                    <x-menu.icon name="trash" class="h-4 w-4" aria-hidden="true" />
+                                                    {{ __('billing.cards.remove') }}
+                                                </button>
+                                            </form>
+                                        </x-slot:actions>
+                                    </x-ui.confirm-modal>
                                 </li>
                             @endforeach
                         </ul>
@@ -561,7 +625,7 @@
                                 </div>
 
                                 <div class="text-right md:order-3">
-                                    <p class="whitespace-nowrap text-sm font-semibold text-gray-950 dark:text-white">{{ $formatMoney((int) $payment->amount_minor, $payment->currency) }} {{ $currencyLabel($payment->currency) }}</p>
+                                    <p class="whitespace-nowrap text-sm font-semibold text-gray-950 dark:text-white">{{ $formatMoney((int) $payment->amount_minor, $payment->currency) }}</p>
                                     <p class="mt-0.5 inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold {{ $statusTone['class'] }}" data-payment-status="{{ $status }}">
                                         <x-menu.icon :name="$statusTone['icon']" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                                         {{ $statusLabel }}
@@ -569,7 +633,7 @@
                                 </div>
 
                                 @if ($status === 'paid' && (int) $payment->settled_refund_minor > 0)
-                                    <p class="col-span-2 -mt-1 text-right text-xs text-gray-500 dark:text-gray-400 md:order-5 md:col-span-3 md:mt-0" data-partial-refund-note>{{ __('billing.partial_refund_note', ['amount' => $formatMoney((int) $payment->settled_refund_minor, $payment->currency).' '.$currencyLabel($payment->currency)]) }}</p>
+                                    <p class="col-span-2 -mt-1 text-right text-xs text-gray-500 dark:text-gray-400 md:order-5 md:col-span-3 md:mt-0" data-partial-refund-note>{{ __('billing.partial_refund_note', ['amount' => $formatMoney((int) $payment->settled_refund_minor, $payment->currency)]) }}</p>
                                 @endif
 
                                 @if ($refund['mode'] === 'request')
@@ -623,7 +687,7 @@
                                     type="button"
                                     data-payment-copy
                                     data-copy-value="{{ $reference }}"
-                                    class="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 text-sm font-semibold text-gray-700 shadow-theme-xs transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:border-brand-500/30 dark:hover:bg-brand-500/10 dark:hover:text-brand-200"
+                                    class="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 text-sm font-semibold text-gray-700 shadow-theme-xs transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:border-brand-500/30 dark:hover:bg-brand-500/10 dark:hover:text-brand-200"
                                 >
                                     <x-menu.icon name="copy" class="h-4 w-4" aria-hidden="true" />
                                     {{ __('billing.history_item.copy_id') }}
@@ -632,7 +696,7 @@
                                 @if ($status === 'paid')
                                     <a
                                         href="{{ route('payments.receipts.download', ['locale' => app()->getLocale(), 'payment' => $payment->public_id]) }}"
-                                        class="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3.5 text-sm font-semibold text-brand-700 shadow-theme-xs transition hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200 dark:hover:bg-brand-500/20"
+                                        class="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3.5 text-sm font-semibold text-brand-700 shadow-theme-xs transition hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200 dark:hover:bg-brand-500/20"
                                     >
                                         <x-menu.icon name="download" class="h-4 w-4" aria-hidden="true" />
                                         {{ __('billing.receipt.download') }}
@@ -644,7 +708,7 @@
                                         href="{{ route('payments.provider_invoice', ['locale' => app()->getLocale(), 'payment' => $payment->public_id]) }}"
                                         target="_blank"
                                         rel="noopener"
-                                        class="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 text-sm font-semibold text-gray-700 shadow-theme-xs transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:border-brand-500/30 dark:hover:bg-brand-500/10 dark:hover:text-brand-200"
+                                        class="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 text-sm font-semibold text-gray-700 shadow-theme-xs transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:border-brand-500/30 dark:hover:bg-brand-500/10 dark:hover:text-brand-200"
                                     >
                                         <x-menu.icon name="external-link" class="h-4 w-4" aria-hidden="true" />
                                         {{ __('billing.receipt.provider_invoice') }}
@@ -656,7 +720,7 @@
                                         type="button"
                                         data-refund-deadline="{{ $refund['deadline'] }}"
                                         x-on:click="openRefund(@js($payment->public_id), @js($reference), $el.dataset.refundDeadline)"
-                                        class="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 text-sm font-semibold text-gray-700 shadow-theme-xs transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:border-brand-500/30 dark:hover:bg-brand-500/10 dark:hover:text-brand-200"
+                                        class="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 text-sm font-semibold text-gray-700 shadow-theme-xs transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:border-brand-500/30 dark:hover:bg-brand-500/10 dark:hover:text-brand-200"
                                     >
                                         <x-menu.icon name="banknote" class="h-4 w-4" aria-hidden="true" />
                                         {{ __('billing.refund_request.action') }}
@@ -755,7 +819,7 @@
                     <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ __('billing.refund_request.modal.success_text') }}</p>
                     <a
                         x-bind:href="refundTicketUrl"
-                        class="mt-3 inline-flex h-10 items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200 dark:hover:bg-brand-500/20"
+                        class="mt-3 inline-flex h-11 items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200 dark:hover:bg-brand-500/20"
                     >
                         <x-menu.icon name="support" class="h-4 w-4" aria-hidden="true" />
                         {{ __('billing.refund_request.modal.success_ticket') }}

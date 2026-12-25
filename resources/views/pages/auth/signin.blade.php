@@ -29,8 +29,8 @@
                         @endif
                         @if (! empty($checkoutIntent))
                             <div class="mb-4 rounded-[10px] border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200" role="status">
-                                <p class="flex items-start gap-2"><x-menu.icon name="info" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>{{ $checkoutIntent['plan'] !== null ? __('auth.checkout_intent_plan', ['plan' => $checkoutIntent['plan']]) : __('auth.checkout_intent_generic') }}</span></p>
-                                @if ($registrationEnabled)
+                                <p class="flex items-start gap-2"><x-menu.icon name="info" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>{{ match (true) { $checkoutIntent['payment'] => __('auth.payment_return_intent'), $checkoutIntent['plan'] !== null => __('auth.checkout_intent_plan', ['plan' => $checkoutIntent['plan']]), default => __('auth.checkout_intent_generic') } }}</span></p>
+                                @if ($registrationEnabled && ! $checkoutIntent['payment'])
                                     <a href="{{ \App\Support\Localization::path('/register') }}" class="mt-3 inline-flex min-h-11 items-center justify-center rounded-[10px] bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 gap-2"><x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />{{ __('auth.create_free_account') }}</a>
                                 @endif
                             </div>

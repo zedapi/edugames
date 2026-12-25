@@ -2,12 +2,15 @@
 
 namespace App\Support\Billing;
 
+use App\Enums\PaymentStatus;
 use App\Enums\SubscriptionStatus;
+use App\Models\Payment;
 use App\Models\PremiumOffer;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PremiumOfferCheckoutContext;
+use App\Support\DateLocale;
 use App\Support\Money;
 
 final readonly class CheckoutPanelData
@@ -48,6 +51,8 @@ final readonly class CheckoutPanelData
         $offerPromoCode = $offer === null
             ? null
             : (($code = (string) $offer->promoCode?->code) === '' ? null : $code);
+        $pendingPayment = $this->pendingPayment($user, $providers);
+        $openCharge = $this->openCharge($user, $providers);
 
         return [
             'plans' => $offer === null ? $plans : $plans->where('code', (string) $offer->plan->code)->values(),
@@ -78,8 +83,9 @@ final readonly class CheckoutPanelData
             'railPricesByPlan' => $this->checkout->resolvedRailPricesByPlan($plans, array_keys($providers)),
             'recurringEnabled' => $this->checkout->cardTokenGateway()->recurringEnabledFor($user),
             'providerSubscriptionRenewing' => $this->renewingWithProvider($user),
-            'pendingPayment' => $this->pendingPayment($user, $providers),
-            'openCharge' => $this->openCharge($user, $providers),
+            'pendingPayment' => $pendingPayment,
+            'openCharge' => $openCharge,
+            'lastPayment' => $pendingPayment === null && $openCharge === null ? $this->lastPayment($user) : null,
         ];
     }
 
@@ -131,6 +137,30 @@ final readonly class CheckoutPanelData
                 'intent' => $intent->public_id,
             ]),
         ];
+    }
+
+    private function lastPayment(User $user): ?string
+    {
+        $payment = Payment::query()
+            ->withAggregate('plan', 'name')
+            ->withdrawalBalanceEligible()
+            ->where('user_id', $user->getKey())
+            ->whereNull('organization_subscription_id')
+            ->where('status', PaymentStatus::Paid->value)
+            ->where('paid_at', '>=', now()->subDay())
+            ->latest('paid_at')
+            ->latest('id')
+            ->first();
+
+        if ($payment === null) {
+            return null;
+        }
+
+        return implode(' · ', array_filter([
+            (string) $payment->getAttribute('plan_name'),
+            Money::nonBreaking(Money::formatLocalized((int) $payment->amount_minor, $payment->currency)),
+            DateLocale::format($payment->paid_at, __('billing.history_item.date_format')),
+        ]));
     }
 
     private function renewingWithProvider(User $user): bool
