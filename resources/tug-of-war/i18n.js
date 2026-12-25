@@ -337,6 +337,9 @@ class I18n {
       settingsBtnText: t.settingsBtnText,
       copyGameLinkText: t.copyGameLinkText,
       resultHomeText: t.resultHomeText,
+      resultCreateTitle: t.resultCreateTitle,
+      resultCreateText: t.resultCreateText,
+      resultCreateButtonText: t.resultCreateButton,
       telegramActionText: t.telegramAria,
 
       winnerSaveNoticeText: t.resultSaveFailed,

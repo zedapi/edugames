@@ -13,6 +13,55 @@ export function createResultWindow(root, { layerAbove = null, beside = null } = 
     let release = null;
     let openedAt = 0;
 
+    const offer = root.querySelector('[data-result-offer]');
+    const notice = root.querySelector('.game-result__notice');
+
+    const fitOffer = () => {
+        if (! offer || root.hidden) {
+            return;
+        }
+
+        const content = root.querySelector('.game-result__window');
+        const fits = () => {
+            const style = getComputedStyle(root);
+
+            return content.offsetHeight <= root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        };
+
+        offer.hidden = false;
+        delete offer.dataset.compact;
+        delete root.dataset.offerTight;
+
+        if (fits()) {
+            return;
+        }
+
+        offer.dataset.compact = '';
+
+        if (fits()) {
+            return;
+        }
+
+        root.dataset.offerTight = '';
+
+        if (! fits()) {
+            delete root.dataset.offerTight;
+            offer.hidden = true;
+        }
+    };
+
+    // aria-hidden keeps the reserved space and takes the link out of the focus trap.
+    const yieldToNotice = () => offer.setAttribute('aria-hidden', String(! notice.hidden));
+
+    if (offer) {
+        window.addEventListener('resize', fitOffer);
+
+        if (notice) {
+            new MutationObserver(yieldToNotice).observe(notice, { attributeFilter: ['hidden'] });
+            yieldToNotice();
+        }
+    }
+
     const write = (name, value) => {
         const node = root.querySelector(`[data-result-${name}]`);
 
@@ -53,6 +102,8 @@ export function createResultWindow(root, { layerAbove = null, beside = null } = 
             write(`team-${index + 1}-name`, name);
             write(`team-${index + 1}-score`, score);
         });
+
+        fitOffer();
     };
 
     return {
@@ -65,6 +116,7 @@ export function createResultWindow(root, { layerAbove = null, beside = null } = 
         open(data = {}) {
             update(data);
             root.hidden = false;
+            fitOffer();
 
             if (release !== null) {
                 return;

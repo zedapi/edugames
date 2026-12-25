@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\GameControllerHelpers;
 use App\Http\Middleware\RecordVisitorAnalytics;
 use App\Models\ContentSet;
+use App\Models\User;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Games\BarabanAnswerGrader;
 use App\Services\Games\ContentFreeze;
@@ -12,6 +13,7 @@ use App\Services\Games\FreeGameLeaderboardService;
 use App\Services\Games\GameContentService;
 use App\Services\Games\GameHubCacheService;
 use App\Services\Games\GamePlayStatsService;
+use App\Services\Games\GameSetQuota;
 use App\Services\Games\GameProjectionService;
 use App\Services\Games\GuestRoundQuota;
 use App\Services\Games\TugOfWarRoundService;
@@ -56,6 +58,7 @@ class GamePlayController extends Controller
         private readonly GameProjectionService $projection,
         private readonly ContentFreeze $freeze,
         private readonly FreeGameLeaderboardService $leaderboard,
+        private readonly GameSetQuota $gameSets,
     ) {}
 
     /**
@@ -723,6 +726,7 @@ class GamePlayController extends Controller
             ]),
             'audioConfig' => $this->audioConfig(),
             'tugI18n' => $this->tugOfWarI18n(),
+            'createOfferUrl' => $this->tugOfWarCreateOfferUrl($request->user()),
             'gameConfig' => [
                 'mode' => 'quiz',
                 'guestGate' => $this->quota->pageState($request->user(), $request),
@@ -992,6 +996,7 @@ class GamePlayController extends Controller
                 ]),
             'audioConfig' => $this->audioConfig(),
             'tugI18n' => $this->tugOfWarI18n(),
+            'createOfferUrl' => $this->tugOfWarCreateOfferUrl($request->user()),
             'demoAboutI18n' => $this->tugOfWarDemoAboutI18n($demo['slug'], count($demoQuestions), $questionLanguageName),
             'gameConfig' => [
                 'mode' => $isMathMode ? 'math' : 'quiz',
@@ -1259,6 +1264,15 @@ class GamePlayController extends Controller
                 ]),
             ];
         }, $this->projection->playableGames($contentSet, $request->user()));
+    }
+
+    private function tugOfWarCreateOfferUrl(?User $user): ?string
+    {
+        if ($user === null || ! $this->gameSets->creationGate($user, GameContentService::GAME_TUG_OF_WAR, false)->allowed) {
+            return null;
+        }
+
+        return Localization::path('/games/create?game='.GameContentService::GAME_TUG_OF_WAR);
     }
 
     /**

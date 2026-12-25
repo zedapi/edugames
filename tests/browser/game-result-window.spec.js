@@ -3,7 +3,8 @@ import { STATE } from './support/guest-gate-markup.mjs';
 import { QUIZ, insideTheScreen, openRound } from './support/tug-round.mjs';
 
 const WINDOW = '#winnerDisplay';
-const ACTIONS = `${WINDOW} .game-result__action, ${WINDOW} .game-result__link`;
+const ACTIONS = `${WINDOW} .game-result__action, ${WINDOW} .game-result__link, ${WINDOW} .game-result__create`;
+const OFFER = `${WINDOW} [data-result-offer]`;
 
 const winner = (page) => page.locator(WINDOW);
 const isOver = (page) => page.evaluate(() => document.body.classList.contains('is-tug-game-over'));
@@ -29,6 +30,13 @@ const boxes = (page, selector) => page.locator(selector).evaluateAll((nodes) => 
 
         return { left, right, top, bottom };
     }));
+
+const overflow = (page) => winner(page).evaluate((root) => {
+    const style = getComputedStyle(root);
+    const room = root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+
+    return root.querySelector('.game-result__window').offsetHeight - room;
+});
 
 const farIcons = (page) => page.locator(`${WINDOW} .game-result__action`).evaluateAll((nodes) => nodes.map((node) => {
     const icon = node.querySelector('svg').getBoundingClientRect();
@@ -77,6 +85,16 @@ for (const [width, height] of [[320, 568], [390, 844], [568, 320], [740, 360], [
                 expect(actions.filter((action) => ! action.whole || ! action.reached)).toEqual([]);
                 expect(await brokenWords(page)).toEqual([]);
                 expect(await farIcons(page)).toEqual([]);
+
+                if (height <= 340) {
+                    await expect(page.locator(OFFER)).toBeHidden();
+                } else if (height >= 390 && width >= 390) {
+                    await expect(page.locator(OFFER)).toBeVisible();
+                }
+
+                if (await page.locator(OFFER).isVisible()) {
+                    expect(await overflow(page)).toBeLessThanOrEqual(0);
+                }
                 await expect(page.locator('#homeBtn')).toBeHidden();
                 await expect(page.locator('#cookieConsentBanner')).toBeHidden();
 
@@ -140,6 +158,47 @@ test.describe('the end of a round', () => {
         expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
     });
 
+    test('offers the builder below the links, after them in the tab order and never first', async ({ page }) => {
+        await openRound(page);
+        await winRound(page);
+        await expect(page.locator('#playAgainBtn')).toBeFocused({ timeout: 3_000 });
+        await expect(page.locator(OFFER)).toBeVisible();
+        await expect(page.locator(`${OFFER} [data-result-main], ${OFFER}[data-result-main]`)).toHaveCount(0);
+
+        const order = await page.locator(ACTIONS).evaluateAll((nodes) => nodes.map((node) => node.id));
+        expect(order.at(0)).toBe('playAgainBtn');
+        expect(order.at(-1)).toBe('resultCreateBtn');
+        const top = await page.locator(OFFER).evaluate((node) => node.getBoundingClientRect().top);
+
+        for (const link of await page.locator(`${WINDOW} .game-result__link`).all()) {
+            expect((await link.boundingBox()).y + (await link.boundingBox()).height).toBeLessThanOrEqual(top + 8);
+        }
+
+        await page.locator('#instagramActionBtn, #telegramActionBtn').last().focus();
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#resultCreateBtn')).toBeFocused();
+    });
+
+    test('gives the offer back once the save notice has gone', async ({ page }) => {
+        let answerStart;
+        const start = new Promise((resolve) => { answerStart = resolve; });
+        await openRound(page, { server: { start: () => start, results: () => ({ body: { ok: true, counted: true } }) } });
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+        await expect(page.locator(OFFER)).toBeHidden();
+        answerStart({ body: { round_token: 'r'.repeat(40) } });
+        await expect(page.locator('#winnerSaveNotice')).toBeHidden({ timeout: 8_000 });
+        await expect(page.locator(OFFER)).toBeVisible();
+    });
+
+    test('leaves the offer out on a screen 340 pixels tall, however wide', async ({ page }) => {
+        await page.setViewportSize({ width: 1366, height: 340 });
+        await openRound(page);
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+        await expect(page.locator(OFFER)).toBeHidden();
+    });
+
     test('keeps the keyboard inside and answers Escape with nothing', async ({ page }) => {
         await openRound(page);
         await winRound(page);
@@ -192,6 +251,8 @@ test.describe('the end of a round', () => {
         const notice = page.getByRole('dialog', { name: 'Ko\'k jamoa' }).locator('#winnerSaveNotice');
         await expect(notice).toBeVisible();
         await expect(notice).toHaveAttribute('data-state', 'pending');
+        await expect(page.locator(OFFER)).toBeHidden();
+        await expect(page.locator(OFFER)).toHaveAttribute('aria-hidden', 'true');
         answerStart({ body: { round_token: 'r'.repeat(40) } });
         await expect(notice).toHaveAttribute('data-state', 'failed', { timeout: 8_000 });
         expect((await insideTheScreen(page, '#winnerSaveNotice')).filter((part) => ! part.whole)).toEqual([]);
@@ -302,5 +363,32 @@ test.describe('the end of a round', () => {
         await expect(winner(page)).toBeVisible({ timeout: 400 });
         await page.waitForTimeout(300);
         expect(await page.locator('.confetti').count()).toBe(0);
+        expect(await page.locator(OFFER).evaluate((node) => getComputedStyle(node).animationName)).toBe('none');
+    });
+});
+
+test.describe('a window whose height changes', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    test('leaves the offer out rather than let the window scroll', async ({ page }) => {
+        await openRound(page);
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+        await expect(page.locator(OFFER)).toBeVisible();
+        await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+
+        for (const height of [620, 580, 540, 500, 560, 844]) {
+            await page.setViewportSize({ width: 390, height });
+            await page.waitForTimeout(200);
+
+            if (await page.locator(OFFER).isVisible()) {
+                expect(await overflow(page), `at ${height}`).toBeLessThanOrEqual(0);
+            }
+        }
+
+        await page.setViewportSize({ width: 390, height: 500 });
+        await expect(page.locator(OFFER)).toBeHidden();
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(page.locator(OFFER)).toBeVisible();
     });
 });
