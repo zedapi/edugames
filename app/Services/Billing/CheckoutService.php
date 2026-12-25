@@ -938,19 +938,43 @@ class CheckoutService
      */
     private function assertNoProviderManagedSubscription(User $user): void
     {
-        $renewing = Subscription::query()
-            ->renewingWithProvider()
-            ->where('user_id', $user->getKey())
-            ->whereIn('status', SubscriptionStatus::accessGrantingValues())
-            ->exists();
-
-        if (! $renewing) {
+        if (! $this->renewingProviderSubscription((int) $user->getKey()) instanceof Subscription) {
             return;
         }
 
         throw ValidationException::withMessages([
             'plan_code' => __('billing.errors.provider_subscription_active', ['link' => __('billing.history_title')]),
         ]);
+    }
+
+    private function renewingProviderSubscription(int $userId): ?Subscription
+    {
+        return Subscription::query()
+            ->renewingWithProvider()
+            ->where('user_id', $userId)
+            ->whereIn('status', SubscriptionStatus::accessGrantingValues())
+            ->latest('id')
+            ->first();
+    }
+
+    public function refusesBesideProviderRenewal(PaymentIntent $intent): bool
+    {
+        return $intent->organization_subscription_id === null
+            && ! data_get($intent->metadata, 'renewal_origin')
+            && ! data_get($intent->metadata, 'charge_pending')
+            && ! data_get($intent->metadata, 'charge_attempted_at')
+            && $this->renewingProviderSubscription((int) $intent->user_id) instanceof Subscription;
+    }
+
+    public function refusesPaynetPayer(User $user): bool
+    {
+        return $this->renewingProviderSubscription((int) $user->getKey()) instanceof Subscription
+            && ! PaymentIntent::query()
+                ->where('user_id', $user->getKey())
+                ->whereNotNull('organization_subscription_id')
+                ->where('status', 'pending')
+                ->whereHas('provider', fn (Builder $provider) => $provider->where('code', 'paynet'))
+                ->exists();
     }
 
     /**
@@ -3220,6 +3244,11 @@ class CheckoutService
                 return $locked->fresh(['payment', 'plan', 'provider']);
             }
 
+            $renewingBeside = $locked->organization_subscription_id === null
+                && in_array((string) $locked->provider?->code, self::SIBLING_BOOKABLE_PROVIDERS, true)
+                    ? $this->renewingProviderSubscription((int) $locked->user_id)
+                    : null;
+
             // A team intent buys a licence, not a personal subscription: the seat rows
             // it creates are owned by OrganizationLicenceService.
             $subscription = null;
@@ -3272,6 +3301,22 @@ class CheckoutService
             }
 
             $payment->forceFill($paymentAttributes)->save();
+
+            if ($renewingBeside instanceof Subscription) {
+                Log::error('billing.checkout.charge_beside_provider_renewal', [
+                    'payment_id' => $payment->getKey(),
+                    'subscription_id' => $renewingBeside->getKey(),
+                ]);
+                $this->events->record(
+                    PaymentEvent::CHARGE_BESIDE_PROVIDER_RENEWAL,
+                    PaymentEvent::SEVERITY_ERROR,
+                    payment: $payment,
+                    intent: $locked,
+                    subscription: $renewingBeside,
+                    amountMinor: (int) $payment->amount_minor,
+                    externalId: $externalId,
+                );
+            }
 
             $creditWithheld = ($activation['mode'] ?? null) === 'withheld';
 
@@ -4147,9 +4192,10 @@ class CheckoutService
             throw ValidationException::withMessages([
                 'intent' => __(match (true) {
                     in_array((string) $intent->status, ['pending', 'expired', 'cancelled', 'failed'], true) && $this->chargeMayBeInFlight($intent) => 'billing.result.pending.message',
+                    (string) $intent->status === 'pending' && $this->refusesBesideProviderRenewal($intent) => 'billing.errors.provider_subscription_active',
                     $this->purchaseSettledSince($intent) => 'billing.errors.order_overtaken',
                     default => 'billing.errors.payment_session_expired',
-                }),
+                }, ['link' => __('billing.history_title')]),
             ]);
         }
 

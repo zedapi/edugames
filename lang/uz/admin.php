@@ -1278,6 +1278,7 @@ return [
             'lemon_squeezy.refund_unmatched' => 'Qaytarish hech bir to\'lovga bog\'lanmadi',
             'billing.refund.period_unresolved' => 'Qaytarilgan to\'lovning tarif muddatini tekshirish kerak',
             'billing.checkout.upgrade_credit_withheld' => 'To\'lov o\'tdi, lekin tarif yoqilmadi',
+            'billing.checkout.charge_beside_provider_renewal' => 'Avtomatik uzaytirish yoqiq turib yana to\'lov o\'tdi',
             'lemon_squeezy.order_unmatched' => 'Buyurtma hech bir to\'lovga bog\'lanmadi',
             'billing.lemon_squeezy.price_binding_drift' => 'Provayder narxi tarifdan farq qiladi',
             'billing.lemon_squeezy.renewal_amount_discrepancy' => 'Uzaytirishda boshqa summa yechildi',

@@ -87,6 +87,8 @@ class PaymentEvent extends Model
 
     public const CHARGE_FOR_CLOSED_ACCOUNT = 'billing.checkout.charge_for_closed_account';
 
+    public const CHARGE_BESIDE_PROVIDER_RENEWAL = 'billing.checkout.charge_beside_provider_renewal';
+
     public const WEBHOOK_UNSETTLED = 'billing.lemon_squeezy.webhook_unsettled';
 
     public const DUPLICATE_SUBSCRIPTION_CHARGED = 'billing.lemon_squeezy.duplicate_subscription_charged';
@@ -144,6 +146,7 @@ class PaymentEvent extends Model
         self::PAYMENT_DISPUTE,
         self::SECOND_RENEWING_SUBSCRIPTION,
         self::CHARGE_FOR_CLOSED_ACCOUNT,
+        self::CHARGE_BESIDE_PROVIDER_RENEWAL,
         self::WEBHOOK_UNSETTLED,
         self::PROVIDER_CALL_FAILED,
         self::PROVIDER_CALL_UNREACHABLE,

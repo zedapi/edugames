@@ -203,7 +203,7 @@ class PaynetWebhookService
         $fields = $resolved['fields'];
         $user = $resolved['user'];
 
-        if (! $user) {
+        if (! $user || $this->checkout->refusesPaynetPayer($user)) {
             return $this->error($id, 302, 'Client not found');
         }
 
