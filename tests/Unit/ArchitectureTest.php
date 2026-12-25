@@ -1,5 +1,7 @@
 <?php
 
+use App\Mail\Billing\PaymentFailedMail;
+use App\Mail\Concerns\RetriesThroughMailOutage;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
@@ -172,6 +174,17 @@ it('queues every job, so none runs inline by accident', function (): void {
     $inline = array_filter(architectureClasses('app/Jobs', 'App\Jobs'), fn (string $class): bool => ! is_subclass_of($class, ShouldQueue::class));
 
     expect(array_values($inline))->toBe([]);
+});
+
+it('gives every queued mailable the retry schedule that outlasts a mail outage', function (): void {
+    $queued = array_values(array_filter(
+        architectureClasses('app/Mail', 'App\Mail', ['App\Mail\Concerns']),
+        fn (string $class): bool => is_subclass_of($class, ShouldQueue::class),
+    ));
+    $without = array_filter($queued, fn (string $class): bool => ! in_array(RetriesThroughMailOutage::class, class_uses_recursive($class), true));
+
+    expect($queued)->toContain(PaymentFailedMail::class)
+        ->and(array_values($without))->toBe([]);
 });
 
 it('keeps models Eloquent models', function (): void {

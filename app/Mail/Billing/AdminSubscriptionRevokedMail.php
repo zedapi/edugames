@@ -2,6 +2,7 @@
 
 namespace App\Mail\Billing;
 
+use App\Mail\Concerns\RetriesThroughMailOutage;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Support\BrandAssets;
@@ -16,7 +17,7 @@ use Illuminate\Support\Str;
 
 class AdminSubscriptionRevokedMail extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use Queueable, RetriesThroughMailOutage, SerializesModels;
 
     public function __construct(
         public User $target,

@@ -2,6 +2,7 @@
 
 namespace App\Mail\Billing;
 
+use App\Mail\Concerns\RetriesThroughMailOutage;
 use App\Models\Payment;
 use App\Models\Subscription;
 use App\Models\User;
@@ -18,7 +19,7 @@ use Illuminate\Support\Str;
 
 class AdminSubscriptionGrantedMail extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use Queueable, RetriesThroughMailOutage, SerializesModels;
 
     public function __construct(
         public User $target,

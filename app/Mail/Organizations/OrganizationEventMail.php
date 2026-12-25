@@ -2,6 +2,7 @@
 
 namespace App\Mail\Organizations;
 
+use App\Mail\Concerns\RetriesThroughMailOutage;
 use App\Models\User;
 use App\Support\BrandAssets;
 use App\Support\Localization;
@@ -19,7 +20,7 @@ use Illuminate\Queue\SerializesModels;
  */
 class OrganizationEventMail extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use Queueable, RetriesThroughMailOutage, SerializesModels;
 
     /**
      * @param  array<string, mixed>  $params
