@@ -313,12 +313,6 @@ parameters:
 			path: app/Services/Billing/CheckoutService.php
 
 		-
-			message: '#^Using nullsafe method call on non\-nullable type App\\Models\\Payment\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Services/Billing/Webhooks/ClickWebhookService.php
-
-		-
 			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\Payment\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 2
@@ -345,12 +339,6 @@ parameters:
 		-
 			message: '#^Offset 0 on array\{list\<string\>\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Services/Blog/BlogManagementService.php
-
-		-
-			message: '#^Property App\\Services\\Blog\\BlogManagementService\:\:\$mediaUploads is never read, only written\.$#'
-			identifier: property.onlyWritten
 			count: 1
 			path: app/Services/Blog/BlogManagementService.php
 
