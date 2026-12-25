@@ -181,7 +181,7 @@ class HomeCards
             }
 
             if (str_starts_with($key, self::DEMO_PREFIX)) {
-                $cards[] = $this->demoCard(substr($key, strlen(self::DEMO_PREFIX)), $locale);
+                $cards[] = $this->mixedDemoCard(substr($key, strlen(self::DEMO_PREFIX)), $locale);
 
                 continue;
             }
@@ -191,7 +191,7 @@ class HomeCards
 
             if ($uuids === []) {
                 $substitutions[] = $key;
-                $cards[] = $this->demoCard(array_shift($substitutes), $locale);
+                $cards[] = $this->mixedDemoCard(array_shift($substitutes), $locale);
 
                 continue;
             }
@@ -218,6 +218,16 @@ class HomeCards
             'button' => __('games.play_tug_of_war'),
             'target' => $demo['slug'],
         ];
+    }
+
+    /**
+     * @return HomeCard
+     */
+    private function mixedDemoCard(string $subject, string $locale): array
+    {
+        $card = $this->demoCard($subject, $locale);
+
+        return [...$card, 'name' => $card['name'].': '.__((string) config('games.supported_games.tug_of_war.label'))];
     }
 
     /**
