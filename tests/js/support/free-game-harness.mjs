@@ -313,6 +313,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
             return result;
         },
         bindPressFeedback: () => {},
+        setSwitch: (button, on) => button?.setAttribute('aria-checked', String(Boolean(on))),
         initViewControls: () => {
             const controls = { setOpen: () => {}, isOpen: () => false, updateFullscreenIcon: () => {} };
 

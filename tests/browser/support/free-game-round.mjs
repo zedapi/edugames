@@ -25,7 +25,7 @@ export const openFreeGame = async (page, { answer = {}, ...options }) => {
 };
 
 export const startRound = async (page) => {
-    await page.locator('#ready-btn').click();
+    await page.locator('#ready-btn, .question-count-btn').first().click();
     await page.locator('.free-game-app[data-screen="play"]').waitFor();
 };
 
@@ -59,6 +59,35 @@ export const memoryLevel = async (page) => {
 export const memoryMistake = async (page) => {
     await page.locator('#prep-skip-btn').click();
     await page.locator('#grid .card[data-val="0"]').first().click();
+};
+
+export const FLAG_QUESTIONS = 4;
+
+export const shortFlagRound = (html) => html
+    .replace('questionCounts: [20,', `questionCounts: [${FLAG_QUESTIONS},`)
+    .replace('data-question-count="20"', `data-question-count="${FLAG_QUESTIONS}"`);
+
+export const tapFlag = async (page, right) => {
+    const code = await page.evaluate((wanted) => {
+        const shown = document.getElementById('flag-image').getAttribute('src');
+        const answer = window.__FREE_GAME_CONFIG__.dataset.find(({ image }) => image === shown).code;
+
+        return [...document.querySelectorAll('.flag-option')].map((option) => option.dataset.optionCode)
+            .find((option) => (option === answer) === wanted);
+    }, right);
+    await page.locator(`.flag-option[data-option-code="${code}"]`).click();
+};
+
+export const flagRound = async (page, answers) => {
+    await startRound(page);
+
+    for (const [index, right] of answers.entries()) {
+        if (index > 0) {
+            await page.clock.fastForward(1000);
+        }
+
+        await tapFlag(page, right);
+    }
 };
 
 export const loseRound = {
