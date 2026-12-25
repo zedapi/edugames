@@ -221,7 +221,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-quiz.php', [
         'reports_empty_title' => "Hali saqlangan sessiya yo'q",
         'reports_empty_text' => "Reyting va savol analitikasi shu yerda saqlanishi uchun ushbu to'plam bilan jonli xona boshlang.",
         'hosted_reports_title' => 'Men o\'tkazgan viktorinalar',
-        'hosted_reports_description' => 'Siz o\'tkazgan barcha jonli viktorinalar natijalari, boshqa muallifning savol to\'plami bilan o\'tkazilganlari ham.',
+        'hosted_reports_description' => 'Siz o\'tkazgan so\'nggi :count ta jonli viktorina natijalari, boshqa muallifning savol to\'plami bilan o\'tkazilganlari ham.',
         'hosted_reports_empty_text' => 'Natijalar shu yerda ko\'rinishi uchun istalgan savol to\'plami bilan jonli xona oching.',
         'back_to_subjects' => 'Savol to\'plamlariga qaytish',
         'session_delete_action' => 'Sessiyani o\'chirish',

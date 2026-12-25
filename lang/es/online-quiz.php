@@ -222,7 +222,7 @@ return [
         'reports_empty_title' => 'Aún no hay sesiones registradas',
         'reports_empty_text' => 'Inicie una sala en vivo con este conjunto de preguntas para guardar aquí clasificaciones y analíticas de preguntas.',
         'hosted_reports_title' => 'Cuestionarios que dirigí',
-        'hosted_reports_description' => 'Resultados de todos los cuestionarios en vivo que dirigió, también los jugados con conjuntos de preguntas de otros autores.',
+        'hosted_reports_description' => 'Resultados de los últimos :count cuestionarios en vivo que dirigió, también los jugados con conjuntos de preguntas de otros autores.',
         'hosted_reports_empty_text' => 'Abra una sala en vivo con cualquier conjunto de preguntas para ver aquí sus resultados.',
         'back_to_subjects' => 'Volver a los conjuntos de preguntas',
         'session_delete_action' => 'Eliminar sesión',

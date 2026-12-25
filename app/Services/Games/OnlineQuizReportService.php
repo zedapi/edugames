@@ -16,7 +16,7 @@ class OnlineQuizReportService
      * hosts stay well under this; the cap only guards against a pathological
      * history and keeps the report to the most recent sessions.
      */
-    private const MAX_REPORT_SESSIONS = 200;
+    public const MAX_REPORT_SESSIONS = 200;
 
     public function subjectReport(OnlineQuizSubject $subject, User $user, ?int $selectedRoomId = null): array
     {

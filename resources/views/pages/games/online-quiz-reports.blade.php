@@ -118,7 +118,7 @@
             :back-href="$backHref"
             :back-label="$backLabel"
             :title="$title"
-            :description="$reportT($subject || $selectedSession ? 'reports_description' : 'hosted_reports_description')"
+            :description="$reportT($subject || $selectedSession ? 'reports_description' : 'hosted_reports_description', ['count' => \App\Services\Games\OnlineQuizReportService::MAX_REPORT_SESSIONS])"
             :badge="$reportT('open_reports')"
             badge-icon="game"
         />
