@@ -399,6 +399,23 @@ function start(el) {
         moreToggle?.setAttribute('aria-expanded', String(open));
     }
 
+    function closeOpenPanel() {
+        if (moreOpen()) {
+            toggleMore(false);
+            moreToggle.focus();
+        } else if (goto && !goto.hidden) {
+            toggleGoto(false);
+            el.querySelector('[data-reader-goto-open]')?.focus();
+        } else if (filmstrip && !filmstrip.hidden) {
+            toggleFilmstrip(false);
+            filmstripToggle?.focus();
+        } else {
+            return false;
+        }
+
+        return true;
+    }
+
     function immersive() {
         return document.fullscreenElement === el && finePointer.matches;
     }
@@ -725,6 +742,7 @@ function start(el) {
         const open = force ?? filmstrip.hidden;
 
         if (open) {
+            toggleMore(false);
             buildFilmstrip();
         }
 
@@ -1150,7 +1168,13 @@ function start(el) {
     bars.forEach((bar) => barSizes.observe(bar, { box: 'border-box' }));
 
     document.addEventListener('keydown', (event) => {
-        const escapesControl = event.key === 'Escape' && moreOpen();
+        const escapesControl = event.key === 'Escape' && (moreOpen() || !goto.hidden);
+
+        if (event.target === range && (event.ctrlKey || event.metaKey) && event.key.startsWith('Arrow')) {
+            event.preventDefault();
+
+            return;
+        }
 
         if ((typingInInput(event.target) && event.target !== range && !escapesControl) || event.altKey || event.ctrlKey || event.metaKey) {
             return;
@@ -1172,9 +1196,7 @@ function start(el) {
             return;
         }
 
-        if (event.key === 'Escape' && moreOpen()) {
-            toggleMore(false);
-            moreToggle.focus();
+        if (event.key === 'Escape' && closeOpenPanel()) {
             event.preventDefault();
 
             return;
@@ -1182,7 +1204,10 @@ function start(el) {
 
         const step = state.spread ? 2 : 1;
 
-        switch (event.key) {
+        const sliderKeys = { ArrowUp: 'ArrowRight', ArrowDown: 'ArrowLeft' };
+        const key = event.target === range ? sliderKeys[event.key] || event.key : event.key;
+
+        switch (key) {
             case 'ArrowLeft':
             case 'PageUp':
                 goTo(state.page - step);
@@ -1216,9 +1241,7 @@ function start(el) {
                 toggleFilmstrip();
                 break;
             case 'Escape':
-                if (!goto.hidden) {
-                    toggleGoto(false);
-                } else if (!document.fullscreenElement) {
+                if (!document.fullscreenElement) {
                     closeLink?.click();
                 }
 

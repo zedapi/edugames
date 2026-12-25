@@ -25,12 +25,12 @@ const GATE = `<div data-guest-gate data-state='{"variant":"preview","blocked":fa
     <div data-guest-gate-dialog role="dialog" tabindex="-1"><h2 data-guest-gate-title></h2><p data-guest-gate-body></p>
     <button type="button" data-guest-gate-dismiss>Keep reading</button></div></div>`;
 
-const harness = ({ bound, store, closeText }) => `<!doctype html>
+const harness = ({ bound, store, closeText, pages = PAGES }) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>controls harness</title><style>${BASE_CSS}${FLIP_CSS}${READER_CSS}</style></head>
 <body>
 <div class="library-reader" data-library-reader data-open-url="${ORIGIN}/api/open" data-progress-url="${ORIGIN}/api/progress"
-     data-detail-url="${ORIGIN}/book" data-book-id="book-1" data-pages="${PAGES}" data-store-progress="${store ? 1 : 0}"
+     data-detail-url="${ORIGIN}/book" data-book-id="book-1" data-pages="${pages}" data-store-progress="${store ? 1 : 0}"
      ${bound ? `data-preview-pages="${bound}"` : ''} data-flip-sound="${ORIGIN}/page-flip.mp3">
     <script type="application/json" data-reader-labels>${JSON.stringify(LABELS)}</script>
     <header class="lr-topbar"><a href="${ORIGIN}/home" class="lr-brand">EduGames</a>
@@ -59,10 +59,10 @@ const harness = ({ bound, store, closeText }) => `<!doctype html>
     <div class="lr-toolbar" role="toolbar">
         <div class="lr-toolbar__group">
             ${control('data-reader-prev', 'Previous')}
-            <button type="button" class="lr-control lr-control--wide" data-reader-goto-open aria-label="Go to page"><span data-reader-counter>1 / ${PAGES}</span></button>
+            <button type="button" class="lr-control lr-control--wide" data-reader-goto-open aria-label="Go to page"><span data-reader-counter>1 / ${pages}</span></button>
             ${control('data-reader-next', 'Next')}
         </div>
-        <input type="range" class="lr-range" data-reader-range min="1" max="${PAGES}" step="1" value="1" aria-label="Go to page">
+        <input type="range" class="lr-range" data-reader-range min="1" max="${pages}" step="1" value="1" aria-label="Go to page">
         <div class="lr-toolbar__group">
             ${control('data-reader-filmstrip-toggle aria-pressed="false"', 'Pages')}
             ${control('data-reader-more-toggle aria-expanded="false" aria-controls="library-reader-more"', 'More tools').replace('lr-control', 'lr-control lr-more-toggle')}
@@ -92,7 +92,7 @@ const PAGE_IMAGE = '<svg xmlns="http://www.w3.org/2000/svg" width="825" height="
 
 let requested = [];
 
-const open = async (page, { width = 1100, height = 800, bound = 0, store = false, closeText = 'Close', clock = false } = {}) => {
+const open = async (page, { width = 1100, height = 800, bound = 0, store = false, closeText = 'Close', clock = false, pages = PAGES } = {}) => {
     requested = [];
     if (clock) await page.clock.install();
     await page.addInitScript(() => {
@@ -126,7 +126,7 @@ const open = async (page, { width = 1100, height = 800, bound = 0, store = false
 
         if (pathname === '/api/progress') return route.fulfill({ contentType: 'application/json', body: '{}' });
 
-        return route.fulfill({ contentType: 'text/html', body: harness({ bound, store, closeText }) });
+        return route.fulfill({ contentType: 'text/html', body: harness({ bound, store, closeText, pages }) });
     });
     await page.setViewportSize({ width, height });
     await page.goto(`${ORIGIN}/read`);
@@ -679,4 +679,178 @@ test('the draw tools and the edge buttons still work', async ({ page }) => {
     await expect(counter(page)).toHaveText(`2 / ${PAGES}`);
     await page.locator('.lr-edge[data-reader-prev]').click();
     await expect(counter(page)).toHaveText(`1 / ${PAGES}`);
+});
+
+const visiblePage = (page) => page.evaluate(() => {
+    const rects = [...document.querySelectorAll('[data-reader-page]')].filter((node) => !node.hidden).map((node) => node.getBoundingClientRect());
+    const stage = document.querySelector('[data-reader-stage]').getBoundingClientRect();
+    const tools = document.querySelector('.lr-draw-tools').getBoundingClientRect();
+
+    return {
+        left: Math.min(...rects.map((r) => r.left)), top: Math.min(...rects.map((r) => r.top)),
+        right: Math.max(...rects.map((r) => r.right)), bottom: Math.max(...rects.map((r) => r.bottom)),
+        stage: { left: stage.left, top: stage.top, right: stage.right, bottom: stage.bottom },
+        tools: { left: tools.left, top: tools.top, right: tools.right, bottom: tools.bottom },
+    };
+});
+const covered = ({ left, top, right, bottom, tools }) => Math.min(right, tools.right) - Math.max(left, tools.left) > 0.5
+    && Math.min(bottom, tools.bottom) - Math.max(top, tools.top) > 0.5;
+
+test('on narrow phones the drawing tools hide no part of the page', async ({ page }) => {
+    await open(page, { width: 320, height: 568 });
+    const hidden = [];
+    for (const [width, height] of [[320, 568], [360, 560], [360, 600], [360, 640], [375, 553], [375, 667], [390, 664], [393, 660]]) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        if (covered(await visiblePage(page))) hidden.push(`${width}x${height}`);
+    }
+
+    expect(hidden).toEqual([]);
+});
+
+for (const [width, height] of [[1280, 720], [768, 1024], [360, 640]]) {
+    test(`every corner of an enlarged page can be reached at ${width}x${height}`, async ({ page }) => {
+        await open(page, { width, height });
+        for (const steps of [2, 1]) {
+            for (let i = 0; i < steps; i += 1) await page.evaluate(() => document.querySelector('[data-reader-zoom-in]').click());
+            const stage = page.locator('[data-reader-stage]');
+
+            await stage.evaluate((node) => node.scrollTo(0, 0));
+            const start = await visiblePage(page);
+            expect(start.left).toBeGreaterThanOrEqual(start.stage.left - 0.5);
+            expect(start.top).toBeGreaterThanOrEqual(start.stage.top - 0.5);
+            expect(covered({ ...start, right: start.left + 2, bottom: start.top + 2 })).toBe(false);
+
+            await stage.evaluate((node) => node.scrollTo(node.scrollWidth, node.scrollHeight));
+            const end = await visiblePage(page);
+            expect(end.right).toBeLessThanOrEqual(end.stage.right + 0.5);
+            expect(end.bottom).toBeLessThanOrEqual(end.stage.bottom + 0.5);
+        }
+    });
+}
+
+for (const [name, show, button] of [
+    ['the page list', async (page) => {
+        await page.locator('[data-reader-filmstrip-toggle]').click();
+        await page.locator('[data-reader-thumb="2"]').focus();
+    }, '[data-reader-filmstrip-toggle]'],
+    ['the go-to dialog', (page) => page.locator('[data-reader-goto-open]').click(), '[data-reader-goto-open]'],
+]) {
+    test(`Escape closes ${name} first and only then leaves the book`, async ({ page }) => {
+        await open(page);
+        await show(page);
+
+        await page.keyboard.press('Escape');
+
+        await expect(page.locator('[data-reader-filmstrip]')).toBeHidden();
+        await expect(page.locator('[data-reader-goto]')).toBeHidden();
+        await expect(page.locator(button)).toBeFocused();
+        expect(page.url()).toBe(`${ORIGIN}/read`);
+        await page.keyboard.press('Escape');
+        await page.waitForURL(`${ORIGIN}/book`);
+    });
+}
+
+test('opening the page list closes the more menu, by pointer and by key', async ({ page }) => {
+    await open(page, { width: 360, height: 740 });
+    const more = page.locator('[data-reader-more-toggle]');
+
+    await more.click();
+    await page.locator('[data-reader-filmstrip-toggle]').click();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await page.locator('[data-reader-filmstrip-toggle]').click();
+
+    await more.click();
+    await page.keyboard.press('t');
+    await expect(page.locator('[data-reader-filmstrip]')).toBeVisible();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('up and down on the slider turn pairs, and Ctrl with an arrow moves nothing', async ({ page }) => {
+    await open(page, { width: 1280, height: 720 });
+    await slider(page).focus();
+
+    await page.keyboard.press('ArrowUp');
+    await expect(slider(page)).toHaveValue('3');
+    await page.keyboard.press('ArrowUp');
+    await expect(slider(page)).toHaveValue('5');
+    await page.keyboard.press('ArrowDown');
+    await expect(slider(page)).toHaveValue('3');
+    for (const chord of ['Control+ArrowRight', 'Control+ArrowUp', 'Meta+ArrowRight']) await page.keyboard.press(chord);
+    await expect(slider(page)).toHaveValue('3');
+});
+
+test('up on the slider invites a guest at the preview bound', async ({ page }) => {
+    await open(page, { bound: 3 });
+    await slider(page).press('End');
+
+    await slider(page).press('ArrowUp');
+
+    await expect(page.locator('[data-guest-gate]')).toBeVisible();
+});
+
+test('the close button never stands alone with two pages open, in three languages', async ({ page }) => {
+    const lone = [];
+    await open(page, { width: 900, pages: 2120 });
+    await page.evaluate(() => {
+            document.querySelector('[data-reader-spread-toggle]').getAttribute('aria-pressed') === 'true' || document.querySelector('[data-reader-spread-toggle]').click();
+            const range = document.querySelector('[data-reader-range]');
+            range.value = '1111';
+        range.dispatchEvent(new Event('change'));
+    });
+    await expect(counter(page)).toHaveText('1111–1112 / 2120');
+    for (const closeText of ['Yopish', 'Закрыть', 'Schließen']) {
+        await page.locator('.lr-close__text').evaluate((node, text) => { node.textContent = text; }, closeText);
+        for (let width = 480; width < 900; width += 10) {
+            await page.setViewportSize({ width, height: 800 });
+            const alone = await page.evaluate(() => {
+                const middle = (node) => { const box = node.getBoundingClientRect(); return (box.top + box.bottom) / 2; };
+                const close = document.querySelector('.lr-close');
+
+                return ![...document.querySelectorAll('.lr-toolbar button, .lr-toolbar input')]
+                    .some((node) => node.checkVisibility() && Math.abs(middle(node) - middle(close)) < 10);
+            });
+            if (alone) lone.push(`${closeText} ${width}`);
+        }
+    }
+
+    expect(lone).toEqual([]);
+});
+
+test('with the notice up on a sideways phone the tools scroll to the first and the last', async ({ page }) => {
+    await open(page, { width: 740, height: 360 });
+    await page.locator('.library-reader').evaluate((node) => node.style.setProperty('--lr-consent-clearance', '120px'));
+    const tools = page.locator('.lr-draw-tools');
+    const inside = async (selector) => {
+        const node = page.locator(selector);
+        await node.scrollIntoViewIfNeeded();
+        const [box, frame, stage] = await Promise.all([node.boundingBox(), tools.boundingBox(), page.locator('[data-reader-stage]').boundingBox()]);
+
+        return box.y >= frame.y - 0.5 && box.y + box.height <= frame.y + frame.height + 0.5
+            && frame.y >= stage.y - 0.5 && frame.y + frame.height <= stage.y + stage.height + 0.5;
+    };
+
+    expect(await tools.evaluate((node) => node.scrollHeight > node.clientHeight && getComputedStyle(node).overflowY === 'auto')).toBe(true);
+    expect(await inside('[data-reader-draw="pen"]')).toBe(true);
+    expect(await inside('[data-reader-clear]')).toBe(true);
+    expect(await inside('[data-reader-colour="#111827"]')).toBe(true);
+});
+
+test('full-screen bars stay clear of two open pages and hiding them moves nothing', async ({ page }) => {
+    await open(page, { width: 1280, height: 720, clock: true });
+    await page.locator('[data-reader-fullscreen]').click();
+    await immersive(page);
+    await page.mouse.move(600, 300);
+    await expect(page.locator('[data-reader-page="1"]')).toBeVisible();
+    await page.clock.runFor(500);
+    const before = await visiblePage(page);
+    const bar = await page.locator('.lr-toolbar').boundingBox();
+    const top = await page.locator('.lr-topbar').boundingBox();
+    expect(before.top).toBeGreaterThanOrEqual(top.y + top.height);
+    expect(before.bottom).toBeLessThanOrEqual(bar.y);
+
+    await page.clock.runFor(3200);
+
+    await expect(page.locator('.library-reader')).toHaveClass(/is-chrome-hidden/);
+    expect(await visiblePage(page)).toEqual(before);
 });
