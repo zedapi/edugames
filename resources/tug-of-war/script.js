@@ -1509,7 +1509,10 @@ class TugOfWarGame {
     this.syncBackgroundMusicSettings();
     this.updateVolumeControls();
 
-    if (this.state.musicActive) this.playBackgroundMusic();
+    if (this.state.musicActive) {
+      this.playBackgroundMusic();
+      this.warmUpFeedbackAudio();
+    }
   }
 
   toggleMute() {
@@ -1524,7 +1527,10 @@ class TugOfWarGame {
     this.syncBackgroundMusicSettings();
     this.updateVolumeControls();
 
-    if (this.state.musicActive) this.playBackgroundMusic();
+    if (this.state.musicActive) {
+      this.playBackgroundMusic();
+      this.warmUpFeedbackAudio();
+    }
   }
 
   persistAudioSettings() {
@@ -2295,8 +2301,8 @@ class TugOfWarGame {
     this.elements.gameBoard?.focus?.({ preventScroll: true });
     this.hideWinVideos();
     this.showRopeVideo();
-    this.playRopeVideo();
     this.warmUpFeedbackAudio();
+    this.playRopeVideo();
     this.resetGame();
   }
 
@@ -4176,7 +4182,7 @@ class TugOfWarGame {
     const video = this.elements.ropeVideo;
     if (!video) return;
 
-    if (!video.hasAttribute("src") && video.dataset.src) {
+    if ((!video.hasAttribute("src") || video.error) && video.dataset.src) {
       video.preload = "auto";
       video.src = video.dataset.src;
     }

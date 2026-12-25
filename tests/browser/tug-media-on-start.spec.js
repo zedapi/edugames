@@ -189,11 +189,33 @@ for (const [name, settings, soundOn] of [['muted', { isMuted: true }, '#audioTog
 
         await page.locator('#viewSettingsBtn').tap();
         await page.locator(soundOn).tap();
-        await page.locator('#viewSettingsBtn').tap();
-        await page.locator('#leftQuizKeypad .quiz-btn', { hasText: QUIZ.uz[1][0] }).tap();
-        await expect.poll(() => requested.includes('true.mp3')).toBe(true);
+        await expect.poll(() => requested.filter((file) => FEEDBACK.includes(file)).sort()).toEqual(FEEDBACK);
     });
 }
+
+test('the still stays behind a film that has not answered, and nobody is read a nameless video', async ({ page }) => {
+    await page.route(CLIP, () => {});
+    await openRound(page);
+
+    // Safari drops the poster on play(), so the still has to be the element's own background.
+    expect(await page.locator('#ropeVideo').evaluate((video) => getComputedStyle(video).backgroundImage)).toMatch(/\/main-still\.[0-9a-f]{8}\.webp"\)$/);
+    await expect(page.locator('#ropeContainer')).toHaveAttribute('aria-hidden', 'true');
+});
+
+test('a film that failed is asked for again in the next round', async ({ page }) => {
+    let answers = 0;
+    await page.route(CLIP, (route) => {
+        answers += 1;
+
+        return answers === 1 ? route.abort() : route.fallback();
+    });
+    await openRound(page);
+    await winRound(page);
+    await page.locator('#playAgainBtn').tap();
+
+    await expect.poll(() => page.locator('#ropeVideo').evaluate((video) => video.currentTime)).toBeGreaterThan(0);
+    expect(answers).toBe(2);
+});
 
 test('the film takes the exact place of the still picture', async ({ page }) => {
     let release;
