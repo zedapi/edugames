@@ -951,6 +951,11 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->middleware('auth')
         ->name('games.speed-reading.history');
 
+    Route::delete('/games/speed-reading/history/{probe}', [SpeedReadingController::class, 'destroyProbe'])
+        ->middleware(['auth', 'impersonation.critical', 'throttle:games.play'])
+        ->whereUuid('probe')
+        ->name('games.speed-reading.history.destroy');
+
     Route::get('/games/speed-reading/create', [SpeedReadingController::class, 'create'])
         ->middleware('auth', 'subscription.active')
         ->name('games.speed-reading.create');

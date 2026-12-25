@@ -420,6 +420,19 @@ class SpeedReadingController extends Controller
         ]);
     }
 
+    public function destroyProbe(Request $request, string $locale, string $probe): RedirectResponse
+    {
+        $user = $request->user();
+
+        $this->passages->deleteProbe($user, $probe);
+
+        $page = min(QueryParam::int($request, 'page'), $this->passages->history($user)->lastPage());
+
+        return redirect()
+            ->route('games.speed-reading.history', ['locale' => $locale, ...($page > 1 ? ['page' => $page] : [])])
+            ->with('status', __('speed_reading.messages.reading_deleted'));
+    }
+
     public function create(Request $request, string $locale): View
     {
         return view('pages.games.speed-reading-form', [
