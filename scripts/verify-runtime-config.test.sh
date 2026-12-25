@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Cases for the Redis section of scripts/verify-runtime-config.sh. The checkout is a
+# fixture and php and redis-cli are stubs on PATH, so no case reaches a server.
+set -u
+
+cd "$(dirname "$0")/.." || exit 1
+REPO="$(pwd)"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/verify-runtime-config-test.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+
+fail=0
+ok() { printf 'ok   %s\n' "$1"; }
+bad() { printf 'FAIL %s\n' "$1"; fail=1; }
+check() {
+    local name="$1"
+    shift
+    if "$@"; then ok "$name"; else bad "$name"; fi
+}
+
+ROOT="$WORK/checkout"
+STUBS="$WORK/stubs"
+export STATE="$WORK/state"
+mkdir -p "$ROOT/scripts" "$ROOT/deploy/php" "$ROOT/deploy/redis" "$ROOT/bootstrap/cache" "$STUBS" "$STATE" "$WORK/conf.d" "$WORK/pool.d"
+cp "$REPO/scripts/verify-runtime-config.sh" "$ROOT/scripts/"
+cp "$REPO/deploy/php/opcache.ini" "$ROOT/deploy/php/"
+cp "$REPO/deploy/redis/edugames.conf" "$ROOT/deploy/redis/"
+touch "$WORK/conf.d/10-opcache.ini"
+printf 'pm.max_children = 10\npm.max_requests = 500\nrequest_terminate_timeout = 60s\npm.status_path = /status\n' > "$WORK/pool.d/www.conf"
+
+cat > "$STUBS/php" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in
+    *parse_ini_file*) echo "  ok    opcache.enable = 1" ;;
+    *database.redis.default*)
+        id -un >> "$STATE/boot.log"
+        [ ! -f "$STATE/boot-fail" ] || exit 255
+        echo "Warning: printed by the interpreter at start"
+        cat "$STATE/connection"
+        ;;
+    *explicit_defaults_for_timestamp*)
+        id -un >> "$STATE/boot.log"
+        echo 1
+        ;;
+esac
+STUB
+cat > "$STUBS/redis-cli" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >> "$STATE/argv.log"
+echo "${REDISCLI_AUTH-unset}" >> "$STATE/auth.log"
+case "$*" in
+    *"-p $(cat "$STATE/good-port") "*) ;;
+    *) printf '%s\nwrong-instance\n' "${!#}"; exit 0 ;;
+esac
+case "${!#}" in
+    maxmemory-policy) printf 'maxmemory-policy\nnoeviction\n' ;;
+    appendonly) printf 'appendonly\nyes\n' ;;
+    maxmemory) printf 'maxmemory\n1073741824\n' ;;
+esac
+STUB
+chmod +x "$STUBS"/*
+
+connection() { printf 'redis.host=%s\nredis.port=%s\nredis.username=%s\nredis.password=%s\n' "$@" > "$STATE/connection"; }
+run() {
+    rm -f "$STATE"/*.log
+    PHP_FPM_CONF_DIR="$WORK/conf.d" PHP_FPM_POOL_DIR="$WORK/pool.d" PATH="$STUBS:$PATH" \
+        sh "$ROOT/scripts/verify-runtime-config.sh" > "$WORK/out" 2>&1
+}
+says() { grep -qF -- "$1" "$WORK/out"; }
+
+echo 6379 > "$STATE/good-port"
+connection 127.0.0.1 6379 "" ""
+check "default port without a password: exit 0" run
+check "default port without a password: the default instance is asked" grep -qx -- "-h 127.0.0.1 -p 6379 config get maxmemory-policy" "$STATE/argv.log"
+check "default port without a password: no password is offered" test "$(sort -u "$STATE/auth.log")" = unset
+
+echo 6381 > "$STATE/good-port"
+connection 127.0.0.2 6381 "" 'fixture pass"word\1'
+check "configured instance: exit 0" run
+check "configured instance: every question goes to its host and port" test "$(grep -c -- '^-h 127.0.0.2 -p 6381 config get ' "$STATE/argv.log")" = "$(wc -l < "$STATE/argv.log")"
+check "configured instance: the report names it" says "asking 127.0.0.2:6381"
+check "configured instance: the password reaches redis-cli whole" test "$(sort -u "$STATE/auth.log")" = 'fixture pass"word\1'
+check "configured instance: the password is not an argument" test -z "$(grep -F 'fixture' "$STATE/argv.log")"
+check "configured instance: the password is not printed" test -z "$(grep -F 'fixture' "$WORK/out")"
+
+connection 127.0.0.1 6381 app-user fixture-password
+check "named Redis user: exit 0" run
+check "named Redis user: it is passed on" grep -qx -- "-h 127.0.0.1 -p 6381 --user app-user config get appendonly" "$STATE/argv.log"
+
+connection 127.0.0.1 6380 "" ""
+run
+check "another instance's answers fail the check" test $? -eq 1
+check "another instance's policy is reported" says "maxmemory-policy = wrong-instance"
+
+touch "$STATE/boot-fail"
+run
+check "unreadable configuration: exit 1" test $? -eq 1
+check "unreadable configuration: it is named" says "could not read the Redis host and port through the application configuration"
+check "unreadable configuration: no instance is asked" test ! -e "$STATE/argv.log"
+rm -f "$STATE/boot-fail"
+
+chmod 0711 "$WORK"
+if [ "$(id -u)" != 0 ]; then
+    echo "skip application user: booting as another user needs root"
+elif ! runuser -u nobody -- test -x "$WORK" 2>/dev/null; then
+    echo "skip application user: nobody cannot enter $WORK; use a TMPDIR every user can enter"
+else
+    chmod 1777 "$STATE"
+    connection 127.0.0.1 6381 "" ""
+    chown nobody "$ROOT/bootstrap/cache"
+    check "application user: exit 0" run
+    check "application user: root boots the application as the owner of bootstrap/cache" test "$(sort -u "$STATE/boot.log")" = nobody
+fi
+
+if [ "$fail" -ne 0 ]; then
+    echo "verify-runtime-config.test.sh: FAILED"
+    exit 1
+fi
+echo "verify-runtime-config.test.sh: all cases passed"
