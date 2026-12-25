@@ -886,6 +886,7 @@ return [
             'notification.browser_push.enabled' => 'Browser notifications enabled',
             'notification.browser_push.disabled' => 'Browser notifications disabled',
             'profile.account.deleted' => 'Account deleted',
+            'profile.account.delete_failed' => 'Account deletion failed',
             'profile.details.updated' => 'Profile details updated',
             'profile.avatar.updated' => 'Avatar updated',
             'profile.avatar.deleted' => 'Avatar removed',

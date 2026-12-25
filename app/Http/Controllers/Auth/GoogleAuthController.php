@@ -445,13 +445,22 @@ class GoogleAuthController extends Controller
         try {
             $this->logAccountDeletionEvent($request, 'profile.account_deletion.google_confirmed');
             $this->audit->recordAction($user, 'profile.account.deleted', $request);
-            Auth::logout();
             $accounts->delete($user);
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-        } catch (Throwable) {
-            return $this->googleErrorRedirect('account_delete', ['account' => __('profile.account_delete_failed')]);
+        } catch (Throwable $exception) {
+            report(new RuntimeException('profile.account_deletion_failed: '.$exception::class));
+
+            if ($accounts->isOpen($user)) {
+                $this->audit->recordAction($user, 'profile.account.delete_failed', $request, [
+                    'failure_reason' => class_basename($exception),
+                ]);
+
+                return $this->googleErrorRedirect('account_delete', ['account' => __('profile.account_delete_failed')]);
+            }
         }
+
+        Auth::logoutCurrentDevice();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
         return redirect()->to(Localization::path('/'));
     }

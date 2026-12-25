@@ -886,6 +886,7 @@ return [
             'notification.browser_push.enabled' => 'Brauzer bildirishnomalari yoqildi',
             'notification.browser_push.disabled' => 'Brauzer bildirishnomalari o\'chirildi',
             'profile.account.deleted' => 'Hisob o\'chirildi',
+            'profile.account.delete_failed' => 'Hisobni o\'chirish amalga oshmadi',
             'profile.details.updated' => 'Profil ma\'lumotlari yangilandi',
             'profile.avatar.updated' => 'Avatar yangilandi',
             'profile.avatar.deleted' => 'Avatar o\'chirildi',

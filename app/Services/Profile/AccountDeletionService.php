@@ -226,6 +226,11 @@ class AccountDeletionService
         });
     }
 
+    public function isOpen(User $user): bool
+    {
+        return rescue(fn (): bool => User::query()->whereKey($user->getKey())->exists(), true);
+    }
+
     public function ownsOrganization(int $userId): bool
     {
         return $this->hasColumns('organizations', ['owner_user_id', 'deleted_at'])
