@@ -644,7 +644,7 @@ class LemonSqueezyWebhookService
                 $this->applyProviderPeriod($locked, $attributes);
             }
 
-            if ($owner instanceof User && ($owner->trashed() || $owner->isBanned())) {
+            if ($this->ownerMayNotRenew($owner)) {
                 $this->cancellations->requestFor($locked);
             }
 
@@ -769,7 +769,7 @@ class LemonSqueezyWebhookService
         // One locked row for the ordering guard and the three writes: the granular event and
         // the `subscription_updated` beside it cannot both read the same access-granting state.
         $response = DB::transaction(function () use ($subscription, $payload, $attributes, $auditId, &$ended): JsonResponse {
-            User::query()->whereKey($subscription->user_id)->lockForUpdate()->first();
+            $owner = User::withTrashed()->whereKey($subscription->user_id)->lockForUpdate()->first();
             $locked = Subscription::query()
                 ->with(['user', 'plan'])
                 ->whereKey($subscription->getKey())
@@ -798,6 +798,7 @@ class LemonSqueezyWebhookService
             if ($locked->isProviderHeld()) {
                 $locked->forceFill(['cancel_at_period_end' => $this->providerHasEnded($attributes)])->save();
                 $this->rememberProviderStateTime($locked, $attributes);
+                $this->cancelWhenOwnerMayNotRenew($owner, $locked, $attributes);
                 $this->audit->record(self::PROVIDER_CODE, $auditId, $payload, 'processed');
 
                 return $this->ok('held_subscription_synced');
@@ -812,6 +813,7 @@ class LemonSqueezyWebhookService
             $this->rememberProviderStateTime($locked, $attributes);
             $this->applyProviderPeriod($locked, $attributes);
             $this->reportVariantDrift($locked, $attributes);
+            $this->cancelWhenOwnerMayNotRenew($owner, $locked, $attributes);
 
             $ended = $grantedAccess && ! SubscriptionStatus::normalize($locked->status)->grantsAccess();
 
@@ -828,6 +830,24 @@ class LemonSqueezyWebhookService
         }
 
         return $response;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function cancelWhenOwnerMayNotRenew(?User $owner, Subscription $subscription, array $attributes): void
+    {
+        $state = $this->mapProviderStatus($attributes);
+        $renews = $state !== null && $state['status']->grantsAccess() && ! $state['cancel_at_period_end'];
+
+        if ($renews && $this->ownerMayNotRenew($owner)) {
+            $this->cancellations->requestFor($subscription);
+        }
+    }
+
+    private function ownerMayNotRenew(?User $owner): bool
+    {
+        return $owner instanceof User && ($owner->trashed() || $owner->isBanned());
     }
 
     /**

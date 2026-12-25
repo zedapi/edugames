@@ -533,3 +533,53 @@ it('confirms a cancellation the provider refuses because the subscription has al
     expect(app(ProviderCancellationService::class)->cancelNow($row))->toBe($confirmed)
         ->and($row->fresh()->provider_cancel_confirmed_at !== null)->toBe($confirmed);
 })->with([['cancelled', true], ['expired', true], ['active', false], ['past_due', false]]);
+
+function closureReportsState(string $status, array $attributes = []): Illuminate\Testing\TestResponse
+{
+    return LemonSqueezyTestSupport::post(test(), LemonSqueezyTestSupport::subscriptionEvent('subscription_updated', 'sub-close-1', [
+        'status' => $status,
+        'renews_at' => now()->addMonth()->toIso8601ZuluString(),
+        'updated_at' => now()->addMinute()->toIso8601ZuluString(),
+        ...$attributes,
+    ]));
+}
+
+it('asks for the cancellation again when a banned or closed owner\'s subscription renews again', function (string $owner, string $status, array $row, string $result): void {
+    closureProviderAnswers(200, 200);
+    $row = closureRow($row);
+    app(ProviderCancellationService::class)->cancelNow($row);
+    $owner === 'banned' ? $row->user->forceFill(['is_ban' => true])->save() : $row->user->delete();
+
+    closureReportsState($status)->assertOk()->assertJsonPath('result', $result);
+
+    expect(closureCancelCalls())->toBe(2);
+    expectConfirmed($row);
+})->with([
+    'banned, active' => ['banned', 'active', [], 'subscription_synced'],
+    'banned, payment retried' => ['banned', 'past_due', [], 'subscription_synced'],
+    'closed, active' => ['closed', 'active', [], 'subscription_synced'],
+    'closed, held row' => ['closed', 'active', ['status' => 'expired', 'cancellation_reason' => 'provider_closed_account'], 'held_subscription_synced'],
+]);
+
+it('asks for no further cancellation while the reported state does not renew or the owner may hold it', function (string $owner, string $status, array $attributes, string $result): void {
+    closureProviderAnswers(200, 200);
+    $row = closureRow();
+    app(ProviderCancellationService::class)->cancelNow($row);
+    $requested = $row->fresh()->provider_cancel_requested_at->toDateTimeString();
+    $this->travel(5)->minutes();
+
+    if ($owner === 'banned') {
+        $row->user->forceFill(['is_ban' => true])->save();
+    }
+
+    closureReportsState($status, $attributes)->assertOk()->assertJsonPath('result', $result);
+
+    expect(closureCancelCalls())->toBe(1)
+        ->and($row->fresh()->provider_cancel_requested_at->toDateTimeString())->toBe($requested)
+        ->and($row->fresh()->provider_cancel_confirmed_at)->not->toBeNull();
+})->with([
+    'banned, cancelled and still running' => fn (): array => ['banned', 'cancelled', ['ends_at' => now()->addMonth()->toIso8601ZuluString()], 'subscription_synced'],
+    'banned, ended' => ['banned', 'expired', [], 'subscription_synced'],
+    'banned, unknown state' => fn (): array => ['banned', 'mystery', [], 'status_unmapped'],
+    'in good standing, resumed' => ['holder', 'active', [], 'subscription_synced'],
+]);
