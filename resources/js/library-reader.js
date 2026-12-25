@@ -10,6 +10,8 @@ const HIGH_TIER_FROM = 1.5;
 const SPREAD_QUERY = '(min-width: 1024px) and (min-aspect-ratio: 7/5)';
 const SOUND_KEY = 'library.reader.sound';
 const SOUND_VOLUME = 0.45;
+const CHROME_IDLE_MS = 2500;
+const COMPACT_QUERY = '(max-width: 640px)';
 
 const root = document.querySelector('[data-library-reader]');
 
@@ -63,6 +65,17 @@ function start(el) {
     const gotoForm = el.querySelector('[data-reader-goto-form]');
     const gotoInput = el.querySelector('[data-reader-goto-input]');
     const closeLink = el.querySelector('[data-reader-close]');
+    const range = el.querySelector('[data-reader-range]');
+    const moreToggle = el.querySelector('[data-reader-more-toggle]');
+    const morePanel = el.querySelector('[data-reader-more]');
+    const toolbar = el.querySelector('.lr-toolbar');
+    const bars = [el.querySelector('.lr-topbar'), toolbar].filter(Boolean);
+    const finePointer = window.matchMedia('(pointer: fine)');
+    const compactMedia = window.matchMedia(COMPACT_QUERY);
+    let dragging = false;
+    let slideCommit = null;
+    let idleTimer = null;
+    let tabbing = false;
     const drawings = new Map();
     const strokeHistory = [];
     let drawingTool = null;
@@ -327,20 +340,133 @@ function start(el) {
         });
 
         updateChrome();
+        announceSlowLoad(requestId);
         maybeInviteAtEnd();
         prefetch(data);
+    }
+
+    function announceSlowLoad(requestId) {
+        const said = live?.textContent;
+
+        setTimeout(() => {
+            if (requestId === state.request && live?.textContent === said && slots.some((slot) => !slot.hidden && slot.classList.contains('is-loading'))) {
+                announce(labels.loading);
+            }
+        }, 500);
     }
 
     function updateChrome() {
         const pages = visiblePages();
         const label = pages.length > 1 ? `${pages[0]}–${pages[1]}` : String(state.page);
 
-        if (counter) {
-            counter.textContent = `${label} / ${pagesCount}`;
+        if (!dragging) {
+            showPosition(label);
+
+            if (range) {
+                range.value = String(state.page);
+            }
         }
 
         announce(fill(labels.pageOf, { page: label, total: pagesCount }));
         markFilmstrip();
+    }
+
+    function showPosition(label) {
+        if (counter) {
+            counter.textContent = `${label} / ${pagesCount}`;
+        }
+
+        range?.setAttribute('aria-valuetext', fill(labels.pageOf, { page: label, total: pagesCount }));
+    }
+
+    function endDrag() {
+        if (!dragging) {
+            return;
+        }
+
+        dragging = false;
+        range.value = String(state.page);
+
+        const pages = visiblePages();
+        showPosition(pages.length > 1 ? `${pages[0]}–${pages[1]}` : String(state.page));
+    }
+
+    function cancelDrag() {
+        window.clearTimeout(slideCommit);
+        slideCommit = null;
+        endDrag();
+    }
+
+    function moreOpen() {
+        return Boolean(morePanel?.classList.contains('is-open'));
+    }
+
+    function toggleMore(open) {
+        if (open && filmstrip && !filmstrip.hidden) {
+            toggleFilmstrip(false);
+        }
+
+        morePanel?.classList.toggle('is-open', open);
+        moreToggle?.setAttribute('aria-expanded', String(open));
+    }
+
+    function closeOpenPanel() {
+        if (moreOpen()) {
+            toggleMore(false);
+            moreToggle.focus();
+        } else if (goto && !goto.hidden) {
+            toggleGoto(false);
+            el.querySelector('[data-reader-goto-open]')?.focus();
+        } else if (filmstrip && !filmstrip.hidden) {
+            toggleFilmstrip(false);
+            filmstripToggle?.focus();
+        } else {
+            return false;
+        }
+
+        return true;
+    }
+
+    function immersive() {
+        return document.fullscreenElement === el && finePointer.matches;
+    }
+
+    function chromeHeld() {
+        return (goto && !goto.hidden)
+            || (filmstrip && !filmstrip.hidden)
+            || (gate && gate.mode !== null)
+            || Boolean(drawingTool)
+            || dragging
+            || moreOpen()
+            || bars.some((bar) => bar.matches(':hover') || (tabbing && bar.contains(document.activeElement)));
+    }
+
+    function wakeChrome() {
+        window.clearTimeout(idleTimer);
+        el.classList.remove('is-chrome-hidden');
+
+        if (immersive()) {
+            idleTimer = window.setTimeout(hideChrome, CHROME_IDLE_MS);
+        }
+    }
+
+    function hideChrome() {
+        if (!immersive()) {
+            return;
+        }
+
+        if (chromeHeld()) {
+            wakeChrome();
+
+            return;
+        }
+
+        el.classList.add('is-chrome-hidden');
+    }
+
+    function syncImmersive() {
+        el.classList.toggle('is-immersive', immersive());
+        wakeChrome();
     }
 
     function announce(text) {
@@ -368,6 +494,7 @@ function start(el) {
         }
 
         gate.apply({ ...(gate.state || {}), blocked: false, show_modal: true });
+        wakeChrome();
 
         if (message && gateBody) {
             gateBody.textContent = message;
@@ -626,6 +753,7 @@ function start(el) {
         const open = force ?? filmstrip.hidden;
 
         if (open) {
+            toggleMore(false);
             buildFilmstrip();
         }
 
@@ -638,6 +766,7 @@ function start(el) {
         goto.hidden = !open;
 
         if (open) {
+            toggleMore(false);
             gotoInput.max = String(effectiveMax);
             gotoInput.value = String(state.page);
             gotoInput.focus();
@@ -906,6 +1035,8 @@ function start(el) {
             return;
         }
 
+        tabbing ||= event.detail === 0;
+
         if (target.closest('[data-reader-colour]')) {
             const swatch = target.closest('[data-reader-colour]');
             inkColour = swatch.dataset.readerColour;
@@ -960,6 +1091,8 @@ function start(el) {
             setSpread(!state.spread);
         } else if (target.closest('[data-reader-sound-toggle]')) {
             setSound(!soundOn);
+        } else if (target.closest('[data-reader-more-toggle]')) {
+            toggleMore(!moreOpen());
         } else if (target.closest('[data-reader-goto-open]')) {
             toggleGoto(true);
         } else if (target.closest('[data-reader-goto-cancel]')) {
@@ -986,8 +1119,75 @@ function start(el) {
         toggleGoto(false);
     });
 
+    if (range) {
+        range.max = String(effectiveMax);
+
+        range.addEventListener('pointerdown', (event) => {
+            if (event.button !== 0) {
+                return;
+            }
+
+            dragging = true;
+        });
+        range.addEventListener('input', () => {
+            dragging = true;
+            showPosition(range.value);
+        });
+        range.addEventListener('change', () => {
+            const page = Number.parseInt(range.value, 10);
+
+            window.clearTimeout(slideCommit);
+            slideCommit = window.setTimeout(() => {
+                slideCommit = null;
+                dragging = false;
+                goTo(page);
+            }, 0);
+        });
+        range.addEventListener('pointerup', () => window.setTimeout(() => {
+            if (slideCommit === null) {
+                endDrag();
+            }
+        }, 0));
+        range.addEventListener('pointercancel', cancelDrag);
+        range.addEventListener('blur', cancelDrag);
+    }
+
+    document.addEventListener('pointerdown', (event) => {
+        tabbing = false;
+        wakeChrome();
+
+        if (moreOpen() && !morePanel.contains(event.target) && !moreToggle.contains(event.target)) {
+            toggleMore(false);
+        }
+    }, true);
+    document.addEventListener('pointermove', wakeChrome, { capture: true, passive: true });
     document.addEventListener('keydown', (event) => {
-        if (typingInInput(event.target) || event.altKey || event.ctrlKey || event.metaKey) {
+        tabbing ||= event.key === 'Tab';
+        wakeChrome();
+    }, true);
+    document.addEventListener('fullscreenchange', syncImmersive);
+    finePointer.addEventListener('change', syncImmersive);
+    compactMedia.addEventListener('change', () => {
+        if (!compactMedia.matches) {
+            toggleMore(false);
+        }
+    });
+
+    const barSizes = new ResizeObserver((entries) => entries.forEach(({ target }) => {
+        el.style.setProperty(target === toolbar ? '--lr-toolbar-size' : '--lr-topbar-size', `${target.offsetHeight}px`);
+    }));
+    bars.forEach((bar) => barSizes.observe(bar, { box: 'border-box' }));
+
+    document.addEventListener('keydown', (event) => {
+        const escapesControl = event.key === 'Escape' && (moreOpen() || !goto.hidden);
+
+        if (event.target === range && (event.ctrlKey || event.metaKey) && event.key.startsWith('Arrow')) {
+            event.preventDefault();
+
+            return;
+        }
+
+        if ((typingInInput(event.target) && event.target !== range && !escapesControl) || event.altKey || event.ctrlKey || event.metaKey) {
             return;
         }
 
@@ -1007,9 +1207,18 @@ function start(el) {
             return;
         }
 
+        if (event.key === 'Escape' && closeOpenPanel()) {
+            event.preventDefault();
+
+            return;
+        }
+
         const step = state.spread ? 2 : 1;
 
-        switch (event.key) {
+        const sliderKeys = { ArrowUp: 'ArrowRight', ArrowDown: 'ArrowLeft' };
+        const key = event.target === range ? sliderKeys[event.key] || event.key : event.key;
+
+        switch (key) {
             case 'ArrowLeft':
             case 'PageUp':
                 goTo(state.page - step);
@@ -1043,9 +1252,7 @@ function start(el) {
                 toggleFilmstrip();
                 break;
             case 'Escape':
-                if (!goto.hidden) {
-                    toggleGoto(false);
-                } else if (!document.fullscreenElement) {
+                if (!document.fullscreenElement) {
                     closeLink?.click();
                 }
 

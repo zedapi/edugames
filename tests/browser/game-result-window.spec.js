@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { STATE } from './support/guest-gate-markup.mjs';
-import { QUIZ, insideTheScreen, openRound } from './support/tug-round.mjs';
+import { QUIZ, insideTheScreen, openPage, openRound } from './support/tug-round.mjs';
 
 const WINDOW = '#winnerDisplay';
 const PLAY_AGAIN = { uz: 'Qayta o\'ynash', ru: 'Играть снова', de: 'Nochmal spielen', es: 'Jugar de nuevo', en: 'Play again' };
@@ -247,6 +247,128 @@ test.describe('the end of a round', () => {
             await page.keyboard.press('Tab');
             expect(await winner(page).evaluate((node) => node.contains(document.activeElement))).toBe(true);
         }
+    });
+
+    for (const toggle of ['#langToggle', '#viewSettingsBtn']) {
+        test(`takes the keyboard when ${toggle} was left open during the film`, async ({ page }) => {
+            await openRound(page);
+            await winRound(page);
+            await page.locator(toggle).click();
+            await expect(page.locator(toggle)).toHaveAttribute('aria-expanded', 'true');
+            await expect(winner(page)).toBeHidden();
+
+            await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+            await expect(page.locator(toggle)).toHaveAttribute('aria-expanded', 'false');
+            await expect(page.locator('#playAgainBtn')).toBeFocused();
+        });
+    }
+
+    const heldStarts = () => {
+        const starts = [];
+        const restarts = [];
+        const results = [];
+        const token = (letter) => ({ body: { round_token: letter.repeat(40) } });
+
+        return {
+            starts,
+            restarts,
+            results,
+            token,
+            server: {
+                start: () => new Promise((resolve) => { starts.push(resolve); }),
+                rounds: () => {
+                    restarts.push(true);
+
+                    return token('c');
+                },
+                results: () => {
+                    results.push(true);
+
+                    return { body: { ok: true, counted: true } };
+                },
+            },
+        };
+    };
+
+    const pressTwice = (page, selector) => page.locator(selector).evaluate((button) => {
+        button.click();
+        button.click();
+    });
+
+    test('starts one round with one request from a double press', async ({ page }) => {
+        const { starts, server } = heldStarts();
+        await openPage(page, { server });
+
+        for (let step = 0; step < 6 && await page.locator('#setupNextBtn').isVisible(); step += 1) {
+            await page.locator('#setupNextBtn').tap();
+            await page.waitForTimeout(120);
+        }
+
+        await pressTwice(page, '#startGameBtn');
+        await expect(page.locator('#countdown')).toBeHidden({ timeout: 8_000 });
+        expect(starts).toHaveLength(1);
+
+        await winRound(page);
+        await expect(page.locator('#playAgainBtn')).toBeFocused({ timeout: 3_000 });
+        await page.waitForTimeout(300);
+        await pressTwice(page, '#playAgainBtn');
+        await expect(page.locator('#countdown')).toBeHidden({ timeout: 8_000 });
+        expect(starts).toHaveLength(2);
+    });
+
+    const lateAnswers = {
+        refusal: { status: 403, body: { code: 'guest_round_quota', guest_gate: STATE } },
+        success: { body: { round_token: 'a'.repeat(40), guest_gate: STATE } },
+        failure: { status: 422, body: { message: 'no' } },
+    };
+
+    for (const [kind, answer] of Object.entries(lateAnswers)) {
+        test(`plays again while the start is unanswered and ignores its late ${kind}`, async ({ page }) => {
+            test.slow();
+            const { starts, restarts, results, token, server } = heldStarts();
+            await openRound(page, { server });
+            await winRound(page);
+            await expect(page.locator('#playAgainBtn')).toBeFocused({ timeout: 3_000 });
+            await expect(page.locator('#playAgainBtn')).toBeEnabled();
+            await page.waitForTimeout(300);
+            await page.keyboard.press('Enter');
+            await expect(winner(page)).toBeHidden();
+            await expect.poll(() => starts.length).toBe(2);
+            starts[1](token('b'));
+            await expect(page.locator('#countdown')).toBeHidden({ timeout: 8_000 });
+
+            starts[0](answer);
+            await page.waitForTimeout(800);
+            await expect(page.locator('#startScreen')).toBeHidden();
+            await expect(page.locator('[data-guest-gate-dialog]')).toBeHidden();
+            expect(await isOver(page)).toBe(false);
+
+            await winRound(page);
+            await expect(page.locator('#playAgainBtn')).toBeFocused({ timeout: 3_000 });
+            await expect(page.locator('[data-guest-gate-dialog]')).toBeHidden();
+
+            await expect.poll(() => results.length, { timeout: 15_000 }).toBe(2);
+            expect(restarts).toHaveLength(kind === 'success' ? 0 : 1);
+            expect(starts).toHaveLength(2);
+            await expect(page.locator('#winnerSaveNotice')).toBeHidden();
+        });
+    }
+
+    test('keeps one press to one round when the earlier start answers during the next countdown', async ({ page }) => {
+        const { starts, token, server } = heldStarts();
+        await openRound(page, { server });
+        await winRound(page);
+        await expect(page.locator('#playAgainBtn')).toBeFocused({ timeout: 3_000 });
+        await page.waitForTimeout(300);
+        await page.locator('#playAgainBtn').tap();
+        await expect.poll(() => starts.length).toBe(2);
+        starts[0](token('a'));
+        await page.waitForTimeout(500);
+
+        await expect(page.locator('#playAgainBtn')).toBeDisabled();
+        await page.locator('#playAgainBtn').evaluate((button) => button.click());
+        await page.waitForTimeout(300);
+        expect(starts).toHaveLength(2);
     });
 
     test('ignores the press that was meant for the board', async ({ page }) => {

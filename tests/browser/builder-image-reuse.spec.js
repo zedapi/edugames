@@ -355,6 +355,7 @@ test.describe('use this image in other questions with a keyboard at 1280px', () 
 
         await page.keyboard.press('Enter');
         await expect(dialog).toBeVisible();
+        await expect(firstRow).toBeFocused();
         await dialog.locator('[data-image-reuse-apply]').focus();
         await page.keyboard.press('Enter');
         await expect(dialog).toBeHidden();

@@ -1929,6 +1929,7 @@ class TugOfWarGame {
     if (this.isStarting) return;
     if (!this.validateTeamNameInputs()) return;
     this.isStarting = true;
+    const attempt = (this.startAttempt = (this.startAttempt || 0) + 1);
     if (this.elements.startGameBtn) this.elements.startGameBtn.disabled = true;
 
     try {
@@ -1956,18 +1957,9 @@ class TugOfWarGame {
 
       await fullscreenRequest;
 
-      await this.beginRoundTracking();
-
-      if (this.roundQuotaRefused) {
-        this.abortCountdown();
-
-        return;
-      }
+      await this.trackStartedRound();
     } finally {
-      this.isStarting = false;
-      if (this.elements.startGameBtn) {
-        this.elements.startGameBtn.disabled = false;
-      }
+      if (attempt === this.startAttempt) this.releaseStartButtons();
     }
   }
 
@@ -2346,6 +2338,7 @@ class TugOfWarGame {
   async replayGame() {
     if (this.isStarting) return;
     this.isStarting = true;
+    const attempt = (this.startAttempt = (this.startAttempt || 0) + 1);
     if (this.elements.playAgainBtn) this.elements.playAgainBtn.disabled = true;
 
     try {
@@ -2363,19 +2356,33 @@ class TugOfWarGame {
 
       await fullscreenRequest;
 
-      await this.beginRoundTracking();
-
-      if (this.roundQuotaRefused) {
-        this.abortCountdown();
-
-        return;
-      }
+      await this.trackStartedRound();
     } finally {
-      this.isStarting = false;
-      if (this.elements.playAgainBtn) {
-        this.elements.playAgainBtn.disabled = false;
-      }
+      if (attempt === this.startAttempt) this.releaseStartButtons();
     }
+  }
+
+  async trackStartedRound() {
+    const tracked = this.beginRoundTracking();
+    const round = this.roundStart;
+
+    this.releaseStartButtonsOnceActive();
+    await tracked;
+
+    if (this.roundStart === round && this.roundQuotaRefused) {
+      this.abortCountdown();
+    }
+  }
+
+  releaseStartButtonsOnceActive() {
+    if (this.roundStart && this.state.startTime) this.releaseStartButtons();
+  }
+
+  releaseStartButtons() {
+    this.isStarting = false;
+    [this.elements.startGameBtn, this.elements.playAgainBtn].forEach((button) => {
+      if (button) button.disabled = false;
+    });
   }
 
   openSettings() {
@@ -2456,6 +2463,7 @@ class TugOfWarGame {
     this.state.isActive = true;
     this.state.startTime = Date.now();
     homeCardRound.start({ until: this.roundStart ?? this.nextRoundStart() });
+    this.releaseStartButtonsOnceActive();
     this.updateSideEnabledStates();
 
     this.startTimer();
@@ -3218,6 +3226,8 @@ class TugOfWarGame {
 
   openResultWindow(result) {
     this.resultTimer = null;
+    this.setViewControlsOpen(false);
+    i18n.closeLangMenu?.();
     document.body.classList.add("is-tug-result-open");
     this.resultWindow?.open(this.resultSummary(result));
     this.pauseFilms();
@@ -3307,7 +3317,7 @@ class TugOfWarGame {
     }
   }
 
-  async classifyRoundResponse(response) {
+  async classifyRoundResponse(response, isCurrent = () => true) {
     if (!response) return "retry";
     if (response.ok) return "ok";
 
@@ -3325,7 +3335,7 @@ class TugOfWarGame {
       const body = await response.clone().json().catch(() => null);
 
       if (isQuotaRefusal(response.status, body)) {
-        applyGateResponse(response.status, body);
+        if (isCurrent()) applyGateResponse(response.status, body);
 
         return "quota";
       }
@@ -3409,23 +3419,25 @@ class TugOfWarGame {
         response = null;
       }
 
-      const outcome = await this.classifyRoundResponse(response);
+      const outcome = await this.classifyRoundResponse(response, isCurrent);
 
       if (outcome === "ok") {
         const body = await response.json().catch(() => null);
         const nextPlayToken = String(body?.play_token || "").trim();
 
-        if (nextPlayToken !== "") {
-          this.state.playToken = nextPlayToken;
-        }
+        if (isCurrent()) {
+          if (nextPlayToken !== "") {
+            this.state.playToken = nextPlayToken;
+          }
 
-        this.pendingGuestGate = readGateState(body);
+          this.pendingGuestGate = readGateState(body);
+        }
 
         return body || {};
       }
 
       if (outcome === "quota") {
-        this.roundQuotaRefused = true;
+        if (isCurrent()) this.roundQuotaRefused = true;
 
         return null;
       }
@@ -3436,7 +3448,7 @@ class TugOfWarGame {
         // A token the server just issued and refused twice means the session
         // cookie is not being stored, so every further attempt is refused too.
         if (refreshes >= 2) {
-          this.roundStartBlocked = true;
+          if (isCurrent()) this.roundStartBlocked = true;
 
           return null;
         }
@@ -3912,7 +3924,11 @@ class TugOfWarGame {
       response = null;
     }
 
-    const outcome = await this.classifyRoundResponse(response);
+    const round = this.resultRounds().get(entry.id);
+    const outcome = await this.classifyRoundResponse(
+      response,
+      () => !round || round === this.roundStart,
+    );
 
     if (outcome !== "ok") return outcome;
 

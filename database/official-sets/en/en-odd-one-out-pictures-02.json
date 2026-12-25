@@ -1,0 +1,458 @@
+{
+  "source": "en-odd-one-out-pictures-02",
+  "game_key": "odd_one_out",
+  "title": "Animals, Birds, Insects and Sea Life",
+  "description": "20 picture questions on animals, birds, insects and sea life: in each question, find the one picture of four that does not belong and learn its English word.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Cat",
+          "image": "pictures/cat.webp"
+        },
+        {
+          "text": "Cow",
+          "image": "pictures/cow.webp"
+        },
+        {
+          "text": "Eagle",
+          "image": "pictures/eagle.webp"
+        },
+        {
+          "text": "Dog",
+          "image": "pictures/dog.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Horse",
+          "image": "pictures/horse.webp"
+        },
+        {
+          "text": "Wolf",
+          "image": "pictures/wolf.webp"
+        },
+        {
+          "text": "Bear",
+          "image": "pictures/bear.webp"
+        },
+        {
+          "text": "Fox",
+          "image": "pictures/fox.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Goat",
+          "image": "pictures/goat.webp"
+        },
+        {
+          "text": "Sheep",
+          "image": "pictures/sheep.webp"
+        },
+        {
+          "text": "Elephant",
+          "image": "pictures/elephant.webp"
+        },
+        {
+          "text": "Cow",
+          "image": "pictures/cow.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Goose",
+          "image": "pictures/goose.webp"
+        },
+        {
+          "text": "Tiger",
+          "image": "pictures/tiger.webp"
+        },
+        {
+          "text": "Monkey",
+          "image": "pictures/monkey.webp"
+        },
+        {
+          "text": "Deer",
+          "image": "pictures/deer.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Zebra",
+          "image": "pictures/zebra.webp"
+        },
+        {
+          "text": "Sheep",
+          "image": "pictures/sheep.webp"
+        },
+        {
+          "text": "Bear",
+          "image": "pictures/bear.webp"
+        },
+        {
+          "text": "Lion",
+          "image": "pictures/lion.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Horse",
+          "image": "pictures/horse.webp"
+        },
+        {
+          "text": "Cow",
+          "image": "pictures/cow.webp"
+        },
+        {
+          "text": "Sheep",
+          "image": "pictures/sheep.webp"
+        },
+        {
+          "text": "Wolf",
+          "image": "pictures/wolf.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Elephant",
+          "image": "pictures/elephant.webp"
+        },
+        {
+          "text": "Fox",
+          "image": "pictures/fox.webp"
+        },
+        {
+          "text": "Chicken",
+          "image": "pictures/chicken.webp"
+        },
+        {
+          "text": "Tiger",
+          "image": "pictures/tiger.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Goat",
+          "image": "pictures/goat.webp"
+        },
+        {
+          "text": "Horse",
+          "image": "pictures/horse.webp"
+        },
+        {
+          "text": "Monkey",
+          "image": "pictures/monkey.webp"
+        },
+        {
+          "text": "Sheep",
+          "image": "pictures/sheep.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Tiger",
+          "image": "pictures/tiger.webp"
+        },
+        {
+          "text": "Lion",
+          "image": "pictures/lion.webp"
+        },
+        {
+          "text": "Fox",
+          "image": "pictures/fox.webp"
+        },
+        {
+          "text": "Cow",
+          "image": "pictures/cow.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Wolf",
+          "image": "pictures/wolf.webp"
+        },
+        {
+          "text": "Swan",
+          "image": "pictures/swan.webp"
+        },
+        {
+          "text": "Bear",
+          "image": "pictures/bear.webp"
+        },
+        {
+          "text": "Rabbit",
+          "image": "pictures/rabbit.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Butterfly",
+          "image": "pictures/butterfly.webp"
+        },
+        {
+          "text": "Sparrow",
+          "image": "pictures/sparrow.webp"
+        },
+        {
+          "text": "Pigeon",
+          "image": "pictures/pigeon.webp"
+        },
+        {
+          "text": "Eagle",
+          "image": "pictures/eagle.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Ladybug",
+          "image": "pictures/ladybug.webp"
+        },
+        {
+          "text": "Bee",
+          "image": "pictures/bee.webp"
+        },
+        {
+          "text": "Ant",
+          "image": "pictures/ant.webp"
+        },
+        {
+          "text": "Stork",
+          "image": "pictures/stork.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Shark",
+          "image": "pictures/shark.webp"
+        },
+        {
+          "text": "Owl",
+          "image": "pictures/owl.webp"
+        },
+        {
+          "text": "Fish",
+          "image": "pictures/fish.webp"
+        },
+        {
+          "text": "Jellyfish",
+          "image": "pictures/jellyfish.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Grasshopper",
+          "image": "pictures/grasshopper.webp"
+        },
+        {
+          "text": "Butterfly",
+          "image": "pictures/butterfly.webp"
+        },
+        {
+          "text": "Bee",
+          "image": "pictures/bee.webp"
+        },
+        {
+          "text": "Peacock",
+          "image": "pictures/peacock.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Goose",
+          "image": "pictures/goose.webp"
+        },
+        {
+          "text": "Swan",
+          "image": "pictures/swan.webp"
+        },
+        {
+          "text": "Duck",
+          "image": "pictures/duck.webp"
+        },
+        {
+          "text": "Crab",
+          "image": "pictures/crab.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Shark",
+          "image": "pictures/shark.webp"
+        },
+        {
+          "text": "Ant",
+          "image": "pictures/ant.webp"
+        },
+        {
+          "text": "Ladybug",
+          "image": "pictures/ladybug.webp"
+        },
+        {
+          "text": "Grasshopper",
+          "image": "pictures/grasshopper.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Crab",
+          "image": "pictures/crab.webp"
+        },
+        {
+          "text": "Pigeon",
+          "image": "pictures/pigeon.webp"
+        },
+        {
+          "text": "Fish",
+          "image": "pictures/fish.webp"
+        },
+        {
+          "text": "Jellyfish",
+          "image": "pictures/jellyfish.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Bee",
+          "image": "pictures/bee.webp"
+        },
+        {
+          "text": "Eagle",
+          "image": "pictures/eagle.webp"
+        },
+        {
+          "text": "Peacock",
+          "image": "pictures/peacock.webp"
+        },
+        {
+          "text": "Stork",
+          "image": "pictures/stork.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Duck",
+          "image": "pictures/duck.webp"
+        },
+        {
+          "text": "Butterfly",
+          "image": "pictures/butterfly.webp"
+        },
+        {
+          "text": "Goose",
+          "image": "pictures/goose.webp"
+        },
+        {
+          "text": "Sparrow",
+          "image": "pictures/sparrow.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Jellyfish",
+          "image": "pictures/jellyfish.webp"
+        },
+        {
+          "text": "Fish",
+          "image": "pictures/fish.webp"
+        },
+        {
+          "text": "Parrot",
+          "image": "pictures/parrot.webp"
+        },
+        {
+          "text": "Shark",
+          "image": "pictures/shark.webp"
+        }
+      ],
+      "correct_option": 2
+    }
+  ]
+}

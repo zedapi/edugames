@@ -151,7 +151,7 @@
         "properties": {
           "questions": {
             "items": {
-              "$ref": "#/$defs/test"
+              "$ref": "#/$defs/odd_one_out"
             }
           }
         }
@@ -266,6 +266,70 @@
             "minLength": 1,
             "maxLength": 60
           }
+        },
+        "correct_option": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "note": {
+          "$ref": "#/$defs/note"
+        }
+      }
+    },
+    "picture_option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "image"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "image": {
+          "type": "string",
+          "pattern": "^pictures/[a-z0-9]+(-[a-z0-9]+)*\\.webp$",
+          "maxLength": 120
+        }
+      }
+    },
+    "odd_one_out": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prompt",
+        "options",
+        "correct_option"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "options": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "oneOf": [
+            {
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              }
+            },
+            {
+              "items": {
+                "$ref": "#/$defs/picture_option"
+              }
+            }
+          ]
         },
         "correct_option": {
           "type": "integer",
