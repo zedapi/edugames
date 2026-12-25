@@ -113,6 +113,7 @@ body:has(.game-result:not([hidden])) .view-controls.view-controls--card {
 
 .game-result__message {
   margin: 0;
+  text-wrap: balance;
   color: #e2e8f0;
   font-size: 17px;
   line-height: 1.4;

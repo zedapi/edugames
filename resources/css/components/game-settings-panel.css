@@ -172,12 +172,16 @@ html.dark .tug-audio-drawer--card {
   transform: none;
 }
 
-.view-controls--card .view-controls-panel .view-btn:disabled {
+.view-controls--card .view-controls-panel .view-btn:disabled,
+.view-controls--card .view-controls-panel .view-btn[aria-disabled='true'],
+.view-controls--card .game-settings__row:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
-.view-controls--card .view-controls-panel .view-btn:disabled:hover {
+.view-controls--card .view-controls-panel .view-btn:disabled:hover,
+.view-controls--card .view-controls-panel .view-btn[aria-disabled='true']:hover,
+.view-controls--card .game-settings__row:disabled:hover {
   background: transparent;
 }
 

@@ -852,14 +852,3 @@ html::backdrop {
     padding: 0.5rem;
     text-align: center;
 }
-
-.view-controls--card .view-controls-panel .view-btn[aria-disabled='true'],
-.view-controls--card .game-settings__row:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-}
-
-.view-controls--card .view-controls-panel .view-btn[aria-disabled='true']:hover,
-.view-controls--card .game-settings__row:disabled:hover {
-    background: transparent;
-}
