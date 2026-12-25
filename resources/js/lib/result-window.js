@@ -4,6 +4,7 @@ import { trapDialogFocus } from './modal-focus.js';
 const PRESS_GUARD_MS = 250;
 const MAIN_ACTION = '[data-result-main]:not([disabled])';
 const CLUSTER = '.view-controls--card';
+const SEALED = '[data-guest-gate-seal]';
 const CLUSTER_BUTTONS = '.view-home-btn, .view-settings-btn, .lang-toggle';
 const CONFETTI_PIECES = 36;
 const CONFETTI_COLORS = ['#465fff', '#38bdf8', '#fb7185', '#fcd34d', '#4ade80'];
@@ -35,6 +36,9 @@ const clusterIsOpen = () => Boolean(document.querySelector?.(`${CLUSTER} [aria-e
 
 const clusterButtons = () => [...document.querySelectorAll(CLUSTER_BUTTONS.split(', ').map((button) => `${CLUSTER} ${button}`).join(', '))]
     .filter((button) => button.getClientRects().length > 0);
+
+const boards = (root) => [...(document.querySelectorAll?.(SEALED) ?? [])]
+    .filter((node) => ! node.contains(root) && ! node.querySelector(CLUSTER));
 
 const isShown = (node) => ! node.hidden && getComputedStyle(node).display !== 'none';
 
@@ -140,6 +144,7 @@ export function createResultWindow(root, {
     let piecesTimer = null;
     let copiedTimer = null;
     let copyLabel = '';
+    let usable = [];
 
     const actionList = () => Array.from(actions?.children ?? []);
     const isUsable = (node) => isShown(node) && ! node.disabled;
@@ -167,7 +172,7 @@ export function createResultWindow(root, {
     };
 
     const keepFocus = () => {
-        if (release === null || guestGateIsOpen()) {
+        if (release === null || guestGateIsOpen() || layerAbove?.()) {
             return;
         }
 
@@ -181,8 +186,29 @@ export function createResultWindow(root, {
     };
 
     const actionsChanged = () => {
+        const before = usable;
+
         layoutActions();
-        keepFocus();
+        usable = actionList().filter(isUsable);
+
+        if (usable.length !== before.length || usable.some((node) => ! before.includes(node))) {
+            keepFocus();
+        }
+    };
+
+    const seal = () => boards(root).forEach((node) => node.setAttribute('inert', ''));
+    const unseal = () => boards(root).forEach((node) => node.removeAttribute('inert'));
+
+    const gateChanged = () => {
+        if (release === null || guestGateIsOpen()) {
+            return;
+        }
+
+        seal();
+
+        if (! root.contains(document.activeElement) && ! beside?.().includes(document.activeElement)) {
+            nextAction()?.focus({ preventScroll: true });
+        }
     };
 
     const showCopied = (copied) => {
@@ -241,12 +267,17 @@ export function createResultWindow(root, {
     const close = ({ restoreFocus = false } = {}) => {
         root.hidden = true;
         clearConfetti();
+
+        if (release !== null && ! guestGateIsOpen()) {
+            unseal();
+        }
+
         release?.(restoreFocus);
         release = null;
     };
 
     const dismiss = () => {
-        close();
+        close({ restoreFocus: true });
         onClose?.();
     };
 
@@ -277,6 +308,10 @@ export function createResultWindow(root, {
 
     if (actions?.children && typeof MutationObserver === 'function') {
         new MutationObserver(actionsChanged).observe(actions, { subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'style', 'class'] });
+    }
+
+    if (document.body && typeof MutationObserver === 'function') {
+        new MutationObserver(gateChanged).observe(document.body, { attributeFilter: ['class'] });
     }
 
     const writeScore = (score) => {
@@ -376,6 +411,7 @@ export function createResultWindow(root, {
             }
 
             layoutActions();
+            usable = actionList().filter(isUsable);
             release = trapDialogFocus(root, {
                 initialFocus: MAIN_ACTION,
                 onEscape: onClose ? dismiss : () => {},
@@ -391,6 +427,7 @@ export function createResultWindow(root, {
                 nextAction()?.focus({ preventScroll: true });
             }
 
+            seal();
             dropConfetti();
         },
 

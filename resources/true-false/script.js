@@ -395,13 +395,13 @@
                 this.resultWindow = createResultWindow(document.getElementById("resultWindow"), { confetti: true });
 
                 document.getElementById("replayBtn")?.addEventListener("click", () => this.resetGame());
-                document.getElementById("toGamesBtn")?.addEventListener("click", () => goHomeOrBack(this.boot.hubUrl));
+                document.getElementById("toGamesBtn")?.addEventListener("click", () => window.location.assign(this.boot.hubUrl));
 
                 document.querySelector("[data-check-status-reload]")
                     ?.addEventListener("click", () => window.location.reload());
 
                 document.addEventListener("keydown", (e) => {
-                    if (this.isProcessing) return;
+                    if (e.repeat || this.isProcessing) return;
                     if (this.resultWindow?.isOpen) return;
 
                     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
@@ -1101,7 +1101,7 @@
                 this.currentRound = 0;
                 this.score = 0;
                 this.correctAnswers = 0;
-                this.isProcessing = false;
+                this.isProcessing = true;
                 this.questions = this.shuffleQuestions(this.config.questions);
                 this.stopTimer();
 
@@ -1118,6 +1118,7 @@
                     return;
                 }
 
+                this.isProcessing = false;
                 this.startTimer();
                 this.playIntroSound();
                 this.loadQuestion();

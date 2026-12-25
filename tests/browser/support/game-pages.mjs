@@ -92,8 +92,8 @@ const publicFile = (pathname) => {
 const isEnvelope = (reply) => Number.isInteger(reply?.status)
     && Object.keys(reply).every((key) => key === 'status' || key === 'body');
 
-export const openGame = async (page, { game, locale = 'uz', theme = 'light', size = [390, 844], consent = 'accepted', answer = {} }) => {
-    const html = readFileSync(path.join(gamePages(), `${game}.${locale}.html`), 'utf8');
+export const openGame = async (page, { game, locale = 'uz', theme = 'light', size = [390, 844], consent = 'accepted', answer = {}, edit = (source) => source }) => {
+    const html = edit(readFileSync(path.join(gamePages(), `${game}.${locale}.html`), 'utf8'));
     const address = `${ORIGIN}/${locale}/games/${game}`;
     const requests = [];
     const errors = [];

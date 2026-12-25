@@ -10,6 +10,7 @@ export async function copyText(value) {
 
         return true;
     } catch {
+        const held = document.activeElement;
         const input = document.createElement('input');
         const write = (event) => {
             event.clipboardData?.setData('text/plain', text);
@@ -34,6 +35,7 @@ export async function copyText(value) {
         } finally {
             window.removeEventListener('copy', write, true);
             document.body.removeChild(input);
+            held?.focus?.({ preventScroll: true });
         }
     }
 }

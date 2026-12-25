@@ -63,6 +63,10 @@ export function createSettingsCard({ cluster, toggle, panel, keepsOpen = '', hol
             return;
         }
 
+        if (! next && ! open && panel.hidden) {
+            return;
+        }
+
         const changed = open !== Boolean(next);
 
         open = Boolean(next);
@@ -76,6 +80,8 @@ export function createSettingsCard({ cluster, toggle, panel, keepsOpen = '', hol
         if (changed || open) {
             onOpenChange?.(open);
         }
+
+        panel.inert = false;
 
         if (open) {
             window.requestAnimationFrame(() => {
@@ -98,6 +104,8 @@ export function createSettingsCard({ cluster, toggle, panel, keepsOpen = '', hol
         if (panel.contains(document.activeElement)) {
             toggle.focus({ preventScroll: true });
         }
+
+        panel.inert = true;
 
         hideAfterCollapse();
     };

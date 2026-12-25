@@ -102,6 +102,21 @@ describe('the settings card', () => {
         assert.equal(second.panel.hidden, true);
     });
 
+    it('takes its controls out of reach as it closes, and stays hidden when closed again', () => {
+        const { settings, panel, timers, wait } = card();
+
+        settings.setOpen(false);
+        assert.deepEqual([panel.hidden, timers.length], [true, 0]);
+
+        settings.setOpen(true);
+        assert.equal(panel.inert, false);
+        settings.setOpen(false);
+        assert.deepEqual([panel.hidden, panel.inert], [false, true]);
+        wait();
+        settings.setOpen(false);
+        assert.equal(panel.hidden, true);
+    });
+
     it('closes by its button, a press outside and Escape in the capture phase', () => {
         const { close, settings, document, outside, inside } = card();
 

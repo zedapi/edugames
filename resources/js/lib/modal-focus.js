@@ -93,10 +93,11 @@ export function trapDialogFocus(dialog, { onEscape = null, initialFocus = null, 
         const active = document.activeElement;
 
         if (neighbours.length > 0) {
-            const ring = [...focusable, ...neighbours];
+            const shown = focusable.filter((element) => element.getClientRects().length > 0);
+            const ring = [...shown, ...neighbours];
             const index = ring.indexOf(active);
             const step = event.shiftKey ? -1 : 1;
-            const next = index === -1 ? (event.shiftKey ? focusable.length - 1 : 0) : (index + step + ring.length) % ring.length;
+            const next = index === -1 ? (event.shiftKey ? Math.max(shown.length - 1, 0) : 0) : (index + step + ring.length) % ring.length;
 
             event.preventDefault();
             event.stopPropagation();

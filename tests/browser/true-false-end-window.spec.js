@@ -9,7 +9,10 @@ const SIZES = [
     [812, 375], [844, 340], [844, 390], [932, 430], [1366, 641],
 ];
 
-const open = (page, { correct = true, ...options } = {}) => openGame(page, { game: 'true-false', answer: ANSWERS(correct), ...options });
+const STATEMENTS = 3;
+const shortRound = (html) => html.replace(/^(\s*questions: )(\[.*\])(,?)$/m, (line, before, list, after) => before + JSON.stringify(JSON.parse(list).slice(0, STATEMENTS)) + after);
+
+const open = (page, { correct = true, ...options } = {}) => openGame(page, { game: 'true-false', answer: ANSWERS(correct), edit: shortRound, ...options });
 
 async function finish(page) {
     await expect(async () => {
@@ -39,13 +42,12 @@ test.beforeAll(() => {
 test.describe('true or false: the end of a round', () => {
     test('shows the score, the facts and three actions for a round with a right answer', async ({ page }) => {
         const { errors } = await open(page);
-        const total = await page.locator('#totalRounds').textContent();
         await finish(page);
 
         await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'won');
         await expect(page.locator('#resultWindowTitle')).toHaveText('O\'yin yakunlandi');
         await expect(page.locator(`${WINDOW} [data-result-score]`)).not.toHaveText('0');
-        await expect(page.locator(`${WINDOW} [data-result-fact="correct"]`)).toHaveText(`${total}/${total}`);
+        await expect(page.locator(`${WINDOW} [data-result-fact="correct"]`)).toHaveText(`${STATEMENTS}/${STATEMENTS}`);
         await expect(page.locator(`${WINDOW} [data-result-fact="time"]`)).toHaveText(/^\d\d:\d\d$/);
         await expect(page.locator(`${WINDOW} .game-result__trophy`)).toBeVisible();
         await expect(page.locator('.game-result__confetti span')).toHaveCount(36);
@@ -82,6 +84,63 @@ test.describe('true or false: the end of a round', () => {
         await expect(page.locator('.game-result__confetti')).toHaveCount(0);
         expect(requests.filter(({ path }) => path.endsWith('/restart'))).toHaveLength(1);
         await finish(page);
+    });
+
+    test('takes no answer from a key while the restart is on its way, nor from a key that is held', async ({ page }) => {
+        let restart;
+        const restarted = new Promise((resolve) => { restart = resolve; });
+        const { requests } = await open(page, {
+            answer: { ...ANSWERS(true), '/restart': async () => { await restarted; return { data: { restarted: true } }; } },
+        });
+        const checks = () => requests.filter(({ path }) => path.endsWith('/check')).length;
+        await finish(page);
+        await page.locator('#replayBtn').click();
+        await expect(page.locator(WINDOW)).toBeHidden();
+        await page.keyboard.press('ArrowRight');
+        await page.waitForTimeout(200);
+        expect(checks()).toBe(STATEMENTS);
+
+        restart();
+        await expect(page.locator('#currentRound')).toHaveText('1');
+        await expect(page.locator('#yesBtn')).toBeEnabled();
+        await page.keyboard.down('ArrowRight');
+        await expect(page.locator('#currentRound')).toHaveText('2');
+        await expect(page.locator('#yesBtn')).toBeEnabled();
+        await page.keyboard.down('ArrowRight');
+        await page.waitForTimeout(200);
+        expect(checks()).toBe(STATEMENTS + 1);
+    });
+
+    test('keeps the board out of reach, also after the sign-up gate has gone', async ({ page }) => {
+        await open(page);
+        const board = page.locator('main[data-guest-gate-seal]');
+        await finish(page);
+        await expect(board).toHaveAttribute('inert', '');
+
+        await page.evaluate(() => {
+            document.body.classList.add('guest-gate-open');
+            document.activeElement.blur();
+        });
+        await board.evaluate((node) => node.removeAttribute('inert'));
+        await page.evaluate(() => document.body.classList.remove('guest-gate-open'));
+        await expect(board).toHaveAttribute('inert', '');
+        await expect(page.locator('#replayBtn')).toBeFocused();
+
+        await page.locator('#replayBtn').click();
+        await expect(board).not.toHaveAttribute('inert');
+    });
+
+    test('leaves the focus on "Copy link" where the browser has no clipboard of its own', async ({ page }) => {
+        await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+        await open(page);
+        await finish(page);
+        const copy = page.locator(`${WINDOW} [data-result-copy]`);
+        await copy.click();
+
+        await expect(copy).toHaveText('Nusxalandi');
+        await expect(copy).toBeFocused();
+        await expect(copy).toHaveText('Havolani nusxalash', { timeout: 4000 });
+        await expect(copy).toBeFocused();
     });
 
     test('copies the page address and says so for a moment', async ({ page, context }) => {
@@ -124,18 +183,21 @@ test.describe('true or false: the end of a round', () => {
     });
 
     for (const correct of [true, false]) {
-        for (const [width, height] of SIZES) {
-            test(`keeps play again whole and free, ${correct ? 'won' : 'lost'}, at ${width}x${height} with the cookie notice`, async ({ page }) => {
-                await open(page, { correct, size: [width, height], consent: 'none' });
-                await finish(page);
+        test(`keeps play again whole and free at every size, ${correct ? 'won' : 'lost'}, with the cookie notice`, async ({ page }) => {
+            await open(page, { correct, size: SIZES[0], consent: 'none' });
+            await finish(page);
 
-                await expect(page.locator('#cookieConsentBanner')).toBeHidden();
-                expect(await free(page.locator('#replayBtn'))).toBe(true);
-                expect((await page.locator('#replayBtn').boundingBox()).height).toBeGreaterThanOrEqual(44);
-                expect(await free(page.locator('#homeBtn'))).toBe(true);
-                expect(await page.locator(WINDOW).evaluate((root) => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(0);
-            });
-        }
+            for (const [width, height] of SIZES) {
+                const at = `${width}x${height}`;
+
+                await page.setViewportSize({ width, height });
+                await expect.poll(() => free(page.locator('#replayBtn')), at).toBe(true);
+                await expect(page.locator('#cookieConsentBanner'), at).toBeHidden();
+                expect((await page.locator('#replayBtn').boundingBox()).height, at).toBeGreaterThanOrEqual(44);
+                expect(await free(page.locator('#homeBtn')), at).toBe(true);
+                expect(await page.locator(WINDOW).evaluate((root) => root.scrollWidth - root.clientWidth), at).toBeLessThanOrEqual(0);
+            }
+        });
     }
 });
 
@@ -158,6 +220,7 @@ test.describe('true or false: the settings card', () => {
             await close();
             await expect(page.locator(PANEL)).toBeHidden();
             await expect(page.locator('#viewSettingsBtn')).toHaveAttribute('aria-expanded', 'false');
+            expect(await page.locator(PANEL).evaluate((panel) => panel.inert)).toBe(true);
         }
     });
 
