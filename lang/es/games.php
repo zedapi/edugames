@@ -397,9 +397,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         ],
         'common' => [
             'view_settings' => 'Ajustes de vista',
-            'leaderboard_open' => 'Clasificación',
-            'fullscreen_enter' => 'Pantalla completa',
-            'fullscreen_exit' => 'Salir de pantalla completa',
             'level' => 'Nivel',
             'score' => 'Puntuación',
             'record' => 'Récord',
@@ -422,7 +419,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'leaderboard_level' => 'Nivel :level',
             'leaderboard_anonymous' => 'Anónimo',
             'start' => 'Comenzar',
-            'restart' => 'Empezar de nuevo',
             'restart_inline' => 'Reiniciar',
             'home' => 'Volver a los juegos',
             'new_record' => '¡Has marcado un nuevo récord!',

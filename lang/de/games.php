@@ -397,9 +397,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         ],
         'common' => [
             'view_settings' => 'Ansichtseinstellungen',
-            'leaderboard_open' => 'Bestenliste',
-            'fullscreen_enter' => 'Vollbild',
-            'fullscreen_exit' => 'Vollbild beenden',
             'score' => 'Punkte',
             'record' => 'Rekord',
             'time' => 'Zeit',
@@ -419,7 +416,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'leaderboard_failed' => 'Die Bestenliste konnte nicht geladen werden.',
             'score_not_saved' => 'Dieses Ergebnis wurde nicht in der Bestenliste gespeichert. Prüfen Sie Ihre Verbindung und spielen Sie erneut.',
             'leaderboard_anonymous' => 'Anonym',
-            'restart' => 'Neu starten',
             'restart_inline' => 'Neustart',
             'home' => 'Zurück zu den Spielen',
             'new_record' => 'Sie haben einen neuen Rekord aufgestellt!',

@@ -537,9 +537,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         ],
         'common' => [
             'view_settings' => 'Настройки вида',
-            'leaderboard_open' => 'Рейтинг',
-            'fullscreen_enter' => 'Во весь экран',
-            'fullscreen_exit' => 'Выйти из полноэкранного режима',
             'home' => 'Назад к играм',
             'level' => 'Уровень',
             'score' => 'Очки',
@@ -564,7 +561,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'leaderboard_level' => 'Уровень :level',
             'leaderboard_anonymous' => 'Аноним',
             'start' => 'Начать',
-            'restart' => 'Начать заново',
             'restart_inline' => 'Заново',
             'new_record' => 'Вы установили новый рекорд!',
             'close_modal' => 'Закрыть окно результата',

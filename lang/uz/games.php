@@ -370,9 +370,6 @@ return [
         ],
         'common' => [
             'view_settings' => 'Ko\'rinish sozlamalari',
-            'leaderboard_open' => 'Reyting',
-            'fullscreen_enter' => 'To\'liq ekran',
-            'fullscreen_exit' => 'To\'liq ekrandan chiqish',
             'level' => 'Daraja',
             'score' => 'Ball',
             'record' => 'Rekord',
@@ -396,7 +393,6 @@ return [
             'leaderboard_level' => 'Daraja :level',
             'leaderboard_anonymous' => 'Anonim',
             'start' => 'Boshlash',
-            'restart' => 'Qaytadan boshlash',
             'restart_inline' => 'Qayta boshlash',
             'home' => 'O\'yinlarga qaytish',
             'new_record' => "Yangi rekord o'rnatdingiz!",

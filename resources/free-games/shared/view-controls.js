@@ -7,25 +7,9 @@ export function initViewControls({
     panel,
     fullscreenButton = null,
     fullscreenTarget = document.documentElement,
-    labels = null,
     onFullscreenChange = null,
 } = {}) {
-    const nameFullscreenButton = () => {
-        if (!labels || !fullscreenButton) return;
-        const isFullscreen = Boolean(document.fullscreenElement);
-        const label = isFullscreen ? labels.exit : labels.enter;
-        fullscreenButton.dataset.fullscreenState = isFullscreen ? 'exit' : 'enter';
-        fullscreenButton.setAttribute('aria-label', label);
-        fullscreenButton.setAttribute('title', label);
-    };
-
-    bindFullscreenSwitch(fullscreenButton, {
-        target: fullscreenTarget,
-        onChange: () => {
-            nameFullscreenButton();
-            onFullscreenChange?.();
-        },
-    });
+    bindFullscreenSwitch(fullscreenButton, { target: fullscreenTarget, onChange: () => onFullscreenChange?.() });
 
     return createSettingsCard({
         cluster: controls,

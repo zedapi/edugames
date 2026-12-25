@@ -370,9 +370,6 @@ return [
         ],
         'common' => [
             'view_settings' => 'View settings',
-            'leaderboard_open' => 'Leaderboard',
-            'fullscreen_enter' => 'Full screen',
-            'fullscreen_exit' => 'Exit full screen',
             'level' => 'Level',
             'score' => 'Score',
             'record' => 'Record',
@@ -396,7 +393,6 @@ return [
             'leaderboard_level' => 'Level :level',
             'leaderboard_anonymous' => 'Anonymous',
             'start' => 'Start',
-            'restart' => 'Start again',
             'restart_inline' => 'Restart',
             'home' => 'Back to games',
             'new_record' => 'You set a new record!',
