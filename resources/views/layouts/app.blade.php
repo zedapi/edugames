@@ -60,7 +60,6 @@
 
     @include('partials.seo')
     @include('partials.analytics-head')
-    @include('partials.adsense-head')
 
     <script nonce="{{ $cspNonce }}">
         window.__EDUGAMES_SECURITY__ = {

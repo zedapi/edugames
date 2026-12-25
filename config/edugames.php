@@ -114,13 +114,6 @@ return [
         ],
     ],
 
-    'ads' => [
-        'adsense' => [
-            'enabled' => (bool) env('GOOGLE_ADSENSE_ENABLED', false),
-            'client_id' => $envString('GOOGLE_ADSENSE_CLIENT_ID', 'ca-pub-8304047016133499'),
-        ],
-    ],
-
     // Env-only on purpose: an admin row that beat this config would change the arm
     // shares of a running experiment, and a gate that refuses players while nothing is
     // measured is worse than no gate at all.

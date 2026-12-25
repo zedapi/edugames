@@ -46,7 +46,6 @@
     @include('partials.seo-alternates')
     @include('partials.app-icons')
     @include('partials.analytics-head')
-    @include('partials.adsense-head')
     @include('partials.mathjax-head')
 
     @include('partials.theme-boot')

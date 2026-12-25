@@ -505,8 +505,16 @@
 
                     // Queued before the loader, not in its onload: gtag.js replays dataLayer when
                     // it arrives, and an event pushed ahead of `config` is out of order.
+                    window.gtag('consent', 'default', {
+                        ad_storage: 'denied',
+                        ad_user_data: 'denied',
+                        ad_personalization: 'denied'
+                    });
                     window.gtag('js', new Date());
-                    window.gtag('config', config.googleMeasurementId);
+                    window.gtag('config', config.googleMeasurementId, {
+                        allow_google_signals: false,
+                        allow_ad_personalization_signals: false
+                    });
 
                     appendScript('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(config.googleMeasurementId));
                 }

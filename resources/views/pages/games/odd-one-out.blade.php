@@ -40,7 +40,6 @@
     @include('partials.app-icons')
 
     @include('partials.analytics-head')
-    @include('partials.adsense-head')
 
     @include('partials.theme-boot')
 
