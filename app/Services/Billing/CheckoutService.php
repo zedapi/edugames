@@ -2438,6 +2438,12 @@ class CheckoutService
                 return null;
             }
 
+            if ($this->renewingProviderSubscription((int) $locked->user_id) instanceof Subscription) {
+                Log::info('billing.renewal.skipped_beside_provider_renewal', ['subscription_id' => $locked->getKey()]);
+
+                return null;
+            }
+
             // Compare-and-set makes the claim atomic even on engines where
             // lockForUpdate() is unavailable or ignored (notably SQLite).
             $claim = Subscription::query()->whereKey($locked->getKey());
