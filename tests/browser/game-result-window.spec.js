@@ -3,6 +3,7 @@ import { STATE } from './support/guest-gate-markup.mjs';
 import { QUIZ, insideTheScreen, openRound } from './support/tug-round.mjs';
 
 const WINDOW = '#winnerDisplay';
+const PLAY_AGAIN = { uz: 'Qayta o\'ynash', ru: 'Играть снова', de: 'Nochmal spielen', es: 'Jugar de nuevo', en: 'Play again' };
 const ACTIONS = `${WINDOW} .game-result__action, ${WINDOW} .game-result__link, ${WINDOW} .game-result__create`;
 const OFFER = `${WINDOW} [data-result-offer]`;
 
@@ -69,40 +70,58 @@ const brokenWords = (page) => page.evaluate((css) => [...document.querySelectorA
     return bad;
 }), ACTIONS);
 
+async function setLanguage(page, locale) {
+    await page.evaluate((name) => window.i18n.selectLanguage(name), locale);
+    await expect(page.locator('#playAgainText')).toHaveText(PLAY_AGAIN[locale]);
+}
+
 for (const [width, height] of [[320, 568], [390, 844], [568, 320], [740, 360], [844, 390], [820, 1180], [1366, 768], [1920, 1080]]) {
     test.describe(`${width}x${height}`, () => {
         test.use({ viewport: { width, height }, hasTouch: true, isMobile: width < 1000 });
 
-        for (const [locale, notice] of [['uz', false], ['ru', true], ['de', true]]) {
-            test(`every action stands on the screen in ${locale}, notice ${notice ? 'open' : 'closed'}`, async ({ page }) => {
-                await openRound(page, { locale, notice });
-                await winRound(page, locale);
-                await expect(winner(page)).toBeVisible();
-                await page.waitForTimeout(400);
+        test('every action stands on the screen in five languages', async ({ page }) => {
+            await openRound(page, { notice: true });
+            await winRound(page);
+            await expect(winner(page)).toBeVisible();
+            await expect(page.locator('#homeBtn')).toBeHidden();
+            await expect(page.locator('#cookieConsentBanner')).toBeHidden();
+            await page.waitForTimeout(400);
+
+            for (const locale of Object.keys(PLAY_AGAIN)) {
+                await setLanguage(page, locale);
 
                 const actions = await insideTheScreen(page, `${ACTIONS}, #viewSettingsBtn, #langToggle`);
-                expect(actions.length).toBeGreaterThanOrEqual(8);
-                expect(actions.filter((action) => ! action.whole || ! action.reached)).toEqual([]);
-                expect(await brokenWords(page)).toEqual([]);
-                expect(await farIcons(page)).toEqual([]);
+                expect(actions.length, locale).toBeGreaterThanOrEqual(8);
+                expect(actions.filter((action) => ! action.whole || ! action.reached), locale).toEqual([]);
+                expect(await brokenWords(page), locale).toEqual([]);
+                expect(await farIcons(page), locale).toEqual([]);
 
                 if (height <= 340) {
-                    await expect(page.locator(OFFER)).toBeHidden();
+                    await expect(page.locator(OFFER), locale).toBeHidden();
                 } else if (height >= 390 && width >= 390) {
-                    await expect(page.locator(OFFER)).toBeVisible();
+                    await expect(page.locator(OFFER), locale).toBeVisible();
                 }
 
                 if (await page.locator(OFFER).isVisible()) {
-                    expect(await overflow(page)).toBeLessThanOrEqual(0);
+                    expect(await overflow(page), locale).toBeLessThanOrEqual(0);
                 }
-                await expect(page.locator('#homeBtn')).toBeHidden();
-                await expect(page.locator('#cookieConsentBanner')).toBeHidden();
 
                 const texts = await insideTheScreen(page, `${WINDOW} [data-result-title], ${WINDOW} [data-result-message], ${WINDOW} .game-result__score`);
-                expect(texts).toHaveLength(4);
-                expect(texts.filter((text) => ! text.whole || ! text.reached)).toEqual([]);
-            });
-        }
+                expect(texts, locale).toHaveLength(4);
+                expect(texts.filter((text) => ! text.whole || ! text.reached), locale).toEqual([]);
+            }
+
+            if (width > height && height < 500) {
+                await page.locator('#viewSettingsBtn').click();
+                await expect(page.locator('#viewControlsPanel')).toBeVisible();
+
+                const row = await page.locator('#viewControlsPanel').evaluate((node) => node.getBoundingClientRect().toJSON());
+                const texts = await boxes(page, `${WINDOW} .game-result__score, ${WINDOW} .game-result__team-name, ${WINDOW} [data-result-title]`);
+                expect(texts).toHaveLength(5);
+                expect(texts.filter((text) => text.bottom > row.top && text.top < row.bottom && text.right > row.left)).toEqual([]);
+                expect(row.bottom).toBeLessThanOrEqual(height);
+            }
+        });
     });
 }
 
@@ -270,11 +289,12 @@ test.describe('the end of a round', () => {
         await expect(winner(page)).toBeHidden();
     });
 
-    for (const [name, toggle] of [['language', '#langToggle'], ['settings', '#viewSettingsBtn']]) {
-        test(`leaves Escape and Tab to the ${name} panel opened beside it`, async ({ page }) => {
-            await openRound(page);
-            await winRound(page);
-            await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+    test('leaves Escape and Tab to a panel opened beside it', async ({ page }) => {
+        await openRound(page);
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+
+        for (const toggle of ['#langToggle', '#viewSettingsBtn']) {
             await page.locator(toggle).click();
             await expect(page.locator(toggle)).toHaveAttribute('aria-expanded', 'true');
 
@@ -287,26 +307,8 @@ test.describe('the end of a round', () => {
             await page.keyboard.press('Tab');
             await page.keyboard.press('Tab');
             expect(await winner(page).evaluate((node) => node.contains(document.activeElement))).toBe(true);
-        });
-    }
-
-    for (const [width, height] of [[568, 320], [740, 360], [844, 390]]) {
-        test(`the row of settings leaves the score free at ${width}x${height}`, async ({ page }) => {
-            await page.setViewportSize({ width, height });
-            await openRound(page);
-            await winRound(page);
-            await expect(winner(page)).toBeVisible({ timeout: 3_000 });
-            await page.waitForTimeout(300);
-            await page.locator('#viewSettingsBtn').click();
-            await expect(page.locator('#viewControlsPanel')).toBeVisible();
-
-            const [row] = await page.locator('#viewControlsPanel').evaluateAll(([node]) => [node.getBoundingClientRect().toJSON()]);
-            const texts = await boxes(page, `${WINDOW} .game-result__score, ${WINDOW} .game-result__team-name, ${WINDOW} [data-result-title]`);
-            expect(texts).toHaveLength(5);
-            expect(texts.filter((text) => text.bottom > row.top && text.top < row.bottom && text.right > row.left)).toEqual([]);
-            expect(row.bottom).toBeLessThanOrEqual(height);
-        });
-    }
+        }
+    });
 
     test('ignores the press that was meant for the board', async ({ page }) => {
         await openRound(page);
@@ -327,22 +329,23 @@ test.describe('the end of a round', () => {
         await expect(winner(page)).toBeVisible();
     });
 
-    for (const locale of ['ru', 'de', 'es']) {
-        test(`the word for a draw is whole on the lowest phone in ${locale}`, async ({ page }) => {
-            await page.setViewportSize({ width: 568, height: 320 });
-            await page.clock.install();
-            await openRound(page, { locale, question: QUIZ.uz });
-            await page.clock.fastForward(61_000);
-            await expect(winner(page)).toBeVisible({ timeout: 2_000 });
-            const title = winner(page).locator('[data-result-title]');
-            expect(await title.evaluate((node) => {
+    test('the word for a draw is whole on the lowest phone in five languages', async ({ page }) => {
+        await page.setViewportSize({ width: 568, height: 320 });
+        await page.clock.install();
+        await openRound(page);
+        await page.clock.fastForward(61_000);
+        await expect(winner(page)).toBeVisible({ timeout: 2_000 });
+
+        for (const locale of Object.keys(PLAY_AGAIN)) {
+            await setLanguage(page, locale);
+            expect(await winner(page).locator('[data-result-title]').evaluate((node) => {
                 const range = document.createRange();
                 range.selectNodeContents(node);
 
                 return { lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size, words: node.textContent.trim().split(/\s+/).length, cut: node.scrollWidth > node.clientWidth + 1 };
-            })).toEqual({ lines: 1, words: 1, cut: false });
-        });
-    }
+            }), locale).toEqual({ lines: 1, words: 1, cut: false });
+        }
+    });
 
     test('has no trophy, no film and no wait when nobody won', async ({ page }) => {
         await page.clock.install();
