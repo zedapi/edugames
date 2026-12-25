@@ -63,6 +63,7 @@ it('schedules every recurring maintenance task with the expected cron expression
     'consent identifier retention' => ['legal:scrub-consent-identifiers', '10 4 * * *'],
     'email suppression retention' => ['notifications:prune-email-suppressions', '25 4 * * *'],
     'search index rebuild' => ['search:rebuild', '30 3 * * *'],
+    'scheduled publication indexing' => ['search:refresh-published', '*/5 * * * *'],
     'notification delivery dispatch' => ['notifications:dispatch-pending-deliveries', '*/5 * * * *'],
     'geoip database update' => ['geoip:update', '45 4 * * 3'],
     'media orphan prune' => ['media:prune-orphans', '30 4 1 * *'],
@@ -98,7 +99,7 @@ it('registers every scheduled task the application declares', function (): void 
     $registered = count(scheduledEvents());
 
     // Guards the dataset above against a task added without coverage.
-    expect($registered)->toBe(45);
+    expect($registered)->toBe(46);
 });
 
 /**

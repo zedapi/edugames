@@ -293,6 +293,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 && trim((string) config('geoip.update.account_id')) !== '')
             ->withoutOverlapping(120);
 
+        $schedule
+            ->command('search:refresh-published')
+            ->everyFiveMinutes()
+            ->withoutOverlapping(10);
+
         // Safety-net full rebuild of the denormalized search index. Incremental
         // per-model jobs keep it fresh on edits; this reconciles any drift.
         $schedule
