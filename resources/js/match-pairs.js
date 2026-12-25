@@ -3,6 +3,9 @@ import '../css/match-pairs.css';
 import { BOARD_FIT_DEFAULTS, isFlowRegime, measureBoardBox, resolveBoardFit, resolveZoomState } from './lib/board-fit.js';
 import { renderRich } from './lib/render-rich.js';
 import { goHomeOrBack } from './lib/home-nav.js';
+import { bindPressFeedback } from './lib/press-feedback.js';
+import { createResultWindow } from './lib/result-window.js';
+import { bindFullscreenSwitch, createSettingsCard, setSwitch } from './lib/settings-card.js';
 
 import invalidSoundUrl from '../match-pairs/audio/blank-act.mp3';
 import flipSoundUrl from '../match-pairs/audio/card_flip.mp3';
@@ -22,11 +25,7 @@ const ZOOM_STEP_PERCENT = 10;
 const defaultI18n = {
     ready_hint: 'Flip two cards and find their pair.',
     preview_running: 'Preview active',
-    sound_on: 'Sound on',
-    sound_off: 'Sound off',
     complete: 'Completed',
-    fullscreen: 'Fullscreen',
-    fullscreen_exit: 'Exit fullscreen',
     win_title: 'All pairs matched',
     win_text: 'You cleared the board. Run it again and beat your time.',
     card_hidden: 'Card :number',
@@ -44,6 +43,7 @@ const TEXT_FIT_COEFFICIENT = 92;
 const TEXT_FIT_MIN = 3.4;
 const TEXT_FIT_MAX = 22;
 const CARD_RISE_STAGGER_CAP = 24;
+const CLOSED_CARD = '.mp-card:not(.is-flipped):not(.is-preview)';
 
 // Past roughly this length the type has shrunk to its floor and wraps to many
 // lines, where centred text is measurably harder to read than start-aligned.
@@ -116,8 +116,9 @@ class MatchPairsGame {
         this.round = 0;
         this.deck = [];
         this.cardMap = new Map();
-        this.viewControlsOpen = false;
-        this.activeBeforeModal = null;
+        this.lastCard = null;
+        this.settingsCard = null;
+        this.resultWindow = null;
         this.boardLayoutFrame = null;
 
         this.pairs = this.normalizePairs(config?.pairs ?? []);
@@ -148,13 +149,7 @@ class MatchPairsGame {
             viewSettingsBtn: this.root.querySelector('#mpViewSettingsBtn'),
             viewControlsPanel: this.root.querySelector('#mpViewControlsPanel'),
             winModal: this.root.querySelector('#mpWinModal'),
-            closeModalBtn: this.root.querySelector('#mpCloseModalBtn'),
             replayBtn: this.root.querySelector('#mpReplayBtn'),
-            finalScore: this.root.querySelector('#mpFinalScore'),
-            finalMoves: this.root.querySelector('#mpFinalMoves'),
-            finalTime: this.root.querySelector('#mpFinalTime'),
-            finalAccuracy: this.root.querySelector('#mpFinalAccuracy'),
-            confetti: this.root.querySelector('#mpConfetti'),
         };
     }
 
@@ -254,8 +249,6 @@ class MatchPairsGame {
         this.updateStats();
         this.updateStatus(this.label('ready_hint', defaultI18n.ready_hint));
         this.updateActionState();
-        this.updateFullscreenState();
-        this.setViewControlsOpen(false);
 
         if (this.totalPairs > 0) {
             this.startTimer();
@@ -297,12 +290,7 @@ class MatchPairsGame {
 
         this.elements.replayBtn?.addEventListener('click', () => {
             this.hasInteracted = true;
-            this.closeModal();
             this.restart();
-        });
-
-        this.elements.closeModalBtn?.addEventListener('click', () => {
-            this.closeModal();
         });
 
         this.elements.soundBtn?.addEventListener('click', () => {
@@ -326,22 +314,22 @@ class MatchPairsGame {
             this.applyZoom(this.zoom + ZOOM_STEP_PERCENT);
         });
 
-        this.elements.fullscreenBtn?.addEventListener('click', () => {
-            this.toggleFullscreen();
+        this.settingsCard = createSettingsCard({
+            cluster: this.elements.viewControls,
+            toggle: this.elements.viewSettingsBtn,
+            panel: this.elements.viewControlsPanel,
+            keepsOpen: '.mp-card',
         });
-
-        this.elements.viewSettingsBtn?.addEventListener('click', (event) => {
-            event.stopPropagation();
-            this.toggleViewControls();
+        bindFullscreenSwitch(this.elements.fullscreenBtn, { onChange: () => this.scheduleBoardLayout() });
+        bindPressFeedback(this.elements.board, CLOSED_CARD);
+        this.elements.board?.addEventListener('keydown', (event) => {
+            if (event.repeat && event.key === 'Enter') {
+                event.preventDefault();
+            }
         });
-
-        this.elements.viewControlsPanel?.addEventListener('click', (event) => {
-            event.stopPropagation();
-        });
-
-        document.addEventListener('fullscreenchange', () => {
-            this.updateFullscreenState();
-            this.scheduleBoardLayout();
+        this.resultWindow = createResultWindow(this.elements.winModal, {
+            confetti: true,
+            onClose: () => this.lastCard?.element?.focus({ preventScroll: true }),
         });
 
         window.addEventListener('resize', () => {
@@ -360,54 +348,6 @@ class MatchPairsGame {
                     this.boardObserver.observe(element);
                 }
             });
-        }
-
-        document.addEventListener('click', (event) => {
-            if (!this.viewControlsOpen || !this.elements.viewControls) {
-                return;
-            }
-
-            if (!this.elements.viewControls.contains(event.target)) {
-                this.setViewControlsOpen(false);
-            }
-        });
-
-        window.addEventListener('keydown', (event) => {
-            if (event.key === 'Tab' && this.elements.winModal && !this.elements.winModal.hidden) {
-                this.trapModalFocus(event);
-                return;
-            }
-
-            if (event.key === 'Escape') {
-                this.setViewControlsOpen(false);
-                this.closeModal();
-            }
-        });
-    }
-
-    toggleViewControls() {
-        this.setViewControlsOpen(!this.viewControlsOpen);
-    }
-
-    setViewControlsOpen(open) {
-        this.viewControlsOpen = Boolean(open);
-
-        if (this.elements.viewControls) {
-            this.elements.viewControls.classList.toggle('is-open', this.viewControlsOpen);
-            this.elements.viewControls.classList.toggle('is-collapsed', !this.viewControlsOpen);
-        }
-
-        if (this.elements.viewSettingsBtn) {
-            this.elements.viewSettingsBtn.setAttribute('aria-expanded', this.viewControlsOpen ? 'true' : 'false');
-        }
-
-        if (this.elements.viewControlsPanel) {
-            this.elements.viewControlsPanel.hidden = !this.viewControlsOpen;
-            this.elements.viewControlsPanel.setAttribute('aria-hidden', this.viewControlsOpen ? 'false' : 'true');
-
-            if ('inert' in this.elements.viewControlsPanel) {
-                this.elements.viewControlsPanel.inert = !this.viewControlsOpen;
-            }
         }
     }
 
@@ -653,6 +593,7 @@ class MatchPairsGame {
 
         this.flipCard(card);
         this.openCards.push(card);
+        this.lastCard = card;
 
         if (this.openCards.length === 2) {
             this.moves += 1;
@@ -790,8 +731,8 @@ class MatchPairsGame {
     }
 
     restart() {
-        this.closeModal();
-        this.setViewControlsOpen(false);
+        this.resultWindow?.close();
+        this.settingsCard?.setOpen(false);
         window.clearInterval(this.timer);
         window.clearTimeout(this.previewTimer);
         window.clearTimeout(this.resolveTimer);
@@ -802,6 +743,7 @@ class MatchPairsGame {
         this.moves = 0;
         this.matchedPairs = 0;
         this.openCards = [];
+        this.lastCard = null;
         this.completed = false;
         this.processing = false;
         this.previewActive = false;
@@ -893,14 +835,7 @@ class MatchPairsGame {
             safeStorageSet(SOUND_KEY, this.soundEnabled ? '1' : '0');
         }
 
-        if (this.elements.soundBtn) {
-            this.elements.soundBtn.dataset.soundState = this.soundEnabled ? 'on' : 'off';
-            this.elements.soundBtn.classList.toggle('is-active', !this.soundEnabled);
-            this.elements.soundBtn.setAttribute('aria-pressed', this.soundEnabled ? 'true' : 'false');
-            this.elements.soundBtn.setAttribute('title', this.soundEnabled
-                ? this.label('sound_on', defaultI18n.sound_on)
-                : this.label('sound_off', defaultI18n.sound_off));
-        }
+        setSwitch(this.elements.soundBtn, this.soundEnabled);
     }
 
     toggleSound() {
@@ -946,37 +881,6 @@ class MatchPairsGame {
         button.setAttribute('aria-disabled', available ? 'false' : 'true');
     }
 
-    async toggleFullscreen() {
-        if (document.fullscreenElement) {
-            await document.exitFullscreen().catch(() => {});
-            return;
-        }
-
-        // The chosen game background is painted on <html>; requesting fullscreen
-        // on a descendant drops it and leaves the browser's black canvas.
-        const target = document.documentElement;
-
-        if (typeof target.requestFullscreen === 'function') {
-            await target.requestFullscreen().catch(() => {});
-        }
-    }
-
-    updateFullscreenState() {
-        if (!this.elements.fullscreenBtn) {
-            return;
-        }
-
-        const active = Boolean(document.fullscreenElement);
-        const label = active
-            ? this.label('fullscreen_exit', defaultI18n.fullscreen_exit)
-            : this.label('fullscreen', defaultI18n.fullscreen);
-
-        this.elements.fullscreenBtn.dataset.fullscreenState = active ? 'exit' : 'enter';
-        this.elements.fullscreenBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        this.elements.fullscreenBtn.setAttribute('aria-label', label);
-        this.elements.fullscreenBtn.setAttribute('title', label);
-    }
-
     playSound(name, isHover = false) {
         // Browsers reject audio before the first gesture, so nothing plays until
         // the player has actually touched the board.
@@ -1007,116 +911,19 @@ class MatchPairsGame {
         window.clearInterval(this.timer);
         this.updateStats();
         this.updateStatus(this.label('win_title', defaultI18n.win_title));
-        this.populateModalStats();
-        this.renderConfetti();
-        this.openModal();
-        this.updateActionState();
-    }
-
-    populateModalStats() {
-        const accuracy = this.currentAccuracy();
-
-        if (this.elements.finalScore) {
-            this.elements.finalScore.textContent = String(this.currentScore());
-        }
-
-        if (this.elements.finalMoves) {
-            this.elements.finalMoves.textContent = String(this.moves);
-        }
-
-        if (this.elements.finalTime) {
-            this.elements.finalTime.textContent = this.formatTime(this.elapsedSeconds);
-        }
-
-        if (this.elements.finalAccuracy) {
-            this.elements.finalAccuracy.textContent = `${accuracy}%`;
-        }
-    }
-
-    renderConfetti() {
-        if (!this.elements.confetti) {
-            return;
-        }
-
-        const colors = ['#0f8b8d', '#f2a154', '#1f9d6b', '#17313a', '#6fe3c3', '#ffbc72', '#ffffff', '#8fdfff'];
-        const fragment = document.createDocumentFragment();
-
-        for (let index = 0; index < 84; index += 1) {
-            const item = document.createElement('span');
-            item.style.setProperty('--x', String(Math.floor(Math.random() * 100)));
-            item.style.setProperty('--drift', `${(Math.random() * 36) - 18}rem`);
-            item.style.setProperty('--delay', `${Math.floor(Math.random() * 520)}ms`);
-            item.style.setProperty('--duration', `${2200 + Math.floor(Math.random() * 2000)}ms`);
-            item.style.setProperty('--color', colors[index % colors.length]);
-            item.style.setProperty('--size', `${0.4 + (Math.random() * 0.7)}rem`);
-            item.style.setProperty('--rotation', `${220 + Math.floor(Math.random() * 340)}deg`);
-            item.style.setProperty('--round', `${Math.floor(Math.random() * 45)}%`);
-            fragment.appendChild(item);
-        }
-
-        this.elements.confetti.replaceChildren(fragment);
-    }
-
-    openModal() {
-        if (!this.elements.winModal) {
-            return;
-        }
-
-        this.activeBeforeModal = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        this.setViewControlsOpen(false);
-        document.documentElement.classList.add('mp-modal-open');
-        document.body.classList.add('mp-modal-open');
-        this.elements.winModal.hidden = false;
-        window.requestAnimationFrame(() => {
-            this.elements.closeModalBtn?.focus();
+        this.settingsCard?.setOpen(false);
+        this.resultWindow?.open({
+            tone: 'won',
+            title: this.label('win_title', defaultI18n.win_title),
+            message: this.label('win_text', defaultI18n.win_text),
+            score: String(this.currentScore()),
+            facts: {
+                moves: this.moves,
+                time: this.formatTime(this.elapsedSeconds),
+                accuracy: `${this.currentAccuracy()}%`,
+            },
         });
-    }
-
-    trapModalFocus(event) {
-        const dialog = this.elements.winModal?.querySelector('.mp-modal__dialog');
-
-        if (!(dialog instanceof HTMLElement)) {
-            return;
-        }
-
-        const focusable = Array.from(dialog.querySelectorAll(
-            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        )).filter((element) => element instanceof HTMLElement && !element.closest('[hidden], [inert]'));
-
-        if (focusable.length === 0) {
-            event.preventDefault();
-            dialog.focus({ preventScroll: true });
-            return;
-        }
-
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        const active = document.activeElement;
-
-        if (event.shiftKey && (active === first || !dialog.contains(active))) {
-            event.preventDefault();
-            last.focus();
-        } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
-            event.preventDefault();
-            first.focus();
-        }
-    }
-
-    closeModal() {
-        if (!this.elements.winModal || this.elements.winModal.hidden) {
-            return;
-        }
-
-        this.elements.winModal.hidden = true;
-        document.documentElement.classList.remove('mp-modal-open');
-        document.body.classList.remove('mp-modal-open');
-        this.elements.confetti?.replaceChildren();
-
-        if (this.activeBeforeModal instanceof HTMLElement) {
-            this.activeBeforeModal.focus();
-        }
-
-        this.activeBeforeModal = null;
+        this.updateActionState();
     }
 
     showEmptyState() {
