@@ -41,6 +41,7 @@
                         // The bare session page now returns a signed-in host here, so the
                         // link that opened it would lead back to this page.
                         ['label' => __('online-quiz.manage.open_join_page'), 'url' => $joinUrl, 'icon' => 'game'],
+                        ['label' => __('online-quiz.manage.hosted_reports_title'), 'url' => route('games.online-quiz.reports.index', ['locale' => app()->getLocale()]), 'icon' => 'trending-up'],
                     ],
                     'tabParam' => 'visibility',
                     'publicTab' => GameContentService::VISIBILITY_PUBLIC,

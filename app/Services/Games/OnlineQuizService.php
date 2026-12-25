@@ -15,6 +15,7 @@ use App\Support\MediaAssetReferences;
 use App\Support\MediaAssetUrl;
 use App\Support\MediaIdentifier;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -444,6 +445,21 @@ class OnlineQuizService
         abort_unless((int) $subject->user_id === (int) $user->getKey(), 403);
     }
 
+    public function ensureSessionHost(User $user, int $roomId): void
+    {
+        $room = DB::table('online_quiz_rooms')->where('id', $roomId)->first(['host_user_id']);
+
+        abort_if($room === null, 404);
+        abort_unless((int) $room->host_user_id === (int) $user->getKey(), 403);
+    }
+
+    public function deleteHostedSession(User $user, int $roomId): void
+    {
+        DB::transaction(fn () => $this->deleteSessionResults(
+            DB::table('online_quiz_rooms')->where('id', $roomId)->where('host_user_id', $user->getKey()),
+        ));
+    }
+
     public function createSubject(User $user, array $payload): OnlineQuizSubject
     {
         $subject = DB::transaction(function () use ($user, $payload): OnlineQuizSubject {
@@ -544,7 +560,13 @@ class OnlineQuizService
         DB::transaction(function () use ($subject): void {
             OnlineQuizSubject::query()->whereKey($subject->getKey())->lockForUpdate()->first(['id']);
 
-            $this->deleteSessionResults($subject);
+            $this->deleteSessionResults(
+                DB::table('online_quiz_rooms')
+                    ->where('subject_id', $subject->getKey())
+                    ->where(fn (QueryBuilder $rooms) => $rooms
+                        ->where('host_user_id', $subject->user_id)
+                        ->orWhereNull('host_user_id')),
+            );
 
             OnlineQuizQuestion::query()
                 ->where('subject_id', $subject->getKey())
@@ -565,10 +587,8 @@ class OnlineQuizService
         $this->flushSubjectCacheByUserId($userId);
     }
 
-    private function deleteSessionResults(OnlineQuizSubject $subject): void
+    private function deleteSessionResults(QueryBuilder $rooms): void
     {
-        $rooms = DB::table('online_quiz_rooms')->where('subject_id', $subject->getKey());
-
         foreach (['online_quiz_answers', 'online_quiz_room_question_stats', 'online_quiz_room_players'] as $table) {
             DB::table($table)->whereIn('room_id', (clone $rooms)->select('id'))->delete();
         }
