@@ -119,6 +119,10 @@ class OrganizationMemberController extends Controller
             // be resolved here; otherwise a rejected action still flashes success.
             $status = SeatStatus::normalize($member->seat_status);
 
+            if ($status !== SeatStatus::Removed) {
+                Gate::authorize('suspendOrResume', $member);
+            }
+
             match (true) {
                 $action === 'suspend' && $status === SeatStatus::Active => $this->seats->suspend($member),
                 $action === 'resume' && $status === SeatStatus::Suspended => $this->seats->resume($member),

@@ -99,6 +99,7 @@ return [
         'licence_mismatch' => 'Diese Zahlung gehört zu einer anderen Lizenz.',
         'invite_email_mismatch' => 'Diese Einladung gehört zu einer anderen E-Mail-Adresse. Melden Sie sich mit dem eingeladenen Konto an, um sie anzunehmen.',
         'seat_not_held' => 'Dieses Mitglied belegt keinen Platz.',
+        'seat_suspended' => 'Dieser Platz ist pausiert. Der Inhaber oder ein Administrator der Organisation kann ihn in der Mitgliederliste fortsetzen.',
         'personal_purchase_blocked' => 'Ihre Organisation bezahlt dieses Konto bereits, daher ist kein persönlicher Tarif möglich.',
         'seat_managed_by_licence' => 'Dieses Abonnement gehört zu einer Organisationslizenz und wird dort verwaltet.',
         'join_code_invalid' => 'Dieser Code ist ungültig.',
