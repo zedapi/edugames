@@ -261,11 +261,6 @@ class ReferralService
         }
     }
 
-    /**
-     * The referrer's row lock is the transaction's first read, so two invitees verified at the same
-     * moment are counted against the caps one after the other. Returns the referral only when this
-     * call qualified it; rewards are settled by the caller, after the commit.
-     */
     private function decide(Referral $pending, User $invitee): ?Referral
     {
         return DB::transaction(function () use ($pending, $invitee): ?Referral {

@@ -18,10 +18,7 @@ use Throwable;
 
 class AdminRequestPasswordReset extends RequestPasswordReset
 {
-    /**
-     * The account is looked up and mailed after the response, so the answer and its timing are the
-     * same for every address. A link that could not be sent is therefore reported to the log only.
-     */
+    // Looked up after the response: the answer is the same for every address.
     public function request(): void
     {
         try {

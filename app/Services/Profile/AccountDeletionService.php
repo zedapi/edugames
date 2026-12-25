@@ -744,10 +744,7 @@ class AccountDeletionService
         $this->deleteByIds('reading_passages', 'id', $passageIds);
     }
 
-    /**
-     * A public passage its author had deleted loses its text and cover but keeps its row: the
-     * probes cascade from the passage, and the ones other readers left on it are theirs.
-     */
+    // The row stays: other readers' results cascade from it.
     private function blankTrashedPublicPassages(int $userId): void
     {
         if (! $this->hasColumns('reading_passages', ['user_id', 'visibility', 'title', 'body', 'cover_media_id', 'deleted_at'])) {

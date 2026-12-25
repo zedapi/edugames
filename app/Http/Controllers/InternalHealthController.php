@@ -33,7 +33,6 @@ class InternalHealthController extends Controller
 
         $healthy = $db && $redis;
 
-        // Backlog and heartbeat never change the status: a deploy or a load balancer may read it.
         return response()->json(
             [
                 'db' => $db,
