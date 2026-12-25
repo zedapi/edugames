@@ -835,6 +835,8 @@ return [
             'payment.refund_settled_manually' => 'Pul qaytarish qo\'lda yakunlandi',
             'payment.refund_stale_confirmed' => 'To\'lov tizimidagi qaytarish tasdiqlandi',
             'payment.refund_abandoned' => 'Kutilayotgan qaytarishdan voz kechildi',
+            'payment.renewal_resolved' => 'Kutilayotgan karta uzaytirishi hal qilindi',
+            'payment.purchase_resolved' => 'Kutilayotgan karta to\'lovi hal qilindi',
             'payment.refund_request_approved' => 'Pul qaytarish so\'rovi tasdiqlandi',
             'payment.refund_request_rejected' => 'Pul qaytarish so\'rovi rad etildi',
             'subscription.granted' => 'Obuna berildi',

@@ -835,6 +835,8 @@ return [
             'payment.refund_settled_manually' => 'Refund settled manually',
             'payment.refund_stale_confirmed' => 'Provider refund confirmed',
             'payment.refund_abandoned' => 'Held refund abandoned',
+            'payment.renewal_resolved' => 'Held card renewal resolved',
+            'payment.purchase_resolved' => 'Held card payment resolved',
             'payment.refund_request_approved' => 'Refund request approved',
             'payment.refund_request_rejected' => 'Refund request rejected',
             'subscription.granted' => 'Subscription granted',
