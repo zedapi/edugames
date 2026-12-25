@@ -9,8 +9,10 @@ use App\Services\Billing\Webhooks\LemonSqueezyWebhookService;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Tests\Feature\Billing\LemonSqueezyTestSupport;
 
 uses(RefreshDatabase::class);
@@ -138,3 +140,40 @@ it('reads the provider\'s state outside the transaction that links the row', fun
 
     expect($levels)->toBe([$outside]);
 });
+
+it('keeps no signed provider link from the state it reads', function (string $status, string $stored): void {
+    $logged = [];
+    config()->set('logging.default', 'null');
+    Log::listen(function (MessageLogged $entry) use (&$logged): void {
+        $logged[] = [$entry->message, $entry->context];
+    });
+    lateLinkProviderHolds([
+        ...LATE_CANCELLED,
+        'status' => $status,
+        'urls' => [
+            'customer_portal' => 'https://edugames.lemonsqueezy.com/billing?signature=signed-portal',
+            'update_payment_method' => 'https://edugames.lemonsqueezy.com/subscription/1/payment-details?signature=signed-card',
+        ],
+    ]);
+    $intent = lateLinkIntent();
+    LemonSqueezyTestSupport::post($this, LemonSqueezyTestSupport::orderCreated($intent))->assertOk();
+    deliverRefusedState();
+
+    deliverLateCreated($intent)->assertOk()->assertJsonPath('result', 'subscription_linked');
+
+    $read = WebhookEvent::query()->where('external_event_id', 'lemon_squeezy:subscription_state_read:sub-late')->sole();
+    $kept = json_encode([
+        WebhookEvent::query()->pluck('payload'),
+        PaymentEvent::query()->pluck('context'),
+        PaymentIntent::query()->pluck('metadata'),
+        lateLinkRow()->getAttributes(),
+        $logged,
+    ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+    expect($read->status)->toBe($stored)
+        ->and(data_get($read->payload, 'data.attributes.status'))->toBe($status)
+        ->and($logged)->not->toBeEmpty()
+        ->and($kept)->not->toContain('signature=')
+        ->and($kept)->not->toContain('customer_portal')
+        ->and($kept)->not->toContain('update_payment_method');
+})->with(['applied' => ['cancelled', 'processed'], 'refused' => ['unknown_state', 'refused']]);
