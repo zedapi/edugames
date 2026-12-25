@@ -54,6 +54,8 @@ class DailyAnalyticsService
 
     public const GAME_PAGE_VIEW = 'page_view';
 
+    private const FOLD_BATCH_SIZE = 200;
+
     public const EVENT_CHECKOUT_START = 'checkout_start';
 
     public const EVENT_CHECKOUT_VIEWED = 'checkout_viewed';
@@ -729,68 +731,74 @@ class DailyAnalyticsService
         $visitors = $this->uniqueVisitorCounts($visitorKeys);
         $processed = 0;
 
-        DB::transaction(function () use ($fields, $visitors, $date, &$processed): void {
-            $liveContentSetIds = $this->existingIds('content_sets', array_map(
-                fn (string $field): int => (int) (explode('|', $field, 4)[3] ?? 0),
-                array_map('strval', array_keys($fields)),
-            ));
+        foreach (array_chunk($fields, self::FOLD_BATCH_SIZE, preserve_keys: true) as $batch) {
+            $processed += DB::transaction(function () use ($batch, $visitors, $date): int {
+                $folded = 0;
 
-            foreach ($fields as $field => $rawCount) {
-                $count = max(0, (int) $rawCount);
-                $uniqueVisitors = (int) ($visitors[$field] ?? 0);
+                $liveContentSetIds = $this->existingIds('content_sets', array_map(
+                    fn (string $field): int => (int) (explode('|', $field, 4)[3] ?? 0),
+                    array_map('strval', array_keys($batch)),
+                ));
 
-                if ($count === 0 && $uniqueVisitors === 0) {
-                    continue;
+                foreach ($batch as $field => $rawCount) {
+                    $count = max(0, (int) $rawCount);
+                    $uniqueVisitors = (int) ($visitors[$field] ?? 0);
+
+                    if ($count === 0 && $uniqueVisitors === 0) {
+                        continue;
+                    }
+
+                    [$context, $gameKey, $subjectKey, $contentSetId] = array_pad(explode('|', (string) $field, 4), 4, '');
+
+                    $contentSetId = isset($liveContentSetIds[(int) $contentSetId]) ? (int) $contentSetId : 0;
+                    $subjectKey = $this->normalizeSubjectKey($subjectKey);
+
+                    // The four columns of the identity unique key, and stat_date bound as a
+                    // Carbon: the date cast stores 'Y-m-d H:i:s', so a bare 'Y-m-d' matches
+                    // nothing on a text-affinity column and the re-flush inserts a duplicate.
+                    $row = DailyGameStat::query()
+                        ->where('game_context', $context)
+                        ->where('game_key', $gameKey)
+                        ->where('subject_key', $subjectKey)
+                        ->where('stat_date', $date)
+                        ->lockForUpdate()
+                        ->first();
+
+                    $existingCount = $row === null ? 0 : (int) $row->plays_count;
+                    $existingVisitors = $row === null ? 0 : (int) $row->unique_visitors;
+                    $delta = max(0, $count - $existingCount);
+
+                    if (! $row) {
+                        DailyGameStat::query()->create([
+                            'game_context' => $context,
+                            'game_key' => $gameKey,
+                            'subject_key' => $subjectKey,
+                            'content_set_id' => $contentSetId > 0 ? $contentSetId : null,
+                            'stat_date' => $date,
+                            'plays_count' => $count,
+                            'unique_visitors' => $uniqueVisitors,
+                        ]);
+                    } elseif ($count > $existingCount || $uniqueVisitors > $existingVisitors) {
+                        // Both counters carry the same max() semantics as the play total:
+                        // a sketch only grows through the day, so a later flush must never
+                        // lower a figure an earlier one already wrote.
+                        $row->forceFill([
+                            'content_set_id' => $contentSetId > 0 ? $contentSetId : $row->content_set_id,
+                            'plays_count' => max($existingCount, $count),
+                            'unique_visitors' => max($existingVisitors, $uniqueVisitors),
+                        ])->save();
+                    }
+
+                    if ($delta > 0 && $context === self::CONTEXT_CONTENT_SET && $contentSetId > 0) {
+                        ContentSet::query()->whereKey($contentSetId)->toBase()->increment('plays_count', $delta);
+                    }
+
+                    $folded += $delta;
                 }
 
-                [$context, $gameKey, $subjectKey, $contentSetId] = array_pad(explode('|', (string) $field, 4), 4, '');
-
-                $contentSetId = isset($liveContentSetIds[(int) $contentSetId]) ? (int) $contentSetId : 0;
-                $subjectKey = $this->normalizeSubjectKey($subjectKey);
-
-                // The four columns of the identity unique key, and stat_date bound as a
-                // Carbon: the date cast stores 'Y-m-d H:i:s', so a bare 'Y-m-d' matches
-                // nothing on a text-affinity column and the re-flush inserts a duplicate.
-                $row = DailyGameStat::query()
-                    ->where('game_context', $context)
-                    ->where('game_key', $gameKey)
-                    ->where('subject_key', $subjectKey)
-                    ->where('stat_date', $date)
-                    ->lockForUpdate()
-                    ->first();
-
-                $existingCount = $row === null ? 0 : (int) $row->plays_count;
-                $existingVisitors = $row === null ? 0 : (int) $row->unique_visitors;
-                $delta = max(0, $count - $existingCount);
-
-                if (! $row) {
-                    DailyGameStat::query()->create([
-                        'game_context' => $context,
-                        'game_key' => $gameKey,
-                        'subject_key' => $subjectKey,
-                        'content_set_id' => $contentSetId > 0 ? $contentSetId : null,
-                        'stat_date' => $date,
-                        'plays_count' => $count,
-                        'unique_visitors' => $uniqueVisitors,
-                    ]);
-                } elseif ($count > $existingCount || $uniqueVisitors > $existingVisitors) {
-                    // Both counters carry the same max() semantics as the play total:
-                    // a sketch only grows through the day, so a later flush must never
-                    // lower a figure an earlier one already wrote.
-                    $row->forceFill([
-                        'content_set_id' => $contentSetId > 0 ? $contentSetId : $row->content_set_id,
-                        'plays_count' => max($existingCount, $count),
-                        'unique_visitors' => max($existingVisitors, $uniqueVisitors),
-                    ])->save();
-                }
-
-                if ($delta > 0 && $context === self::CONTEXT_CONTENT_SET && $contentSetId > 0) {
-                    ContentSet::query()->whereKey($contentSetId)->toBase()->increment('plays_count', $delta);
-                }
-
-                $processed += $delta;
-            }
-        });
+                return $folded;
+            }, 3);
+        }
 
         return $processed;
     }
@@ -812,56 +820,62 @@ class DailyAnalyticsService
         $visitors = $this->uniqueVisitorCounts($visitorKeys);
         $processed = 0;
 
-        DB::transaction(function () use ($fields, $visitors, $date, &$processed): void {
-            foreach ($fields as $field => $rawCount) {
-                $count = max(0, (int) $rawCount);
+        foreach (array_chunk($fields, self::FOLD_BATCH_SIZE, preserve_keys: true) as $batch) {
+            $processed += DB::transaction(function () use ($batch, $visitors, $date): int {
+                $folded = 0;
 
-                if ($count === 0) {
-                    continue;
+                foreach ($batch as $field => $rawCount) {
+                    $count = max(0, (int) $rawCount);
+
+                    if ($count === 0) {
+                        continue;
+                    }
+
+                    [$context, $gameKey, $countryCode] = array_pad(explode('|', (string) $field, 3), 3, '');
+                    $context = trim($context);
+                    $gameKey = trim($gameKey);
+
+                    if ($context === '' || $gameKey === '') {
+                        continue;
+                    }
+
+                    $countryCode = $this->normalizeCountryCode($countryCode);
+                    $uniqueVisitors = (int) ($visitors[$field] ?? 0);
+
+                    $row = DailyGameCountryStat::query()
+                        ->where('stat_date', $date)
+                        ->where('game_context', $context)
+                        ->where('game_key', $gameKey)
+                        ->where('country_code', $countryCode)
+                        ->lockForUpdate()
+                        ->first();
+
+                    $existingCount = $row === null ? 0 : (int) $row->plays_count;
+                    $existingVisitors = $row === null ? 0 : (int) $row->unique_visitors;
+                    $delta = max(0, $count - $existingCount);
+
+                    if (! $row) {
+                        DailyGameCountryStat::query()->create([
+                            'stat_date' => $date,
+                            'game_context' => $context,
+                            'game_key' => $gameKey,
+                            'country_code' => $countryCode,
+                            'plays_count' => $count,
+                            'unique_visitors' => $uniqueVisitors,
+                        ]);
+                    } elseif ($count > $existingCount || $uniqueVisitors > $existingVisitors) {
+                        $row->forceFill([
+                            'plays_count' => max($existingCount, $count),
+                            'unique_visitors' => max($existingVisitors, $uniqueVisitors),
+                        ])->save();
+                    }
+
+                    $folded += $delta;
                 }
 
-                [$context, $gameKey, $countryCode] = array_pad(explode('|', (string) $field, 3), 3, '');
-                $context = trim($context);
-                $gameKey = trim($gameKey);
-
-                if ($context === '' || $gameKey === '') {
-                    continue;
-                }
-
-                $countryCode = $this->normalizeCountryCode($countryCode);
-                $uniqueVisitors = (int) ($visitors[$field] ?? 0);
-
-                $row = DailyGameCountryStat::query()
-                    ->where('stat_date', $date)
-                    ->where('game_context', $context)
-                    ->where('game_key', $gameKey)
-                    ->where('country_code', $countryCode)
-                    ->lockForUpdate()
-                    ->first();
-
-                $existingCount = $row === null ? 0 : (int) $row->plays_count;
-                $existingVisitors = $row === null ? 0 : (int) $row->unique_visitors;
-                $delta = max(0, $count - $existingCount);
-
-                if (! $row) {
-                    DailyGameCountryStat::query()->create([
-                        'stat_date' => $date,
-                        'game_context' => $context,
-                        'game_key' => $gameKey,
-                        'country_code' => $countryCode,
-                        'plays_count' => $count,
-                        'unique_visitors' => $uniqueVisitors,
-                    ]);
-                } elseif ($count > $existingCount || $uniqueVisitors > $existingVisitors) {
-                    $row->forceFill([
-                        'plays_count' => max($existingCount, $count),
-                        'unique_visitors' => max($existingVisitors, $uniqueVisitors),
-                    ])->save();
-                }
-
-                $processed += $delta;
-            }
-        });
+                return $folded;
+            }, 3);
+        }
 
         return $processed;
     }
@@ -877,53 +891,59 @@ class DailyAnalyticsService
 
         $processed = 0;
 
-        DB::transaction(function () use ($fields, $date, &$processed): void {
-            $liveUserIds = $this->existingIds('users', array_map(
-                fn (string $field): int => (int) (explode('|', $field, 4)[1] ?? 0),
-                array_map('strval', array_keys($fields)),
-            ));
+        foreach (array_chunk($fields, self::FOLD_BATCH_SIZE, preserve_keys: true) as $batch) {
+            $processed += DB::transaction(function () use ($batch, $date): int {
+                $folded = 0;
 
-            foreach ($fields as $field => $rawCount) {
-                $count = max(0, (int) $rawCount);
+                $liveUserIds = $this->existingIds('users', array_map(
+                    fn (string $field): int => (int) (explode('|', $field, 4)[1] ?? 0),
+                    array_map('strval', array_keys($batch)),
+                ));
 
-                if ($count === 0) {
-                    continue;
+                foreach ($batch as $field => $rawCount) {
+                    $count = max(0, (int) $rawCount);
+
+                    if ($count === 0) {
+                        continue;
+                    }
+
+                    [$actorKey, $userId, $eventKey, $contextKey] = array_pad(explode('|', (string) $field, 4), 4, '');
+                    $userId = isset($liveUserIds[(int) $userId]) ? (int) $userId : 0;
+                    $contextKey = $this->normalizeSubjectKey($contextKey);
+
+                    $row = DailyUserActivityStat::query()
+                        ->where('stat_date', $date)
+                        ->where('actor_key', $actorKey)
+                        ->where('event_key', $eventKey)
+                        ->where('context_key', $contextKey)
+                        ->lockForUpdate()
+                        ->first();
+
+                    $existingCount = (int) ($row?->total_count ?? 0);
+                    $delta = max(0, $count - $existingCount);
+
+                    if (! $row) {
+                        DailyUserActivityStat::query()->create([
+                            'stat_date' => $date,
+                            'actor_key' => $actorKey,
+                            'user_id' => $userId > 0 ? $userId : null,
+                            'event_key' => $eventKey,
+                            'context_key' => $contextKey,
+                            'total_count' => $count,
+                        ]);
+                    } elseif ($count > $existingCount) {
+                        $row->forceFill([
+                            'user_id' => $userId > 0 ? $userId : $row->user_id,
+                            'total_count' => $count,
+                        ])->save();
+                    }
+
+                    $folded += $delta;
                 }
 
-                [$actorKey, $userId, $eventKey, $contextKey] = array_pad(explode('|', (string) $field, 4), 4, '');
-                $userId = isset($liveUserIds[(int) $userId]) ? (int) $userId : 0;
-                $contextKey = $this->normalizeSubjectKey($contextKey);
-
-                $row = DailyUserActivityStat::query()
-                    ->where('stat_date', $date)
-                    ->where('actor_key', $actorKey)
-                    ->where('event_key', $eventKey)
-                    ->where('context_key', $contextKey)
-                    ->lockForUpdate()
-                    ->first();
-
-                $existingCount = (int) ($row?->total_count ?? 0);
-                $delta = max(0, $count - $existingCount);
-
-                if (! $row) {
-                    DailyUserActivityStat::query()->create([
-                        'stat_date' => $date,
-                        'actor_key' => $actorKey,
-                        'user_id' => $userId > 0 ? $userId : null,
-                        'event_key' => $eventKey,
-                        'context_key' => $contextKey,
-                        'total_count' => $count,
-                    ]);
-                } elseif ($count > $existingCount) {
-                    $row->forceFill([
-                        'user_id' => $userId > 0 ? $userId : $row->user_id,
-                        'total_count' => $count,
-                    ])->save();
-                }
-
-                $processed += $delta;
-            }
-        });
+                return $folded;
+            }, 3);
+        }
 
         return $processed;
     }
