@@ -70,6 +70,21 @@ const brokenWords = (page) => page.evaluate((css) => [...document.querySelectorA
     return bad;
 }), ACTIONS);
 
+const recordMedia = (page) => page.addInitScript(() => {
+    window.__media = {};
+    Object.defineProperty(HTMLMediaElement.prototype, 'readyState', { configurable: true, get: () => 4 });
+
+    for (const call of ['play', 'pause']) {
+        HTMLMediaElement.prototype[call] = function () {
+            (window.__media[this.id] ||= []).push(call);
+
+            return Promise.resolve();
+        };
+    }
+});
+
+const media = (page, id) => page.evaluate((key) => window.__media[key] ?? [], id);
+
 async function setLanguage(page, locale) {
     await page.evaluate((name) => window.i18n.selectLanguage(name), locale);
     await expect(page.locator('#playAgainText')).toHaveText(PLAY_AGAIN[locale]);
@@ -83,15 +98,15 @@ for (const [width, height] of [[320, 568], [390, 844], [568, 320], [740, 360], [
             await openRound(page, { notice: true });
             await winRound(page);
             await expect(winner(page)).toBeVisible();
-            await expect(page.locator('#homeBtn')).toBeHidden();
+            await expect(page.locator('#homeBtn')).toBeVisible();
             await expect(page.locator('#cookieConsentBanner')).toBeHidden();
             await page.waitForTimeout(400);
 
             for (const locale of Object.keys(PLAY_AGAIN)) {
                 await setLanguage(page, locale);
 
-                const actions = await insideTheScreen(page, `${ACTIONS}, #viewSettingsBtn, #langToggle`);
-                expect(actions.length, locale).toBeGreaterThanOrEqual(8);
+                const actions = await insideTheScreen(page, `${ACTIONS}, #homeBtn, #viewSettingsBtn, #langToggle`);
+                expect(actions.length, locale).toBeGreaterThanOrEqual(9);
                 expect(actions.filter((action) => ! action.whole || ! action.reached), locale).toEqual([]);
                 expect(await brokenWords(page), locale).toEqual([]);
                 expect(await farIcons(page), locale).toEqual([]);
@@ -115,11 +130,31 @@ for (const [width, height] of [[320, 568], [390, 844], [568, 320], [740, 360], [
                 await page.locator('#viewSettingsBtn').click();
                 await expect(page.locator('#viewControlsPanel')).toBeVisible();
 
-                const row = await page.locator('#viewControlsPanel').evaluate((node) => node.getBoundingClientRect().toJSON());
-                const texts = await boxes(page, `${WINDOW} .game-result__score, ${WINDOW} .game-result__team-name, ${WINDOW} [data-result-title]`);
-                expect(texts).toHaveLength(5);
-                expect(texts.filter((text) => text.bottom > row.top && text.top < row.bottom && text.right > row.left)).toEqual([]);
-                expect(row.bottom).toBeLessThanOrEqual(height);
+                await expect(page.locator('#viewControls')).toHaveClass(/is-open/);
+                await page.waitForTimeout(400);
+
+                const card = await page.locator('#viewControlsPanel').evaluate((node) => ({
+                    ...node.getBoundingClientRect().toJSON(),
+                    scrolls: node.scrollHeight > node.clientHeight + 1,
+                }));
+                expect(card.top).toBeGreaterThanOrEqual(0);
+                expect(card.left).toBeGreaterThanOrEqual(0);
+                expect(card.right).toBeLessThanOrEqual(width);
+                expect(card.bottom).toBeLessThanOrEqual(height);
+
+                if (height >= 340) {
+                    expect(card.scrolls).toBe(false);
+                }
+
+                const controls = await page.locator('#viewControlsPanel button:visible').evaluateAll((nodes) => nodes.map((node) => {
+                    node.scrollIntoView({ block: 'nearest' });
+                    const box = node.getBoundingClientRect();
+                    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+
+                    return { id: node.id, reached: node.contains(hit), whole: box.top >= 0 && box.left >= 0 && box.bottom <= window.innerHeight && box.right <= window.innerWidth };
+                }));
+                expect(controls.length).toBeGreaterThanOrEqual(7);
+                expect(controls.filter((control) => ! control.reached || ! control.whole)).toEqual([]);
             }
         });
     });
@@ -128,12 +163,11 @@ for (const [width, height] of [[320, 568], [390, 844], [568, 320], [740, 360], [
 test.describe('the end of a round', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-    test('shows the film first, then the numbers of the round with the clock standing', async ({ page }) => {
+    test('opens at once over the winner\'s film, with the numbers of the round and the clock standing', async ({ page }) => {
+        await recordMedia(page);
         await openRound(page);
         await winRound(page);
-        await expect(winner(page)).toBeHidden();
-        await expect(page.locator('#leftPanel, .panel-left').first()).toContainText('Ko\'k jamoa');
-        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+        await expect(winner(page)).toBeVisible({ timeout: 500 });
 
         await expect(page.getByRole('dialog', { name: 'Ko\'k jamoa' })).toBeVisible();
         await expect(winner(page)).toHaveAttribute('data-tone', 'won');
@@ -141,7 +175,9 @@ test.describe('the end of a round', () => {
         expect(shown).toEqual([await page.locator('#leftScore').textContent(), await page.locator('#rightScore').textContent()].map((text) => text.trim()));
         expect(Number(shown[0])).toBeGreaterThan(0);
 
-        expect(await page.locator('#ropeVideo, #blueWinVideo, #redWinVideo').evaluateAll((films) => films.every((film) => film.paused))).toBe(true);
+        await expect(page.locator('#blueWinVideo')).toBeVisible();
+        expect((await media(page, 'blueWinVideo')).at(-1)).toBe('play');
+        expect(await media(page, 'redWinVideo')).not.toContain('play');
 
         const clock = () => page.locator('.timer-display').textContent();
         const before = await clock();
@@ -153,7 +189,7 @@ test.describe('the end of a round', () => {
         await openRound(page);
         await winRound(page);
         await expect(winner(page)).toBeVisible({ timeout: 3_000 });
-        await page.waitForTimeout(300);
+        await page.waitForTimeout(700);
         await page.locator('#playAgainBtn').tap();
 
         await expect(winner(page)).toBeHidden();
@@ -168,7 +204,7 @@ test.describe('the end of a round', () => {
         await openRound(page);
         await winRound(page);
         await expect(winner(page)).toBeVisible({ timeout: 3_000 });
-        await page.waitForTimeout(300);
+        await page.waitForTimeout(700);
         await page.locator('#openSettingsBtn').tap();
 
         await expect(winner(page)).toBeHidden();
@@ -361,15 +397,15 @@ test.describe('the end of a round', () => {
         expect(trophy.y).toBeGreaterThanOrEqual(notice.y + notice.height);
     });
 
-    test('does not open over the settings when the round was refused during the film', async ({ page }) => {
+    test('leaves the settings and the gate, and no result window, when the refusal arrives after it opened', async ({ page }) => {
         let answerStart;
         const start = new Promise((resolve) => { answerStart = resolve; });
         await openRound(page, { server: { start: () => start, results: () => ({ body: {} }) } });
         await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 500 });
         answerStart({ status: 403, body: { code: 'guest_round_quota', guest_gate: STATE } });
         await expect(page.locator('#startScreen')).toBeVisible();
         await expect(page.locator('[data-guest-gate-dialog]')).toBeVisible();
-        await page.waitForTimeout(2_200);
         await expect(winner(page)).toBeHidden();
     });
 
@@ -395,14 +431,15 @@ test.describe('the end of a round', () => {
     });
 
     for (const toggle of ['#langToggle', '#viewSettingsBtn']) {
-        test(`takes the keyboard when ${toggle} was left open during the film`, async ({ page }) => {
+        test(`closes ${toggle}, open when the clock runs out, and takes the keyboard`, async ({ page }) => {
+            await page.clock.install();
             await openRound(page);
-            await winRound(page);
             await page.locator(toggle).click();
             await expect(page.locator(toggle)).toHaveAttribute('aria-expanded', 'true');
             await expect(winner(page)).toBeHidden();
 
-            await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+            await page.clock.fastForward(61_000);
+            await expect(winner(page)).toBeVisible({ timeout: 2_000 });
             await expect(page.locator(toggle)).toHaveAttribute('aria-expanded', 'false');
             await expect(page.locator('#playAgainBtn')).toBeFocused();
         });
@@ -455,7 +492,7 @@ test.describe('the end of a round', () => {
 
         await winRound(page);
         await expect(page.locator('#playAgainBtn')).toBeFocused({ timeout: 3_000 });
-        await page.waitForTimeout(300);
+        await page.waitForTimeout(700);
         await pressTwice(page, '#playAgainBtn');
         await expect(page.locator('#countdown')).toBeHidden({ timeout: 8_000 });
         expect(starts).toHaveLength(2);
@@ -475,7 +512,7 @@ test.describe('the end of a round', () => {
             await winRound(page);
             await expect(page.locator('#playAgainBtn')).toBeFocused({ timeout: 3_000 });
             await expect(page.locator('#playAgainBtn')).toBeEnabled();
-            await page.waitForTimeout(300);
+            await page.waitForTimeout(700);
             await page.keyboard.press('Enter');
             await expect(winner(page)).toBeHidden();
             await expect.poll(() => starts.length).toBe(2);
@@ -504,7 +541,7 @@ test.describe('the end of a round', () => {
         await openRound(page, { server });
         await winRound(page);
         await expect(page.locator('#playAgainBtn')).toBeFocused({ timeout: 3_000 });
-        await page.waitForTimeout(300);
+        await page.waitForTimeout(700);
         await page.locator('#playAgainBtn').tap();
         await expect.poll(() => starts.length).toBe(2);
         starts[0](token('a'));
@@ -525,13 +562,16 @@ test.describe('the end of a round', () => {
                 if (! root.hidden) {
                     observer.disconnect();
                     document.querySelector('#playAgainBtn').click();
-                    window.pressed = true;
+                    setTimeout(() => {
+                        document.querySelector('#playAgainBtn').click();
+                        window.pressed = true;
+                    }, 400);
                 }
             }).observe(document.querySelector('#winnerDisplay'), { attributes: true });
         });
         await winRound(page);
         await page.waitForFunction(() => window.pressed, null, { timeout: 5_000 });
-        await page.waitForTimeout(400);
+        await page.waitForTimeout(200);
         await expect(winner(page)).toBeVisible();
     });
 
@@ -554,6 +594,7 @@ test.describe('the end of a round', () => {
     });
 
     test('has no trophy, no film and no wait when nobody won', async ({ page }) => {
+        await recordMedia(page);
         await page.clock.install();
         await openRound(page);
         await page.clock.fastForward(61_000);
@@ -563,14 +604,18 @@ test.describe('the end of a round', () => {
         await expect(winner(page)).toHaveAttribute('data-tone', 'finished');
         await expect(winner(page).locator('.game-result__trophy')).toBeHidden();
         await expect(winner(page).locator('[data-result-title]')).toHaveText('DURRANG');
+        expect((await media(page, 'ropeVideo')).at(-1)).toBe('pause');
+        expect(await media(page, 'blueWinVideo')).not.toContain('play');
     });
 
     test('opens at once and without confetti for a visitor who wants less motion', async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'reduce' });
+        await recordMedia(page);
         await openRound(page);
         await winRound(page);
         await expect(winner(page)).toBeVisible({ timeout: 400 });
         await page.waitForTimeout(300);
+        expect(await media(page, 'blueWinVideo')).not.toContain('play');
         expect(await page.locator('.confetti').count()).toBe(0);
         expect(await page.locator(OFFER).evaluate((node) => getComputedStyle(node).animationName)).toBe('none');
     });

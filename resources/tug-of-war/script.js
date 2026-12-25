@@ -14,7 +14,6 @@ import {
 } from "./storage-keys.js";
 
 const MIN_TARGET_CSS_PX = 24;
-const WIN_FILM_MS = 1800;
 const OPEN_CONTROLS =
   '.view-controls [aria-expanded="true"], .tug-audio-trigger[aria-expanded="true"]';
 const SIDEWAYS_PHONE_QUERY =
@@ -122,7 +121,6 @@ class TugOfWarGame {
       volumeMaxPercent: this.config.audio.maxPercent,
       isMuted: this.getSavedMuteState(),
       musicActive: false,
-      audioPanelOpen: false,
       viewControlsOpen: false,
       pendingAutoStartZoom: false,
 
@@ -153,7 +151,6 @@ class TugOfWarGame {
     this.countdownInterval = null;
     this.countdownTimeout = null;
     this.countdownReadyTimeout = null;
-    this.audioPanelTimer = null;
     this.viewControlsHideTimer = null;
     this.viewportRefreshTimer = null;
     this.feedbackAudios = {};
@@ -305,6 +302,7 @@ class TugOfWarGame {
       zoomInBtn: document.getElementById("zoomInBtn"),
       zoomLabel: document.getElementById("zoomLabel"),
       fullscreenBtn: document.getElementById("fullscreenBtn"),
+      settingsCloseBtn: document.getElementById("settingsCloseBtn"),
     };
     this.resultWindow = createResultWindow(
       document.getElementById("winnerDisplay"),
@@ -313,6 +311,7 @@ class TugOfWarGame {
         beside: () => [
           ...document.querySelectorAll("#viewSettingsBtn, #langToggle"),
         ],
+        pressGuardMs: 600,
       },
     );
   }
@@ -447,6 +446,25 @@ class TugOfWarGame {
       this.bindTouchActivation(btn);
     });
 
+    const pressFeedback = (event) => {
+      if (event.type === "click" && event.detail !== 0) return;
+
+      const button = event.target.closest?.(".quiz-btn, .key-btn, .compare-btn");
+      if (!button || button.disabled || this.prefersReducedMotion()) return;
+
+      button.animate(
+        [
+          { scale: 1, filter: "brightness(1)" },
+          { scale: 0.93, filter: "brightness(0.94)", offset: 0.4 },
+          { scale: 1, filter: "brightness(1)" },
+        ],
+        { duration: 180, easing: "ease-out" },
+      );
+    };
+    ["pointerdown", "click"].forEach((type) => {
+      this.elements.gameBoard?.addEventListener(type, pressFeedback, true);
+    });
+
     const onViewportChange = () => this.scheduleViewportRefresh();
     window.addEventListener("resize", onViewportChange);
     window.addEventListener("orientationchange", onViewportChange);
@@ -530,7 +548,6 @@ class TugOfWarGame {
     this.autoFitAllProblemTexts();
     this.autoFitAllOptionTexts();
     this.syncViewControlsMode();
-    this.syncAudioPanelMode();
   }
 
   refreshI18nUi() {
@@ -1207,41 +1224,44 @@ class TugOfWarGame {
     this.elements.fullscreenBtn?.addEventListener("click", () =>
       this.toggleFullscreen(),
     );
+    this.elements.settingsCloseBtn?.addEventListener("click", () =>
+      this.setViewControlsOpen(false),
+    );
+
+    const fromMusicDrawer = (event) =>
+      event.composedPath().some((node) => node.classList?.contains("tug-audio-drawer"));
 
     document.addEventListener("click", (event) => {
       if (
         this.state.viewControlsOpen &&
-        !this.elements.viewControls?.contains(event.target)
+        !this.elements.viewControls?.contains(event.target) &&
+        !fromMusicDrawer(event)
       ) {
         this.setViewControlsOpen(false);
-      }
-
-      if (!this.state.audioPanelOpen || !this.isCompactAudioMode()) return;
-      if (!this.elements.viewControls?.contains(event.target)) {
-        this.setAudioPanelOpen(false);
       }
     });
 
     document.addEventListener("keydown", (event) => {
       if (event.key === "Tab" && this.isSetupDialogOpen()) {
         this.trapSetupDialogFocus(event);
-        return;
-      }
-
-      if (event.key === "Escape" && this.state.viewControlsOpen) {
-        this.setViewControlsOpen(false);
-      }
-      if (event.key === "Escape" && this.state.audioPanelOpen) {
-        this.setAudioPanelOpen(false);
       }
     });
+
+    document.addEventListener("keydown", (event) => {
+      if (
+        event.key === "Escape" &&
+        this.state.viewControlsOpen &&
+        !document.body.classList.contains("tug-audio-drawer-open")
+      ) {
+        this.setViewControlsOpen(false);
+      }
+    }, true);
 
     this.syncBackgroundMusicSettings();
     this.updateVolumeControls();
     this.updateZoomControls();
     this.updateFullscreenIcon();
     this.syncViewControlsMode();
-    this.syncAudioPanelMode();
   }
 
   isSetupDialogOpen() {
@@ -1403,7 +1423,7 @@ class TugOfWarGame {
 
     viewControls.classList.remove("is-open");
     viewControls.classList.add("is-collapsed");
-    this.setAudioPanelOpen(false);
+    if (panel.contains(document.activeElement)) settingsBtn.focus({ preventScroll: true });
     this.hideViewControlsPanelAfterCollapse(panel);
   }
 
@@ -1444,73 +1464,9 @@ class TugOfWarGame {
     }
   }
 
-  isCompactAudioMode() {
-    if (window.matchMedia) {
-      return (
-        window.matchMedia("(max-width: 820px)").matches ||
-        window.matchMedia("(hover: none) and (pointer: coarse)").matches
-      );
-    }
-    return window.innerWidth <= 820;
-  }
-
-  syncAudioPanelMode() {
-    const viewControls = this.elements.viewControls;
-    const toggleBtn = this.elements.audioToggleBtn;
-    if (!viewControls || !toggleBtn) return;
-
-    const compact = this.isCompactAudioMode();
-    viewControls.classList.toggle("is-audio-compact", compact);
-
-    if (!compact && this.state.audioPanelOpen) {
-      this.state.audioPanelOpen = false;
-      viewControls.classList.remove("audio-open");
-      window.clearTimeout(this.audioPanelTimer);
-      this.audioPanelTimer = null;
-    }
-
-    if (compact) {
-      toggleBtn.setAttribute(
-        "aria-expanded",
-        this.state.audioPanelOpen ? "true" : "false",
-      );
-    } else {
-      toggleBtn.removeAttribute("aria-expanded");
-    }
-  }
-
-  setAudioPanelOpen(open) {
-    const viewControls = this.elements.viewControls;
-    const toggleBtn = this.elements.audioToggleBtn;
-    if (!viewControls || !toggleBtn) return;
-
-    if (open && !this.state.viewControlsOpen) {
-      this.setViewControlsOpen(true);
-    }
-
-    const shouldOpen = !!open && this.isCompactAudioMode();
-    this.state.audioPanelOpen = shouldOpen;
-    viewControls.classList.toggle("audio-open", shouldOpen);
-    if (this.isCompactAudioMode()) {
-      toggleBtn.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
-    } else {
-      toggleBtn.removeAttribute("aria-expanded");
-    }
-
-    window.clearTimeout(this.audioPanelTimer);
-    this.audioPanelTimer = null;
-
-    if (shouldOpen) {
-      this.audioPanelTimer = window.setTimeout(() => {
-        this.setAudioPanelOpen(false);
-      }, 2800);
-    }
-  }
-
   changeVolume(deltaPercent) {
     const next = this.state.volumePercent + deltaPercent;
     this.setVolume(next, { unmute: true });
-    this.setAudioPanelOpen(true);
   }
 
   setVolume(percent, options = {}) {
@@ -1537,11 +1493,6 @@ class TugOfWarGame {
   }
 
   toggleMute() {
-    if (this.isCompactAudioMode() && !this.state.audioPanelOpen) {
-      this.setAudioPanelOpen(true);
-      return;
-    }
-
     const willMute = !this.state.isMuted;
     this.state.isMuted = willMute;
 
@@ -1552,7 +1503,6 @@ class TugOfWarGame {
     this.persistAudioSettings();
     this.syncBackgroundMusicSettings();
     this.updateVolumeControls();
-    this.setAudioPanelOpen(true);
 
     if (this.state.musicActive) this.playBackgroundMusic();
   }
@@ -1638,7 +1588,6 @@ class TugOfWarGame {
     const effectivePercent = this.state.isMuted ? 0 : this.state.volumePercent;
     const labelMute = i18n.t("muteSound");
     const labelUnmute = i18n.t("unmuteSound");
-    const labelSoundPanel = i18n.t("soundControlsLabel");
     const labelVolDown = i18n.t("volumeDown");
     const labelVolUp = i18n.t("volumeUp");
 
@@ -1650,13 +1599,7 @@ class TugOfWarGame {
     if (toggleBtn) {
       toggleBtn.dataset.audioState = effectivePercent <= 0 ? "off" : "on";
       toggleBtn.classList.toggle("is-active", effectivePercent <= 0);
-      const compact = this.isCompactAudioMode();
-      const toggleLabel =
-        compact && !this.state.audioPanelOpen
-          ? labelSoundPanel
-          : effectivePercent <= 0
-          ? labelUnmute
-          : labelMute;
+      const toggleLabel = effectivePercent <= 0 ? labelUnmute : labelMute;
       toggleBtn.setAttribute("aria-label", toggleLabel);
       toggleBtn.setAttribute("title", toggleLabel);
       toggleBtn.setAttribute(
@@ -1800,14 +1743,8 @@ class TugOfWarGame {
 
     btn.dataset.fullscreenState = isFs ? "exit" : "enter";
 
-    btn.setAttribute(
-      "aria-label",
-      isFs ? i18n.t("exitFullscreen") : i18n.t("enterFullscreen"),
-    );
-    btn.setAttribute(
-      "title",
-      isFs ? i18n.t("exitFullscreen") : i18n.t("enterFullscreen"),
-    );
+    btn.setAttribute("aria-checked", isFs ? "true" : "false");
+    btn.hidden = !document.fullscreenEnabled;
   }
 
   disableCopyPaste() {
@@ -2251,8 +2188,6 @@ class TugOfWarGame {
   }
 
   hideWinnerDisplay() {
-    window.clearTimeout(this.resultTimer);
-    this.resultTimer = null;
     this.resultWindow?.close();
 
     if (this.elements.gameBoard) {
@@ -3212,25 +3147,19 @@ class TugOfWarGame {
       this.submitCompletedRound(result, reason);
     }
 
-    if (!hasWinner || this.prefersReducedMotion()) {
-      this.openResultWindow(result);
-      return;
+    if (hasWinner && !this.prefersReducedMotion()) {
+      this.triggerConfetti();
     }
 
-    this.triggerConfetti();
-    this.resultTimer = window.setTimeout(
-      () => this.openResultWindow(result),
-      WIN_FILM_MS,
-    );
+    this.openResultWindow(result);
   }
 
   openResultWindow(result) {
-    this.resultTimer = null;
     this.setViewControlsOpen(false);
     i18n.closeLangMenu?.();
     document.body.classList.add("is-tug-result-open");
     this.resultWindow?.open(this.resultSummary(result));
-    this.pauseFilms();
+    if (!result.winnerSide || this.prefersReducedMotion()) this.pauseFilms();
     this.flushGuestGate();
   }
 
@@ -4283,7 +4212,7 @@ class TugOfWarGame {
       video.style.display = "block";
       try {
         video.currentTime = 0;
-        if (!this.resultWindow?.isOpen) video.play().catch(() => {});
+        if (!this.prefersReducedMotion()) video.play().catch(() => {});
       } catch (_) {}
     };
 

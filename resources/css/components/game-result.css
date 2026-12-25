@@ -15,7 +15,7 @@
     max(var(--result-pad-inline), env(safe-area-inset-right))
     var(--result-pad-bottom)
     max(var(--result-pad-inline), env(safe-area-inset-left));
-  background: rgba(11, 18, 32, 0.92);
+  background: rgba(11, 18, 32, 0.8);
   color: #fff;
   outline: none;
 }
@@ -103,7 +103,7 @@ body:has(.game-result:not([hidden])) .edugames-cookie-consent {
   padding: 12px 10px 10px;
   border: 2px solid var(--result-team);
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(11, 18, 32, 0.5);
 }
 
 .game-result__team--1 {
@@ -154,7 +154,7 @@ body:has(.game-result:not([hidden])) .edugames-cookie-consent {
   padding: 8px 12px;
   border: 1px solid rgba(255, 255, 255, 0.42);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(11, 18, 32, 0.5);
   color: #fff;
   font: inherit;
   font-size: 15px;
@@ -168,7 +168,7 @@ body:has(.game-result:not([hidden])) .edugames-cookie-consent {
 
 .game-result__action:hover {
   border-color: rgba(255, 255, 255, 0.7);
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .game-result__action:focus-visible,
@@ -239,7 +239,7 @@ body:has(.game-result:not([hidden])) .edugames-cookie-consent {
   padding: 10px 10px 10px 12px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(11, 18, 32, 0.5);
   text-align: left;
   animation: game-result-offer-in 0.3s ease-out 0.4s backwards;
   transition: opacity 0.24s ease;
@@ -320,7 +320,7 @@ body:has(.game-result:not([hidden])) .edugames-cookie-consent {
   padding: 0 14px;
   border: 1px solid rgba(255, 255, 255, 0.42);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(11, 18, 32, 0.5);
   color: #fff;
   font-size: 16px;
   font-weight: 600;
@@ -330,7 +330,7 @@ body:has(.game-result:not([hidden])) .edugames-cookie-consent {
 
 .game-result__create:hover {
   border-color: rgba(255, 255, 255, 0.7);
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .game-result__create:focus-visible {

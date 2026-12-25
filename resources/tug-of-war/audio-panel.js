@@ -516,12 +516,13 @@ import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
     trigger.setAttribute("aria-haspopup", "dialog");
     trigger.setAttribute("aria-expanded", "false");
     trigger.innerHTML =
-      '<span class="tug-audio-trigger__icon">' + iconMarkup("music") + "</span>" +
+      '<span class="tug-audio-trigger__icon game-settings__tile game-settings__tile--music" aria-hidden="true">' + iconMarkup("music") + "</span>" +
       '<span class="tug-audio-trigger__text">' +
       '  <strong data-audio-trigger-label></strong>' +
       '  <small data-audio-trigger-meta></small>' +
       "</span>" +
-      '<span class="tug-audio-trigger__count" data-audio-trigger-count></span>';
+      '<span class="tug-audio-trigger__count" data-audio-trigger-count></span>' +
+      '<span class="tug-audio-trigger__chevron" aria-hidden="true">' + iconMarkup("chevron-right") + "</span>";
 
     var drawer = document.createElement("div");
     drawer.className = "tug-audio-drawer";

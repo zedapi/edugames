@@ -14,12 +14,15 @@
                   the game's own control buttons; omit for games whose control
                   size is responsive — those set --game-bg-trigger-size in CSS.
       $radius     optional trigger corner radius to match those controls.
+      $inline     true lays the swatches out in place, with no trigger button
+                  and no popup, for a panel that already is the dialog.
 --}}
 @php
     use App\Support\GameBackground;
 
     $bgTailwind = (bool) ($tailwind ?? false);
     $bgDirection = ($direction ?? 'down') === 'up' ? 'up' : 'down';
+    $bgInline = (bool) ($inline ?? false);
     $bgOptions = GameBackground::options();
 
     $bgTriggerVars = collect([
@@ -27,7 +30,8 @@
         '--game-bg-trigger-radius' => $radius ?? null,
     ])->filter()->map(fn ($value, $prop) => $prop.': '.$value)->implode('; ');
 @endphp
-<div class="game-bg-picker game-bg-picker--{{ $bgDirection }}" data-game-bg-picker @if ($bgTriggerVars !== '') style="{{ $bgTriggerVars }}" @endif>
+<div class="game-bg-picker game-bg-picker--{{ $bgDirection }}{{ $bgInline ? ' game-bg-picker--inline' : '' }}" data-game-bg-picker @if ($bgTriggerVars !== '') style="{{ $bgTriggerVars }}" @endif>
+@if (! $bgInline)
     <button
         type="button"
         class="game-bg-trigger"
@@ -49,8 +53,13 @@
         @endif
     </button>
 
+@endif
+@if ($bgInline)
+    <div data-game-bg-panel>
+@else
     <div class="game-bg-panel" id="gameBgPanel" data-game-bg-panel role="dialog" aria-label="{{ __('game_background.title') }}" hidden>
         <p class="game-bg-panel__title">{{ __('game_background.title') }}</p>
+@endif
         <div class="game-bg-swatches" role="group" aria-label="{{ __('game_background.title') }}">
             @foreach ($bgOptions as $bgId => $bgOption)
                 @php
@@ -148,6 +157,7 @@
             mark(id);
         }
 
+@if (! $bgInline)
         function open() {
             panel.hidden = false;
             toggle.setAttribute('aria-expanded', 'true');
@@ -163,12 +173,14 @@
             panel.hidden ? open() : close();
         });
 
+@endif
         swatches.forEach(function (swatch) {
             swatch.addEventListener('click', function () {
                 apply(swatch.getAttribute('data-game-bg-value'));
             });
         });
 
+@if (! $bgInline)
         document.addEventListener('click', function (event) {
             if (!root.contains(event.target)) {
                 close();
@@ -181,6 +193,7 @@
             }
         });
 
+@endif
         mark(currentId());
     })();
 </script>

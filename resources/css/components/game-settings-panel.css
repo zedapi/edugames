@@ -1,0 +1,464 @@
+.view-controls.view-controls--card {
+  --gvc-fg: var(--color-brand-500, #465fff);
+  --gvc-radius: 12px;
+  --gvc-radius-sm: 12px;
+  --gvc-surface: #fff;
+  --gvc-surface-strong: #fff;
+  --gvc-border: var(--color-gray-200, #e4e7ec);
+  --settings-ground: #fff;
+  --settings-line: var(--color-gray-200, #e4e7ec);
+  --settings-word: var(--color-gray-900, #101828);
+  --settings-second: var(--color-gray-600, #475467);
+  --settings-control: var(--color-gray-700, #344054);
+  --settings-hover: var(--color-gray-100, #f2f4f7);
+  --settings-ring: var(--color-brand-500, #465fff);
+  --settings-tone-sound: #137a3f;
+  --settings-tone-size: #7a2fd0;
+  --settings-tone-screen: #b4470a;
+  --settings-tone-music: #c2185b;
+  --settings-tone-ground: #465fff;
+}
+
+html.dark .view-controls.view-controls--card {
+  --gvc-surface: var(--color-gray-800, #1d2939);
+  --gvc-surface-strong: var(--color-gray-800, #1d2939);
+  --gvc-border: var(--color-gray-700, #344054);
+  --settings-ground: var(--color-gray-800, #1d2939);
+  --settings-line: var(--color-gray-700, #344054);
+  --settings-word: #fff;
+  --settings-second: var(--color-gray-300, #d0d5dd);
+  --settings-control: #fff;
+  --settings-hover: var(--color-gray-700, #344054);
+  --settings-tone-sound: #7fdba3;
+  --settings-tone-size: #cda6ff;
+  --settings-tone-screen: #ffbe94;
+  --settings-tone-music: #ff9cc2;
+  --settings-tone-ground: #9cb9ff;
+}
+
+.view-controls.view-controls--card .view-controls-panel {
+  position: fixed;
+  left: var(--gvc-offset-inline);
+  bottom: calc(var(--gvc-offset-bottom) + var(--gvc-size) + 8px);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 4px;
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--gvc-offset-bottom) - var(--gvc-size) - 20px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  border: 1px solid var(--settings-line);
+  border-radius: var(--radius-card, 20px);
+  background: var(--settings-ground);
+  box-shadow: 0 18px 44px rgba(16, 24, 40, 0.2);
+  color: var(--settings-word);
+}
+
+.view-controls--card .game-settings__head,
+.view-controls--card .view-group,
+.view-controls--card .game-settings__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 52px;
+}
+
+.view-controls--card .view-group--music:empty {
+  display: none;
+}
+
+.view-controls--card .game-settings__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--settings-word);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: start;
+}
+
+.view-controls--card .game-settings__label {
+  flex: 1;
+  min-width: 0;
+  color: var(--settings-word);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.view-controls--card .game-settings__tile {
+  --settings-tone: var(--settings-tone-ground);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--radius-control, 12px);
+  background: color-mix(in srgb, var(--settings-tone) 12%, transparent);
+  color: var(--settings-tone);
+}
+
+.view-controls--card .game-settings__tile svg {
+  width: 20px;
+  height: 20px;
+}
+
+.view-controls--card .game-settings__tile--sound {
+  --settings-tone: var(--settings-tone-sound);
+}
+
+.view-controls--card .game-settings__tile--size {
+  --settings-tone: var(--settings-tone-size);
+}
+
+.view-controls--card .game-settings__tile--screen {
+  --settings-tone: var(--settings-tone-screen);
+}
+
+.view-controls--card .game-settings__tile--music {
+  --settings-tone: var(--settings-tone-music);
+}
+
+.view-controls--card .view-controls-panel .view-btn:not(.tug-audio-trigger),
+.view-controls--card .game-settings__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--settings-control);
+  box-shadow: none;
+  cursor: pointer;
+  transform: none;
+}
+
+.view-controls--card .view-controls-panel .view-btn:not(.tug-audio-trigger):hover,
+.view-controls--card .game-settings__close:hover {
+  background: var(--settings-hover);
+  box-shadow: none;
+  transform: none;
+}
+
+.view-controls--card .view-controls-panel .view-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.view-controls--card .view-controls-panel .view-btn:disabled:hover {
+  background: transparent;
+}
+
+.view-controls--card .view-controls-panel .view-btn svg,
+.view-controls--card .game-settings__close svg {
+  width: 20px;
+  height: 20px;
+}
+
+.view-controls--card .game-settings__close {
+  border-radius: var(--radius-control, 12px);
+}
+
+.view-controls--card .view-controls-panel .view-btn.game-settings__sound {
+  border: 2px solid var(--settings-line);
+  border-radius: var(--radius-control, 12px);
+}
+
+.view-controls--card .view-controls-panel .view-btn.game-settings__sound[data-audio-state="off"] {
+  border-color: #fda29b;
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.view-controls--card .game-settings__stepper {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  height: 44px;
+  overflow: hidden;
+  border-radius: var(--radius-control, 12px);
+}
+
+.view-controls--card .game-settings__stepper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--settings-line);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.view-controls--card .view-controls-panel .game-settings__stepper .view-btn:not(.tug-audio-trigger) {
+  height: 100%;
+}
+
+.view-controls--card .view-controls-panel .game-settings__stepper .view-label {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--settings-word);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.view-controls--card .game-settings__row,
+.view-controls--card .view-group--music .view-btn.tug-audio-trigger {
+  width: 100%;
+  min-height: 52px;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control, 12px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--settings-word);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transform: none;
+}
+
+.view-controls--card .game-settings__row:hover,
+.view-controls--card .view-group--music .view-btn.tug-audio-trigger:hover {
+  background: var(--settings-hover);
+  box-shadow: none;
+  transform: none;
+}
+
+.view-controls--card .view-group--music .view-btn.tug-audio-trigger {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.view-controls--card .view-group--music .tug-audio-trigger .tug-audio-trigger__icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: var(--radius-control, 12px);
+  background: color-mix(in srgb, var(--settings-tone) 12%, transparent);
+}
+
+.view-controls--card .view-group--music .tug-audio-trigger .tug-audio-trigger__text {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+}
+
+.view-controls--card .view-group--music .tug-audio-trigger__text strong {
+  flex: none;
+  color: var(--settings-word);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.view-controls--card .view-group--music .tug-audio-trigger__text small {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  overflow: hidden;
+  color: var(--settings-second);
+  font-size: 16px;
+  font-weight: 400;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-controls--card .view-group--music .tug-audio-trigger__chevron {
+  display: grid;
+  flex: none;
+  color: var(--settings-second);
+}
+
+.view-controls--card .view-group--music .tug-audio-trigger__chevron svg {
+  width: 18px;
+  height: 18px;
+}
+
+.view-controls--card .game-settings__switch {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--color-gray-400, #98a2b3);
+  transition: background-color 0.15s ease;
+}
+
+.view-controls--card .game-settings__switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+
+.view-controls--card [aria-checked="true"] .game-settings__switch {
+  background: var(--color-brand-500, #465fff);
+}
+
+.view-controls--card [aria-checked="true"] .game-settings__switch::after {
+  transform: translateX(20px);
+}
+
+.view-controls--card .view-group--background {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.view-controls.view-controls--card .game-bg-picker--inline {
+  display: block;
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+.view-controls.view-controls--card .game-bg-picker .game-bg-swatches {
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 4px;
+}
+
+.view-controls.view-controls--card .game-bg-picker .game-bg-swatch {
+  position: relative;
+  display: block;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control, 12px);
+  background: transparent;
+  box-shadow: none;
+}
+
+.view-controls.view-controls--card .game-bg-picker .game-bg-swatch__preview {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  border: 1px solid var(--settings-line);
+}
+
+.view-controls.view-controls--card .game-bg-picker .game-bg-swatch.is-selected {
+  box-shadow: 0 0 0 2px var(--color-brand-500, #465fff);
+}
+
+.view-controls.view-controls--card .game-bg-picker .game-bg-swatch__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.view-controls.view-controls--card .game-bg-picker .game-bg-swatch__check {
+  top: 4px;
+  right: 4px;
+}
+
+.view-controls.view-controls--card .game-bg-picker .game-bg-swatch__check svg {
+  width: 12px;
+  height: 12px;
+}
+
+.view-controls--card .view-controls-panel button:focus-visible,
+.view-controls.view-controls--card .view-home-btn:focus-visible,
+.view-controls.view-controls--card .view-settings-btn:focus-visible,
+.view-controls.view-controls--card .lang-toggle:focus-visible,
+.view-controls.view-controls--card .view-group--music .view-btn.tug-audio-trigger:focus-visible {
+  outline: 3px solid var(--settings-ring);
+  outline-offset: 2px;
+}
+
+.view-controls--card .view-controls-panel .game-settings__stepper .view-btn:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (max-width: 379.98px) {
+  .view-controls--card .view-group,
+  .view-controls--card .game-settings__row,
+  .view-controls--card .view-group--music .view-btn.tug-audio-trigger {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 359.98px) {
+  .view-controls--card .view-controls-panel .game-settings__tile {
+    display: none;
+  }
+
+  .view-controls--card .view-group--music .tug-audio-trigger .tug-audio-trigger__icon {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+  .view-controls.view-controls--card .view-controls-panel {
+    width: min(620px, calc(100vw - 80px));
+    padding: 12px;
+    column-gap: 8px;
+  }
+
+  .view-controls--card .game-settings__head,
+  .view-controls--card .view-group,
+  .view-controls--card .game-settings__row,
+  .view-controls--card .view-group--music .view-btn.tug-audio-trigger {
+    min-height: 48px;
+  }
+
+  .view-controls--card .game-settings__title {
+    font-size: 18px;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+  .view-controls.view-controls--card .view-controls-panel {
+    grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr);
+  }
+
+  .view-controls--card .game-settings__head,
+  .view-controls--card .view-group--background {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-controls.view-controls--card .view-controls-panel,
+  .view-controls--card .game-settings__switch,
+  .view-controls--card .game-settings__switch::after,
+  .view-controls--card .view-controls-panel button {
+    transition: none;
+  }
+}
