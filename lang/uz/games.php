@@ -399,7 +399,6 @@ return [
             'restart' => 'Qaytadan boshlash',
             'restart_inline' => 'Qayta boshlash',
             'home' => 'O\'yinlarga qaytish',
-            'result' => 'Natija',
             'new_record' => "Yangi rekord o'rnatdingiz!",
             'close_modal' => 'Natija oynasini yopish',
             'devtools_paused' => "Developer tools aniqlandi. O'yin to'xtatildi.",

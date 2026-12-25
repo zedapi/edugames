@@ -239,6 +239,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
     };
     const progress = { flushed: [] };
+    const results = {};
     const context = {
         window,
         document,
@@ -293,6 +294,25 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
 
             return new Proxy(ui, { get: (target, key) => (key in target ? target[key] : stub()) });
         },
+        initFreeGameResult: (root) => {
+            if (!root) return null;
+
+            const result = {
+                isOpen: false,
+                data: {},
+                update: (data) => Object.assign(result.data, data),
+                open(data = {}) {
+                    result.isOpen = true;
+                    result.update(data);
+                },
+                close: () => { result.isOpen = false; },
+            };
+
+            results[nodes[root.node].id] = result;
+
+            return result;
+        },
+        bindPressFeedback: () => {},
         initViewControls: () => {
             const controls = { setOpen: () => {}, isOpen: () => false, updateFullscreenIcon: () => {} };
 
@@ -334,6 +354,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         isVisible,
         nodes,
         progress,
+        results,
         realm: (source) => vm.runInContext(source, context),
         click(id) {
             const element = document.getElementById(id);

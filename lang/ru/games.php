@@ -566,7 +566,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'start' => 'Начать',
             'restart' => 'Начать заново',
             'restart_inline' => 'Заново',
-            'result' => 'Результат',
             'new_record' => 'Вы установили новый рекорд!',
             'close_modal' => 'Закрыть окно результата',
             'devtools_paused' => 'Обнаружены инструменты разработчика. Игра приостановлена.',

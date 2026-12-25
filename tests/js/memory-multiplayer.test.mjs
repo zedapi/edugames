@@ -263,9 +263,9 @@ function boot(count = 2, { respond = () => ({ ok: true }), refresh = async () =>
     const session = startMultiplayerSession({
         stage,
         countdownPill,
-        resultUi: { openModal: () => opened.push('result') },
+        resultUi: { open: ({ tone, title }) => opened.push([tone, title]) },
         stopUi: { closeModal: () => {} },
-        result: { title: new FakeElement('h2'), list: new FakeElement('ol') },
+        resultList: new FakeElement('ol'),
         selection: { count, minutes: 1, names: ['', '', '', ''] },
         i18n: { mpLevel: 'Level', mpScore: 'Score', mpWinner: ':name wins', mpDraw: 'Draw', readyLabel: 'Ready', statusMemorize: 'M', statusRepeat: 'R' },
         defaultNames: ['P1', 'P2', 'P3', 'P4'],
@@ -366,7 +366,7 @@ describe('memory multiplayer session', () => {
         assert.equal(opened.length, 0);
         tickTo(60 * 1000);
 
-        assert.deepEqual(opened, ['result']);
+        assert.deepEqual(opened, [['finished', 'Draw']]);
         assert.deepEqual(panels.map((item) => item.phase), ['over', 'over', 'over']);
         assert.deepEqual(posts, ['/analytics']);
         assert.ok(timers.every((timer) => timer.cleared));

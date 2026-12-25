@@ -41,6 +41,13 @@ async function settleAll(passes = 10) {
     for (let pass = 0; pass < passes; pass += 1) await settle();
 }
 
+function showsRecord(harness, text) {
+    const line = harness.document.getElementById('new-record-text');
+
+    return harness.results.resultWindow?.data.badge === text
+        || (line?.textContent === text && line.style.display !== 'none');
+}
+
 function formField(body, key) {
     return body instanceof FormData ? body.get(key) : JSON.parse(body)[key];
 }
@@ -352,7 +359,7 @@ describe('free game result screen', () => {
             await settleAll();
 
             assert.equal(harness.document.getElementById('score-save-notice').hidden, false);
-            assert.notEqual(harness.document.getElementById('new-record-text').textContent, 'Localized record');
+            assert.equal(showsRecord(harness, 'Localized record'), false);
         });
 
         it(`names a ${game} name refusal at submit in the result notice`, async () => {
@@ -407,17 +414,17 @@ describe('free game result screen', () => {
                 release = () => resolve(json(200, { ok: true, round_token: 'round-2', play_token: 'page-token' }));
             }));
             const harness = loadFreeGame(game, { fetch });
-            const modal = harness.document.getElementById('modal');
+            const result = harness.results.resultWindow;
             const restart = harness.document.getElementById('result-restart-btn');
 
             await settleAll(5);
-            harness.realm('pageUi.openModal()');
+            harness.realm('resultUi.open({})');
             harness.click('result-restart-btn');
             harness.click('result-restart-btn');
             await settleAll();
 
             assert.equal(calls.filter((call) => call.path.startsWith('/round')).length, 1);
-            assert.equal(modal.classList.contains('is-open'), true, 'the result screen stays while the round starts');
+            assert.equal(result.isOpen, true, 'the result screen stays while the round starts');
             assert.equal(harness.isVisible(restart), true, 'no hidden ancestor hides the busy button');
             assert.equal(restart.getAttribute('aria-busy'), 'true');
             assert.equal(restart.disabled, true);
@@ -425,7 +432,7 @@ describe('free game result screen', () => {
             release();
             await settleAll();
 
-            assert.equal(modal.classList.contains('is-open'), false);
+            assert.equal(result.isOpen, false);
             assert.equal(restart.getAttribute('aria-busy'), null);
             assert.equal(restart.disabled, false);
         });
@@ -519,8 +526,6 @@ describe('free game overlapping saves', () => {
                 config: { dataset: DATASET },
                 i18n: { newRecord: 'Localized record', scoreNotSaved: 'Localized not saved' },
             });
-            const line = harness.document.getElementById('new-record-text');
-
             await settleAll(5);
             harness.realm(steps.first);
             await settleAll();
@@ -534,7 +539,22 @@ describe('free game overlapping saves', () => {
             network.release();
             await settleAll();
 
-            assert.equal(line.textContent === 'Localized record' && line.style.display !== 'none', false);
+            assert.equal(showsRecord(harness, 'Localized record'), false);
+        });
+    }
+
+    for (const game of ['colors', 'memory']) {
+        it(`shows ${game} "new record" once the server kept the result`, async () => {
+            const fetch = async (url, options = {}) => (String(url).startsWith('/leaderboard') && options.method === 'POST'
+                ? json(200, { ok: true, updated: true, rankings: [], personal_best: null, play_token: 'page-token' })
+                : json(200, { ok: true, words: [], rankings: [] }));
+            const harness = loadFreeGame(game, { fetch, i18n: { newRecord: 'Localized record' } });
+
+            await settleAll(5);
+            harness.realm(games[game].first);
+            await settleAll();
+
+            assert.equal(showsRecord(harness, 'Localized record'), true);
         });
     }
 
