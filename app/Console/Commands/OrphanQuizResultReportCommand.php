@@ -10,12 +10,16 @@ class OrphanQuizResultReportCommand extends Command
 {
     protected $signature = 'games:report-orphan-quiz-results';
 
-    protected $description = 'Count quiz session rows whose question set no longer exists. Deletes nothing.';
+    protected $description = 'Count quiz session rows whose question set and host account no longer exist. Deletes nothing.';
 
     public function handle(): int
     {
         $rooms = fn (): Builder => DB::table('online_quiz_rooms')
-            ->whereNotIn('subject_id', DB::table('online_quiz_subjects')->select('id'));
+            ->whereNotIn('subject_id', DB::table('online_quiz_subjects')->select('id'))
+            ->whereNotExists(fn (Builder $hosts) => $hosts
+                ->from('users')
+                ->whereColumn('users.id', 'online_quiz_rooms.host_user_id')
+                ->whereNull('users.deleted_at'));
 
         $rows = [['online_quiz_rooms', $rooms()->count()]];
 

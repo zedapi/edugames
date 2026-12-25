@@ -23,6 +23,7 @@ use App\Services\Media\MediaUploadService;
 use App\Services\Organizations\SeatService;
 use App\Support\AccountDeletionWindow;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -399,7 +400,9 @@ class AccountDeletionService
                 ->where('host_user_id', $userId);
 
             if ($subjectIds !== []) {
-                $roomQuery->orWhereIn('subject_id', $subjectIds);
+                $roomQuery->orWhere(fn (QueryBuilder $rooms) => $rooms
+                    ->whereNull('host_user_id')
+                    ->whereIn('subject_id', $subjectIds));
             }
 
             $roomIds = $roomQuery
@@ -427,16 +430,8 @@ class AccountDeletionService
             $this->deleteByIds('online_quiz_answers', 'room_id', $roomIds);
         }
 
-        if ($includeContent && $this->hasColumns('online_quiz_answers', ['question_id']) && $questionIds !== []) {
-            $this->deleteByIds('online_quiz_answers', 'question_id', $questionIds);
-        }
-
         if ($this->hasColumns('online_quiz_room_question_stats', ['room_id'])) {
             $this->deleteByIds('online_quiz_room_question_stats', 'room_id', $roomIds);
-        }
-
-        if ($includeContent && $this->hasColumns('online_quiz_room_question_stats', ['question_id']) && $questionIds !== []) {
-            $this->deleteByIds('online_quiz_room_question_stats', 'question_id', $questionIds);
         }
 
         if ($this->hasColumns('online_quiz_room_players', ['room_id'])) {
@@ -452,8 +447,31 @@ class AccountDeletionService
         // The subject and its questions are teacher content: a live room ends with the close,
         // the material it was built from waits for the erasure.
         if ($includeContent) {
+            $this->deleteRoomlessQuizRows('online_quiz_answers', $questionIds);
+            $this->deleteRoomlessQuizRows('online_quiz_room_question_stats', $questionIds);
             $this->deleteByIds('online_quiz_questions', 'subject_id', $subjectIds);
             $this->deleteByIds('online_quiz_subjects', 'id', $subjectIds);
+        }
+    }
+
+    /**
+     * @param  array<int, int>  $questionIds
+     */
+    private function deleteRoomlessQuizRows(string $table, array $questionIds): void
+    {
+        if ($questionIds === []
+            || ! $this->hasColumns($table, ['room_id', 'question_id'])
+            || ! $this->hasColumns('online_quiz_rooms', ['id'])) {
+            return;
+        }
+
+        foreach (array_chunk($questionIds, 500) as $chunk) {
+            DB::table($table)
+                ->whereIn('question_id', $chunk)
+                ->whereNotExists(fn (QueryBuilder $rooms) => $rooms
+                    ->from('online_quiz_rooms')
+                    ->whereColumn('online_quiz_rooms.id', $table.'.room_id'))
+                ->delete();
         }
     }
 

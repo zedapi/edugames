@@ -1,10 +1,14 @@
 <?php
 
+use App\Models\OnlineQuizQuestion;
 use App\Models\OnlineQuizSubject;
 use App\Models\User;
 use App\Services\Auth\AdminImpersonationService;
 use App\Services\Games\OnlineQuizReportService;
 use App\Services\Games\OnlineQuizService;
+use App\Services\Profile\AccountDeletionService;
+use App\Services\Profile\AccountErasureService;
+use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -72,31 +76,31 @@ it('lists only the sessions the signed-in teacher hosted, whoever owns the set',
     [$author, $host] = User::factory()->count(2)->create()->all();
     $foreign = hostReportSet($author, 'Hayvonlar');
     $own = hostReportSet($host, 'Mevalar', 'private');
-    hostReportSession($foreign, $host, '111111', 'Ali');
-    hostReportSession($own, $host, '222222', 'Vali');
-    hostReportSession($foreign, $author, '333333', 'Sami');
-    hostReportSession($foreign, null, '444444', 'Nodir');
+    hostReportSession($foreign, $host, '111111', 'Pupil-Alisher');
+    hostReportSession($own, $host, '222222', 'Pupil-Valijon');
+    hostReportSession($foreign, $author, '333333', 'Pupil-Samandar');
+    hostReportSession($foreign, null, '444444', 'Pupil-Nodirbek');
 
     $this->actingAs($host)
         ->get('/uz/games/online-quiz/reports')
         ->assertOk()
-        ->assertSee('PIN 111111')->assertSee('Hayvonlar')->assertSee('Ali')
-        ->assertSee('PIN 222222')->assertSee('Mevalar')->assertSee('Vali')
-        ->assertDontSee('PIN 333333')->assertDontSee('Sami')
-        ->assertDontSee('PIN 444444')->assertDontSee('Nodir');
+        ->assertSee('PIN 111111')->assertSee('Hayvonlar')->assertSee('Pupil-Alisher')
+        ->assertSee('PIN 222222')->assertSee('Mevalar')->assertSee('Pupil-Valijon')
+        ->assertDontSee('PIN 333333')->assertDontSee('Pupil-Samandar')
+        ->assertDontSee('PIN 444444')->assertDontSee('Pupil-Nodirbek');
 });
 
 it('opens a hosted session of another author without the set itself', function (): void {
     $author = User::factory()->create(['name' => 'Muallif Ism', 'email' => 'set-author@example.test']);
     $host = User::factory()->create();
     $set = hostReportSet($author, 'Hayvonlar');
-    $room = hostReportSession($set, $host, '111111', 'Ali');
+    $room = hostReportSession($set, $host, '111111', 'Pupil-Alisher');
 
     $this->actingAs($host)
         ->get('/uz/games/online-quiz/reports/'.$room)
         ->assertOk()
         ->assertSee('Savol 111111')
-        ->assertSee('Ali')
+        ->assertSee('Pupil-Alisher')
         ->assertDontSee('set-author@example.test')
         ->assertDontSee('Muallif Ism')
         ->assertDontSee('/games/online-quiz/subjects/'.$set->getKey(), false);
@@ -104,7 +108,7 @@ it('opens a hosted session of another author without the set itself', function (
 
 it('refuses a session to everyone but its host', function (): void {
     [$author, $host, $third] = User::factory()->count(3)->create()->all();
-    $room = hostReportSession(hostReportSet($author, 'Hayvonlar'), $host, '111111', 'Ali');
+    $room = hostReportSession(hostReportSet($author, 'Hayvonlar'), $host, '111111', 'Pupil-Alisher');
 
     foreach ([$author, $third] as $user) {
         $this->actingAs($user)->get('/uz/games/online-quiz/reports/'.$room)->assertForbidden();
@@ -116,7 +120,7 @@ it('refuses a session to everyone but its host', function (): void {
 
 it('refuses a session that has no recorded host', function (): void {
     $author = User::factory()->create();
-    $room = hostReportSession(hostReportSet($author, 'Hayvonlar'), null, '111111', 'Ali');
+    $room = hostReportSession(hostReportSet($author, 'Hayvonlar'), null, '111111', 'Pupil-Alisher');
 
     $this->actingAs($author)->get('/uz/games/online-quiz/reports/'.$room)->assertForbidden();
     $this->actingAs($author)->delete('/uz/games/online-quiz/reports/'.$room)->assertForbidden();
@@ -127,22 +131,22 @@ it('refuses a session that has no recorded host', function (): void {
 it('keeps another host out of the report the author opens for the set', function (): void {
     [$author, $host] = User::factory()->count(2)->create()->all();
     $set = hostReportSet($author, 'Hayvonlar');
-    $foreignRoom = hostReportSession($set, $host, '111111', 'Ali');
-    hostReportSession($set, $author, '333333', 'Sami');
+    $foreignRoom = hostReportSession($set, $host, '111111', 'Pupil-Alisher');
+    hostReportSession($set, $author, '333333', 'Pupil-Samandar');
 
     $this->actingAs($author)
         ->get('/uz/games/online-quiz/subjects/'.$set->getKey().'/reports?session='.$foreignRoom)
         ->assertOk()
         ->assertSee('PIN 333333')
         ->assertDontSee('PIN 111111')
-        ->assertDontSee('Ali')
+        ->assertDontSee('Pupil-Alisher')
         ->assertDontSee('Savol 111111');
 });
 
 it('keeps the set pages closed to a host who does not own the set', function (): void {
     [$author, $host] = User::factory()->count(2)->create()->all();
     $set = hostReportSet($author, 'Hayvonlar');
-    hostReportSession($set, $host, '111111', 'Ali');
+    hostReportSession($set, $host, '111111', 'Pupil-Alisher');
     $this->actingAs($host);
 
     foreach (['', '/edit', '/reports'] as $page) {
@@ -155,9 +159,9 @@ it('keeps the set pages closed to a host who does not own the set', function ():
 it('deletes every result table of one session and nothing of another', function (): void {
     [$author, $host] = User::factory()->count(2)->create()->all();
     $set = hostReportSet($author, 'Hayvonlar');
-    $deleted = hostReportSession($set, $host, '111111', 'Ali');
-    $kept = hostReportSession($set, $host, '222222', 'Vali');
-    $authorRoom = hostReportSession($set, $author, '333333', 'Sami');
+    $deleted = hostReportSession($set, $host, '111111', 'Pupil-Alisher');
+    $kept = hostReportSession($set, $host, '222222', 'Pupil-Valijon');
+    $authorRoom = hostReportSession($set, $author, '333333', 'Pupil-Samandar');
 
     $this->actingAs($host)
         ->delete('/uz/games/online-quiz/reports/'.$deleted)
@@ -174,7 +178,7 @@ it('deletes every result table of one session and nothing of another', function 
 
 it('scopes the report and the deletion to the host inside the services', function (): void {
     [$author, $host] = User::factory()->count(2)->create()->all();
-    $room = hostReportSession(hostReportSet($author, 'Hayvonlar'), $host, '111111', 'Ali');
+    $room = hostReportSession(hostReportSet($author, 'Hayvonlar'), $host, '111111', 'Pupil-Alisher');
 
     app(OnlineQuizService::class)->deleteHostedSession($author, $room);
 
@@ -185,7 +189,7 @@ it('scopes the report and the deletion to the host inside the services', functio
 
 it('blocks the deletion while an administrator is acting as the host', function (): void {
     [$admin, $host] = User::factory()->count(2)->create()->all();
-    $room = hostReportSession(hostReportSet($host, 'Mevalar'), $host, '111111', 'Ali');
+    $room = hostReportSession(hostReportSet($host, 'Mevalar'), $host, '111111', 'Pupil-Alisher');
 
     $this->actingAs($host)
         ->withSession([AdminImpersonationService::SESSION_IMPERSONATOR_ID => $admin->getKey()])
@@ -198,7 +202,7 @@ it('blocks the deletion while an administrator is acting as the host', function 
 it('returns to the set report a session was deleted from', function (): void {
     $owner = User::factory()->create();
     $set = hostReportSet($owner, 'Mevalar', 'private');
-    $room = hostReportSession($set, $owner, '222222', 'Vali');
+    $room = hostReportSession($set, $owner, '222222', 'Pupil-Valijon');
     $url = '/uz/games/online-quiz/reports/'.$room.'?subject='.$set->getKey();
 
     $page = $this->actingAs($owner)
@@ -216,12 +220,12 @@ it('returns to the set report a session was deleted from', function (): void {
 it('keeps the report of a host whose set went private or was deleted by its author', function (): void {
     [$author, $host] = User::factory()->count(2)->create()->all();
     $set = hostReportSet($author, 'Hayvonlar');
-    $room = hostReportSession($set, $host, '111111', 'Ali');
-    $authorRoom = hostReportSession($set, $author, '333333', 'Sami');
-    $unhosted = hostReportSession($set, null, '444444', 'Nodir');
+    $room = hostReportSession($set, $host, '111111', 'Pupil-Alisher');
+    $authorRoom = hostReportSession($set, $author, '333333', 'Pupil-Samandar');
+    $unhosted = hostReportSession($set, null, '444444', 'Pupil-Nodirbek');
 
     $set->forceFill(['visibility' => 'private'])->save();
-    $this->actingAs($host)->get('/uz/games/online-quiz/reports/'.$room)->assertOk()->assertSee('Ali');
+    $this->actingAs($host)->get('/uz/games/online-quiz/reports/'.$room)->assertOk()->assertSee('Pupil-Alisher');
 
     app(OnlineQuizService::class)->deleteSubject($set);
 
@@ -237,8 +241,101 @@ it('keeps the report of a host whose set went private or was deleted by its auth
     expect(hostReportRows($room))->toBe([0, 0, 0, 0]);
 });
 
+function hostReportClosureFixture(): array
+{
+    test()->seed(PlansSeeder::class);
+    config([
+        'edugames.account_deletion.window_days' => 30,
+        'edugames.account_deletion.effective_from' => null,
+        'edugames.account_deletion.fingerprint_secret' => 'account-fingerprint-test-secret',
+        'edugames.account_deletion.fingerprint_key_version' => 1,
+    ]);
+
+    $author = User::factory()->create(['name' => 'Muallif Ism', 'email' => 'set-author@example.test']);
+    $host = User::factory()->create();
+    $set = hostReportSet($author, 'Hayvonlar');
+    $hostSet = hostReportSet($host, 'Mevalar');
+    $question = OnlineQuizQuestion::query()->create([
+        'subject_id' => $set->getKey(), 'question_text' => 'Savol', 'option_a' => 'Bir', 'option_b' => 'Ikki',
+        'option_c' => '', 'option_d' => '', 'correct_option' => 1, 'time_limit_sec' => 20, 'points' => 1000, 'sort_order' => 1,
+    ]);
+    $rooms = [
+        'kept' => hostReportSession($set, $host, '111111', 'Pupil-Alisher'),
+        'joined' => hostReportSession($hostSet, $host, '222222', 'Pupil-Valijon'),
+        'own' => hostReportSession($set, $author, '333333', 'Pupil-Samandar'),
+        'hostless' => hostReportSession($set, null, '444444', 'Pupil-Nodirbek'),
+        'elsewhere' => hostReportSession($hostSet, $author, '555555', 'Pupil-Olimjon'),
+    ];
+
+    foreach (['online_quiz_answers', 'online_quiz_room_question_stats'] as $table) {
+        DB::table($table)->whereIn('room_id', [$rooms['kept'], $rooms['own'], $rooms['hostless']])->update(['question_id' => $question->getKey()]);
+        DB::table($table)->insert(['room_id' => 999999, 'question_id' => $question->getKey()] + ($table === 'online_quiz_answers' ? ['participant_id' => 'p9'] : ['question_text_snapshot' => 'q']));
+    }
+
+    DB::table('online_quiz_room_players')->insert(['room_id' => $rooms['joined'], 'participant_id' => 'author', 'nickname' => 'Muallif', 'avatar_code' => 'cat', 'user_id' => $author->getKey()]);
+    DB::table('online_quiz_answers')->insert(['room_id' => $rooms['joined'], 'participant_id' => 'author', 'question_id' => 2]);
+
+    return [$author, $host, $set, $rooms];
+}
+
+function hostReportExpectClosed(User $host, array $rooms): void
+{
+    expect(hostReportRows($rooms['kept']))->toBe([1, 1, 1, 1])
+        ->and(hostReportRows($rooms['joined']))->toBe([1, 1, 1, 1])
+        ->and(hostReportRows($rooms['own']))->toBe([0, 0, 0, 0])
+        ->and(hostReportRows($rooms['hostless']))->toBe([0, 0, 0, 0])
+        ->and(hostReportRows($rooms['elsewhere']))->toBe([0, 0, 0, 0]);
+
+    test()->actingAs($host)
+        ->get('/uz/games/online-quiz/reports/'.$rooms['kept'])
+        ->assertOk()
+        ->assertSee('Pupil-Alisher')
+        ->assertSee('Savol 111111')
+        ->assertDontSee('Muallif Ism')
+        ->assertDontSee('set-author@example.test');
+}
+
+it('keeps the sessions of other hosts when the author closes the account at once', function (): void {
+    [$author, $host, $set, $rooms] = hostReportClosureFixture();
+    config(['edugames.account_deletion.enabled' => false]);
+
+    app(AccountDeletionService::class)->delete($author);
+
+    expect(OnlineQuizSubject::query()->whereKey($set->getKey())->exists())->toBeFalse()
+        ->and(DB::table('online_quiz_answers')->where('room_id', 999999)->count())->toBe(0)
+        ->and(DB::table('online_quiz_room_question_stats')->where('room_id', 999999)->count())->toBe(0);
+    hostReportExpectClosed($host, $rooms);
+});
+
+it('keeps the sessions of other hosts through the restore window and the erasure of the author', function (): void {
+    [$author, $host, $set, $rooms] = hostReportClosureFixture();
+    config(['edugames.account_deletion.enabled' => true]);
+
+    app(AccountDeletionService::class)->delete($author);
+
+    expect(OnlineQuizSubject::query()->whereKey($set->getKey())->exists())->toBeTrue();
+    hostReportExpectClosed($host, $rooms);
+
+    $this->travel(31)->days();
+    app(AccountErasureService::class)->erase(User::onlyTrashed()->whereKey($author->getKey())->firstOrFail());
+
+    expect(OnlineQuizSubject::query()->whereKey($set->getKey())->exists())->toBeFalse()
+        ->and(DB::table('online_quiz_answers')->where('room_id', 999999)->count())->toBe(0);
+    hostReportExpectClosed($host, $rooms);
+});
+
+it('names the open action of a listed session in every locale', function (string $locale, string $label): void {
+    $host = User::factory()->create();
+    hostReportSession(hostReportSet($host, 'Mevalar'), $host, '222222', 'Pupil-Valijon');
+
+    $page = $this->actingAs($host)->get('/'.$locale.'/games/online-quiz/reports')->assertOk();
+
+    $page->assertSee('aria-label="'.$label.': Mevalar · PIN 222222"', false);
+    expect(preg_match('/<\/svg>\s*'.$label.'\s*<\/a>/u', $page->getContent()))->toBe(1);
+})->with([['uz', 'Ochish'], ['en', 'Open'], ['ru', 'Открыть'], ['de', 'Öffnen'], ['es', 'Abrir']]);
+
 it('sends a guest to sign in', function (string $method, string $path): void {
-    $room = hostReportSession(hostReportSet(User::factory()->create(), 'Hayvonlar'), User::factory()->create(), '111111', 'Ali');
+    $room = hostReportSession(hostReportSet(User::factory()->create(), 'Hayvonlar'), User::factory()->create(), '111111', 'Pupil-Alisher');
 
     $this->{$method}('/uz/games/online-quiz/reports'.str_replace('{room}', (string) $room, $path))
         ->assertRedirect('/uz/login');

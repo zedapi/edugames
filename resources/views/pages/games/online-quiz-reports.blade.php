@@ -46,7 +46,7 @@
         'page' => $currentPage > 1 ? $currentPage : null,
     ]));
 
-    $deleteLabel = static fn (array $session): string => $session['set_name'].' · '.$reportT('report_session_label', ['pin' => $session['room_pin']]);
+    $sessionLabel = static fn (array $session): string => $session['set_name'].' · '.$reportT('report_session_label', ['pin' => $session['room_pin']]);
 
     [$backHref, $backLabel] = match (true) {
         $subject !== null => [route('games.online-quiz.subjects.show', ['locale' => $locale, 'subject' => $subject]), $reportT('back_to_subject')],
@@ -198,14 +198,14 @@
                                                 class="inline-flex items-center gap-2 rounded-xl border border-brand-200 px-3 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 dark:border-brand-500/20 dark:text-brand-300 dark:hover:bg-brand-500/10"
                                             >
                                                 <x-menu.icon name="bar-chart" class="h-4 w-4" aria-hidden="true" />
-                                                {{ $reportT('reports_selected_session') }}
+                                                {{ __('speed_reading.actions.open') }}
                                             </a>
                                             <button
                                                 type="button"
                                                 class="{{ $deleteIconButton }}"
-                                                aria-label="{{ $reportT('session_delete_action') }}: {{ $deleteLabel($session) }}"
+                                                aria-label="{{ $reportT('session_delete_action') }}: {{ $sessionLabel($session) }}"
                                                 title="{{ $reportT('session_delete_action') }}"
-                                                @click="openDeleteModal(@js($deleteUrl((int) $session['id'])), @js($deleteLabel($session)))"
+                                                @click="openDeleteModal(@js($deleteUrl((int) $session['id'])), @js($sessionLabel($session)))"
                                             >
                                                 <x-menu.icon name="trash-can" class="h-4 w-4" aria-hidden="true" />
                                             </button>
@@ -261,17 +261,17 @@
                                     <a
                                         href="{{ $sessionUrl((int) $session['id']) }}"
                                         class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-brand-200 text-brand-700 transition hover:bg-brand-50 dark:border-brand-500/20 dark:text-brand-300 dark:hover:bg-brand-500/10"
-                                        aria-label="{{ $reportT('reports_selected_session') }}"
-                                        title="{{ $reportT('reports_selected_session') }}"
+                                        aria-label="{{ __('speed_reading.actions.open') }}: {{ $sessionLabel($session) }}"
+                                        title="{{ __('speed_reading.actions.open') }}"
                                     >
                                         <x-menu.icon name="bar-chart" class="h-4 w-4" aria-hidden="true" />
                                     </a>
                                     <button
                                         type="button"
                                         class="{{ $deleteIconButton }}"
-                                        aria-label="{{ $reportT('session_delete_action') }}: {{ $deleteLabel($session) }}"
+                                        aria-label="{{ $reportT('session_delete_action') }}: {{ $sessionLabel($session) }}"
                                         title="{{ $reportT('session_delete_action') }}"
-                                        @click="openDeleteModal(@js($deleteUrl((int) $session['id'])), @js($deleteLabel($session)))"
+                                        @click="openDeleteModal(@js($deleteUrl((int) $session['id'])), @js($sessionLabel($session)))"
                                     >
                                         <x-menu.icon name="trash-can" class="h-4 w-4" aria-hidden="true" />
                                     </button>
@@ -367,7 +367,7 @@
                         <button
                             type="button"
                             class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-error-200 px-4 py-2 text-sm font-semibold text-error-600 transition hover:bg-error-50 dark:border-error-500/30 dark:text-error-300 dark:hover:bg-error-500/10 print:hidden"
-                            @click="openDeleteModal(@js($deleteUrl((int) $selectedSession['id'])), @js($deleteLabel($selectedSession)))"
+                            @click="openDeleteModal(@js($deleteUrl((int) $selectedSession['id'])), @js($sessionLabel($selectedSession)))"
                         >
                             <x-menu.icon name="trash-can" class="h-4 w-4" aria-hidden="true" />
                             {{ $reportT('session_delete_action') }}
