@@ -1328,7 +1328,10 @@ class TugOfWarGame {
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     const active = document.activeElement;
-    const flags = this.setupDialogLanguageElements();
+    const flags = [
+      ...this.setupDialogLanguageElements(),
+      ...document.querySelectorAll("#cookieConsentBanner:not([hidden]) :is(a, button)"),
+    ];
     const flagIndex = flags.indexOf(active);
 
     if (flagIndex !== -1) {
@@ -1363,6 +1366,7 @@ class TugOfWarGame {
     screen.setAttribute("aria-hidden", "false");
     screen.style.display = "flex";
     document.body.classList.add("tug-modal-open");
+    window.edugamesCookieConsent?.place("over", this.elements.startModalContent);
 
     window.requestAnimationFrame(() => {
       const first = this.setupDialogFocusableElements()[0];
@@ -1382,6 +1386,7 @@ class TugOfWarGame {
     screen.setAttribute("aria-hidden", "true");
     screen.setAttribute("inert", "");
     document.body.classList.remove("tug-modal-open");
+    window.edugamesCookieConsent?.place("away");
 
     if (restoreFocus && this.setupReturnFocus instanceof HTMLElement && document.contains(this.setupReturnFocus)) {
       this.setupReturnFocus.focus();

@@ -42,6 +42,14 @@
             visibility: hidden;
         }
 
+        .edugames-cookie-consent[data-place="over"] {
+            z-index: 100121;
+        }
+
+        .edugames-cookie-consent[data-place="away"] {
+            display: none;
+        }
+
         .edugames-cookie-consent__card {
             pointer-events: auto;
             box-sizing: border-box;
@@ -334,13 +342,14 @@
             var reserveProperty = '--app-cookie-consent-reserve';
             var reserveGap = 12;
             var lastReserve = null;
+            var focusReturn = null;
 
             var syncReserve = function() {
                 if (!banner) {
                     return;
                 }
 
-                var reserve = banner.hidden ? 0 : banner.offsetHeight + reserveGap;
+                var reserve = banner.hidden || banner.dataset.place === 'away' ? 0 : banner.offsetHeight + reserveGap;
 
                 if (reserve === lastReserve) {
                     return;
@@ -566,7 +575,7 @@
             };
 
             var focusAfterNotice = function() {
-                var target = document.getElementById('main-content') || document.querySelector('main, [role="main"]');
+                var target = focusReturn || document.getElementById('main-content') || document.querySelector('main, [role="main"]');
 
                 if (!target) {
                     return;
@@ -636,12 +645,30 @@
             }
 
             window.edugamesCookieConsent = {
+                place: function(where, returnTo) {
+                    if (!banner) {
+                        return;
+                    }
+
+                    if (where) {
+                        banner.dataset.place = where;
+                    } else {
+                        delete banner.dataset.place;
+                    }
+
+                    focusReturn = returnTo || null;
+                    syncReserve();
+                },
                 reset: function() {
                     try {
                         localStorage.removeItem(storageKey);
                     } catch (error) {}
                     document.cookie = cookieName + '=; Max-Age=0; Path=/; SameSite=Lax';
                     if (banner) {
+                        if (banner.dataset.place === 'away') {
+                            delete banner.dataset.place;
+                        }
+
                         banner.hidden = false;
                         syncReserve();
                     }
