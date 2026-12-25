@@ -342,9 +342,16 @@ it('shows an organization admin the resume action for a suspended teacher', func
         ->assertSee('name="seat_action" value="resume"', false);
 });
 
-it('explains a suspended seat in every locale', function (string $locale): void {
-    expect(trans()->hasForLocale('organization.errors.seat_suspended', $locale))->toBeTrue();
-})->with(['en', 'uz', 'ru', 'de', 'es']);
+it('explains a suspended seat to the member and to the organization in every locale', function (string $locale, string $text): void {
+    expect(trans()->hasForLocale('organization.errors.seat_suspended', $locale))->toBeTrue()
+        ->and(__('organization.errors.seat_suspended', [], $locale))->toBe($text);
+})->with([
+    'en' => ['en', 'This place is suspended. The organization\'s administrator can resume it.'],
+    'uz' => ['uz', "Bu o'rin to'xtatilgan. Uni tashkilot administratori qayta yoqishi mumkin."],
+    'ru' => ['ru', 'Это место приостановлено. Возобновить его может администратор организации.'],
+    'de' => ['de', 'Dieser Platz ist pausiert. Der Administrator der Organisation kann ihn fortsetzen.'],
+    'es' => ['es', 'Esta plaza está suspendida. El administrador de la organización puede reanudarla.'],
+]);
 
 it('remembers at expiry which seats were suspended', function (): void {
     [$organization, $suspended] = organizationWithSuspendedSeat();

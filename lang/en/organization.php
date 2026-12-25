@@ -99,7 +99,7 @@ return [
         'licence_mismatch' => 'This payment belongs to a different licence.',
         'invite_email_mismatch' => 'This invitation belongs to another e-mail address. Sign in with the invited account to accept it.',
         'seat_not_held' => 'This member does not hold a place.',
-        'seat_suspended' => 'This place is suspended. It can be resumed from the organization\'s member list.',
+        'seat_suspended' => 'This place is suspended. The organization\'s administrator can resume it.',
         'personal_purchase_blocked' => 'Your organization already covers this account, so a personal plan cannot be bought.',
         'seat_managed_by_licence' => 'This subscription belongs to an organization licence and is managed there.',
         'join_code_invalid' => 'That code is not valid.',

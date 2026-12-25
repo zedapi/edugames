@@ -99,7 +99,7 @@ return [
         'licence_mismatch' => "Bu to'lov boshqa litsenziyaga tegishli.",
         'invite_email_mismatch' => 'Bu taklif boshqa e-pochta manziliga tegishli. Uni qabul qilish uchun taklif qilingan hisob bilan kiring.',
         'seat_not_held' => "Bu a'zo o'rin egallamagan.",
-        'seat_suspended' => "Bu o'rin to'xtatilgan. Uni tashkilotning a'zolar ro'yxatidan qayta yoqish mumkin.",
+        'seat_suspended' => "Bu o'rin to'xtatilgan. Uni tashkilot administratori qayta yoqishi mumkin.",
         'personal_purchase_blocked' => 'Bu hisobni tashkilotingiz qoplaydi, shuning uchun shaxsiy tarif sotib olinmaydi.',
         'seat_managed_by_licence' => 'Bu obuna tashkilot litsenziyasiga tegishli va o\'sha yerdan boshqariladi.',
         'join_code_invalid' => "Bu kod noto'g'ri.",
