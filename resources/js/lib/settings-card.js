@@ -13,7 +13,7 @@ export function bindFullscreenSwitch(button, { target = document.documentElement
 
     const sync = () => {
         setSwitch(button, Boolean(fullscreenElement()));
-        button.hidden = ! (document.fullscreenEnabled || (document.webkitFullscreenEnabled && target.webkitRequestFullscreen));
+        button.hidden = ! (document.fullscreenEnabled ?? document.webkitFullscreenEnabled);
     };
 
     button.addEventListener('click', async () => {

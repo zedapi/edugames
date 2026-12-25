@@ -184,6 +184,7 @@ describe('the full screen switch', () => {
         assert.deepEqual(seen, [true]);
 
         document.fullscreenEnabled = false;
+        document.webkitFullscreenEnabled = true;
         document.fire('fullscreenchange');
         assert.equal(button.hidden, true);
     });
