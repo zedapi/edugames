@@ -148,6 +148,31 @@ it('boots a local or testing environment with debug mode and plain sessions', fu
     ], $environment);
 })->with(['local', 'testing'])->throwsNoExceptions();
 
+it('requires certificate checks for browser push delivery once the channel is on', function (): void {
+    $push = [
+        'edugames.notifications.browser_push.vapid.subject' => 'mailto:push@edugames.example.test',
+        'edugames.notifications.browser_push.vapid.public_key' => 'public',
+        'edugames.notifications.browser_push.vapid.private_key' => 'private',
+    ];
+
+    expect(fn () => invokeProductionSecurityGuard([
+        ...$push,
+        'edugames.notifications.browser_push.enabled' => true,
+        'edugames.notifications.browser_push.http_verify' => false,
+    ]))->toThrow(RuntimeException::class, 'BROWSER_PUSH_HTTP_VERIFY must be enabled in production.');
+
+    invokeProductionSecurityGuard([
+        ...$push,
+        'edugames.notifications.browser_push.enabled' => true,
+        'edugames.notifications.browser_push.http_verify' => true,
+    ]);
+    invokeProductionSecurityGuard([
+        ...$push,
+        'edugames.notifications.browser_push.enabled' => false,
+        'edugames.notifications.browser_push.http_verify' => false,
+    ]);
+});
+
 it('asks for production-only settings in production alone', function (): void {
     expect(fn () => invokeProductionSecurityGuard(['app.url' => 'http://edugames.example.test']))
         ->toThrow(RuntimeException::class, 'APP_URL must be an absolute HTTPS URL');

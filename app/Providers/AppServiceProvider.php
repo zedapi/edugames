@@ -1371,6 +1371,10 @@ class AppServiceProvider extends ServiceProvider
                     throw new \RuntimeException($key.' must be configured when browser push is enabled.');
                 }
             }
+
+            if (! (bool) config('edugames.notifications.browser_push.http_verify', true)) {
+                throw new \RuntimeException('BROWSER_PUSH_HTTP_VERIFY must be enabled in production.');
+            }
         }
 
         // Telegram is toggled from Admin -> Settings, so an incomplete configuration
