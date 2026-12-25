@@ -22,6 +22,8 @@ class UserSubscriptionForm
 {
     private const DURATION_PRESET_MONTHS = [1, 3, 6, 12, 24];
 
+    private const LATEST_END = '2037-12-31 23:59:59';
+
     public static function components(string $prefix = '', bool $toggleable = false): array
     {
         $isRequired = fn (Get $get): bool => ! $toggleable || (bool) $get(self::field($prefix, 'enabled'));
@@ -82,6 +84,8 @@ class UserSubscriptionForm
                 ->prefixIcon('heroicon-o-clock')
                 ->seconds(false)
                 ->default(app(AdminSubscriptionManagementService::class)->defaultEndsAtForPlanId(null))
+                ->maxDate(self::LATEST_END)
+                ->validationMessages(['before_or_equal' => __('admin.subscriptions.ends_at_too_late')])
                 ->required($isRequired)
                 ->live(onBlur: true)
                 ->afterStateUpdated(fn (Field $component, HasSchemas $livewire, Set $set) => self::clearDurationPresetAfterManualEnd($component, $livewire, $set, $prefix))

@@ -4,7 +4,7 @@ set -u
 cd "$(dirname "$0")/.." || exit 1
 SCRIPT="$(pwd)/deploy/release.sh"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/release-test.XXXXXX")"
-trap 'cat "$WORK"/state/pid.* 2>/dev/null | xargs -r kill 2>/dev/null; rm -rf "$WORK"' EXIT
+trap 'cat "$WORK"/*state/pid.* 2>/dev/null | xargs -r kill 2>/dev/null; rm -rf "$WORK"' EXIT
 
 fail=0
 ok() { printf 'ok   %s\n' "$1"; }
@@ -25,6 +25,12 @@ echo 0 > "$STATE/pending"
 
 cat > "$STUBS/php" <<'STUB'
 #!/usr/bin/env bash
+[ -z "${RELEASE_GITHUB_TOKEN+x}" ] || echo "php $*" >> "$STATE/token-env"
+if [ "$1" = -d ]; then
+    id -un >> "$STATE/reader.log"
+    echo "REVERB_APP_KEY=fixturekey0000001"
+    exit 0
+fi
 if [ "$1" = -r ]; then
     echo "$(pwd -P) php -r" >> "$STATE/artisan.log"
     if [ -f "$STATE/php-r-fail" ]; then
@@ -68,15 +74,18 @@ STUB
 
 cat > "$STUBS/composer" <<'STUB'
 #!/usr/bin/env bash
+[ -z "${RELEASE_GITHUB_TOKEN+x}" ] || echo "composer $*" >> "$STATE/token-env"
 echo "composer $*" >> "$STATE/build.log"
 mkdir -p vendor && touch vendor/autoload.php
 STUB
 
 cat > "$STUBS/npm" <<'STUB'
 #!/usr/bin/env bash
+[ -z "${RELEASE_GITHUB_TOKEN+x}" ] || echo "npm $*" >> "$STATE/token-env"
 echo "npm $*" >> "$STATE/build.log"
 if [ "$1 ${2:-}" = "run build" ]; then
     mkdir -p public/build && echo '{}' > public/build/manifest.json
+    [ ! -f "$STATE/build-extra" ] || . "$STATE/build-extra"
 fi
 STUB
 
@@ -134,6 +143,7 @@ STUB
 
 cat > "$STUBS/curl" <<'STUB'
 #!/usr/bin/env bash
+[ -z "${RELEASE_GITHUB_TOKEN+x}" ] || echo "curl $*" >> "$STATE/token-env"
 case "${!#}" in
     */healthz)
         echo "${!#}" >> "$STATE/health.log"
@@ -142,6 +152,8 @@ case "${!#}" in
         [ "$(wc -l < "$STATE/rooms")" -le 1 ] || sed -i 1d "$STATE/rooms"
         ;;
     *check-runs*)
+        printf '%s\n' "$@" > "$STATE/ci-argv"
+        cat > "$STATE/ci-stdin"
         [ ! -f "$STATE/ci-down" ] || exit 1
         if [ -f "$STATE/swap-artifact" ]; then
             read -r from to < "$STATE/swap-artifact"
@@ -171,6 +183,7 @@ STUB
 chmod +x "$STUBS"/*
 export STATE
 export PATH="$STUBS:$PATH"
+unset RELEASE_GITHUB_TOKEN
 
 git init -q -b main "$REMOTE"
 mkdir -p "$REMOTE/public" "$REMOTE/storage/app/public"
@@ -223,9 +236,15 @@ check "php-fpm reloaded" grep -q reload "$STATE/fpm.log"
 check "built with composer --no-dev" grep -q "composer install --no-dev" "$STATE/build.log"
 check "dev node modules pruned" grep -q "npm prune --omit=dev" "$STATE/build.log"
 
+check "token: without one curl is given no header" test ! -s "$STATE/ci-stdin"
 sleep 1
 commit b > /dev/null
+export RELEASE_GITHUB_TOKEN='fixture-release"tok\en'
 check "second deploy succeeds" release deploy --ref=main
+unset RELEASE_GITHUB_TOKEN
+check "token: curl reads it from standard input" grep -qxF 'header = "Authorization: Bearer fixture-release\"tok\\en"' "$STATE/ci-stdin"
+check "token: no program the release runs inherits it" test ! -e "$STATE/token-env"
+check "token: it is not an argument" test -z "$(grep -F fixture- "$STATE/ci-argv")"
 ID_B="$(active)"
 check "current moved to the new release" test "$ID_B" != "$ID_A"
 check "previous release retained" test -d "$BASE/releases/$ID_A"
@@ -595,6 +614,56 @@ refused "proof: the same name with another sha256" "has no deploy of release-$SH
 pv_config "$PR_CONFIG" "$PR_BASE" "$WORK/missing.log"
 refused "proof: an unreadable release log" "cannot read the release log $WORK/missing.log; nothing was deployed" deploy --artifact="$ART_GOOD"
 
+check "log: a new release log is mode 0644" test "$(stat -c %a "$PV_BASE/release.log")" = 644
+WATCHED="$WORK/watched/release.log"
+mkdir -p "$WORK/watched"
+cp "$PV_BASE/release.log" "$WATCHED"
+chmod 0644 "$WATCHED"
+pv_config "$PR_CONFIG" "$PR_BASE" "$WATCHED"
+sleep 1
+check "log: a 0644 release log is accepted" pr deploy --artifact="$ART_GOOD"
+repaired() {
+    local label="$1" command
+    command="$(sed -n 's/^.*Check its lines, then run: //p' "$STATE/last.out")"
+    check "$label names a repair" test -n "$command"
+    eval "$command"
+    sleep 1
+    check "$label is accepted after that command" pr deploy --artifact="$ART_GOOD"
+    check "$label is a 0644 regular file after it" test "$(stat -c '%F %a' "$WATCHED")" = "regular file 644"
+}
+chmod 0664 "$WATCHED"
+refused "log: a group-writable release log" "mode 664) must be a regular file, owned by root or the invoking user and not writable by group or others; nothing was deployed" deploy --artifact="$ART_GOOD"
+repaired "log: a group-writable release log"
+chmod 0646 "$WATCHED"
+refused "log: a world-writable release log" "mode 646) must be a regular file" deploy --artifact="$ART_GOOD"
+chmod 0644 "$WATCHED"
+if command -v setfacl >/dev/null 2>&1 && setfacl -m u:65534:rw "$WATCHED" 2>/dev/null; then
+    refused "log: a release log an access list opens for writing" "mode 664) must be a regular file" deploy --artifact="$ART_GOOD"
+    repaired "log: a release log an access list opens for writing"
+    check "log: the repair removes the access list" test -z "$(getfacl -cp "$WATCHED" | grep '^user:[^:]')"
+    mkdir -p "$WORK/acl-base/shared/storage/app/public"
+    setfacl -d -m u:65534:rwx "$WORK/acl-base"
+    pv_config "$WORK/acl.conf" "$WORK/acl-base" ""
+    bash "$SCRIPT" --config="$WORK/acl.conf" deploy --ref=main > "$STATE/last.out" 2>&1
+    check "log: a new release log under a default access list is mode 0644" test "$(stat -c %a "$WORK/acl-base/release.log")" = 644
+else
+    echo "skip log: the access list cases need setfacl and a filesystem that keeps access lists"
+fi
+mv "$WATCHED" "$WATCHED.real"
+ln -s release.log.real "$WATCHED"
+refused "log: a linked release log" "(symbolic link, " deploy --artifact="$ART_GOOD"
+repaired "log: a linked release log"
+rm -f "$WATCHED.real"
+if [ "$(id -u)" = 0 ]; then
+    chown 65534 "$WATCHED"
+    refused "log: a release log another user owns" "mode 644) must be a regular file, owned by root or the invoking user" deploy --artifact="$ART_GOOD"
+    repaired "log: a release log another user owns"
+else
+    echo "skip log: the owner case needs root to chown"
+fi
+pv_config "$PR_CONFIG" "$PR_BASE" "$WORK/missing.log"
+PR_FIRST="$(pr_active)"
+
 sleep 1
 check "proof: rollback setup deploys a second release" pr deploy --artifact="$ART_GOOD" --unproven=missing-log
 PR_SECOND="$(pr_active)"
@@ -675,6 +744,14 @@ pv_broken() {
     return "$status"
 }
 
+pv_broken_rollback() {
+    touch "$STATE/smoke-fail"
+    pv rollback "$1"
+    local status=$?
+    rm -f "$STATE/smoke-fail"
+    [ "$status" -ne 0 ] && [ "$(pv_active)" = "$1" ]
+}
+
 staging_host fit-a
 check "fit: first deploy" pv_next
 FIT_A="$(pv_active)"
@@ -739,6 +816,29 @@ touch "$STATE/smoke-fail"
 pv deploy --ref=main --unproven=owner:first-1
 rm -f "$STATE/smoke-fail"
 check "failed line: without a previous release it carries the source" logged " $(newest_in "$PV_BASE") deploy-failed no-previous-release ref:main unproven:owner:first-1" "$PV_BASE"
+
+staging_host prune-order
+sed -i 's/^KEEP_RELEASES=.*/KEEP_RELEASES=4/' "$PV_CONFIG"
+check "prune order: first deploy" pv_next
+PRUNE_A="$(pv_active)"
+check "prune order: second deploy" pv_next
+PRUNE_B="$(pv_active)"
+pv_broken --ref=main
+PRUNE_BAD="$(newest_in "$PV_BASE")"
+check "prune order: a healthy deploy within the limit" pv_next
+PRUNE_C="$(pv_active)"
+check "prune order: the failed release is kept while there is room" test -d "$PV_BASE/releases/$PRUNE_BAD"
+check "prune order: a deploy over the limit" pv_next
+check "prune order: the failed release goes first" test ! -e "$PV_BASE/releases/$PRUNE_BAD"
+check "prune order: the older healthy releases stay" test -d "$PV_BASE/releases/$PRUNE_A" -a -d "$PV_BASE/releases/$PRUNE_B"
+check "prune order: the next deploy over the limit" pv_next
+PRUNE_E="$(pv_active)"
+check "prune order: without a failed release the oldest goes" test ! -e "$PV_BASE/releases/$PRUNE_A"
+check "prune order: KEEP_RELEASES still bounds the number" test "$(releases_in "$PV_BASE")" = 4
+check "prune order: rollback to a release that fails its checks" pv_broken_rollback "$PRUNE_B"
+check "prune order: a deploy from an unfit release" pv_next
+check "prune order: an unfit previous release is kept" test -d "$PV_BASE/releases/$PRUNE_B"
+check "prune order: the release it was rolled back from goes instead" test ! -e "$PV_BASE/releases/$PRUNE_E" -a -d "$PV_BASE/releases/$PRUNE_C"
 
 staging_host proof-staging
 pv_config "$PR_CONFIG" "$PR_BASE" "$PV_BASE/release.log"
@@ -1139,11 +1239,10 @@ rm -f "$STATE/rooms"
 
 # The realtime nginx guard is rendered per host from shared/.env, so it sits on
 # the deploy path and on both rollback paths. What is covered here is release.sh's
-# wiring — the arguments it passes and what it does when the step fails or the
-# installer is absent; the renderer's own behaviour is
-# scripts/install-realtime-nginx.test.sh, which needs the application's Dotenv
-# and so cannot run inside this fixture. The release therefore carries a stub
-# installer that records its arguments.
+# wiring — which installer it runs, the arguments it passes and what it does when
+# the step fails; the renderer's own behaviour is
+# scripts/install-realtime-nginx.test.sh. The commit and the tree beside the script
+# therefore carry stub installers that record their name and arguments.
 GUARD_TARGET="$WORK/guard/realtime.conf"
 GUARD_LOG="$STATE/guard.log"
 mkdir -p "$(dirname "$GUARD_TARGET")"
@@ -1156,11 +1255,10 @@ REALTIME_NGINX_RELOAD="true"
 CONF
     chmod 0644 "$RT_CONFIG"
 }
-
-guard_config
-sleep 1
-put scripts/install-realtime-nginx.sh "#!/usr/bin/env bash
-printf '%s\\n' \"\$*\" >> \"$GUARD_LOG\"
+guard_stub() {
+    printf '%s\n' "#!/usr/bin/env bash
+# takes --read-as=
+printf '%s\\n' \"$1 \$*\" >> \"$GUARD_LOG\"
 for arg in \"\$@\"; do
     case \"\$arg\" in
         --target=*) printf 'rendered\\n' > \"\${arg#--target=}\" ;;
@@ -1168,13 +1266,62 @@ for arg in \"\$@\"; do
 done
 [ ! -f \"$STATE/guard-fail\" ] || exit 1
 exit 0"
+}
+ran_only() { test "$(cut -d' ' -f1 "$GUARD_LOG" | sort -u)" = "$1"; }
+OWN="$WORK/own"
+OWN_INSTALLER="$OWN/scripts/install-realtime-nginx.sh"
+mkdir -p "$OWN/deploy/nginx" "$OWN/scripts"
+cp deploy/release.sh "$OWN/deploy/release.sh"
+guard_stub beside > "$OWN_INSTALLER"
+touch "$OWN/scripts/verify-realtime-guard.sh" "$OWN/deploy/nginx/realtime.conf.template"
+chmod -R go-w "$OWN"
+SCRIPT="$OWN/deploy/release.sh"
+
+guard_config
+sleep 1
+put VERSION guard-absent
+GUARD_PREV="$(rt_active)"
+: > "$GUARD_LOG"
+rt deploy --ref=main
+check "guard: a commit without the installer fails the deploy" test $? -ne 0
+check "guard: that commit is refused before activation" test "$(rt_active)" = "$GUARD_PREV"
+check "guard: that refusal names the missing installer" said "no scripts/install-realtime-nginx.sh in this release; realtime nginx guard left as installed"
+
+sleep 1
+put scripts/install-realtime-nginx.sh "$(guard_stub commit)"
 : > "$GUARD_LOG"
 check "guard: deploy runs the renderer" rt deploy --ref=main
+check "guard: a deploy runs the installer of its commit" ran_only commit
 check "guard: it is given the shared .env" grep -q -- "--env=$RT_BASE/shared/.env" "$GUARD_LOG"
 check "guard: it is given the configured target" grep -q -- "--target=$GUARD_TARGET" "$GUARD_LOG"
 check "guard: it is given the config's PHP" grep -q -- "--php=php" "$GUARD_LOG"
+check "guard: it is given the release to read shared/.env with" grep -q -- "--app-root=$RT_BASE/releases/$(rt_active) " "$GUARD_LOG"
+check "guard: it is given the user to read shared/.env as" grep -q -- "--read-as=$(id -un) " "$GUARD_LOG"
 check "guard: it is given the configured test and reload commands" grep -q -- "--test=true" "$GUARD_LOG"
 check "guard: the target was written" test -f "$GUARD_TARGET"
+check "guard: the installer's copy is removed" test -z "$(find "$RT_BASE" -maxdepth 1 -name '.work.*')"
+
+sleep 1
+put VERSION guard-build-output
+echo untouched > "$STATE/outside"
+cat > "$STATE/build-extra" <<EXTRA
+printf 'touch "%s"\n' "$STATE/built-installer-ran" > scripts/install-realtime-nginx.sh
+ln -s "$STATE/outside" .release
+EXTRA
+: > "$GUARD_LOG"
+check "pristine: deploy of a build that rewrites the installer succeeds" rt deploy --ref=main
+rm -f "$STATE/build-extra"
+check "pristine: the release holds the rewritten installer" grep -q built-installer-ran "$RT_BASE/current/scripts/install-realtime-nginx.sh"
+check "pristine: the rewritten installer did not run" test ! -e "$STATE/built-installer-ran"
+check "pristine: the commit's installer ran" ran_only commit
+check "marker: a link in place of .release is replaced" test -f "$RT_BASE/current/.release" -a ! -L "$RT_BASE/current/.release"
+check "marker: .release names the release" grep -qx "id=$(rt_active)" "$RT_BASE/current/.release"
+check "marker: the file the link named is unchanged" test "$(cat "$STATE/outside")" = untouched
+: > "$GUARD_LOG"
+check "pristine: rollback succeeds" rt rollback
+check "pristine: move forward to that release succeeds" rt rollback "$(find "$RT_BASE/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | tail -1)"
+check "pristine: a rollback to it does not run the rewritten installer" test ! -e "$STATE/built-installer-ran"
+check "pristine: a rollback runs the installer beside the script" ran_only beside
 
 sleep 1
 GUARD_PREV="$(rt_active)"
@@ -1193,23 +1340,231 @@ check "guard: a refused deploy reloads nothing" kept app-queue.service
 check "guard: the refusal is recorded as not activated" grep -q "deploy-failed realtime-nginx-preflight not-activated current:$GUARD_PREV\$" "$RT_BASE/release.log"
 check "guard: a refused deploy is not recorded as rolled back" test "$(grep -cE "rolled-back-to:$GUARD_PREV realtime-nginx-failed|$GUARD_PREV rollback-from:[0-9a-f-]+ realtime-nginx-failed" "$RT_BASE/release.log")" = 0
 
-# A release that predates the renderer carries no installer, and the installed
-# snippet does not depend on the release, so a rollback to it must still finish:
-# dying here leaves `current` already moved with nothing reloaded.
+# The installed snippet does not depend on the release, so a rollback must finish
+# whatever installer the target carries: dying here leaves `current` already moved
+# with nothing reloaded.
 sleep 1
-put VERSION guard-forward
-check "guard: deploy after the failure succeeds" rt deploy --ref=main
+put scripts/install-realtime-nginx.sh "#!/usr/bin/env bash
+echo older >> \"$GUARD_LOG\"
+for arg in \"\$@\"; do
+    case \"\$arg\" in
+        --env=*|--target=*|--php=*|--test=*|--reload=*) ;;
+        *) echo usage; exit 1 ;;
+    esac
+done"
+: > "$GUARD_LOG"
+check "older: deploy of a commit whose installer lacks the reader options succeeds" rt deploy --ref=main
 GUARD_OLD="$(rt_active)"
+check "older: the installer beside the script ran instead" ran_only beside
+check "older: the choice is logged" said "this release's realtime nginx installer predates --read-as; using the one beside this script"
 sleep 1
-put VERSION guard-newer
-check "guard: one more deploy succeeds" rt deploy --ref=main
+put scripts/install-realtime-nginx.sh "$(guard_stub commit)"
+check "older: a newer deploy succeeds" rt deploy --ref=main
+GUARD_NEW="$(rt_active)"
+: > "$GUARD_LOG"
+check "older: rollback to it succeeds" rt rollback "$GUARD_OLD"
+check "older: that rollback moved current" test "$(rt_active)" = "$GUARD_OLD"
+check "older: that rollback ran the installer beside the script" ran_only beside
+check "older: that rollback read shared/.env with the target release" grep -q -- "--app-root=$RT_BASE/releases/$GUARD_OLD " "$GUARD_LOG"
+check "older: that rollback is recorded clean" grep -q " $GUARD_OLD rollback-from:$GUARD_NEW\$" "$RT_BASE/release.log"
+sleep 1
+put VERSION guard-auto-rollback
+echo "$RT_BASE $GUARD_OLD" > "$STATE/smoke-healthy-only"
+: > "$GUARD_LOG"
+rt deploy --ref=main
+check "older: an unhealthy deploy on top of it fails" test $? -ne 0
+rm -f "$STATE/smoke-healthy-only"
+check "older: the automatic rollback returns to it" test "$(rt_active)" = "$GUARD_OLD"
+check "older: the automatic rollback ran the installer beside the script" test "$(cut -d' ' -f1 "$GUARD_LOG" | paste -sd' ' -)" = "commit beside"
+check "older: the automatic rollback is not recorded as unhealthy" test -z "$(grep "$GUARD_OLD rollback-from:.* realtime-nginx-failed" "$RT_BASE/release.log")"
+
+check "back: move forward again" rt rollback "$GUARD_NEW"
 rm -f "$RT_BASE/releases/$GUARD_OLD/scripts/install-realtime-nginx.sh"
 : > "$GUARD_LOG"
 check "guard: rollback to a release without the installer succeeds" rt rollback "$GUARD_OLD"
 check "guard: that rollback moved current" test "$(rt_active)" = "$GUARD_OLD"
-check "guard: that rollback said why it skipped the render" said "realtime nginx guard left as installed"
-check "guard: that rollback ran no renderer" test ! -s "$GUARD_LOG"
-check "guard: that rollback reloaded the runtime anyway" restarted app-queue.service
+check "guard: that rollback renders with the installer beside the script" ran_only beside
+check "guard: that rollback reloaded the runtime" restarted app-queue.service
+
+touch "$STATE/guard-fail"
+check "back: a rollback whose renderer fails still succeeds" rt rollback "$GUARD_NEW"
+rm -f "$STATE/guard-fail"
+check "back: it moved current" test "$(rt_active)" = "$GUARD_NEW"
+check "back: it reloaded the runtime" restarted app-queue.service
+check "back: it warns about the renderer" said "WARNING realtime nginx guard after rollback FAILED"
+check "back: it records the renderer's failure" grep -q " $GUARD_NEW rollback-from:$GUARD_OLD realtime-nginx-failed\$" "$RT_BASE/release.log"
+
+chmod g+w "$OWN_INSTALLER"
+: > "$GUARD_LOG"
+check "back: a rollback succeeds when the installer beside the script is group-writable" rt rollback "$GUARD_OLD"
+check "back: that installer does not run" test ! -s "$GUARD_LOG"
+check "back: the skip says what is wrong" said "no usable realtime nginx installer beside this script"
+check "back: the skip still reloads the runtime" restarted app-queue.service
+chmod g-w "$OWN_INSTALLER"
+mv "$OWN_INSTALLER" "$OWN_INSTALLER.real"
+ln -s install-realtime-nginx.sh.real "$OWN_INSTALLER"
+check "back: a rollback succeeds when the installer beside the script is a link" rt rollback "$GUARD_NEW"
+check "back: a linked installer does not run" test ! -s "$GUARD_LOG"
+rm -f "$OWN_INSTALLER"
+mv "$OWN_INSTALLER.real" "$OWN_INSTALLER"
+
+INSIDE="$RT_BASE/releases/$GUARD_NEW"
+mkdir -p "$INSIDE/deploy/nginx"
+cp "$OWN/deploy/release.sh" "$INSIDE/deploy/release.sh"
+cp "$OWN_INSTALLER" "$OWN/scripts/verify-realtime-guard.sh" "$INSIDE/scripts/"
+cp "$OWN/deploy/nginx/realtime.conf.template" "$INSIDE/deploy/nginx/"
+chmod -R go-w "$INSIDE/deploy" "$INSIDE/scripts"
+SCRIPT="$INSIDE/deploy/release.sh"
+check "back: a rollback by the copy inside a release succeeds" rt rollback "$GUARD_OLD"
+check "back: an installer inside releases/ does not run" test ! -s "$GUARD_LOG"
+SCRIPT="$OWN/deploy/release.sh"
+
+sleep 1
+SHA_G="$(commit guard-artifact)"
+rm -rf "$WORK/art" && mkdir -p "$WORK/art/vendor" "$WORK/art/public/build"
+git -C "$REMOTE" archive HEAD | tar -x -C "$WORK/art"
+touch "$WORK/art/vendor/autoload.php" && echo '{}' > "$WORK/art/public/build/manifest.json"
+printf 'touch "%s"\n' "$STATE/built-installer-ran" > "$WORK/art/scripts/install-realtime-nginx.sh"
+: > "$GUARD_LOG"
+check "mirror: an artifact whose commit repo.git lacks deploys" rt deploy --artifact="$(artifact guard "$SHA_G\n" "$SHA_G")"
+check "mirror: the fetch is logged" said "commit ${SHA_G:0:7} is not in $RT_BASE/repo.git; fetching it from GIT_REMOTE"
+check "mirror: the commit's installer ran" ran_only commit
+check "mirror: the artifact's installer did not" test ! -e "$STATE/built-installer-ran"
+sleep 1
+check "mirror: the same artifact deploys again" rt deploy --artifact="$WORK/art-guard/release-${SHA_G:0:7}.tar.gz"
+check "mirror: a commit repo.git has is not fetched" test -z "$(grep "fetching it" "$STATE/rt.out")"
+GUARD_PREV="$(rt_active)"
+BEFORE="$(releases_in "$RT_BASE")"
+rt deploy --artifact="$(artifact unknown "0123456789012345678901234567890123456789\n" 0123456789)"
+check "mirror: a commit GIT_REMOTE lacks is refused" test $? -ne 0
+check "mirror: the refusal names the commit and repo.git" said "release: commit 0123456 is not in $RT_BASE/repo.git even after a fetch from GIT_REMOTE"
+check "mirror: the refusal leaves current alone" test "$(rt_active)" = "$GUARD_PREV"
+check "mirror: the refusal leaves no release" test "$(releases_in "$RT_BASE")" = "$BEFORE"
+sed -i "s|^GIT_REMOTE=.*|GIT_REMOTE=\"$WORK/no-remote\"|" "$RT_CONFIG"
+rt deploy --artifact="$WORK/art-unknown/release-0123456.tar.gz"
+check "mirror: an unreachable GIT_REMOTE is refused" test $? -ne 0
+check "mirror: that refusal names the fetch" said "release: cannot fetch GIT_REMOTE into $RT_BASE/repo.git"
+
+chmod 0711 "$WORK"
+if [ "$(id -u)" != 0 ]; then
+    echo "skip two users: the cases with an APP_USER other than the deploying one need root"
+elif ! runuser -u nobody -- test -x "$WORK" 2>/dev/null; then
+    echo "skip two users: nobody cannot enter $WORK; run the suite with a TMPDIR every user can enter"
+else
+    TU_BASE="$WORK/tu"
+    TU_CONFIG="$WORK/two-users.conf"
+    TU_STATE="$WORK/tu-state"
+    TU_GROUP="$(id -gn nobody)"
+    mkdir -p "$TU_BASE/shared/storage/app/public" "$TU_STATE" "$WORK/tu-stubs" "$WORK/tu-target" "$WORK/outside/cache"
+    echo "APP_ENV=testing" > "$TU_BASE/shared/.env"
+    echo 0 > "$TU_STATE/pending"
+    touch "$TU_STATE/chmod.log" "$TU_STATE/node.log" "$TU_STATE/reader.log"
+    chmod -R a+rwX "$TU_STATE"
+    chmod 0711 "$STUBS" "$FAKE_BIN"
+    cat > "$WORK/tu-stubs/chown" <<STUB
+#!/usr/bin/env bash
+echo "\$(stat -c %u "\${!#}/artisan" 2>/dev/null || echo -) \$*" >> "$WORK/chown.log"
+exec "$(command -v chown)" "\$@"
+STUB
+    for tool in chmod node; do
+        cat > "$WORK/tu-stubs/$tool" <<STUB
+#!/usr/bin/env bash
+echo "\$(id -un)" >> "$TU_STATE/$tool.log"
+exec "$(command -v "$tool")" "\$@"
+STUB
+    done
+    chmod +x "$WORK/tu-stubs"/*
+    tu_config() {
+        cat > "$TU_CONFIG" <<CONF
+APP_BASE="$TU_BASE"
+APP_USER="nobody"
+APP_GROUP="$TU_GROUP"
+SOURCE_OWNER="$1"
+PHP_BIN="$STUBS/php"
+BUILD_CACHE="$WORK/tu-cache"
+GIT_REMOTE="$REMOTE"
+UNITS="app-game.service"
+REALTIME_UNITS="app-game.service"
+SMOKE_URLS=""
+KEEP_RELEASES=10
+REALTIME_NGINX_TARGET="$WORK/tu-target/realtime.conf"
+REALTIME_NGINX_TEST="true"
+REALTIME_NGINX_RELOAD="true"
+CONF
+        chmod 0644 "$TU_CONFIG"
+    }
+    tu() {
+        sleep 1
+        : > "$WORK/chown.log"
+        RUN_BASE="$TU_BASE" STATE="$TU_STATE" PATH="$WORK/tu-stubs:$PATH" \
+            bash "$SCRIPT" --config="$TU_CONFIG" "$@" > "$STATE/rt.out" 2>&1
+    }
+    owner() { stat -c %U "$TU_BASE/current/$1"; }
+    for file in scripts/install-realtime-nginx.sh scripts/verify-realtime-guard.sh deploy/nginx/realtime.conf.template; do
+        mkdir -p "$(dirname "$REMOTE/$file")"
+        cp "$file" "$REMOTE/$file"
+        cp "$file" "$OWN/$file"
+    done
+    chmod -R go-w "$OWN"
+    SHA_T="$(commit two-users)"
+    echo untouched > "$WORK/outside/file"
+    cat > "$TU_STATE/build-extra" <<EXTRA
+id -un > "$TU_STATE/builder"
+printf 'touch "%s"\n' "$TU_STATE/built-installer-ran" > scripts/install-realtime-nginx.sh
+ln -s "$WORK/outside/file" .release
+EXTRA
+    tu_config root
+    check "two users: deploy with a build succeeds" tu deploy --ref=main
+    TU_FIRST="$(basename "$(readlink "$TU_BASE/current")")"
+    check "two users: APP_USER built the release" test "$(cat "$TU_STATE/builder")" = nobody
+    check "two users: only APP_USER read shared/.env with the release" test "$(sort -u "$TU_STATE/reader.log")" = nobody
+    check "two users: the guard is rendered from the commit's template" grep -qF "location = /app/fixturekey0000001 {" "$WORK/tu-target/realtime.conf"
+    check "two users: the rewritten installer did not run" test ! -e "$TU_STATE/built-installer-ran"
+    check "two users: a link in place of .release is not followed" test "$(cat "$WORK/outside/file")" = untouched
+    check "two users: .release belongs to SOURCE_OWNER" test "$(owner .release)" = root
+    check "two users: the source belongs to SOURCE_OWNER" test "$(owner artisan)" = root
+    check "two users: bootstrap/cache belongs to APP_USER" test "$(owner bootstrap/cache)" = nobody
+    check "two users: APP_USER set the mode of the cached files" grep -qx nobody "$TU_STATE/chmod.log"
+    check "two users: the cached config is not world-readable" test "$(stat -c '%U %a' "$TU_BASE/current/bootstrap/cache/config.php")" = "nobody 640"
+
+    rm -f "$TU_STATE/build-extra"
+    : > "$TU_STATE/node.log"
+    check "two users: a second deploy succeeds" tu deploy --ref=main
+    check "two users: the realtime code is compared as APP_USER" said "app-game.service skipped, realtime code and shared/.env unchanged (runs from releases/$TU_FIRST)"
+    check "two users: only APP_USER read the realtime code" test "$(sort -u "$TU_STATE/node.log")" = nobody
+
+    : > "$TU_STATE/reader.log"
+    check "two users: rollback succeeds" tu rollback "$TU_FIRST"
+    check "two users: a rollback reads shared/.env as APP_USER" test "$(sort -u "$TU_STATE/reader.log")" = nobody
+    check "two users: a rollback does not run the release's installer" test ! -e "$TU_STATE/built-installer-ran"
+
+    TU_ACTIVE="$(readlink "$TU_BASE/current")"
+    cat > "$TU_STATE/build-extra" <<EXTRA
+rm -rf bootstrap && ln -s "$WORK/outside" bootstrap
+EXTRA
+    tu deploy --ref=main
+    check "two users: a link in place of bootstrap refuses the deploy" test $? -ne 0
+    check "two users: that refusal names bootstrap/cache" said "is not a directory of the release; it was not activated"
+    check "two users: the directory the link named keeps its owner" test "$(stat -c %U "$WORK/outside/cache")" = root
+    check "two users: that refusal leaves current alone" test "$(readlink "$TU_BASE/current")" = "$TU_ACTIVE"
+    rm -f "$TU_STATE/build-extra"
+
+    rm -rf "$WORK/art" && mkdir -p "$WORK/art/vendor" "$WORK/art/public/build"
+    git -C "$REMOTE" archive HEAD | tar -x -C "$WORK/art"
+    touch "$WORK/art/vendor/autoload.php" && echo '{}' > "$WORK/art/public/build/manifest.json"
+    echo "$SHA_T" > "$WORK/art/RELEASE_COMMIT"
+    TU_ART="$WORK/release-${SHA_T:0:7}.tar.gz"
+    tar -czf "$TU_ART" --owner=65533 --group=65533 --numeric-owner -C "$WORK/art" .
+    check "two users: artifact deploy succeeds" tu deploy --artifact="$TU_ART"
+    check "two users: the artifact's own user ids are not applied" test "$(grep "/releases/" "$WORK/chown.log" | head -1 | cut -d' ' -f1)" = 0
+    check "two users: an artifact's source never belongs to APP_USER" test -z "$(grep -E "nobody:$TU_GROUP .*/releases/[^/]+\$" "$WORK/chown.log")"
+    check "two users: an artifact's bootstrap/cache belongs to APP_USER" test "$(owner bootstrap/cache)" = nobody
+
+    tu_config ""
+    check "two users: artifact deploy without a SOURCE_OWNER succeeds" tu deploy --artifact="$TU_ART"
+    check "two users: without a SOURCE_OWNER bootstrap/cache belongs to APP_USER" test "$(owner bootstrap/cache)" = nobody
+    check "two users: without a SOURCE_OWNER the source belongs to APP_USER" test "$(owner artisan)" = nobody
+fi
 
 if [ "$fail" -ne 0 ]; then
     echo "release.test.sh: FAILED"

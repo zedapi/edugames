@@ -30,6 +30,8 @@ class SeatConflictException extends RuntimeException
 
     public const SEAT_NOT_HELD = 'seat_not_held';
 
+    public const SEAT_SUSPENDED = 'seat_suspended';
+
     public const PROVIDER_RENEWING = 'provider_renewing';
 
     public const PROVIDER_RENEWING_MEMBER = 'provider_renewing_member';

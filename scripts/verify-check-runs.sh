@@ -26,16 +26,18 @@ esac
 command -v python3 >/dev/null 2>&1 || die "no python3 on PATH; the check-runs page cannot be read"
 command -v curl >/dev/null 2>&1 || die "no curl on PATH; the check-runs page cannot be read"
 
-args=(-fsS --max-time 20
+github_auth() {
+    local token="${RELEASE_GITHUB_TOKEN:-${GITHUB_TOKEN:-}}"
+    [ -n "$token" ] || return 0
+    token="${token//\\/\\\\}"
+    printf 'header = "Authorization: Bearer %s"\n' "${token//\"/\\\"}"
+}
+
+args=(-fsS --max-time 20 --config -
     -H "Accept: application/vnd.github+json"
     -H "X-GitHub-Api-Version: 2022-11-28")
-if [ -n "${RELEASE_GITHUB_TOKEN:-}" ]; then
-    args+=(-H "Authorization: Bearer ${RELEASE_GITHUB_TOKEN}")
-elif [ -n "${GITHUB_TOKEN:-}" ]; then
-    args+=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
-fi
 
-body="$(curl "${args[@]}" "https://api.github.com/repos/zedapi/edugames/commits/${sha}/check-runs?per_page=100")" \
+body="$(github_auth | curl "${args[@]}" "https://api.github.com/repos/zedapi/edugames/commits/${sha}/check-runs?per_page=100")" \
     || die "cannot read CI check-runs for $sha"
 
 verdict="$(printf '%s' "$body" | REQUIRED_CHECKS="$REQUIRED_CHECKS" python3 -c '

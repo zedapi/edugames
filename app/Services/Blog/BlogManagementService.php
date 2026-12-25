@@ -212,6 +212,19 @@ class BlogManagementService
         }
     }
 
+    private function discardOnRollBack(MediaAsset $asset): MediaAsset
+    {
+        DB::afterRollBack(function () use ($asset): void {
+            try {
+                $this->mediaUploads->deleteAssetFile($asset);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        });
+
+        return $asset;
+    }
+
     private function createImageAsset(User $actor, ?UploadedFile $file, string $kind): ?MediaAsset
     {
         if (! $file instanceof UploadedFile) {
@@ -219,7 +232,7 @@ class BlogManagementService
         }
 
         try {
-            return $this->imageUploads->storeUploadedImage(
+            return $this->discardOnRollBack($this->imageUploads->storeUploadedImage(
                 refuseUnusable: true,
                 user: $actor,
                 file: $file,
@@ -252,7 +265,7 @@ class BlogManagementService
                         'metadata' => $image['metadata'],
                     ]);
                 },
-            );
+            ));
         } catch (CdnMediaRefused $e) {
             throw ValidationException::withMessages(['image' => $e->userMessage()]);
         } catch (\RuntimeException) {

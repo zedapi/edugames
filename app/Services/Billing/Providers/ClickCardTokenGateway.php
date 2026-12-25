@@ -7,6 +7,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -167,7 +168,14 @@ class ClickCardTokenGateway
                 ->connectTimeout(10)
                 ->delete($this->baseUrl().'card_token/'.$serviceId.'/'.$cardToken);
 
-            return $response->successful();
+            $errorCode = $this->answerCode($response, (array) $response->json());
+            $deleted = $response->successful() && $errorCode === 0;
+
+            if (! $deleted) {
+                Log::warning('billing.card_token.delete_refused', ['error_code' => $errorCode, 'http_status' => $response->status()]);
+            }
+
+            return $deleted;
         } catch (Throwable) {
             return false;
         }
@@ -192,7 +200,7 @@ class ClickCardTokenGateway
 
         $data = (array) $response->json();
         // Click signals success with error_code === 0.
-        $errorCode = (int) ($data['error_code'] ?? ($response->successful() ? 0 : -1));
+        $errorCode = $this->answerCode($response, $data);
         $ok = $response->successful() && $errorCode === 0;
 
         return [
@@ -202,6 +210,14 @@ class ClickCardTokenGateway
             'error_note' => (string) ($data['error_note'] ?? ''),
             'transport' => $this->transportState($response),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function answerCode(Response $response, array $data): int
+    {
+        return (int) ($data['error_code'] ?? ($response->successful() ? 0 : -1));
     }
 
     /**

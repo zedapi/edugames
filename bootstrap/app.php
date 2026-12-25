@@ -52,8 +52,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $schedule
             ->command('billing:send-subscription-reminders')
-            ->dailyAt('09:00')
-            ->withoutOverlapping(120);
+            ->cron('0 9-20 * * *')
+            ->withoutOverlapping(60);
 
         $schedule
             ->command('notifications:dispatch-pending-deliveries')
@@ -293,6 +293,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 && trim((string) config('geoip.update.account_id')) !== '')
             ->withoutOverlapping(120);
 
+        $schedule
+            ->command('search:refresh-published')
+            ->everyFiveMinutes()
+            ->withoutOverlapping(10);
+
         // Safety-net full rebuild of the denormalized search index. Incremental
         // per-model jobs keep it fresh on edits; this reconciles any drift.
         $schedule
@@ -326,6 +331,10 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         $middleware->trustHosts(at: static fn (): array => \App\Support\TrustedHosts::patterns(), subdomains: false);
+
+        // Ahead of the framework stack and registered nowhere else: refusals raised outside a route
+        // group need the policy too, and a second run would announce a second nonce.
+        $middleware->prepend(\App\Http\Middleware\SetSecurityHeaders::class);
 
         // Global, not per group: an authorization denial raised before a route group
         // runs still has to reach the audit trail (ASVS 16.3.2).
@@ -372,7 +381,6 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\EnforceRememberCookieLifetime::class,
             \App\Http\Middleware\SetLocale::class,
             \App\Http\Middleware\EnsureUserIsNotBanned::class,
-            \App\Http\Middleware\SetSecurityHeaders::class,
             \App\Http\Middleware\SetRobotsHeader::class,
             \App\Http\Middleware\SyncAuthenticatedDevice::class,
             \App\Http\Middleware\RequireCurrentLegalConsent::class,
@@ -381,11 +389,6 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\CaptureReferralTouch::class,
         ]);
 
-        // routes/api.php answered with no security headers at all; the JSON there is public,
-        // so nosniff/referrer/frame protection has to come from the same central middleware.
-        $middleware->api(append: [
-            \App\Http\Middleware\SetSecurityHeaders::class,
-        ]);
         $middleware->prependToPriorityList(
             \Illuminate\Session\Middleware\StartSession::class,
             \App\Http\Middleware\ReadOnlyImageSession::class,

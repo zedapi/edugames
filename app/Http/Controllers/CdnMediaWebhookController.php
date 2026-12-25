@@ -103,11 +103,7 @@ class CdnMediaWebhookController extends Controller
             return response()->json(['status' => 'unknown_asset']);
         }
 
-        $metadata = (array) ($asset->metadata ?? []);
-        $existing = (array) ($metadata['cdn'] ?? []);
-        $metadata['cdn'] = array_merge($existing, CdnAssetMetadata::project($data, $existing));
-
-        $asset->forceFill(['metadata' => $metadata])->save();
+        CdnAssetMetadata::store($asset, $data, mayLiftBlock: false);
 
         Log::info('cdn.media.webhook.applied', [
             'media_asset_id' => (int) $asset->getKey(),

@@ -702,7 +702,10 @@ class PremiumOfferService
         }
 
         if ($offer->status === PremiumOffer::STATUS_GRANTED) {
-            $offer->forceFill(['status' => PremiumOffer::STATUS_SHOWN, 'first_shown_at' => now()])->save();
+            $this->move($offer, [PremiumOffer::STATUS_GRANTED], [
+                'status' => PremiumOffer::STATUS_SHOWN,
+                'first_shown_at' => now(),
+            ]);
         }
 
         $this->recordOnce($offer, PremiumOfferEvent::SHOWN);
@@ -716,36 +719,36 @@ class PremiumOfferService
      */
     public function dismiss(PremiumOffer $offer): void
     {
-        if (! in_array($offer->status, [
-            PremiumOffer::STATUS_GRANTED,
-            PremiumOffer::STATUS_SHOWN,
-            PremiumOffer::STATUS_CLICKED,
-        ], true)) {
+        if (! in_array($offer->status, PremiumOffer::openStatuses(), true)) {
             return;
         }
 
         $campaign = $offer->campaign;
         $final = $offer->isFinalStage();
 
-        DB::transaction(function () use ($offer, $campaign, $final): void {
-            $offer->forceFill([
+        $dismissed = DB::transaction(function () use ($offer, $campaign, $final): bool {
+            $moved = $this->move($offer, PremiumOffer::openStatuses(), [
                 'status' => PremiumOffer::STATUS_DISMISSED,
                 'dismissed_at' => now(),
                 'next_stage_at' => $final
                     ? null
                     : now()->copy()->addDays(max(1, (int) $campaign->stage_gap_days)),
-            ])->save();
+            ]);
 
-            if ($final) {
+            if ($moved && $final) {
                 $this->silence(
                     (int) $offer->user_id,
                     PremiumOfferSuppression::REASON_LADDER_REFUSED,
                     now()->copy()->addDays(max(1, (int) $campaign->cooldown_days)),
                 );
             }
+
+            return $moved;
         });
 
-        $this->recordOnce($offer, PremiumOfferEvent::DISMISSED);
+        if ($dismissed) {
+            $this->recordOnce($offer, PremiumOfferEvent::DISMISSED);
+        }
     }
 
     public function click(PremiumOffer $offer): bool
@@ -754,13 +757,34 @@ class PremiumOfferService
             return false;
         }
 
-        if ($offer->status !== PremiumOffer::STATUS_CLICKED) {
-            $offer->forceFill(['status' => PremiumOffer::STATUS_CLICKED, 'clicked_at' => now()])->save();
+        if ($offer->status !== PremiumOffer::STATUS_CLICKED && ! $this->move($offer, PremiumOffer::openStatuses(), [
+            'status' => PremiumOffer::STATUS_CLICKED,
+            'clicked_at' => now(),
+        ])) {
+            return false;
         }
 
         $this->recordOnce($offer, PremiumOfferEvent::CLICKED);
 
         return true;
+    }
+
+    /**
+     * @param  list<string>  $from
+     * @param  array<string, mixed>  $attributes
+     */
+    private function move(PremiumOffer $offer, array $from, array $attributes): bool
+    {
+        $moved = PremiumOffer::query()
+            ->whereKey($offer->getKey())
+            ->whereIn('status', $from)
+            ->update($attributes) === 1;
+
+        if ($moved) {
+            $offer->forceFill($attributes)->syncOriginalAttributes(array_keys($attributes));
+        }
+
+        return $moved;
     }
 
     /**
@@ -858,6 +882,6 @@ class PremiumOfferService
             return;
         }
 
-        $this->analytics->recordUserEvent('offer_'.$event, $offer->user, 'stage:'.$offer->stage);
+        DB::afterCommit(fn () => $this->analytics->recordUserEvent('offer_'.$event, $offer->user, 'stage:'.$offer->stage));
     }
 }

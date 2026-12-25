@@ -566,7 +566,7 @@ class GameHubController extends Controller
 
             $query->where('owner_id', $user->getKey());
         } else {
-            $query->where('visibility', GameContentService::VISIBILITY_PUBLIC);
+            $query->publiclyVisible();
         }
 
         if (isset($filters['grade_id']) && (int) $filters['grade_id'] > 0) {

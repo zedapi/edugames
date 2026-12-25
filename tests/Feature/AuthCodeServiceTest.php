@@ -91,3 +91,30 @@ it('does not consume a code issued for a different purpose', function (): void {
         ->toBeFalse();
     expect($record->fresh()->consumed_at)->toBeNull();
 });
+
+it('treats a code sent to a different address as no usable code', function (): void {
+    $user = User::factory()->create();
+    $record = makeVerificationCode($user, '246810', ['email' => 'teacher@gmail.com']);
+    $service = app(AuthCodeService::class);
+
+    AuthVerificationCode::retrieved(function (AuthVerificationCode $found): void {
+        $found->setRawAttributes(['email' => 'teacher@gmáil.com'] + $found->getAttributes(), true);
+    });
+    Hash::shouldReceive('check')->once()->with('246810', 'stand-in-hash')->andReturnFalse();
+
+    expect($service->consume($user, AuthCodeService::PURPOSE_EMAIL_VERIFICATION, '246810', 'teacher@gmail.com', 'stand-in-hash'))
+        ->toBeFalse();
+
+    $stored = AuthVerificationCode::query()->toBase()->find($record->getKey());
+
+    expect((int) $stored->attempts)->toBe(0)
+        ->and($stored->consumed_at)->toBeNull();
+});
+
+it('consumes a code for the same address and for a caller that names none', function (?string $email): void {
+    $user = User::factory()->create();
+    makeVerificationCode($user, '135790', ['email' => 'ánna@example.com']);
+
+    expect(app(AuthCodeService::class)->consume($user, AuthCodeService::PURPOSE_EMAIL_VERIFICATION, '135790', $email))
+        ->toBeTrue();
+})->with(['same address' => 'ánna@example.com', 'no address' => null, 'empty address' => '']);

@@ -41,9 +41,8 @@ class PresentationAllowance
         $peek = $this->usage->peek($user, self::FEATURE) ?? [];
         $period = $peek['period'] ?? null;
         $limit = (int) ($snapshot['limit'] ?? 0);
-        $renewsAt = $period === 'monthly' && isset($peek['subscription'])
-            ? $this->usage->monthlyResetAt($peek['subscription'])
-            : null;
+        $monthly = $period === 'monthly' && isset($peek['subscription']);
+        $renewsAt = $monthly ? $this->usage->nextMonthlyWindowAt($peek['subscription']) : null;
 
         $reason = $period === 'monthly' ? 'monthly_exhausted' : 'plan_exhausted';
 
@@ -55,9 +54,11 @@ class PresentationAllowance
             'reason' => $reason,
             'title' => (string) __('materials.presentation_gate.title.'.$reason),
             'message' => (string) __('materials.presentation_gate.reason.'.$reason, ['count' => $limit]),
-            'renewal' => $renewsAt === null
-                ? null
-                : (string) __('materials.presentation_gate.renews_on', ['date' => $renewsAt->format('d.m.Y')]),
+            'renewal' => match (true) {
+                ! $monthly => null,
+                $renewsAt === null => (string) __('materials.presentation_gate.renews_with_plan'),
+                default => (string) __('materials.presentation_gate.renews_on', ['date' => $renewsAt->format('d.m.Y')]),
+            },
             'action' => [
                 'label' => (string) __('materials.presentation_gate.see_plans'),
                 'url' => Localization::path('/pricing'),

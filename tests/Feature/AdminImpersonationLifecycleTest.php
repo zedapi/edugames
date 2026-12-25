@@ -4,8 +4,10 @@ use App\Models\AdminAuditLog;
 use App\Models\RefundRequest;
 use App\Models\SupportTicket;
 use App\Models\User;
+use App\Models\UserDevice;
 use App\Services\Auth\AdminImpersonationService;
 use App\Services\Auth\AuthenticatedSessionService;
+use App\Services\Auth\DeviceSessionService;
 use App\Services\Billing\SupportRefundRequestService;
 use Database\Seeders\PlansSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -43,12 +45,9 @@ function impersonationActiveSession(User $impersonator, User $webUser, string $r
     Auth::guard('web')->login($webUser);
     $request->setUserResolver(fn () => Auth::guard('web')->user());
 
-    $request->session()->put([
-        'admin.impersonator_id' => $impersonator->getKey(),
-        'admin.impersonator_name' => $impersonator->name,
-        'admin.impersonation_target_id' => $webUser->getKey(),
+    $request->session()->put(impersonationSession($impersonator, $webUser, [
         'admin.impersonation_return_url' => $returnUrl,
-    ]);
+    ]));
 
     return $request;
 }
@@ -126,10 +125,11 @@ it('neutralizes an off-panel return url to prevent open redirects on stop', func
 it('logs out to the login page when the impersonator no longer has admin access', function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
 
-    $plainImpersonator = User::factory()->create();
+    $formerSuperadmin = User::factory()->create();
     $target = User::factory()->create();
 
-    $request = impersonationActiveSession($plainImpersonator, $target, url('/admin'));
+    $request = impersonationActiveSession($formerSuperadmin, $target, url('/admin'));
+    $formerSuperadmin->syncRoles([]);
 
     $redirect = app(AdminImpersonationService::class)->stop($request);
 
@@ -158,10 +158,7 @@ it('blocks critical account and billing actions while preserving the original ac
     // published is selectable, so the absent session key is the refusal itself and
     // not a 404 on an empty catalogue.
     $this->actingAs($target)
-        ->withSession([
-            'admin.impersonator_id' => $superadmin->getKey(),
-            'admin.impersonator_name' => $superadmin->name,
-        ])
+        ->withSession(impersonationSession($superadmin, $target))
         ->post('/uz/checkout/select', ['plan_code' => 'premium'])
         ->assertRedirect()
         ->assertSessionMissing('billing.selected_plan_code')
@@ -170,21 +167,16 @@ it('blocks critical account and billing actions while preserving the original ac
     // The reason has to reach the page, not just the session: an error bag no layout
     // renders made a blocked action look exactly like a successful one.
     $this->actingAs($target)
-        ->withSession([
-            'admin.impersonator_id' => $superadmin->getKey(),
-            'admin.impersonator_name' => $superadmin->name,
+        ->withSession(impersonationSession($superadmin, $target, [
             'impersonation_blocked' => __('common.impersonation.blocked'),
-        ])
+        ]))
         ->get('/uz/dashboard')
         ->assertOk()
         ->assertSee(__('common.impersonation.blocked'));
 
     // An API caller still gets the hard 403 the boundary has always answered.
     $this->actingAs($target)
-        ->withSession([
-            'admin.impersonator_id' => $superadmin->getKey(),
-            'admin.impersonator_name' => $superadmin->name,
-        ])
+        ->withSession(impersonationSession($superadmin, $target))
         ->postJson('/uz/checkout/select', ['plan_code' => 'premium'])
         ->assertForbidden()
         ->assertSessionMissing('billing.selected_plan_code');
@@ -256,10 +248,7 @@ it('blocks a username change through the profile api while impersonating', funct
     $target = User::factory()->create(['username' => 'target_handle']);
 
     $this->actingAs($target)
-        ->withSession([
-            'admin.impersonator_id' => $superadmin->getKey(),
-            'admin.impersonator_name' => $superadmin->name,
-        ])
+        ->withSession(impersonationSession($superadmin, $target))
         ->withHeaders(trustedBrowserApiHeaders())
         ->patchJson('/api/v1/me/profile', [
             'name' => $target->name,
@@ -288,11 +277,7 @@ it('blocks the password confirmation challenge while impersonating', function ()
     $hash = (string) $target->password;
 
     $this->actingAs($target)
-        ->withSession([
-            'admin.impersonator_id' => $superadmin->getKey(),
-            'admin.impersonator_name' => $superadmin->name,
-            'admin.impersonation_target_id' => $target->getKey(),
-        ])
+        ->withSession(impersonationSession($superadmin, $target))
         ->post('/uz/confirm-password', ['password' => 'password'])
         ->assertRedirect()
         ->assertSessionHasNoErrors()
@@ -300,11 +285,7 @@ it('blocks the password confirmation challenge while impersonating', function ()
         ->assertSessionHas('impersonation_blocked', __('common.impersonation.blocked'));
 
     $this->actingAs($target)
-        ->withSession([
-            'admin.impersonator_id' => $superadmin->getKey(),
-            'admin.impersonator_name' => $superadmin->name,
-            'admin.impersonation_target_id' => $target->getKey(),
-        ])
+        ->withSession(impersonationSession($superadmin, $target))
         ->post('/uz/confirm-password', ['password' => 'wrong-password'])
         ->assertRedirect()
         ->assertSessionHasNoErrors()
@@ -322,11 +303,7 @@ it('blocks a refund request filed through an impersonated session', function ():
     ['user' => $target, 'payment' => $payment] = RefundRequestTestSupport::scenario();
 
     $this->actingAs($target)
-        ->withSession([
-            'admin.impersonator_id' => $superadmin->getKey(),
-            'admin.impersonator_name' => $superadmin->name,
-            'admin.impersonation_target_id' => $target->getKey(),
-        ])
+        ->withSession(impersonationSession($superadmin, $target))
         ->postJson('/uz/support/refunds', [
             'payment_id' => $payment->public_id,
             'reason' => 'Pulni qaytarishni soraman.',
@@ -356,11 +333,7 @@ it('blocks a team seat selection filed through an impersonated session', functio
     $target = User::factory()->create();
 
     $this->actingAs($target)
-        ->withSession([
-            'admin.impersonator_id' => $superadmin->getKey(),
-            'admin.impersonator_name' => $superadmin->name,
-            'admin.impersonation_target_id' => $target->getKey(),
-        ])
+        ->withSession(impersonationSession($superadmin, $target))
         ->post('/uz/checkout/team/select', ['seats' => 10, 'channel' => 'card'])
         ->assertRedirect()
         ->assertSessionMissing('team_checkout')
@@ -375,34 +348,176 @@ it('blocks a team seat selection filed through an impersonated session', functio
         ->and(data_get($audit->context, 'route'))->toBe('checkout.team.select');
 });
 
-it('keeps blocking critical actions after the impersonator loses admin access mid-session', function (): void {
+it('refuses a critical action and ends the session after the impersonator loses admin access', function (): void {
     $this->seed([RolesAndPermissionsSeeder::class, PlansSeeder::class]);
 
     $superadmin = User::factory()->create();
     $superadmin->assignRole(config('admin.roles.superadmin'));
     $target = User::factory()->create();
+    $session = impersonationSession($superadmin, $target);
 
-    // The grant is the session, not the role behind it: a demotion mid-session must
-    // narrow what the session may do, never widen it into an ungated one.
     $superadmin->syncRoles([]);
 
     $this->actingAs($target)
-        ->withSession([
-            'admin.impersonator_id' => $superadmin->getKey(),
-            'admin.impersonator_name' => $superadmin->name,
-            'admin.impersonation_target_id' => $target->getKey(),
-        ])
+        ->withSession($session)
         ->postJson('/uz/checkout/select', ['plan_code' => 'premium'])
-        ->assertForbidden()
-        ->assertSessionMissing('billing.selected_plan_code');
+        ->assertUnauthorized()
+        ->assertJsonPath('code', 'session_revoked')
+        ->assertSessionMissing('billing.selected_plan_code')
+        ->assertSessionMissing('admin.impersonator_id');
 
-    expect($superadmin->fresh()?->hasAdminAccess())->toBeFalse();
+    expect(Auth::guard('web')->check())->toBeFalse()
+        ->and(AdminAuditLog::query()->where('action', 'user.impersonation_critical_action_blocked')->exists())->toBeFalse();
+});
 
-    $audit = AdminAuditLog::query()
-        ->where('action', 'user.impersonation_critical_action_blocked')
-        ->firstOrFail();
+/**
+ * @return array{0: User, 1: User}
+ */
+function startedImpersonation(): array
+{
+    test()->seed(RolesAndPermissionsSeeder::class);
 
-    expect($audit->actor_user_id)->toBe($superadmin->getKey())
-        ->and($audit->target_user_id)->toBe($target->getKey())
-        ->and(data_get($audit->context, 'route'))->toBe('checkout.select');
+    $superadmin = User::factory()->create();
+    $superadmin->assignRole(config('admin.roles.superadmin'));
+    $target = User::factory()->create(['email_verified_at' => now()]);
+
+    app(AdminImpersonationService::class)->start(
+        impersonationStartRequest($target),
+        $superadmin,
+        $target,
+        url('/admin/users/'.$target->getKey()),
+    );
+
+    return [$superadmin, $target];
+}
+
+function leaveImpersonation(): string
+{
+    $request = Request::create('/uz/impersonation/leave', 'POST');
+    $request->setLaravelSession(app('session.store'));
+    $request->setUserResolver(fn () => Auth::guard('web')->user());
+
+    return app(AdminImpersonationService::class)->stop($request);
+}
+
+dataset('ended authority', [
+    'the administrator account is closed' => [fn (User $superadmin) => $superadmin->delete()],
+    'the administrator is no longer a superadmin' => [fn (User $superadmin) => $superadmin->syncRoles([config('admin.roles.admin')])],
+    'the administrator is banned' => [fn (User $superadmin) => $superadmin->forceFill(['is_ban' => true])->save()],
+    'the administrator password changed' => [fn (User $superadmin) => $superadmin->forceFill(['password' => 'Another-Pass-2026'])->save()],
+    'the administrator ended every other session' => [fn (User $superadmin) => app(DeviceSessionService::class)->revokeOtherSessions($superadmin, Request::create('/'))],
+    'the account became an administrator' => [fn (User $superadmin, User $target) => $target->assignRole(config('admin.roles.admin'))],
+    'the start time is absent' => [fn () => session()->forget('admin.impersonation_started_at')],
+    'the epoch is absent' => [fn () => session()->forget('admin.impersonation_epoch')],
+    'more than one hour passed' => [fn () => test()->travel(61)->minutes()],
+]);
+
+it('ends the impersonated session on the next page once', function (Closure $change): void {
+    [$superadmin, $target] = startedImpersonation();
+    $this->get('/uz/dashboard')->assertOk();
+
+    $change($superadmin, $target);
+
+    $this->get('/uz/dashboard')
+        ->assertRedirect(url('/uz/login'))
+        ->assertSessionHas('status', __('profile.device_revoked'))
+        ->assertSessionMissing('admin.impersonator_id');
+
+    expect(Auth::guard('web')->check())->toBeFalse();
+
+    $this->get('/uz/login')->assertOk();
+})->with('ended authority');
+
+it('answers a json request with the ended-session refusal once', function (Closure $change): void {
+    [$superadmin, $target] = startedImpersonation();
+    $this->withHeaders(trustedBrowserApiHeaders(['Accept-Language' => 'uz']))->getJson('/api/v1/me/devices')->assertOk();
+
+    $change($superadmin, $target);
+
+    $this->withHeaders(trustedBrowserApiHeaders(['Accept-Language' => 'uz']))->getJson('/api/v1/me/devices')
+        ->assertUnauthorized()
+        ->assertJsonPath('code', 'session_revoked')
+        ->assertJsonPath('data.redirect', url('/uz/login'));
+
+    expect(Auth::guard('web')->check())->toBeFalse();
+})->with('ended authority');
+
+it('leaves signed out instead of returning the administrator once', function (Closure $change): void {
+    [$superadmin, $target] = startedImpersonation();
+
+    $change($superadmin, $target);
+
+    expect(leaveImpersonation())->toBe(url('/uz/login'))
+        ->and(Auth::guard('web')->check())->toBeFalse()
+        ->and(session()->has('admin.impersonator_id'))->toBeFalse()
+        ->and(AdminAuditLog::query()->where('action', 'user.impersonation_stopped')->exists())->toBeFalse();
+})->with('ended authority');
+
+it('leaves signed out through the leave route after the hour', function (): void {
+    startedImpersonation();
+    $this->travel(61)->minutes();
+
+    $this->post('/uz/impersonation/leave')->assertRedirect(url('/uz/login'));
+
+    expect(Auth::guard('web')->check())->toBeFalse();
+});
+
+it('keeps the session and returns the administrator within the hour', function (): void {
+    [$superadmin, $target] = startedImpersonation();
+    $this->travel(59)->minutes();
+
+    $this->get('/uz/dashboard')->assertOk();
+    expect(Auth::guard('web')->id())->toBe($target->getKey());
+
+    $this->post('/uz/impersonation/leave')->assertRedirect(url('/admin/users/'.$target->getKey()));
+    expect(Auth::guard('web')->id())->toBe($superadmin->getKey());
+});
+
+it('dates the returned administrator session from the moment of leaving', function (): void {
+    [$superadmin] = startedImpersonation();
+    $this->travel(10)->minutes();
+    $this->freezeSecond();
+
+    leaveImpersonation();
+
+    $device = UserDevice::query()->where('user_id', $superadmin->getKey())->whereNull('revoked_at')->sole();
+
+    expect($device->signed_in_at?->timestamp)->toBe(now()->timestamp);
+});
+
+it('stays open while the administrator signs in with a remembered session elsewhere', function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+
+    $superadmin = User::factory()->create();
+    $superadmin->assignRole(config('admin.roles.superadmin'));
+    $superadmin->forceFill(['remember_token' => null])->save();
+    $target = User::factory()->create(['email_verified_at' => now()]);
+
+    app(AdminImpersonationService::class)->start(impersonationStartRequest($target), $superadmin, $target);
+
+    Auth::guard('admin')->login(User::query()->findOrFail($superadmin->getKey()), true);
+
+    $this->get('/uz/dashboard')->assertOk();
+
+    expect(Auth::guard('web')->id())->toBe($target->getKey());
+});
+
+it('keeps the remembered devices of the entered account when the session ends', function (): void {
+    [, $target] = startedImpersonation();
+    $token = $target->fresh()->getRememberToken();
+    $this->travel(61)->minutes();
+
+    $this->get('/uz/dashboard')->assertRedirect(url('/uz/login'));
+
+    expect($token)->not->toBeEmpty()
+        ->and($target->fresh()->getRememberToken())->toBe($token);
+});
+
+it('stores no credential material in the impersonated session', function (): void {
+    [$superadmin] = startedImpersonation();
+    $stored = (string) json_encode(session()->all());
+
+    expect(session('admin.impersonation_epoch'))->toBeString()->toHaveLength(64)
+        ->and($stored)->not->toContain((string) $superadmin->fresh()->getRememberToken())
+        ->and($stored)->not->toContain(trim((string) json_encode($superadmin->fresh()->getAuthPassword()), '"'));
 });

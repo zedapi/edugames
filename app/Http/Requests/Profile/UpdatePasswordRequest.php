@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Profile;
 
+use App\Support\RecentAuthentication;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
 
@@ -32,6 +34,15 @@ class UpdatePasswordRequest extends FormRequest
                 'password2' => $this->input('password_confirmation'),
             ]);
         }
+    }
+
+    protected function failedValidation(Validator $validator): void
+    {
+        if (isset($validator->failed()['current_password']['CurrentPassword'])) {
+            RecentAuthentication::recordFailure($this, 'update_password');
+        }
+
+        parent::failedValidation($validator);
     }
 
     public function messages(): array

@@ -25,6 +25,9 @@ Environment=NODE_ENV=production
 ExecStart=/usr/local/bin/node realtime/online-quiz-server.cjs
 Restart=always
 RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
 StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=edugames-online-quiz

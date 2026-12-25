@@ -300,7 +300,9 @@ it('starts the stacked row at once when the provider ends the covering row early
         'current_period_ends_at' => $this->now->copy()->addMonth(),
         'auto_renew' => true,
     ]));
+    $covering->forceFill(['cancel_at_period_end' => true])->save();
     $stacked = $this->grantPlan($user, 'plus');
+    $covering->forceFill(['cancel_at_period_end' => false])->save();
 
     $this->travelTo($this->now->copy()->addDays(3));
 

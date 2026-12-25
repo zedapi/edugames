@@ -18,7 +18,10 @@ use App\Support\Localization;
 use App\Support\MediaAssetReferences;
 use App\Support\MediaAssetUrl;
 use App\Support\MediaIdentifier;
+use App\Support\OpenLessons;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -547,7 +550,7 @@ class GameContentService
             return false;
         }
 
-        if ($set->visibility === self::VISIBILITY_PUBLIC) {
+        if ($set->isPubliclyVisible()) {
             return true;
         }
 
@@ -568,7 +571,15 @@ class GameContentService
         return $set->type === self::SET_TYPE
             && $set->status === 'published'
             && ! $set->trashed()
-            && $set->visibility !== self::VISIBILITY_PUBLIC;
+            && ! $set->isPubliclyVisible();
+    }
+
+    public function lessonContinues(Request $request, ContentSet $set): bool
+    {
+        return $set->type === self::SET_TYPE
+            && $set->status === 'published'
+            && ! $set->trashed()
+            && OpenLessons::continues($request, $set);
     }
 
     public function supportsGame(ContentSet $set, string $gameKey): bool
@@ -1307,32 +1318,29 @@ class GameContentService
 
     public function pruneExpiredTemporaryMedia(\DateTimeInterface $cutoff): int
     {
-        $assets = MediaAsset::query()
-            ->whereIn('kind', [self::TEMP_QUESTION_IMAGE_KIND, self::TEMP_COVER_IMAGE_KIND])
-            ->where('created_at', '<', $cutoff)
-            ->get();
-
-        if ($assets->isEmpty()) {
-            return 0;
-        }
-
         // A live builder draft outlives this window (drafts are pruned after 14
         // days, temp media after 24 hours), so an aged asset a draft still
         // references must wait for the draft prune to release it — purging it
         // breaks the resumed draft's previews and drops the image on save.
-        $referenced = $this->draftReferencedMediaUuids();
-
+        $referenced = null;
         $deleted = 0;
 
-        foreach ($assets as $asset) {
-            if (isset($referenced[strtolower((string) $asset->uuid)])) {
-                continue;
-            }
+        MediaAsset::query()
+            ->whereIn('kind', [self::TEMP_QUESTION_IMAGE_KIND, self::TEMP_COVER_IMAGE_KIND])
+            ->where('created_at', '<', $cutoff)
+            ->chunkById(100, function (Collection $assets) use (&$referenced, &$deleted): void {
+                $referenced ??= $this->draftReferencedMediaUuids();
 
-            if ($this->purgeMediaAsset($asset)) {
-                $deleted++;
-            }
-        }
+                foreach ($assets as $asset) {
+                    if (isset($referenced[strtolower((string) $asset->uuid)])) {
+                        continue;
+                    }
+
+                    if ($this->purgeMediaAsset($asset)) {
+                        $deleted++;
+                    }
+                }
+            });
 
         return $deleted;
     }
@@ -2655,6 +2663,12 @@ class GameContentService
             throw MediaAssetReferences::unusable($errorKey, $item === null ? null : $item(), $e->reason, $e->reference);
         } catch (CdnMediaRefused $e) {
             throw MediaAssetReferences::unusable($errorKey, $item === null ? null : $item(), $e->reason, $e->reference());
+        } catch (\RuntimeException $exception) {
+            if ($exception->getMessage() !== 'cdn_media_upload_failed') {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages([$errorKey => __('uploads.image_upload_failed')]);
         }
 
         return $claimed instanceof MediaAsset

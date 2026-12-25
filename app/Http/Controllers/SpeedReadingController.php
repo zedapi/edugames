@@ -22,6 +22,7 @@ use App\Services\Speech\SpeechTokenService;
 use App\Support\ApiResponse;
 use App\Support\Localization;
 use App\Support\MediaAssetUrl;
+use App\Support\OpenLessons;
 use App\Support\QueryParam;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -98,6 +99,7 @@ class SpeedReadingController extends Controller
     {
         abort_unless($passage->isReadableBy($request->user()), 404);
 
+        OpenLessons::remember($request, $passage);
         $passage->loadMissing('grade');
 
         $readAloud = ReadAloudAvailability::for($passage, $request->user());
@@ -136,7 +138,7 @@ class SpeedReadingController extends Controller
 
     public function start(Request $request, string $locale, ReadingPassage $passage): JsonResponse
     {
-        abort_unless($passage->isReadableBy($request->user()), 404);
+        abort_unless($passage->isReadableBy($request->user()) || OpenLessons::continues($request, $passage), 404);
 
         // An unrecognised mode is refused at the boundary and never stored; an absent one
         // is a cached older bundle, which resolves to tap rather than being refused.
@@ -161,7 +163,7 @@ class SpeedReadingController extends Controller
 
     public function clock(Request $request, string $locale, ReadingPassage $passage): JsonResponse|Response
     {
-        abort_unless($passage->isReadableBy($request->user()), 404);
+        abort_unless($passage->isReadableBy($request->user()) || OpenLessons::continues($request, $passage), 404);
 
         $validated = $request->validate([
             'play_token' => ['required', 'string', 'size:40'],
@@ -185,7 +187,7 @@ class SpeedReadingController extends Controller
 
     public function storeProbe(SubmitReadingProbeRequest $request, string $locale, ReadingPassage $passage): JsonResponse
     {
-        abort_unless($passage->isReadableBy($request->user()), 404);
+        abort_unless($passage->isReadableBy($request->user()) || OpenLessons::continues($request, $passage), 404);
 
         $user = $request->user();
         $validated = $request->validated();
@@ -275,7 +277,7 @@ class SpeedReadingController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($passage->isReadableBy($user) && (int) $probe->user_id === (int) $user->getKey(), 404);
+        abort_unless(($passage->isReadableBy($user) || OpenLessons::continues($request, $passage)) && (int) $probe->user_id === (int) $user->getKey(), 404);
 
         if (! $this->passages->isProbeCorrectable($probe)) {
             return ApiResponse::error('reading_correction_closed', 'speed_reading.errors.correction_closed', 403, replace: [
@@ -418,6 +420,19 @@ class SpeedReadingController extends Controller
             // and a reader's whole history would otherwise disappear on the day it ships.
             'readAloudMarker' => (bool) config('speech.enabled'),
         ]);
+    }
+
+    public function destroyProbe(Request $request, string $locale, string $probe): RedirectResponse
+    {
+        $user = $request->user();
+
+        $this->passages->deleteProbe($user, $probe);
+
+        $page = min(QueryParam::int($request, 'page'), $this->passages->history($user)->lastPage());
+
+        return redirect()
+            ->route('games.speed-reading.history', ['locale' => $locale, ...($page > 1 ? ['page' => $page] : [])])
+            ->with('status', __('speed_reading.messages.reading_deleted'));
     }
 
     public function create(Request $request, string $locale): View

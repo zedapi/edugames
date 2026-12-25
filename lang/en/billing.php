@@ -200,6 +200,7 @@ return [
     ],
     'subscription' => [
         'cancel_scheduled' => 'Automatic renewal was stopped. The current plan period is not affected.',
+        'cancel_done' => 'Automatic renewal of the :plan plan was stopped. The current plan period is not affected.',
         'cancel_required' => 'The payment provider manages this subscription. Use the cancel action to stop it.',
         'title' => 'Automatic renewal',
         'renews_on' => 'Next charge on :date',
@@ -232,6 +233,9 @@ return [
         'pending' => [
             'title' => 'Confirming payment',
             'message' => 'Waiting for the provider to confirm. This can take a few minutes — your subscription activates automatically once confirmed.',
+        ],
+        'renewing' => [
+            'title' => 'Stop the automatic renewal first',
         ],
         'failed' => [
             'title' => 'Payment did not go through',
@@ -474,6 +478,7 @@ return [
         'card_scheme_unsupported' => 'This payment method takes Uzcard and Humo cards only. Choose another payment method for a Visa or Mastercard.',
         'card_limit_reached' => 'This account has reached its limit for different card numbers, and removing a card does not free one. Enter a card number you have used here before, or contact support.',
         'card_registration_in_progress' => 'A card is already being added on this account. Wait a moment and try again.',
+        'card_payment_in_progress' => 'A card payment on this account is still being processed. Wait a moment and try again.',
         'card_sms_unavailable' => 'The card was not saved because the confirmation SMS could not be sent — check the expiry date and try again, or choose another payment method.',
         'card_verify_failed' => 'The SMS code is incorrect or has expired.',
         'card_charge_failed' => 'The card charge did not go through. Choose another card or method.',

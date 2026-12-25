@@ -412,6 +412,50 @@ class OnlineQuizController extends Controller
         ]);
     }
 
+    public function hostedReports(Request $request): View
+    {
+        $user = $request->user();
+        abort_if($user === null, 403);
+
+        return view('pages.games.online-quiz-reports', [
+            'title' => __('online-quiz.manage.hosted_reports_title'),
+            'subject' => null,
+            'report' => $this->onlineQuizReports->hostedReport($user),
+        ]);
+    }
+
+    public function hostedReport(Request $request, string $locale, string $room): View
+    {
+        $user = $request->user();
+        abort_if($user === null, 403);
+        $this->onlineQuiz->ensureSessionHost($user, (int) $room);
+        $report = $this->onlineQuizReports->hostedSessionReport($user, (int) $room);
+
+        return view('pages.games.online-quiz-reports', [
+            'title' => __('online-quiz.manage.reports_title', ['title' => $report['selected_session']['set_name'] ?? '']),
+            'subject' => null,
+            'report' => $report,
+        ]);
+    }
+
+    public function destroyHostedReport(Request $request, string $locale, string $room): RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user === null, 403);
+        $this->onlineQuiz->ensureSessionHost($user, (int) $room);
+        $this->onlineQuiz->deleteHostedSession($user, (int) $room);
+
+        $subjectId = QueryParam::int($request, 'subject');
+        $page = QueryParam::int($request, 'page');
+        $query = ['locale' => app()->getLocale(), ...($page > 1 ? ['page' => $page] : [])];
+
+        $reportsUrl = $subjectId > 0
+            ? route('games.online-quiz.subjects.reports', [...$query, 'subject' => $subjectId])
+            : route('games.online-quiz.reports.index', $query);
+
+        return redirect($reportsUrl)->with('success', __('online-quiz.manage.session_deleted'));
+    }
+
     public function saveQuestion(OnlineQuizSaveQuestionRequest $request, string $locale, OnlineQuizSubject $subject)
     {
         $user = $request->user();

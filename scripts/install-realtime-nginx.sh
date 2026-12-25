@@ -17,8 +17,12 @@ Where the values come from — one of:
                         --online-quiz-port, --chess-port, --speech-port,
                         --speech-live-conn, --server-path
 
-  --php=<bin>           PHP for the Dotenv read (default: php); needs the
-                        repository's vendor/autoload.php
+  --php=<bin>           PHP for the Dotenv read (default: php); needs
+                        vendor/autoload.php under --app-root
+  --app-root=<dir>      the application whose vendor/autoload.php reads --env
+                        (default: this repository)
+  --read-as=<user>      run that PHP as this user; give it whenever root renders
+                        for an application another user can write
   --template=<path>     the template to render (default: the committed one)
   --target=<path>       the file to install (required unless --dry-run)
   --render-to=<path>    also write the rendered file here and keep it
@@ -44,6 +48,8 @@ USAGE
 
 ENV_FILE=""
 PHP_BIN="php"
+APP_ROOT=""
+READ_AS=""
 TEMPLATE_OVERRIDE=""
 TARGET=""
 RENDER_TO=""
@@ -71,6 +77,8 @@ for arg in "$@"; do
     case "$arg" in
         --env=*) ENV_FILE="${arg#--env=}" ;;
         --php=*) PHP_BIN="${arg#--php=}" ;;
+        --app-root=*) APP_ROOT="${arg#--app-root=}" ;;
+        --read-as=*) READ_AS="${arg#--read-as=}" ;;
         --key=*) REVERB_APP_KEY="${arg#--key=}"; EXPLICIT=1 ;;
         --reverb-port=*) REVERB_PUBLISH_PORT="${arg#--reverb-port=}"; EXPLICIT=1 ;;
         --game-online-port=*) GAME_ONLINE_PORT="${arg#--game-online-port=}"; EXPLICIT=1 ;;
@@ -94,10 +102,19 @@ done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(dirname "$SCRIPT_DIR")"
+APP_ROOT="${APP_ROOT:-$REPO_DIR}"
 TEMPLATE="${TEMPLATE_OVERRIDE:-$REPO_DIR/deploy/nginx/realtime.conf.template}"
 
 die() { echo "install-realtime-nginx: $*" >&2; exit 1; }
 log() { echo "install-realtime-nginx: $*"; }
+
+as_reader() {
+    if [ -z "$READ_AS" ] || [ "$(id -un)" = "$READ_AS" ]; then
+        "$@"
+    else
+        runuser -u "$READ_AS" -- "$@"
+    fi
+}
 
 [ -r "$TEMPLATE" ] || die "cannot read $TEMPLATE"
 [ "$DRY_RUN" -eq 1 ] || [ -n "$TARGET" ] || { usage; exit 1; }
@@ -110,11 +127,11 @@ log() { echo "install-realtime-nginx: $*"; }
 # one key while the page publishes another.
 if [ -n "$ENV_FILE" ] && [ "$EXPLICIT" -eq 0 ]; then
     [ -r "$ENV_FILE" ] || die "cannot read $ENV_FILE"
-    [ -r "$REPO_DIR/vendor/autoload.php" ] \
-        || die "no $REPO_DIR/vendor/autoload.php, so $ENV_FILE cannot be read the way the application reads it; pass --key and the ports explicitly instead"
+    [ -r "$APP_ROOT/vendor/autoload.php" ] \
+        || die "no $APP_ROOT/vendor/autoload.php, so $ENV_FILE cannot be read the way the application reads it; pass --key and the ports explicitly instead"
     command -v "$PHP_BIN" >/dev/null 2>&1 || die "no PHP at '$PHP_BIN'; pass --php=<bin>, or --key and the ports explicitly"
 
-    ENV_VALUES="$("$PHP_BIN" -d error_reporting=0 -r '
+    ENV_VALUES="$(as_reader "$PHP_BIN" -d error_reporting=0 -r '
         require $argv[1]."/vendor/autoload.php";
         $repository = Dotenv\Repository\RepositoryBuilder::createWithNoAdapters()
             ->addAdapter(Dotenv\Repository\Adapter\ArrayAdapter::class)
@@ -129,7 +146,7 @@ if [ -n "$ENV_FILE" ] && [ "$EXPLICIT" -eq 0 ]; then
             }
             echo $name."=".$value."\n";
         }
-    ' "$REPO_DIR" "$ENV_FILE")" || die "reading $ENV_FILE through the application's Dotenv failed"
+    ' "$APP_ROOT" "$ENV_FILE")" || die "reading $ENV_FILE through the application's Dotenv failed"
 
     while IFS='=' read -r name value; do
         case "$name" in

@@ -170,6 +170,9 @@ return [
         'deleted_passage' => 'O\'chirilgan matn',
         'read_aloud' => 'Ovoz bilan',
         'read_aloud_hint' => 'Eshitgani bo\'yicha kompyuter belgilagan',
+        'delete_action' => 'O\'qish natijasini o\'chirish',
+        'delete_title' => 'Bu o\'qish natijasi o\'chirilsinmi?',
+        'delete_body' => 'O\'quvchining ismi, tezligi va aniqligi butunlay o\'chiriladi. Ovoz yozuvi saqlangan bo\'lsa, u ham o\'chiriladi.',
     ],
 
     'list' => [
@@ -189,6 +192,7 @@ return [
         'saved' => 'Natija saqlandi.',
         'passage_saved' => 'Matn saqlandi.',
         'passage_deleted' => 'Matn o\'chirildi.',
+        'reading_deleted' => 'O\'qish natijasi o\'chirildi.',
     ],
 
     'speech' => [

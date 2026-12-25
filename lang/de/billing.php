@@ -200,6 +200,7 @@ return [
     ],
     'subscription' => [
         'cancel_scheduled' => 'Die automatische Verlängerung wurde beendet. Die Laufzeit des aktuellen Tarifs bleibt unverändert.',
+        'cancel_done' => 'Die automatische Verlängerung des Tarifs :plan wurde beendet. Die Laufzeit des aktuellen Tarifs bleibt unverändert.',
         'cancel_required' => 'Dieses Abonnement wird vom Zahlungsanbieter verwaltet. Nutzen Sie zum Beenden die Kündigungsaktion.',
         'title' => 'Automatische Verlängerung',
         'renews_on' => 'Nächste Zahlung am :date',
@@ -232,6 +233,9 @@ return [
         'pending' => [
             'title' => 'Zahlung wird bestätigt',
             'message' => 'Warten auf die Bestätigung des Anbieters. Das kann einige Minuten dauern — nach der Bestätigung wird das Abonnement automatisch aktiviert.',
+        ],
+        'renewing' => [
+            'title' => 'Beenden Sie zuerst die automatische Verlängerung',
         ],
         'failed' => [
             'title' => 'Zahlung fehlgeschlagen',
@@ -474,6 +478,7 @@ return [
         'card_scheme_unsupported' => 'Diese Zahlungsart akzeptiert nur Uzcard- und Humo-Karten. Für Visa oder Mastercard wählen Sie bitte eine andere Zahlungsart.',
         'card_limit_reached' => 'Dieses Konto hat die maximale Anzahl verschiedener Kartennummern erreicht, und das Entfernen einer Karte gibt keine davon frei. Geben Sie eine Kartennummer ein, die Sie hier bereits verwendet haben, oder wenden Sie sich an den Support.',
         'card_registration_in_progress' => 'Für dieses Konto wird bereits eine Karte hinzugefügt. Warten Sie einen Moment und versuchen Sie es erneut.',
+        'card_payment_in_progress' => 'Eine Kartenzahlung für dieses Konto wird noch verarbeitet. Warten Sie einen Moment und versuchen Sie es erneut.',
         'card_sms_unavailable' => 'Die Karte wurde nicht gespeichert, weil die Bestätigungs-SMS nicht gesendet werden konnte — prüfen Sie das Ablaufdatum und versuchen Sie es erneut oder wählen Sie eine andere Zahlungsart.',
         'card_verify_failed' => 'Der SMS-Code ist falsch oder abgelaufen.',
         'card_charge_failed' => 'Die Kartenabbuchung ist fehlgeschlagen. Wählen Sie eine andere Karte oder Methode.',

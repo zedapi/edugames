@@ -143,20 +143,23 @@ class CardTokenController extends Controller
 
         // The offer's own link: it is what settles the offer when the payment lands, and what
         // the frozen renewal amount reads to keep the offer's price on every later charge.
-        if ($offer !== null) {
+        if ($offer !== null && ! $result['existing']) {
             app(PremiumOfferService::class)->attachIntent($offer, (int) $intent->getKey());
         }
 
         $request->session()->put('billing.intent_public_id', $intent->public_id);
-        $audit->recordAction($request->user(), 'billing.card_payment.charged', $request, [
-            'entity_type' => 'payment_intent',
-            'entity_id' => $intent->getKey(),
-            'payment_intent_id' => $intent->public_id,
-            'plan_code' => $intent->plan?->code,
-            'provider' => 'click_card',
-            'status' => $result['status'],
-            'auto_renew' => true,
-        ]);
+
+        if (! $result['existing']) {
+            $audit->recordAction($request->user(), 'billing.card_payment.charged', $request, [
+                'entity_type' => 'payment_intent',
+                'entity_id' => $intent->getKey(),
+                'payment_intent_id' => $intent->public_id,
+                'plan_code' => $intent->plan?->code,
+                'provider' => 'click_card',
+                'status' => $result['status'],
+                'auto_renew' => true,
+            ]);
+        }
 
         return response()->json([
             'status' => $result['status'],

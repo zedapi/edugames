@@ -240,13 +240,7 @@ class MediaUploadService
             return $asset;
         }
 
-        $metadata = (array) ($asset->metadata ?? []);
-        $existing = (array) ($metadata['cdn'] ?? []);
-        $metadata['cdn'] = array_merge($existing, CdnAssetMetadata::project($data, $existing));
-
-        $asset->forceFill(['metadata' => $metadata])->save();
-
-        return $asset;
+        return CdnAssetMetadata::store($asset, $data);
     }
 
     /**
@@ -396,9 +390,20 @@ class MediaUploadService
             return $data;
         }
 
+        $budget = app(CdnTimeBudget::class);
+
         for ($i = 0; $i < $attempts; $i++) {
-            usleep($sleepMs * 1000);
-            $fresh = $this->cdn->fetch($uuid, $user);
+            $budget->pause($sleepMs);
+
+            try {
+                $fresh = $this->cdn->fetch($uuid, $user);
+            } catch (CdnMediaException $e) {
+                if ($budget->spent()) {
+                    return $data;
+                }
+
+                throw $e;
+            }
 
             if (($fresh['status'] ?? null) === 'ready') {
                 return $fresh;

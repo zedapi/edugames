@@ -389,6 +389,29 @@ it('answers a successful link in the locale of the account that was just linked'
         ->and(botReplies()[0])->toBe(__('telegram.bot.linked', [], 'ru'));
 });
 
+it('tells the chat it is linked when only the reply had failed', function (string $field): void {
+    $user = User::factory()->create(['locale' => 'en']);
+    $challenge = app(TelegramLinkService::class)->issue($user);
+    parse_str((string) parse_url((string) $challenge['deep_link'], PHP_URL_QUERY), $query);
+    $text = $field === 'code' ? $challenge['manual_code'] : '/start '.$query['start'];
+
+    $failing = Mockery::mock(TelegramBotApiClient::class);
+    $failing->shouldReceive('sendMessage')->once()->andThrow(new RuntimeException('telegram_bot_api_request_failed'));
+    TelegramUpdate::query()->create(['update_id' => '7901', 'state' => TelegramUpdate::STATE_QUEUED, 'queued_at' => now(), 'dispatch_attempts' => 1]);
+    $job = new ProcessTelegramUpdateJob('7901', ['message' => [
+        'chat' => ['id' => '590', 'type' => 'private'],
+        'from' => ['id' => '590'],
+        'text' => $text,
+    ]]);
+
+    expect(fn () => $job->handle(app(TelegramLinkService::class), $failing))->toThrow(RuntimeException::class);
+
+    $job->handle(app(TelegramLinkService::class), app(TelegramBotApiClient::class));
+
+    expect(botResult('7901'))->toBe('linked')
+        ->and(botReplies())->toBe(['Your Telegram account is now connected to EduGames.uz.']);
+})->with(['code', 'link']);
+
 it('answers a manual code in the locale of the account that was just linked', function (): void {
     $user = User::factory()->create(['locale' => 'de']);
     $code = app(TelegramLinkService::class)->issue($user)['manual_code'];

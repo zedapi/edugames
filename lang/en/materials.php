@@ -116,6 +116,7 @@ return [
             'plan_exhausted' => 'You have used every presentation in your plan (:count).',
         ],
         'renews_on' => 'The allowance renews on :date.',
+        'renews_with_plan' => 'The allowance renews when the plan is renewed.',
         'see_plans' => 'See plans',
     ],
     'topic_official_subtitle' => 'Tasks, answer key, and export actions in one workspace.',

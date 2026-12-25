@@ -87,23 +87,29 @@ it('locks the question set before deleting its session results', function (): vo
     expect($lock)->not->toBeNull()->and($lock)->toBeLessThan($delete);
 });
 
-it('counts the session rows of missing sets and deletes nothing', function (): void {
-    $owner = User::factory()->create();
-    [$gone, $orphanRoom] = quizSetWithSession($owner, 'gone');
+it('counts the session rows of missing sets left without a host account and deletes nothing', function (): void {
+    [$owner, $closedHost] = User::factory()->count(2)->create()->all();
+    [$gone, $hostedRoom] = quizSetWithSession($owner, 'gone');
+    [$hostlessSet, $hostlessRoom] = quizSetWithSession($owner, 'hostless');
+    [$closedSet, $closedRoom] = quizSetWithSession($owner, 'closed-host');
     quizSetWithSession($owner, 'kept');
-    quizSetWithSession($owner, 'also-kept');
-    DB::table('online_quiz_subjects')->where('id', $gone->getKey())->delete();
+    DB::table('online_quiz_rooms')->where('id', $hostlessRoom)->update(['host_user_id' => null]);
+    DB::table('online_quiz_rooms')->where('id', $closedRoom)->update(['host_user_id' => $closedHost->getKey()]);
+    $closedHost->delete();
+    DB::table('online_quiz_subjects')->whereIn('id', [$gone->getKey(), $hostlessSet->getKey(), $closedSet->getKey()])->delete();
 
     $this->artisan('games:report-orphan-quiz-results')
         ->expectsTable(['table', 'rows'], [
-            ['online_quiz_rooms', 1],
-            ['online_quiz_room_players', 1],
-            ['online_quiz_answers', 1],
-            ['online_quiz_room_question_stats', 1],
+            ['online_quiz_rooms', 2],
+            ['online_quiz_room_players', 2],
+            ['online_quiz_answers', 2],
+            ['online_quiz_room_question_stats', 2],
         ])
         ->assertSuccessful();
 
-    expect(quizSessionRows($orphanRoom))->toBe([1, 1, 1, 1]);
+    expect(quizSessionRows($hostedRoom))->toBe([1, 1, 1, 1])
+        ->and(quizSessionRows($hostlessRoom))->toBe([1, 1, 1, 1])
+        ->and(quizSessionRows($closedRoom))->toBe([1, 1, 1, 1]);
 });
 
 it('warns in every locale that session results are deleted with the set', function (): void {

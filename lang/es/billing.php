@@ -200,6 +200,7 @@ return [
     ],
     'subscription' => [
         'cancel_scheduled' => 'La renovación automática se ha detenido. El periodo del plan actual no cambia.',
+        'cancel_done' => 'La renovación automática del plan :plan se ha detenido. El periodo del plan actual no cambia.',
         'cancel_required' => 'El proveedor de pago gestiona esta suscripción. Usa la acción de cancelar para detenerla.',
         'title' => 'Renovación automática',
         'renews_on' => 'Próximo cobro el :date',
@@ -232,6 +233,9 @@ return [
         'pending' => [
             'title' => 'Confirmando el pago',
             'message' => 'Esperando la confirmación del proveedor. Puede tardar unos minutos; tu suscripción se activa automáticamente una vez confirmada.',
+        ],
+        'renewing' => [
+            'title' => 'Detenga primero la renovación automática',
         ],
         'failed' => [
             'title' => 'El pago no se completó',
@@ -474,6 +478,7 @@ return [
         'card_scheme_unsupported' => 'Este método de pago solo acepta tarjetas Uzcard y Humo. Para Visa o Mastercard, elija otro método de pago.',
         'card_limit_reached' => 'Esta cuenta ha alcanzado el número máximo de tarjetas distintas, y eliminar una tarjeta no libera ninguna. Introduzca un número de tarjeta que ya haya usado aquí o contacte con soporte.',
         'card_registration_in_progress' => 'Ya se está añadiendo una tarjeta en esta cuenta. Espere un momento e inténtelo de nuevo.',
+        'card_payment_in_progress' => 'Todavía se está procesando un pago con tarjeta en esta cuenta. Espere un momento e inténtelo de nuevo.',
         'card_sms_unavailable' => 'La tarjeta no se guardó porque no se pudo enviar el SMS de confirmación: revise la fecha de caducidad e inténtelo de nuevo o elija otro método de pago.',
         'card_verify_failed' => 'El código SMS es incorrecto o caducó.',
         'card_charge_failed' => 'El cobro a la tarjeta no se completó. Elija otra tarjeta o método.',

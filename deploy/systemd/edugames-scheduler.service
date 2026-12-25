@@ -15,6 +15,9 @@ User=www
 Group=www
 WorkingDirectory=/www/wwwroot/edugames/current
 ExecStart=/www/server/php/83/bin/php -d error_reporting=0 artisan schedule:run
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
 StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=edugames-scheduler

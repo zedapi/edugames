@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Billing\FreeSubscriptionService;
 use App\Services\Billing\PaidSubscription;
 use App\Services\Materials\MaterialUsageService;
+use App\Services\Media\CdnTimeBudget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -185,7 +186,7 @@ class GameSetQuota
      */
     public function serializedCreation(User $user, callable $callback): mixed
     {
-        return Cache::lock('game-set-create:'.$user->getKey(), 30)->block(10, $callback);
+        return Cache::lock('game-set-create:'.$user->getKey(), 30 + CdnTimeBudget::webSeconds())->block(10, $callback);
     }
 
     public function fairUseLimit(): int
@@ -244,6 +245,19 @@ class GameSetQuota
             : (int) config('games.questions.paid_max', 60);
 
         return max($cap, $this->publishableFloor($surface), $existingCount);
+    }
+
+    public function questionLimitReached(User $user, string $surface, int $count): ?int
+    {
+        // Below the lowest cap no plan can refuse, so the plan lookup stays off the
+        // happy path of a set that is nowhere near its ceiling.
+        if ($count < min((int) config('games.questions.free_max', 10), (int) config('games.questions.paid_max', 60))) {
+            return null;
+        }
+
+        $max = $this->questionCeiling($user, $surface);
+
+        return $count < $max ? null : $max;
     }
 
     /**
@@ -306,6 +320,7 @@ class GameSetQuota
                 ? $this->freeSurfacesLeft($user, $surface)
                 : [],
             planCode: $this->planCode($user),
+            renewsWithPlan: $renewsAt !== null && $this->nextMonthlyWindowAt($user) === null,
         );
     }
 
@@ -314,6 +329,13 @@ class GameSetQuota
         $subscription = $user->loadMissing('activeSubscription')->activeSubscription;
 
         return $subscription === null ? null : $this->usage->monthlyResetAt($subscription);
+    }
+
+    private function nextMonthlyWindowAt(User $user): ?Carbon
+    {
+        $subscription = $user->loadMissing('activeSubscription')->activeSubscription;
+
+        return $subscription === null ? null : $this->usage->nextMonthlyWindowAt($subscription);
     }
 
     private function latestOnSurface(User $user, string $surface): ContentSet|OnlineQuizSubject|null

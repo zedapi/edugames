@@ -4,6 +4,7 @@ namespace App\Services\Games;
 
 use App\Models\ContentSet;
 use App\Services\Analytics\DailyAnalyticsService;
+use App\Support\BannedAccounts;
 use Closure;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
@@ -16,6 +17,7 @@ class GameHubCacheService
 
     public function __construct(
         private readonly DailyAnalyticsService $analytics,
+        private readonly BannedAccounts $bannedAccounts,
     ) {}
 
     /**
@@ -38,9 +40,9 @@ class GameHubCacheService
      */
     public function rememberPublicPage(string $gameKey, array $filters, int $page, int $perPage, Closure $resolver): array
     {
-        $version = $this->currentVersion($this->publicVersionKey($gameKey));
+        $version = $this->publicVersion($gameKey);
         $cacheKey = sprintf(
-            'games:hub:%s:public:plays:f%d:v%d:page:%d:per:%d:%s',
+            'games:hub:%s:public:plays:f%d:v%s:page:%d:per:%d:%s',
             $gameKey,
             $this->analytics->foldVersion(),
             $version,
@@ -78,9 +80,9 @@ class GameHubCacheService
     {
         $cacheKey = $tab === 'public'
             ? sprintf(
-                'games:hub:%s:languages:public:v%d',
+                'games:hub:%s:languages:public:v%s',
                 $gameKey,
-                $this->currentVersion($this->publicVersionKey($gameKey)),
+                $this->publicVersion($gameKey),
             )
             : sprintf(
                 'games:hub:%s:languages:owner:user:%d:v%d',
@@ -101,9 +103,9 @@ class GameHubCacheService
     {
         $cacheKey = $tab === 'public'
             ? sprintf(
-                'games:hub:%s:subjects:public:v%d',
+                'games:hub:%s:subjects:public:v%s',
                 $gameKey,
-                $this->currentVersion($this->publicVersionKey($gameKey)),
+                $this->publicVersion($gameKey),
             )
             : sprintf(
                 'games:hub:%s:subjects:owner:user:%d:v%d',
@@ -123,11 +125,11 @@ class GameHubCacheService
     {
         $store = $this->store();
         $cacheKey = sprintf(
-            'games:hub:%s:home-cards:%s:%s:v%d',
+            'games:hub:%s:home-cards:%s:%s:v%s',
             $gameKey,
             $pool,
             $language,
-            $this->currentVersion($this->publicVersionKey($gameKey)),
+            $this->publicVersion($gameKey),
         );
         $cached = $this->decodePayload($store->get($cacheKey));
 
@@ -207,6 +209,11 @@ class GameHubCacheService
 
             return $payload;
         });
+    }
+
+    private function publicVersion(string $gameKey): string
+    {
+        return $this->currentVersion($this->publicVersionKey($gameKey)).$this->bannedAccounts->cacheSuffix();
     }
 
     private function currentVersion(string $key): int

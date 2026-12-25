@@ -15,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -698,11 +699,11 @@ it('logs a provider token delete refusal while still removing the card locally',
 
     expect(PaymentMethod::query()->find($method->getKey()))->toBeNull();
     Log::shouldHaveReceived('warning')
-        ->once()
         ->withArgs(fn (string $message, array $context = []): bool => $message === 'billing.payment_method.provider_delete_failed'
             && ($context['payment_method_id'] ?? null) === (int) $method->getKey()
             && ($context['user_id'] ?? null) === (int) $owner->getKey()
-            && ! in_array('TOK-SAVED', $context, true));
+            && ! in_array('TOK-SAVED', $context, true))
+        ->once();
 });
 
 /*
@@ -1153,4 +1154,35 @@ it('reads the card ceiling from the environment without collapsing to one card',
     'junk' => ['many', 8],
     'numeric' => ['3', 3],
     'zero' => ['0', 1],
+]);
+
+it('treats a coded answer to a card removal as a refusal and logs the code without the card', function (array $answer, int $status, array $logged): void {
+    Http::fake(['*' => Http::response($answer, $status)]);
+    config()->set('logging.channels.card_removal_capture', ['driver' => 'monolog', 'handler' => Monolog\Handler\NullHandler::class, 'level' => 'debug']);
+    Log::setDefaultDriver('card_removal_capture');
+    $warnings = [];
+    Event::listen(function (Illuminate\Log\Events\MessageLogged $entry) use (&$warnings): void {
+        $warnings[$entry->message] = $entry->context;
+    });
+    $user = User::factory()->create();
+    $card = activeCard($user);
+    $token = $card->card_token;
+
+    $this->actingAs($user)
+        ->delete(route('payments.cards.destroy', ['locale' => 'uz', 'card' => $card->getKey()]))
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    Http::assertSent(fn ($request): bool => $request->method() === 'DELETE' && str_contains($request->url(), $token));
+    expect(PaymentMethod::query()->find($card->getKey()))->toBeNull();
+
+    expect($warnings['billing.card_token.delete_refused'] ?? [])->toBe($logged)
+        ->and(array_key_exists('billing.payment_method.provider_delete_failed', $warnings))->toBe($logged !== [])
+        ->and((string) json_encode($warnings))->not->toContain($token)->not->toContain('card note');
+})->with([
+    'refused with a code' => [['error_code' => -301, 'error_note' => 'card note'], 200, ['error_code' => -301, 'http_status' => 200]],
+    'refused by status alone' => [[], 503, ['error_code' => -1, 'http_status' => 503]],
+    'refused by status against a zero code' => [['error_code' => 0], 503, ['error_code' => 0, 'http_status' => 503]],
+    'accepted with a zero code' => [['error_code' => 0], 200, []],
+    'accepted without a code' => [[], 200, []],
 ]);

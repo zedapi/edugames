@@ -10,11 +10,13 @@ use App\Models\User;
 use App\Services\Media\CdnMediaRefused;
 use App\Services\Media\ImageUploadService;
 use App\Services\Media\MediaUploadService;
+use App\Support\BannedAccounts;
 use App\Support\Localization;
 use App\Support\MediaAssetReferences;
 use App\Support\MediaAssetUrl;
 use App\Support\MediaIdentifier;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -22,6 +24,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class OnlineQuizService
 {
@@ -70,6 +73,7 @@ class OnlineQuizService
         private readonly OnlineGameService $onlineGames,
         private readonly MediaUploadService $mediaUploads,
         private readonly ImageUploadService $imageUploads,
+        private readonly GameSetQuota $quota,
     ) {}
 
     public function minQuestions(): int
@@ -253,7 +257,7 @@ class OnlineQuizService
     public function subjectAvailabilityForHub(User $user, string $visibility): array
     {
         if ($visibility === GameContentService::VISIBILITY_PUBLIC) {
-            return Cache::remember('online-quiz:hub-subject-availability:public', 120, fn (): array => $this->buildSubjectAvailability($user, $visibility));
+            return Cache::remember('online-quiz:hub-subject-availability:public'.app(BannedAccounts::class)->cacheSuffix(), 120, fn (): array => $this->buildSubjectAvailability($user, $visibility));
         }
 
         return $this->buildSubjectAvailability($user, $visibility);
@@ -307,8 +311,8 @@ class OnlineQuizService
             ->when($search !== '', function (Builder $builder) use ($search): void {
                 $builder->where(function (Builder $nested) use ($search): void {
                     $nested
-                        ->where('name', 'like', '%'.$search.'%')
-                        ->orWhere('description', 'like', '%'.$search.'%');
+                        ->whereRaw("name LIKE ? ESCAPE '!'", [$this->containsPattern($search)])
+                        ->orWhereRaw("description LIKE ? ESCAPE '!'", [$this->containsPattern($search)]);
                 });
             })
             ->when($gradeId > 0, fn (Builder $builder) => $builder->where(function (Builder $nested) use ($gradeId): void {
@@ -344,6 +348,11 @@ class OnlineQuizService
             ->latest('updated_at');
     }
 
+    private function containsPattern(string $search): string
+    {
+        return '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
+    }
+
     /**
      * Subjects a host can run live: their own (never truncated) followed by the
      * most recently updated public ones from other authors, bounded by
@@ -376,7 +385,7 @@ class OnlineQuizService
     {
         $base = fn (): Builder => OnlineQuizSubject::query()
             ->withCount(self::playableQuestionCount())
-            ->when($search !== '', fn (Builder $query) => $query->where('name', 'like', '%'.$search.'%'))
+            ->when($search !== '', fn (Builder $query) => $query->whereRaw("name LIKE ? ESCAPE '!'", [$this->containsPattern($search)]))
             ->latest('updated_at');
 
         // The host's own subjects are bounded by one account and must never be
@@ -386,7 +395,7 @@ class OnlineQuizService
         $publicLimit = max(0, self::CATALOG_LIMIT - $own->count());
         $publicSubjects = $publicLimit > 0
             ? $base()
-                ->where('visibility', GameContentService::VISIBILITY_PUBLIC)
+                ->publiclyVisible()
                 ->where('user_id', '!=', $user->getKey())
                 ->limit($publicLimit + 1)
                 ->get()
@@ -442,6 +451,21 @@ class OnlineQuizService
     public function ensureOwnership(User $user, OnlineQuizSubject $subject): void
     {
         abort_unless((int) $subject->user_id === (int) $user->getKey(), 403);
+    }
+
+    public function ensureSessionHost(User $user, int $roomId): void
+    {
+        $room = DB::table('online_quiz_rooms')->where('id', $roomId)->first(['host_user_id']);
+
+        abort_if($room === null, 404);
+        abort_unless((int) $room->host_user_id === (int) $user->getKey(), 403);
+    }
+
+    public function deleteHostedSession(User $user, int $roomId): void
+    {
+        DB::transaction(fn () => $this->deleteSessionResults(
+            DB::table('online_quiz_rooms')->where('id', $roomId)->where('host_user_id', $user->getKey()),
+        ));
     }
 
     public function createSubject(User $user, array $payload): OnlineQuizSubject
@@ -544,7 +568,13 @@ class OnlineQuizService
         DB::transaction(function () use ($subject): void {
             OnlineQuizSubject::query()->whereKey($subject->getKey())->lockForUpdate()->first(['id']);
 
-            $this->deleteSessionResults($subject);
+            $this->deleteSessionResults(
+                DB::table('online_quiz_rooms')
+                    ->where('subject_id', $subject->getKey())
+                    ->where(fn (QueryBuilder $rooms) => $rooms
+                        ->where('host_user_id', $subject->user_id)
+                        ->orWhereNull('host_user_id')),
+            );
 
             OnlineQuizQuestion::query()
                 ->where('subject_id', $subject->getKey())
@@ -565,10 +595,8 @@ class OnlineQuizService
         $this->flushSubjectCacheByUserId($userId);
     }
 
-    private function deleteSessionResults(OnlineQuizSubject $subject): void
+    private function deleteSessionResults(QueryBuilder $rooms): void
     {
-        $rooms = DB::table('online_quiz_rooms')->where('subject_id', $subject->getKey());
-
         foreach (['online_quiz_answers', 'online_quiz_room_question_stats', 'online_quiz_room_players'] as $table) {
             DB::table($table)->whereIn('room_id', (clone $rooms)->select('id'))->delete();
         }
@@ -585,13 +613,14 @@ class OnlineQuizService
                 ->whereKey($questionId)
                 ->where('subject_id', $subject->getKey())
                 ->firstOrFail()
-            : new OnlineQuizQuestion([
-                'subject_id' => $subject->getKey(),
-                'sort_order' => $this->nextQuestionSortOrder($subject),
-            ]);
+            : new OnlineQuizQuestion(['subject_id' => $subject->getKey()]);
         $previousImage = $question->imageMedia;
 
-        $imageMedia = DB::transaction(function () use ($owner, $question, $payload): ?MediaAsset {
+        $imageMedia = DB::transaction(function () use ($owner, $subject, $question, $payload): ?MediaAsset {
+            if (! $question->exists) {
+                $this->reserveQuestionPlace($owner, $subject, $question);
+            }
+
             try {
                 $imageMedia = $this->resolveQuestionMedia($owner, $question, $payload);
             } catch (PurgedMediaException) {
@@ -671,6 +700,25 @@ class OnlineQuizService
             2 => (string) $question->option_c,
             3 => (string) $question->option_d,
         ];
+    }
+
+    private function reserveQuestionPlace(User $owner, OnlineQuizSubject $subject, OnlineQuizQuestion $question): void
+    {
+        OnlineQuizSubject::query()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+
+        $max = $this->quota->questionLimitReached(
+            $owner,
+            GameSetQuota::SURFACE_ONLINE_QUIZ,
+            (int) $subject->questions()->count(),
+        );
+
+        if ($max !== null) {
+            throw ValidationException::withMessages([
+                'questions' => __('games.errors.question_limit_reached', ['max' => $max]),
+            ]);
+        }
+
+        $question->sort_order = $this->nextQuestionSortOrder($subject);
     }
 
     private function nextQuestionSortOrder(OnlineQuizSubject $subject): int
@@ -914,6 +962,12 @@ class OnlineQuizService
             throw MediaAssetReferences::gone('cover_image');
         } catch (CdnMediaRefused $exception) {
             throw MediaAssetReferences::unusable('cover_image', null, $exception->reason, $exception->reference());
+        } catch (\RuntimeException $exception) {
+            if ($exception->getMessage() !== 'cdn_media_upload_failed') {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages(['cover_image' => __('uploads.image_upload_failed')]);
         }
     }
 
@@ -1208,7 +1262,7 @@ class OnlineQuizService
 
     private function subjectCacheKey(int $userId): string
     {
-        return sprintf('online-quiz:subjects:user:%d:%s', $userId, self::SUBJECT_CACHE_VERSION);
+        return sprintf('online-quiz:subjects:user:%d:%s', $userId, self::SUBJECT_CACHE_VERSION).app(BannedAccounts::class)->cacheSuffix();
     }
 
     private function subjectQueryForHub(User $user, string $visibility): Builder
@@ -1249,7 +1303,7 @@ class OnlineQuizService
     public function subjectScopeForHub(Builder $query, User $user, string $visibility): Builder
     {
         if ($visibility === GameContentService::VISIBILITY_PUBLIC) {
-            return $query->where('visibility', GameContentService::VISIBILITY_PUBLIC);
+            return $query->publiclyVisible();
         }
 
         return $query->where('user_id', $user->getKey());

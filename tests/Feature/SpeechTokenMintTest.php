@@ -116,6 +116,21 @@ it('refuses a free account at the mint, not only in the markup', function (): vo
     Http::assertNothingSent();
 });
 
+it('mints for a reader who had the passage open before its author was banned', function (): void {
+    fakeMintOk();
+    $author = User::factory()->create();
+    $passage = speechPassage(['user_id' => $author->getKey()]);
+    $this->actingAs(speechReader());
+    $this->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk();
+    $run = speechRun($passage);
+    $author->forceFill(['is_ban' => true])->save();
+
+    mintSpeechToken($passage, $run)->assertOk();
+
+    $this->flushSession();
+    mintSpeechToken($passage, $run)->assertNotFound();
+});
+
 it('refuses a guest before any run exists', function (): void {
     $passage = speechPassage();
 

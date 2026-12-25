@@ -11,11 +11,8 @@ return [
         3 => '/ 3 meses',
         12 => '/ año',
     ],
-    'features' => [
-        'Un solo pago: un año de VIP',
-        'Conjuntos de juegos y fichas ilimitados',
-        'Todas las funciones VIP',
-    ],
+    'payment_line' => 'Un solo pago: un año de VIP',
+    'everything_line' => 'Todas las funciones VIP',
     'stages' => [
         30 => [
             'eyebrow' => 'Una oferta especial para usted',

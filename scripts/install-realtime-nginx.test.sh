@@ -245,6 +245,45 @@ else
     skip "no vendor/autoload.php: the installer refuses on the autoload path before --php"
 fi
 
+mkdir -p "$WORK/app/vendor"
+if ! run --env="$WORK/.env" --app-root="$WORK/app" --php="$PHP_BIN" --dry-run \
+    && grep -qF "no $WORK/app/vendor/autoload.php" "$WORK/err"; then
+    pass "--app-root names the application whose vendor/ reads the .env"
+else
+    fail "--app-root was not used for the .env read: $(cat "$WORK/err")"
+fi
+
+if [ "$(id -u)" -ne 0 ]; then
+    skip "not root: --read-as was not exercised with another user"
+elif [ ! -d "$REPO_DIR/vendor/vlucas/phpdotenv" ] || ! command -v "$PHP_BIN" >/dev/null 2>&1; then
+    skip "no vendor/vlucas/phpdotenv or no PHP at '$PHP_BIN': --read-as was not exercised"
+elif ! chmod 0711 "$WORK" || ! runuser -u nobody -- test -x "$WORK" 2>/dev/null; then
+    skip "nobody cannot enter $WORK: --read-as was not exercised"
+else
+    cp -r "$REPO_DIR/vendor/vlucas" "$REPO_DIR/vendor/phpoption" "$REPO_DIR/vendor/graham-campbell" "$WORK/app/vendor/"
+    cat > "$WORK/app/vendor/autoload.php" <<'PHP'
+<?php
+touch(dirname(__DIR__).'/readers/'.getmypid());
+spl_autoload_register(function (string $class): void {
+    foreach (['Dotenv\\' => 'vlucas/phpdotenv/src', 'PhpOption\\' => 'phpoption/phpoption/src/PhpOption', 'GrahamCampbell\\ResultType\\' => 'graham-campbell/result-type/src'] as $prefix => $package) {
+        if (str_starts_with($class, $prefix)) {
+            require __DIR__.'/'.$package.'/'.str_replace('\\', '/', substr($class, strlen($prefix))).'.php';
+        }
+    }
+});
+PHP
+    mkdir -m 1777 "$WORK/app/readers"
+    chmod -R a+rX "$WORK/app"
+    chmod 0644 "$WORK/.env"
+    if run --env="$WORK/.env" --app-root="$WORK/app" --read-as=nobody --php="$PHP_BIN" --dry-run \
+        && grep -q "^location = /app/$KEY {\$" "$WORK/out" \
+        && [ "$(stat -c %U "$WORK/app/readers"/*)" = nobody ]; then
+        pass "--read-as runs the application's vendor/ as that user and renders its key"
+    else
+        fail "--read-as did not read the .env as that user: $(ls -l "$WORK/app/readers") $(cat "$WORK/err")"
+    fi
+fi
+
 TARGET="$WORK/realtime.conf"
 if run "${EXPLICIT[@]}" --target="$TARGET" --test='true' --reload='true' && [ -f "$TARGET" ]; then
     pass "installs when the target does not exist yet"

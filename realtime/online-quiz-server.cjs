@@ -16,6 +16,13 @@ const {
 } = require("./lib/socket-token.cjs");
 const { clientIpFromHandshake } = require("./lib/client-ip.cjs");
 const {
+  TOO_MANY_CONNECTIONS,
+  admitSocket,
+  resolveSocketsPerIdentity,
+} = require("./lib/socket-cap.cjs");
+const { textOf } = require("./lib/client-text.cjs");
+const { createSocketHandler } = require("./lib/socket-handler.cjs");
+const {
   ROOM_STATUS_MAX_LENGTH,
   persistedRoomStatus,
 } = require("./lib/room-status.cjs");
@@ -69,7 +76,7 @@ for (const envPath of envPaths) {
 }
 
 function toInt(value, fallback, min, max) {
-  let num = parseInt(String(value == null ? "" : value), 10);
+  let num = parseInt(textOf(value), 10);
   if (!Number.isFinite(num)) num = fallback;
   if (typeof min === "number" && num < min) num = min;
   if (typeof max === "number" && num > max) num = max;
@@ -103,7 +110,7 @@ function parseJsonObject(value, fallback) {
 }
 
 function sanitizeHexColor(value, fallback) {
-  const text = String(value || "").trim();
+  const text = textOf(value).trim();
   if (/^#[0-9a-fA-F]{6}$/.test(text)) {
     return text.toUpperCase();
   }
@@ -284,7 +291,7 @@ function sqlDateTime(ms) {
 }
 
 function sanitizeNickname(value, fallback, maxLength) {
-  let safe = String(value == null ? "" : value)
+  let safe = textOf(value)
     .replace(/[<>]/g, "")
     .replace(/[\r\n\t]+/g, " ")
     .replace(/\s+/g, " ")
@@ -314,7 +321,7 @@ const avatarCodes = new Set([
 ]);
 
 function sanitizeAvatar(value) {
-  const safe = String(value == null ? "" : value)
+  const safe = textOf(value)
     .trim()
     .toLowerCase();
   if (avatarCodes.has(safe)) return safe;
@@ -362,7 +369,7 @@ function mediaAssetIsReachable(disk, relativePath, uuid) {
 
 function normalizeRoomTheme(rawTheme, locale, coverUuid, mediaGrant) {
   const theme = rawTheme && typeof rawTheme === "object" ? rawTheme : {};
-  const requestedPreset = String(theme.preset || "").trim().toLowerCase();
+  const requestedPreset = textOf(theme.preset).trim().toLowerCase();
   const preset =
     roomThemePresets[requestedPreset] || roomThemePresets.yellow;
   const background =
@@ -394,7 +401,7 @@ function normalizeRoomTheme(rawTheme, locale, coverUuid, mediaGrant) {
   const useCoverImage =
     !!coverImageUrl &&
     (theme.use_cover_image === true ||
-      String(theme.use_cover_image || "") === "1");
+      textOf(theme.use_cover_image) === "1");
 
   return {
     preset: requestedPreset === "custom" ? "custom" : preset.id,
@@ -477,6 +484,7 @@ const cfg = {
   redisDb: toInt(process.env.REDIS_DB, 0, 0, 15),
   redisTimeoutMs: toInt(process.env.REDIS_TIMEOUT_MS, 1500, 200, 10000),
   trustedProxyHops: toInt(process.env.ONLINE_QUIZ_TRUSTED_PROXY_HOPS, 1, 0, 10),
+  maxSocketsPerIdentity: resolveSocketsPerIdentity(process.env.ONLINE_QUIZ_MAX_SOCKETS_PER_IDENTITY, 200),
   maxRoomsPerIdentity: toInt(process.env.ONLINE_QUIZ_MAX_ROOMS_PER_IDENTITY, 1, 1, 20),
   maxRooms: toInt(process.env.ONLINE_QUIZ_MAX_ROOMS, 500, 1, 20000),
   maxPlayersPerRoom: toInt(process.env.ONLINE_QUIZ_MAX_PLAYERS_PER_ROOM, 100, 2, 1000),
@@ -1150,10 +1158,11 @@ async function loadSubjectAndQuestions(userId, subjectId, minQuestions) {
   if (!uid || !sid) return null;
 
   const [subjectRows] = await dbPool.execute(
-    "SELECT s.id, s.name, s.language, s.config, s.visibility, m.uuid AS cover_uuid, m.disk AS cover_disk, m.metadata AS cover_metadata " +
+    "SELECT s.id, s.user_id, s.name, s.language, s.config, s.visibility, m.uuid AS cover_uuid, m.disk AS cover_disk, m.metadata AS cover_metadata " +
       "FROM online_quiz_subjects s " +
       "LEFT JOIN media_assets m ON m.id = s.cover_media_id " +
-      "WHERE s.id = ? AND s.is_active = 1 AND (s.user_id = ? OR s.visibility = 'public') LIMIT 1",
+      "WHERE s.id = ? AND s.is_active = 1 AND (s.user_id = ? OR (s.visibility = 'public' " +
+      "AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND u.is_ban = 1))) LIMIT 1",
     [sid, uid],
   );
   const subject = Array.isArray(subjectRows) ? subjectRows[0] : null;
@@ -1218,6 +1227,7 @@ async function loadSubjectAndQuestions(userId, subjectId, minQuestions) {
 
   return {
     id: toInt(subject.id, 0, 1),
+    ownerId: toInt(subject.user_id, 0, 0),
     name: String(subject.name || "Mavzu"),
     locale: subjectLocale,
     coverUuid,
@@ -1260,6 +1270,7 @@ function makeRoom(pin, hostSession, hostName, subjectData) {
     updatedAt: createdAt,
     lastHostActionAt: createdAt,
     subjectId: subjectData.id,
+    subjectOwnerId: subjectData.ownerId,
     subjectName: subjectData.name,
     questions: subjectData.questions,
     hostUserId: hostSession.uid,
@@ -1799,6 +1810,7 @@ function buildRoomResultPayload(room) {
     room: {
       room_pin: room.pin,
       subject_id: room.subjectId,
+      subject_owner_id: room.subjectOwnerId > 0 ? room.subjectOwnerId : null,
       subject_name: room.subjectName,
       host_user_id: room.hostUserId > 0 ? room.hostUserId : null,
       host_name: room.host.nickname,
@@ -1961,7 +1973,7 @@ io.use((socket, next) => {
       : {};
   // Accept the token only from the handshake auth payload, never the URL
   // query string (query lands in proxy/access logs and Referer headers).
-  const token = String(auth.token || auth.wsToken || "").trim();
+  const token = textOf(auth.token || auth.wsToken).trim();
   const session = verifyToken(token);
   if (!session) {
     const origin =
@@ -1985,6 +1997,12 @@ io.use((socket, next) => {
       if (!active) {
         console.error("[online-quiz:auth] session inactive uid=" + (Number(session.uid) || 0));
         next(new Error("unauthorized"));
+        return;
+      }
+
+      if (!admitSocket(io, socket, session, cfg.maxSocketsPerIdentity)) {
+        console.error("[online-quiz:auth] too many connections uid=" + (Number(session.uid) || 0));
+        next(new Error(TOO_MANY_CONNECTIONS));
         return;
       }
 
@@ -2045,6 +2063,11 @@ async function enableRedisAdapter() {
   io.adapter(createAdapter(redisPub, redisSub));
 }
 
+const on = createSocketHandler({
+  log: (event, message) => console.error("[online-quiz:handler] " + event + " " + message),
+  failure: { ok: false, error: "Server band. Birozdan so'ng qayta urinib ko'ring." },
+});
+
 io.on("connection", (socket) => {
   const session = socket.data.session || {};
 
@@ -2053,7 +2076,7 @@ io.on("connection", (socket) => {
     expiresAt: toInt(session.exp, 0, 0),
   });
 
-  socket.on("session:refresh", (payload, ack) => {
+  on(socket, "session:refresh", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket.id, "session:refresh", 12, 60000)) {
       reply({ ok: false, error: "Juda ko'p so'rov." });
@@ -2061,7 +2084,7 @@ io.on("connection", (socket) => {
     }
 
     const next = verifyToken(
-      String(payload && payload.token ? payload.token : "").trim(),
+      textOf(payload && payload.token).trim(),
     );
     if (!next || !sameSocketIdentity(session, next)) {
       reply({ ok: false, error: "unauthorized" });
@@ -2088,7 +2111,7 @@ io.on("connection", (socket) => {
       .catch(() => reply({ ok: false, error: "unauthorized" }));
   });
 
-  socket.on("quiz:host:create", (payload, ack) => {
+  on(socket, "quiz:host:create", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket.id, "quiz:host:create", 8, 15000)) {
       reply({ ok: false, error: "Juda ko'p so'rov." });
@@ -2118,7 +2141,7 @@ io.on("connection", (socket) => {
       return;
     }
 
-    const attemptRaw = String(payload && payload.createAttemptId ? payload.createAttemptId : "").trim();
+    const attemptRaw = textOf(payload && payload.createAttemptId).trim();
     const hasAttempt = attemptRaw !== "";
     const replay = !!(payload && payload.createAttemptReplay);
     if (hasAttempt && !CREATE_ATTEMPT_ID.test(attemptRaw)) {
@@ -2307,7 +2330,7 @@ io.on("connection", (socket) => {
     }).finally(() => clearTimeout(stallTimer));
   });
 
-  socket.on("quiz:pin:check", (payload, ack) => {
+  on(socket, "quiz:pin:check", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     if (
       hitRateLimit(socket.id, "quiz:pin:check", 24, 12000) ||
@@ -2317,7 +2340,7 @@ io.on("connection", (socket) => {
       return;
     }
 
-    const pin = String(payload && payload.pin ? payload.pin : "")
+    const pin = textOf(payload && payload.pin)
       .replace(/[^0-9]/g, "")
       .slice(0, 6);
     if (pin.length !== 6) {
@@ -2365,7 +2388,7 @@ io.on("connection", (socket) => {
     });
   });
 
-  socket.on("quiz:player:join", (payload, ack) => {
+  on(socket, "quiz:player:join", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     if (
       hitRateLimit(socket.id, "quiz:player:join", 14, 12000) ||
@@ -2375,7 +2398,7 @@ io.on("connection", (socket) => {
       return;
     }
 
-    const pin = String(payload && payload.pin ? payload.pin : "")
+    const pin = textOf(payload && payload.pin)
       .replace(/[^0-9]/g, "")
       .slice(0, 6);
     if (pin.length !== 6) {
@@ -2426,7 +2449,7 @@ io.on("connection", (socket) => {
       player = makePlayer(session, nickname, avatar);
       room.players.set(player.participantId, player);
       room.participantsById.set(player.participantId, player);
-    } else {
+    } else if (room.status === "waiting") {
       player.nickname = nickname;
       player.avatar = avatar;
     }
@@ -2445,7 +2468,7 @@ io.on("connection", (socket) => {
     });
   });
 
-  socket.on("quiz:player:update-profile", (payload, ack) => {
+  on(socket, "quiz:player:update-profile", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket.id, "quiz:player:update-profile", 20, 12000)) {
       reply({ ok: false, error: "Juda ko'p urinish." });
@@ -2477,22 +2500,21 @@ io.on("connection", (socket) => {
     reply({ ok: true, avatar: participant.avatar });
   });
 
-  socket.on("quiz:reconnect", (payload, ack) => {
+  on(socket, "quiz:reconnect", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
-    if (hitRateLimit(socket.id, "quiz:reconnect", 20, 15000)) {
+    if (
+      hitRateLimit(socket.id, "quiz:reconnect", 20, 15000) ||
+      hitIpRateLimit(socket, "quiz:reconnect", 300, 60000)
+    ) {
       reply({ ok: false, error: "Juda ko'p urinish." });
       return;
     }
 
-    const pin = String(payload && payload.pin ? payload.pin : "")
+    const pin = textOf(payload && payload.pin)
       .replace(/[^0-9]/g, "")
       .slice(0, 6);
-    const participantId = String(
-      payload && payload.participantId ? payload.participantId : "",
-    ).trim();
-    const reconnectToken = String(
-      payload && payload.reconnectToken ? payload.reconnectToken : "",
-    ).trim();
+    const participantId = textOf(payload && payload.participantId).trim();
+    const reconnectToken = textOf(payload && payload.reconnectToken).trim();
     if (!pin || !participantId || !reconnectToken) {
       reply({ ok: false, error: "Reconnect ma'lumotlari noto'g'ri." });
       return;
@@ -2506,12 +2528,8 @@ io.on("connection", (socket) => {
     }
 
     const participant = room.participantsById.get(participantId);
-    if (!participant) {
-      reply({ ok: false, error: "Ishtirokchi topilmadi." });
-      return;
-    }
-    if (participant.reconnectToken !== reconnectToken) {
-      reply({ ok: false, error: "Reconnect token noto'g'ri." });
+    if (!participant || participant.reconnectToken !== reconnectToken) {
+      reply({ ok: false, error: "Room topilmadi." });
       return;
     }
 
@@ -2527,9 +2545,12 @@ io.on("connection", (socket) => {
     });
   });
 
-  socket.on("quiz:host:restore", (payload, ack) => {
+  on(socket, "quiz:host:restore", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
-    if (hitRateLimit(socket.id, "quiz:host:restore", 20, 15000)) {
+    if (
+      hitRateLimit(socket.id, "quiz:host:restore", 20, 15000) ||
+      hitIpRateLimit(socket, "quiz:host:restore", 300, 60000)
+    ) {
       reply({ ok: false, error: "Juda ko'p urinish." });
       return;
     }
@@ -2540,7 +2561,7 @@ io.on("connection", (socket) => {
       return;
     }
 
-    const pin = String(payload && payload.pin ? payload.pin : "")
+    const pin = textOf(payload && payload.pin)
       .replace(/[^0-9]/g, "")
       .slice(0, 6);
     if (!pin) {
@@ -2555,7 +2576,7 @@ io.on("connection", (socket) => {
       return;
     }
     if (toInt(room.hostUserId, 0, 0) !== uid || !room.host) {
-      reply({ ok: false, error: "Bu room sizga tegishli emas." });
+      reply({ ok: false, error: "Room topilmadi." });
       return;
     }
 
@@ -2573,7 +2594,7 @@ io.on("connection", (socket) => {
     });
   });
 
-  socket.on("quiz:host:start", (payload, ack) => {
+  on(socket, "quiz:host:start", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket.id, "quiz:host:start", 10, 12000)) {
       reply({ ok: false, error: "Juda ko'p so'rov." });
@@ -2609,7 +2630,7 @@ io.on("connection", (socket) => {
     reply({ ok: true });
   });
 
-  socket.on("quiz:host:next", (payload, ack) => {
+  on(socket, "quiz:host:next", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket.id, "quiz:host:next", 20, 12000)) {
       reply({ ok: false, error: "Juda ko'p so'rov." });
@@ -2636,7 +2657,7 @@ io.on("connection", (socket) => {
         Object.prototype.hasOwnProperty.call(payload, "expectedAction"));
     if (phaseGuarded) {
       const sentIndex = toInt(payload.questionIndex, 0, 0);
-      const sentAction = String(payload.expectedAction || "");
+      const sentAction = textOf(payload.expectedAction);
       const currentAction = hostAdvanceAction(room);
       if (sentIndex !== room.questionIndex + 1 || !currentAction || sentAction !== currentAction) {
         reply({
@@ -2672,7 +2693,7 @@ io.on("connection", (socket) => {
     reply({ ok: true, action: "next_question" });
   });
 
-  socket.on("quiz:host:end", (payload, ack) => {
+  on(socket, "quiz:host:end", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket.id, "quiz:host:end", 10, 12000)) {
       reply({ ok: false, error: "Juda ko'p so'rov." });
@@ -2694,7 +2715,7 @@ io.on("connection", (socket) => {
     reply({ ok: true });
   });
 
-  socket.on("quiz:host:keep-alive", (payload, ack) => {
+  on(socket, "quiz:host:keep-alive", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket.id, "quiz:host:keep-alive", 10, 12000)) {
       reply({ ok: false, error: "Juda ko'p so'rov." });
@@ -2721,7 +2742,7 @@ io.on("connection", (socket) => {
     reply({ ok: true });
   });
 
-  socket.on("quiz:host:kick", (payload, ack) => {
+  on(socket, "quiz:host:kick", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket.id, "quiz:host:kick", 30, 15000)) {
       reply({ ok: false, error: "Juda ko'p urinish." });
@@ -2746,9 +2767,7 @@ io.on("connection", (socket) => {
       return;
     }
 
-    const targetId = String(
-      payload && payload.participantId ? payload.participantId : "",
-    ).trim();
+    const targetId = textOf(payload && payload.participantId).trim();
     if (!targetId) {
       reply({ ok: false, error: "Ishtirokchi belgilanmagan." });
       return;
@@ -2811,7 +2830,7 @@ io.on("connection", (socket) => {
     reply({ ok: true });
   });
 
-  socket.on("quiz:host:settings", (payload, ack) => {
+  on(socket, "quiz:host:settings", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket.id, "quiz:host:settings", 30, 10000)) {
       reply({ ok: false, error: "Juda ko'p so'rov." });
@@ -2849,7 +2868,7 @@ io.on("connection", (socket) => {
     });
   });
 
-  socket.on("quiz:host:media-toggle", (payload, ack) => {
+  on(socket, "quiz:host:media-toggle", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket.id, "quiz:host:media-toggle", 30, 10000)) {
       reply({ ok: false, error: "Juda ko'p so'rov." });
@@ -2887,7 +2906,7 @@ io.on("connection", (socket) => {
     reply({ ok: true, mediaVisible: !!room.mediaVisible });
   });
 
-  socket.on("quiz:player:answer", (payload, ack) => {
+  on(socket, "quiz:player:answer", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket.id, "quiz:player:answer", 40, 10000)) {
       reply({ ok: false, error: "Juda ko'p urinish." });
@@ -2988,7 +3007,7 @@ io.on("connection", (socket) => {
     reply({ ok: true });
   });
 
-  socket.on("quiz:room:leave", (payload, ack) => {
+  on(socket, "quiz:room:leave", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
     const info = ensurePresence(socket);
     if (!info) {
@@ -3026,7 +3045,7 @@ io.on("connection", (socket) => {
     reply({ ok: true });
   });
 
-  socket.on("disconnect", () => {
+  on(socket, "disconnect", () => {
     const detached = detachSocket(socket.id);
     if (!detached) return;
     const { room, participant } = detached;
@@ -3123,11 +3142,17 @@ setInterval(cleanupRooms, 5000);
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 process.on("uncaughtException", (err) => {
-  console.error(
-    "[online-quiz:uncaughtException] " +
-      String(err && err.message ? err.message : err),
-  );
-  process.exit(1);
+  try {
+    console.error(
+      "[online-quiz:uncaughtException] " +
+        String(err && err.message ? err.message : err),
+    );
+    for (const room of unsavedFinishedRooms(roomsByCode.values())) {
+      deadLetterRoom(room, "uncaught_exception");
+    }
+  } finally {
+    process.exit(1);
+  }
 });
 process.on("unhandledRejection", (reason) => {
   console.error(

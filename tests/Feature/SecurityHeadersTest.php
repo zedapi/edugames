@@ -1,5 +1,11 @@
 <?php
 
+use App\Http\Middleware\SetSecurityHeaders;
+use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
+
 it('serves the current runtime script policy required by the frontend shell', function () {
     $response = $this->get('/uz/login');
 
@@ -555,4 +561,94 @@ it('keeps the microphone closed on every route the reading board is not', functi
 
     expect((string) $this->get('/uz/login')->assertOk()->headers->get('Permissions-Policy'))
         ->toContain('microphone=()');
+});
+
+function expectOneCentralPolicy(TestResponse $response): void
+{
+    $policies = $response->headers->all('Content-Security-Policy');
+
+    expect($policies)->toHaveCount(1)
+        ->and($response->headers->all('X-Content-Type-Options'))->toBe(['nosniff'])
+        ->and($response->headers->all('X-Frame-Options'))->toBe(['SAMEORIGIN'])
+        ->and($response->headers->all('Referrer-Policy'))->toBe(['strict-origin-when-cross-origin'])
+        ->and($response->headers->all('Permissions-Policy'))->toHaveCount(1);
+
+    preg_match_all("/'nonce-([^']+)'/", $policies[0], $announced);
+    preg_match_all('/ nonce="([^"]*)"/', (string) $response->getContent(), $rendered);
+
+    expect($announced[1])->toHaveCount(1)
+        ->and(array_values(array_diff(array_unique($rendered[1]), $announced[1])))->toBe([]);
+}
+
+it('sends one policy with one nonce on answers given outside the web group', function (string $method, string $uri, int $status): void {
+    $response = $this->call($method, $uri);
+
+    expect($response->getStatusCode())->toBe($status);
+    expectOneCentralPolicy($response);
+})->with([
+    'page' => ['GET', '/uz/login', 200],
+    'panel page' => ['GET', '/admin/login', 200],
+    'unknown page' => ['GET', '/uz/no-such-page', 404],
+    'unknown path no route claims' => ['GET', '/internal/no-such-path', 404],
+    'method the route does not accept' => ['DELETE', '/uz/login', 405],
+    'health check' => ['GET', '/up', 200],
+]);
+
+it('sends one policy when the request token has expired', function (): void {
+    app()->detectEnvironment(fn (): string => 'local');
+
+    try {
+        $page = $this->post('/uz/login');
+        $json = $this->postJson('/uz/login');
+    } finally {
+        app()->detectEnvironment(fn (): string => 'testing');
+    }
+
+    $page->assertRedirect();
+    expectOneCentralPolicy($page);
+    $json->assertStatus(419);
+    expectOneCentralPolicy($json);
+});
+
+it('sends one policy with one nonce on the maintenance page', function (): void {
+    config(['app.maintenance.driver' => 'cache', 'app.maintenance.store' => 'array']);
+    app()->maintenanceMode()->activate(['status' => 503]);
+
+    try {
+        $response = $this->get('/uz/login');
+    } finally {
+        app()->maintenanceMode()->deactivate();
+    }
+
+    $response->assertStatus(503);
+    expectOneCentralPolicy($response);
+});
+
+it('sends one policy on json, downloads, streams and refusals', function (): void {
+    Route::middleware('api')->post('/header-probe/json', fn () => response()->json(['ok' => true]));
+    Route::middleware('web')->post('/header-probe/file', fn () => response()->download(public_path('robots.txt')));
+    Route::middleware('web')->post('/header-probe/stream', fn () => response()->stream(function (): void {
+        echo 'ok';
+    }));
+    Route::middleware(['web', 'throttle:1,1'])->post('/header-probe/throttled', fn () => response('ok'));
+
+    foreach (['json', 'file', 'stream', 'throttled'] as $kind) {
+        expectOneCentralPolicy($this->post('/header-probe/'.$kind)->assertOk());
+    }
+
+    expectOneCentralPolicy($this->post('/header-probe/throttled')->assertStatus(429));
+});
+
+it('registers the header middleware once, for every request', function (): void {
+    $registered = app(Kernel::class)->getGlobalMiddleware();
+    $router = app('router');
+
+    $repeated = collect($router->getRoutes()->getRoutes())
+        ->filter(fn (RoutingRoute $route): bool => in_array(SetSecurityHeaders::class, $router->gatherRouteMiddleware($route), true))
+        ->map(fn (RoutingRoute $route): string => $route->uri())
+        ->values()
+        ->all();
+
+    expect(array_keys($registered, SetSecurityHeaders::class, true))->toHaveCount(1)
+        ->and($repeated)->toBe([]);
 });

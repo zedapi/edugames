@@ -659,11 +659,9 @@ it('leaves the purchase goal unqueued while an admin impersonates the payer', fu
     $payer = User::factory()->create(['email_verified_at' => now(), 'username' => 'goal_impersonated_payer']);
     $intent = paidGoalIntent($payer);
 
-    $impersonated = [
-        'admin.impersonator_id' => $superadmin->getKey(),
-        'admin.impersonator_name' => $superadmin->name,
+    $impersonated = impersonationSession($superadmin, $payer, [
         'billing.intent_public_id' => (string) $intent->public_id,
-    ];
+    ]);
 
     $result = $this->actingAs($payer)
         ->withSession($impersonated)

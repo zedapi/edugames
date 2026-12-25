@@ -12,6 +12,7 @@ use App\Services\Library\LibraryProgressService;
 use App\Services\Library\LibraryReaderService;
 use App\Support\ApiResponse;
 use App\Support\LibrarySupport;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -143,22 +144,26 @@ class LibraryReaderController extends Controller
             return ApiResponse::error('library_forbidden', 'library.reader.forbidden', 403);
         }
 
-        $saved = DB::transaction(function () use ($book, $viewer, $identity, $existing): bool {
-            if ($existing !== null) {
-                $existing->delete();
+        try {
+            $saved = DB::transaction(function () use ($book, $viewer, $identity, $existing): bool {
+                if ($existing !== null) {
+                    $existing->delete();
 
-                return false;
-            }
+                    return false;
+                }
 
-            LibraryBookSave::query()->create([
-                'book_id' => $book->getKey(),
-                'user_id' => $viewer->getKey(),
-                'identity_key' => $identity,
-                'created_at' => now(),
-            ]);
+                LibraryBookSave::query()->create([
+                    'book_id' => $book->getKey(),
+                    'user_id' => $viewer->getKey(),
+                    'identity_key' => $identity,
+                    'created_at' => now(),
+                ]);
 
-            return true;
-        });
+                return true;
+            });
+        } catch (UniqueConstraintViolationException) {
+            return ApiResponse::success('library_book_saved', 'library.reader.saved', ['saved' => true]);
+        }
 
         $eventType = $saved ? LibraryBookEvent::TYPE_SAVE : LibraryBookEvent::TYPE_UNSAVE;
 

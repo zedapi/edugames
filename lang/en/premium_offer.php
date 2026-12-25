@@ -11,11 +11,8 @@ return [
         3 => '/ 3 months',
         12 => '/ year',
     ],
-    'features' => [
-        'One payment — one year of VIP',
-        'Unlimited game sets and worksheets',
-        'Every VIP feature',
-    ],
+    'payment_line' => 'One payment — one year of VIP',
+    'everything_line' => 'Every VIP feature',
     'stages' => [
         30 => [
             'eyebrow' => 'A special offer for you',

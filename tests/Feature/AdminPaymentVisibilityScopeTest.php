@@ -1,12 +1,49 @@
 <?php
 
+use App\Filament\Resources\PaymentEvents\Pages\ListPaymentEvents;
 use App\Filament\Resources\Payments\PaymentResource;
 use App\Models\Payment;
+use App\Models\PaymentEvent;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
+
+it('lists payment events by the same account rule as payments', function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $event = fn (?User $user): PaymentEvent => PaymentEvent::query()->create([
+        'user_id' => $user?->getKey(),
+        'event' => PaymentEvent::INVARIANT_VIOLATION,
+        'severity' => PaymentEvent::SEVERITY_ERROR,
+        'created_at' => now(),
+    ]);
+
+    $operator = User::factory()->create();
+    $operator->assignRole(config('admin.roles.operator'));
+    $directStaff = User::factory()->create();
+    $directStaff->givePermissionTo(config('admin.permissions.admin_access'));
+    $closedStaff = User::factory()->create();
+    $closedStaff->givePermissionTo(config('admin.permissions.admin_access'));
+    $superadmin = User::factory()->create();
+    $superadmin->assignRole(config('admin.roles.superadmin'));
+    $closedCustomer = User::factory()->create();
+
+    $visible = [$event(User::factory()->create()), $event($closedCustomer), $event(null)];
+    $staffOwned = [$event($operator), $event($directStaff), $event($closedStaff), $event($superadmin)];
+    $closedStaff->delete();
+    $closedCustomer->delete();
+
+    $this->actingAs(User::factory()->admin()->create(), 'admin');
+    Livewire::test(ListPaymentEvents::class)
+        ->assertCanSeeTableRecords($visible)
+        ->assertCanNotSeeTableRecords($staffOwned);
+
+    $this->actingAs($superadmin, 'admin');
+    Livewire::test(ListPaymentEvents::class)
+        ->assertCanSeeTableRecords([...$visible, ...$staffOwned]);
+});
 
 it('hides staff payments from non-superadmin admins and aligns the payment policy with the list scope', function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);

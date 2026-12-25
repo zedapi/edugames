@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export -n RELEASE_GITHUB_TOKEN
 
 usage() {
     cat <<'USAGE'
@@ -167,6 +168,7 @@ if [ "$(id -u)" != "0" ]; then
     [ -z "$SOURCE_OWNER" ] || die "SOURCE_OWNER needs root; leave it empty to run as $APP_USER"
 fi
 
+SCRIPT_ROOT="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
 RELEASES="$APP_BASE/releases"
 SHARED="$APP_BASE/shared"
 CURRENT="$APP_BASE/current"
@@ -283,6 +285,23 @@ build_env() {
         "npm_config_update_notifier=false" \
         "npm_config_fund=false" \
         "npm_config_audit=false"
+}
+
+SCRATCH=""
+make_scratch() {
+    [ -n "$SCRATCH" ] || SCRATCH="$(mktemp -d "$APP_BASE/.work.XXXXXX")"
+}
+
+trusted_file() {
+    [ -f "$1" ] && [ ! -L "$1" ] || return 1
+    local owner mode
+    owner="$(stat -c '%u' "$1")"
+    mode="$(stat -c '%a' "$1")"
+    [ "$owner" = "0" ] || [ "$owner" = "$(id -u)" ] || return 1
+    case "$mode" in
+        *[2367]?|*[2367]) return 1 ;;
+    esac
+    return 0
 }
 
 in_release() {
@@ -407,20 +426,8 @@ env_digest() {
     printf '%s' "$out"
 }
 
-realtime_state_trusted() {
-    [ -f "$REALTIME_STATE" ] && [ ! -L "$REALTIME_STATE" ] || return 1
-    local owner mode
-    owner="$(stat -c '%u' "$REALTIME_STATE")"
-    mode="$(stat -c '%a' "$REALTIME_STATE")"
-    [ "$owner" = "0" ] || [ "$owner" = "$(id -u)" ] || return 1
-    case "$mode" in
-        *[2367]?|*[2367]) return 1 ;;
-    esac
-    return 0
-}
-
 recorded_realtime() {
-    realtime_state_trusted || return 0
+    trusted_file "$REALTIME_STATE" || return 0
     awk -v unit="$1" '$1 == unit { print $2, $3, $4, $5 }' "$REALTIME_STATE"
 }
 
@@ -444,7 +451,7 @@ record_realtime() {
     fi
     if ! {
         (
-            if realtime_state_trusted; then
+            if trusted_file "$REALTIME_STATE"; then
                 awk -v unit="$unit" '$1 != unit' "$REALTIME_STATE"
             fi
             if [ "$mode" = record ]; then
@@ -461,7 +468,7 @@ realtime_fingerprint() {
     local path="$PATH"
     [ -z "$BUILD_PATH" ] || path="$BUILD_PATH:$PATH"
     [ -d "$RELEASES/$1" ] || return 1
-    PATH="$path" node -e "$REALTIME_FINGERPRINT_JS" "$RELEASES/$1" "${REALTIME_INPUTS[@]}" 2>/dev/null
+    (cd "$RELEASES/$1" && as_app "PATH=$path" node -e "$REALTIME_FINGERPRINT_JS" "$RELEASES/$1" "${REALTIME_INPUTS[@]}" 2>/dev/null)
 }
 
 plan_realtime() {
@@ -566,32 +573,73 @@ drain_realtime() {
 # only when the bytes differ, so a deploy that changes neither the key nor a
 # port reloads nothing.
 #
-# `$2` is `required` on the way forward and `optional` on the way back. A
-# release that predates the renderer carries no installer, and the installed
-# snippet does not depend on the release at all — it depends on shared/.env and
-# the template — so a missing installer must never be a reason to abandon a
-# rollback half-way, with `current` already moved and nothing reloaded.
+# `$2` is `required` on the way forward and `optional` on the way back. The
+# installed snippet does not depend on the release at all — it depends on
+# shared/.env and the template — so a missing installer must never be a reason to
+# abandon a rollback half-way, with `current` already moved and nothing reloaded.
+#
+# Nothing under releases/ runs as root: a deploy takes these files from the
+# commit in repo.git, a rollback takes the ones beside this script.
+REALTIME_NGINX_FILES=(scripts/install-realtime-nginx.sh scripts/verify-realtime-guard.sh deploy/nginx/realtime.conf.template)
+REALTIME_TOOLS=""
+
+take_realtime_tools() {
+    local sha="$1" repo="$APP_BASE/repo.git" commit
+    local -a files
+    [ -n "$REALTIME_NGINX_TARGET" ] || return 0
+    if ! commit="$(git --git-dir="$repo" rev-parse --verify --quiet "$sha^{commit}" 2>/dev/null)"; then
+        log "commit $sha is not in $repo; fetching it from GIT_REMOTE"
+        update_mirror || die "cannot fetch GIT_REMOTE into $repo, and the realtime nginx installer is taken from there; nothing was deployed"
+        commit="$(git --git-dir="$repo" rev-parse --verify --quiet "$sha^{commit}" 2>/dev/null)" ||
+            die "commit $sha is not in $repo even after a fetch from GIT_REMOTE, and the realtime nginx installer is taken from there, never from the release; nothing was deployed"
+    fi
+    make_scratch
+    REALTIME_TOOLS="$SCRATCH/tools"
+    mkdir "$REALTIME_TOOLS"
+    mapfile -t files < <(git --git-dir="$repo" ls-tree -r --name-only "$commit" -- "${REALTIME_NGINX_FILES[@]}")
+    [ "${#files[@]}" -gt 0 ] || return 0
+    git --git-dir="$repo" archive --format=tar "$commit" -- "${files[@]}" | tar -x --no-same-owner -C "$REALTIME_TOOLS"
+}
+
+own_realtime_tools() {
+    local file
+    case "$SCRIPT_ROOT/" in
+        "$(readlink -f "$RELEASES")"/*) return 1 ;;
+    esac
+    for file in "${REALTIME_NGINX_FILES[@]}"; do
+        trusted_file "$SCRIPT_ROOT/$file" || return 1
+    done
+}
+
 install_realtime_nginx() {
-    local dir="$1" mode="${2:-required}" installer args=()
+    local dir="$1" mode="${2:-required}" tools="$REALTIME_TOOLS" installer args=()
 
     if [ -z "$REALTIME_NGINX_TARGET" ]; then
         log "REALTIME_NGINX_TARGET is not set in $CONFIG: the realtime nginx guard is NOT rendered on this host, so rotating REVERB_APP_KEY would leave it matching the old key"
         return 0
     fi
 
-    installer="$dir/scripts/install-realtime-nginx.sh"
-    if [ ! -f "$installer" ]; then
-        log "no $installer in this release; realtime nginx guard left as installed"
-        [ "$mode" = "optional" ] && return 0
+    if [ "$mode" = "required" ] && [ ! -f "$tools/scripts/install-realtime-nginx.sh" ]; then
+        log "no scripts/install-realtime-nginx.sh in this release; realtime nginx guard left as installed"
         return 1
     fi
+    if [ "$mode" = "optional" ] || ! grep -qF -- '--read-as=' "$tools/scripts/install-realtime-nginx.sh"; then
+        [ "$mode" = "optional" ] || log "this release's realtime nginx installer predates --read-as; using the one beside this script"
+        tools="$SCRIPT_ROOT"
+        if ! own_realtime_tools; then
+            log "no usable realtime nginx installer beside this script: ${REALTIME_NGINX_FILES[*]} must be in $SCRIPT_ROOT, outside $RELEASES, owned by root or the invoking user and writable by no one else; realtime nginx guard left as installed"
+            [ "$mode" = "optional" ] && return 0
+            return 1
+        fi
+    fi
+    installer="$tools/scripts/install-realtime-nginx.sh"
     if [ ! -f "$SHARED/.env" ]; then
         log "no $SHARED/.env; realtime nginx guard NOT rendered"
         [ "$mode" = "optional" ] && return 0
         return 1
     fi
 
-    args=("--env=$SHARED/.env" "--target=$REALTIME_NGINX_TARGET" "--php=$PHP_BIN")
+    args=("--env=$SHARED/.env" "--target=$REALTIME_NGINX_TARGET" "--php=$PHP_BIN" "--app-root=$dir" "--read-as=$APP_USER")
     [ -z "$REALTIME_NGINX_TEST" ] || args+=("--test=$REALTIME_NGINX_TEST")
     [ -z "$REALTIME_NGINX_RELOAD" ] || args+=("--reload=$REALTIME_NGINX_RELOAD")
     [ -z "$REALTIME_NGINX_VERIFY_URL" ] || args+=("--verify=$REALTIME_NGINX_VERIFY_URL")
@@ -624,15 +672,17 @@ smoke() {
 }
 
 prune() {
-    local active="$1" prev="$2" pinned="" unit
-    local -a ids
+    local active="$1" prev="$2" pinned="" unit id
+    local -a ids unfit=() fit=()
     mapfile -t ids < <(release_ids)
     local excess=$(( ${#ids[@]} - KEEP_RELEASES ))
-    local id
+    for id in "${ids[@]}"; do
+        if unfit_release "$id"; then unfit+=("$id"); else fit+=("$id"); fi
+    done
     for unit in $REALTIME_NAMES; do
         pinned="$pinned $(running_release "$unit")"
     done
-    for id in "${ids[@]}"; do
+    for id in "${unfit[@]}" "${fit[@]}"; do
         [ "$excess" -gt 0 ] || break
         if [ "$id" = "$active" ] || [ "$id" = "$prev" ]; then
             continue
@@ -649,7 +699,12 @@ prune() {
 }
 
 record() {
-    printf '%s %s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$1" "$2" >> "$APP_BASE/release.log"
+    local file="$APP_BASE/release.log"
+    if [ ! -e "$file" ]; then
+        : > "$file"
+        chmod 0644 "$file"
+    fi
+    printf '%s %s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$1" "$2" >> "$file"
 }
 
 link_shared() {
@@ -680,16 +735,25 @@ link_shared() {
     done
 }
 
-resolve_ref() {
+update_mirror() {
     [ -n "$GIT_REMOTE" ] || die "GIT_REMOTE is not set in $CONFIG"
     local repo="$APP_BASE/repo.git"
     if [ ! -d "$repo" ]; then
         git clone --quiet --mirror "$GIT_REMOTE" "$repo"
     else
-        git --git-dir="$repo" remote set-url origin "$GIT_REMOTE"
-        git --git-dir="$repo" fetch --quiet --prune origin
+        git --git-dir="$repo" remote set-url origin "$GIT_REMOTE" &&
+            git --git-dir="$repo" fetch --quiet --prune origin
     fi
+}
+
+resolve_ref() {
+    local repo="$APP_BASE/repo.git"
+    update_mirror
     git --git-dir="$repo" rev-parse --verify --quiet "$REF^{commit}" || die "unknown ref: $REF"
+}
+
+needs_build() {
+    [ ! -f "$1/vendor/autoload.php" ] || [ ! -f "$1/public/build/manifest.json" ]
 }
 
 build() {
@@ -707,11 +771,25 @@ build() {
     [ -f "$dir/public/build/manifest.json" ] || die "build produced no public/build/manifest.json"
 }
 
+write_marker() {
+    local dir="$1"
+    shift
+    make_scratch
+    printf 'id=%s\nsha=%s\nsource=%s\nbuilt=%s\n' "$@" > "$SCRATCH/marker"
+    chmod 0644 "$SCRATCH/marker"
+    rm -rf -- "${dir:?}/.release"
+    mv -fT -- "$SCRATCH/marker" "$dir/.release"
+}
+
 secure_source() {
     local dir="$1"
-    [ -n "$SOURCE_OWNER" ] || return 0
-    chown -R "$SOURCE_OWNER:$APP_GROUP" "$dir"
-    chmod -R go-w "$dir"
+    if [ -n "$SOURCE_OWNER" ]; then
+        chown -R "$SOURCE_OWNER:$APP_GROUP" "$dir"
+        chmod -R go-w "$dir"
+    fi
+    [ "$(id -u)" = "0" ] || return 0
+    [ -d "$dir/bootstrap/cache" ] && [ ! -L "$dir/bootstrap" ] && [ ! -L "$dir/bootstrap/cache" ] ||
+        die "bootstrap/cache in $dir is not a directory of the release; it was not activated"
     chown -R "$APP_USER:$APP_GROUP" "$dir/bootstrap/cache"
 }
 
@@ -723,7 +801,7 @@ warm_caches() {
     artisan "$dir" view:cache >/dev/null
     artisan "$dir" event:cache >/dev/null
     artisan "$dir" filament:optimize >/dev/null
-    find "$dir/bootstrap/cache" -maxdepth 1 -type f -name '*.php' -exec chmod 640 {} +
+    in_release "$dir" find bootstrap/cache -maxdepth 1 -type f -name '*.php' -exec chmod 640 {} +
 }
 
 migrate() {
@@ -820,17 +898,23 @@ ARTIFACT_COPY=""
 discard_unactivated() {
     [ -z "$DISCARD" ] || rm -rf -- "$DISCARD"
     [ -z "$ARTIFACT_COPY" ] || rm -rf -- "$ARTIFACT_COPY"
+    [ -z "$SCRATCH" ] || rm -rf -- "$SCRATCH"
+}
+trap discard_unactivated EXIT
+
+github_auth() {
+    local token="${RELEASE_GITHUB_TOKEN:-}"
+    [ -n "$token" ] || return 0
+    token="${token//\\/\\\\}"
+    printf 'header = "Authorization: Bearer %s"\n' "${token//\"/\\\"}"
 }
 
 require_successful_ci() {
     local sha="$1" body verdict
-    local -a args=(-fsS --max-time 20
+    local -a args=(-fsS --max-time 20 --config -
         -H "Accept: application/vnd.github+json"
         -H "X-GitHub-Api-Version: 2022-11-28")
-    if [ -n "${RELEASE_GITHUB_TOKEN:-}" ]; then
-        args+=(-H "Authorization: Bearer ${RELEASE_GITHUB_TOKEN}")
-    fi
-    body="$(curl "${args[@]}" "https://api.github.com/repos/zedapi/edugames/commits/${sha}/check-runs?per_page=100")" || die "cannot read CI check-runs for $sha; nothing was deployed"
+    body="$(github_auth | curl "${args[@]}" "https://api.github.com/repos/zedapi/edugames/commits/${sha}/check-runs?per_page=100")" || die "cannot read CI check-runs for $sha; nothing was deployed"
     verdict="$(printf '%s' "$body" | python3 -c '
 import json, sys
 required = ("deploy-artefacts", "checks", "browser", "tests")
@@ -869,6 +953,17 @@ for name in required:
 ')" || die "refusing $sha: ${verdict:-unreadable CI}; nothing was deployed"
 }
 
+log_repair() {
+    local file first=""
+    file="$(printf '%q' "$1")"
+    if [ -L "$1" ]; then
+        first="cp --remove-destination \"\$(readlink -f $file)\" $file && "
+    elif command -v setfacl >/dev/null 2>&1; then
+        first="setfacl -b $file && "
+    fi
+    printf '%s' "${first}chown $(id -un):$(id -gn) $file && chmod 0644 $file"
+}
+
 require_released() {
     local digest="$1" name verdict
     case "$REQUIRE_RELEASED_IN" in
@@ -877,6 +972,9 @@ require_released() {
     esac
     [ -n "$ARTIFACT" ] || die "REQUIRE_RELEASED_IN is set: production takes the artifact staging ran, not --ref; nothing was deployed"
     name="$(basename "$ARTIFACT")"
+    if { [ -e "$REQUIRE_RELEASED_IN" ] || [ -L "$REQUIRE_RELEASED_IN" ]; } && ! trusted_file "$REQUIRE_RELEASED_IN"; then
+        die "the release log $REQUIRE_RELEASED_IN ($(stat -c '%F, %U, mode %a' "$REQUIRE_RELEASED_IN")) must be a regular file, owned by root or the invoking user and not writable by group or others; nothing was deployed. Check its lines, then run: $(log_repair "$REQUIRE_RELEASED_IN")"
+    fi
     verdict="$(awk -v name="artifact:$name" -v sum="sha256:$digest" '
         $3 == "deployed" || $3 == "deploy-failed" {
             named = 0
@@ -931,7 +1029,6 @@ cmd_deploy() {
         # The digest must describe the bytes tar unpacks, so everything after this copy
         # reads the copy: a writer at the artifact path cannot swap it back mid-deploy.
         ARTIFACT_COPY="$(mktemp -d "$APP_BASE/.artifact.XXXXXX")"
-        trap discard_unactivated EXIT
         unpack="$ARTIFACT_COPY/release.tar.gz"
         cp -- "$ARTIFACT" "$unpack"
         digest="$(sha256sum < "$unpack" | cut -d' ' -f1)"
@@ -950,6 +1047,7 @@ cmd_deploy() {
     fi
 
     require_successful_ci "$sha"
+    take_realtime_tools "$sha"
 
     local id staging dir
     id="$(date '+%Y%m%d-%H%M%S')-${sha:0:7}"
@@ -957,14 +1055,13 @@ cmd_deploy() {
     staging="$dir.partial"
     [ ! -e "$dir" ] || die "release $id already exists"
     DISCARD="$staging"
-    trap discard_unactivated EXIT
     mkdir "$staging"
     log "building release $id ($source)"
 
     if [ -n "$REF" ]; then
-        git --git-dir="$APP_BASE/repo.git" archive --format=tar "$sha" | tar -x -C "$staging"
+        git --git-dir="$APP_BASE/repo.git" archive --format=tar "$sha" | tar -x --no-same-owner -C "$staging"
     else
-        tar -xzf "$unpack" -C "$staging"
+        tar -xz --no-same-owner -f "$unpack" -C "$staging"
     fi
     [ -f "$staging/artisan" ] || die "the source has no artisan file"
     [ -z "$ARTIFACT" ] || verify_release_commit "$staging" "$sha"
@@ -980,9 +1077,11 @@ cmd_deploy() {
     fi
 
     link_shared "$staging"
-    [ "$(id -u)" != "0" ] || chown -R "$APP_USER:$APP_GROUP" "$staging"
+    if [ "$(id -u)" = "0" ] && { [ -z "$SOURCE_OWNER" ] || needs_build "$staging"; }; then
+        chown -R "$APP_USER:$APP_GROUP" "$staging"
+    fi
     build "$staging"
-    printf 'id=%s\nsha=%s\nsource=%s\nbuilt=%s\n' "$id" "$sha" "$source" "$(date -Iseconds)" > "$staging/.release"
+    write_marker "$staging" "$id" "$sha" "$source" "$(date -Iseconds)"
 
     mv -T "$staging" "$dir"
     DISCARD="$dir"
@@ -1009,7 +1108,6 @@ cmd_deploy() {
     fi
 
     DISCARD=""
-    trap - EXIT
     activate "$id"
 
     local failed=""
@@ -1062,19 +1160,20 @@ cmd_rollback() {
     plan_realtime "$target"
     drain_realtime
     activate "$target"
+    local guard=""
     if ! install_realtime_nginx "$RELEASES/$target" optional; then
-        record "$target" "rollback-from:$active realtime-nginx-failed"
-        die "release $target failed its realtime nginx guard after rollback"
+        log "WARNING realtime nginx guard after rollback FAILED; the rollback goes on, run scripts/install-realtime-nginx.sh by hand"
+        guard="realtime-nginx-failed"
     fi
     if ! reload_runtime; then
-        record "$target" "rollback-from:$active reload-failed"
+        record "$target" "rollback-from:$active ${guard:+$guard,}reload-failed"
         die "release $target failed its runtime reload after rollback"
     fi
     if ! smoke; then
-        record "$target" "rollback-from:$active smoke-failed"
+        record "$target" "rollback-from:$active ${guard:+$guard,}smoke-failed"
         die "release $target failed its smoke checks after rollback"
     fi
-    record "$target" "rollback-from:$active"
+    record "$target" "rollback-from:$active${guard:+ $guard}"
     log "release $target is live"
 }
 

@@ -66,24 +66,6 @@ class NotificationLink
             return null;
         }
 
-        $allowedDomains = array_filter(array_unique(array_map(
-            static fn (mixed $domain): string => strtolower(trim((string) $domain)),
-            (array) config('edugames.notification_link.allowed_domains', []),
-        )));
-
-        if (! empty($allowedDomains)) {
-            $host = strtolower((string) parse_url($link, PHP_URL_HOST));
-            $appHost = strtolower((string) parse_url((string) config('app.url', ''), PHP_URL_HOST));
-            $allowedHosts = array_filter(array_unique(array_merge(
-                $appHost !== '' ? [$appHost] : [],
-                $allowedDomains,
-            )));
-
-            if (! in_array($host, $allowedHosts, true)) {
-                return null;
-            }
-        }
-
         return $link;
     }
 

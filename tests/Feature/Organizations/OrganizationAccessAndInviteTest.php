@@ -147,6 +147,45 @@ it('refuses to issue more invites than the licence has free seats', function ():
     expect(OrganizationInvite::query()->count())->toBe(0);
 });
 
+it('reports the number of invitations that were really sent', function (): void {
+    Queue::fake();
+    $organization = OrganizationTestSupport::organization();
+    OrganizationTestSupport::licence($organization, 5);
+
+    $this->actingAs($organization->owner)
+        ->post('/uz/dashboard/organization/invites', ['emails' => ['a@example.test', 'A@example.test', 'b@example.test']])
+        ->assertSessionHas('status', '2 ta taklif yuborildi.')
+        ->assertSessionHasNoErrors();
+
+    expect(OrganizationInvite::query()->count())->toBe(2);
+});
+
+it('says so when an address in the batch could not be used', function (): void {
+    Queue::fake();
+    $organization = OrganizationTestSupport::organization();
+    OrganizationTestSupport::licence($organization, 5);
+
+    $this->actingAs($organization->owner)
+        ->post('/uz/dashboard/organization/invites', ['emails' => ['a@example.test', 'ўқитувчи@example.test']])
+        ->assertSessionHas('status', '1 ta taklif yuborildi.')
+        ->assertSessionHasErrors(['emails' => __('auth.validation.email_format', [], 'uz')]);
+
+    expect(OrganizationInvite::query()->pluck('email')->all())->toBe(['a@example.test']);
+});
+
+it('reports no success when no address in the batch could be used', function (): void {
+    Queue::fake();
+    $organization = OrganizationTestSupport::organization();
+    OrganizationTestSupport::licence($organization, 5);
+
+    $this->actingAs($organization->owner)
+        ->post('/uz/dashboard/organization/invites', ['emails' => ['ўқитувчи@example.test']])
+        ->assertSessionMissing('status')
+        ->assertSessionHasErrors(['emails' => __('auth.validation.email_format', [], 'uz')]);
+
+    expect(OrganizationInvite::query()->count())->toBe(0);
+});
+
 // The join code is a shared secret and must never reach the log or the response.
 it('rejects an unknown join code without revealing anything about it', function (): void {
     $user = User::factory()->create();

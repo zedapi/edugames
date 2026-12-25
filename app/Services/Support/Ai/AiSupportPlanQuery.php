@@ -151,7 +151,7 @@ class AiSupportPlanQuery
     private function resetsAt(array $peek): ?string
     {
         return match ($peek['period']) {
-            'monthly' => $this->usage->monthlyResetAt($peek['subscription'])?->toDateString(),
+            'monthly' => $this->usage->nextMonthlyWindowAt($peek['subscription'])?->toDateString(),
             'lifetime', null => null,
             default => $peek['subscription']->effectivePeriodEndsAt()?->toDateString(),
         };

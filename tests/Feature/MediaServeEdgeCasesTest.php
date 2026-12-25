@@ -3,6 +3,7 @@
 use App\Models\ContentItem;
 use App\Models\ContentSet;
 use App\Models\MediaAsset;
+use App\Models\OnlineQuizSubject;
 use App\Models\User;
 use App\Services\Games\GameContentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -191,4 +192,82 @@ it('does not let a non-owner delete another user temporary media', function (): 
 
     expect(MediaAsset::query()->whereKey($asset->getKey())->exists())->toBeTrue();
     Storage::disk('local')->assertExists('content/questions/tmp/keep.webp');
+});
+
+function serveEdgeCover(User $owner): MediaAsset
+{
+    Storage::disk('local')->put('content/covers/shared.webp', 'img');
+
+    return MediaAsset::query()->create([
+        'user_id' => $owner->getKey(),
+        'uuid' => (string) Str::uuid(),
+        'disk' => 'local',
+        'path' => 'content/covers/shared.webp',
+        'original_name' => 'cover.webp',
+        'mime_type' => 'image/webp',
+        'size_bytes' => 3,
+        'kind' => GameContentService::COVER_IMAGE_KIND,
+    ]);
+}
+
+function serveEdgeCoverSubject(User $owner, MediaAsset $asset, string $visibility): void
+{
+    OnlineQuizSubject::query()->create([
+        'user_id' => $owner->getKey(),
+        'name' => 'Quiz',
+        'slug' => 'quiz-'.Str::lower(Str::random(6)),
+        'visibility' => $visibility,
+    ])->forceFill(['cover_media_id' => $asset->getKey()])->save();
+}
+
+it('serves a shared cover when a later holder may be viewed', function (string $first): void {
+    $owner = User::factory()->create();
+    $asset = serveEdgeCover($owner);
+    $hidden = serveEdgeSet($owner, $first === 'trashed' ? 'public' : 'private');
+    $hidden->forceFill(['cover_media_id' => $asset->getKey()])->save();
+
+    if ($first === 'trashed') {
+        $hidden->delete();
+    }
+
+    serveEdgeSet($owner, 'public')->forceFill(['cover_media_id' => $asset->getKey()])->save();
+
+    $response = $this->get('/uz/images/'.$asset->uuid)->assertOk();
+
+    expect((string) $response->headers->get('Cache-Control'))->toContain('public')->toContain('max-age=86400');
+})->with(['private', 'trashed']);
+
+it('serves a shared cover to its owner without a shared cache while every holder is private', function (): void {
+    $owner = User::factory()->create();
+    $asset = serveEdgeCover($owner);
+    serveEdgeSet($owner, 'private')->forceFill(['cover_media_id' => $asset->getKey()])->save();
+    serveEdgeSet($owner, 'private')->forceFill(['cover_media_id' => $asset->getKey()])->save();
+
+    $response = $this->actingAs($owner)->get('/uz/images/'.$asset->uuid)->assertOk();
+
+    expect((string) $response->headers->get('Cache-Control'))->toContain('private')->toContain('max-age=3600');
+});
+
+it('hides a shared cover from a guest while no holder is public', function (): void {
+    $owner = User::factory()->create();
+    $asset = serveEdgeCover($owner);
+    serveEdgeSet($owner, 'private')->forceFill(['cover_media_id' => $asset->getKey()])->save();
+    $trashed = serveEdgeSet($owner, 'public');
+    $trashed->forceFill(['cover_media_id' => $asset->getKey()])->save();
+    $trashed->delete();
+    serveEdgeCoverSubject($owner, $asset, 'private');
+
+    $this->get('/uz/images/'.$asset->uuid)->assertNotFound();
+});
+
+it('falls through to any public quiz holding the same cover', function (): void {
+    $owner = User::factory()->create();
+    $asset = serveEdgeCover($owner);
+    serveEdgeSet($owner, 'private')->forceFill(['cover_media_id' => $asset->getKey()])->save();
+    serveEdgeCoverSubject($owner, $asset, 'private');
+    serveEdgeCoverSubject($owner, $asset, 'public');
+
+    $response = $this->get('/uz/images/'.$asset->uuid)->assertOk();
+
+    expect((string) $response->headers->get('Cache-Control'))->toContain('public');
 });

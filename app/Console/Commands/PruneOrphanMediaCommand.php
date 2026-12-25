@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\MediaAsset;
 use App\Services\Media\MediaUploadService;
 use App\Support\MediaAssetReferences;
+use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -16,7 +17,8 @@ use Throwable;
  *
  *  a) files on the media disk with no media_assets row — typically written
  *     inside a DB transaction that later rolled back;
- *  b) media of content sets soft-deleted longer than the retention window.
+ *  b) media of content sets and covers of reading passages soft-deleted longer
+ *     than the retention window.
  *
  * The `cdn` disk has no file listing, so a run for it covers (b) alone.
  *
@@ -28,12 +30,12 @@ class PruneOrphanMediaCommand extends Command
 {
     protected $signature = 'media:prune-orphans
         {--disk=local : Media disk to sweep}
-        {--days=30 : Purge media of content sets soft-deleted more than this many days ago}
+        {--days=30 : Purge media of content sets and reading passages soft-deleted more than this many days ago}
         {--min-age-hours=24 : Ignore files younger than this, an upload may still be in flight}
         {--apply : Persist the deletions; without it the command only reports}
         {--dry-run : Force a report-only run even when --apply is passed}';
 
-    protected $description = 'Report (or purge with --apply) orphaned media files and media of long soft-deleted content sets.';
+    protected $description = 'Report (or purge with --apply) orphaned media files and media of long soft-deleted content sets and reading passages.';
 
     /**
      * Every directory the app writes media_assets files into. Nothing outside
@@ -54,6 +56,11 @@ class PruneOrphanMediaCommand extends Command
      */
     private array $trashedSetIds = [];
 
+    /**
+     * @var list<int>
+     */
+    private array $trashedPassageIds = [];
+
     public function handle(MediaUploadService $mediaUploads): int
     {
         $disk = (string) $this->option('disk');
@@ -68,7 +75,7 @@ class PruneOrphanMediaCommand extends Command
         }
 
         try {
-            $trashedSetMedia = $this->trashedContentSetMedia($disk, $days);
+            $trashedMedia = $this->trashedContentMedia($disk, $days);
             $orphanFiles = $disk === 'cdn' ? [] : $this->orphanFiles($disk, $minAgeHours);
         } catch (Throwable $exception) {
             report($exception);
@@ -81,7 +88,7 @@ class PruneOrphanMediaCommand extends Command
         $deletedFiles = 0;
 
         if ($apply) {
-            $deletedAssets = $this->purgeAssets($mediaUploads, $trashedSetMedia);
+            $deletedAssets = $this->purgeAssets($mediaUploads, $trashedMedia);
             $deletedFiles = $this->purgeFiles($disk, $orphanFiles);
         }
 
@@ -91,53 +98,47 @@ class PruneOrphanMediaCommand extends Command
             'retention_days' => $days,
             'min_age_hours' => $minAgeHours,
             'orphan_files' => count($orphanFiles),
-            'trashed_set_assets' => count($trashedSetMedia),
+            'trashed_content_assets' => count($trashedMedia),
             'deleted_files' => $deletedFiles,
             'deleted_assets' => $deletedAssets,
         ];
 
-        Log::info('media.prune-orphans', $summary);
+        if ($summary['orphan_files'] + $summary['trashed_content_assets'] > 0) {
+            Log::warning('media.prune-orphans', $summary);
+        } else {
+            Log::info('media.prune-orphans', $summary);
+        }
 
         $this->components->info($apply ? 'APPLIED' : 'DRY RUN (pass --apply to delete)');
         $this->table(['Metric', 'Count'], [
             ['Orphan files (no media_assets row)', $summary['orphan_files']],
-            ["Assets of sets trashed > {$days}d", $summary['trashed_set_assets']],
+            ["Assets of sets and passages trashed > {$days}d", $summary['trashed_content_assets']],
             ['Files deleted', $deletedFiles],
             ['Asset rows deleted', $deletedAssets],
         ]);
 
-        if ($disk === 'cdn' && $trashedSetMedia !== []) {
-            $this->table(['Media id'], array_map(static fn (int $id): array => [$id], $trashedSetMedia));
+        if ($disk === 'cdn' && $trashedMedia !== []) {
+            $this->table(['Media id'], array_map(static fn (int $id): array => [$id], $trashedMedia));
         }
 
         return self::SUCCESS;
     }
 
     /**
-     * Media asset ids referenced only by content sets soft-deleted before the cutoff.
+     * Media asset ids referenced only by content sets and reading passages soft-deleted before the cutoff.
      *
      * @return list<int>
      */
-    private function trashedContentSetMedia(string $disk, int $days): array
+    private function trashedContentMedia(string $disk, int $days): array
     {
         $cutoff = now()->subDays($days);
 
-        $setIds = DB::table('content_sets')
-            ->whereNotNull('deleted_at')
-            ->where('deleted_at', '<', $cutoff)
-            ->pluck('id')
-            ->map(static fn ($id): int => (int) $id)
-            ->all();
-
-        $this->trashedSetIds = $setIds;
-
-        if ($setIds === []) {
-            return [];
-        }
+        $this->trashedSetIds = $this->trashedIds('content_sets', $cutoff);
+        $this->trashedPassageIds = $this->trashedIds('reading_passages', $cutoff);
 
         $mediaIds = [];
 
-        foreach (array_chunk($setIds, 500) as $chunk) {
+        foreach (array_chunk($this->trashedSetIds, 500) as $chunk) {
             $mediaIds = array_merge(
                 $mediaIds,
                 DB::table('content_sets')->whereIn('id', $chunk)->whereNotNull('cover_media_id')->pluck('cover_media_id')->all(),
@@ -151,6 +152,13 @@ class PruneOrphanMediaCommand extends Command
             );
         }
 
+        foreach (array_chunk($this->trashedPassageIds, 500) as $chunk) {
+            $mediaIds = array_merge(
+                $mediaIds,
+                DB::table('reading_passages')->whereIn('id', $chunk)->whereNotNull('cover_media_id')->pluck('cover_media_id')->all(),
+            );
+        }
+
         $mediaIds = array_values(array_unique(array_map(static fn ($id): int => (int) $id, $mediaIds)));
 
         if ($mediaIds === []) {
@@ -161,7 +169,7 @@ class PruneOrphanMediaCommand extends Command
         // set and a live (or recently-trashed) one. Never purge an asset that any
         // content outside the purge scope still references, or --apply would delete
         // a file that active content is still serving.
-        $mediaIds = $this->withoutMediaReferencedOutside($mediaIds, $setIds);
+        $mediaIds = $this->withoutMediaReferencedOutside($mediaIds);
 
         if ($mediaIds === []) {
             return [];
@@ -178,17 +186,30 @@ class PruneOrphanMediaCommand extends Command
     }
 
     /**
-     * Drop media ids that any row outside $purgedSetIds still references, across every
-     * column MediaAssetReferences guards.
-     *
-     * @param  list<int>  $mediaIds
-     * @param  list<int>  $purgedSetIds
      * @return list<int>
      */
-    private function withoutMediaReferencedOutside(array $mediaIds, array $purgedSetIds): array
+    private function trashedIds(string $table, CarbonInterface $cutoff): array
+    {
+        return DB::table($table)
+            ->whereNotNull('deleted_at')
+            ->where('deleted_at', '<', $cutoff)
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Drop media ids that any row outside the long-trashed sets and passages still references,
+     * across every column MediaAssetReferences guards.
+     *
+     * @param  list<int>  $mediaIds
+     * @return list<int>
+     */
+    private function withoutMediaReferencedOutside(array $mediaIds): array
     {
         $referenced = array_merge(
-            MediaAssetReferences::referencedIds($mediaIds, $purgedSetIds),
+            MediaAssetReferences::referencedIds($mediaIds, $this->trashedSetIds, $this->trashedPassageIds),
             MediaAssetReferences::otherReferencedIds($mediaIds),
         );
 
@@ -255,6 +276,7 @@ class PruneOrphanMediaCommand extends Command
                     fn (MediaAsset $row) => $mediaUploads->deleteAssetFile($row),
                     $this->trashedSetIds,
                     withOtherColumns: true,
+                    exceptPassageIds: $this->trashedPassageIds,
                 );
 
                 if ($deleted) {

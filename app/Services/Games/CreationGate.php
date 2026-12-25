@@ -42,6 +42,7 @@ final class CreationGate
         public readonly ContentSet|OnlineQuizSubject|null $existingSet,
         public readonly array $freeSurfacesLeft,
         public readonly ?string $planCode,
+        public readonly bool $renewsWithPlan = false,
     ) {}
 
     public function nearLimit(): bool

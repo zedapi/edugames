@@ -39,6 +39,8 @@ class ConfirmPasswordController extends Controller
         $validated = $request->validate(['password' => ['required', 'string']]);
 
         if (! Hash::check($validated['password'], (string) $user->password)) {
+            RecentAuthentication::recordFailure($request, 'confirm_password');
+
             throw ValidationException::withMessages([
                 'password' => __('auth.messages.confirm_password_invalid'),
             ]);

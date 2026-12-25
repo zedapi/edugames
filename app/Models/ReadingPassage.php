@@ -2,9 +2,10 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\PubliclyVisible;
+use App\Models\Concerns\ShowsAuthorLine;
 use App\Services\Reading\ReadingPassageText;
 use App\Support\GradeBadge;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -34,6 +35,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class ReadingPassage extends Model
 {
+    use PubliclyVisible;
+    use ShowsAuthorLine;
     use SoftDeletes;
 
     public const VISIBILITY_PRIVATE = 'private';
@@ -107,15 +110,6 @@ class ReadingPassage extends Model
         return $this->hasMany(ReadingProbe::class, 'reading_passage_id');
     }
 
-    /**
-     * @param  Builder<ReadingPassage>  $query
-     * @return Builder<ReadingPassage>
-     */
-    public function scopePubliclyVisible(Builder $query): Builder
-    {
-        return $query->where('visibility', self::VISIBILITY_PUBLIC);
-    }
-
     public function isPublic(): bool
     {
         return $this->visibility === self::VISIBILITY_PUBLIC;
@@ -136,7 +130,7 @@ class ReadingPassage extends Model
 
     public function isReadableBy(?User $user): bool
     {
-        if ($this->isPublic()) {
+        if ($this->isPubliclyVisible()) {
             return true;
         }
 

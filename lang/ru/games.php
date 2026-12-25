@@ -351,7 +351,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'copy_failed' => 'Не удалось выполнить действие.',
     'no_description' => 'Краткое описание пока не добавлено.',
     'unknown_author' => 'Неизвестный автор',
-    'deleted_author' => 'Удалённый пользователь',
+    'deleted_author' => 'Материал сообщества',
     'coming_soon_title' => 'Скоро',
     'coming_soon_text' => 'Готовятся новые типы игр.',
     'by_author' => 'Автор: :name',
@@ -882,6 +882,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'fair_use' => 'За последние :days дней вы создали :limit наборов — это предел добросовестного использования.',
         ],
         'renews_on' => 'Лимит обновится :date.',
+        'renews_with_plan' => 'Лимит обновится после продления тарифа.',
         'actions' => [
             'edit_existing' => 'Редактировать набор',
             'play_other' => 'Играть в другой игре',

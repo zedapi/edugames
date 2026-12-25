@@ -1,5 +1,7 @@
 "use strict";
 
+var { textOf } = require("./client-text.cjs");
+
 // Virtual-bot decision logic for the online tug-of-war match. Extracted from the
 // authoritative realtime server so bot tuning, answer selection, and reaction
 // timing can be unit-tested and kept internally consistent (mirrors the
@@ -53,7 +55,7 @@ var DIFFICULTY_LABELS = {
 };
 
 function clampNumber(value, fallback, min, max) {
-  var num = typeof value === "number" ? value : parseFloat(value);
+  var num = typeof value === "number" ? value : parseFloat(textOf(value));
   if (!Number.isFinite(num)) num = fallback;
   if (typeof min === "number" && num < min) num = min;
   if (typeof max === "number" && num > max) num = max;
@@ -61,7 +63,7 @@ function clampNumber(value, fallback, min, max) {
 }
 
 function normalizeBotDifficulty(value) {
-  var text = String(value == null ? "" : value)
+  var text = textOf(value)
     .toLowerCase()
     .trim();
   return DIFFICULTY_ORDER.indexOf(text) >= 0 ? text : "medium";

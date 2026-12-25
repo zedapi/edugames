@@ -21,7 +21,7 @@
         googleMeasurementId: @json($googleMeasurementId),
         yandexMetrikaId: @json($yandexMetrikaId),
         yandex: {
-            webvisor: @json((bool) config('edugames.analytics.yandex.webvisor', true)),
+            webvisor: @json((bool) config('edugames.analytics.yandex.webvisor', false)),
             clickmap: @json((bool) config('edugames.analytics.yandex.clickmap', true)),
         },
         goals: @json($urlCarriesCredential ? [] : \App\Support\AnalyticsGoals::pull(), \App\Support\Json::SCRIPT),

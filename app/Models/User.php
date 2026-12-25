@@ -10,6 +10,7 @@ use Filament\Auth\MultiFactor\Email\Contracts\HasEmailAuthentication;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Contracts\Translation\HasLocalePreference;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -104,6 +105,15 @@ class User extends Authenticatable implements FilamentUser, HasEmailAuthenticati
     public function isBanned(): bool
     {
         return (bool) $this->is_ban;
+    }
+
+    /**
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    public function scopeBanned(Builder $query): Builder
+    {
+        return $query->where('is_ban', true);
     }
 
     public function isVerified(): bool

@@ -114,9 +114,10 @@ class LibraryAccessService
     /**
      * "Has an active subscription" is not evidence: every login is granted a free one, so
      * a presence test admits everyone. The plan must carry an explicit `library` feature
-     * row, and a missing row denies on every tier — the neighbouring metering service
-     * reads a missing row as unlimited on paid plans, and copying that here would open the
-     * whole paid catalogue on one plan-editor mistake.
+     * row that is unlimited or has a limit above zero, and a missing row denies on every
+     * tier — the neighbouring metering service reads a missing row as unlimited on paid
+     * plans, and copying that here would open the whole paid catalogue on one plan-editor
+     * mistake.
      */
     private function hasLibraryFeature(?User $user): bool
     {
@@ -133,6 +134,7 @@ class LibraryAccessService
         }
 
         return $plan->features
-            ->contains(fn ($feature): bool => $feature->feature_key === self::FEATURE_KEY);
+            ->contains(fn ($feature): bool => $feature->feature_key === self::FEATURE_KEY
+                && ((bool) $feature->unlimited || (int) $feature->limit_value > 0));
     }
 }

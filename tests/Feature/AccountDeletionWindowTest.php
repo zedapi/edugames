@@ -4,10 +4,13 @@ use App\Models\ContentSet;
 use App\Enums\SubscriptionStatus;
 use App\Exceptions\AccountNoLongerErasableException;
 use App\Jobs\CancelProviderSubscription;
+use App\Models\MediaAsset;
 use App\Models\OrganizationJoinRequest;
 use App\Models\PaymentMethod;
 use App\Models\PaymentProvider;
 use App\Models\Plan;
+use App\Models\ReadingPassage;
+use App\Models\ReadingProbe;
 use App\Models\Subscription;
 use App\Models\SavedItemShareLink;
 use App\Models\SavedItem;
@@ -242,6 +245,85 @@ it('erases the identity, clears the payment traces and remembers the address', f
     $fingerprint = hash_hmac('sha256', 'erase-me@example.test', 'account-fingerprint-test-secret');
 
     expect(DB::table('gift_address_fingerprints')->where('email_fingerprint', $fingerprint)->exists())->toBeTrue();
+});
+
+it('empties a public passage its author had deleted and keeps the results of other readers', function (): void {
+    Storage::fake('local');
+    $author = windowUser();
+    $reader = windowUser();
+    $cover = function (string $name) use ($author): MediaAsset {
+        Storage::disk('local')->put('reading/covers/'.$name, 'bin');
+
+        return MediaAsset::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'user_id' => $author->getKey(),
+            'disk' => 'local',
+            'path' => 'reading/covers/'.$name,
+            'original_name' => $name,
+            'mime_type' => 'image/webp',
+            'size_bytes' => 3,
+            'kind' => 'reading-cover',
+        ]);
+    };
+    $passage = function (User $owner, string $visibility, ?MediaAsset $image = null): ReadingPassage {
+        return ReadingPassage::query()->create([
+            'public_id' => (string) Str::uuid(),
+            'user_id' => $owner->getKey(),
+            'title' => 'Passage title',
+            'language' => 'uz',
+            'body' => 'Passage body',
+            'word_count' => 2,
+            'visibility' => $visibility,
+            'source' => 'manual',
+            'cover_media_id' => $image?->getKey(),
+        ]);
+    };
+    $deletedCover = $cover('deleted.webp');
+    $liveCover = $cover('live.webp');
+    $deleted = $passage($author, 'public', $deletedCover);
+    $live = $passage($author, 'public', $liveCover);
+    $private = $passage($author, 'private');
+    $foreign = $passage($reader, 'public');
+    $result = ReadingProbe::query()->create([
+        'public_id' => (string) Str::uuid(),
+        'reading_passage_id' => $deleted->getKey(),
+        'user_id' => $reader->getKey(),
+        'words_read' => 2,
+        'errors_count' => 0,
+        'correct_count' => 2,
+        'elapsed_seconds' => 60,
+        'wcpm' => 2,
+        'accuracy' => 100,
+        'marks' => [],
+        'started_at' => now()->subMinute(),
+        'submitted_at' => now(),
+    ]);
+    $deleted->delete();
+    $private->delete();
+    $foreign->delete();
+
+    app(AccountDeletionService::class)->delete($author->fresh());
+
+    expect(DB::table('reading_passages')->where('id', $deleted->getKey())->value('title'))->toBe('Passage title');
+
+    app(AccountErasureService::class)->erase(User::withTrashed()->findOrFail($author->getKey()));
+
+    $row = DB::table('reading_passages')->where('id', $deleted->getKey())->first();
+
+    expect($row)->not->toBeNull()
+        ->and($row->title)->toBe('')
+        ->and($row->body)->toBe('')
+        ->and($row->cover_media_id)->toBeNull()
+        ->and($row->deleted_at)->not->toBeNull()
+        ->and(ReadingProbe::query()->whereKey($result->getKey())->exists())->toBeTrue()
+        ->and(MediaAsset::withTrashed()->whereKey($deletedCover->getKey())->exists())->toBeFalse()
+        ->and($live->fresh()->only(['title', 'body', 'cover_media_id']))->toBe([
+            'title' => 'Passage title', 'body' => 'Passage body', 'cover_media_id' => $liveCover->getKey(),
+        ])
+        ->and(DB::table('reading_passages')->where('id', $private->getKey())->exists())->toBeFalse()
+        ->and(DB::table('reading_passages')->where('id', $foreign->getKey())->value('body'))->toBe('Passage body');
+    Storage::disk('local')->assertMissing('reading/covers/deleted.webp');
+    Storage::disk('local')->assertExists('reading/covers/live.webp');
 });
 
 it('refuses to erase without a fingerprint secret', function (): void {

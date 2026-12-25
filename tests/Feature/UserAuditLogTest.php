@@ -4,7 +4,6 @@ use App\Models\User;
 use App\Models\UserAuditLog;
 use App\Models\UserDevice;
 use App\Services\Audit\UserAuditLogService;
-use App\Services\Auth\AdminImpersonationService;
 use App\Services\Auth\AuthEventLogger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -184,7 +183,7 @@ it('records the impersonator as the actor and the impersonated account as the su
     $admin = User::factory()->create();
 
     $this->actingAs($subject)
-        ->withSession([AdminImpersonationService::SESSION_IMPERSONATOR_ID => $admin->getKey()])
+        ->withSession(impersonationSession($admin, $subject))
         ->post('/audit-probe-impersonated')
         ->assertOk();
 

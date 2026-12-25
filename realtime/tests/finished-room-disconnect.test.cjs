@@ -57,13 +57,15 @@ test("both players dropping leaves the finished room's guest identity intact", a
 
     assert.equal(harness.runOldestTimeout(), true);
     await harness.settle();
-    const finishedRoom = harness.lastRoomUpsert();
-    assert.equal(finishedRoom.status, "finished");
-    assert.equal(finishedRoom.finish_reason, "disconnect");
-    assert.equal(finishedRoom.winner, "guest");
+    assert.equal(harness.lastRoomUpsert().status, "active");
 
     assert.equal(harness.runOldestTimeout(), true);
     await harness.settle();
+    const finishedRoom = harness.lastRoomUpsert();
+    assert.equal(finishedRoom.status, "finished");
+    assert.equal(finishedRoom.finish_reason, "unfinished");
+    assert.equal(finishedRoom.winner, null);
+
     assert.equal(harness.runOldestTimeout(), true);
     await harness.settle();
 

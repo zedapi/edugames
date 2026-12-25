@@ -18,7 +18,9 @@ class RequestEmailChangeRequest extends FormRequest
     {
         return [
             'email' => [
+                'bail',
                 'required',
+                'ascii',
                 'email:rfc',
                 'max:191',
                 Rule::unique('users', 'email')->ignore($this->user()?->getAuthIdentifier()),
@@ -44,6 +46,13 @@ class RequestEmailChangeRequest extends FormRequest
         $this->merge([
             'email' => strtolower(trim((string) $this->input('email'))),
         ]);
+    }
+
+    public function messages(): array
+    {
+        return [
+            'email.ascii' => __('auth.validation.email_format'),
+        ];
     }
 
     public function attributes(): array

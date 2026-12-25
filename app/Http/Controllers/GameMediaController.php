@@ -250,9 +250,10 @@ class GameMediaController extends Controller
             ->with(['set' => fn ($query) => $query->withTrashed()])
             ->firstOrFail();
 
-        abort_unless($item->set && $this->games->canView($request->user(), $item->set), 403);
+        abort_unless($item->set && ($this->games->canView($request->user(), $item->set)
+            || $this->games->lessonContinues($request, $item->set)), 403);
 
-        $cacheControl = $item->set->visibility === GameContentService::VISIBILITY_PUBLIC
+        $cacheControl = $item->set->isPubliclyVisible()
             ? 'public, max-age=86400, immutable'
             : 'private, max-age=3600';
 
@@ -320,7 +321,7 @@ class GameMediaController extends Controller
         $contentSet->loadMissing('coverMedia');
         abort_unless($contentSet->coverMedia !== null, 404);
 
-        $cacheControl = $contentSet->visibility === GameContentService::VISIBILITY_PUBLIC
+        $cacheControl = $contentSet->isPubliclyVisible()
             ? 'public, max-age=86400, immutable'
             : 'private, max-age=3600';
 

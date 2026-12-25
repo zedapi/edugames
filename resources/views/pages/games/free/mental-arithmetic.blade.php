@@ -506,7 +506,7 @@
                 <label class="player-name-label" for="player-name">{{ __('games.free_games.common.name') }}</label>
                 <div class="leaderboard-input">
                     <x-menu.icon name="user-profile" aria-hidden="true" />
-                    <input type="text" id="player-name" aria-describedby="player-name-hint" value="{{ $currentUsername }}" placeholder="{{ __('games.free_games.common.name_placeholder') }}" maxlength="64" autocomplete="nickname">
+                    <input type="text" class="ym-disable-keys" id="player-name" aria-describedby="player-name-hint" value="{{ $currentUsername }}" placeholder="{{ __('games.free_games.common.name_placeholder') }}" maxlength="64" autocomplete="nickname">
                 </div>
                 <div class="leaderboard-hint" id="player-name-hint" aria-live="polite">{{ __('games.free_games.common.name_hint') }}</div>
 

@@ -8,6 +8,7 @@ use App\Models\Profile;
 use App\Models\User;
 use App\Services\Media\MediaUploadService;
 use App\Support\ImageMemoryBudget;
+use App\Support\MediaAssetReferences;
 use App\Support\UploadPolicy;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
@@ -104,9 +105,11 @@ class ProfileAvatarService
     public function delete(User $user): Profile
     {
         $profile = $this->ensureProfile($user);
-        $oldAvatarId = (int) ($profile->avatar_media_id ?? 0);
 
-        DB::transaction(function () use ($profile, $oldAvatarId) {
+        DB::transaction(function () use ($profile): void {
+            $profile = $this->lockProfile($profile);
+            $oldAvatarId = (int) ($profile->avatar_media_id ?? 0);
+
             $profile->forceFill([
                 'avatar_media_id' => null,
                 'avatar_crop' => null,
@@ -135,6 +138,11 @@ class ProfileAvatarService
         }
 
         return $profile;
+    }
+
+    private function lockProfile(Profile $profile): Profile
+    {
+        return Profile::query()->lockForUpdate()->findOrFail($profile->getKey());
     }
 
     private function inspectImage(UploadedFile $file): array
@@ -541,6 +549,7 @@ class ProfileAvatarService
 
         try {
             return DB::transaction(function () use ($profile, $asset, $crop) {
+                $profile = $this->lockProfile($profile);
                 $oldAvatarId = (int) ($profile->avatar_media_id ?? 0);
 
                 $profile->forceFill([
@@ -555,8 +564,11 @@ class ProfileAvatarService
                 return $profile->fresh(['avatar', 'country']) ?? throw new ModelNotFoundException;
             });
         } catch (\Throwable $e) {
-            $this->mediaUploads->deleteAssetFile($asset);
-            $asset->forceDelete();
+            MediaAssetReferences::purge(
+                $asset,
+                fn (MediaAsset $row) => $this->mediaUploads->deleteAssetFile($row),
+                withOtherColumns: true,
+            );
 
             throw $e;
         }

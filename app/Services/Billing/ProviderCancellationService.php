@@ -14,6 +14,10 @@ class ProviderCancellationService
 {
     private const RETRY_AFTER_HOURS = 24;
 
+    private const STATE_READ_TIMEOUT = 5;
+
+    private const ENDED_PROVIDER_STATES = ['cancelled', 'expired'];
+
     public function __construct(private readonly LemonSqueezyClient $client) {}
 
     /**
@@ -53,12 +57,8 @@ class ProviderCancellationService
             return true;
         }
 
-        if (! $row->cancel_at_period_end) {
-            $result = $this->client->forStore($row->store_key)->cancelSubscription((string) $row->provider_subscription_id);
-
-            if (! $result['ok']) {
-                return false;
-            }
+        if (! $row->cancel_at_period_end && ! $this->stopAtProvider($row)) {
+            return false;
         }
 
         $row->refresh();
@@ -70,6 +70,19 @@ class ProviderCancellationService
         ])->save();
 
         return true;
+    }
+
+    public function stopAtProvider(Subscription $row): bool
+    {
+        $client = $this->client->forStore($row->store_key);
+        $key = (string) $row->provider_subscription_id;
+
+        return $client->cancelSubscription($key)['ok'] || $this->endedAtProvider($client, $key);
+    }
+
+    public function isRequestOpen(Subscription $row): bool
+    {
+        return $row->provider_cancel_requested_at !== null && $row->provider_cancel_confirmed_at === null;
     }
 
     public function cancelNow(Subscription $row): bool
@@ -87,7 +100,24 @@ class ProviderCancellationService
         return $row->isProviderManaged()
             && ! $row->isOrganizationSeat()
             && ! $row->cancel_at_period_end
-            && ($suspended || $row->isProviderHeld() || ! SubscriptionStatus::normalize($row->status)->isTerminal());
+            && ($suspended
+                || $row->isProviderHeld()
+                || $this->refundAwaitsCancellation($row)
+                || ! SubscriptionStatus::normalize($row->status)->isTerminal());
+    }
+
+    private function refundAwaitsCancellation(Subscription $row): bool
+    {
+        return $row->hasStatus(SubscriptionStatus::Refunded)
+            && $this->isRequestOpen($row);
+    }
+
+    private function endedAtProvider(LemonSqueezyClient $client, string $providerSubscriptionId): bool
+    {
+        $state = $client->subscriptionState($providerSubscriptionId, self::STATE_READ_TIMEOUT);
+
+        return $state['ok']
+            && in_array(strtolower(trim((string) $state['attributes']['status'])), self::ENDED_PROVIDER_STATES, true);
     }
 
     /**
@@ -149,6 +179,10 @@ class ProviderCancellationService
                 ->orWhere(fn (Builder $suspended): Builder => $suspended
                     ->where('status', SubscriptionStatus::Expired->value)
                     ->where('cancellation_reason', Subscription::PROVIDER_SUSPENDED_REASON))
+                ->orWhere(fn (Builder $refunded): Builder => $refunded
+                    ->where('status', SubscriptionStatus::Refunded->value)
+                    ->whereNotNull('provider_cancel_requested_at')
+                    ->whereNull('provider_cancel_confirmed_at'))
                 ->orWhereIn('cancellation_reason', Subscription::PROVIDER_HELD_REASONS));
     }
 }

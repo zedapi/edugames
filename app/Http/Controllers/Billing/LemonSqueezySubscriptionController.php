@@ -6,6 +6,7 @@ use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Subscription;
 use App\Services\Audit\UserAuditLogService;
+use App\Services\Billing\ProviderCancellationService;
 use App\Services\Billing\Providers\LemonSqueezyClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,24 +43,24 @@ class LemonSqueezySubscriptionController extends Controller
      * already paid for ends. The provider's own events stay the authority for status and
      * dates; only the flag that says "this will not renew" is written here.
      */
-    public function cancel(Request $request, string $locale, LemonSqueezyClient $client, UserAuditLogService $audit): RedirectResponse
+    public function cancel(Request $request, string $locale, ProviderCancellationService $cancellations, UserAuditLogService $audit): RedirectResponse
     {
         $subscription = $this->ownedProviderSubscription($request);
 
         if ((bool) $subscription->cancel_at_period_end) {
-            return back()->with('success', __('billing.subscription.cancel_scheduled'));
+            return back()->with('success', $this->renewalStoppedMessage($subscription));
         }
 
-        $result = $client->forStore($subscription->store_key)->cancelSubscription((string) $subscription->provider_subscription_id);
-
-        if (! $result['ok']) {
+        if (! $cancellations->stopAtProvider($subscription)) {
             return back()->with('error', __('billing.errors.provider_unavailable'));
         }
 
+        $subscription->refresh();
         $subscription->forceFill([
             'cancel_at_period_end' => true,
             'auto_renew' => false,
             'cancel_requested_at' => now(),
+            ...($cancellations->isRequestOpen($subscription) ? ['provider_cancel_confirmed_at' => now()] : []),
         ])->save();
 
         $audit->recordAction($request->user(), 'billing.subscription.cancel_requested', $request, [
@@ -68,7 +69,14 @@ class LemonSqueezySubscriptionController extends Controller
             'provider' => 'lemon_squeezy',
         ]);
 
-        return back()->with('success', __('billing.subscription.cancel_scheduled'));
+        return back()->with('success', $this->renewalStoppedMessage($subscription));
+    }
+
+    private function renewalStoppedMessage(Subscription $subscription): string
+    {
+        return __('billing.subscription.cancel_done', [
+            'plan' => $subscription->plan?->name ?: __('billing.unknown_plan'),
+        ]);
     }
 
     private function ownedProviderSubscription(Request $request): Subscription

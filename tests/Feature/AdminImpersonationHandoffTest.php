@@ -167,12 +167,9 @@ it('neutralises a return url carrying the panel path on a foreign host', functio
 
     Auth::guard('web')->login($target);
     $request->setUserResolver(fn () => Auth::guard('web')->user());
-    $request->session()->put([
-        AdminImpersonationService::SESSION_IMPERSONATOR_ID => $superadmin->getKey(),
-        'admin.impersonator_name' => $superadmin->name,
-        'admin.impersonation_target_id' => $target->getKey(),
+    $request->session()->put(impersonationSession($superadmin, $target, [
         'admin.impersonation_return_url' => 'https://evil.example.com/admin/users/1',
-    ]);
+    ]));
 
     $redirect = app(AdminImpersonationService::class)->stop($request);
 
@@ -191,12 +188,9 @@ it('keeps a return url on the root-path panel hostname and drops one on a foreig
 
         Auth::guard('web')->login($target);
         $request->setUserResolver(fn () => Auth::guard('web')->user());
-        $request->session()->put([
-            AdminImpersonationService::SESSION_IMPERSONATOR_ID => $superadmin->getKey(),
-            'admin.impersonator_name' => $superadmin->name,
-            'admin.impersonation_target_id' => $target->getKey(),
+        $request->session()->put(impersonationSession($superadmin, $target, [
             'admin.impersonation_return_url' => $returnUrl,
-        ]);
+        ]));
 
         return app(AdminImpersonationService::class)->stop($request);
     };
@@ -334,4 +328,19 @@ it('still holds the consume lock at the moment the handoff payload is pulled', f
     expect($observer->pulled)->toBeTrue()
         ->and($observer->lockFreeDuringPull)->toBeFalse()
         ->and(Auth::guard('web')->id())->toBe($target->getKey());
+});
+
+it('admits a new handoff into a browser whose previous impersonation ran out', function (): void {
+    splitHostLayout();
+    [$superadmin, $target] = handoffActors();
+
+    $this->get('/impersonation/enter/'.issuedHandoffToken($superadmin, $target))->assertRedirectContains('/dashboard');
+    $this->travel(61)->minutes();
+
+    $next = User::factory()->create(['email_verified_at' => now()]);
+
+    $this->get('/impersonation/enter/'.issuedHandoffToken($superadmin, $next))->assertRedirectContains('/dashboard');
+    $this->get('/uz/dashboard')->assertOk();
+
+    expect(Auth::guard('web')->id())->toBe($next->getKey());
 });

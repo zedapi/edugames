@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\UploadPolicy;
 use Dotenv\Dotenv;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -362,6 +363,18 @@ class AdminSettingsService
         'gpt-4o',
         'gpt-4.1-mini',
         'gpt-4.1',
+    ];
+
+    /**
+     * @var array<int, string>
+     */
+    private const WORKER_SETTINGS = [
+        'social.telegram_url',
+        'ai.openai_model',
+        'telegram.enabled',
+        'telegram.bot_username',
+        'telegram.bot_token',
+        'telegram.webhook_secret',
     ];
 
     private static ?bool $storageReady = null;
@@ -724,7 +737,24 @@ class AdminSettingsService
         Cache::forget(self::CACHE_KEY);
         $this->applyRuntimeOverrides();
 
+        foreach (self::WORKER_SETTINGS as $name) {
+            if ((string) ($before[$name] ?? '') !== (string) ($after[$name] ?? '')) {
+                $this->restartWorkers();
+
+                break;
+            }
+        }
+
         return count($after);
+    }
+
+    private function restartWorkers(): void
+    {
+        try {
+            Artisan::call('queue:restart');
+        } catch (\Throwable $exception) {
+            Log::error('admin.settings.worker_restart_failed', ['exception' => $exception::class]);
+        }
     }
 
     /**

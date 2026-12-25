@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Profile;
 
+use App\Support\RecentAuthentication;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
 class DeleteAccountRequest extends FormRequest
@@ -20,6 +22,15 @@ class DeleteAccountRequest extends FormRequest
         return [
             'current_password' => $currentPasswordRules,
         ];
+    }
+
+    protected function failedValidation(Validator $validator): void
+    {
+        if (isset($validator->failed()['current_password']['CurrentPassword'])) {
+            RecentAuthentication::recordFailure($this, 'delete_account');
+        }
+
+        parent::failedValidation($validator);
     }
 
     public function messages(): array

@@ -145,6 +145,7 @@ function roomAlertHarness() {
         ['clearRoomAlertFor', 'showSubjectMissing', 'showAlert', 'hideAlert', 'alertMeta', 'localizeMessage', 'tr', 'escapeHtml'],
         {
             document,
+            state: { seatNoticeTarget: null },
             el: { roomAlert, lobbyAlert: fakeToastNode() },
             translations: { replay_subject_unavailable: 'That set is gone.', replay_back_to_lobby: 'Back to lobby', room_opened: 'Room opened.', toast_error: 'Error', toast_success: 'Done', toast_close: 'Close' },
             serverMessageMap: {},

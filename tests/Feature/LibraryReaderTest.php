@@ -15,7 +15,9 @@ use App\Models\User;
 use App\Services\Library\LibraryAccessService;
 use App\Services\Library\LibraryCatalogueService;
 use App\Services\Library\LibraryProgressService;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -157,6 +159,21 @@ it('allows a paid book only when the plan carries the library feature row', func
 
     expect(app(LibraryAccessService::class)->isEntitled($user->fresh(), $book))->toBeTrue();
 });
+
+it('opens a paid book by the limit the plan sets for the library feature', function (?int $limit, bool $opens): void {
+    $book = readerBook(['access_level' => 'paid']);
+    $user = User::factory()->create();
+    subscribeWithLibraryFeature($user, true);
+    $user->fresh()->activeSubscription->plan->features()->where('feature_key', 'library')
+        ->update(['unlimited' => false, 'limit_value' => $limit]);
+
+    expect(app(LibraryAccessService::class)->isEntitled($user->fresh(), $book))->toBe($opens)
+        ->and(app(LibraryAccessService::class)->hasFeature($user->fresh()))->toBe($opens);
+})->with([
+    'no limit value' => [null, false],
+    'zero' => [0, false],
+    'one' => [1, true],
+]);
 
 /**
  * The CDN answers `403` on the bare `/s/{uuid}` for a `pages` credential, so the suffix
@@ -302,6 +319,33 @@ it('toggles the bookmark as a row and refuses a guest', function (): void {
 
     expect(LibraryBookSave::query()->where('book_id', $book->getKey())->count())->toBe(0)
         ->and(LibraryBookEvent::query()->where('event_type', LibraryBookEvent::TYPE_UNSAVE)->count())->toBe(1);
+});
+
+it('answers two saves of the same moment as saved and counts one', function (): void {
+    $book = readerBook();
+    $user = User::factory()->create();
+    $row = ['book_id' => $book->getKey(), 'user_id' => $user->getKey(), 'identity_key' => 'u:'.$user->getKey(), 'created_at' => now()];
+    $raced = false;
+
+    DB::listen(function (QueryExecuted $query) use (&$raced, $row): void {
+        if ($raced || ! str_starts_with($query->sql, 'select') || ! str_contains($query->sql, 'from "library_book_saves"')) {
+            return;
+        }
+
+        $raced = true;
+        LibraryBookSave::query()->create($row);
+        LibraryBookEvent::query()->create([...$row, 'event_type' => LibraryBookEvent::TYPE_SAVE]);
+    });
+
+    $this->actingAs($user)->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/save')
+        ->assertOk()
+        ->assertJsonPath('code', 'library_book_saved')
+        ->assertJsonPath('data.saved', true);
+
+    expect($raced)->toBeTrue()
+        ->and(LibraryBookSave::query()->where('book_id', $book->getKey())->count())->toBe(1)
+        ->and(LibraryBookEvent::query()->where('book_id', $book->getKey())->pluck('event_type')->all())->toBe(['save']);
 });
 
 /**

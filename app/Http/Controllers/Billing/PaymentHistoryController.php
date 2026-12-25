@@ -73,19 +73,16 @@ class PaymentHistoryController extends Controller
                 ->all();
         }
 
-        $providerSubscription = Subscription::query()
+        $providerSubscriptions = Subscription::query()
             ->with('plan:id,name')
             ->where('user_id', $request->user()->getKey())
             ->providerManaged()
             ->whereIn('status', SubscriptionStatus::accessGrantingValues())
             ->latest('id')
-            ->first();
-
-        $providerSubscriptionRenewing = Subscription::query()
-            ->renewingWithProvider()
-            ->where('user_id', $request->user()->getKey())
-            ->whereIn('status', SubscriptionStatus::accessGrantingValues())
-            ->exists();
+            ->get();
+        $providerSubscriptions = $providerSubscriptions
+            ->filter(fn (Subscription $subscription, int $position): bool => $position === 0 || $subscription->renewsWithProvider())
+            ->values();
 
         $refundEligibility = $payments->getCollection()
             ->mapWithKeys(fn (Payment $payment): array => [
@@ -103,8 +100,8 @@ class PaymentHistoryController extends Controller
             'recurringEnabled' => $recurringEnabled,
             'savedCards' => $savedCards,
             'autoRenewByCard' => $autoRenewByCard,
-            'providerSubscription' => $providerSubscription,
-            'providerSubscriptionRenewing' => $providerSubscriptionRenewing,
+            'providerSubscriptions' => $providerSubscriptions,
+            'providerSubscriptionRenewing' => $providerSubscriptions->contains(fn (Subscription $subscription): bool => $subscription->renewsWithProvider()),
         ]);
     }
 

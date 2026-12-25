@@ -22,7 +22,10 @@
 
     $memberRows = $members->map(static function ($row) use ($member): array {
         $status = SeatStatus::normalize($row->seat_status);
+        $awaitsResume = $row->awaitsResume();
+        $shownStatus = $awaitsResume ? SeatStatus::Suspended : $status;
         $isOwner = $row->role->value === 'owner';
+        $outranks = $row->role->value !== 'admin' || $member->role->value === 'owner';
         $name = trim((string) $row->user?->name) ?: __('organization.console.members.deleted_user');
         $email = trim((string) $row->user?->email);
 
@@ -31,18 +34,18 @@
             'is_verified' => (bool) ($row->user?->is_verified ?? false),
             'email' => $email,
             'role_label' => __('organization.roles.'.$row->role->value),
-            'status_value' => $status->value,
-            'status_label' => __($status->labelKey()),
+            'status_value' => $shownStatus->value,
+            'status_label' => __($shownStatus->labelKey()),
             'joined' => $row->seat_activated_at?->format('d.m.Y'),
             'last_login' => $row->user?->last_login_at,
             'update_url' => Localization::path('/dashboard/organization/members/'.$row->id),
-            'can_suspend' => ! $isOwner && $status === SeatStatus::Active,
-            'can_resume' => ! $isOwner && $status === SeatStatus::Suspended,
-            'can_remove' => ! $isOwner && $status !== SeatStatus::Removed
-                && ($row->role->value !== 'admin' || $member->role->value === 'owner' || $row->user_id === $member->user_id),
-            'can_readd' => ! $isOwner && $status === SeatStatus::Removed && $email !== '',
+            'can_suspend' => ! $isOwner && $outranks && $status === SeatStatus::Active,
+            'can_resume' => $awaitsResume && ($isOwner ? $row->user_id === $member->user_id : $outranks),
+            'can_remove' => ! $isOwner && $shownStatus !== SeatStatus::Removed
+                && ($outranks || ($row->user_id === $member->user_id && ! $awaitsResume)),
+            'can_readd' => ! $isOwner && $status === SeatStatus::Removed && ! $awaitsResume && $email !== '',
             'show_pending_hint' => $status === SeatStatus::PendingPersonalExpiry,
-            'muted' => $status === SeatStatus::Removed,
+            'muted' => $shownStatus === SeatStatus::Removed,
             'remove_description' => __('organization.console.members.remove_confirm_description', ['name' => $name]),
         ];
     });

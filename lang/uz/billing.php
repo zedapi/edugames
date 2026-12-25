@@ -200,6 +200,7 @@ return [
     ],
     'subscription' => [
         'cancel_scheduled' => "Avtomatik uzaytirish to'xtatildi. Joriy tarif muddati o'zgarmaydi.",
+        'cancel_done' => ":plan tarifining avtomatik uzaytirilishi to'xtatildi. Joriy tarif muddati o'zgarmaydi.",
         'cancel_required' => "Bu obunani to'lov provayderi boshqaradi. To'xtatish uchun bekor qilish amalidan foydalaning.",
         'title' => 'Avtomatik uzaytirish',
         'renews_on' => "Keyingi to'lov: :date",
@@ -232,6 +233,9 @@ return [
         'pending' => [
             'title' => "To'lov tekshirilmoqda",
             'message' => "Provider tasdig'i kutilmoqda. Bu bir necha daqiqa olishi mumkin — tasdiqlangach obuna avtomatik faollashadi.",
+        ],
+        'renewing' => [
+            'title' => "Avval avtomatik uzaytirishni to'xtating",
         ],
         'failed' => [
             'title' => "To'lov amalga oshmadi",
@@ -474,6 +478,7 @@ return [
         'card_scheme_unsupported' => "Bu to'lov usuli faqat Uzcard va Humo kartalarini qabul qiladi. Visa yoki Mastercard uchun boshqa to'lov usulini tanlang.",
         'card_limit_reached' => "Bu hisob uchun har xil karta raqamlari chegarasi to'ldi va kartani o'chirish joy bo'shatmaydi. Ilgari shu hisobda kiritgan karta raqamidan foydalaning yoki qo'llab-quvvatlashga murojaat qiling.",
         'card_registration_in_progress' => "Bu hisobda karta qo'shilishi hali tugamadi. Biroz kutib, qayta urinib ko'ring.",
+        'card_payment_in_progress' => "Bu hisobda karta orqali to'lov hali yakunlanmadi. Biroz kutib, qayta urinib ko'ring.",
         'card_sms_unavailable' => "Karta saqlanmadi, chunki tasdiqlash SMS kodi yuborilmadi — amal qilish muddatini tekshirib qayta urinib ko'ring yoki boshqa to'lov usulini tanlang.",
         'card_verify_failed' => "SMS kod noto'g'ri yoki muddati tugagan.",
         'card_charge_failed' => "Kartadan to'lov amalga oshmadi. Boshqa karta yoki usulni tanlang.",

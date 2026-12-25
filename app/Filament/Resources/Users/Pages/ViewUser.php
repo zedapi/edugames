@@ -38,6 +38,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Enums\Width;
+use Filament\Support\Exceptions\Halt;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -151,7 +152,16 @@ class ViewUser extends ViewRecord
                     ->modalWidth(Width::FiveExtraLarge)
                     ->modalCancelActionLabel(__('admin.actions.cancel'))
                     ->action(function (array $data): void {
-                        app(AdminSubscriptionManagementService::class)->createForUser($this->getRecord(), $data);
+                        try {
+                            app(AdminSubscriptionManagementService::class)->createForUser($this->getRecord(), $data);
+                        } catch (ValidationException $exception) {
+                            Notification::make()
+                                ->danger()
+                                ->title((string) collect($exception->errors())->flatten()->first())
+                                ->send();
+
+                            throw new Halt;
+                        }
 
                         Notification::make()
                             ->success()
@@ -969,12 +979,7 @@ class ViewUser extends ViewRecord
 
     private function translateUserAuditAction(?string $action): ?string
     {
-        $normalized = trim((string) $action);
-        $key = 'admin.audit.user_actions.'.$normalized;
-
-        return $normalized !== '' && Lang::has($key)
-            ? __($key)
-            : $this->translateAuditAction($action);
+        return __('admin.audit.user_actions')[trim((string) $action)] ?? $this->translateAuditAction($action);
     }
 
     private function translateAuditAction(?string $action): ?string
@@ -985,11 +990,8 @@ class ViewUser extends ViewRecord
             return null;
         }
 
-        $key = 'admin.audit.actions.'.$normalized;
-
-        return Lang::has($key)
-            ? __($key)
-            : Str::of($normalized)
+        return __('admin.audit.actions')[$normalized]
+            ?? Str::of($normalized)
                 ->replace(['.', '-', '_'], ' ')
                 ->headline()
                 ->value();

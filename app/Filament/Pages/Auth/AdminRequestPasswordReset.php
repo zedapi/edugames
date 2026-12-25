@@ -4,10 +4,12 @@ namespace App\Filament\Pages\Auth;
 
 use App\Models\User;
 use App\Notifications\Auth\AdminPanelPasswordResetNotification;
+use App\Support\SafeExternalFailure;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
 use Filament\Auth\Pages\PasswordReset\RequestPasswordReset;
 use Filament\Facades\Filament;
-use Filament\Notifications\Notification;
+use Filament\Panel;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
@@ -16,6 +18,7 @@ use Throwable;
 
 class AdminRequestPasswordReset extends RequestPasswordReset
 {
+    // Looked up after the response: the answer is the same for every address.
     public function request(): void
     {
         try {
@@ -26,62 +29,53 @@ class AdminRequestPasswordReset extends RequestPasswordReset
             return;
         }
 
-        $data = $this->form->getState();
-        $failed = false;
+        $credentials = $this->getCredentialsFromFormData($this->form->getState());
+        $panel = Filament::getCurrentOrDefaultPanel();
+        $broker = Filament::getAuthPasswordBroker();
 
-        try {
-            $status = Password::broker(Filament::getAuthPasswordBroker())->sendResetLink(
-                $this->getCredentialsFromFormData($data),
-                function (CanResetPassword $user, #[SensitiveParameter] string $token) use (&$failed): void {
-                    if (! $user instanceof User || ! $user->canAccessPanel(Filament::getCurrentOrDefaultPanel())) {
-                        return;
-                    }
-
-                    try {
-                        $user->notify(new AdminPanelPasswordResetNotification(
-                            $token,
-                            Filament::getResetPasswordUrl($token, $user),
-                            $user->preferredLocale(),
-                        ));
-                    } catch (Throwable $exception) {
-                        // The notification is sent synchronously, so a transport
-                        // failure lands here. Reporting success would leave the
-                        // admin waiting for a link that was never sent.
-                        report($exception);
-                        $failed = true;
-                    }
-                },
-            );
-        } catch (Throwable $exception) {
-            report($exception);
-            $this->getMailFailureNotification()->send();
-
-            return;
-        }
-
-        if ($failed) {
-            $this->getMailFailureNotification()->send();
-
-            return;
-        }
-
-        // Filament answers INVALID_USER with "we can't find a user with that
-        // email address", which tells an anonymous caller which addresses hold
-        // panel access. Every outcome except a transport failure and the rate
-        // limit answers the same way; the real status goes to the log.
-        if ($status !== Password::RESET_LINK_SENT) {
-            Log::info('admin.password_reset.not_sent', ['status' => $status]);
-        }
+        app()->terminating(static function () use ($credentials, $panel, $broker): void {
+            self::sendLink($credentials, $panel, $broker);
+        });
 
         $this->getSentNotification(Password::RESET_LINK_SENT)?->send();
 
         $this->form->fill();
     }
 
-    private function getMailFailureNotification(): Notification
+    /**
+     * @param  array<string, mixed>  $credentials
+     */
+    private static function sendLink(array $credentials, Panel $panel, ?string $brokerName): void
     {
-        return Notification::make()
-            ->title(__('auth.messages.mail_send_failed'))
-            ->danger();
+        try {
+            $broker = Password::broker($brokerName);
+            $account = $broker instanceof PasswordBroker ? $broker->getUser($credentials) : null;
+
+            if (! $account instanceof User || ! $account->canAccessPanel($panel)) {
+                return;
+            }
+
+            $status = $broker->sendResetLink(
+                $credentials,
+                static function (CanResetPassword $user, #[SensitiveParameter] string $token) use ($panel): void {
+                    if (! $user instanceof User) {
+                        return;
+                    }
+
+                    $user->notify(new AdminPanelPasswordResetNotification(
+                        $token,
+                        $panel->getResetPasswordUrl($token, $user),
+                        $user->preferredLocale(),
+                    ));
+                },
+            );
+
+            if ($status !== Password::RESET_LINK_SENT) {
+                Log::info('admin.password_reset.not_sent', ['status' => $status]);
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+            Log::error('admin.password_reset.send_failed', SafeExternalFailure::context($exception));
+        }
     }
 }
