@@ -60,7 +60,7 @@ jobs:
 
   deploy-artefacts:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     env:
       # The port the served copy binds in place of :443; see "Check nginx snippets".
       CI_TLS_PORT: 8443
@@ -83,6 +83,10 @@ jobs:
       - name: Release script cases
         run: bash deploy/release.test.sh
 
+      # The cases about file owners and a separate application user need root.
+      - name: Release script cases as root
+        run: sudo env "PATH=$PATH" bash deploy/release.test.sh
+
       - name: CI scope classifier cases
         run: bash scripts/ci-scope.test.sh
 
@@ -97,6 +101,9 @@ jobs:
 
       - name: Unit verifier cases
         run: bash scripts/verify-units.test.sh
+
+      - name: Runtime config verifier cases
+        run: bash scripts/verify-runtime-config.test.sh
 
       - name: Realtime nginx renderer cases
         run: bash scripts/install-realtime-nginx.test.sh

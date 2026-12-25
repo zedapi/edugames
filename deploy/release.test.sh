@@ -25,6 +25,7 @@ echo 0 > "$STATE/pending"
 
 cat > "$STUBS/php" <<'STUB'
 #!/usr/bin/env bash
+[ -z "${RELEASE_GITHUB_TOKEN+x}" ] || echo "php $*" >> "$STATE/token-env"
 if [ "$1" = -d ]; then
     id -un >> "$STATE/reader.log"
     echo "REVERB_APP_KEY=fixturekey0000001"
@@ -73,12 +74,14 @@ STUB
 
 cat > "$STUBS/composer" <<'STUB'
 #!/usr/bin/env bash
+[ -z "${RELEASE_GITHUB_TOKEN+x}" ] || echo "composer $*" >> "$STATE/token-env"
 echo "composer $*" >> "$STATE/build.log"
 mkdir -p vendor && touch vendor/autoload.php
 STUB
 
 cat > "$STUBS/npm" <<'STUB'
 #!/usr/bin/env bash
+[ -z "${RELEASE_GITHUB_TOKEN+x}" ] || echo "npm $*" >> "$STATE/token-env"
 echo "npm $*" >> "$STATE/build.log"
 if [ "$1 ${2:-}" = "run build" ]; then
     mkdir -p public/build && echo '{}' > public/build/manifest.json
@@ -140,6 +143,7 @@ STUB
 
 cat > "$STUBS/curl" <<'STUB'
 #!/usr/bin/env bash
+[ -z "${RELEASE_GITHUB_TOKEN+x}" ] || echo "curl $*" >> "$STATE/token-env"
 case "${!#}" in
     */healthz)
         echo "${!#}" >> "$STATE/health.log"
@@ -239,6 +243,7 @@ export RELEASE_GITHUB_TOKEN='fixture-release"tok\en'
 check "second deploy succeeds" release deploy --ref=main
 unset RELEASE_GITHUB_TOKEN
 check "token: curl reads it from standard input" grep -qxF 'header = "Authorization: Bearer fixture-release\"tok\\en"' "$STATE/ci-stdin"
+check "token: no program the release runs inherits it" test ! -e "$STATE/token-env"
 check "token: it is not an argument" test -z "$(grep -F fixture- "$STATE/ci-argv")"
 ID_B="$(active)"
 check "current moved to the new release" test "$ID_B" != "$ID_A"

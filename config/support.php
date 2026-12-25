@@ -3,7 +3,7 @@
 use App\Support\UploadPolicy;
 
 $allowZip = false;
-$isProduction = env('APP_ENV') === 'production';
+$isProduction = env('APP_ENV', 'production') === 'production';
 $scanEnabled = $isProduction || (bool) env('SUPPORT_ATTACHMENT_SCAN_ENABLED', false);
 $requireCleanScan = $isProduction || (bool) env('SUPPORT_ATTACHMENT_SCAN_REQUIRE_CLEAN', false);
 

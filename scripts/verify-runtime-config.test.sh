@@ -29,6 +29,7 @@ printf 'pm.max_children = 10\npm.max_requests = 500\nrequest_terminate_timeout =
 
 cat > "$STUBS/php" <<'STUB'
 #!/usr/bin/env bash
+echo "$PWD" >> "$STATE/cwd.log"
 case "$*" in
     *parse_ini_file*) echo "  ok    opcache.enable = 1" ;;
     *database.redis.default*)
@@ -36,6 +37,10 @@ case "$*" in
         [ ! -f "$STATE/boot-fail" ] || exit 255
         echo "Warning: printed by the interpreter at start"
         cat "$STATE/connection"
+        ;;
+    *convert_tz*)
+        id -un >> "$STATE/boot.log"
+        cat "$STATE/zones"
         ;;
     *explicit_defaults_for_timestamp*)
         id -un >> "$STATE/boot.log"
@@ -55,17 +60,24 @@ case "${!#}" in
     maxmemory-policy) printf 'maxmemory-policy\nnoeviction\n' ;;
     appendonly) printf 'appendonly\nyes\n' ;;
     maxmemory) printf 'maxmemory\n1073741824\n' ;;
+    bind) printf 'bind\n%s\n' "$(cat "$STATE/bind")" ;;
+    protected-mode) printf 'protected-mode\n%s\n' "$(cat "$STATE/protected-mode")" ;;
 esac
 STUB
 chmod +x "$STUBS"/*
 
 connection() { printf 'redis.host=%s\nredis.port=%s\nredis.username=%s\nredis.password=%s\n' "$@" > "$STATE/connection"; }
+zones() { printf 'driver=mysql\nzone.session=%s\nzone.server=%s\nzone.system=%s\nzone.application=Asia/Tashkent\noffsets.session=%s\noffsets.server=%s\noffsets.application=18000,18000\n' "$@" > "$STATE/zones"; }
+zones SYSTEM SYSTEM +05 18000,18000 18000,18000
 run() {
     rm -f "$STATE"/*.log
     PHP_FPM_CONF_DIR="$WORK/conf.d" PHP_FPM_POOL_DIR="$WORK/pool.d" PATH="$STUBS:$PATH" \
-        sh "$ROOT/scripts/verify-runtime-config.sh" > "$WORK/out" 2>&1
+        sh "$ROOT/scripts/verify-runtime-config.sh" "$@" > "$WORK/out" 2>&1
 }
 says() { grep -qF -- "$1" "$WORK/out"; }
+
+echo 127.0.0.1 > "$STATE/bind"
+echo yes > "$STATE/protected-mode"
 
 echo 6379 > "$STATE/good-port"
 connection 127.0.0.1 6379 "" ""
@@ -91,12 +103,76 @@ run
 check "another instance's answers fail the check" test $? -eq 1
 check "another instance's policy is reported" says "maxmemory-policy = wrong-instance"
 
+connection 127.0.0.1 6381 "" ""
+check "loopback bind: exit 0" run
+check "loopback bind: it is reported" says "bind = 127.0.0.1"
+echo "127.0.0.1 -::1" > "$STATE/bind"
+check "both loopback families: exit 0" run
+for bind in "" "*" "0.0.0.0" "127.0.0.1 10.0.0.5" "127.0.0.1 -::*"; do
+    printf '%s\n' "$bind" > "$STATE/bind"
+    run
+    check "bind '$bind': exit 1" test $? -eq 1
+    check "bind '$bind': it is reported" says "FAIL  bind = "
+done
+echo 127.0.0.1 > "$STATE/bind"
+echo no > "$STATE/protected-mode"
+run
+check "protected mode off: exit 1" test $? -eq 1
+check "protected mode off: it is reported" says "FAIL  protected-mode = no"
+echo yes > "$STATE/protected-mode"
+check "the committed Redis file binds loopback only" test "$(sed -n 's/^bind //p' "$REPO/deploy/redis/edugames.conf")" = 127.0.0.1
+check "the committed Redis file keeps protected mode on" test "$(sed -n 's/^protected-mode //p' "$REPO/deploy/redis/edugames.conf")" = yes
+
+check "one time zone everywhere: exit 0" run
+check "one time zone everywhere: all four are reported" says "session SYSTEM, server SYSTEM, system +05, application Asia/Tashkent"
+zones +05:00 +05:00 UTC 18000,18000 18000,18000
+check "a system zone nothing reads: exit 0" run
+zones SYSTEM SYSTEM UTC 0,0 0,0
+run
+check "server on another offset than the application: exit 1" test $? -eq 1
+check "server on another offset than the application: it is reported" says "FAIL  the database clock and the application clock differ"
+zones +05:00 SYSTEM UTC 18000,18000 0,0
+run
+check "sessions that keep the server's zone on another offset: exit 1" test $? -eq 1
+zones +00:00 SYSTEM +05 0,0 18000,18000
+run
+check "an application session on another offset: exit 1" test $? -eq 1
+zones Europe/Berlin SYSTEM +05 3600,7200 18000,18000
+run
+check "a session zone with summer time: exit 1" test $? -eq 1
+zones Asia/Tashkent SYSTEM +05 , 18000,18000
+run
+check "a zone the server cannot convert: exit 1" test $? -eq 1
+: > "$STATE/zones"
+run
+check "unreadable time zones: exit 1" test $? -eq 1
+check "unreadable time zones: it is reported" says "could not read the database time zones"
+zones SYSTEM SYSTEM +05 18000,18000 18000,18000
+
 touch "$STATE/boot-fail"
 run
 check "unreadable configuration: exit 1" test $? -eq 1
 check "unreadable configuration: it is named" says "could not read the Redis host and port through the application configuration"
 check "unreadable configuration: no instance is asked" test ! -e "$STATE/argv.log"
 rm -f "$STATE/boot-fail"
+
+booted_in() { [ "$(tail -n +2 "$STATE/cwd.log" | sort -u)" = "$1" ]; }
+LIVE="$WORK/live"
+mkdir -p "$LIVE/releases/one/bootstrap/cache" "$LIVE/releases/one/vendor"
+touch "$LIVE/releases/one/bootstrap/app.php" "$LIVE/releases/one/vendor/autoload.php"
+ln -s releases/one "$LIVE/current"
+connection 127.0.0.1 6381 "" ""
+check "no application directory named: exit 0" run
+check "no application directory named: the checkout is booted" booted_in "$ROOT"
+check "--app: exit 0" run --app="$LIVE/current"
+check "--app: the named directory is booted, not the checkout" booted_in "$LIVE/releases/one"
+check "--app: the report names it" says "application: $LIVE/releases/one"
+run --app="$WORK/no-such-directory"
+check "--app with no application in it: exit 2" test $? -eq 2
+run --app=
+check "--app without a value: exit 2" test $? -eq 2
+run --nope
+check "an unknown argument: exit 2" test $? -eq 2
 
 chmod 0711 "$WORK"
 if [ "$(id -u)" != 0 ]; then
@@ -109,6 +185,10 @@ else
     chown nobody "$ROOT/bootstrap/cache"
     check "application user: exit 0" run
     check "application user: root boots the application as the owner of bootstrap/cache" test "$(sort -u "$STATE/boot.log")" = nobody
+    chown root "$ROOT/bootstrap/cache"
+    chown nobody "$LIVE/releases/one/bootstrap/cache"
+    check "--app: exit 0 as root" run --app="$LIVE/current"
+    check "--app: root boots it as the owner of its own bootstrap/cache" test "$(sort -u "$STATE/boot.log")" = nobody
 fi
 
 if [ "$fail" -ne 0 ]; then
