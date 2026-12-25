@@ -68,3 +68,18 @@ it('renders filament blog images with the current request host', function () {
         ->assertSee('http://127.0.0.1:8000/storage/blog/blog-category/test-category.jpg', false)
         ->assertDontSee('http://localhost/storage/blog/blog-category/test-category.jpg', false);
 });
+
+it('sends one policy whose nonce the refusal page carries', function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+
+    $response = $this->actingAs(User::factory()->create(), 'admin')->get('/admin');
+
+    $response->assertForbidden();
+    $policies = $response->headers->all('Content-Security-Policy');
+
+    expect($policies)->toHaveCount(1);
+    preg_match("/'nonce-([^']+)'/", $policies[0], $announced);
+    preg_match_all('/ nonce="([^"]*)"/', (string) $response->getContent(), $rendered);
+
+    expect(array_values(array_unique($rendered[1])))->toBe([$announced[1]]);
+});

@@ -10,7 +10,6 @@ use App\Http\Middleware\EnsureAdminSecondFactorPassed;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SetPanelAuthGuard;
 use App\Http\Middleware\SetRobotsHeader;
-use App\Http\Middleware\SetSecurityHeaders;
 use App\Http\Middleware\SyncAuthenticatedDevice;
 use App\Notifications\Auth\AdminPanelSignInCodeNotification;
 use Filament\FontProviders\LocalFontProvider;
@@ -119,7 +118,6 @@ class AdminPanelProvider extends PanelProvider
                 SetPanelAuthGuard::class,
                 AuthenticateSession::class,
                 SetLocale::class,
-                SetSecurityHeaders::class,
                 SetRobotsHeader::class,
                 SyncAuthenticatedDevice::class,
                 ShareErrorsFromSession::class,
