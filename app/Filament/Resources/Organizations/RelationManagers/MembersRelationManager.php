@@ -94,7 +94,7 @@ class MembersRelationManager extends RelationManager
                     ->color('danger')
                     ->requiresConfirmation()
                     ->authorize(fn (): bool => $this->canManageSeats())
-                    ->visible(fn (OrganizationMember $record): bool => $record->hasConsoleAccess())
+                    ->visible(fn (OrganizationMember $record): bool => $record->hasConsoleAccess() || $record->expiredWhileSuspended())
                     ->action(function (OrganizationMember $record): void {
                         app(SeatService::class)->release($record, OrganizationMember::RELEASE_ADMIN_REMOVED);
                         Notification::make()->success()->title(__('organization.flash.member_removed'))->send();

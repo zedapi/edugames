@@ -151,7 +151,7 @@ class OrganizationMemberApiController extends Controller
         // A management role outlives its seat, so refusing on the seat alone leaves a
         // seatless admin — the state an ownership transfer produces — unremovable here
         // while `manage` still answers yes for them.
-        if (! $member->hasConsoleAccess()) {
+        if (! $member->hasConsoleAccess() && ! $member->expiredWhileSuspended()) {
             return ApiResponse::error(
                 'seat_not_held',
                 'organization.errors.seat_not_held',

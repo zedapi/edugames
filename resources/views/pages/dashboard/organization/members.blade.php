@@ -41,8 +41,8 @@
             'update_url' => Localization::path('/dashboard/organization/members/'.$row->id),
             'can_suspend' => ! $isOwner && $outranks && $status === SeatStatus::Active,
             'can_resume' => $awaitsResume && ($isOwner ? $row->user_id === $member->user_id : $outranks),
-            'can_remove' => ! $isOwner && $status !== SeatStatus::Removed
-                && ($outranks || $row->user_id === $member->user_id),
+            'can_remove' => ! $isOwner && $shownStatus !== SeatStatus::Removed
+                && ($outranks || ($row->user_id === $member->user_id && ! $awaitsResume)),
             'can_readd' => ! $isOwner && $status === SeatStatus::Removed && ! $awaitsResume && $email !== '',
             'show_pending_hint' => $status === SeatStatus::PendingPersonalExpiry,
             'muted' => $shownStatus === SeatStatus::Removed,

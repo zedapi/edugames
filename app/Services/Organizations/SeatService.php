@@ -180,7 +180,9 @@ class SeatService
             $this->revokeManagementRole($member, $reason);
 
             if (! $member->consumesSeat()) {
-                return $member;
+                return $reason === OrganizationMember::RELEASE_ADMIN_REMOVED && $member->expiredWhileSuspended()
+                    ? $this->removeExpiredSuspendedSeat($member)
+                    : $member;
             }
 
             if ($reason === OrganizationMember::RELEASE_LICENCE_EXPIRED
@@ -243,6 +245,26 @@ class SeatService
 
             return $member->refresh();
         });
+    }
+
+    private function removeExpiredSuspendedSeat(OrganizationMember $member): OrganizationMember
+    {
+        $member->forceFill([
+            'seat_released_at' => now(),
+            'seat_released_reason' => OrganizationMember::RELEASE_ADMIN_REMOVED,
+        ])->save();
+
+        $this->audit->record($member->organization_id, 'seat.released', null, (int) $member->user_id, [
+            'member_id' => (int) $member->getKey(),
+            'reason' => OrganizationMember::RELEASE_ADMIN_REMOVED,
+        ]);
+
+        Log::info('organization.seat.released', [
+            'organization_id' => (int) $member->organization_id,
+            'reason' => OrganizationMember::RELEASE_ADMIN_REMOVED,
+        ]);
+
+        return $member->refresh();
     }
 
     public function suspend(OrganizationMember $member): OrganizationMember

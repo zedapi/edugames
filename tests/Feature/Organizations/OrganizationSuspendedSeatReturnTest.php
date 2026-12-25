@@ -2,6 +2,7 @@
 
 use App\Enums\OrganizationRole;
 use App\Enums\SeatStatus;
+use App\Exceptions\Organizations\SeatConflictException;
 use App\Filament\Resources\Organizations\Pages\ViewOrganization;
 use App\Filament\Resources\Organizations\RelationManagers\MembersRelationManager;
 use App\Models\Organization;
@@ -94,6 +95,37 @@ function seatActionOnApi(User $actor, Organization $organization, OrganizationMe
             ['seat_action' => $action],
             trustedBrowserApiHeaders(),
         );
+}
+
+function removeMemberOnWeb(User $actor, OrganizationMember $member): TestResponse
+{
+    return test()->actingAs($actor)
+        ->withSession([RecentAuthentication::SESSION_KEY => now()->timestamp])
+        ->delete('/uz/dashboard/organization/members/'.$member->getKey());
+}
+
+function removeMemberOnApi(User $actor, Organization $organization, OrganizationMember $member): TestResponse
+{
+    return test()->actingAs($actor)
+        ->withSession([RecentAuthentication::SESSION_KEY => now()->timestamp])
+        ->deleteJson(
+            '/api/v1/organizations/'.$organization->uuid.'/members/'.$member->getKey(),
+            [],
+            trustedBrowserApiHeaders(),
+        );
+}
+
+function expectOrdinaryRemoval(OrganizationMember $member): void
+{
+    $member->refresh();
+    $seats = app(SeatService::class);
+
+    expect($member->seat_released_reason)->toBe('admin_removed')
+        ->and($member->seat_status)->toBe(SeatStatus::Removed)
+        ->and($member->awaitsResume())->toBeFalse()
+        ->and($member->role)->toBe(OrganizationRole::Teacher)
+        ->and($seats->cooldownUntil($member)?->toDateString())->toBe(now()->addDays(30)->toDateString())
+        ->and(fn () => $seats->activate($member))->toThrow(SeatConflictException::class, 'rejoin_cooldown');
 }
 
 it('does not let a suspended member resume their own seat', function (string $role): void {
@@ -556,4 +588,115 @@ it('keeps the ordinary reason when a suspended seat ends by removal or departure
 })->with([
     'removed' => [OrganizationMember::RELEASE_ADMIN_REMOVED],
     'left' => [OrganizationMember::RELEASE_MEMBER_LEFT],
+]);
+
+it('ends a seat suspended before expiry as an ordinary removal by the owner', function (string $role, string $surface): void {
+    [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired($role);
+    $licence = OrganizationSubscription::query()->where('organization_id', $organization->getKey())->sole();
+    $used = $licence->seats_used;
+
+    $this->actingAs($organization->owner)->get('/uz/dashboard/organization/members')->assertOk()
+        ->assertSee('members\\/'.$member->getKey(), false);
+
+    $surface === 'web'
+        ? removeMemberOnWeb($organization->owner, $member)->assertRedirect()->assertSessionHasNoErrors()
+        : removeMemberOnApi($organization->owner, $organization, $member)->assertOk();
+
+    expectOrdinaryRemoval($member);
+    expect($licence->refresh()->seats_used)->toBe($used)
+        ->and($organization->auditLogs()->where('action', 'seat.released')->where('context->reason', 'admin_removed')->count())->toBe(1);
+
+    $this->actingAs($organization->owner)->get('/uz/dashboard/organization/members')->assertOk()
+        ->assertDontSee(__('organization.seat_statuses.suspended', [], 'uz'))
+        ->assertDontSee('name="seat_action" value="resume"', false)
+        ->assertSee("prefillInvite('".$member->user->email."')", false);
+})->with(['admin', 'teacher'])->with(['web', 'api']);
+
+it('lets an organization admin remove a teacher suspended before expiry', function (string $surface): void {
+    [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired();
+    $admin = OrganizationTestSupport::member($organization, null, ['role' => OrganizationRole::Admin->value]);
+
+    $this->actingAs($admin->user)->get('/uz/dashboard/organization/members')->assertOk()
+        ->assertSee('members\\/'.$member->getKey(), false);
+
+    $surface === 'web'
+        ? removeMemberOnWeb($admin->user, $member)->assertRedirect()->assertSessionHasNoErrors()
+        : removeMemberOnApi($admin->user, $organization, $member)->assertOk();
+
+    expectOrdinaryRemoval($member);
+})->with(['web', 'api']);
+
+it('lets billing staff remove a seat suspended before expiry from the admin panel', function (string $role): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired($role);
+    $staff = User::factory()->create();
+    $staff->assignRole(config('admin.roles.superadmin'));
+    $this->actingAs($staff->fresh(), 'admin');
+    Filament::setCurrentPanel('admin');
+
+    Livewire::test(MembersRelationManager::class, [
+        'ownerRecord' => $organization->refresh(),
+        'pageClass' => ViewOrganization::class,
+    ])
+        ->callAction(TestAction::make('releaseSeat')->table($member))
+        ->assertTableColumnFormattedStateSet('seat_status', __('organization.seat_statuses.removed'), $member->refresh())
+        ->assertActionHidden(TestAction::make('releaseSeat')->table($member))
+        ->assertActionHidden(TestAction::make('resumeSeat')->table($member));
+
+    expectOrdinaryRemoval($member);
+})->with(['admin', 'teacher']);
+
+it('does not let an admin end the suspension of an admin by removal', function (string $state, string $actor): void {
+    [$organization, $member] = $state === 'live'
+        ? organizationWithSuspendedSeat('admin')
+        : organizationRenewedAfterSuspendedSeatExpired('admin');
+    $user = $actor === 'own seat'
+        ? $member->user
+        : OrganizationTestSupport::member($organization, null, ['role' => OrganizationRole::Admin->value])->user;
+    $before = $member->only(['seat_status', 'seat_released_reason', 'role']);
+
+    removeMemberOnWeb($user, $member)->assertForbidden();
+    removeMemberOnApi($user, $organization, $member)->assertForbidden();
+    $this->actingAs($user)->get('/uz/dashboard/organization/members')->assertOk()
+        ->assertDontSee('members\\/'.$member->getKey(), false);
+
+    expect($member->refresh()->only(['seat_status', 'seat_released_reason', 'role']))->toBe($before);
+})->with(['live', 'expired'])->with(['own seat', 'peer']);
+
+it('keeps a seat suspended before expiry suspended when the member leaves', function (string $role): void {
+    [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired($role, [
+        'join_requires_approval' => false,
+        'join_code' => 'ABCD2345',
+    ]);
+
+    $this->actingAs($member->user)
+        ->withSession([RecentAuthentication::SESSION_KEY => now()->timestamp])
+        ->post('/uz/organizations/leave', ['member' => $member->getKey()])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect($member->refresh()->seat_released_reason)->toBe('expired_while_suspended')
+        ->and($member->awaitsResume())->toBeTrue()
+        ->and($member->role)->toBe(OrganizationRole::Teacher);
+
+    $this->actingAs($member->user)
+        ->post('/uz/organizations/join', ['join_code' => $organization->join_code])
+        ->assertSessionHasErrors(['seats' => __('organization.errors.seat_suspended', [], 'uz')]);
+})->with(['admin', 'teacher']);
+
+it('keeps the release reason and time of a seat that already ended when it is removed again', function (string $reason): void {
+    [$organization, $member] = organizationWithSuspendedSeat();
+    app(SeatService::class)->resume($member);
+    app(SeatService::class)->release($member->refresh(), $reason);
+    $releasedAt = $member->refresh()->seat_released_at->toDateTimeString();
+    $this->travel(5)->days();
+
+    removeMemberOnWeb($organization->owner, $member)->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($member->refresh()->seat_released_reason)->toBe($reason)
+        ->and($member->seat_released_at->toDateTimeString())->toBe($releasedAt);
+})->with([
+    'removed' => ['admin_removed'],
+    'left' => ['member_left'],
+    'licence ended' => ['licence_expired'],
 ]);

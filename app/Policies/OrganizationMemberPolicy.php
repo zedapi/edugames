@@ -63,7 +63,8 @@ class OrganizationMemberPolicy
     public function delete(User $user, OrganizationMember $member): bool
     {
         return $this->manage($user, $member)
-            && ((int) $member->user_id === (int) $user->getKey() || $this->outranks($user, $member));
+            && ($this->outranks($user, $member)
+                || ((int) $member->user_id === (int) $user->getKey() && ! $member->awaitsResume()));
     }
 
     public function suspendOrResume(User $user, OrganizationMember $member): bool
