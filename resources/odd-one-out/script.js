@@ -1,6 +1,8 @@
 import * as homeCardRound from "../js/lib/home-cards-play.js";
 import { goHomeOrBack } from "../js/lib/home-nav.js";
-import { trapDialogFocus } from "../js/lib/modal-focus.js";
+import { bindPressFeedback } from "../js/lib/press-feedback.js";
+import { createResultWindow } from "../js/lib/result-window.js";
+import { bindFullscreenSwitch, createSettingsCard, setSwitch } from "../js/lib/settings-card.js";
 import { playClip } from "../free-games/shared/sound.js";
 
 const ZOOM_KEY = "edugames:odd-one-out:zoom";
@@ -31,7 +33,7 @@ class ViewControls {
 
         this.bindCluster();
         this.bindZoom();
-        this.bindFullscreen();
+        bindFullscreenSwitch(byId("fullscreenBtn"));
         this.applyZoom();
     }
 
@@ -54,57 +56,13 @@ class ViewControls {
     }
 
     bindCluster() {
-        const cluster = byId("viewCluster");
-        const settingsBtn = byId("viewSettingsBtn");
-        const panel = byId("viewControls");
-        const homeBtn = byId("homeBtn");
+        byId("homeBtn")?.addEventListener("click", () => goHomeOrBack(this.homeUrl));
 
-        if (homeBtn) {
-            homeBtn.addEventListener("click", () => goHomeOrBack(this.homeUrl));
-        }
-
-        if (!cluster || !settingsBtn || !panel) return;
-
-        let isOpen = false;
-        let hideTimer = null;
-
-        const setOpen = (open) => {
-            isOpen = open;
-            window.clearTimeout(hideTimer);
-            settingsBtn.setAttribute("aria-expanded", open ? "true" : "false");
-            panel.setAttribute("aria-hidden", open ? "false" : "true");
-
-            if (open) {
-                panel.hidden = false;
-                window.requestAnimationFrame(() => {
-                    window.requestAnimationFrame(() => {
-                        if (!isOpen) return;
-                        cluster.classList.add("is-open");
-                        cluster.classList.remove("is-collapsed");
-                    });
-                });
-
-                return;
-            }
-
-            cluster.classList.remove("is-open");
-            cluster.classList.add("is-collapsed");
-            hideTimer = window.setTimeout(() => {
-                if (!isOpen) panel.hidden = true;
-            }, 320);
-        };
-
-        settingsBtn.addEventListener("click", (event) => {
-            event.stopPropagation();
-            setOpen(!isOpen);
-        });
-
-        document.addEventListener("click", (event) => {
-            if (isOpen && !cluster.contains(event.target)) setOpen(false);
-        });
-
-        document.addEventListener("keydown", (event) => {
-            if (isOpen && event.key === "Escape") setOpen(false);
+        this.card = createSettingsCard({
+            cluster: byId("viewCluster"),
+            toggle: byId("viewSettingsBtn"),
+            panel: byId("viewControls"),
+            keepsOpen: ".oo-item",
         });
     }
 
@@ -134,35 +92,12 @@ class ViewControls {
         if (this.zoomInBtn) this.zoomInBtn.disabled = this.zoomLevel >= ZOOM_MAX;
         if (this.zoomOutBtn) this.zoomOutBtn.disabled = this.zoomLevel <= ZOOM_MIN;
     }
-
-    bindFullscreen() {
-        const button = byId("fullscreenBtn");
-        if (!button) return;
-
-        const sync = () => {
-            button.dataset.fullscreenState = document.fullscreenElement ? "exit" : "enter";
-        };
-
-        document.addEventListener("fullscreenchange", sync);
-        sync();
-
-        button.addEventListener("click", () => {
-            if (!document.fullscreenElement) {
-                document.documentElement.requestFullscreen().catch(() => {});
-
-                return;
-            }
-
-            if (document.exitFullscreen) {
-                document.exitFullscreen().catch(() => {});
-            }
-        });
-    }
 }
 
 class OddOneOutGame {
-    constructor(boot) {
+    constructor(boot, settingsCard) {
         this.boot = boot;
+        this.settingsCard = settingsCard;
         this.labels = boot.i18n || {};
         this.questions = Array.isArray(boot.questions) ? boot.questions : [];
         this.stage = byId("questionStage");
@@ -186,6 +121,9 @@ class OddOneOutGame {
         this.sounds = this.createSounds();
         this.liveClips = new Set();
         this.bindSoundToggle();
+        bindPressFeedback(this.stage, ".oo-item");
+        this.resultWindow = createResultWindow(byId("resultLayer"), { confetti: true });
+        this.keepNameFieldInView();
 
         byId("replayBtn")?.addEventListener("click", () => window.location.reload());
         document.querySelector("[data-rank-form]")?.addEventListener("submit", (event) => {
@@ -286,12 +224,7 @@ class OddOneOutGame {
     }
 
     applySoundState(button) {
-        const label = this.soundEnabled ? this.labels.soundOn || "" : this.labels.soundOff || "";
-
-        button.dataset.soundState = this.soundEnabled ? "on" : "off";
-        button.setAttribute("aria-pressed", this.soundEnabled ? "true" : "false");
-        button.setAttribute("aria-label", label);
-        button.setAttribute("title", label);
+        setSwitch(button, this.soundEnabled);
     }
 
     icon(name) {
@@ -323,7 +256,7 @@ class OddOneOutGame {
 
         this.elapsed = duration;
         byId("timerValue").textContent = formatTime(duration);
-        byId("finalTime").textContent = formatTime(duration);
+        this.resultWindow?.update({ facts: { time: formatTime(duration) } });
     }
 
     renderEmpty() {
@@ -603,6 +536,7 @@ class OddOneOutGame {
     renderReview() {
         const list = document.querySelector("[data-review-list]");
         const empty = document.querySelector("[data-review-empty]");
+        const title = document.querySelector("[data-review-title]");
         if (!list || !empty) return;
 
         const rows = this.misses.map((miss, position) => {
@@ -631,6 +565,7 @@ class OddOneOutGame {
 
         list.replaceChildren(...rows);
         list.hidden = rows.length === 0;
+        if (title) title.hidden = rows.length === 0;
         empty.hidden = rows.length !== 0;
     }
 
@@ -657,9 +592,34 @@ class OddOneOutGame {
         return fragment;
     }
 
+    keepNameFieldInView() {
+        const layer = byId("resultLayer");
+        const form = document.querySelector("[data-rank-form]");
+        const view = window.visualViewport;
+        if (!layer || !form || !view) return;
+
+        const fit = () => {
+            const typing = form.contains(document.activeElement);
+            const covered = typing && view.scale < 1.01 && view.height < window.innerHeight - 1;
+
+            layer.style.top = covered ? `${view.offsetTop}px` : "";
+            layer.style.height = covered ? `${view.height}px` : "";
+
+            if (typing) form.scrollIntoView({ block: "nearest" });
+        };
+
+        form.addEventListener("focusin", fit);
+        form.addEventListener("focusout", () => window.setTimeout(fit));
+        view.addEventListener("resize", fit);
+        view.addEventListener("scroll", fit);
+    }
+
     setRankStatus(message) {
         const status = document.querySelector("[data-rank-status]");
-        if (status) status.textContent = message;
+        if (!status) return;
+
+        status.textContent = message;
+        if (message) status.scrollIntoView({ block: "nearest" });
     }
 
     closeForm() {
@@ -746,6 +706,7 @@ class OddOneOutGame {
 
         this.setRankStatus(data.updated ? this.labels.saved || "" : this.labels.keptBest || "");
         this.renderBoard(Array.isArray(data.rankings) ? data.rankings : [], data.personal_best ?? null);
+        document.querySelector("[data-rank-status]")?.scrollIntoView({ block: "start" });
     }
 
     unrankedMessage(reason) {
@@ -827,28 +788,28 @@ class OddOneOutGame {
     }
 
     showResult() {
-        const layer = byId("resultLayer");
-        const dialog = byId("resultDialog");
-        if (!layer || !dialog) return;
+        if (!this.resultWindow) return;
+
+        const won = this.score > 0;
 
         homeCardRound.finish();
-        byId("finalScore").textContent = `${this.score}/${this.questions.length}`;
-        byId("finalTime").textContent = formatTime(this.elapsed);
         this.renderReview();
-
-        document.querySelectorAll(".game-play-topbar, #stageWrapper, #viewCluster").forEach((node) => {
-            node.inert = true;
+        this.settingsCard?.setOpen(false);
+        this.resultWindow.open({
+            tone: won ? "won" : "lost",
+            title: this.labels.resultTitle || "",
+            message: won ? "" : this.labels.noCorrect || "",
+            score: `${this.score}/${this.questions.length}`,
+            facts: { time: formatTime(this.elapsed) },
         });
-
-        layer.hidden = false;
         this.playSound("gameOver");
-        trapDialogFocus(dialog, { initialFocus: "[data-initial-focus]" });
     }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
     const boot = window.__ODD_ONE_OUT__ || {};
 
-    new ViewControls(boot.homeUrl);
-    new OddOneOutGame(boot);
+    const controls = new ViewControls(boot.homeUrl);
+
+    new OddOneOutGame(boot, controls.card);
 });
