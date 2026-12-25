@@ -1,6 +1,8 @@
 import '../css/speed-reading.css';
 import {SPEAK_FAILED, createBoardSpeech} from './speech/board-speech.js';
 import {isCsrfMismatch, sendWithCsrfRetry} from './lib/csrf-session.js';
+import {bindPressFeedback} from './lib/press-feedback.js';
+import {createResultWindow} from './lib/result-window.js';
 import speechWorkletUrl from './speech/pcm-worklet.js?url';
 
 const FONT_SCALES = [0.85, 1, 1.15, 1.35, 1.6];
@@ -20,8 +22,6 @@ const COUNTDOWN_STEP_MS = 800;
 const GO_HOLD_MS = 500;
 const CLOCK_TIMEOUT_MS = 3000;
 const CLOCK_ATTEMPTS = 2;
-// A press aimed at the screen a dialog has just covered is not a press on the dialog.
-const PRESS_GUARD_MS = 250;
 const SPEECH_UNAVAILABLE = 'speech_unavailable';
 const RUN_END = { ready_ms: 5000, confirm_ms: 1000, quiet_ms: 2000, missing_words: 2, last_result_ms: 1500 };
 
@@ -57,6 +57,12 @@ const requestJson = async (method, url, body, options) => {
     }
 
     return { ok: response.ok, status: response.status, payload };
+};
+
+const clockLabel = (seconds) => {
+    const safe = Math.max(0, Math.round(seconds));
+
+    return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
 };
 
 const postJson = (url, body, options) => requestJson('POST', url, body, options);
@@ -125,7 +131,7 @@ window.speedReadingBoard = (config = {}) => ({
     marks: {},
     result: null,
     resultOpen: false,
-    resultShownAt: 0,
+    resultWindow: null,
     failure: '',
     handIn: {},
     savedMarks: {},
@@ -179,6 +185,7 @@ window.speedReadingBoard = (config = {}) => ({
         };
         document.addEventListener('fullscreenchange', this.fullscreenListener);
         this.publishControlsHeight();
+        bindPressFeedback(this.$el?.querySelector('.sread-text'), '.sread-word');
     },
 
     publishControlsHeight() {
@@ -266,11 +273,7 @@ window.speedReadingBoard = (config = {}) => ({
     },
 
     get remainingLabel() {
-        const safe = Math.max(0, this.remaining);
-        const minutes = Math.floor(safe / 60);
-        const seconds = safe % 60;
-
-        return `${minutes}:${String(seconds).padStart(2, '0')}`;
+        return clockLabel(this.remaining);
     },
 
     get lowTime() {
@@ -1120,6 +1123,12 @@ window.speedReadingBoard = (config = {}) => ({
         this.marks = marks;
     },
 
+    ignoreHeldKey(event) {
+        if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+        }
+    },
+
     markError() {
         if (this.phase !== 'running') {
             return;
@@ -1309,7 +1318,62 @@ window.speedReadingBoard = (config = {}) => ({
 
     showResult() {
         this.resultOpen = true;
-        this.resultShownAt = Date.now();
+    },
+
+    get resultShown() {
+        return this.resultOpen && ! this.exitOpen;
+    },
+
+    get resultLines() {
+        const scored = this.failure === '';
+
+        return {
+            failure: ! scored,
+            unsaved: scored && this.result?.saved === false,
+            limit: scored && this.result?.time_is_limit === true,
+            heard: scored && this.readAloudRun,
+        };
+    },
+
+    get resultNumbers() {
+        const result = this.failure === '' ? this.result : null;
+        const fact = (value) => (result ? value : null);
+
+        return {
+            tone: result?.words_read > 0 ? 'won' : 'finished',
+            title: config.messages?.resultTitle || '',
+            score: fact(result?.wcpm ?? 0),
+            facts: {
+                accuracy: fact(`${result?.accuracy ?? 0}%`),
+                words: fact(`${result?.words_read ?? 0} / ${this.wordTotal}`),
+                correct: fact(result?.correct_count ?? 0),
+                errors: fact(result?.errors_count ?? 0),
+                time: fact(`${clockLabel(result?.elapsed_seconds ?? 0)} / ${clockLabel(this.durationSeconds)}`),
+                reader: result?.reader_name || null,
+            },
+        };
+    },
+
+    bindResult(root) {
+        this.resultWindow = createResultWindow(root, { onClose: () => this.closeResult() });
+    },
+
+    syncResult(root) {
+        const numbers = this.resultNumbers;
+        const quiet = ! Object.values(this.resultLines).some(Boolean);
+
+        if (! this.resultShown) {
+            this.resultWindow?.close();
+
+            return;
+        }
+
+        this.$nextTick(() => window.setTimeout(() => {
+            if (this.resultShown) {
+                root.querySelector('[data-result-detail]').hidden = quiet;
+                this.resultWindow.open(numbers);
+            }
+        }, 0));
     },
 
     openResult() {
@@ -1320,39 +1384,19 @@ window.speedReadingBoard = (config = {}) => ({
 
     closeResult() {
         this.resultOpen = false;
-        // The button the reading was ended with is gone, so focus would fall to the page.
-        // Alpine shows an element from a timeout of its own, so the wait is one timeout longer.
         this.$nextTick?.(() => window.setTimeout(() => {
-            if (! this.prepareOpen && ! this.restartOpen && ! this.page?.contains(document.activeElement)) {
+            if (! this.prepareOpen && ! this.restartOpen) {
                 this.page?.querySelector('[data-sread-result]')?.focus({ preventScroll: true });
             }
         }, 0));
     },
 
-    get pressedTooEarly() {
-        return Date.now() - this.resultShownAt < PRESS_GUARD_MS;
-    },
-
-    ignoreHeldKey(event) {
-        if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
-            event.preventDefault();
-        }
-    },
-
     restartFromResult() {
-        if (this.pressedTooEarly) {
-            return;
-        }
-
         this.closeResult();
         this.restart();
     },
 
     resendFromResult() {
-        if (this.pressedTooEarly) {
-            return;
-        }
-
         this.closeResult();
         this.submit();
     },
@@ -1391,7 +1435,6 @@ window.speedReadingBoard = (config = {}) => ({
 
     cancelExit() {
         this.exitOpen = false;
-        this.resultShownAt = Date.now();
     },
 
     confirmExit() {

@@ -327,7 +327,7 @@ it('keeps the reading board fixture equal to the rendered board', function (): v
         ->toContain('</script>');
 
     expect($boards['uz'])->toContain('game-setup__body')
-        ->toContain('sread-result__headline')
+        ->toContain('id="speedReadingResult"')
         ->toContain('sread-word');
 
     expect($boards['uz_syllables'])->toContain('sread-syllable')
