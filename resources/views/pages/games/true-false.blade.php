@@ -25,6 +25,7 @@
     <meta name="twitter:description" content="{{ $seoDescription }}">
     @include('partials.seo-alternates')
     @include('partials.app-icons')
+    @include('partials.service-worker')
 
     @include('partials.analytics-head')
     @include('partials.mathjax-head')

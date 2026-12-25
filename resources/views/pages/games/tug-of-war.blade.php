@@ -33,7 +33,13 @@
     <meta property="twitter:title" content="{{ $seoTitle }}">
     <meta property="twitter:description" content="{{ $seoDescription }}">
     @include('partials.seo-alternates')
+@isset($seo['json_ld'])
+    <script type="application/ld+json">
+        {!! json_encode($seo['json_ld'], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE) !!}
+    </script>
+@endisset
     @include('partials.app-icons')
+    @include('partials.service-worker')
     @include('partials.mathjax-head')
     @include('partials.analytics-head')
 

@@ -220,6 +220,30 @@ class GamePlayController extends Controller
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $demo
+     * @return array<string, mixed>|null
+     */
+    private function demoStructuredData(array $demo, string $canonical, string $locale): ?array
+    {
+        if (! config('edugames.seo.index', false)) {
+            return null;
+        }
+
+        return [
+            '@context' => 'https://schema.org',
+            '@type' => 'Game',
+            'name' => (string) __('games.tug_of_war_title', ['title' => $demo['title']], $locale),
+            'description' => (string) $demo['description'],
+            'url' => Localization::configuredAbsoluteUrl($canonical),
+            'publisher' => [
+                '@type' => 'Organization',
+                'name' => (string) __('seo.site_name', [], $locale),
+            ],
+            'inLanguage' => Localization::normalize((string) $demo['language']),
+        ];
+    }
+
     public function show(Request $request, string $locale, ContentSet $contentSet): View
     {
         $this->authorizeSetAccess($request, $contentSet);
@@ -1000,7 +1024,10 @@ class GamePlayController extends Controller
         $questionLanguageName = (string) config('localization.enabled.'.strtolower((string) $demo['language']).'.native', (string) $demo['language']);
 
         return view('pages.games.tug-of-war', [
-            'seo' => ['description' => (string) $demo['description']],
+            'seo' => [
+                'description' => (string) $demo['description'],
+                'json_ld' => $this->demoStructuredData($demo, $request->url(), $locale),
+            ],
             'title' => __('games.tug_of_war_title', ['title' => $demo['title']]),
             'demoAbout' => [
                 'title' => (string) $demo['title'],

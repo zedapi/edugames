@@ -44,11 +44,13 @@ pass() {
     echo "  ok    $1"
 }
 
-# $1 path, $2 expected Cache-Control substring, $3 "revalidator" | "no-revalidator"
+# $1 path, $2 expected Cache-Control substring, $3 "revalidator" | "no-revalidator",
+# $4 expected Content-Type prefix or "-"
 check() {
     path="$1"
     expected="$2"
     revalidator="${3:-revalidator}"
+    type="${4:--}"
     url="${HOST}${path}"
     CHECKS=$((CHECKS + 1))
 
@@ -78,6 +80,16 @@ check() {
         case "$lowered" in
             *etag:*|*last-modified:*) pass "revalidator present" ;;
             *) fail "neither ETag nor Last-Modified — no 304 responses possible" ;;
+        esac
+    fi
+
+    if [ "$type" != "-" ]; then
+        case "$lowered" in
+            *"content-type: $type"*) pass "content-type: $type" ;;
+            *)
+                actual="$(printf '%s\n' "$lowered" | grep '^content-type:' || true)"
+                fail "content-type expected '$type', got '${actual:-<none>}'"
+                ;;
         esac
     fi
 }
@@ -362,13 +374,15 @@ fi
 media_manifest="$ROOT/public/assets/media-manifest.json"
 
 if [ -f "$media_manifest" ]; then
-    hashed_media="$(tr ',' '\n' <"$media_manifest" | grep -o '"[^"]*\.[0-9a-f]\{8\}\.[a-z0-9]*"' | head -n 1 | tr -d '"')"
+    for extension in mp4 webp; do
+        hashed_media="$(tr ',' '\n' <"$media_manifest" | grep -o '"[^"]*\.[0-9a-f]\{8\}\.'"$extension"'"' | head -n 1 | tr -d '"')"
 
-    if [ -n "$hashed_media" ]; then
-        check "/assets/$hashed_media" "public, max-age=31536000, immutable"
-    else
-        echo "SKIP  hashed media — no hashed entry in public/assets/media-manifest.json" >&2
-    fi
+        if [ -n "$hashed_media" ]; then
+            check "/assets/$hashed_media" "public, max-age=31536000, immutable"
+        else
+            echo "SKIP  hashed media — no hashed .$extension entry in public/assets/media-manifest.json" >&2
+        fi
+    done
 else
     echo "SKIP  hashed media — public/assets/media-manifest.json missing" >&2
 fi
@@ -385,6 +399,7 @@ check "/images/logo/logo-w.png" "public, max-age=86400, s-maxage=604800"
 # blaming this file.
 check "/sw.js" "public, max-age=0, must-revalidate"
 check "/service-worker.js" "public, max-age=0, must-revalidate"
+check "/manifest.webmanifest" "public, max-age=3600" "revalidator" "application/manifest+json"
 check "/bimi/logo.svg" "public, max-age=86400, s-maxage=604800"
 
 # gzip.conf: text compressed at the origin, already-compressed bytes untouched.
