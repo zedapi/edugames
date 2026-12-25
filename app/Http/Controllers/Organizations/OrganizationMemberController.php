@@ -73,7 +73,17 @@ class OrganizationMemberController extends Controller
             ]);
         }
 
-        return back()->with('status', __('organization.flash.invites_sent', ['count' => count($emails)]));
+        if ($issued === []) {
+            throw ValidationException::withMessages(['emails' => __('auth.validation.email_format')]);
+        }
+
+        $sent = count($issued);
+        $response = back()->with('status', __('organization.flash.invites_sent', ['count' => $sent]));
+        $distinct = array_unique(array_map(static fn (string $email): string => strtolower(trim($email)), $emails));
+
+        return count($distinct) > $sent
+            ? $response->withErrors(['emails' => __('auth.validation.email_format')])
+            : $response;
     }
 
     public function revokeInvite(Request $request, string $locale, int $invite): RedirectResponse
