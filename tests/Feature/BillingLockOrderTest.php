@@ -17,13 +17,16 @@ use App\Services\Billing\RefundService;
 use App\Services\Billing\SubscriptionQueue;
 use App\Services\Profile\AccountDeletionService;
 use App\Support\Money;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\Grammars\SQLiteGrammar;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Tests\Feature\Billing\RowLockQueryLog;
 use Tests\Feature\Billing\SubscriptionQueueTestSupport;
 
 uses(RefreshDatabase::class, SubscriptionQueueTestSupport::class);
@@ -69,14 +72,18 @@ function unlockedReads(Closure $action): array
     return $reads->reject(fn (string $sql): bool => str_contains($sql, '/* locked */'))->values()->all();
 }
 
-it('expires pending orders before the closure transaction opens', function (string $door): void {
+it('expires pending orders in a transaction of their own that ends before the account closure begins', function (string $door): void {
     $user = lockBuyer();
     $intent = app(CheckoutService::class)->createIntent($user, 'plus', 'click', null)['intent'];
     $baseline = DB::transactionLevel();
-    $levels = [];
-    DB::listen(function ($query) use (&$levels): void {
-        if (preg_match('/^update "(payment_intents|payments)"/', $query->sql) === 1) {
-            $levels[] = DB::transactionLevel();
+    $opened = 0;
+    $writes = [];
+    Event::listen(TransactionBeginning::class, function () use (&$opened, $baseline): void {
+        $opened += DB::transactionLevel() === $baseline + 1 ? 1 : 0;
+    });
+    DB::listen(function ($query) use (&$writes, &$opened, $baseline): void {
+        if (preg_match('/^update "(payment_intents|payments|users)"/', $query->sql, $table) === 1) {
+            $writes[DB::transactionLevel() > $baseline ? $opened : 0][] = $table[1];
         }
     });
 
@@ -84,10 +91,68 @@ it('expires pending orders before the closure transaction opens', function (stri
         ? app(AdminUserManagementService::class)->softDeleteByAdmin(auth('admin')->user(), $user)
         : app(AccountDeletionService::class)->delete($user);
 
+    $order = collect($writes)->filter(fn (array $tables): bool => in_array('payment_intents', $tables, true));
+    $closure = collect($writes)->filter(fn (array $tables): bool => in_array('users', $tables, true));
+
     expect($intent->fresh()->status)->toBe('expired')
-        ->and($levels)->not->toBeEmpty()
-        ->and(array_unique($levels))->toBe([$baseline]);
+        ->and($intent->payment->fresh()->status)->toBe(PaymentStatus::Expired)
+        ->and($order->values()->all())->toBe([['payment_intents', 'payments']])
+        ->and($order->keys()->first())->toBeGreaterThan(0)
+        ->and($closure)->not->toBeEmpty()
+        ->and($closure->keys()->min())->toBeGreaterThan($order->keys()->first());
 })->with(['self', 'admin']);
+
+function expiringOrder(string $path): array
+{
+    $user = lockBuyer();
+    $intent = app(CheckoutService::class)->createIntent($user, 'plus', 'click', null)['intent']->fresh();
+    $service = app(CheckoutService::class);
+
+    if ($path === 'campaign') {
+        $intent->forceFill(['metadata' => array_merge((array) $intent->metadata, ['campaign_discount_minor' => 100])])->save();
+        $keep = $service->createIntent($user, 'plus', 'click', null)['intent']->fresh();
+    }
+
+    if ($path === 'overdue') {
+        $intent->forceFill(['expires_at' => now()->subMinute()])->save();
+    }
+
+    return [$intent, match ($path) {
+        'closed account' => fn () => $service->expireOrdersFor((int) $user->getKey()),
+        'campaign' => fn () => (new ReflectionMethod($service, 'expireOtherPendingCampaignIntents'))->invoke($service, $user, $keep),
+        'overdue' => fn () => $service->expirePendingIntents(),
+    }];
+}
+
+it('keeps an order open when its payment cannot be expired with it', function (string $path): void {
+    [$intent, $expire] = expiringOrder($path);
+    DB::statement('CREATE TRIGGER refuse_payment_expiry BEFORE UPDATE OF status ON payments BEGIN SELECT RAISE(ABORT, \'payment write failed\'); END');
+
+    expect($expire)->toThrow(QueryException::class, 'payment write failed');
+    DB::statement('DROP TRIGGER refuse_payment_expiry');
+
+    expect($intent->fresh()->status)->toBe('pending')
+        ->and($intent->payment->fresh()->status)->toBe(PaymentStatus::Pending);
+
+    $expire();
+
+    expect($intent->fresh()->status)->toBe('expired')
+        ->and($intent->payment->fresh()->status)->toBe(PaymentStatus::Expired);
+})->with(['closed account', 'campaign', 'overdue']);
+
+it('locks the payment before it expires the order', function (string $path): void {
+    [$intent, $expire] = expiringOrder($path);
+
+    $statements = RowLockQueryLog::capture($expire);
+
+    $paymentLock = collect($statements)->search(fn (string $sql): bool => str_contains($sql, 'from "payments"') && str_contains($sql, RowLockQueryLog::MARKER));
+    $orderWrite = collect($statements)->search(fn (string $sql): bool => str_starts_with($sql, 'update "payment_intents"'));
+
+    expect($intent->fresh()->status)->toBe('expired')
+        ->and($paymentLock)->toBeInt()
+        ->and($orderWrite)->toBeInt()
+        ->and($paymentLock)->toBeLessThan($orderWrite);
+})->with(['closed account', 'campaign', 'overdue']);
 
 it('asks for three attempts and settles the same on a second run', function (): void {
     $user = lockBuyer();
