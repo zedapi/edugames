@@ -343,7 +343,7 @@ return [
     'copy_failed' => 'Action could not be completed.',
     'no_description' => 'No description has been added yet.',
     'unknown_author' => 'Unknown author',
-    'deleted_author' => 'Deleted user',
+    'deleted_author' => 'Community material',
     'coming_soon_title' => 'Coming soon',
     'coming_soon_text' => 'More game types are being prepared.',
 

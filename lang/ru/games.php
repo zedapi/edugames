@@ -351,7 +351,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'copy_failed' => 'Не удалось выполнить действие.',
     'no_description' => 'Краткое описание пока не добавлено.',
     'unknown_author' => 'Неизвестный автор',
-    'deleted_author' => 'Удалённый пользователь',
+    'deleted_author' => 'Материал сообщества',
     'coming_soon_title' => 'Скоро',
     'coming_soon_text' => 'Готовятся новые типы игр.',
     'by_author' => 'Автор: :name',

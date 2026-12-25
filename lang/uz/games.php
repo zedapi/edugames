@@ -343,7 +343,7 @@ return [
     'copy_failed' => "Amalni bajarib bo'lmadi.",
     'no_description' => 'Qisqacha tavsif kiritilmagan.',
     'unknown_author' => "Noma'lum muallif",
-    'deleted_author' => "O'chirilgan foydalanuvchi",
+    'deleted_author' => 'Hamjamiyat materiali',
     'coming_soon_title' => 'Tez orada',
     'coming_soon_text' => "Yangi o'yin turlari tayyorlanmoqda. Kuzatib boring!",
 
