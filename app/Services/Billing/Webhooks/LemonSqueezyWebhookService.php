@@ -1800,6 +1800,12 @@ class LemonSqueezyWebhookService
         }
 
         $charged = (int) $payment->amount_minor;
+        $orderTotal = $this->minorValue($attributes['total'] ?? null);
+        $taxOnTop = ($attributes['tax_inclusive'] ?? null) === false && ($this->minorValue($attributes['tax'] ?? null) ?? 0) > 0;
+
+        if ($taxOnTop && $amountMinor > 0 && $amountMinor < (int) $orderTotal) {
+            return max(1, intdiv($amountMinor * $charged, (int) $orderTotal));
+        }
 
         if ($amountMinor > $charged) {
             Log::error('lemon_squeezy.refund_amount_clamped', [
@@ -1817,8 +1823,6 @@ class LemonSqueezyWebhookService
 
             return $charged;
         }
-
-        $orderTotal = $this->minorValue($attributes['total'] ?? null);
 
         // A converted total can land a few tiyin under the charge; refunding all of it is a full refund.
         if ($orderTotal !== null && $orderTotal > 0 && $amountMinor >= $orderTotal) {
