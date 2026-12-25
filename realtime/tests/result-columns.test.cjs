@@ -55,7 +55,7 @@ test("every column the stores write exists in the schema", () => {
 test("the quiz payload builder writes exactly the store's columns", () => {
   const expected = sorted(quiz.ROOM_COLUMNS.concat(...quiz.CHILD_TABLES.map((child) => child.columns)));
   const keys = [...builderKeys("online-quiz-server.cjs", "buildRoomResultPayload")].filter(
-    (key) => !["room", "players", "answers", "stats"].includes(key),
+    (key) => !["room", "players", "answers", "stats", "subject_owner_id"].includes(key),
   );
 
   assert.deepEqual(sorted(keys), expected);

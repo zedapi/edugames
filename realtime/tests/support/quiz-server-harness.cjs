@@ -79,6 +79,7 @@ function loadQuizServer(options = {}) {
         // reddens the case that needs it instead of being covered by the fixture
         return [[selected(sql, {
           id: subject.id,
+          user_id: subject.ownerId,
           name: subject.name,
           language: "uz",
           config: subject.config || "{}",
@@ -289,6 +290,7 @@ function loadQuizServer(options = {}) {
   return {
     clock,
     logs,
+    emitted,
     exits,
     broken,
     connect,

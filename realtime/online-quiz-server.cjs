@@ -1158,7 +1158,7 @@ async function loadSubjectAndQuestions(userId, subjectId, minQuestions) {
   if (!uid || !sid) return null;
 
   const [subjectRows] = await dbPool.execute(
-    "SELECT s.id, s.name, s.language, s.config, s.visibility, m.uuid AS cover_uuid, m.disk AS cover_disk, m.metadata AS cover_metadata " +
+    "SELECT s.id, s.user_id, s.name, s.language, s.config, s.visibility, m.uuid AS cover_uuid, m.disk AS cover_disk, m.metadata AS cover_metadata " +
       "FROM online_quiz_subjects s " +
       "LEFT JOIN media_assets m ON m.id = s.cover_media_id " +
       "WHERE s.id = ? AND s.is_active = 1 AND (s.user_id = ? OR s.visibility = 'public') LIMIT 1",
@@ -1226,6 +1226,7 @@ async function loadSubjectAndQuestions(userId, subjectId, minQuestions) {
 
   return {
     id: toInt(subject.id, 0, 1),
+    ownerId: toInt(subject.user_id, 0, 0),
     name: String(subject.name || "Mavzu"),
     locale: subjectLocale,
     coverUuid,
@@ -1268,6 +1269,7 @@ function makeRoom(pin, hostSession, hostName, subjectData) {
     updatedAt: createdAt,
     lastHostActionAt: createdAt,
     subjectId: subjectData.id,
+    subjectOwnerId: subjectData.ownerId,
     subjectName: subjectData.name,
     questions: subjectData.questions,
     hostUserId: hostSession.uid,
@@ -1807,6 +1809,7 @@ function buildRoomResultPayload(room) {
     room: {
       room_pin: room.pin,
       subject_id: room.subjectId,
+      subject_owner_id: room.subjectOwnerId > 0 ? room.subjectOwnerId : null,
       subject_name: room.subjectName,
       host_user_id: room.hostUserId > 0 ? room.hostUserId : null,
       host_name: room.host.nickname,
