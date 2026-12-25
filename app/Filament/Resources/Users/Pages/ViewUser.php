@@ -969,12 +969,7 @@ class ViewUser extends ViewRecord
 
     private function translateUserAuditAction(?string $action): ?string
     {
-        $normalized = trim((string) $action);
-        $key = 'admin.audit.user_actions.'.$normalized;
-
-        return $normalized !== '' && Lang::has($key)
-            ? __($key)
-            : $this->translateAuditAction($action);
+        return __('admin.audit.user_actions')[trim((string) $action)] ?? $this->translateAuditAction($action);
     }
 
     private function translateAuditAction(?string $action): ?string
@@ -985,11 +980,8 @@ class ViewUser extends ViewRecord
             return null;
         }
 
-        $key = 'admin.audit.actions.'.$normalized;
-
-        return Lang::has($key)
-            ? __($key)
-            : Str::of($normalized)
+        return __('admin.audit.actions')[$normalized]
+            ?? Str::of($normalized)
                 ->replace(['.', '-', '_'], ' ')
                 ->headline()
                 ->value();
