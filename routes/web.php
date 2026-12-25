@@ -994,7 +994,7 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->name('games.speed-reading.probes.store');
 
     Route::patch('/games/speed-reading/{passage}/probes/{probe:public_id}', [SpeedReadingController::class, 'correctProbe'])
-        ->middleware(['auth', 'games.refusals:speed-reading,correction', 'throttle:games.play'])
+        ->middleware(['auth', 'impersonation.critical', 'games.refusals:speed-reading,correction', 'throttle:games.play'])
         ->whereUuid(['passage', 'probe'])
         ->name('games.speed-reading.probes.correct');
 

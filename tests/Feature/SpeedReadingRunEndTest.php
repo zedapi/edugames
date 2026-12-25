@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AdminAuditLog;
 use App\Models\ReadingPassage;
 use App\Models\ReadingProbe;
 use App\Models\User;
@@ -287,6 +288,41 @@ it('refuses a correction that is not the reader\'s, late, or incomplete', functi
     $late = runEndCorrect($passage, $probe, runEndMarks(5))->assertStatus(403)->assertJsonPath('code', 'reading_correction_closed');
     expect($late->json('message'))->toContain('30 daqiqa')
         ->and(ReadingProbe::query()->sole()->getAttributes())->toBe($stored);
+});
+
+it('keeps an administrator who has entered as a user from rewriting that user\'s result', function (): void {
+    $reader = User::factory()->create();
+    $this->actingAs($reader);
+    $passage = runEndPassage();
+    $probe = (string) runEndSubmit($passage, runEndStart($passage), runEndMarks(10))->assertOk()->json('data.probe_id');
+    $stored = ReadingProbe::query()->sole()->getAttributes();
+    $administrator = User::factory()->create();
+
+    $this->withSession([
+        'admin.impersonator_id' => $administrator->getKey(),
+        'admin.impersonator_name' => $administrator->name,
+        'admin.impersonation_target_id' => $reader->getKey(),
+    ]);
+    runEndCorrect($passage, $probe, runEndMarks(5))->assertForbidden();
+
+    expect(ReadingProbe::query()->sole()->getAttributes())->toBe($stored)
+        ->and(AdminAuditLog::query()->where('action', 'user.impersonation_critical_action_blocked')->count())->toBe(1);
+
+    $this->withSession(['admin.impersonator_id' => null]);
+    runEndCorrect($passage, $probe, runEndMarks(5))->assertOk();
+    expect(ReadingProbe::query()->sole()->correct_count)->toBe(5);
+});
+
+it('answers a list longer than a passage can be without reading its marks', function (): void {
+    $this->actingAs(User::factory()->create());
+    $passage = runEndPassage();
+    $token = runEndStart($passage);
+    $probe = (string) runEndSubmit($passage, $token, runEndMarks(10))->assertOk()->json('data.probe_id');
+    $unreadable = array_fill(0, ReadingPassageText::MAX_WORDS + 1, ['index' => 'x']);
+
+    expect(array_keys(runEndSubmit($passage, runEndStart($passage), $unreadable)->assertStatus(422)->json('errors')))->toBe(['marks'])
+        ->and(array_keys(runEndCorrect($passage, $probe, $unreadable)->assertStatus(422)->json('errors')))->toBe(['marks'])
+        ->and(runEndCorrect($passage, $probe, array_slice($unreadable, 1))->assertStatus(422)->json('errors'))->toHaveKey('marks.0.index');
 });
 
 it('corrects nothing on a passage the reader may no longer read', function (): void {
