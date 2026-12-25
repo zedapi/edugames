@@ -64,13 +64,6 @@ jobs:
     env:
       # The port the served copy binds in place of :443; see "Check nginx snippets".
       CI_TLS_PORT: 8443
-    # The shipped fragments this job parses and serves bind :443 on the runner host, so two
-    # runs at once leave the second with "Address already in use" and a red gate that says
-    # nothing about the change. One at a time across the repository, queued and not cancelled.
-    concurrency:
-      group: deploy-artefacts-nginx
-      cancel-in-progress: false
-
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

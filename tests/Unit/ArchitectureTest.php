@@ -215,3 +215,16 @@ it('keeps app/Enums to enums', function (): void {
 
     expect(array_values($other))->toBe([]);
 });
+
+it('registers no Filament export or import while the spreadsheet package is not installed', function (): void {
+    $composer = json_decode((string) file_get_contents(architectureRoot().'/composer.json'), true, 512, JSON_THROW_ON_ERROR);
+    $replaced = isset($composer['replace']['openspout/openspout']);
+    $forbidden = [];
+
+    foreach (['ExportAction', 'ExportBulkAction', 'Exports', 'ImportAction', 'Imports'] as $name) {
+        $forbidden[] = 'Filament\Actions\\'.$name;
+        $forbidden[] = 'Actions\\'.$name;
+    }
+
+    expect($replaced ? architectureViolations('app', $forbidden) : [])->toBe([]);
+});
