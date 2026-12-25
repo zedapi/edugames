@@ -978,7 +978,7 @@ describe('tug-of-war result outbox zero-loss paths', () => {
         [
             'cacheElements', 'setupModeUi', 'setupSetupWizard', 'setupTeamNameInputs', 'setupEventListeners',
             'setupSecurityMeasures', 'disableCopyPaste', 'enableNativeSelection', 'setupViewControls',
-            'warmUpFeedbackAudio', 'refreshI18nUi', 'showSetupDialog', 'resetGame', 'fitBoardToViewport',
+            'refreshI18nUi', 'showSetupDialog', 'resetGame', 'fitBoardToViewport',
             'autoFitAllProblemTexts',
         ].forEach((name) => {
             game[name] = () => {};

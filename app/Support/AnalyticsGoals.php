@@ -41,7 +41,7 @@ class AnalyticsGoals
             return;
         }
 
-        if (AdsVisibility::requestCarriesCredential()) {
+        if (CredentialPages::requestCarriesCredential()) {
             return;
         }
 
