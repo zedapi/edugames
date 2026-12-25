@@ -200,6 +200,7 @@ return [
     ],
     'subscription' => [
         'cancel_scheduled' => 'Automatic renewal was stopped. The current plan period is not affected.',
+        'cancel_done' => 'Automatic renewal of the :plan plan was stopped. The current plan period is not affected.',
         'cancel_required' => 'The payment provider manages this subscription. Use the cancel action to stop it.',
         'title' => 'Automatic renewal',
         'renews_on' => 'Next charge on :date',

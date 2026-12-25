@@ -48,7 +48,7 @@ class LemonSqueezySubscriptionController extends Controller
         $subscription = $this->ownedProviderSubscription($request);
 
         if ((bool) $subscription->cancel_at_period_end) {
-            return back()->with('success', __('billing.subscription.cancel_scheduled'));
+            return back()->with('success', $this->renewalStoppedMessage($subscription));
         }
 
         if (! $cancellations->stopAtProvider($subscription)) {
@@ -69,7 +69,14 @@ class LemonSqueezySubscriptionController extends Controller
             'provider' => 'lemon_squeezy',
         ]);
 
-        return back()->with('success', __('billing.subscription.cancel_scheduled'));
+        return back()->with('success', $this->renewalStoppedMessage($subscription));
+    }
+
+    private function renewalStoppedMessage(Subscription $subscription): string
+    {
+        return __('billing.subscription.cancel_done', [
+            'plan' => $subscription->plan?->name ?: __('billing.unknown_plan'),
+        ]);
     }
 
     private function ownedProviderSubscription(Request $request): Subscription

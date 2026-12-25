@@ -598,7 +598,7 @@ it('stops the renewal for the buyer when the subscription has already ended at t
     $row = closureRow();
 
     buyerStopsRenewal($row, 422, 200, $state)
-        ->assertSessionHas('success', __('billing.subscription.cancel_scheduled', [], 'uz'))
+        ->assertSessionHas('success', "PREMIUM tarifining avtomatik uzaytirilishi to'xtatildi. Joriy tarif muddati o'zgarmaydi.")
         ->assertSessionMissing('error');
 
     $fresh = $row->fresh();

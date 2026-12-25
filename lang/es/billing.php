@@ -200,6 +200,7 @@ return [
     ],
     'subscription' => [
         'cancel_scheduled' => 'La renovación automática se ha detenido. El periodo del plan actual no cambia.',
+        'cancel_done' => 'La renovación automática del plan :plan se ha detenido. El periodo del plan actual no cambia.',
         'cancel_required' => 'El proveedor de pago gestiona esta suscripción. Usa la acción de cancelar para detenerla.',
         'title' => 'Renovación automática',
         'renews_on' => 'Próximo cobro el :date',
