@@ -1,5 +1,6 @@
 .view-controls.view-controls--card,
 .tug-audio-drawer--card {
+  --gvc-gap: 12px;
   --gvc-fg: var(--color-brand-500, #465fff);
   --gvc-radius: 12px;
   --gvc-radius-sm: 12px;
