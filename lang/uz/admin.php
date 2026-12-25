@@ -822,6 +822,7 @@ return [
             'user_erased' => "Yopilgan hisob tiklash muddati tugagach butunlay o'chirildi.",
             'user_verified' => 'Foydalanuvchi tasdiqlandi.',
             'user_unverified' => 'Tasdiq belgisi olib tashlandi.',
+            'notification_updated' => 'Yuborilgan bildirishnoma tahrirlandi.',
         ],
         'actions' => [
             'settings.updated' => 'Sozlamalar yangilandi',
@@ -851,6 +852,7 @@ return [
             'user.unbanned' => 'Ban yechildi',
             'user.unverified' => 'Tasdiq olib tashlandi',
             'user.verified' => 'Tasdiq berildi',
+            'notification.updated' => 'Bildirishnoma tahrirlandi',
         ],
         'user_actions' => [
             'auth.login.success' => 'Tizimga kirdi',

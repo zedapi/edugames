@@ -822,6 +822,7 @@ return [
             'user_erased' => 'The closed account was erased after its restore window.',
             'user_verified' => 'The user was verified.',
             'user_unverified' => 'The verification badge was removed.',
+            'notification_updated' => 'A sent notification was edited.',
         ],
         'actions' => [
             'settings.updated' => 'Settings updated',
@@ -851,6 +852,7 @@ return [
             'user.unbanned' => 'Unbanned',
             'user.unverified' => 'Verification removed',
             'user.verified' => 'Verified',
+            'notification.updated' => 'Notification edited',
         ],
         'user_actions' => [
             'auth.login.success' => 'Signed in',

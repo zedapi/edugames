@@ -4,11 +4,13 @@ namespace App\Filament\Resources\Notifications\Pages;
 
 use App\Filament\Resources\Notifications\NotificationResource;
 use App\Models\Notification;
+use App\Services\Admin\AdminAuditLogService;
 use App\Services\Blog\BlogContentSanitizer;
 use App\Support\NotificationLink;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class EditNotification extends EditRecord
@@ -84,10 +86,51 @@ class EditNotification extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        $record->fill($data);
-        $record->save();
+        /** @var Notification $record */
+        return DB::transaction(function () use ($record, $data): Notification {
+            $before = $this->visibleFields($record);
 
-        return $record;
+            $record->fill($data);
+            $record->save();
+
+            $this->recordAudit($record, $before, $this->visibleFields($record));
+
+            return $record;
+        });
+    }
+
+    private function visibleFields(Notification $record): array
+    {
+        return [
+            'template' => (string) data_get($record->params, 'template.key', 'general'),
+            ...$record->only(['type', 'title', 'link', 'message']),
+        ];
+    }
+
+    private function recordAudit(Notification $record, array $before, array $after): void
+    {
+        $changed = array_filter(
+            $after,
+            fn (mixed $value, string $field): bool => $value !== $before[$field],
+            ARRAY_FILTER_USE_BOTH,
+        );
+
+        if ($changed === []) {
+            return;
+        }
+
+        app(AdminAuditLogService::class)->record(
+            NotificationResource::currentActor(),
+            null,
+            'notification.updated',
+            __('admin.audit.summaries.notification_updated'),
+            before: array_intersect_key($before, $changed),
+            after: $changed,
+            context: [
+                'notification_id' => $record->getKey(),
+                'sender_id' => $record->sender_id,
+            ],
+        );
     }
 
     protected function getRedirectUrl(): string
