@@ -1737,7 +1737,7 @@ class CheckoutService
         return (bool) data_get($intent->metadata, 'charge_pending') && $this->chargeIsStale($intent);
     }
 
-    public function heldRenewalStoredClickId(Payment $payment): string
+    public function storedClickPaymentId(Payment $payment): string
     {
         return trim((string) (data_get($payment->intent?->metadata, 'click_payment_id') ?: $payment->external_transaction_id));
     }
@@ -1757,7 +1757,7 @@ class CheckoutService
             throw ValidationException::withMessages(['outcome' => __('admin.payments.resolve_held_renewal_not_held')]);
         }
 
-        $storedId = $this->heldRenewalStoredClickId($payment);
+        $storedId = $this->storedClickPaymentId($payment);
         $lookupDays = [];
         $click = $this->lookUpCardCharge($intent, $storedId, $this->chargeAttemptedAt($intent), now()->toImmutable(), $lookupDays);
         $unansweredDays = [];

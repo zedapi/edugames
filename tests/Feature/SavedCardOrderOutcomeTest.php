@@ -8,6 +8,7 @@ use App\Models\Payment;
 use App\Models\PaymentIntent;
 use App\Models\PaymentMethod;
 use App\Models\PaymentProvider;
+use App\Models\PaymentTransaction;
 use App\Models\Plan;
 use App\Models\PremiumOffer;
 use App\Models\PremiumOfferCampaign;
@@ -16,6 +17,7 @@ use App\Models\PromoCodeRedemption;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Models\UserAuditLog;
+use App\Models\WebhookEvent;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PremiumOfferCheckoutContext;
 use App\Support\Money;
@@ -588,4 +590,102 @@ it('still answers the provider when the failure notice cannot be written', funct
 
     Exceptions::assertReported(RuntimeException::class);
     expect($order->fresh()->status)->toBe('cancelled');
+});
+
+function completeAuditStatus(): string
+{
+    return (string) WebhookEvent::query()->where('external_event_id', 'like', 'click:1:%')->sole()->status;
+}
+
+it('accepts a completion of the very payment that already settled the order', function (int $directStatus): void {
+    $prepareId = null;
+    savedCardGateway(function ($request) use (&$prepareId, $directStatus) {
+        $prepareId = clickPrepares(chargedIntent($request));
+
+        return Http::response(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => $directStatus]);
+    }, fn () => Http::response(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => 2]));
+    payWithSavedCard($this->buyer)->assertOk();
+    $this->travel(3)->minutes();
+    $this->artisan('billing:reconcile-card-charges')->assertExitCode(0);
+    $order = savedCardOrders($this->buyer)->sole();
+    $period = Subscription::query()->where('user_id', $this->buyer->getKey())->where('source', 'payment')->sole()->current_period_ends_at;
+    expect($order->status)->toBe('paid');
+
+    clickCompletesWith($order, $prepareId, 0, ['click_paydoc_id' => 5346])
+        ->assertJsonPath('error', 0)
+        ->assertJsonPath('merchant_confirm_id', $order->payment->getKey());
+
+    expect(PaymentTransaction::query()->sole()->status)->toBe('paid')
+        ->and(completeAuditStatus())->toBe('processed')
+        ->and(Payment::query()->where('user_id', $this->buyer->getKey())->count())->toBe(1)
+        ->and(Subscription::query()->where('user_id', $this->buyer->getKey())->where('source', 'payment')->sole()->current_period_ends_at->equalTo($period))->toBeTrue();
+})->with(['settled by the direct answer' => 2, 'settled by reconciliation' => 1]);
+
+it('still refuses a completion of any other payment for a paid order', function (int|string $paydocId, ?string $storedId): void {
+    $prepareId = null;
+    savedCardGateway(function ($request) use (&$prepareId) {
+        $prepareId = clickPrepares(chargedIntent($request));
+
+        return Http::response(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => 2]);
+    });
+    payWithSavedCard($this->buyer)->assertOk()->assertJsonPath('status', 'paid');
+    $order = savedCardOrders($this->buyer)->sole();
+    $order->payment->forceFill(['external_transaction_id' => $storedId])->save();
+
+    clickCompletesWith($order, $prepareId, 0, ['click_paydoc_id' => $paydocId])->assertJsonPath('error', -4);
+
+    expect(PaymentTransaction::query()->sole()->status)->toBe('prepared')
+        ->and(completeAuditStatus())->toBe('ignored');
+})->with([
+    'another id' => [5347, '5346'],
+    'no id on either side' => ['', null],
+]);
+
+it('refuses a second completion on the hosted rail even with a matching payment id', function (): void {
+    $order = app(CheckoutService::class)->createIntent($this->buyer, 'premium', 'click', null)['intent']->fresh();
+    $reference = ['merchant_trans_id' => data_get($order->metadata, 'merchant_reference')];
+    $prepareId = clickPrepares($order, $reference);
+    app(CheckoutService::class)->confirmPaid($order, '5346', []);
+
+    clickCompletesWith($order, $prepareId, 0, $reference + ['click_paydoc_id' => 5346])->assertJsonPath('error', -4);
+
+    expect(PaymentTransaction::query()->sole()->status)->toBe('prepared');
+});
+
+it('settles an order from the callbacks that arrive during the charge', function (): void {
+    savedCardGateway(function ($request) {
+        $intent = chargedIntent($request);
+        clickCompletesWith($intent, clickPrepares($intent), 0)->assertJsonPath('error', 0);
+
+        return Http::response(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => 2]);
+    });
+
+    payWithSavedCard($this->buyer)->assertOk()->assertJsonPath('status', 'paid');
+    $order = savedCardOrders($this->buyer)->sole();
+
+    expect($order->payment->external_transaction_id)->toBe('40077')
+        ->and(PaymentTransaction::query()->sole()->status)->toBe('paid')
+        ->and(completeAuditStatus())->toBe('processed')
+        ->and(failureNotices($this->buyer))->toBe(0)
+        ->and(chargedAuditRows($this->buyer))->toBe(1)
+        ->and(Subscription::query()->where('user_id', $this->buyer->getKey())->where('source', 'payment')->sole()->auto_renew)->toBeTrue();
+});
+
+it('recognises the payment id a held order was given after a callback settled it', function (): void {
+    $prepareIds = [];
+    savedCardGateway(function ($request) use (&$prepareIds) {
+        foreach ([40077, 40078] as $transactionId) {
+            $prepareIds[$transactionId] = clickPrepares(chargedIntent($request), ['click_trans_id' => $transactionId]);
+        }
+
+        return Http::response(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => 1]);
+    });
+    payWithSavedCard($this->buyer)->assertOk()->assertJsonPath('status', 'pending');
+    $order = savedCardOrders($this->buyer)->sole();
+
+    clickCompletesWith($order, $prepareIds[40077], 0)->assertJsonPath('error', 0);
+    clickCompletesWith($order, $prepareIds[40078], 0, ['click_trans_id' => 40078])->assertJsonPath('error', 0);
+
+    expect($order->payment->fresh()->external_transaction_id)->toBe('40077')
+        ->and(PaymentTransaction::query()->pluck('status', 'external_id')->all())->toBe([40077 => 'paid', 40078 => 'paid']);
 });
