@@ -35,7 +35,7 @@
             --tf-zoom: 1;
             --tf-stage-pad-y: 16px;
             --tf-stage-w: calc(100vw / var(--tf-zoom));
-            --tf-stage-h: calc((100svh - var(--tf-navbar-block)) / var(--tf-zoom));
+            --tf-stage-h: calc((100svh - var(--tf-navbar-block) - var(--app-cookie-consent-reserve, 0px)) / var(--tf-zoom));
             --tf-card-w: 860px;
             --tf-card-h: 680px;
             --tf-card-bg: var(--white);
