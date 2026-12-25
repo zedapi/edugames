@@ -1300,7 +1300,7 @@ return [
             'lemon_squeezy.webhook_refused' => 'Lemon Squeezy yetkazishi rad etildi',
             'lemon_squeezy.api_call_failed' => 'Provayder so\'rovni rad etdi',
             'billing.lemon_squeezy.provider_cancel_failed' => 'Provayderda bekor qilib bo\'lmadi',
-            'billing.lemon_squeezy.local_time_overwritten' => 'Provayder xaridi mahalliy muddat ustiga yozildi',
+            'billing.lemon_squeezy.local_time_overwritten' => 'Xalqaro obuna olinganda eski tarifning qolgan kunlari yo\'qoldi',
             'lemon_squeezy.api_call_unreachable' => 'Provayderga ulanib bo\'lmadi',
         ],
     ],
