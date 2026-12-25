@@ -2974,6 +2974,51 @@ html.dark .lang-menu .lang-btn.active {
 
 #startScreen button:focus-visible { outline: 3px solid #9cb9ff; outline-offset: 2px; }
 
+html.dark #startScreen .start-modal {
+  --setup-brand-soft: rgba(37, 99, 235, 0.18);
+  --setup-brand-border: rgba(96, 165, 250, 0.45);
+  border-color: var(--surface-border);
+}
+html.dark #startScreen .setup-header,
+html.dark #startScreen .setup-nav { border-color: var(--surface-border); }
+html.dark #startScreen .start-modal h2,
+html.dark #startScreen .setup-step h3,
+html.dark #startScreen .op-text,
+html.dark #startScreen .digit-range { color: var(--text-primary); }
+html.dark #startScreen .setup-header p,
+html.dark #startScreen .setup-hint,
+html.dark #startScreen .stepper-label,
+html.dark #startScreen .digit-label,
+html.dark #startScreen .difficulty-btn > svg,
+html.dark #startScreen .demo-about__lead,
+html.dark #startScreen .demo-about__options,
+html.dark #startScreen .demo-about__chevron { color: var(--text-secondary); }
+html.dark #startScreen .setup-header__icon { color: #93c5fd; box-shadow: inset 0 0 0 1px var(--setup-brand-border); }
+html.dark #startScreen .setup-section-title,
+html.dark #startScreen .demo-about__summary-icon,
+html.dark #startScreen .vs-divider,
+html.dark #startScreen .stepper-item.done .stepper-dot,
+html.dark #startScreen .stepper-item.active .stepper-label,
+html.dark #startScreen .difficulty-btn.active > svg,
+html.dark #startScreen .operation-btn.active .op-symbol,
+html.dark #startScreen .digit-btn.active .digit-range { color: #93c5fd; }
+html.dark #startScreen .vs-divider { border-color: var(--setup-brand-border); }
+html.dark #startScreen .stepper-item:not(.active, .done) .stepper-dot { border-color: var(--surface-border); background: var(--surface-inset); color: var(--text-secondary); }
+html.dark #startScreen .stepper-line:not(.done) { background: var(--surface-border); }
+html.dark #startScreen .difficulty-btn:not(.active),
+html.dark #startScreen .operation-btn:not(.active),
+html.dark #startScreen .demo-about { border-color: var(--surface-border); background: var(--surface-inset); }
+html.dark #startScreen .difficulty-btn { color: var(--text-primary); }
+html.dark #startScreen .difficulty-btn:not(.active):hover,
+html.dark #startScreen .operation-btn:not(.active):hover { border-color: var(--setup-brand-border); background: var(--surface-muted); }
+html.dark #startScreen .op-symbol { background: var(--surface-muted); color: var(--text-primary); }
+html.dark #startScreen .team-box { background: var(--surface-inset); }
+html.dark #startScreen .team-box input { border-color: rgba(158, 180, 214, 0.6); background: var(--bg-secondary); color: var(--text-primary); }
+html.dark #startScreen .team-box input::placeholder { color: var(--text-secondary); }
+html.dark #startScreen .team-box input:focus { border-color: #9cb9ff; box-shadow: 0 0 0 3px rgba(156, 185, 255, 0.35); }
+html.dark #startScreen .setup-nav .secondary-btn { border-color: var(--surface-border); background: var(--surface-inset); color: var(--text-primary); }
+html.dark #startScreen .demo-about__summary:focus-visible { outline-color: #9cb9ff; }
+
 @media (max-width: 480px) {
   #startScreen .start-modal { width: 94vw; padding: 0 16px 16px; border-radius: 16px; }
   #startScreen .setup-header { margin: 0 -16px 20px; padding: 14px 16px; }
