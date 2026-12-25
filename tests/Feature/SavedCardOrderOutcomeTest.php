@@ -12,6 +12,8 @@ use App\Models\PaymentMethod;
 use App\Models\PaymentProvider;
 use App\Models\PaymentTransaction;
 use App\Models\Plan;
+use App\Models\PlanPriceCampaign;
+use App\Models\PlanPriceCampaignHold;
 use App\Models\PremiumOffer;
 use App\Models\PremiumOfferCampaign;
 use App\Models\PromoCode;
@@ -26,6 +28,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
+use App\Services\Billing\PlanPriceCampaignService;
 use App\Services\Billing\PremiumOfferCheckoutContext;
 use App\Support\Money;
 use Database\Seeders\PlansSeeder;
@@ -933,4 +936,70 @@ it('decides from the loaded row that an ordinary open order is not held', functi
 
     expect(app(CheckoutService::class)->heldCardOrder($payment))->toBeNull()
         ->and(DB::getQueryLog())->toBe([]);
+});
+
+function campaignPriced(User $user, string $plan): void
+{
+    $campaign = PlanPriceCampaign::query()->firstOrCreate(['plan_id' => Plan::query()->where('code', $plan)->value('id')], [
+        'name' => 'Launch',
+        'amount_minor' => 1_900_000,
+        'starts_at' => now()->subHour(),
+        'ends_at' => now()->addDay(),
+        'hold_minutes' => 10,
+        'is_active' => true,
+    ]);
+    PlanPriceCampaignHold::query()->create([
+        'user_id' => $user->getKey(),
+        'campaign_id' => $campaign->getKey(),
+        'started_at' => now(),
+        'expires_at' => now()->addMinutes(10),
+        'lapsed_on' => app(PlanPriceCampaignService::class)->localDay(),
+    ]);
+}
+
+it('leaves one payable campaign-priced order when the saved card is charged', function (): void {
+    $statuses = [];
+    $hosted = null;
+    savedCardGateway(function () use (&$statuses, &$hosted) {
+        $statuses = [$hosted->fresh()->status, $hosted->payment->fresh()->status->value];
+
+        return Http::response(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => 2]);
+    });
+    $other = User::factory()->create(['email_verified_at' => now()]);
+    campaignPriced($this->buyer, 'plus');
+    campaignPriced($other, 'plus');
+    $order = fn (User $user, string $plan): PaymentIntent => app(CheckoutService::class)->createIntent($user, $plan, 'click', null)['intent']->fresh(['payment']);
+    $listPriced = $order($this->buyer, 'premium');
+    $hosted = $order($this->buyer, 'plus');
+    $foreign = $order($other, 'plus');
+
+    payWithSavedCard($this->buyer, 'plus')->assertOk()->assertJsonPath('status', 'paid');
+
+    expect((int) data_get($hosted->metadata, 'campaign_discount_minor'))->toBeGreaterThan(0)
+        ->and($statuses)->toBe(['expired', 'expired'])
+        ->and(savedCardOrders($this->buyer)->last()->status)->toBe('paid')
+        ->and($listPriced->fresh()->status)->toBe('pending')
+        ->and($foreign->fresh()->status)->toBe('pending');
+});
+
+it('keeps a held campaign-priced order when the saved card pays for another plan', function (): void {
+    savedCardGateway(savedCardAnswer(1));
+    campaignPriced($this->buyer, 'plus');
+    campaignPriced($this->buyer, 'premium');
+    payWithSavedCard($this->buyer, 'plus')->assertOk()->assertJsonPath('status', 'pending');
+
+    payWithSavedCard($this->buyer, 'premium')->assertOk()->assertJsonPath('status', 'pending');
+
+    expect(savedCardOrders($this->buyer)->pluck('status')->all())->toBe(['pending', 'pending'])
+        ->and(savedCardPaymentRequests())->toBe(2);
+});
+
+it('keeps a campaign-priced order when the saved card pays a list price', function (): void {
+    savedCardGateway(savedCardAnswer(2));
+    campaignPriced($this->buyer, 'plus');
+    $hosted = app(CheckoutService::class)->createIntent($this->buyer, 'plus', 'click', null)['intent'];
+
+    payWithSavedCard($this->buyer, 'premium')->assertOk()->assertJsonPath('status', 'paid');
+
+    expect($hosted->fresh()->status)->toBe('pending');
 });

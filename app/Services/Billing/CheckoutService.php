@@ -1482,6 +1482,10 @@ class CheckoutService
                 'promo_code' => __('billing.errors.'.($exception->reason === 'promo_user_limit' ? 'promo_user_limit' : 'promo_limit')),
             ]);
         }
+        if ((int) ($quote['campaign_discount_minor'] ?? 0) > 0) {
+            $this->expireOtherPendingCampaignIntents($user, $intent);
+        }
+
         $this->analytics->recordUserEvent(DailyAnalyticsService::EVENT_CHECKOUT_START, $user, 'click_card:'.$plan->code);
 
         // Fully discounted → no card charge needed.
