@@ -1438,11 +1438,19 @@ class CheckoutService
             );
         }
 
+        // Written into the intent the charge is about to be sent against, in the transaction that
+        // creates it. The shared consent row is a no-op for an account that already holds the offer
+        // version, so on this rail the intent is the only evidence of the act, and it has to exist
+        // before the money moves.
+        $acceptance = $autoRenew
+            ? ['renewal_terms_acceptance' => self::renewalTermsAcceptance($renewalAcceptedVia, app()->getLocale())]
+            : [];
+
         try {
             return Cache::lock('billing.card-charge:'.$user->getKey(), self::CARD_CHARGE_LOCK_SECONDS)
                 ->block(
                     self::CARD_CHARGE_LOCK_WAIT_SECONDS,
-                    fn (): array => $this->chargeWithTokenOnce($user, $plan, $method, $promoCode, $autoRenew, $ipAddress, $renewalAcceptedVia, $expectedAmountMinor),
+                    fn (): array => $this->chargeWithTokenOnce($user, $plan, $method, $promoCode, $autoRenew, $ipAddress, $acceptance, $expectedAmountMinor),
                 );
         } catch (LockTimeoutException) {
             throw ValidationException::withMessages([
@@ -1452,9 +1460,10 @@ class CheckoutService
     }
 
     /**
+     * @param  array<string, mixed>  $acceptance
      * @return array{intent: PaymentIntent, status: string, existing: bool}
      */
-    private function chargeWithTokenOnce(User $user, Plan $plan, PaymentMethod $method, ?string $promoCode, bool $autoRenew, ?string $ipAddress, ?string $renewalAcceptedVia, ?int $expectedAmountMinor): array
+    private function chargeWithTokenOnce(User $user, Plan $plan, PaymentMethod $method, ?string $promoCode, bool $autoRenew, ?string $ipAddress, array $acceptance, ?int $expectedAmountMinor): array
     {
         $existing = $this->unfinishedOrJustPaidCardOrder($user, $plan);
 
@@ -1469,14 +1478,8 @@ class CheckoutService
         // must refuse the charge, not take the list price against a screen that said otherwise.
         $this->assertQuotedAmountMatches($quote, $expectedAmountMinor);
         $this->assertNoProviderManagedSubscription($user);
-        // Written into the intent the charge is about to be sent against, in the transaction that
-        // creates it. The shared consent row is a no-op for an account that already holds the offer
-        // version, so on this rail the intent is the only evidence of the act, and it has to exist
-        // before the money moves.
         try {
-            $intent = $this->createTokenIntent($user, $plan, $quote, $method, $autoRenew, $ipAddress, $autoRenew
-                ? ['renewal_terms_acceptance' => self::renewalTermsAcceptance($renewalAcceptedVia, app()->getLocale())]
-                : []);
+            $intent = $this->createTokenIntent($user, $plan, $quote, $method, $autoRenew, $ipAddress, $acceptance);
         } catch (PromoLimitReachedException $exception) {
             throw ValidationException::withMessages([
                 'promo_code' => __('billing.errors.'.($exception->reason === 'promo_user_limit' ? 'promo_user_limit' : 'promo_limit')),

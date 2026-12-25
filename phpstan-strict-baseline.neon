@@ -614,12 +614,6 @@ parameters:
 			path: app/Services/Billing/Webhooks/ClickWebhookService.php
 
 		-
-			message: '#^Using nullsafe method call on non\-nullable type App\\Models\\Payment\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Services/Billing/Webhooks/ClickWebhookService.php
-
-		-
 			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\Payment\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 2

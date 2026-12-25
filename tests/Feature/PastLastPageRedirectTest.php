@@ -3,6 +3,7 @@
 use App\Http\Controllers\Concerns\RedirectsPastLastPage;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Games\GameHubCacheService;
+use App\Support\BannedAccounts;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -39,7 +40,7 @@ it('serves an empty page that is still inside the declared range', function (): 
 });
 
 it('serves a hub page that a stale count left empty inside the range, instead of redirecting to itself', function (): void {
-    $this->app->bind(GameHubCacheService::class, fn (): GameHubCacheService => new class(app(DailyAnalyticsService::class)) extends GameHubCacheService
+    $this->app->bind(GameHubCacheService::class, fn (): GameHubCacheService => new class(app(DailyAnalyticsService::class), app(BannedAccounts::class)) extends GameHubCacheService
     {
         public function rememberPublicPage(string $gameKey, array $filters, int $page, int $perPage, Closure $resolver): array
         {
