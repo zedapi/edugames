@@ -191,7 +191,7 @@
         @endif
 
         @if ($lastPayment ?? null)
-            <section class="checkout-pending">
+            <section class="checkout-pending checkout-pending--paid">
                 <div class="checkout-pending__copy">
                     <p class="checkout-pending__title">
                         <x-menu.icon name="check" class="h-4 w-4 shrink-0" aria-hidden="true" />
