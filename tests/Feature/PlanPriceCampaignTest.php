@@ -12,7 +12,6 @@ use App\Models\PromoCode;
 use App\Models\PromoCodeRedemption;
 use App\Models\Subscription;
 use App\Models\User;
-use App\Services\Auth\AdminImpersonationService;
 use App\Services\Billing\BillingInvariantMonitor;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PlanPriceCampaignService;
@@ -255,7 +254,7 @@ it('re-opens no window for an impersonated session', function (): void {
     $lapsedAt->save();
 
     $this->actingAs($target)
-        ->withSession([AdminImpersonationService::SESSION_IMPERSONATOR_ID => $admin->getKey()])
+        ->withSession(impersonationSession($admin, $target))
         ->postJson('/uz/checkout/hold/restart', ['plan_code' => 'plus', 'payment_method' => 'click'])
         ->assertForbidden();
 
@@ -534,7 +533,7 @@ it('starts no hold for an impersonated session', function (): void {
     $target = User::factory()->create();
 
     $this->actingAs($target)
-        ->withSession([AdminImpersonationService::SESSION_IMPERSONATOR_ID => $admin->getKey()])
+        ->withSession(impersonationSession($admin, $target))
         ->postJson('/uz/checkout/hold', ['plan_code' => 'plus', 'payment_method' => 'click'])
         ->assertForbidden();
 
