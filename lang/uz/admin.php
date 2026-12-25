@@ -823,6 +823,10 @@ return [
             'user_verified' => 'Foydalanuvchi tasdiqlandi.',
             'user_unverified' => 'Tasdiq belgisi olib tashlandi.',
             'notification_updated' => 'Yuborilgan bildirishnoma tahrirlandi.',
+            'withdrawal_created' => 'Mablag\' yechish yozuvi yaratildi.',
+            'withdrawal_updated' => 'Mablag\' yechish yozuvi tahrirlandi.',
+            'withdrawal_deleted' => 'Mablag\' yechish yozuvi o\'chirildi.',
+            'withdrawal_restored' => 'O\'chirilgan mablag\' yechish yozuvi tiklandi.',
         ],
         'actions' => [
             'settings.updated' => 'Sozlamalar yangilandi',
@@ -853,6 +857,10 @@ return [
             'user.unverified' => 'Tasdiq olib tashlandi',
             'user.verified' => 'Tasdiq berildi',
             'notification.updated' => 'Bildirishnoma tahrirlandi',
+            'withdrawal.created' => 'Mablag\' yechish yaratildi',
+            'withdrawal.updated' => 'Mablag\' yechish tahrirlandi',
+            'withdrawal.deleted' => 'Mablag\' yechish o\'chirildi',
+            'withdrawal.restored' => 'Mablag\' yechish tiklandi',
         ],
         'user_actions' => [
             'auth.login.success' => 'Tizimga kirdi',

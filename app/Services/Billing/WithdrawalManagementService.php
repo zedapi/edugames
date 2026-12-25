@@ -5,6 +5,7 @@ namespace App\Services\Billing;
 use App\Models\Payment;
 use App\Models\User;
 use App\Models\Withdrawal;
+use App\Services\Admin\AdminAuditLogService;
 use App\Support\Money;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,10 @@ use Illuminate\Validation\ValidationException;
 
 class WithdrawalManagementService
 {
+    public function __construct(
+        private readonly AdminAuditLogService $audit,
+    ) {}
+
     public function availableBalance(?Withdrawal $ignore = null): int
     {
         return $this->balanceSnapshot($ignore)['withdrawable_minor'];
@@ -47,6 +52,8 @@ class WithdrawalManagementService
                 'processed_at' => $payload['processed_at'],
             ]);
 
+            $this->recordAudit('created', $withdrawal, $actor);
+
             Log::info('billing.withdrawal.created', [
                 'withdrawal_id' => $withdrawal->getKey(),
                 'withdrawal_public_id' => $withdrawal->public_id,
@@ -73,6 +80,8 @@ class WithdrawalManagementService
                 $this->assertAvailableBalance($payload['amount_minor'], $withdrawal, lock: true);
             }
 
+            $before = $this->auditValues($withdrawal);
+
             $withdrawal->forceFill([
                 'amount_minor' => $payload['amount_minor'],
                 'currency' => $payload['currency'],
@@ -84,6 +93,8 @@ class WithdrawalManagementService
                 'reviewed_by_id' => $actor->getKey(),
                 'processed_at' => $payload['processed_at'],
             ])->save();
+
+            $this->recordAudit('updated', $withdrawal, $actor, $before);
 
             Log::info('billing.withdrawal.updated', [
                 'withdrawal_id' => $withdrawal->getKey(),
@@ -108,12 +119,16 @@ class WithdrawalManagementService
                 ]);
             }
 
+            $before = $this->auditValues($withdrawal);
+
             $withdrawal->forceFill([
                 'deleted_by_id' => $actor->getKey(),
                 'deleted_reason' => blank($reason) ? null : trim((string) $reason),
             ])->save();
 
             $withdrawal->delete();
+
+            $this->recordAudit('deleted', $withdrawal, $actor, $before);
 
             Log::info('billing.withdrawal.deleted', [
                 'withdrawal_id' => $withdrawal->getKey(),
@@ -134,12 +149,16 @@ class WithdrawalManagementService
                 $this->assertAvailableBalance((int) $withdrawal->amount_minor, lock: true);
             }
 
+            $before = $this->auditValues($withdrawal);
+
             $withdrawal->forceFill([
                 'deleted_by_id' => null,
                 'deleted_reason' => null,
             ])->save();
 
             $withdrawal->restore();
+
+            $this->recordAudit('restored', $withdrawal, $actor, $before);
 
             Log::info('billing.withdrawal.restored', [
                 'withdrawal_id' => $withdrawal->getKey(),
@@ -151,6 +170,43 @@ class WithdrawalManagementService
 
             return $withdrawal->fresh($this->relations()) ?? $withdrawal;
         });
+    }
+
+    private function recordAudit(string $event, Withdrawal $withdrawal, User $actor, array $before = []): void
+    {
+        $this->audit->record(
+            $actor,
+            null,
+            'withdrawal.'.$event,
+            __('admin.audit.summaries.withdrawal_'.$event),
+            before: $before,
+            after: $this->auditValues($withdrawal),
+            context: [
+                'withdrawal_id' => $withdrawal->getKey(),
+                'withdrawal_public_id' => $withdrawal->public_id,
+            ],
+        );
+    }
+
+    private function auditValues(Withdrawal $withdrawal): array
+    {
+        return [
+            'amount_minor' => (int) $withdrawal->amount_minor,
+            'currency' => $withdrawal->currency,
+            'status' => $withdrawal->status,
+            'destination_type' => $withdrawal->destination_type,
+            'destination_label' => $this->maskAccountNumbers($withdrawal->destination_label),
+            'reference' => $withdrawal->reference,
+            'note' => $this->maskAccountNumbers($withdrawal->note),
+            'processed_at' => $withdrawal->processed_at,
+            'deleted_reason' => $withdrawal->deleted_reason,
+            'deleted_at' => $withdrawal->deleted_at,
+        ];
+    }
+
+    private function maskAccountNumbers(?string $text): ?string
+    {
+        return $text === null ? null : preg_replace('/\d(?:[ -]?\d){10,}(?=(?:[ -]?\d){4})[ -]?/', '****', $text);
     }
 
     private function lockedWithdrawal(Withdrawal $withdrawal, bool $withTrashed = false): Withdrawal
