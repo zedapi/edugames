@@ -383,15 +383,15 @@ describe('free game result screen', () => {
             config: { dataset: DATASET },
             i18n: { newRecord: 'Localized record' },
         });
-        const line = harness.document.getElementById('new-record-text');
+        const { data } = harness.results.resultWindow;
 
         await settleAll(5);
-        harness.realm('submitScore = ((original) => (...args) => { window.__recordBeforeSave = document.getElementById("new-record-text").textContent; return original(...args); })(submitScore)');
+        harness.realm('submitScore = ((original) => (...args) => { window.__badgeBeforeSave = resultUi.data.badge; return original(...args); })(submitScore)');
         harness.realm(finish.flags);
         await settleAll();
 
-        assert.equal(harness.context.window.__recordBeforeSave, '');
-        assert.equal(line.textContent, 'Localized record');
+        assert.equal(harness.context.window.__badgeBeforeSave, null);
+        assert.equal(data.badge, 'Localized record');
     });
 
     it('names a mental-arithmetic name refusal at submit in the result alert', async () => {
@@ -568,6 +568,7 @@ describe('free game overlapping saves', () => {
         harness.realm(games.flags.first);
         await settleAll();
 
-        assert.equal(harness.document.getElementById('new-record-text').textContent, '');
+        assert.equal(harness.results.resultWindow.isOpen, true);
+        assert.equal(harness.results.resultWindow.data.badge, null);
     });
 });

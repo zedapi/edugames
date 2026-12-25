@@ -14,16 +14,6 @@
         50 => __('games.free_games.flags.count_extended'),
         200 => __('games.free_games.flags.count_marathon'),
     ];
-    $streakLabel = trans('games.free_games.flags.streak');
-    if ($streakLabel === 'games.free_games.flags.streak') {
-        $streakLabel = match (app()->getLocale()) {
-            'uz' => 'Ketma-ket',
-            'ru' => 'Серия',
-            'de' => 'Serie',
-            'es' => 'Racha',
-            default => 'Streak',
-        };
-    }
     $initialQuestionCount = $questionCounts[0] ?? 20;
     $seo = [
         'title' => $title.' - EduGames.uz',
@@ -78,20 +68,15 @@
         'resultGreat' => __('games.free_games.flags.result_great'),
         'resultGood' => __('games.free_games.flags.result_good'),
         'resultRetry' => __('games.free_games.flags.result_retry'),
-        'correct' => __('games.free_games.flags.correct'),
-        'total' => __('games.free_games.flags.total'),
-        'elapsed' => __('games.free_games.common.time'),
-        'best' => __('games.free_games.common.record'),
-        'streak' => $streakLabel,
         'leaderboardSubtitle' => __('games.free_games.flags.leaderboard_subtitle'),
-        'resultScore' => __('games.free_games.flags.result_score'),
         'questionStatus' => __('games.free_games.flags.question_status'),
-        'soundOn' => __('games.free_games.flags.sound_on'),
-        'soundOff' => __('games.free_games.flags.sound_off'),
         'startFailed' => __('games.free_games.flags.start_failed'),
         'imageFallback' => __('games.free_games.flags.image_fallback'),
-        'fullscreenEnter' => __('games.free_games.common.fullscreen_enter'),
-        'fullscreenExit' => __('games.free_games.common.fullscreen_exit'),
+    ];
+    $resultFacts = [
+        'time' => ['label' => __('game_shell.time'), 'icon' => 'clock'],
+        'record' => ['label' => __('game_shell.record'), 'icon' => 'trophy'],
+        'streak' => ['label' => __('games.free_games.flags.streak'), 'icon' => 'fire'],
     ];
 @endphp
 
@@ -108,13 +93,6 @@
 
         <template data-icon-template="rank-top"><x-menu.icon name="ranking-star" aria-hidden="true" /></template>
         <template data-icon-template="rank-plain"><x-menu.icon name="hashtag" aria-hidden="true" /></template>
-        <template data-icon-template="sound-on"><x-menu.icon name="volume-high" aria-hidden="true" /></template>
-        <template data-icon-template="sound-off"><x-menu.icon name="volume-off" aria-hidden="true" /></template>
-        <template data-icon-template="result-trophy"><x-menu.icon name="trophy" aria-hidden="true" /></template>
-        <template data-icon-template="result-medal"><x-menu.icon name="ranking-star" aria-hidden="true" /></template>
-        <template data-icon-template="result-map"><x-menu.icon name="map" aria-hidden="true" /></template>
-        <template data-icon-template="result-retry"><x-menu.icon name="refresh" aria-hidden="true" /></template>
-        <template data-icon-template="result-neutral"><x-menu.icon name="globe" aria-hidden="true" /></template>
 
         <x-games.play-topbar :brand-href="$homeUrl">
             <x-slot:start>
@@ -221,7 +199,7 @@
             </div>
         </div>
 
-        <div class="view-controls is-collapsed" id="flags-view-controls">
+        <div class="view-controls view-controls--card is-collapsed" id="flags-view-controls">
             <div class="view-group view-group--primary">
                 <a class="view-home-btn" href="{{ $gamesUrl }}" aria-label="{{ __('games.free_games.common.home') }}" title="{{ __('games.free_games.common.home') }}">
                     <x-menu.icon name="home-solid" aria-hidden="true" />
@@ -231,31 +209,15 @@
                 </button>
             </div>
 
-            <div class="view-controls-panel" id="flags-view-panel" role="group" aria-label="{{ __('games.free_games.common.view_settings') }}" aria-hidden="true" hidden>
-                <div class="view-group">
-                    <button type="button" class="view-btn" id="flags-leaderboard-btn" aria-haspopup="dialog" aria-controls="leaderboard-modal" aria-label="{{ __('games.free_games.common.leaderboard_open') }}" title="{{ __('games.free_games.common.leaderboard_open') }}">
-                        <x-menu.icon name="trophy" aria-hidden="true" />
-                    </button>
-                </div>
+            <x-game.settings-card id="flags-view-panel">
+                <x-game.settings-switch id="sound-toggle-btn" tone="sound" icon="volume-high" icon-off="volume-off" :label="__('game_shell.sound')" checked />
 
-                <div class="view-group view-group--audio">
-                    <button type="button" class="view-btn" id="sound-toggle-btn" aria-pressed="true" aria-label="{{ __('games.free_games.flags.sound_on') }}" title="{{ __('games.free_games.flags.sound_on') }}">
-                        <x-menu.icon name="volume-high" data-sound-icon aria-hidden="true" />
-                        <span class="sr-only" id="sound-toggle-label">{{ __('games.free_games.flags.sound_on') }}</span>
-                    </button>
-                </div>
+                <x-game.settings-switch id="flags-fullscreen" tone="screen" icon="fullscreen-enter" :label="__('game_shell.fullscreen')" />
 
-                <div class="view-group">
-                    <button type="button" class="view-btn" id="flags-fullscreen" data-fullscreen-state="enter" aria-label="{{ __('games.free_games.common.fullscreen_enter') }}" title="{{ __('games.free_games.common.fullscreen_enter') }}">
-                        <x-menu.icon name="fullscreen-enter" class="fullscreen-icon fullscreen-icon--enter" aria-hidden="true" />
-                        <x-menu.icon name="fullscreen-exit" class="fullscreen-icon fullscreen-icon--exit" aria-hidden="true" />
-                    </button>
-                </div>
+                <x-game.settings-action id="flags-leaderboard-btn" tone="music" icon="trophy" :label="__('game_shell.leaderboard')" aria-haspopup="dialog" aria-controls="leaderboard-modal" />
 
-                <div class="view-group view-group--background">
-                    @include('partials.game-background-picker', ['tailwind' => true, 'direction' => 'up'])
-                </div>
-            </div>
+                <x-game.settings-ground />
+            </x-game.settings-card>
         </div>
 
         <div id="name-modal" class="modal-overlay modal-overlay--secondary" role="dialog" aria-modal="true" aria-labelledby="name-modal-title" aria-hidden="true" tabindex="-1" inert>
@@ -285,77 +247,29 @@
             </div>
         </div>
 
-        <div id="modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="result-title" tabindex="-1">
-            <div class="modal-card flags-result-modal">
-                <button type="button" class="modal-close" data-modal-close aria-label="{{ __('games.free_games.common.close_modal') }}">
-                    <x-menu.icon name="x" aria-hidden="true" />
+        <x-game.result-window id="resultWindow" :eyebrow="__('game_shell.result_over')" :score="__('game_shell.correct')" :facts="$resultFacts" copy>
+            <x-slot:actions>
+                <button class="game-result__action game-result__action--main" id="result-restart-btn" type="button" data-result-main>
+                    <x-menu.icon name="refresh" aria-hidden="true" />
+                    <span>{{ __('game_shell.play_again') }}</span>
                 </button>
+                <button class="game-result__action" id="result-leaderboard-btn" type="button" aria-haspopup="dialog" aria-controls="leaderboard-modal">
+                    <x-menu.icon name="trophy" aria-hidden="true" />
+                    <span>{{ __('game_shell.leaderboard') }}</span>
+                </button>
+                <a class="game-result__action" id="result-games-link" href="{{ $gamesUrl }}">
+                    <x-menu.icon name="home-solid" aria-hidden="true" />
+                    <span>{{ __('game_shell.to_games') }}</span>
+                </a>
+            </x-slot:actions>
 
-                <div class="modal-icon" id="result-icon">
-                    <x-menu.icon name="globe" aria-hidden="true" />
+            <x-slot:notice>
+                <div class="game-result__notice">
+                    <x-menu.icon name="warning" aria-hidden="true" />
+                    <p id="score-save-notice" role="alert" hidden></p>
                 </div>
-
-                <h2 class="modal-title" id="result-title">{{ __('games.free_games.flags.result_title') }}</h2>
-                <div class="flags-result-score" id="result-percent">0 / 0</div>
-                <p class="flags-result-copy" id="result-motivation"></p>
-
-                <div class="flags-result-grid">
-                    <div class="flags-result-stat">
-                        <span class="flags-result-stat__value" id="final-score">0</span>
-                        <span class="flags-result-stat__label">{{ __('games.free_games.flags.correct') }}</span>
-                    </div>
-                    <div class="flags-result-stat">
-                        <span class="flags-result-stat__value" id="final-total">0</span>
-                        <span class="flags-result-stat__label">{{ __('games.free_games.flags.total') }}</span>
-                    </div>
-                    <div class="flags-result-stat">
-                        <span class="flags-result-stat__value" id="final-time">{{ __('games.free_games.rankings.seconds', ['count' => 0]) }}</span>
-                        <span class="flags-result-stat__label">{{ __('games.free_games.common.time') }}</span>
-                    </div>
-                    <div class="flags-result-stat">
-                        <span class="flags-result-stat__value" id="final-best">0/0</span>
-                        <span class="flags-result-stat__label">{{ __('games.free_games.common.record') }}</span>
-                    </div>
-                    <div class="flags-result-stat">
-                        <span class="flags-result-stat__value" id="final-streak">0</span>
-                        <span class="flags-result-stat__label">{{ $streakLabel }}</span>
-                    </div>
-                </div>
-
-                <div class="result-feedback-slot">
-
-                    <p class="new-record-text" id="new-record-text"></p>
-
-                    <div class="ma-alert result-save-alert">
-
-                        <span class="ma-alert__icon" aria-hidden="true">
-
-                            <x-menu.icon name="warning" aria-hidden="true" />
-
-                        </span>
-
-                        <p class="ma-alert__text" id="score-save-notice" role="alert" hidden></p>
-
-                    </div>
-
-                </div>
-
-                <div class="modal-buttons">
-                    <button class="restart-btn" id="result-restart-btn" type="button">
-                        <x-menu.icon name="refresh" aria-hidden="true" />
-                        {{ __('games.free_games.common.restart') }}
-                    </button>
-                    <button class="home-btn" id="result-leaderboard-btn" type="button" aria-haspopup="dialog" aria-controls="leaderboard-modal">
-                        <x-menu.icon name="trophy" aria-hidden="true" />
-                        {{ __('games.free_games.common.leaderboard_open') }}
-                    </button>
-                    <a href="{{ $gamesUrl }}" class="home-btn">
-                        <x-menu.icon name="home" aria-hidden="true" />
-                        {{ __('games.free_games.common.home') }}
-                    </a>
-                </div>
-            </div>
-        </div>
+            </x-slot:notice>
+        </x-game.result-window>
 
         <div id="leaderboard-modal" class="modal-overlay modal-overlay--secondary" role="dialog" aria-modal="true" aria-labelledby="leaderboard-modal-title" aria-hidden="true" tabindex="-1" inert>
             <div class="modal-card free-game-leaderboard-card">

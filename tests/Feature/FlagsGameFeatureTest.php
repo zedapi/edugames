@@ -14,7 +14,7 @@ it('renders the flags page with structured data and the curated keywords meta', 
         ->assertSee('<meta name="keywords" content="'.e(__('seo.pages.games_free_show.keywords')).'">', false)
         ->assertSee((string) config('games.free_games.flags.image'))
         ->assertDontSee('id="ready-btn"', false)
-        ->assertSee('id="final-streak"', false)
+        ->assertSee('data-result-fact="streak"', false)
         ->assertSee('questionCounts: [20,30,50,200]', false)
         ->assertSee('"code":"no"', false);
 });

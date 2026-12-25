@@ -10,7 +10,7 @@ const CONTROL_TAP_TIMEOUT = 5_000;
 const GAMES = {
     colors: { modal: '#resultWindow', restart: '#result-restart-btn', home: '#result-games-link', play: playColors },
     memory: { modal: '#resultWindow', restart: '#result-restart-btn', home: '#result-games-link', play: playMemory },
-    flags: { restart: '#result-restart-btn', home: '#modal a.home-btn', play: playFlags },
+    flags: { modal: '#resultWindow', restart: '#result-restart-btn', home: '#result-games-link', play: playFlags },
     'mental-arithmetic': { restart: '#ma-again-btn', home: '#ma-to-settings-btn', play: playMentalArithmetic },
 };
 

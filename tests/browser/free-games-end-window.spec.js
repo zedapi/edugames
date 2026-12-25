@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { gamePages } from './support/game-pages.mjs';
 import {
-    awaitMatchResult, awaitResult, loseRound, openFreeGame, startMatch, startRound, tapColor,
+    awaitMatchResult, awaitResult, flagRound, loseRound, openFreeGame, shortFlagRound, startMatch, startRound, tapColor,
 } from './support/free-game-round.mjs';
 
 const WINDOW = '#resultWindow';
@@ -20,6 +20,8 @@ const lose = async (page, options) => {
 
     return opened;
 };
+
+const openFlags = (page, options = {}) => openFreeGame(page, { game: 'flags', edit: shortFlagRound, ...options });
 
 const covered = (page, root) => page.locator(root).evaluate((node) => {
     const reaches = (element) => {
@@ -46,8 +48,8 @@ const covered = (page, root) => page.locator(root).evaluate((node) => {
     return problems;
 });
 
-const expectWholeAtEverySize = async (page, root) => {
-    for (const [width, height] of SIZES) {
+const expectWholeAtEverySize = async (page, root, sizes = SIZES) => {
+    for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
         await expect.poll(() => covered(page, root), { message: `${width}x${height}` }).toEqual([]);
     }
@@ -62,7 +64,7 @@ test.beforeEach(({ page }) => page.addInitScript(() => {
     const { animate } = Element.prototype;
     window.__presses = 0;
     Element.prototype.animate = function (...frames) {
-        window.__presses += this.matches('.color-tile, .card') ? 1 : 0;
+        window.__presses += this.matches('.color-tile, .card, .flag-option') ? 1 : 0;
 
         return animate.apply(this, frames);
     };
@@ -126,6 +128,78 @@ test.describe('free games: the end of a round', () => {
         await expect(page.locator('#score-val')).toHaveText('0');
         await expect(page.locator('#level-val')).toHaveText('1');
         expect(errors).toEqual([]);
+    });
+
+    test('flags ends with the numbers of the round, ignores late presses and starts clean', async ({ page }) => {
+        const best = { score: 3, level: 4, time: 9 };
+        const { errors, requests } = await openFlags(page, {
+            locale: 'ru',
+            answer: { '/rankings': (request) => ({ ok: true, updated: true, rankings: [], personal_best: request.method() === 'POST' ? best : null }) },
+        });
+        await flagRound(page, [true, true, false, true]);
+        expect(await presses(page)).toBe(4);
+        await page.locator('.flag-option:not(.is-correct)').first().click({ force: true });
+        expect(await page.locator(WINDOW).isHidden()).toBe(true);
+        expect(await presses(page)).toBe(4);
+        await awaitResult(page);
+
+        await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'won');
+        await expect(page.locator(`${WINDOW} [data-result-score]`)).toHaveText('3/4');
+        await expect(fact(page, 'streak')).toHaveText('2');
+        await expect(fact(page, 'record')).toHaveText('3/4');
+        await expect(page.locator(`${WINDOW} [data-result-badge]`)).toBeVisible();
+        await expect(page.locator('#result-restart-btn')).toBeFocused();
+        await expect(page.locator('#result-games-link')).toHaveAttribute('href', /\/ru\/games$/);
+        expect(requests.filter(({ method, path }) => method === 'POST' && path.endsWith('/rankings'))).toHaveLength(1);
+        await expectWholeAtEverySize(page, WINDOW, [...SIZES, [390, 664]]);
+        await page.setViewportSize({ width: 320, height: 568 });
+        expect(await page.locator(`${WINDOW} .game-result__fact`).evaluateAll((facts) => new Set(facts.map((item) => item.offsetTop)).size), 'the facts share one row').toBe(1);
+
+        await page.keyboard.down('Enter');
+        await expect(page.locator(WINDOW)).toBeHidden();
+        await expect(page.locator('.question-count-btn.is-active')).toBeFocused();
+        await page.keyboard.down('Enter');
+        await page.keyboard.up('Enter');
+        expect(requests.filter(({ path }) => path.endsWith('/rounds')), 'a held key starts nothing').toHaveLength(1);
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#game-screen')).toBeVisible();
+        await expect(page.locator('#correct-val')).toHaveText('0');
+        await expect(page.locator('#streak-val')).toHaveText('0');
+        await expect(page.locator('#q-number')).toHaveText(/1 .* 4$/);
+        expect(errors).toEqual([]);
+    });
+
+    test('flags calls a round without a correct answer lost, with no record and nothing saved', async ({ page }) => {
+        const { requests } = await openFlags(page);
+        await startRound(page);
+        await page.clock.runFor(33_000);
+        await awaitResult(page);
+
+        await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'lost');
+        await expect(page.locator(`${WINDOW} [data-result-score]`)).toHaveText('0/4');
+        await expect(page.locator(`${WINDOW} [data-result-fact-item="record"]`)).toBeHidden();
+        await expect(page.locator(`${WINDOW} [data-result-badge]`)).toBeHidden();
+        expect(requests.filter(({ method, path }) => method === 'POST' && path.endsWith('/rankings'))).toHaveLength(0);
+    });
+
+    test('flags says that a refused result was not saved, and the leaderboard opens above it', async ({ page }) => {
+        await openFlags(page, { locale: 'de', answer: REFUSED });
+        await flagRound(page, [true, false, false, false]);
+        await awaitResult(page);
+        await page.clock.runFor(4000);
+
+        await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'finished');
+        await expect(page.locator('#score-save-notice')).toBeVisible();
+        await expect(page.locator(`${WINDOW} [data-result-badge]`)).toBeHidden();
+        await expectWholeAtEverySize(page, WINDOW);
+
+        const opener = page.locator('#result-leaderboard-btn');
+        await opener.click();
+        await expect(page.locator('#leaderboard-modal')).toHaveClass(/is-open/);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#leaderboard-modal')).not.toHaveClass(/is-open/);
+        await expect(page.locator(WINDOW)).toBeVisible();
+        await expect(opener).toBeFocused();
     });
 
     test('colors shows a victory after the last level', async ({ page }) => {
@@ -209,7 +283,7 @@ test.describe('free games: the end of a round', () => {
         });
     }
 
-    for (const game of ['colors', 'memory']) {
+    for (const game of ['colors', 'memory', 'flags']) {
         test(`${game}: every row of the settings card does its work`, async ({ page }) => {
             await openFreeGame(page, { game, size: [1366, 768] });
             await startRound(page);
@@ -219,6 +293,16 @@ test.describe('free games: the end of a round', () => {
 
             await gear.click();
             await expect(gear).toHaveAttribute('aria-expanded', 'true');
+
+            if (game === 'flags') {
+                const sound = page.locator('#sound-toggle-btn');
+
+                await expect(sound).toHaveAttribute('aria-checked', 'true');
+                await sound.click();
+                await expect(sound).toHaveAttribute('aria-checked', 'false');
+                expect(await page.evaluate(() => localStorage.getItem('edugames:free-games:flags:sound'))).toBe('0');
+            }
+
             await expect(full).toHaveAttribute('aria-checked', 'false');
             await full.click();
             await expect(full).toHaveAttribute('aria-checked', 'true');
