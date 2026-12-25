@@ -30,6 +30,11 @@ const DECK_ALL_CORRECT_OPTIONS = [
     'все ответы верны', 'все ответы правильные', 'все варианты верны', 'все перечисленное', 'всё перечисленное',
     'all of the above', 'all of these', 'all answers are correct',
     'бардыгы туура', 'баары туура',
+    'все вышеперечисленное', 'всё вышеперечисленное', 'все варианты правильные', 'все варианты правильны', 'все ответы правильны',
+    'yuqoridagilarning barchasi', 'yuqoridagilarning hammasi', "barcha variantlar to'g'ri", "hamma variantlar to'g'ri",
+    'all of the above are correct', 'all options are correct',
+    'alle antworten sind richtig', 'alle genannten', 'alle oben genannten',
+    'todas las anteriores', 'todas son correctas', 'todas las respuestas son correctas',
 ];
 
 require_once __DIR__.'/DeckScriptMap.php';
@@ -117,8 +122,10 @@ function deck_bind_operands(string $formula): string
 
 function deck_is_all_correct_option(string $option): bool
 {
-    $phrase = preg_replace('/[\s.!?…;,:]+$/u', '', trim($option)) ?? $option;
-    $phrase = str_replace(['‘', '’', 'ʻ', 'ʼ', '`'], "'", mb_strtolower($phrase));
+    $phrase = trim(str_replace(['**', '=='], '', $option));
+    $phrase = preg_replace('/^\p{L}[).]\s*/u', '', $phrase) ?? $phrase;
+    $phrase = preg_replace('/[\s.!?…;,:]+$/u', '', $phrase) ?? $phrase;
+    $phrase = str_replace(['‘', '’', 'ʻ', 'ʼ', '`', '´'], "'", mb_strtolower($phrase));
 
     return in_array($phrase, DECK_ALL_CORRECT_OPTIONS, true);
 }
@@ -476,7 +483,7 @@ function deck_build_prompt(array $request, ?string $repair = null): array
     ];
 }
 
-function deck_normalize_slide(array $raw, bool $refuseAllCorrect = false): array
+function deck_normalize_slide(array $raw, bool $repairAllCorrect = false): array
 {
     $layout = deck_clean_text($raw['layout'] ?? '', 40);
     if (! in_array($layout, DECK_LAYOUTS, true)) {
@@ -607,6 +614,7 @@ function deck_normalize_slide(array $raw, bool $refuseAllCorrect = false): array
             return $common + ['layout' => 'summary', 'points' => $points];
         case 'quiz':
             $questions = [];
+            $answersAll = [];
             foreach ((array) ($raw['questions'] ?? []) as $item) {
                 $item = deck_object($item);
                 $question = deck_text($item['question'] ?? null, 280);
@@ -614,24 +622,51 @@ function deck_normalize_slide(array $raw, bool $refuseAllCorrect = false): array
                 if ($question === null || $answer === null) {
                     continue;
                 }
-                $options = deck_text_list($item['options'] ?? [], 4, 180);
-                if ($refuseAllCorrect && array_filter($options, deck_is_all_correct_option(...)) !== []) {
-                    throw new DeckValidationException('a quiz option says every option is correct; write four distinct options');
-                }
+                $offered = deck_text_list($item['options'] ?? [], PHP_INT_MAX, 180);
+                $options = array_slice($offered, 0, 4);
                 $explanation = deck_text($item['explanation'] ?? null, 320);
                 if (count($options) !== 4) {
                     $options = null;
                 } else {
                     [$answer, $explanation, $options] = deck_repair_quiz_answer($answer, $explanation, $options);
                 }
+                $allIsAnswer = $repairAllCorrect && deck_is_all_correct_option($answer);
+                if ($repairAllCorrect && ! $allIsAnswer && array_filter($offered, deck_is_all_correct_option(...)) !== []) {
+                    $options = null;
+                }
+                $answersAll[] = $allIsAnswer;
                 $questions[] = ['question' => $question, 'options' => $options, 'answer' => $answer, 'explanation' => $explanation];
             }
+            $questions = deck_skip_all_correct_answers($questions, $answersAll);
             if (count($questions) < 3) {
                 throw new DeckValidationException('quiz needs 3-5 valid questions');
             }
 
             return $common + ['layout' => 'quiz', 'questions' => array_slice($questions, 0, 5)];
     }
+}
+
+function deck_skip_all_correct_answers(array $questions, array $answersAll): array
+{
+    $spare = max(0, 3 - count(array_keys($answersAll, false, true)));
+    $kept = [];
+    $skippedOpen = null;
+
+    foreach ($questions as $index => $question) {
+        if (! $answersAll[$index] || $spare-- > 0) {
+            $kept[$index] = $question;
+        } elseif ($question['options'] === null) {
+            $skippedOpen ??= $index;
+        }
+    }
+
+    $open = array_filter(array_slice($kept, 0, 5), fn (array $question): bool => $question['options'] === null);
+    if ($open === [] && $skippedOpen !== null) {
+        $kept[$skippedOpen] = $questions[$skippedOpen];
+        ksort($kept);
+    }
+
+    return array_values($kept);
 }
 
 function deck_normalize_column(mixed $raw): ?array
@@ -688,21 +723,12 @@ function deck_fallback_closing(array $request): array
 {
     $lang = (string) ($request['lang'] ?? 'uz');
     $topic = (string) ($request['topic'] ?? '');
-    $named = deck_clean_text($topic, 80);
 
     $homework = match ($lang) {
-        'ru' => $named === ''
-            ? ['Кратко запишите тему в тетрадь', 'Составьте один вопрос по новому материалу']
-            : ["Кратко запишите в тетрадь тему «{$named}»", "Составьте один вопрос по теме «{$named}»"],
-        'en' => $named === ''
-            ? ['Write a short note about the topic', 'Write one question about the new material']
-            : ["Write a short note about {$named}", "Write one question about {$named}"],
-        'ky', 'kg' => $named === ''
-            ? ['Теманы дептерге кыскача жазыңыз', 'Жаңы материал боюнча бир суроо түзүңүз']
-            : ["«{$named}» темасын дептерге кыскача жазыңыз", "«{$named}» боюнча бир суроо түзүңүз"],
-        default => $named === ''
-            ? ['Mavzuni daftaringizga qisqacha yozing', 'Yangi tushuncha boʻyicha bitta savol tuzing']
-            : ["{$named} mavzusini daftaringizga qisqacha yozing", "{$named} bo'yicha bitta savol tuzing"],
+        'ru' => ['Кратко запишите тему в тетрадь', 'Составьте один вопрос по новому материалу'],
+        'en' => ['Write a short note about the topic', 'Write one question about the new material'],
+        'ky', 'kg' => ['Теманы дептерге кыскача жазыңыз', 'Жаңы материал боюнча бир суроо түзүңүз'],
+        default => ['Mavzuni daftaringizga qisqacha yozing', 'Yangi tushuncha boʻyicha bitta savol tuzing'],
     };
 
     return [
@@ -768,7 +794,7 @@ function deck_fit_requested_count(array $slides, array $request): array
     return $slides;
 }
 
-function deck_normalize_slides(array $raw, array $request, bool $refuseAllCorrect = false): array
+function deck_normalize_slides(array $raw, array $request, bool $repairAllCorrect = false): array
 {
     $sourceSlides = is_array($raw['slides'] ?? null) ? $raw['slides'] : [];
     $slides = [];
@@ -778,7 +804,7 @@ function deck_normalize_slides(array $raw, array $request, bool $refuseAllCorrec
     foreach ($sourceSlides as $slide) {
         try {
             if (is_array($slide)) {
-                $slides[] = deck_normalize_slide($slide, $refuseAllCorrect);
+                $slides[] = deck_normalize_slide($slide, $repairAllCorrect);
             } else {
                 $dropped++;
             }

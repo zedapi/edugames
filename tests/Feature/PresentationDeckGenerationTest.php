@@ -278,45 +278,98 @@ it('never asks the model for more output tokens than it can return', function ()
         ->and(deck_max_tokens(8))->toBe(6800);
 });
 
-function deckQuizSlide(string $option): array
+function deckQuestion(array $options, string $answer): array
 {
-    $question = fn (string $last): array => [
-        'question' => 'Hujayra nima?',
-        'options' => ['Osimlik', 'Hayvon', 'Bakteriya', $last],
-        'answer' => 'Osimlik',
-        'explanation' => 'Sabab',
-    ];
-
-    return ['layout' => 'quiz', 'title' => 'Test', 'questions' => [
-        $question('Zamburug'),
-        $question('Virus'),
-        $question($option),
-    ]];
+    return ['question' => 'Hujayra nima?', 'options' => $options, 'answer' => $answer, 'explanation' => 'Sabab'];
 }
 
-it('refuses a quiz option that says every option is correct', function (string $option) {
+function deckPlainQuestion(): array
+{
+    return deckQuestion(['Osimlik', 'Hayvon', 'Bakteriya', 'Virus'], 'Osimlik');
+}
+
+function deckOpenQuestion(): array
+{
+    return ['question' => 'Hujayra nima?', 'options' => null, 'answer' => 'Tirik birlik', 'explanation' => 'Sabab'];
+}
+
+function deckRepairedQuiz(array $questions): array
+{
+    return deck_normalize_slide(['layout' => 'quiz', 'title' => 'Test', 'questions' => $questions], true)['questions'];
+}
+
+it('opens a question that offers all of them beside another answer', function (string $option) {
     deckEngine();
 
-    expect(fn () => deck_normalize_slide(deckQuizSlide($option), true))
-        ->toThrow(DeckValidationException::class, 'a quiz option says every option is correct; write four distinct options');
+    $question = deckRepairedQuiz([
+        deckQuestion(['Osimlik', 'Hayvon', 'Bakteriya', $option], 'B'),
+        deckPlainQuestion(),
+        deckPlainQuestion(),
+    ])[0];
+
+    expect($question['options'])->toBeNull()
+        ->and($question['answer'])->toBe('Hayvon')
+        ->and($question['explanation'])->toBe('Sabab');
 })->with([
     "Barchasi to'g'ri",
     'Barchasi to‘g‘ri',
+    'Barchasi to´g´ri',
     'Barcha javoblar to’g’ri.',
-    'ВСЕ ПЕРЕЧИСЛЕННОЕ',
-    'All of the above!',
+    'D) Yuqoridagilarning barchasi',
+    'd. **All of the above**',
+    'Г) ==Все вышеперечисленное==',
     'баары туура',
+    'Alle oben genannten',
+    'Todas las anteriores',
 ]);
+
+it('sees an all of them phrase in a fifth option', function () {
+    deckEngine();
+
+    $question = deckRepairedQuiz([
+        deckQuestion(['Osimlik', 'Hayvon', 'Bakteriya', 'Virus', 'All of the above'], 'Hayvon'),
+        deckPlainQuestion(),
+        deckPlainQuestion(),
+    ])[0];
+
+    expect($question['options'])->toBeNull()->and($question['answer'])->toBe('Hayvon');
+});
+
+it('skips a question answered by all of them when three others remain', function () {
+    deckEngine();
+
+    $flagged = deckQuestion(['Osimlik', 'Hayvon', 'Bakteriya', "Barchasi to'g'ri"], 'D');
+    $questions = deckRepairedQuiz([$flagged, deckPlainQuestion(), deckPlainQuestion(), deckPlainQuestion()]);
+
+    expect($questions)->toHaveCount(3)
+        ->and(array_column($questions, 'answer'))->toBe(['Osimlik', 'Osimlik', 'Osimlik']);
+});
+
+it('keeps only the earliest all of them answers needed to reach three questions', function () {
+    deckEngine();
+
+    $first = deckQuestion(['Osimlik', 'Hayvon', 'Bakteriya', "Barchasi to'g'ri"], "Barchasi to'g'ri");
+    $second = deckQuestion(['Osimlik', 'Hayvon', 'Bakteriya', "Hammasi to'g'ri"], "Hammasi to'g'ri");
+    $questions = deckRepairedQuiz([$first, deckPlainQuestion(), $second, deckPlainQuestion()]);
+
+    expect(array_column($questions, 'answer'))->toBe(["Barchasi to'g'ri", 'Osimlik', 'Osimlik'])
+        ->and($questions[0]['options'])->toBe($first['options']);
+});
 
 it('keeps a quiz option that only mentions barchasi inside a longer sentence', function () {
     deckEngine();
 
     $option = "Barchasi to'g'ri yo'nalishda harakatlanadi";
+    $question = deckRepairedQuiz([
+        deckQuestion(['Osimlik', 'Hayvon', 'Bakteriya', $option], 'Osimlik'),
+        deckPlainQuestion(),
+        deckPlainQuestion(),
+    ])[0];
 
-    expect(deck_normalize_slide(deckQuizSlide($option), true)['questions'][2]['options'][3])->toBe($option);
+    expect($question['options'][3])->toBe($option);
 });
 
-it('switches the quiz check on for a generated deck', function () {
+it('delivers a test deck with its quiz after one provider call', function (array $quiz, int $expected) {
     deckEngine();
 
     $slides = [
@@ -326,7 +379,7 @@ it('switches the quiz check on for a generated deck', function () {
         ['layout' => 'steps', 'title' => 'Bosqichlar', 'steps' => ['Bir', 'Ikki', 'Uch']],
         ['layout' => 'bullets', 'title' => 'Yana', 'items' => ['A', 'B']],
         ['layout' => 'summary', 'title' => 'Xulosa', 'points' => ['P1', 'P2']],
-        deckQuizSlide("Barchasi to'g'ri"),
+        ['layout' => 'quiz', 'title' => 'Test', 'questions' => $quiz],
         ['layout' => 'closing', 'title' => 'Yakun', 'homework' => ['Oqing', 'Yozing']],
     ];
     $this->mock(DeckProviderClient::class, function ($mock) use ($slides) {
@@ -335,23 +388,47 @@ it('switches the quiz check on for a generated deck', function () {
     });
 
     $envelope = app(PresentationDeckGenerator::class)->generate(
-        deck_normalize_request(['topic' => 'Hujayra', 'slide_count' => 8]),
+        deck_normalize_request(['topic' => 'Hujayra', 'slide_count' => 8, 'brief' => 'test']),
         microtime(true),
     );
 
-    expect(array_column($envelope['deck']['slides'], 'layout'))->not->toContain('quiz')->toHaveCount(7);
+    expect($envelope['deck']['slides'])->toHaveCount(8)
+        ->and($envelope['deck']['slides'][6]['layout'])->toBe('quiz')
+        ->and($envelope['deck']['slides'][6]['questions'])->toHaveCount($expected);
+})->with(function () {
+    $options = ['Osimlik', 'Hayvon', 'Bakteriya', "Barchasi to'g'ri"];
+
+    return [
+        'four questions, all of them is the answer' => [[
+            deckQuestion($options, 'D'), deckPlainQuestion(), deckPlainQuestion(), deckOpenQuestion(),
+        ], 3],
+        'three questions, all of them is the answer' => [[
+            deckQuestion($options, 'D'), deckPlainQuestion(), deckOpenQuestion(),
+        ], 3],
+        'four questions, all of them is a distractor' => [[
+            deckQuestion($options, 'A'), deckPlainQuestion(), deckPlainQuestion(), deckPlainQuestion(),
+        ], 4],
+        'three questions, all of them is a distractor' => [[
+            deckQuestion($options, 'A'), deckPlainQuestion(), deckPlainQuestion(),
+        ], 3],
+        'the only open question is answered by all of them' => [[
+            ['question' => 'Qaysi?', 'options' => null, 'answer' => 'All of the above', 'explanation' => 'Sabab'],
+            deckPlainQuestion(), deckPlainQuestion(), deckPlainQuestion(),
+        ], 4],
+    ];
 });
 
 it('keeps the quiz of a saved deck that a teacher saves again', function () {
     deckEngine();
 
     $input = deck_normalize_request(['topic' => 'Hujayra', 'slide_count' => 6]);
+    $flagged = deckQuestion(['Osimlik', 'Hayvon', 'Bakteriya', "Barchasi to'g'ri"], 'Osimlik');
     $slides = deck_normalize_slides(['slides' => [
         ['layout' => 'title', 'title' => 'Hujayra'],
         ['layout' => 'goals', 'title' => 'Maqsadlar', 'items' => ['Bir', 'Ikki']],
         ['layout' => 'bullets', 'title' => 'Faktlar', 'items' => ['A', 'B']],
         ['layout' => 'steps', 'title' => 'Bosqichlar', 'steps' => ['Bir', 'Ikki', 'Uch']],
-        deckQuizSlide("Barchasi to'g'ri"),
+        ['layout' => 'quiz', 'title' => 'Test', 'questions' => [deckPlainQuestion(), deckPlainQuestion(), $flagged]],
         ['layout' => 'closing', 'title' => 'Yakun', 'homework' => ['Oqing', 'Yozing']],
     ]], $input);
     $envelope = deck_build_envelope($input, $slides, microtime(true));
@@ -365,23 +442,5 @@ it('keeps the quiz of a saved deck that a teacher saves again', function () {
 
     expect(data_get($saved->payload, 'data.deck.slides'))->toHaveCount(6)
         ->and(data_get($saved->payload, 'data.deck.slides.4.layout'))->toBe('quiz')
-        ->and(data_get($saved->payload, 'data.deck.slides.4.questions.2.options'))
-        ->toBe(['Osimlik', 'Hayvon', 'Bakteriya', "Barchasi to'g'ri"]);
-});
-
-it('names the topic in both fallback homework lines', function (string $lang) {
-    deckEngine();
-
-    $homework = deck_fallback_closing(['lang' => $lang, 'topic' => 'Fotosintez'])['homework'];
-
-    expect($homework)->toHaveCount(2)
-        ->and($homework[0])->toContain('Fotosintez')
-        ->and($homework[1])->toContain('Fotosintez');
-})->with(['uz', 'ru', 'en', 'ky', 'kg']);
-
-it('keeps the plain fallback homework when the topic is empty', function () {
-    deckEngine();
-
-    expect(deck_fallback_closing(['lang' => 'uz', 'topic' => ''])['homework'])
-        ->toBe(['Mavzuni daftaringizga qisqacha yozing', 'Yangi tushuncha boʻyicha bitta savol tuzing']);
+        ->and(data_get($saved->payload, 'data.deck.slides.4.questions.2.options'))->toBe($flagged['options']);
 });
