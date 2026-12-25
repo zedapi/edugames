@@ -138,6 +138,19 @@ test.describe('what the smallest sideways phones still show', () => {
         expect(over).toEqual([]);
     });
 
+    test('a formula drawn late leaves the answers of an upright phone as they were', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await openRound(page, { question: ['Qaysi ifoda to\'liq kvadrat?', ['`x^2+2x+1`', '`x^2+2x+2`', '`x^2+3x+1`', '`x^2+4x+1`']], formulaDelay: 6_500 });
+        const sizes = () => page.locator('#leftQuizKeypad .quiz-btn').evaluateAll((buttons) => buttons.map((button) => getComputedStyle(button.querySelector('.quiz-formula-inline, .quiz-formula-block').parentElement).fontSize));
+        const before = await sizes();
+        await expect(page.locator('#leftQuizKeypad .MathJax_CHTML, #leftQuizKeypad .mjx-chtml')).toHaveCount(0);
+        await expect(page.locator('#leftQuizKeypad .MathJax_CHTML, #leftQuizKeypad .mjx-chtml').first()).toBeVisible({ timeout: 10_000 });
+        await page.waitForTimeout(500);
+
+        expect(before).toHaveLength(4);
+        expect(await sizes()).toEqual(before);
+    });
+
     test('one overlong word does not break the shorter ones', async ({ page }) => {
         await openRound(page, { locale: 'ru', question: [QUIZ.ru[0], ['Дистиллированная', 'Электроотрицательность', 'Кислород', 'Водород']] });
         expect((await measure(page, '.quiz-btn')).flatMap((answer) => answer.broken)).toEqual([]);

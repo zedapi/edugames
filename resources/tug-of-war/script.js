@@ -4354,7 +4354,7 @@ class TugOfWarGame {
         const typeset = changes.some(({ target }) =>
           target.closest?.(".quiz-formula-inline, .quiz-formula-block"),
         );
-        if (!typeset || frame) return;
+        if (!typeset || frame || !this.isSidewaysPhone()) return;
 
         frame = window.requestAnimationFrame(() => {
           frame = 0;
