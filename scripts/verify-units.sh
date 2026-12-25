@@ -27,9 +27,14 @@
 # the committed file of the same role, not the bytes the host was installed
 # from, and nothing here compares the two. A staging unit on its own paths,
 # ports and dependency names passes against a committed file carrying
-# production's — only `active`, `enabled` and the TZ environment are read.
+# production's — only `active`, `enabled`, the TZ environment and the three
+# hardening settings below are read.
 #
-# Exit 0 = every checked unit is active and enabled. Exit 1 = at least one is
+# Every service, a oneshot behind its timer included, must run with
+# NoNewPrivileges, PrivateTmp and ProtectSystem=full or strict as systemd itself
+# reports them, so a unit installed before the committed file gained them fails.
+#
+# Exit 0 = every check holds. Exit 1 = at least one does
 # not. Exit 2 = the check could not run at all; that is not a pass.
 
 set -eu
@@ -77,7 +82,8 @@ fi
 
 PAIRS="$(mktemp "${TMPDIR:-/tmp}/verify-units.XXXXXX")"
 USED="$(mktemp "${TMPDIR:-/tmp}/verify-units-used.XXXXXX")"
-trap 'rm -f "$PAIRS" "$USED"' EXIT
+SERVICES="$(mktemp "${TMPDIR:-/tmp}/verify-units-services.XXXXXX")"
+trap 'rm -f "$PAIRS" "$USED" "$SERVICES"' EXIT
 
 # Each line is "<unit name to ask systemd about><tab><committed file it came from>".
 committed_for() {
@@ -111,6 +117,8 @@ if [ -n "$SITE" ]; then
             continue
         fi
 
+        printf '%s\n' "$NAME" >> "$SERVICES"
+
         if grep -qE '^Type=oneshot' "$FILE"; then
             TIMER_FILE="${FILE%.service}.timer"
             if [ ! -f "$TIMER_FILE" ]; then
@@ -139,6 +147,8 @@ else
 
     for FILE in "$UNIT_DIR"/*.service "$UNIT_DIR"/*.timer; do
         [ -f "$FILE" ] || continue
+
+        case "$FILE" in *.service) basename "$FILE" >> "$SERVICES" ;; esac
 
         if grep -qE '^Type=oneshot' "$FILE"; then
             continue
@@ -175,6 +185,20 @@ while IFS="$(printf '\t')" read -r UNIT FILE; do
     esac
 done < "$PAIRS"
 
+while read -r UNIT; do
+    HARDENING="$(systemctl show -p NoNewPrivileges -p PrivateTmp -p ProtectSystem "$UNIT" 2>/dev/null || true)"
+    MISSING=""
+    printf '%s\n' "$HARDENING" | grep -qx 'NoNewPrivileges=yes' || MISSING="$MISSING NoNewPrivileges"
+    printf '%s\n' "$HARDENING" | grep -qx 'PrivateTmp=yes' || MISSING="$MISSING PrivateTmp"
+    printf '%s\n' "$HARDENING" | grep -qxE 'ProtectSystem=(full|strict)' || MISSING="$MISSING ProtectSystem"
+
+    if [ -z "$MISSING" ]; then
+        pass "$UNIT runs hardened"
+    else
+        fail "$UNIT runs without$MISSING — the installed file predates deploy/systemd"
+    fi
+done < "$SERVICES"
+
 if [ "$CHECKED" -eq 0 ]; then
     echo "no units to check${SITE:+ for $SITE} in $UNIT_DIR" >&2
     exit 2
@@ -187,8 +211,8 @@ if [ "$SKIPPED" -gt 0 ]; then
 fi
 
 if [ "$FAILURES" -gt 0 ]; then
-    echo "$FAILURES of $CHECKED unit(s) failed.$SKIP_NOTE"
+    echo "$FAILURES check(s) failed over $CHECKED unit(s).$SKIP_NOTE"
     exit 1
 fi
 
-echo "All $CHECKED units are active and enabled.$SKIP_NOTE"
+echo "All $CHECKED units are active, enabled and hardened.$SKIP_NOTE"

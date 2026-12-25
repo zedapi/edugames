@@ -35,6 +35,9 @@ ExecStart=/www/server/php/83/bin/php -d error_reporting=0 artisan queue:work ai-
 Restart=always
 RestartSec=5
 TimeoutStopSec=160
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
 StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=edugames-ai-generation-1
