@@ -318,6 +318,12 @@ function loadGameServer(options = {}) {
     tick(ms) {
       intervals.filter((entry) => entry.ms === ms).forEach((entry) => entry.fn());
     },
+    pendingTimeouts() {
+      return timeouts.size;
+    },
+    msToNextTimeout() {
+      return Math.min(...Array.from(timeouts.values(), (entry) => Math.max(1, entry.at - clock.now)));
+    },
     runDueTimeouts() {
       const due = Array.from(timeouts.entries())
         .filter(([, entry]) => entry.at <= clock.now)
