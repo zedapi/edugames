@@ -499,7 +499,7 @@
                         <input
                             id="speed-reading-reader"
                             type="text"
-                            class="game-setup__field"
+                            class="game-setup__field ym-disable-keys"
                             maxlength="80"
                             autocomplete="off"
                             placeholder="{{ __('speed_reading.board.reader_placeholder') }}"

@@ -233,7 +233,7 @@
                                 <x-menu.icon name="edit" aria-hidden="true" />
                                 {{ __('baraban.roster_name') }}
                             </span>
-                            <input type="text" id="rosterNameInput" placeholder="{{ __('baraban.roster_placeholder') }}" maxlength="120">
+                            <input type="text" class="ym-disable-keys" id="rosterNameInput" placeholder="{{ __('baraban.roster_placeholder') }}" maxlength="120">
                         </label>
 
                         <label class="baraban-field">
@@ -241,7 +241,7 @@
                                 <x-menu.icon name="users" aria-hidden="true" />
                                 {{ __('baraban.roster_students') }}
                             </span>
-                            <textarea id="rosterStudentsInput" rows="12" placeholder="{{ __('baraban.roster_students_placeholder') }}"></textarea>
+                            <textarea class="ym-disable-keys" id="rosterStudentsInput" rows="12" placeholder="{{ __('baraban.roster_students_placeholder') }}"></textarea>
                         </label>
 
                         <p class="baraban-field__hint">{{ __('baraban.bulk_hint') }}</p>

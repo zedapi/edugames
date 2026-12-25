@@ -390,7 +390,7 @@
 
                     <label class="field">
                         <span><x-menu.icon name="user" aria-hidden="true" /> {{ __('online-game.create.player_name') }}</span>
-                        <input type="text" id="hostTeamInput" maxlength="32" placeholder="{{ __('online-game.create.player_name_placeholder') }}">
+                        <input type="text" class="ym-disable-keys" id="hostTeamInput" maxlength="32" placeholder="{{ __('online-game.create.player_name_placeholder') }}">
                     </label>
 
                     <div class="field">
@@ -583,7 +583,7 @@
                     </div>
                     <label class="field">
                         <span><x-menu.icon name="user" aria-hidden="true" /> {{ __('online-game.join.player_name') }}</span>
-                        <input type="text" id="guestTeamInput" maxlength="32" placeholder="{{ __('online-game.join.player_name_placeholder') }}">
+                        <input type="text" class="ym-disable-keys" id="guestTeamInput" maxlength="32" placeholder="{{ __('online-game.join.player_name_placeholder') }}">
                     </label>
                 </div>
                 <div class="modal-footer gm-footer">
