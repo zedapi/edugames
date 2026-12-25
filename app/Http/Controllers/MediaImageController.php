@@ -438,16 +438,8 @@ class MediaImageController extends Controller
             return null;
         }
 
-        $metadata = (array) ($mediaAsset->metadata ?? []);
-        $existing = (array) ($metadata['cdn'] ?? []);
-        $metadata['cdn'] = array_merge($existing, CdnAssetMetadata::project($data, $existing));
-
         // Persist metadata after the response is sent — keeps GET idempotent under load
-        $assetId = $mediaAsset->getKey();
-        $savedMetadata = $metadata;
-        app()->terminating(static function () use ($assetId, $savedMetadata): void {
-            MediaAsset::find($assetId)?->forceFill(['metadata' => $savedMetadata])->save();
-        });
+        app()->terminating(static fn () => CdnAssetMetadata::store($mediaAsset, $data));
 
         // Return URL directly from fetched data without waiting for the DB write
         $resolved = MediaAssetUrl::cdnStateIsServable($data['status'] ?? null, $data['scan_status'] ?? null)
