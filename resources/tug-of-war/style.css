@@ -1845,10 +1845,15 @@ body.is-tug-result-open .center-line {
   --result-pad-bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--gvc-size) + 12px);
 }
 
-@media (orientation: portrait) and (max-width: 639.98px) and (min-height: 700px) {
+@media (orientation: portrait) and (min-height: 700px) {
   #winnerDisplay {
     align-items: safe end;
   }
+}
+
+body.is-tug-result-open .calculator-panel {
+  border-color: transparent;
+  box-shadow: none;
 }
 
 body.is-tug-result-open .view-controls {

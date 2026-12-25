@@ -60,8 +60,6 @@ return [
     'zoomIn' => 'Увеличить масштаб',
     'zoomAtFit' => 'Доска уже заполняет экран',
     'fullscreen' => 'Полный экран',
-    'enterFullscreen' => 'Войти в полноэкранный режим',
-    'exitFullscreen' => 'Выйти из полноэкранного режима',
     'leftTeamDefault' => 'Синяя команда',
     'rightTeamDefault' => 'Красная команда',
     'gameOverLabel' => 'Игра завершена',

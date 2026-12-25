@@ -60,8 +60,6 @@ return [
     'zoomIn' => 'Zoom in',
     'zoomAtFit' => 'Board already fills the screen',
     'fullscreen' => 'Fullscreen',
-    'enterFullscreen' => 'Enter fullscreen',
-    'exitFullscreen' => 'Exit fullscreen',
     'leftTeamDefault' => 'Blue team',
     'rightTeamDefault' => 'Red team',
     'gameOverLabel' => 'Game over',

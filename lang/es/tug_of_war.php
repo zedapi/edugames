@@ -60,8 +60,6 @@ return [
     'zoomIn' => 'Acercar',
     'zoomAtFit' => 'El tablero ya ocupa toda la pantalla',
     'fullscreen' => 'Pantalla completa',
-    'enterFullscreen' => 'Entrar en pantalla completa',
-    'exitFullscreen' => 'Salir de pantalla completa',
     'leftTeamDefault' => 'Equipo azul',
     'rightTeamDefault' => 'Equipo rojo',
     'gameOverLabel' => 'Fin del juego',

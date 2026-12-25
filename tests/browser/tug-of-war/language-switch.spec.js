@@ -164,6 +164,7 @@ test('a flag changes the interface of a subject demo and never its questions', a
     await expect(page.locator('#playAgainBtn')).toBeVisible();
     await expect(page.locator('#leftProblemText')).not.toHaveAttribute('lang');
 
+    await page.waitForTimeout(700);
     await page.locator('#playAgainBtn').click();
     await expect(page.locator('#leftQuizKeypad .quiz-btn').first()).toBeEnabled();
     await expectQuestions(page, 'left', 'uz');
@@ -194,10 +195,8 @@ test('a flag in the setup dialog turns the interface and keeps the questions, th
     await expect(page.locator('.game-play-topbar__brand')).toHaveAttribute('href', brand);
     await expect(page.locator('#leftProblemImageUnavailable')).toHaveText('Изображение недоступно');
     await expect(page.locator('#rightProblemImageUnavailable')).toHaveText('Изображение недоступно');
-    await expect(page.locator('[data-game-bg-toggle]')).toHaveAttribute('aria-label', 'Фон');
-    await expect(page.locator('[data-game-bg-toggle]')).toHaveAttribute('title', 'Фон');
+    await expect(page.locator('#backgroundRowLabel')).toHaveText('Фон');
     await expect(page.locator('[data-game-bg-panel]')).toHaveAttribute('aria-label', 'Фон');
-    await expect(page.locator('.game-bg-panel__title')).toHaveText('Фон');
     await expect(page.locator('.game-bg-swatches')).toHaveAttribute('aria-label', 'Фон');
     await expect(page.locator('.view-group--background')).toHaveAttribute('aria-label', 'Фон');
     await expect(page.locator('.game-bg-swatch__label')).toHaveText(['Обычный', 'Класс', 'Небо', 'Мята', 'Рассвет', 'Лаванда', 'Графит']);
@@ -232,6 +231,7 @@ test('a flag after the end keeps the replay and the copied link in the page lang
     await startRound(page);
     for (let score = 1; score <= 6; score += 1) await answerRight(page, 'left', score);
     await expect(page.locator('#playAgainBtn')).toBeVisible();
+    await page.waitForTimeout(700);
 
     await pressFlag(page, 'de');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');

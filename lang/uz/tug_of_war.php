@@ -60,8 +60,6 @@ return [
     'zoomIn' => 'Kattalashtirish',
     'zoomAtFit' => 'Doska ekranni to\'ldirib turibdi',
     'fullscreen' => 'To\'liq ekran',
-    'enterFullscreen' => 'To\'liq ekranga o\'tish',
-    'exitFullscreen' => 'To\'liq ekrandan chiqish',
     'leftTeamDefault' => 'Ko\'k jamoa',
     'rightTeamDefault' => 'Qizil jamoa',
     'gameOverLabel' => 'O\'yin tugadi',

@@ -1,39 +1,35 @@
 import { expect, test } from '@playwright/test';
 import { read } from './support/play-page.mjs';
-import { openPage, openRound } from './support/tug-round.mjs';
+import { QUIZ, openPage, openRound } from './support/tug-round.mjs';
 
 const LOCALES = ['uz', 'ru', 'en', 'de', 'es'];
 const TITLES = { uz: 'Sozlamalar', ru: 'Настройки', en: 'Settings', de: 'Einstellungen', es: 'Ajustes' };
 const SWATCHES = ['plain', 'classroom', 'sky', 'mint', 'sunrise', 'lavender', 'slate'];
 const PANEL = '#viewControlsPanel';
 
-const PARTIAL_STYLE = read('resources/views/partials/game-background.blade.php')
-    .match(/<style nonce[^>]*>([\s\S]*?)<\/style>/)[1]
-    .replace(/@foreach[\s\S]*?@endforeach/, '');
-
-const backgroundName = (locale, id) => read(`lang/${locale}/game_background.php`).match(new RegExp(`'${id}'\\s*=>\\s*'([^']*)'`))[1];
+const PICKER = JSON.parse(read('tests/browser/support/tug-background-picker.fixture.json'));
 
 const offerMusic = (page) => page.addInitScript(() => Object.defineProperty(window, '__TUG_AUDIO_PANEL__', {
     get: () => ({ audios: [{ id: 'calm', src: '/true.mp3', label: 'A very long name of a calm background track' }] }),
     set: () => {},
 }));
 
-const addBackgrounds = (page) => page.evaluate(({ css, swatches }) => {
-    const style = document.createElement('style');
-    style.textContent = css;
-    document.head.append(style);
-
-    document.querySelector('.view-group--background').insertAdjacentHTML('beforeend', `
-        <div class="game-bg-picker game-bg-picker--up game-bg-picker--inline" data-game-bg-picker>
-            <div data-game-bg-panel><div class="game-bg-swatches" role="group">${swatches.map(({ id, name }, index) => `
-                <button type="button" class="game-bg-swatch${index ? '' : ' is-selected'}" data-game-bg-value="${id}" title="${name}">
-                    <span class="game-bg-swatch__preview"></span>
-                    <span class="game-bg-swatch__label">${name}</span>
-                    <span class="game-bg-swatch__check"><svg viewBox="0 0 24 24"></svg></span>
-                </button>`).join('')}
-            </div></div>
-        </div>`);
-}, { css: PARTIAL_STYLE, swatches: SWATCHES.map((id) => ({ id, name: backgroundName('uz', id) })) });
+const addBackgrounds = (page) => page.evaluate(({ head, picker }) => {
+    const run = (parent) => {
+        for (const stale of parent.querySelectorAll('script')) {
+            const script = document.createElement('script');
+            script.textContent = stale.textContent;
+            stale.replaceWith(script);
+        }
+    };
+    const top = document.createRange().createContextualFragment(head);
+    const holder = document.createElement('template');
+    holder.innerHTML = picker;
+    document.head.append(top);
+    const row = document.querySelector('.view-group--background');
+    row.append(holder.content);
+    run(row);
+}, PICKER);
 
 async function start(page, options = {}, open = openRound) {
     await offerMusic(page);
@@ -162,28 +158,69 @@ test.describe('the settings card on a phone', () => {
         expect(await page.locator('#audioControlsGroup').evaluate((row) => row.firstElementChild.id)).toBe('audioToggleBtn');
     });
 
-    for (const [name, options, selector] of [
-        ['a quiz option', {}, '#leftQuizKeypad .quiz-btn'],
-        ['a key of the maths keypad', { mode: 'math', operation: '+' }, '#leftMathKeypad .key-btn'],
-    ]) {
-        test(`starts one movement for one tap on ${name}`, async ({ page }) => {
-            await openRound(page, options);
-            const button = page.locator(selector).first();
-            await button.evaluate((node) => {
-                const animate = node.animate.bind(node);
-                window.__animated = 0;
-                node.animate = (...args) => {
-                    window.__animated += 1;
+    for (const [width, height, lines] of [[320, 568, 1], [660, 360, 2]]) {
+        test(`stands the mute button before its stepper where the tiles go, at ${width}x${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await start(page);
+            await openPanel(page);
 
-                    return animate(...args);
-                };
-            });
-
-            await button.tap();
-            await page.waitForTimeout(300);
-            expect(await page.evaluate(() => window.__animated)).toBe(1);
+            const lefts = await page.locator(`${PANEL} .game-settings__label, ${PANEL} .tug-audio-trigger__text strong`)
+                .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)));
+            expect(new Set(lefts).size).toBe(lines);
+            const mute = await page.locator('#audioToggleBtn').boundingBox();
+            const stepper = await page.locator('#audioControlsGroup .game-settings__stepper').boundingBox();
+            expect(stepper.x - mute.x - mute.width).toBeGreaterThanOrEqual(0);
+            expect(stepper.x - mute.x - mute.width).toBeLessThanOrEqual(12);
         });
     }
+
+    test('keeps the head in sight while the card scrolls, above the focused control', async ({ page }) => {
+        await page.setViewportSize({ width: 568, height: 320 });
+        await start(page);
+        await openPanel(page);
+        const panel = page.locator(PANEL);
+        expect(await panel.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(40);
+
+        await panel.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+        const card = await panel.boundingBox();
+        const head = await page.locator('.game-settings__head').boundingBox();
+        expect(head.y - card.y).toBeLessThanOrEqual(1.5);
+
+        await page.locator('#zoomOutBtn').focus();
+        await panel.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+        await page.locator('#audioToggleBtn').evaluate((node) => node.scrollIntoView({ block: 'nearest' }));
+        const bar = await page.locator('.game-settings__head').boundingBox();
+        const control = await page.locator('#audioToggleBtn').boundingBox();
+        expect(control.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    });
+
+    test('lets a press on a swatch of the shipped picker set, mark and store the background', async ({ page }) => {
+        await start(page);
+        await openPanel(page);
+        const sky = page.locator('[data-game-bg-value="sky"]');
+
+        await sky.tap();
+
+        await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'sky');
+        await expect(sky).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('[data-game-bg-value="plain"]')).toHaveAttribute('aria-pressed', 'false');
+        expect(await page.evaluate(() => localStorage.getItem('edugames:game:background'))).toBe('sky');
+        await expect(page.locator(PANEL)).toBeVisible();
+    });
+
+    test('never stands open together with the language menu', async ({ page }) => {
+        await start(page);
+        await openPanel(page);
+        const language = page.locator('#langToggle');
+
+        await language.tap();
+        await expect(language).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.locator(PANEL)).toBeHidden();
+
+        await openPanel(page);
+        await expect(language).toHaveAttribute('aria-expanded', 'false');
+        await expect(page.locator(PANEL)).toBeVisible();
+    });
 
     test('mutes on the first tap and keeps the steppers', async ({ page }) => {
         await start(page);
@@ -221,23 +258,95 @@ test.describe('the settings card on a phone', () => {
         await expect(page.locator(PANEL)).toBeHidden();
     });
 
-    test('keeps the card under the music drawer and returns the focus to its row', async ({ page }) => {
+    for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1440, 900]]) {
+        test(`opens the music list on the card's own place and returns the focus to its row, at ${width}x${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await start(page);
+            await openPanel(page);
+            const list = page.locator('.tug-audio-drawer__panel');
+
+            for (const close of [
+                () => page.locator('.tug-audio-drawer__close').tap(),
+                () => page.keyboard.press('Escape'),
+            ]) {
+                await page.locator('.tug-audio-trigger').tap();
+                await expect(page.locator('.tug-audio-drawer')).toBeVisible();
+
+                const card = await page.locator(PANEL).boundingBox();
+                const box = await list.boundingBox();
+                expect(box.x).toBeCloseTo(card.x, 0);
+                expect(box.width).toBeCloseTo(card.width, 0);
+                expect(box.y + box.height).toBeCloseTo(card.y + card.height, 0);
+                expect(box.y).toBeGreaterThanOrEqual(0);
+                await expect(list).toHaveCSS('border-radius', '20px');
+                await expect(page.locator('.tug-audio-card__title')).toHaveCSS('font-size', '16px');
+
+                const small = await list.locator('button').evaluateAll((nodes) => nodes
+                    .map((node) => node.getBoundingClientRect())
+                    .filter((rect) => rect.width < 43.5 || rect.height < 43.5).length);
+                expect(small).toBe(0);
+
+                await page.locator('[data-audio-select]').tap();
+                await close();
+                await expect(page.locator('.tug-audio-drawer')).toBeHidden();
+                await expect(page.locator(PANEL)).toBeVisible();
+                await expect(page.locator('.tug-audio-trigger')).toBeFocused();
+            }
+        });
+    }
+
+    test('gives the music row the whole width where there is no fullscreen to offer', async ({ page }) => {
+        await page.setViewportSize({ width: 844, height: 390 });
+        await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => false }));
         await start(page);
         await openPanel(page);
 
-        for (const close of [
-            () => page.locator('.tug-audio-drawer__close').tap(),
-            () => page.keyboard.press('Escape'),
-        ]) {
-            await page.locator('.tug-audio-trigger').tap();
-            await expect(page.locator('.tug-audio-drawer')).toBeVisible();
-            await page.locator('[data-audio-select]').tap();
-            await close();
-            await expect(page.locator('.tug-audio-drawer')).toBeHidden();
-            await expect(page.locator(PANEL)).toBeVisible();
-            await expect(page.locator('.tug-audio-trigger')).toBeFocused();
-        }
+        await expect(page.locator('#fullscreenBtn')).toBeHidden();
+        const row = await page.locator('#musicControlsGroup').boundingBox();
+        const full = await page.locator('.view-group--background').boundingBox();
+        expect(row.x).toBeCloseTo(full.x, 0);
+        expect(row.width).toBeCloseTo(full.width, 0);
     });
+
+    for (const [width, height] of [[1440, 900], [844, 390]]) {
+        test(`stays open while the other team answers, at ${width}x${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await start(page);
+            await openPanel(page);
+            const lower = await page.locator('#volumeDownBtn').boundingBox();
+            const press = () => page.touchscreen.tap(lower.x + lower.width / 2, lower.y + lower.height / 2);
+            const volume = async () => parseInt(await page.locator('#volumeLabel').textContent(), 10);
+            const loud = await volume();
+
+            await press();
+            const once = await volume();
+            expect(once).toBeLessThan(loud);
+
+            const spot = await page.locator('#rightQuizKeypad .quiz-btn', { hasText: QUIZ.uz[1][0] }).evaluate((node) => {
+                const box = node.getBoundingClientRect();
+
+                for (let x = box.right - 4; x > box.left; x -= 4) {
+                    const y = box.top + box.height / 2;
+
+                    if (node.contains(document.elementFromPoint(x, y))) {
+                        return { x, y };
+                    }
+                }
+
+                return null;
+            });
+            expect(spot, 'the other team reaches an answer beside the card').not.toBeNull();
+            await page.touchscreen.tap(spot.x, spot.y);
+            await expect(page.locator('#rightScore')).toHaveText('1');
+            await expect(page.locator(PANEL)).toBeVisible();
+
+            await press();
+            expect(await volume()).toBeLessThan(once);
+            await expect(page.locator(PANEL)).toBeVisible();
+            await expect(page.locator('#rightScore')).toHaveText('1');
+            await expect(page.locator('#leftScore')).toHaveText('0');
+        });
+    }
 
     test('reads the fullscreen row as a switch that follows the state', async ({ page }) => {
         await start(page);
@@ -259,31 +368,45 @@ test.describe('the settings card on a phone', () => {
         ['a key of the maths keypad', { mode: 'math', operation: '+' }, '#leftMathKeypad .key-btn'],
     ]) {
         for (const motion of ['no-preference', 'reduce']) {
-            test(`answers a press on ${name} with ${motion === 'reduce' ? 'no movement for less motion' : 'a movement'}`, async ({ page }) => {
+            test(`answers a tap, a click and Enter on ${name} with ${motion === 'reduce' ? 'no movement for less motion' : 'one movement each'}`, async ({ page }) => {
                 await page.emulateMedia({ reducedMotion: motion });
                 await openRound(page, options);
                 const button = page.locator(selector).first();
-
-                const pressed = await button.evaluate((node) => {
-                    node.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-
-                    return node.getAnimations().filter((animation) => animation.constructor.name === 'Animation').length;
-                });
-                expect(pressed).toBe(motion === 'reduce' ? 0 : 1);
-
                 await page.evaluate(() => {
                     const animate = Element.prototype.animate;
                     window.__animated = 0;
                     Element.prototype.animate = function (...args) {
-                        window.__animated += 1;
+                        window.__animated += this.matches('.quiz-btn, .key-btn') ? 1 : 0;
 
                         return animate.apply(this, args);
                     };
                 });
-                await button.focus();
-                await page.keyboard.press('Enter');
-                expect(await page.evaluate(() => window.__animated)).toBe(motion === 'reduce' ? 0 : 1);
+                let expected = 0;
+
+                for (const press of [
+                    () => button.tap(),
+                    () => button.click(),
+                    async () => {
+                        await button.focus();
+                        await page.keyboard.press('Enter');
+                    },
+                ]) {
+                    await expect(button).toBeEnabled();
+                    await press();
+                    expected += motion === 'reduce' ? 0 : 1;
+                    await page.waitForTimeout(1_500);
+                    expect(await page.evaluate(() => window.__animated)).toBe(expected);
+                }
             });
         }
     }
+
+    test('counts a tap 2px inside the left edge of an answer', async ({ page }) => {
+        await openRound(page);
+        const box = await page.locator('#leftQuizKeypad .quiz-btn', { hasText: QUIZ.uz[1][0] }).boundingBox();
+
+        await page.touchscreen.tap(box.x + 2, box.y + box.height / 2);
+
+        await expect(page.locator('#leftScore')).toHaveText('1');
+    });
 });

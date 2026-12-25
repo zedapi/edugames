@@ -127,6 +127,7 @@ for (const [width, height] of [[320, 568], [390, 844], [568, 320], [740, 360], [
             }
 
             if (width > height && height < 500) {
+                await page.waitForTimeout(700);
                 await page.locator('#viewSettingsBtn').click();
                 await expect(page.locator('#viewControlsPanel')).toBeVisible();
 
@@ -413,6 +414,7 @@ test.describe('the end of a round', () => {
         await openRound(page);
         await winRound(page);
         await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+        await page.waitForTimeout(700);
 
         for (const toggle of ['#langToggle', '#viewSettingsBtn']) {
             await page.locator(toggle).click();
@@ -573,6 +575,48 @@ test.describe('the end of a round', () => {
         await page.waitForFunction(() => window.pressed, null, { timeout: 5_000 });
         await page.waitForTimeout(200);
         await expect(winner(page)).toBeVisible();
+    });
+
+    const soon = (page) => page.evaluate(() => {
+        new MutationObserver((list, observer) => {
+            if (! document.querySelector('#winnerDisplay').hidden) {
+                observer.disconnect();
+                setTimeout(() => {
+                    window.gateAtOnce = document.body.classList.contains('guest-gate-open');
+                    document.querySelector('#homeBtn').click();
+                    window.pressed = true;
+                }, 100);
+            }
+        }).observe(document.querySelector('#winnerDisplay'), { attributes: true });
+    });
+
+    test('takes no press on Home that arrives with the window', async ({ page }) => {
+        await openRound(page);
+        let left = 0;
+        page.on('framenavigated', (frame) => { left += frame === page.mainFrame() ? 1 : 0; });
+        await soon(page);
+        await winRound(page);
+        await page.waitForTimeout(400);
+        expect(left).toBe(0);
+        expect(await page.evaluate(() => window.pressed)).toBe(true);
+        await expect(winner(page)).toBeVisible();
+
+        await page.waitForTimeout(500);
+        await page.locator('#homeBtn').click();
+        await expect.poll(() => left).toBeGreaterThan(0);
+    });
+
+    test('lets the gate of a guest wait for the presses meant for the board', async ({ page }) => {
+        await openRound(page, { server: {
+            start: () => ({ body: { round_token: 'r'.repeat(40), guest_gate: { ...STATE, variant: 'soft', blocked: false } } }),
+            results: () => ({ body: { ok: true, counted: true } }),
+        } });
+        await soon(page);
+        await winRound(page);
+        await page.waitForFunction(() => window.pressed, null, { timeout: 5_000 });
+
+        expect(await page.evaluate(() => window.gateAtOnce)).toBe(false);
+        await expect(page.locator('[data-guest-gate-dialog]')).toBeVisible();
     });
 
     test('the word for a draw is whole on the lowest phone in five languages', async ({ page }) => {

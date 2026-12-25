@@ -18,7 +18,7 @@ export function ignoreEarlyPresses(root, sinceOpened, guardMs = PRESS_GUARD_MS) 
     }, true);
 
     root.addEventListener('keydown', (event) => {
-        if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+        if (event.repeat && sinceOpened() !== Infinity && (event.key === 'Enter' || event.key === ' ')) {
             swallow(event);
         }
     }, true);

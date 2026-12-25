@@ -60,8 +60,6 @@ return [
     'zoomIn' => 'Vergrößern',
     'zoomAtFit' => 'Das Spielbrett füllt den Bildschirm bereits',
     'fullscreen' => 'Vollbild',
-    'enterFullscreen' => 'Vollbild starten',
-    'exitFullscreen' => 'Vollbild verlassen',
     'leftTeamDefault' => 'Blaues Team',
     'rightTeamDefault' => 'Rotes Team',
     'gameOverLabel' => 'Spiel beendet',

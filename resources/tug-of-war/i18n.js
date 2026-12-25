@@ -469,12 +469,10 @@ class I18n {
 
     const { title, options } = page.background;
     setAttr(
-      "[data-game-bg-toggle], [data-game-bg-panel], .game-bg-swatches, .view-group--background",
+      "[data-game-bg-panel], .game-bg-swatches, .view-group--background",
       "aria-label",
       title,
     );
-    setAttr("[data-game-bg-toggle]", "title", title);
-    setText(".game-bg-panel__title", title);
 
     Object.keys(options).forEach((id) => {
       const swatch = `[data-game-bg-value="${id}"]`;

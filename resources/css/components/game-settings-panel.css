@@ -1,4 +1,5 @@
-.view-controls.view-controls--card {
+.view-controls.view-controls--card,
+.tug-audio-drawer--card {
   --gvc-fg: var(--color-brand-500, #465fff);
   --gvc-radius: 12px;
   --gvc-radius-sm: 12px;
@@ -19,7 +20,8 @@
   --settings-tone-ground: #465fff;
 }
 
-html.dark .view-controls.view-controls--card {
+html.dark .view-controls.view-controls--card,
+html.dark .tug-audio-drawer--card {
   --gvc-surface: var(--color-gray-800, #1d2939);
   --gvc-surface-strong: var(--color-gray-800, #1d2939);
   --gvc-border: var(--color-gray-700, #344054);
@@ -45,11 +47,13 @@ html.dark .view-controls.view-controls--card {
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 4px;
+  --settings-pad: 16px;
+  scroll-padding-top: calc(var(--settings-pad) + 56px);
   width: min(380px, calc(100vw - 24px));
   max-height: calc(100dvh - var(--gvc-offset-bottom) - var(--gvc-size) - 20px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px;
+  padding: var(--settings-pad);
   border: 1px solid var(--settings-line);
   border-radius: var(--radius-card, 20px);
   background: var(--settings-ground);
@@ -65,6 +69,16 @@ html.dark .view-controls.view-controls--card {
   gap: 12px;
   min-width: 0;
   min-height: 52px;
+}
+
+.view-controls--card .game-settings__head {
+  position: sticky;
+  z-index: 2;
+  top: calc(var(--settings-pad) * -1);
+  box-sizing: content-box;
+  margin: calc(var(--settings-pad) * -1) calc(var(--settings-pad) * -1) 0;
+  padding: var(--settings-pad) var(--settings-pad) 0;
+  background: var(--settings-ground);
 }
 
 .view-controls--card .view-group--music:empty {
@@ -170,8 +184,14 @@ html.dark .view-controls.view-controls--card {
 
 .view-controls.view-controls--card .view-controls-panel .view-btn.game-settings__sound {
   border-radius: var(--radius-control, 12px);
-  background: color-mix(in srgb, var(--settings-tone-sound) 12%, transparent);
+  background: var(--settings-ground);
+  box-shadow: inset 0 0 0 2px var(--settings-line);
   color: var(--settings-tone-sound);
+}
+
+.view-controls.view-controls--card .view-controls-panel .view-btn.game-settings__sound:hover {
+  background: var(--settings-hover);
+  box-shadow: inset 0 0 0 2px var(--settings-line);
 }
 
 .view-controls.view-controls--card .view-controls-panel .view-btn.game-settings__sound[data-audio-state="off"] {
@@ -217,7 +237,7 @@ html.dark .view-controls.view-controls--card {
   color: var(--settings-word);
   font-size: 16px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: normal;
 }
 
 .view-controls--card .game-settings__row,
@@ -432,12 +452,17 @@ html.dark .view-controls.view-controls--card {
   .view-controls--card .view-group--music .tug-audio-trigger .tug-audio-trigger__icon {
     display: none;
   }
+
+  .view-controls--card .game-settings__sound + .game-settings__label {
+    order: -1;
+  }
 }
 
 @media (orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
   .view-controls.view-controls--card .view-controls-panel {
     width: min(620px, calc(100vw - 80px));
-    padding: 12px;
+    --settings-pad: 12px;
+    padding-bottom: 8px;
     column-gap: 24px;
   }
 
@@ -458,6 +483,10 @@ html.dark .view-controls.view-controls--card {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .view-controls--card .game-settings__row[hidden] + .view-group--music {
+    grid-column: 1 / -1;
+  }
+
   .view-controls--card .game-settings__head,
   .view-controls--card .view-group--background {
     grid-column: 1 / -1;
@@ -472,6 +501,22 @@ html.dark .view-controls.view-controls--card {
   .view-controls--card .view-controls-panel .game-settings__tile,
   .view-controls--card .view-group--music .tug-audio-trigger .tug-audio-trigger__icon {
     display: none;
+  }
+
+  .view-controls--card .game-settings__sound + .game-settings__label {
+    order: -1;
+  }
+}
+
+@media (forced-colors: active) {
+  .view-controls--card .game-settings__switch,
+  .view-controls.view-controls--card .game-bg-picker .game-bg-swatch__preview {
+    forced-color-adjust: none;
+  }
+
+  .view-controls.view-controls--card .game-bg-picker .game-bg-swatch.is-selected {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
   }
 }
 
