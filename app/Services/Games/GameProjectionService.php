@@ -135,6 +135,18 @@ final class GameProjectionService
         $this->sessionState->put($session, $this->statementDayKey($set), now()->toDateString(), $this->sessionState->sessionLifetimeSeconds());
     }
 
+    public function statementDay(ContentSet $set, ?Session $session): string
+    {
+        $day = $session !== null ? $this->sessionState->get($session, $this->statementDayKey($set)) : null;
+
+        return is_string($day) && $day !== '' ? $day : now()->toDateString();
+    }
+
+    public function acceptsStatementDay(string $day): bool
+    {
+        return in_array($day, [now()->toDateString(), now()->subDay()->toDateString()], true);
+    }
+
     public function beginJeopardyBoard(ContentSet $set, Session $session): void
     {
         $current = $this->sessionState->get($session, $this->jeopardyBoardKey($set));
@@ -194,9 +206,9 @@ final class GameProjectionService
      * client-supplied mapping; mirrors
      * `GameContentService::groupingPlacementIsCorrect`.
      */
-    public function projectedGroupingPlacementIsCorrect(ContentSet $set, int $elementId, string $groupKey, ?Session $session = null): bool
+    public function projectedGroupingPlacementIsCorrect(ContentSet $set, int $elementId, string $groupKey, ?Session $session = null, ?string $day = null): bool
     {
-        $expected = $this->projectedGroupingKey($set, $session)[$elementId] ?? null;
+        $expected = $this->projectedGroupingKey($set, $session, $day)[$elementId] ?? null;
 
         return $expected !== null && hash_equals($expected, trim($groupKey));
     }
@@ -205,9 +217,9 @@ final class GameProjectionService
      * @param  array<int, array{element_id: int, group_key: string}>  $placements
      * @return array<string, mixed>
      */
-    public function projectedGroupingPlacementResults(ContentSet $set, array $placements, ?Session $session = null): array
+    public function projectedGroupingPlacementResults(ContentSet $set, array $placements, ?Session $session = null, ?string $day = null): array
     {
-        $expected = $this->projectedGroupingKey($set, $session);
+        $expected = $this->projectedGroupingKey($set, $session, $day);
 
         $submittedIds = collect($placements)->pluck('element_id')->map(fn ($id): int => (int) $id)->sort()->values()->all();
         $expectedIds = collect(array_keys($expected))->sort()->values()->all();
@@ -238,11 +250,11 @@ final class GameProjectionService
     /**
      * @return array<int, string>
      */
-    private function projectedGroupingKey(ContentSet $set, ?Session $session): array
+    private function projectedGroupingKey(ContentSet $set, ?Session $session, ?string $day = null): array
     {
         $layout = Projectors::groupingLayout(
             $this->playable($set, GameContentService::GAME_GROUPING),
-            $this->statementSeed($set, $session),
+            $this->statementSeed($set, $session, $day),
         );
         $expected = [];
 
@@ -258,11 +270,9 @@ final class GameProjectionService
         return $this->policy->itemsFor($this->canonical($set, $locale), $gameKey);
     }
 
-    private function statementSeed(ContentSet $set, ?Session $session): string
+    private function statementSeed(ContentSet $set, ?Session $session, ?string $day = null): string
     {
-        $day = $session !== null ? $this->sessionState->get($session, $this->statementDayKey($set)) : null;
-
-        return $set->getKey().'|'.(is_string($day) && $day !== '' ? $day : now()->toDateString());
+        return $set->getKey().'|'.($day ?? $this->statementDay($set, $session));
     }
 
     private function statementDayKey(ContentSet $set): string

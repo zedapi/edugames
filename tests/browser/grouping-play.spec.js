@@ -520,6 +520,7 @@ test.describe('a computer', () => {
         await check(page).click();
         const again = page.locator('[data-play-again]');
         await expect(again).toBeVisible();
+        await page.waitForTimeout(300);
         await again.focus();
         await page.keyboard.press('Enter');
 
@@ -921,9 +922,18 @@ test('a second press on a winning check sends nothing and leaves one dialog to c
     const requests = await stubCheck(page, graded(() => true));
     await open(page, 'uz', { notice: false });
     await placeAll(page);
+    await page.evaluate((line) => {
+        const text = document.querySelector('[data-note-text]');
+        new MutationObserver((records, observer) => {
+            if (text.textContent !== line) return;
+
+            observer.disconnect();
+            window.pressedAgain = !document.querySelector('[data-modal]').checkVisibility();
+            document.querySelector('[data-check]').click();
+        }).observe(text, { childList: true, characterData: true, subtree: true });
+    }, TEXT.uz.right);
     await check(page).click();
-    await expect(note(page)).toHaveText(TEXT.uz.right);
-    await check(page).click();
+    await expect.poll(() => page.evaluate(() => window.pressedAgain)).toBe(true);
 
     const dialog = page.locator('[data-modal] [role="dialog"]');
     await expect(dialog).toBeVisible();
@@ -963,29 +973,237 @@ test('while a check is running a card stays where it is and a restart drops the 
     await expect(note(page)).toHaveText(TEXT.uz.start);
 });
 
-for (const [name, board, loaded, lapsed, sent, key] of [
-    ['a plain board is reposted after a new token even past midnight', () => 'uz', '2030-01-01T23:59:00+05:00', '2030-01-02T00:01:00+05:00', 2, 'wrong'],
-    ['a statement board is reposted after a new token on the same day', () => withPayload('uz_day', (payload) => { payload.day_zone = 'Asia/Tashkent'; }), '2030-01-01T20:00:00+05:00', '2030-01-01T23:00:00+05:00', 2, 'wrong'],
-    ['a statement board is not reposted on another day', () => withPayload('uz_day', (payload) => { payload.day_zone = 'Asia/Tashkent'; }), '2030-01-01T23:59:00+05:00', '2030-01-02T00:01:00+05:00', 1, 'check_stale'],
+for (const [name, board, day] of [
+    ['a statement board sends the day of its page, also when reposted past midnight', () => withPayload('uz_day', (payload) => { payload.statement_day = '2030-01-01'; }), '2030-01-01'],
+    ['a plain board sends no day, also when reposted past midnight', () => 'uz', null],
 ]) {
     test(name, async ({ page }) => {
-        const tokens = [];
-        await page.clock.install({ time: new Date(loaded) });
+        const sent = [];
+        await page.clock.install({ time: new Date('2030-01-01T23:59:00+05:00') });
         await open(page, board());
         await page.route('**/session-token', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"token":"fresh"}' }));
         await page.route('**/check', (route) => {
-            tokens.push(route.request().headers()['x-csrf-token']);
+            const body = route.request().postDataJSON();
+            sent.push({ token: route.request().headers()['x-csrf-token'], keys: Object.keys(body), day: body.statement_day ?? null });
 
-            return tokens.length === 1
+            return sent.length === 1
                 ? route.fulfill({ status: 419, contentType: 'application/json', body: '{}' })
-                : graded(() => false)(route, route.request().postDataJSON());
+                : graded(() => false)(route, body);
         });
         await placeAll(page);
-        await page.clock.setSystemTime(new Date(lapsed));
+        await page.clock.setSystemTime(new Date('2030-01-02T00:01:00+05:00'));
         await check(page).click();
 
-        await expect(note(page)).toHaveText(TEXT.uz[key]);
-        expect(tokens).toEqual(['harness', 'fresh'].slice(0, sent));
+        await expect(note(page)).toHaveText(TEXT.uz.wrong);
+        const keys = day === null ? ['placements'] : ['placements', 'statement_day'];
+        expect(sent).toEqual([{ token: 'harness', keys, day }, { token: 'fresh', keys, day }]);
+    });
+}
+
+test('a day the server no longer accepts reads as a stale page and the cards stay placed', async ({ page }) => {
+    const requests = await stubCheck(page, (route) => route.fulfill({ status: 409, contentType: 'application/json', body: '{}' }));
+    await open(page, withPayload('uz_day', (payload) => { payload.statement_day = '2030-01-01'; }));
+    const ids = await placeAll(page);
+    await check(page).click();
+
+    await expect(note(page)).toHaveText(TEXT.uz.check_stale);
+    await expect(poolCards(page)).toHaveCount(0);
+    await expect(page.locator('.gg-group__placed .gg-card')).toHaveCount(ids.length);
+    expect(requests).toHaveLength(1);
+});
+
+test('an answer whose body never ends is given up after fifteen seconds', async ({ page }) => {
+    await page.clock.install();
+    await page.addInitScript(() => {
+        const real = window.fetch.bind(window);
+        window.checkCalls = 0;
+        window.fetch = (url, options) => {
+            if (!String(url).endsWith('/check')) return real(url, options);
+
+            window.checkCalls += 1;
+            const body = new ReadableStream({
+                start(controller) {
+                    options.signal.addEventListener('abort', () => controller.error(new DOMException('aborted', 'AbortError')));
+                },
+            });
+
+            return Promise.resolve(new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        };
+    });
+    await open(page, 'uz');
+    await placeAll(page);
+    await check(page).click();
+    const { labels } = payloadOf('uz');
+
+    await page.clock.runFor(14000);
+    await expect(note(page)).toHaveText(labels.checking);
+    await page.clock.runFor(2000);
+    await expect(note(page)).toHaveText(TEXT.uz.request_failed);
+    await expect(check(page)).not.toHaveAttribute('aria-busy', 'true');
+    await expect(check(page)).toHaveText(labels.check);
+    await check(page).click();
+    expect(await page.evaluate(() => window.checkCalls)).toBe(2);
+});
+
+test('a press on the win window as it opens does nothing and a later one plays again', async ({ page }) => {
+    await stubCheck(page, graded(() => true));
+    await open(page, 'uz', { notice: false });
+    await placeAll(page);
+    await page.evaluate(() => {
+        const modal = document.querySelector('[data-modal]');
+        new MutationObserver((records, observer) => {
+            if (modal.hidden) return;
+
+            observer.disconnect();
+            modal.querySelector('[data-play-again]').click();
+            window.pressedEarly = true;
+        }).observe(modal, { attributes: true, attributeFilter: ['hidden'] });
+    });
+    await check(page).click();
+    await expect.poll(() => page.evaluate(() => window.pressedEarly)).toBe(true);
+
+    await expect(page.locator('[data-modal]')).toBeVisible();
+    await expect(poolCards(page)).toHaveCount(0);
+    await page.waitForTimeout(300);
+    await page.locator('[data-play-again]').click();
+    await expect(page.locator('[data-modal]')).toBeHidden();
+    await expect(poolCards(page)).toHaveCount(26);
+});
+
+test('an Enter held from the check does not press the win window', async ({ page }) => {
+    await stubCheck(page, graded(() => true));
+    await open(page, 'uz', { notice: false });
+    await placeAll(page);
+    await check(page).focus();
+    await page.keyboard.down('Enter');
+    await expect(page.locator('[data-play-again]')).toBeFocused();
+    await page.waitForTimeout(300);
+    await page.keyboard.down('Enter');
+    await frames(page);
+
+    await expect(page.locator('[data-modal]')).toBeVisible();
+    await expect(poolCards(page)).toHaveCount(0);
+    await page.keyboard.up('Enter');
+    await page.keyboard.press('Enter');
+    await expect(poolCards(page)).toHaveCount(26);
+});
+
+const holdCheck = async (page) => {
+    const held = [];
+    await stubCheck(page, (route, body) => held.push(() => graded(() => false)(route, body)));
+    await open(page, 'uz');
+    const [first] = await placeAll(page);
+    await check(page).click();
+    await expect.poll(() => held.length).toBe(1);
+
+    return { held, first };
+};
+
+test('while a check is running a card cannot be dragged', async ({ page }) => {
+    const { first } = await holdCheck(page);
+    const from = await centre(card(page, first));
+    const to = await centre(panel(page, 1));
+
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await frames(page);
+    await expect(page.locator('.gg-drag-ghost')).toHaveCount(0);
+    await page.mouse.up();
+
+    await expect(panel(page, 0).locator(`[data-element-id="${first}"]`)).toHaveCount(1);
+});
+
+test('while a check is running a second press sends nothing', async ({ page }) => {
+    const { held } = await holdCheck(page);
+    const calls = await page.evaluate(() => {
+        const real = window.fetch;
+        let count = 0;
+        window.fetch = (...args) => {
+            count += 1;
+
+            return real(...args);
+        };
+        document.querySelector('[data-check]').click();
+        window.fetch = real;
+
+        return count;
+    });
+
+    expect(calls).toBe(0);
+    await held[0]();
+    await expect(note(page)).toHaveText(TEXT.uz.wrong);
+    expect(held).toHaveLength(1);
+});
+
+test('after a win a moved card turns the main button back to the check', async ({ page }) => {
+    const requests = await stubCheck(page, graded(() => true));
+    await open(page, 'uz');
+    const [first] = await placeAll(page);
+    await check(page).click();
+    await expect(page.locator('[data-modal] [role="dialog"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    const { labels } = payloadOf('uz');
+    await expect(check(page)).toHaveText(labels.again);
+
+    await card(page, first).click();
+    await panelTarget(page, 1).click();
+    await expect(panel(page, 1).locator(`[data-element-id="${first}"]`)).toHaveCount(1);
+    await expect(check(page)).toHaveText(labels.check);
+    await check(page).click();
+
+    await expect.poll(() => requests.length).toBe(2);
+    await expect(panel(page, 1).locator(`[data-element-id="${first}"]`)).toHaveCount(1);
+});
+
+test('a card that leaves the edge and comes back rests there again before the groups scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.clock.install({ time: new Date('2030-01-01T00:00:00Z') });
+    await open(page, 'uz_many', { notice: false });
+    const scroller = page.locator('.gg-groups');
+    const top = () => scroller.evaluate((node) => node.scrollTop);
+    const box = await scroller.boundingBox();
+    const near = { x: box.x + box.width / 4, y: box.y + box.height - 12 };
+    const from = await centre(poolCards(page).first());
+    await page.clock.pauseAt(new Date('2030-01-01T00:01:00Z'));
+
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(near.x, near.y, { steps: 4 });
+    await page.clock.runFor(300);
+    await page.mouse.move(near.x, box.y + box.height / 2);
+    await page.clock.runFor(100);
+    await page.mouse.move(near.x, near.y);
+    await page.clock.runFor(300);
+    expect(await top()).toBe(0);
+
+    await page.clock.runFor(300);
+    expect(await top()).toBeGreaterThan(0);
+    await page.mouse.up();
+});
+
+for (const board of ['uz_three', 'uz_plain3', 'ru_plain3', 'uz_long', 'uz_image']) {
+    test(`every group name is in view on a narrow phone with the notice standing (${board})`, async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await open(page, board);
+        const seen = await page.locator('.gg-bar').evaluate((bar) => {
+            const frame = bar.getBoundingClientRect();
+            const names = [...bar.querySelectorAll('.gg-tile__name')];
+
+            return {
+                scrolls: bar.scrollHeight - bar.clientHeight > 0,
+                outside: names.filter((name) => {
+                    const box = name.getBoundingClientRect();
+
+                    return box.top < frame.top - 0.5 || box.bottom > frame.bottom + 0.5;
+                }).length,
+                small: names.filter((name) => parseFloat(getComputedStyle(name).fontSize) < 16).length,
+                low: [...bar.querySelectorAll('.gg-tile')].filter((node) => node.getBoundingClientRect().height < 43.5).length,
+            };
+        });
+
+        expect(seen).toEqual({ scrolls: false, outside: 0, small: 0, low: 0 });
+        expect(await splitWords(page)).toEqual([]);
     });
 }
 
@@ -1212,6 +1430,7 @@ test('the win dialog has a close button after play again in the focus order', as
     const box = await close.boundingBox();
     expect([box.width, box.height]).toEqual([44, 44]);
     await expect(close).toHaveAttribute('aria-label', /\S/);
+    await page.waitForTimeout(300);
     await close.click();
 
     await expect(page.locator('[data-modal]')).toBeHidden();

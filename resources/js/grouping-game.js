@@ -3,6 +3,7 @@ import '../css/grouping-game.css';
 import { goHomeOrBack } from './lib/home-nav.js';
 import { renderRich } from './lib/render-rich.js';
 import { trapDialogFocus } from './lib/modal-focus.js';
+import { ignoreEarlyPresses } from './lib/result-window.js';
 import { isCsrfMismatch, sendWithCsrfRetry } from './lib/csrf-session.js';
 import './lib/play-record.js';
 
@@ -48,14 +49,29 @@ const refusalFor = (response) => {
 
 const overflows = (node) => Boolean(node) && node.scrollHeight > node.clientHeight + 1;
 
-const fetchWithTimeout = (url, options = {}) => {
+const fetchWithTimeout = async (url, options = {}) => {
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
 
-    return fetch(url, {
-        ...options,
-        signal: options.signal ?? controller.signal,
-    }).finally(() => window.clearTimeout(timeoutId));
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: options.signal ?? controller.signal,
+        });
+        let payload = null;
+
+        if (response.ok) {
+            try {
+                payload = await response.json();
+            } catch (error) {
+                if (!(error instanceof SyntaxError)) throw error;
+            }
+        }
+
+        return { response, payload };
+    } finally {
+        window.clearTimeout(timeoutId);
+    }
 };
 
 class GroupingGame {
@@ -65,8 +81,7 @@ class GroupingGame {
         this.elements = Array.isArray(payload.elements) ? payload.elements : [];
         this.labels = payload.labels || {};
         this.checkUrl = String(root.dataset.checkUrl || '');
-        this.dayZone = String(payload.day_zone || '');
-        this.loadedDay = this.today();
+        this.statementDay = String(payload.statement_day || '');
         this.assignments = new Map();
         this.results = new Map();
         this.selectedId = null;
@@ -76,6 +91,7 @@ class GroupingGame {
         this.pointerDrag = null;
         this.suppressClickUntil = 0;
         this.releaseModalFocus = null;
+        this.modalOpenedAt = 0;
         this.won = false;
         this.viewControlsOpen = false;
         this.viewPanelHideTimer = null;
@@ -146,6 +162,8 @@ class GroupingGame {
 
     bindControls() {
         this.root.querySelector('[data-restart]')?.addEventListener('click', () => this.restart());
+        const { modal } = this.nodes;
+        if (modal) ignoreEarlyPresses(modal, () => (modal.hidden ? Infinity : performance.now() - this.modalOpenedAt));
         this.root.querySelector('[data-play-again]')?.addEventListener('click', () => this.playAgain());
         this.root.querySelector('[data-modal-close]')?.addEventListener('click', () => this.closeModal());
         this.nodes.check?.addEventListener('click', () => {
@@ -778,10 +796,9 @@ class GroupingGame {
         this.updateControls();
 
         try {
-            ({ response } = await sendWithCsrfRetry((csrf) => (csrf && this.today() !== this.loadedDay
-                ? { response: { ok: false, status: 419 }, csrfMismatch: false }
-                : this.postPlacements(csrf))));
-            results = response.ok ? (await response.json())?.data?.results : null;
+            let payload;
+            ({ response, payload } = await sendWithCsrfRetry((csrf) => this.postPlacements(csrf)));
+            results = payload?.data?.results;
         } catch {
             results = null;
         }
@@ -826,12 +843,8 @@ class GroupingGame {
         }
     }
 
-    today() {
-        return this.dayZone ? new Intl.DateTimeFormat('en-CA', { timeZone: this.dayZone }).format(new Date()) : '';
-    }
-
     async postPlacements(csrf) {
-        const response = await fetchWithTimeout(this.checkUrl, {
+        const { response, payload } = await fetchWithTimeout(this.checkUrl, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -846,10 +859,11 @@ class GroupingGame {
                     element_id: Number(elementId),
                     group_key: String(groupKey),
                 })),
+                ...(this.statementDay === '' ? {} : { statement_day: this.statementDay }),
             }),
         });
 
-        return { response, csrfMismatch: isCsrfMismatch(response) };
+        return { response, payload, csrfMismatch: isCsrfMismatch(response) };
     }
 
     applyResults() {
@@ -1045,6 +1059,7 @@ class GroupingGame {
         this.won = true;
         this.updateControls();
         this.nodes.modal.hidden = false;
+        this.modalOpenedAt = performance.now();
         this.releaseModalFocus = trapDialogFocus(this.nodes.modal.querySelector('[role="dialog"]'), {
             onEscape: () => this.closeModal(),
         });

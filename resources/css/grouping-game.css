@@ -1282,6 +1282,38 @@ html::backdrop {
             margin-inline: 6px;
         }
     }
+
+    @container gg-stage (max-height: 359.98px) {
+        .grouping-game[data-layout='few'] .gg-bar {
+            gap: 4px;
+            padding: 4px;
+        }
+
+        .grouping-game[data-layout='few'][data-photos][data-total] .gg-tile {
+            grid-template-areas:
+                'media count'
+                'name name';
+            grid-template-columns: minmax(0, 1fr) auto;
+            row-gap: 0;
+            min-height: 44px;
+            --gg-pad-y: 2px;
+        }
+
+        .grouping-game[data-layout='few'][data-photos] .gg-tile .gg-media {
+            width: 22px;
+            height: 22px;
+        }
+
+        .grouping-game[data-layout='few'][data-photos][data-total] .gg-tile .gg-count {
+            height: 22px;
+        }
+
+        .grouping-game[data-layout='few'][data-photos][data-total] .gg-tile:last-child:nth-child(odd) {
+            grid-template-areas: 'media name count';
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            align-content: center;
+        }
+    }
 }
 
 @media (min-width: 1024px), (min-width: 568px) and (max-height: 479.98px) {
