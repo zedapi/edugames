@@ -163,8 +163,8 @@ for (const first of ["host", "guest"]) {
       assertWonBy(match, second);
     }));
 
-  test(first + " returning after its own grace time does not win against an absent " + second, () =>
-    withMatch(async (match) => {
+  test(first + " returning after its own grace time wins when " + second + " does not return", () =>
+    withMatch(async (match, harness) => {
       match.drop(first);
       match.pass(15);
       match.drop(second);
@@ -172,6 +172,25 @@ for (const first of ["host", "guest"]) {
       match.back(first);
       assertUndecided(match);
       match.pass(9);
+      assertUndecided(match);
+      match.pass(1);
+      assertWonBy(match, first);
+
+      await harness.settle();
+      assert.equal(savedResults(harness).length, 1);
+      assert.equal(harness.lastRoomUpsert().winner, first);
+    }));
+
+  test(first + " returning late and dropping again leaves the match unfinished when " + second + " does not return", () =>
+    withMatch(async (match) => {
+      match.drop(first);
+      match.pass(15);
+      match.drop(second);
+      match.pass(35);
+      match.back(first);
+      match.pass(5);
+      match.drop(first);
+      match.pass(4);
       assertUndecided(match);
       match.pass(1);
       assertUnfinished(match);
@@ -289,12 +308,13 @@ test("two spent pause budgets close the match as unfinished without waiting for 
   }));
 
 test("a player whose pause budget is gone is shown as absent and loses to an opponent who returns in time", () =>
-  withMatch(async (match) => {
-    await spendPause(match, "guest", 100);
+  withMatch(async (match, harness) => {
+    await spendPause(match, "guest", 130);
     match.drop("guest");
-    match.pass(30);
+    match.pass(4);
+    harness.advance(1000);
     match.back("guest");
-    match.pass(5);
+    assert.equal((await match.call("host", "room:resume")).ok, true);
     assert.equal(match.state().status, "active");
     match.drop("host");
     match.pass(10);
@@ -308,15 +328,36 @@ test("a player whose pause budget is gone is shown as absent and loses to an opp
 
 test("a drop during the return countdown does not restart the match first", () =>
   withMatch(async (match, harness) => {
-    await spendPause(match, "guest", 100);
-    match.drop("guest");
+    await spendPause(match, "host", 100);
+    match.drop("host");
     match.pass(10);
-    match.back("guest");
+    match.back("host");
     match.pass(24);
     harness.advance(1000);
     const from = harness.emitted.length;
-    match.drop("host");
+    match.drop("guest");
     assertUndecided(match);
+    assert.equal(harness.emitted.slice(from).some((entry) => entry.payload && entry.payload.status === "active"), false);
+  }));
+
+test("a guest with no countdown left who returns in time wins over a late host without resuming the match", () =>
+  withMatch(async (match, harness) => {
+    for (let countdown = 0; countdown < 3; countdown += 1) {
+      match.drop("guest");
+      match.pass(1);
+      match.back("guest");
+      match.pass(45);
+    }
+    match.drop("host");
+    match.pass(15);
+    match.drop("guest");
+    match.pass(35);
+    match.back("host");
+    match.pass(1);
+    assertUndecided(match);
+    const from = harness.emitted.length;
+    match.back("guest");
+    assertWonBy(match, "guest");
     assert.equal(harness.emitted.slice(from).some((entry) => entry.payload && entry.payload.status === "active"), false);
   }));
 

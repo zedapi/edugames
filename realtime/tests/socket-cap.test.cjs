@@ -26,7 +26,7 @@ async function startServer(t, limit, configure = () => {}, options = {}, before 
 
 test("the limit is read as a whole number and anything else becomes the default", () => {
   for (const value of [undefined, null, "", "   ", "0", "-1", "abc", "12abc", "1.5", "1e3", "Infinity", "NaN", "unlimited"]) {
-    assert.equal(resolveSocketsPerIdentity(value), 60, String(value));
+    assert.equal(resolveSocketsPerIdentity(value), 200, String(value));
     assert.equal(resolveSocketsPerIdentity(value, 10), 10, String(value));
   }
   assert.equal(resolveSocketsPerIdentity("45"), 45);

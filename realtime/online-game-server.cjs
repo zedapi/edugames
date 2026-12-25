@@ -374,7 +374,7 @@ const cfg = {
   trustedProxyHops: toInt(process.env.GAME_ONLINE_TRUSTED_PROXY_HOPS, 1, 0, 10),
   maxSocketsPerIdentity: resolveSocketsPerIdentity(
     process.env.GAME_ONLINE_MAX_SOCKETS_PER_IDENTITY,
-    60,
+    200,
   ),
 };
 
@@ -2757,6 +2757,8 @@ function resetMatchState(room) {
   guest.pauseSince = 0;
   host.absenceSpent = false;
   guest.absenceSpent = false;
+  guest.resumeUsedMs = 0;
+  guest.resumeSince = 0;
 
   room.startedAt = Date.now();
   room.lastActivityAt = room.startedAt;
@@ -3017,6 +3019,10 @@ function advanceAfterAnswer(room, side) {
   maybeFinishByExhaustion(room);
 }
 
+function pauseBudgetMs() {
+  return cfg.matchGraceSeconds * PAUSE_BUDGET_GRACES * 1000;
+}
+
 function pauseUsedMs(player, atMs) {
   return (
     toInt(player.pauseUsedMs, 0, 0) +
@@ -3029,6 +3035,14 @@ function stopPauseClock(player) {
   player.pauseSince = 0;
 }
 
+function stopResumeClock(player) {
+  if (!player.resumeSince) return;
+  clearTimeout(player.resumeTimer);
+  player.resumeUsedMs =
+    toInt(player.resumeUsedMs, 0, 0) + (Date.now() - player.resumeSince);
+  player.resumeSince = 0;
+}
+
 function startPauseClock(room, side) {
   var player = room.players[side];
   var other = room.players[side === "host" ? "guest" : "host"];
@@ -3037,7 +3051,7 @@ function startPauseClock(room, side) {
 }
 
 function sidesOutOfPauseTime(room, atMs) {
-  var budgetMs = cfg.matchGraceSeconds * PAUSE_BUDGET_GRACES * 1000;
+  var budgetMs = pauseBudgetMs();
   return ["host", "guest"].filter(function (side) {
     var player = room.players[side];
     return player.pauseSince && pauseUsedMs(player, atMs) >= budgetMs;
@@ -3061,11 +3075,23 @@ function settleSpentAbsence(room, side) {
   var otherSide = side === "host" ? "guest" : "host";
   var other = room.players[otherSide];
   room.players[side].absenceSpent = true;
-  if (other.absenceSpent) {
-    finalizeGame(room, "unfinished", null);
-  } else if (other.connected) {
+  if (other.connected) {
     finalizeGame(room, "disconnect", otherSide);
+  } else if (other.absenceSpent) {
+    finalizeGame(room, "unfinished", null);
   }
+}
+
+function resumeAfterCountdown(room, atMs) {
+  if (
+    room.status !== "paused" ||
+    !room.resumeDeadlineAt ||
+    atMs < room.resumeDeadlineAt
+  ) {
+    return false;
+  }
+  resumeMatch(room);
+  return true;
 }
 
 function armResume(room, side) {
@@ -3074,12 +3100,30 @@ function armResume(room, side) {
     stopPauseClock(room.players[side]);
     return;
   }
-  room.resumeDeadlineAt = Date.now() + cfg.matchGraceSeconds * 1000;
+  var countdownMs = cfg.matchGraceSeconds * 1000;
+  if (side === "guest") {
+    var guest = room.players.guest;
+    stopPauseClock(guest);
+    countdownMs = Math.min(
+      countdownMs,
+      pauseBudgetMs() - toInt(guest.resumeUsedMs, 0, 0),
+    );
+    if (countdownMs <= 0) {
+      resumeMatch(room);
+      return;
+    }
+    guest.resumeSince = Date.now();
+    guest.resumeTimer = setTimeout(function () {
+      resumeAfterCountdown(room, Date.now());
+    }, countdownMs);
+  }
+  room.resumeDeadlineAt = Date.now() + countdownMs;
 }
 
 function resumeMatch(room) {
   stopPauseClock(room.players.host);
   stopPauseClock(room.players.guest);
+  stopResumeClock(room.players.guest);
   room.status = "active";
   room.pausedAt = 0;
   room.resumeDeadlineAt = 0;
@@ -3134,7 +3178,6 @@ function attachSocketToRoomSide(socket, room, side, identityId) {
   });
 
   clearDisconnectTimer(room.code, side);
-  armResume(room, side);
   emitToSide(room, side, "room:you", {
     side: side,
     code: room.code,
@@ -3142,6 +3185,7 @@ function attachSocketToRoomSide(socket, room, side, identityId) {
   if (room.players[side === "host" ? "guest" : "host"].absenceSpent) {
     finalizeGame(room, "disconnect", side);
   }
+  armResume(room, side);
 }
 
 // Fail-closed: a session that belongs to one of the room's players (by userId
@@ -5495,6 +5539,7 @@ io.on("connection", function (socket) {
     player.disconnectedAt = Date.now();
     player.voiceEnabled = false;
     room.resumeDeadlineAt = 0;
+    stopResumeClock(room.players.guest);
     emitVoicePresence(room);
 
     if (room.status === "active" || room.status === "paused") {
@@ -5546,14 +5591,7 @@ setInterval(function () {
       return;
     }
 
-    if (
-      room.status === "paused" &&
-      room.resumeDeadlineAt &&
-      nowMs >= room.resumeDeadlineAt
-    ) {
-      resumeMatch(room);
-      return;
-    }
+    if (resumeAfterCountdown(room, nowMs)) return;
 
     if (room.status === "paused") {
       settleSpentPause(room, nowMs);

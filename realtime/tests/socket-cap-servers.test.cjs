@@ -66,14 +66,26 @@ for (const { name, start } of servers) {
 
   test("a class on one " + name + " account returns while its lost connections are still open on the server", async (t) => {
     const live = await start(t, "not-a-number");
-    const seats = Array.from({ length: 30 }, (_, index) => live.account(7, index + 1));
+    const seats = Array.from({ length: 35 }, (_, index) => live.account(7, index + 1));
     const lost = seats.map((claims) => live.open(claims));
     assert.deepEqual(new Set(await Promise.all(lost.map((client) => client.settled))), new Set(["connected"]));
     lost.forEach(goSilent);
 
     const returned = await Promise.all(seats.map((claims) => live.open(claims).settled));
     assert.deepEqual(new Set(returned), new Set(["connected"]));
-    assert.equal(live.io.sockets.sockets.size, 60);
+    assert.equal(live.io.sockets.sockets.size, 70);
+
+    const rest = Array.from({ length: 130 }, () => live.open(live.account(7)).settled);
+    assert.deepEqual(new Set(await Promise.all(rest)), new Set(["connected"]));
+    assert.equal(live.io.sockets.sockets.size, 200);
     assert.equal(await live.open(live.account(7)).settled, "too_many_connections");
+    assert.equal(await live.open(live.account(8)).settled, "connected");
   });
 }
+
+test("a full quiz room of a hundred seats opens on one account", async (t) => {
+  const live = await servers.find((server) => server.name === "quiz").start(t, "");
+  const seats = Array.from({ length: 100 }, (_, index) => live.open(live.account(7, index + 1)).settled);
+  assert.deepEqual(new Set(await Promise.all(seats)), new Set(["connected"]));
+  assert.equal(live.io.sockets.sockets.size, 100);
+});

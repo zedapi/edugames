@@ -1,6 +1,6 @@
 "use strict";
 
-const DEFAULT_SOCKETS_PER_IDENTITY = 60;
+const DEFAULT_SOCKETS_PER_IDENTITY = 200;
 const MAX_SOCKETS_PER_IDENTITY = 1000;
 const TOO_MANY_CONNECTIONS = "too_many_connections";
 
