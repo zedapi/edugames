@@ -130,6 +130,12 @@ class CheckoutService
 
     private const CARD_REGISTER_LOCK_WAIT_SECONDS = 3;
 
+    private const CARD_CHARGE_LOCK_SECONDS = 120;
+
+    private const CARD_CHARGE_LOCK_WAIT_SECONDS = 3;
+
+    private const CARD_REPEAT_PURCHASE_WINDOW_MINUTES = 10;
+
     /**
      * Per-request memo of each user's current access-granting subscription, so proration
      * lookups on the checkout page (once per plan) do not re-query for every plan card.
@@ -1410,7 +1416,7 @@ class CheckoutService
     /**
      * Charge a verified saved card for the selected plan and (optionally) enable auto-renew.
      *
-     * @return array{intent: PaymentIntent, status: string}
+     * @return array{intent: PaymentIntent, status: string, existing: bool}
      */
     public function chargeWithToken(User $user, string $planCode, PaymentMethod $method, ?string $promoCode, bool $autoRenew, ?string $ipAddress = null, ?string $renewalAcceptedVia = null, ?int $expectedAmountMinor = null): array
     {
@@ -1430,6 +1436,30 @@ class CheckoutService
             throw new InvalidArgumentException(
                 'A saved-card purchase that enables auto-renew must name the act that accepted it.'
             );
+        }
+
+        try {
+            return Cache::lock('billing.card-charge:'.$user->getKey(), self::CARD_CHARGE_LOCK_SECONDS)
+                ->block(
+                    self::CARD_CHARGE_LOCK_WAIT_SECONDS,
+                    fn (): array => $this->chargeWithTokenOnce($user, $plan, $method, $promoCode, $autoRenew, $ipAddress, $renewalAcceptedVia, $expectedAmountMinor),
+                );
+        } catch (LockTimeoutException) {
+            throw ValidationException::withMessages([
+                'payment_method' => __('billing.errors.card_payment_in_progress'),
+            ]);
+        }
+    }
+
+    /**
+     * @return array{intent: PaymentIntent, status: string, existing: bool}
+     */
+    private function chargeWithTokenOnce(User $user, Plan $plan, PaymentMethod $method, ?string $promoCode, bool $autoRenew, ?string $ipAddress, ?string $renewalAcceptedVia, ?int $expectedAmountMinor): array
+    {
+        $existing = $this->unfinishedOrJustPaidCardOrder($user, $plan);
+
+        if ($existing instanceof PaymentIntent) {
+            return ['intent' => $existing, 'status' => $existing->status === 'paid' ? 'paid' : 'pending', 'existing' => true];
         }
 
         $quote = $this->quote($plan, $user, $promoCode, 'click_card', true);
@@ -1459,7 +1489,7 @@ class CheckoutService
             $this->confirmTokenIntent($intent, 'promo-'.$intent->public_id, [], false);
             $this->linkAutoRenew($intent, $method, $autoRenew);
 
-            return ['intent' => $intent->fresh(['payment', 'plan', 'provider']) ?? $intent, 'status' => 'paid'];
+            return $this->cardOrderResult($intent, 'paid');
         }
 
         if (! $this->upgradeCreditStands($intent)) {
@@ -1476,18 +1506,53 @@ class CheckoutService
                 throw ValidationException::withMessages(['payment_method' => __($this->cardChargeRefusalMessageKey($charge))]);
             }
 
-            return ['intent' => $intent->fresh(['payment', 'plan', 'provider']) ?? $intent, 'status' => 'paid'];
+            return $this->cardOrderResult($intent, 'paid');
         }
 
         if ($charge['outcome'] === ClickCardTokenGateway::OUTCOME_PENDING) {
             $held = $this->holdPendingCharge($intent, $charge);
 
-            return ['intent' => $intent->fresh(['payment', 'plan', 'provider']) ?? $intent, 'status' => $held ? 'pending' : 'paid'];
+            return $this->cardOrderResult($intent, $held ? 'pending' : 'paid');
         }
 
-        $this->settleTokenCharge($intent, (string) $charge['payment_id'], $this->safeCardChargePayload($charge));
+        try {
+            $this->settleTokenCharge($intent, (string) $charge['payment_id'], $this->safeCardChargePayload($charge));
+        } catch (\Throwable $exception) {
+            if (! PaymentIntent::query()->whereKey($intent->getKey())->chargeHeld()->exists()) {
+                throw $exception;
+            }
 
-        return ['intent' => $intent->fresh(['payment', 'plan', 'provider']) ?? $intent, 'status' => 'paid'];
+            report($exception);
+
+            return $this->cardOrderResult($intent, 'pending');
+        }
+
+        return $this->cardOrderResult($intent, 'paid');
+    }
+
+    /**
+     * @return array{intent: PaymentIntent, status: string, existing: bool}
+     */
+    private function cardOrderResult(PaymentIntent $intent, string $status): array
+    {
+        return ['intent' => $intent->fresh(['payment', 'plan', 'provider']) ?? $intent, 'status' => $status, 'existing' => false];
+    }
+
+    private function unfinishedOrJustPaidCardOrder(User $user, Plan $plan): ?PaymentIntent
+    {
+        return PaymentIntent::query()
+            ->with(['payment', 'plan', 'provider'])
+            ->where('user_id', $user->getKey())
+            ->where('plan_id', $plan->getKey())
+            ->where('provider_id', $this->resolveProviderRow('click_card')->getKey())
+            ->whereNull('metadata->renewal_origin')
+            ->where(fn (Builder $known) => $known
+                ->where(fn (Builder $held) => $held->chargeHeld())
+                ->orWhere(fn (Builder $paid) => $paid->where('status', 'paid')
+                    ->where('confirmed_at', '>=', now()->subMinutes(self::CARD_REPEAT_PURCHASE_WINDOW_MINUTES))
+                    ->whereHas('payment', fn (Builder $payment) => $payment->where('status', PaymentStatus::Paid->value))))
+            ->latest('id')
+            ->first();
     }
 
     /**
@@ -4092,10 +4157,7 @@ class CheckoutService
         if (PaymentIntent::query()
             ->where('user_id', $intent->user_id)
             ->whereNull('organization_subscription_id')
-            ->where('metadata->charge_pending', true)
-            ->where(fn (Builder $held) => $held->where('status', 'pending')
-                ->orWhere(fn (Builder $expired) => $expired->where('status', 'expired')
-                    ->where('expires_at', '>', now())))
+            ->chargeHeld()
             ->exists()) {
             return true;
         }

@@ -110,6 +110,18 @@ class PaymentIntent extends Model
      * @param  Builder<PaymentIntent>  $query
      * @return Builder<PaymentIntent>
      */
+    public function scopeChargeHeld(Builder $query): Builder
+    {
+        return $query->where('metadata->charge_pending', true)
+            ->where(fn (Builder $open) => $open->where('status', 'pending')
+                ->orWhere(fn (Builder $expired) => $expired->where('status', 'expired')
+                    ->where('expires_at', '>', now())));
+    }
+
+    /**
+     * @param  Builder<PaymentIntent>  $query
+     * @return Builder<PaymentIntent>
+     */
     public function scopeUnresolvedRenewal(Builder $query): Builder
     {
         return $query->whereIn('status', ['pending', 'expired'])
