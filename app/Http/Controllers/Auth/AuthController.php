@@ -21,6 +21,7 @@ use App\Services\Auth\AuthEventLogger;
 use App\Services\Auth\AuthRateLimiterService;
 use App\Services\Auth\DeviceSessionService;
 use App\Services\Auth\RegistrationAvailability;
+use App\Services\Auth\RegistrationReturn;
 use App\Services\Auth\UserAuthService;
 use App\Services\Auth\WelcomeMailService;
 use App\Services\Billing\CheckoutService;
@@ -61,10 +62,13 @@ class AuthController extends Controller
         private readonly GuestRoundQuota $guestQuota,
         private readonly HomeCardEvents $homeCards,
         private readonly AccountRestoreService $restores,
+        private readonly RegistrationReturn $registrationReturn,
     ) {}
 
     public function showSignIn(Request $request, CheckoutService $checkout): View
     {
+        $this->registrationReturn->remember($request);
+
         return view('pages.auth.signin', [
             'title' => __('auth.sign_in'),
             'checkoutIntent' => $this->checkoutIntent($request, $checkout),
@@ -89,8 +93,10 @@ class AuthController extends Controller
         return ['plan' => $plan?->name];
     }
 
-    public function showSignUp(): Response|View
+    public function showSignUp(Request $request): Response|View
     {
+        $this->registrationReturn->remember($request);
+
         if ($this->registration->disabled()) {
             return $this->registration->closedResponse();
         }
@@ -496,7 +502,7 @@ class AuthController extends Controller
         $this->homeCards->recordRegistration($request);
         AnalyticsGoals::queue(AnalyticsGoals::REGISTER_COMPLETE);
 
-        return redirect()->intended($this->users->afterLoginPath())
+        return redirect()->intended($this->registrationReturn->destination($request, $this->users->afterLoginPath(), $user->locale))
             ->with('status', __('auth.messages.email_verified'));
     }
 

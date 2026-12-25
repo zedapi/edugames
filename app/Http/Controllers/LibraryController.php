@@ -9,6 +9,7 @@ use App\Models\MediaAsset;
 use App\Models\User;
 use App\Services\Library\LibraryAccessService;
 use App\Services\Library\LibraryCatalogueService;
+use App\Support\GradeBadge;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
 use App\Support\MediaAssetUrl;
@@ -120,7 +121,7 @@ class LibraryController extends Controller
         $pageLocale = Localization::normalize($locale) ?? Localization::defaultLocale();
 
         $book = LibraryBook::query()
-            ->with(['subject', 'pdfMedia'])
+            ->with(['subject', 'pdfMedia', 'grades.grade'])
             ->where('active_slug', $slug)
             ->firstOrFail();
 
@@ -148,6 +149,7 @@ class LibraryController extends Controller
             'progressUrl' => route('api.library.progress', ['book' => $book->public_id]),
             'canStoreProgress' => $request->user() !== null,
             'previewPages' => $previewPages,
+            'readerContext' => $this->readerContext($book, $pageLocale),
             // The boundary modal reuses the live registration gate, so it needs that
             // gate's own return URLs. `variant` is `preview` rather than a quota variant:
             // there is no spent day to report and no reset line to show.
@@ -164,6 +166,39 @@ class LibraryController extends Controller
                 'login_url' => route('games.guest-gate.login', ['locale' => $pageLocale, 'source' => 'library']),
             ],
         ]);
+    }
+
+    private function readerContext(LibraryBook $book, string $locale): ?string
+    {
+        $parts = [];
+        $subject = $book->subject?->localizedName($locale);
+
+        if (is_string($subject) && trim($subject) !== '') {
+            $parts[] = trim($subject);
+        }
+
+        $numbers = [];
+        $names = [];
+
+        foreach ($book->grades as $row) {
+            $number = $row->grade->number ?? $row->grade_number;
+
+            if ($number !== null) {
+                $numbers[] = (int) $number;
+            } elseif ($row->grade !== null) {
+                $names[] = trim($row->grade->localizedName($locale));
+            }
+        }
+
+        $grades = implode(', ', array_filter([GradeBadge::format($numbers, $locale), ...$names]));
+
+        if ($grades !== '') {
+            $parts[] = $grades;
+        }
+
+        $line = implode(' · ', $parts);
+
+        return $line !== '' ? $line : null;
     }
 
     /**

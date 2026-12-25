@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\ImportOfficialSetsCommand;
 use App\Models\ContentSet;
 use App\Models\EducationGrade;
 use App\Models\EducationSubject;
@@ -10,10 +11,13 @@ use App\Models\User;
 use App\Services\Games\GameContentService;
 use App\Services\Games\OfficialSetImporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Tests\Support\GameSetFactory;
 
@@ -828,7 +832,7 @@ it('plans every committed official set file without errors', function (string $l
         }
     }
 })->with([
-    'en' => ['en', 69],
+    'en' => ['en', 74],
     'ru' => ['ru', 63],
     'uz' => ['uz', 28],
     'de' => ['de', 48],
@@ -856,7 +860,7 @@ it('ships exactly one valid shared cover file per declared cover, 43 in all', fu
     $declared = collect(glob(base_path('database/official-sets/*/*.json')))
         ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
 
-    expect($declared)->toHaveCount(256)
+    expect($declared)->toHaveCount(261)
         ->and($declared->filter())->toHaveCount(144)
         ->and($files)->toHaveCount(43)
         ->and($declared->filter()->unique()->sort()->values()->all())
@@ -883,7 +887,7 @@ it('ships one unique 16:9 WebP preview for every English set', function (): void
     ));
     $hashes = [];
 
-    expect(glob(base_path('database/official-sets/en/*.json')))->toHaveCount(69)
+    expect(glob(base_path('database/official-sets/en/*.json')))->toHaveCount(74)
         ->and($files)->toHaveCount(36);
 
     foreach ($files as $file) {
@@ -950,12 +954,12 @@ it('keeps official sources, titles and prompts unique', function (): void {
 it('keeps every odd one out question distinct by its four items', function (): void {
     $files = glob(base_path('database/official-sets/*/*-odd-one-out-*.json'));
 
-    expect($files)->toHaveCount(70);
+    expect($files)->toHaveCount(75);
 
     foreach ($files as $file) {
         $set = json_decode((string) file_get_contents($file), true);
         $quadruples = array_map(function (array $question): string {
-            $items = array_map(fn (string $option): string => mb_strtolower(trim($option)), $question['options']);
+            $items = array_map(fn (string|array $option): string => mb_strtolower(trim(is_array($option) ? $option['text'] : $option)), $question['options']);
             sort($items);
 
             return implode("\n", $items);
@@ -1123,11 +1127,11 @@ it('puts exactly the named older sets beside the added ones in every home card p
         ],
         'true_false_english' => ['en' => ['en-grammar-can-cant-a1', 'en-grammar-present-tenses-a2']],
         'odd_one_out_english' => ['en' => [
-            'en-odd-one-out-easy-01',
-            'en-odd-one-out-easy-02',
-            'en-odd-one-out-easy-03',
-            'en-odd-one-out-easy-04',
-            'en-odd-one-out-easy-05',
+            'en-odd-one-out-pictures-01',
+            'en-odd-one-out-pictures-02',
+            'en-odd-one-out-pictures-03',
+            'en-odd-one-out-pictures-04',
+            'en-odd-one-out-pictures-05',
         ]],
         'jeopardy_english' => [],
     ]);
@@ -1252,3 +1256,505 @@ it('rolls the Spanish subject back only while nothing references it', function (
 
     expect(EducationSubject::query()->whereKey($subject->id)->exists())->toBeFalse();
 });
+
+it('keeps the content hash of a set without option pictures exactly as it was', function (string $source, string $hash): void {
+    linkOfficialSubjects();
+
+    $plan = app(OfficialSetImporter::class)->plan(base_path("database/official-sets/en/{$source}.json"), $this->owner);
+
+    expect($plan['errors'])->toBe([])
+        ->and($plan['hash'])->toBe($hash);
+})->with([
+    'without a cover' => ['en-odd-one-out-easy-01', '050742d10e905b6133b72f7606ce292fb07378d3e6fe5b602669f8407882cd02'],
+    'with a cover' => ['en-vocab-animals-a1', 'e8ec611692771132119baf70a7792f9cd5008cd68bd1a2b822b44fae16065ac3'],
+]);
+
+function writeOfficialPicture(string $dir, string $name, int $shade): string
+{
+    File::ensureDirectoryExists($dir.'/pictures');
+    $canvas = imagecreatetruecolor(8, 8);
+    imagefill($canvas, 0, 0, imagecolorallocate($canvas, $shade, 40, 90));
+    imagewebp($canvas, $dir.'/pictures/'.$name.'.webp');
+    imagedestroy($canvas);
+
+    return 'pictures/'.$name.'.webp';
+}
+
+/**
+ * The first two questions share the "apple" picture, so nineteen files fill twenty options.
+ */
+function pictureSet(string $dir, string $source = 'en-odd-one-out-pictures', array $overrides = []): array
+{
+    $words = [
+        ['apple', 'pear', 'plum', 'car'],
+        ['apple', 'cat', 'dog', 'cow'],
+        ['red', 'blue', 'green', 'one'],
+        ['bus', 'van', 'bike', 'fig'],
+        ['pen', 'book', 'bag', 'sun'],
+    ];
+
+    return officialSet($source, [
+        'game_key' => 'odd_one_out',
+        'questions' => array_map(fn (array $four, int $correct): array => [
+            'prompt' => 'Which one does not belong?',
+            'options' => array_map(fn (string $word): array => [
+                'text' => ucfirst($word),
+                'image' => is_file($dir.'/pictures/'.$word.'.webp')
+                    ? 'pictures/'.$word.'.webp'
+                    : writeOfficialPicture($dir, $word, 10 * (int) array_search($word, array_values(array_unique(array_merge(...$words))), true)),
+            ], $four),
+            'correct_option' => $correct,
+        ], $words, [3, 0, 3, 3, 3]),
+        ...$overrides,
+    ]);
+}
+
+function optionPictureIds(ContentSet $set): array
+{
+    return $set->items()->orderBy('sort_order')->get()
+        ->map(fn ($item): array => $item->options()->orderBy('sort_order')->pluck('media_id')->all())
+        ->all();
+}
+
+function importOfficialDir(object $test)
+{
+    return $test->artisan('content:import-official-sets', ['path' => $test->setsDir, '--apply' => true])->assertSuccessful();
+}
+
+it('refuses a wrongly shaped picture option', function (string $game, Closure $break, string $error): void {
+    $set = pictureSet($this->setsDir, overrides: ['game_key' => $game]);
+    $set['questions'][0]['options'] = $break($set['questions'][0]['options'], $this->setsDir);
+    writeOfficialSet($this->setsDir, $set);
+
+    $plan = app(OfficialSetImporter::class)->plan($this->setsDir.'/en-odd-one-out-pictures.json', $this->owner);
+    File::delete($this->setsDir.'-outside.webp');
+
+    expect($plan['status'])->toBe(OfficialSetImporter::STATUS_INVALID)
+        ->and(implode(' | ', $plan['errors']))->toContain($error);
+})->with([
+    'pictures on some options only' => ['odd_one_out', fn (array $o) => [$o[0], $o[1], $o[2], 'Car'], 'must either all carry a picture or none'],
+    'no image' => ['odd_one_out', fn (array $o) => [['text' => 'Kiwi'], $o[1], $o[2], $o[3]], 'must be text or an object with a text and a non-empty image path'],
+    'no text' => ['odd_one_out', fn (array $o) => [['image' => $o[0]['image']], $o[1], $o[2], $o[3]], 'must be text or an object with a text and a non-empty image path'],
+    'unknown key' => ['odd_one_out', fn (array $o) => [[...$o[0], 'alt' => 'x'], $o[1], $o[2], $o[3]], 'must be text or an object with a text and a non-empty image path'],
+    'long text' => ['odd_one_out', fn (array $o) => [[...$o[0], 'text' => str_repeat('a', 61)], $o[1], $o[2], $o[3]], 'options.0 must be 1-60 characters'],
+    'repeated text' => ['odd_one_out', fn (array $o) => [$o[0], [...$o[1], 'text' => 'apple'], $o[2], $o[3]], 'options must be distinct'],
+    'the same picture twice' => ['odd_one_out', fn (array $o) => [$o[0], [...$o[1], 'image' => $o[0]['image']], $o[2], $o[3]], 'must carry four different pictures'],
+    'missing file' => ['odd_one_out', fn (array $o) => [[...$o[0], 'image' => 'pictures/none.webp'], $o[1], $o[2], $o[3]], 'questions.0.options.0.image file does not exist.'],
+    'outside the directory' => ['odd_one_out', function (array $o, string $dir): array {
+        File::copy($dir.'/'.$o[0]['image'], $dir.'-outside.webp');
+
+        return [[...$o[0], 'image' => '../'.basename($dir).'-outside.webp'], $o[1], $o[2], $o[3]];
+    }, 'image must stay inside the official set directory.'],
+    'absolute path' => ['odd_one_out', fn (array $o) => [[...$o[0], 'image' => '/etc/hostname'], $o[1], $o[2], $o[3]], 'image must be a relative path'],
+    'not a picture' => ['odd_one_out', function (array $o, string $dir): array {
+        File::put($dir.'/pictures/fake.webp', 'plain text');
+
+        return [[...$o[0], 'image' => 'pictures/fake.webp'], $o[1], $o[2], $o[3]];
+    }, 'questions.0.options.0.image:'],
+    'another game' => ['tug_of_war', fn (array $o) => $o, 'may carry pictures only in an odd_one_out set'],
+]);
+
+it('still takes plain text options in an odd one out set', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-odd-one-out-words', ['game_key' => 'odd_one_out']));
+
+    importOfficialDir($this);
+
+    expect(optionPictureIds(officialSetsFor($this->owner)->sole())[0])->toBe([null, null, null, null])
+        ->and(data_get(officialSetsFor($this->owner)->sole()->config, OfficialSetImporter::PICTURES_KEY))->toBeNull();
+});
+
+it('checks every picture in a dry run and writes nothing', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir])
+        ->expectsOutputToContain('Dry run')
+        ->assertSuccessful();
+
+    expect(officialSetsFor($this->owner))->toHaveCount(0)
+        ->and(MediaAsset::query()->count())->toBe(0)
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+});
+
+it('uploads each picture once, shares it, and uploads nothing on a re-import or a text change', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    $waits = [];
+    app()->instance(OfficialSetImporter::class, app(OfficialSetImporter::class)->usePacer(
+        new App\Support\CdnUploadPacer(1, function (float $seconds) use (&$waits): void {
+            $waits[] = $seconds;
+        }),
+    ));
+    $plan = fn (): array => app(OfficialSetImporter::class)->plan($this->setsDir.'/en-odd-one-out-pictures.json', $this->owner);
+
+    importOfficialDir($this);
+
+    $set = officialSetsFor($this->owner)->sole();
+    $ids = optionPictureIds($set);
+
+    expect($ids[0][0])->toBe($ids[1][0])
+        ->and(collect($ids)->flatten()->unique())->toHaveCount(19)
+        ->and(MediaAsset::query()->count())->toBe(19)
+        ->and(MediaAsset::query()->pluck('kind')->unique()->all())->toBe([GameContentService::QUESTION_IMAGE_KIND])
+        ->and($waits)->toHaveCount(18)
+        ->and($plan()['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
+
+    importOfficialDir($this);
+
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir, overrides: ['title' => 'English Words: Fruit and Animals']));
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir, 'en-odd-one-out-pictures-more', ['title' => 'English Words: More Fruit']));
+    importOfficialDir($this);
+
+    expect(MediaAsset::query()->count())->toBe(19)
+        ->and($waits)->toHaveCount(18)
+        ->and(optionPictureIds($set->fresh()))->toBe($ids)
+        ->and(ContentSet::query()->where('config->'.OfficialSetImporter::SOURCE_KEY, 'en-odd-one-out-pictures-more')->count())->toBe(1);
+});
+
+it('replaces one picture whose bytes changed and drops the old one', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    importOfficialDir($this);
+    $set = officialSetsFor($this->owner)->sole();
+    $before = optionPictureIds($set);
+    $hash = data_get($set->config, OfficialSetImporter::HASH_KEY);
+    $old = MediaAsset::query()->findOrFail($before[0][1]);
+
+    writeOfficialPicture($this->setsDir, 'pear', 251);
+
+    $plan = app(OfficialSetImporter::class)->plan($this->setsDir.'/en-odd-one-out-pictures.json', $this->owner);
+    expect($plan['status'])->toBe(OfficialSetImporter::STATUS_UPDATE)
+        ->and($plan['hash'])->not->toBe($hash);
+
+    importOfficialDir($this);
+    $after = optionPictureIds($set->fresh());
+
+    expect($after[0][1])->not->toBe($before[0][1])
+        ->and([$after[0][0], $after[0][2], $after[0][3], $after[1]])->toBe([$before[0][0], $before[0][2], $before[0][3], $before[1]])
+        ->and(MediaAsset::withTrashed()->whereKey($old->getKey())->exists())->toBeFalse()
+        ->and(Storage::disk('local')->exists($old->path))->toBeFalse()
+        ->and(MediaAsset::query()->count())->toBe(19);
+});
+
+it('takes the pictures off a set whose file no longer carries them', function (): void {
+    Storage::fake('local');
+    $set = pictureSet($this->setsDir);
+    writeOfficialSet($this->setsDir, $set);
+    importOfficialDir($this);
+
+    foreach ($set['questions'] as $index => $question) {
+        $set['questions'][$index]['options'] = array_column($question['options'], 'text');
+    }
+
+    writeOfficialSet($this->setsDir, $set);
+    importOfficialDir($this);
+    $stored = officialSetsFor($this->owner)->sole();
+
+    expect(collect(optionPictureIds($stored))->flatten()->filter())->toHaveCount(0)
+        ->and(data_get($stored->config, OfficialSetImporter::PICTURES_KEY))->toBeNull()
+        ->and(MediaAsset::query()->count())->toBe(0);
+});
+
+it('puts back a picture the builder replaced after the import', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    importOfficialDir($this);
+    $set = officialSetsFor($this->owner)->sole();
+    $ids = optionPictureIds($set);
+    $set->items()->orderBy('sort_order')->first()->options()->orderBy('sort_order')->skip(1)->first()
+        ->forceFill(['media_id' => $ids[0][2]])->save();
+
+    expect(app(OfficialSetImporter::class)->plan($this->setsDir.'/en-odd-one-out-pictures.json', $this->owner)['status'])
+        ->toBe(OfficialSetImporter::STATUS_UPDATE);
+
+    importOfficialDir($this);
+
+    expect(optionPictureIds($set->fresh()))->toBe($ids)
+        ->and(MediaAsset::query()->count())->toBe(19);
+});
+
+it('writes no set when saving fails and leaves only temporary pictures the pruner removes', function (): void {
+    Storage::fake('local');
+    failWhenOfficialKeysAreStored($this);
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    $importer = app(OfficialSetImporter::class);
+
+    expect(fn () => $importer->apply($this->owner, $importer->plan($this->setsDir.'/en-odd-one-out-pictures.json', $this->owner)))
+        ->toThrow(RuntimeException::class);
+
+    expect(officialSetsFor($this->owner))->toHaveCount(0)
+        ->and(MediaAsset::query()->where('kind', '!=', GameContentService::TEMP_QUESTION_IMAGE_KIND)->count())->toBe(0)
+        ->and(MediaAsset::query()->count())->toBe(19)
+        ->and(app(GameContentService::class)->pruneExpiredTemporaryMedia(now()->addMinute()))->toBe(19)
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+});
+
+it('shows the option pictures of an imported set to a guest on its play page', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    importOfficialDir($this);
+    $set = officialSetsFor($this->owner)->sole();
+    $uuids = MediaAsset::query()->pluck('uuid')->all();
+
+    $page = $this->get('/en/games/odd-one-out/'.$set->uuid)->assertOk();
+    $options = collect($page->viewData('questions'))->flatMap(fn (array $question): array => $question['options']);
+
+    expect($options)->toHaveCount(20)
+        ->and($options->every(fn (array $option): bool => collect($uuids)->contains(fn (string $uuid): bool => str_contains((string) ($option['imageUrl'] ?? ''), $uuid))))->toBeTrue();
+
+    $this->get($options->first()['imageUrl'])->assertOk();
+});
+
+it('imports the five committed picture sets with four pictures on each of their twenty questions', function (): void {
+    Storage::fake('local');
+    $files = glob(base_path('database/official-sets/en/en-odd-one-out-pictures-*.json'));
+    $importer = app(OfficialSetImporter::class);
+
+    expect($files)->toHaveCount(5);
+
+    foreach ($files as $file) {
+        $set = $importer->apply($this->owner, $importer->plan($file, $this->owner));
+        $ids = optionPictureIds($set);
+
+        expect($set->visibility)->toBe('public')
+            ->and($ids)->toHaveCount(20)
+            ->and(collect($ids)->every(fn (array $four): bool => count(array_unique(array_filter($four))) === 4))->toBeTrue();
+    }
+
+    expect(MediaAsset::query()->count())->toBe(count(glob(base_path('database/official-sets/pictures/*.webp'))))
+        ->and(MediaAsset::query()->count())->toBe(180);
+
+    foreach ($files as $file) {
+        expect($importer->plan($file, $this->owner)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
+    }
+});
+
+it('ships every picture the sets use and no picture that none of them uses', function (): void {
+    $used = collect(glob(base_path('database/official-sets/*/*.json')))
+        ->flatMap(fn (string $file): array => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['questions'])
+        ->flatMap(fn (array $question): array => array_column(array_filter($question['options'] ?? [], 'is_array'), 'image'))
+        ->unique()
+        ->sort()
+        ->values()
+        ->all();
+    $shipped = collect(glob(base_path('database/official-sets/pictures/*')))
+        ->map(fn (string $file): string => 'pictures/'.basename($file))
+        ->sort()
+        ->values()
+        ->all();
+
+    expect($used)->toBe($shipped);
+});
+
+function fakePictureCdn(): stdClass
+{
+    config()->set('edugames.media.cdn.enabled', true);
+    config()->set('edugames.media.cdn.internal_url', 'https://cdn.edugames.uz');
+    config()->set('edugames.media.cdn.base_url', 'https://cdn.edugames.uz');
+    config()->set('edugames.media.cdn.api_prefix', '/api/v1');
+    config()->set('edugames.media.cdn.hmac_secret', 'test-secret');
+    config()->set('edugames.media.cdn.ca_bundle', null);
+    config()->set('edugames.media.cdn.poll_ready_attempts', 0);
+    config()->set('edugames.media.cdn.uploads_per_minute', 0);
+
+    $cdn = (object) ['uploads' => 0, 'failAfter' => null, 'uploadStatus' => 'ready', 'readStatus' => 'ready', 'reads' => 0, 'levels' => []];
+    $asset = fn (string $uuid, string $status): array => ['data' => [
+        'uuid' => $uuid,
+        'status' => $status,
+        'scan_status' => $status === 'ready' ? 'clean' : 'pending',
+        'size' => 100,
+    ]];
+
+    Http::fake(function (Illuminate\Http\Client\Request $request) use ($cdn, $asset) {
+        $cdn->levels[] = DB::transactionLevel();
+
+        if ($request->method() === 'POST' && str_ends_with($request->url(), '/media/upload')) {
+            if ($cdn->failAfter !== null && $cdn->uploads >= $cdn->failAfter) {
+                return Http::response([], 500);
+            }
+
+            $cdn->uploads++;
+
+            return Http::response($asset((string) Str::uuid(), $cdn->uploadStatus), 201);
+        }
+
+        if ($request->method() === 'GET') {
+            $cdn->reads++;
+
+            return Http::response($asset(Str::afterLast(Str::before($request->url(), '?'), '/'), $cdn->readStatus), 200);
+        }
+
+        return Http::response(['data' => ['status' => 'deleted']], 200);
+    });
+
+    return $cdn;
+}
+
+function planAndApplyPictureSet(object $test, string $source = 'en-odd-one-out-pictures'): ContentSet
+{
+    $importer = app(OfficialSetImporter::class);
+
+    return $importer->apply($test->owner, $importer->plan($test->setsDir.'/'.$source.'.json', $test->owner));
+}
+
+it('never reuses a picture that no longer belongs to the owner', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    $first = planAndApplyPictureSet($this);
+    MediaAsset::query()->update(['user_id' => User::factory()->create()->getKey()]);
+
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir, 'en-odd-one-out-pictures-more', ['title' => 'English Words: More Fruit']));
+    $second = planAndApplyPictureSet($this, 'en-odd-one-out-pictures-more');
+
+    expect(array_intersect(collect(optionPictureIds($second))->flatten()->all(), collect(optionPictureIds($first))->flatten()->all()))->toBe([])
+        ->and(MediaAsset::query()->where('user_id', $this->owner->getKey())->count())->toBe(19);
+});
+
+it('never reuses a picture that cannot be served and replaces it on the next import', function (Closure $break): void {
+    $cdn = fakePictureCdn();
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    $first = planAndApplyPictureSet($this);
+    $before = optionPictureIds($first);
+    $break(MediaAsset::query()->findOrFail($before[0][1]));
+    $plan = fn (): string => app(OfficialSetImporter::class)->plan($this->setsDir.'/en-odd-one-out-pictures.json', $this->owner)['status'];
+
+    expect($plan())->toBe(OfficialSetImporter::STATUS_UPDATE);
+
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir, 'en-odd-one-out-pictures-more', ['title' => 'English Words: More Fruit']));
+    $second = planAndApplyPictureSet($this, 'en-odd-one-out-pictures-more');
+
+    expect(optionPictureIds($second)[0][1])->not->toBe($before[0][1])
+        ->and($cdn->uploads)->toBe(20);
+
+    planAndApplyPictureSet($this);
+    $after = optionPictureIds($first->fresh());
+
+    expect($after[0][1])->toBe(optionPictureIds($second)[0][1])
+        ->and($after[1])->toBe($before[1])
+        ->and($cdn->uploads)->toBe(20)
+        ->and($plan())->toBe(OfficialSetImporter::STATUS_UNCHANGED);
+})->with([
+    'blocked' => [fn (MediaAsset $asset) => $asset->forceFill(['metadata' => ['cdn' => [...$asset->metadata['cdn'], 'status' => 'failed', 'unavailable_reason' => 'blocked']]])->save()],
+    'failed' => [fn (MediaAsset $asset) => $asset->forceFill(['metadata' => ['cdn' => [...$asset->metadata['cdn'], 'status' => 'failed']]])->save()],
+    'missing' => [fn (MediaAsset $asset) => $asset->delete()],
+]);
+
+it('keeps the pictures two sets share when one of the sets is deleted', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    $first = planAndApplyPictureSet($this);
+    $other = pictureSet($this->setsDir, 'en-odd-one-out-pictures-more', ['title' => 'English Words: More Fruit']);
+    $other['questions'][4]['options'][3] = ['text' => 'Moon', 'image' => writeOfficialPicture($this->setsDir, 'moon', 251)];
+    writeOfficialSet($this->setsDir, $other);
+    $second = planAndApplyPictureSet($this, 'en-odd-one-out-pictures-more');
+    $onlyFirst = optionPictureIds($first)[4][3];
+
+    app(GameContentService::class)->delete($first);
+    $this->travel(31)->days();
+    $this->artisan('media:prune-orphans', ['--apply' => true])->assertSuccessful();
+
+    $kept = MediaAsset::query()->whereIn('id', collect(optionPictureIds($second))->flatten())->get();
+
+    expect(MediaAsset::query()->whereKey($onlyFirst)->exists())->toBeFalse()
+        ->and($kept)->toHaveCount(19)
+        ->and($kept->every(fn (MediaAsset $asset): bool => Storage::disk('local')->exists($asset->path)))->toBeTrue();
+});
+
+it('writes nothing of a set whose uploads fail midway and finishes it on the next run', function (): void {
+    $cdn = fakePictureCdn();
+    $cdn->failAfter = 7;
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+
+    expect(fn () => Artisan::call('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true]))
+        ->toThrow(RuntimeException::class, 'en-odd-one-out-pictures: picture red.webp could not be uploaded (cdn_media_upload_failed)')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0)
+        ->and(MediaAsset::query()->where('kind', GameContentService::QUESTION_IMAGE_KIND)->count())->toBe(0);
+
+    $cdn->failAfter = null;
+    importOfficialDir($this);
+
+    expect(collect(optionPictureIds(officialSetsFor($this->owner)->sole()))->flatten()->filter())->toHaveCount(20)
+        ->and($cdn->uploads)->toBe(26);
+});
+
+it('fails a set whose picture stays unready before anything of it is written', function (): void {
+    Sleep::fake(syncWithCarbon: true);
+    $cdn = fakePictureCdn();
+    $cdn->uploadStatus = $cdn->readStatus = 'processing';
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    $outside = DB::transactionLevel();
+
+    expect(fn () => planAndApplyPictureSet($this))
+        ->toThrow(RuntimeException::class, 'en-odd-one-out-pictures: picture apple.webp is not ready on the CDN')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0)
+        ->and(array_values(array_unique($cdn->levels)))->toBe([$outside]);
+    Sleep::assertSleptTimes(12);
+});
+
+it('waits for a picture that the CDN is still processing', function (): void {
+    Sleep::fake(syncWithCarbon: true);
+    $cdn = fakePictureCdn();
+    $cdn->uploadStatus = $cdn->readStatus = 'processing';
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    Sleep::whenFakingSleep(function () use ($cdn): void {
+        $cdn->readStatus = 'ready';
+    });
+
+    planAndApplyPictureSet($this);
+
+    expect(officialSetsFor($this->owner))->toHaveCount(1);
+    Sleep::assertSleptTimes(1);
+});
+
+it('reads an unready picture again before the save and never inside it', function (): void {
+    $cdn = fakePictureCdn();
+    $cdn->uploadStatus = 'processing';
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    $outside = DB::transactionLevel();
+
+    planAndApplyPictureSet($this);
+
+    expect(officialSetsFor($this->owner))->toHaveCount(1)
+        ->and($cdn->reads)->toBe(19)
+        ->and(array_values(array_unique($cdn->levels)))->toBe([$outside]);
+});
+
+it('refuses a second import while one is running and reports the uploads of its own', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    $running = Cache::lock(ImportOfficialSetsCommand::LOCK_KEY, 60);
+    expect($running->get())->toBeTrue();
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
+        ->expectsOutputToContain('Another official set import is running')
+        ->assertFailed();
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir])->assertSuccessful();
+
+    expect(officialSetsFor($this->owner))->toHaveCount(0);
+
+    $running->release();
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])
+        ->expectsOutputToContain('en-odd-one-out-pictures: 19 picture(s) to upload')
+        ->expectsOutputToContain('en-odd-one-out-pictures: uploaded 10/19')
+        ->expectsOutputToContain('en-odd-one-out-pictures: uploaded 19/19')
+        ->assertSuccessful();
+
+    expect(Cache::lock(ImportOfficialSetsCommand::LOCK_KEY, 60)->get())->toBeTrue();
+});
+
+it('does not create a source a second time from a plan that went stale', function (bool $trashed): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    $importer = app(OfficialSetImporter::class);
+    $plan = $importer->plan($this->setsDir.'/en-odd-one-out-pictures.json', $this->owner);
+    $set = $importer->apply($this->owner, $plan);
+
+    if ($trashed) {
+        $set->delete();
+    }
+
+    expect(fn () => $importer->apply($this->owner, $plan))
+        ->toThrow(RuntimeException::class, 'appeared after the plan was made')
+        ->and(officialSetsFor($this->owner))->toHaveCount(1);
+})->with(['live' => false, 'trashed' => true]);

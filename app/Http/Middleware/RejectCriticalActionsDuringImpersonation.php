@@ -4,8 +4,8 @@ namespace App\Http\Middleware;
 
 use App\Services\Admin\AdminAuditLogService;
 use App\Services\Auth\AdminImpersonationService;
+use App\Support\ApiResponse;
 use Closure;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -39,7 +39,7 @@ class RejectCriticalActionsDuringImpersonation
         // the impersonation banner reads: an error bag no layout renders made a
         // blocked action indistinguishable from a successful one.
         if ($request->expectsJson()) {
-            throw new AuthorizationException(__('common.impersonation.blocked'));
+            return ApiResponse::error('impersonation_blocked', 'common.impersonation.blocked', 403);
         }
 
         return back()->with('impersonation_blocked', __('common.impersonation.blocked'));

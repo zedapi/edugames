@@ -8,6 +8,7 @@ use App\Http\Requests\Reading\SubmitReadingProbeRequest;
 use App\Models\ReadingPassage;
 use App\Models\ReadingProbe;
 use App\Services\Analytics\DailyAnalyticsService;
+use App\Services\Auth\AdminImpersonationService;
 use App\Services\Games\GamePlayStatsService;
 use App\Services\Media\CdnMediaRefused;
 use App\Services\Reading\ReadingPassageService;
@@ -47,6 +48,7 @@ class SpeedReadingController extends Controller
         private readonly ReadingProbeScorer $scorer,
         private readonly GamePlayStatsService $playStats,
         private readonly SpeechTokenService $speechTokens,
+        private readonly AdminImpersonationService $impersonation,
     ) {}
 
     public function hub(Request $request, string $locale): View
@@ -238,6 +240,10 @@ class SpeedReadingController extends Controller
         // only the row that would belong to an account is not written.
         if ($user === null) {
             return $this->scoredNotSaved($score, null, $run['time_is_limit']);
+        }
+
+        if ($this->impersonation->isActive($request)) {
+            return $this->scoredNotSaved($score, $validated['reader_name'] ?? null, $run['time_is_limit']);
         }
 
         // The play token is spent above, so a retry answers 403: a throwing insert must

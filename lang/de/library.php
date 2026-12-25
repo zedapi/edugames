@@ -112,6 +112,7 @@ return [
         'fullscreen' => 'Vollbild',
         'spread' => 'Zwei Seiten gleichzeitig',
         'single' => 'Eine Seite gleichzeitig',
+        'more' => 'Weitere Werkzeuge',
         'sound_on' => 'Umblätter-Ton an',
         'sound_off' => 'Umblätter-Ton aus',
         'loading' => 'Seite wird geladen',
