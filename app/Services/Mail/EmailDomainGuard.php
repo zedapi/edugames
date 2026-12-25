@@ -54,7 +54,7 @@ class EmailDomainGuard
 
         $stored = EmailDomainVerdict::query()->where('domain', $domain)->first();
 
-        $verdict = $stored !== null && EmailDomainStatus::normalize($stored->verdict) === EmailDomainStatus::Dead
+        $verdict = $stored !== null && $stored->domain === $domain && EmailDomainStatus::normalize($stored->verdict) === EmailDomainStatus::Dead
             ? EmailGuardVerdict::BlockedDead
             : EmailGuardVerdict::Allowed;
 

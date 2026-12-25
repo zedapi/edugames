@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Users\Schemas;
 
 use App\Models\User;
 use App\Services\Auth\UsernameService;
+use App\Support\EmailAddress;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -62,6 +63,8 @@ class UserForm
                             ->email()
                             ->required()
                             ->maxLength(191)
+                            ->rules(fn (?User $record, ?string $state): array => $record !== null && EmailAddress::matches($record->email, $state) ? [] : ['ascii'])
+                            ->validationMessages(['ascii' => __('auth.validation.email_format')])
                             ->unique(ignorable: fn (?User $record): ?User => $record)
                             ->disabled(fn (string $operation): bool => ! self::canChangeEmail($operation))
                             ->dehydrated(fn (string $operation): bool => self::canChangeEmail($operation))

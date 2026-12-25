@@ -14,6 +14,7 @@ use App\Services\Legal\ConsentContext;
 use App\Services\Legal\ConsentService;
 use App\Services\Profile\AccountRestoreService;
 use App\Services\Referrals\ReferralService;
+use App\Support\EmailAddress;
 use App\Support\Localization;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -195,9 +196,17 @@ class UserAuthService
                 return $this->signInLinkedGoogleAccount($social, $email, $name, $profile);
             }
 
+            if (! Str::isAscii($email)) {
+                throw ValidationException::withMessages([
+                    'google' => __('auth.messages.google_profile_invalid'),
+                ]);
+            }
+
             // users_email_unique covers soft-deleted rows, so a deleted owner would turn the
             // INSERT below into a duplicate-key 500 instead of an answerable error.
             $closed = User::onlyTrashed()->where('email', $email)->first();
+
+            $this->ensureGoogleAddressMatches($closed, $email, $providerId);
 
             if ($closed instanceof User) {
                 // O-134: inside the window the refusal becomes the restore offer. The address is
@@ -220,6 +229,8 @@ class UserAuthService
             }
 
             $user = User::query()->where('email', $email)->lockForUpdate()->first();
+
+            $this->ensureGoogleAddressMatches($user, $email, $providerId);
 
             $googleLinks = $user ? $this->lockedGoogleLinks($user) : collect();
             $sameIdentity = $googleLinks->first(fn (SocialAccount $link): bool => (string) $link->provider_id === $providerId);
@@ -300,6 +311,24 @@ class UserAuthService
 
             return $user;
         });
+    }
+
+    private function ensureGoogleAddressMatches(?User $user, string $email, string $providerId): void
+    {
+        // An account is the same one only when its address is byte-equal.
+        if ($user === null || EmailAddress::matches($user->email, $email)) {
+            return;
+        }
+
+        Log::warning('auth.google_address_mismatch', [
+            'user_id' => $user->getKey(),
+            'provider_id_hash' => hash('sha256', $providerId),
+            'email_hash' => hash('sha256', $email),
+        ]);
+
+        throw ValidationException::withMessages([
+            'google' => __('auth.messages.google_failed'),
+        ]);
     }
 
     /**
