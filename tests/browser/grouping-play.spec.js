@@ -513,6 +513,15 @@ test.describe('a computer', () => {
         });
     }
 
+    test('an accepted answer that is not JSON reads check_unavailable', async ({ page }) => {
+        await stubCheck(page, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>ok</p>' }));
+        await open(page, 'uz');
+        await placeAll(page);
+        await check(page).click();
+
+        await expect(note(page)).toHaveText(TEXT.uz.check_unavailable);
+    });
+
     test('playing again by keyboard leaves focus on a card in the pool', async ({ page }) => {
         await stubCheck(page, graded(() => true));
         await open(page, 'uz');
@@ -948,6 +957,34 @@ test('a second press on a winning check sends nothing and leaves one dialog to c
     expect(await page.evaluate(() => document.activeElement.outerHTML)).not.toBe(before);
 });
 
+test('two right answers inside the opening delay leave one window to close', async ({ page }) => {
+    const requests = await stubCheck(page, graded(() => true));
+    await page.clock.install();
+    await open(page, 'uz', { notice: false });
+    const [first] = await placeAll(page);
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+    await check(page).click();
+    await expect(note(page)).toHaveText(TEXT.uz.right);
+    await card(page, first).click();
+    await panelTarget(page, 1).click();
+    await card(page, first).click();
+    await panelTarget(page, 0).click();
+    await check(page).click();
+    await expect(note(page)).toHaveText(TEXT.uz.right);
+    expect(requests).toHaveLength(2);
+    await page.clock.runFor(1000);
+    await page.clock.resume();
+
+    const dialog = page.locator('[data-modal] [role="dialog"]');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+    const before = await page.evaluate(() => document.activeElement.outerHTML);
+    await page.keyboard.press('Shift+Tab');
+    expect(await page.evaluate(() => document.activeElement.outerHTML)).not.toBe(before);
+});
+
 test('while a check is running a card stays where it is and a restart drops the late answer', async ({ page }) => {
     const held = [];
     await stubCheck(page, (route, body) => held.push(() => graded(() => false)(route, body)));
@@ -1186,7 +1223,7 @@ for (const board of ['uz_three', 'uz_plain3', 'ru_plain3', 'uz_long', 'uz_image'
     test(`every group name is in view on a narrow phone with the notice standing (${board})`, async ({ page }) => {
         await page.setViewportSize({ width: 320, height: 568 });
         await open(page, board);
-        const seen = await page.locator('.gg-bar').evaluate((bar) => {
+        const look = () => page.locator('.gg-bar').evaluate((bar) => {
             const frame = bar.getBoundingClientRect();
             const names = [...bar.querySelectorAll('.gg-tile__name')];
 
@@ -1202,8 +1239,12 @@ for (const board of ['uz_three', 'uz_plain3', 'ru_plain3', 'uz_long', 'uz_image'
             };
         });
 
-        expect(seen).toEqual({ scrolls: false, outside: 0, small: 0, low: 0 });
-        expect(await splitWords(page)).toEqual([]);
+        for (const [width, height] of [[320, 568], [360, 640], [375, 667]]) {
+            await page.setViewportSize({ width, height });
+            await frames(page);
+            await expect.poll(look, `${width}x${height}`).toEqual({ scrolls: false, outside: 0, small: 0, low: 0 });
+            expect(await splitWords(page), `${width}x${height}`).toEqual([]);
+        }
     });
 }
 

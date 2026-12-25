@@ -83,7 +83,8 @@ it('offers a one-ticket image set as true and false statement groups graded serv
     $page = $this->actingAs($owner)->get('/uz/games/grouping/'.$set->uuid);
     $page->assertOk();
     expect($page->getContent())->not->toContain('group_key')
-        ->toContain('"statement_day":'.json_encode(now()->toDateString()));
+        ->and(preg_match('/"statement_day":"([^"]+)"/', $page->getContent(), $dealt))->toBe(1)
+        ->and($dealt[1])->toBe(now()->toDateString());
 
     foreach ($payload['elements'] as $element) {
         $wrongKey = collect($groupKeys)->first(fn (string $key): bool => $key !== $element['group_key']);
@@ -104,6 +105,7 @@ it('offers a one-ticket image set as true and false statement groups graded serv
             'placements' => collect($payload['elements'])
                 ->map(fn (array $element): array => ['element_id' => $element['id'], 'group_key' => $element['group_key']])
                 ->all(),
+            'statement_day' => $dealt[1],
         ])
         ->assertOk()
         ->assertJsonPath('data.all_correct', true)
@@ -188,6 +190,7 @@ function openedAcrossMidnight(User $owner): array
 {
     $set = ticketsSetWith($owner, 9, 2);
     $url = '/uz/games/grouping/'.$set->uuid;
+    keepBrowserSession(test());
 
     test()->travelTo(Carbon::parse('2026-12-25 23:59:00'));
     $first = groupingPlacements($set);
@@ -218,11 +221,29 @@ it('grades a page opened before midnight by the day it was dealt', function (): 
         ->assertJsonPath('data.all_correct', false);
 });
 
+it('grades a page that sends no day by the day pinned when it was opened', function (): void {
+    $owner = User::factory()->create();
+    $set = ticketsSetWith($owner, 9, 2);
+    $url = '/uz/games/grouping/'.$set->uuid;
+    keepBrowserSession($this);
+
+    $this->travelTo(Carbon::parse('2026-12-25 23:59:00'));
+    $placements = groupingPlacements($set);
+    $this->actingAs($owner)->get($url)->assertOk();
+
+    $this->travelTo(Carbon::parse('2026-12-26 00:01:00'));
+
+    $this->actingAs($owner)
+        ->postJson($url.'/check', ['placements' => $placements])
+        ->assertOk()
+        ->assertJsonPath('data.all_correct', true);
+});
+
 it('grades by the sent day after the pinned day is gone from the session', function (): void {
     $owner = User::factory()->create();
     [, $check, $first] = openedAcrossMidnight($owner);
 
-    $this->flushSession();
+    Cache::flush();
 
     $this->actingAs($owner)
         ->postJson($check, ['placements' => $first, 'statement_day' => '2026-12-25'])
