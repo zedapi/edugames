@@ -11,7 +11,7 @@ const GAMES = {
     colors: { modal: '#resultWindow', restart: '#result-restart-btn', home: '#result-games-link', play: playColors },
     memory: { modal: '#resultWindow', restart: '#result-restart-btn', home: '#result-games-link', play: playMemory },
     flags: { modal: '#resultWindow', restart: '#result-restart-btn', home: '#result-games-link', play: playFlags },
-    'mental-arithmetic': { restart: '#ma-again-btn', home: '#ma-to-settings-btn', play: playMentalArithmetic },
+    'mental-arithmetic': { modal: '#resultWindow', restart: '#ma-again-btn', home: '#ma-to-settings-btn', play: playMentalArithmetic },
 };
 
 async function openGame(page, game, cookieMode) {

@@ -102,17 +102,16 @@
         'lawTen' => __($ma.'.law_ten'),
         'lawMix' => __($ma.'.law_mix'),
         'comboUnavailable' => __($ma.'.combo_unavailable'),
-        'zoomIn' => __($ma.'.zoom_in'),
-        'zoomOut' => __($ma.'.zoom_out'),
         'zoomReset' => __($ma.'.zoom_reset'),
         'scoreNotSaved' => __('games.free_games.common.score_not_saved'),
-        'fullscreenEnter' => __($ma.'.fullscreen_enter'),
-        'fullscreenExit' => __($ma.'.fullscreen_exit'),
-        'viewSettings' => __($ma.'.view_settings'),
-        'soundOn' => __($ma.'.sound_on'),
-        'soundOff' => __($ma.'.sound_off'),
         'secondsShort' => __($ma.'.seconds_short'),
         'roundBlocked' => __('games.free_games.flags.start_failed'),
+    ];
+    $resultFacts = [
+        'points' => ['label' => __('game_shell.score'), 'icon' => 'bolt'],
+        'time' => ['label' => __('game_shell.time'), 'icon' => 'clock'],
+        'record' => ['label' => __('game_shell.record'), 'icon' => 'trophy'],
+        'level' => ['label' => __($ma.'.summary_tier'), 'icon' => 'gauge-high'],
     ];
 @endphp
 
@@ -438,7 +437,7 @@
             </div>
         </div>
 
-        <div class="view-controls is-collapsed" id="ma-view-controls">
+        <div class="view-controls view-controls--card is-collapsed" id="ma-view-controls">
             <div class="view-group view-group--primary">
                 <a class="view-home-btn" href="{{ $gamesUrl }}" aria-label="{{ __('games.free_games.common.home') }}" title="{{ __('games.free_games.common.home') }}">
                     <x-menu.icon name="home-solid" aria-hidden="true" />
@@ -448,45 +447,29 @@
                 </button>
             </div>
 
-            <div class="view-controls-panel" id="ma-zoom-group" role="group" aria-label="{{ __($ma.'.view_settings') }}" aria-hidden="true" hidden>
-                <div class="view-group">
-                    <button type="button" class="view-btn" id="ma-leaderboard-btn" aria-haspopup="dialog" aria-controls="leaderboard-modal" aria-label="{{ __($ma.'.leaderboard_open') }}" title="{{ __($ma.'.leaderboard_open') }}">
-                        <x-menu.icon name="trophy" aria-hidden="true" />
-                    </button>
-                </div>
+            <x-game.settings-card id="ma-zoom-group">
+                <x-game.settings-stepper tone="sound" icon="volume-high" :label="__('game_shell.sound')" label-id="ma-sound-label" value="35%" value-id="ma-vol-label">
+                    <x-slot:lead>
+                        <button class="view-btn game-settings__sound" id="ma-sound-toggle" type="button" role="switch" aria-checked="true" aria-labelledby="ma-sound-label" data-audio-state="on">
+                            <x-menu.icon name="volume-high" class="audio-icon audio-icon--on" aria-hidden="true" />
+                            <x-menu.icon name="volume-off" class="audio-icon audio-icon--off" aria-hidden="true" />
+                        </button>
+                    </x-slot:lead>
+                    <x-slot:down id="ma-vol-down" aria-label="{{ __('game_shell.volume_down') }}" title="{{ __('game_shell.volume_down') }}"></x-slot:down>
+                    <x-slot:up id="ma-vol-up" aria-label="{{ __('game_shell.volume_up') }}" title="{{ __('game_shell.volume_up') }}"></x-slot:up>
+                </x-game.settings-stepper>
 
-                <div class="view-group view-group--audio">
-                    <button type="button" class="view-btn" id="ma-sound-toggle" data-sound-state="on" aria-pressed="true" aria-label="{{ __($ma.'.sound_on') }}" title="{{ __($ma.'.sound_on') }}">
-                        <x-menu.icon name="volume-high" class="sound-icon sound-icon--on" aria-hidden="true" />
-                        <x-menu.icon name="volume-off" class="sound-icon sound-icon--off" aria-hidden="true" />
-                    </button>
-                    <button type="button" class="view-btn" id="ma-vol-down" aria-label="{{ __($ma.'.volume_down') }}" title="{{ __($ma.'.volume_down') }}">
-                        <x-menu.icon name="minus" aria-hidden="true" />
-                    </button>
-                    <span class="view-label" id="ma-vol-label" title="{{ __($ma.'.volume_label') }}">35%</span>
-                    <button type="button" class="view-btn" id="ma-vol-up" aria-label="{{ __($ma.'.volume_up') }}" title="{{ __($ma.'.volume_up') }}">
-                        <x-menu.icon name="plus" aria-hidden="true" />
-                    </button>
-                </div>
+                <x-game.settings-stepper id="ma-size-row" tone="size" icon="magnifying-glass-plus" :label="__('game_shell.size')" value="100%" value-id="ma-zoom-label">
+                    <x-slot:down id="ma-zoom-out" aria-label="{{ __('game_shell.zoom_out') }}" title="{{ __('game_shell.zoom_out') }}"></x-slot:down>
+                    <x-slot:up id="ma-zoom-in" aria-label="{{ __('game_shell.zoom_in') }}" title="{{ __('game_shell.zoom_in') }}"></x-slot:up>
+                </x-game.settings-stepper>
 
-                <div class="view-group view-group--zoom">
-                    <button type="button" class="view-btn" id="ma-zoom-out" aria-label="{{ __($ma.'.zoom_out') }}" title="{{ __($ma.'.zoom_out') }}">
-                        <x-menu.icon name="minus" aria-hidden="true" />
-                    </button>
-                    <span class="view-label" id="ma-zoom-label" title="{{ __($ma.'.zoom_reset') }}">100%</span>
-                    <button type="button" class="view-btn" id="ma-zoom-in" aria-label="{{ __($ma.'.zoom_in') }}" title="{{ __($ma.'.zoom_in') }}">
-                        <x-menu.icon name="plus" aria-hidden="true" />
-                    </button>
-                    <button type="button" class="view-btn" id="ma-fullscreen" data-fullscreen-state="enter" aria-label="{{ __($ma.'.fullscreen_enter') }}" title="{{ __($ma.'.fullscreen_enter') }}">
-                        <x-menu.icon name="fullscreen-enter" class="fullscreen-icon fullscreen-icon--enter" aria-hidden="true" />
-                        <x-menu.icon name="fullscreen-exit" class="fullscreen-icon fullscreen-icon--exit" aria-hidden="true" />
-                    </button>
-                </div>
+                <x-game.settings-switch id="ma-fullscreen" tone="screen" icon="fullscreen-enter" :label="__('game_shell.fullscreen')" />
 
-                <div class="view-group view-group--background">
-                    @include('partials.game-background-picker', ['tailwind' => true, 'direction' => 'up'])
-                </div>
-            </div>
+                <x-game.settings-action id="ma-leaderboard-btn" tone="music" icon="trophy" :label="__('game_shell.leaderboard')" aria-haspopup="dialog" aria-controls="leaderboard-modal" />
+
+                <x-game.settings-ground />
+            </x-game.settings-card>
         </div>
 
         {{-- ============ NAME MODAL ============ --}}
@@ -517,82 +500,33 @@
             </div>
         </div>
 
-        {{-- ============ SUMMARY MODAL ============ --}}
-        <div id="modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="result-title" tabindex="-1">
-            <div class="modal-card ma-summary-card">
-                <button type="button" class="modal-close" data-modal-close aria-label="{{ __('games.free_games.common.close_modal') }}">
-                    <x-menu.icon name="x" aria-hidden="true" />
+        <x-game.result-window id="resultWindow" class="ma-result" :eyebrow="__('game_shell.result_over')" :score="__('game_shell.correct')" :facts="$resultFacts" :detail-label="__('game_shell.answers')" copy>
+            <x-slot:detail>
+                <ol class="ma-review" id="ma-review-list"></ol>
+            </x-slot:detail>
+
+            <x-slot:actions>
+                <button class="game-result__action game-result__action--main" id="ma-next-stage-btn" type="button" data-result-main hidden>
+                    <x-menu.icon name="arrow-right" aria-hidden="true" />
+                    <span>{{ __($ma.'.next_stage') }}</span>
                 </button>
+                <button class="game-result__action" id="ma-again-btn" type="button" data-result-main>
+                    <x-menu.icon name="refresh" aria-hidden="true" />
+                    <span>{{ __('game_shell.play_again') }}</span>
+                </button>
+                <button class="game-result__action" id="ma-to-settings-btn" type="button">
+                    <x-menu.icon name="list" aria-hidden="true" />
+                    <span>{{ __($ma.'.to_stages') }}</span>
+                </button>
+            </x-slot:actions>
 
-                <div class="ma-summary-scroll">
-                    <div class="modal-icon ma-result-icon" id="result-icon">
-                        <x-menu.icon name="check" data-result-icon="pass" aria-hidden="true" />
-                        <x-menu.icon name="trending-up" data-result-icon="partial" aria-hidden="true" />
-                        <x-menu.icon name="layer-group" data-result-icon="neutral" aria-hidden="true" />
-                        <x-menu.icon name="warning" data-result-icon="fail" aria-hidden="true" />
-                    </div>
-
-                    <h2 class="modal-title" id="result-title" tabindex="-1" data-modal-initial>{{ __($ma.'.summary_title') }}</h2>
-                    <div class="modal-score" id="result-percent" aria-live="polite">0 / 0</div>
-                    <p class="ma-summary-note" id="ma-summary-note" hidden></p>
-
-                    <div class="ma-summary-cols">
-                        <div class="ma-tiles">
-                            <div class="ma-tile ma-answer-only">
-                                <span class="ma-tile__label">{{ __($ma.'.summary_score') }}</span>
-                                <strong class="ma-tile__value" id="ma-sum-score">0</strong>
-                            </div>
-                            <div class="ma-tile">
-                                <span class="ma-tile__label">{{ __($ma.'.summary_duration') }}</span>
-                                <strong class="ma-tile__value" id="ma-sum-duration">0:00</strong>
-                            </div>
-                            <button class="ma-tile ma-tile--action ma-answer-only" id="ma-summary-leaderboard-btn" type="button" aria-haspopup="dialog">
-                                <span class="ma-tile__label">
-                                    <x-menu.icon name="trophy" aria-hidden="true" />
-                                    {{ __('games.free_games.common.record') }}
-                                </span>
-                                <span class="ma-tile__value">
-                                    <strong id="ma-sum-record">0</strong>
-                                    <span class="ma-tile__more">{{ __($ma.'.leaderboard_button') }}</span>
-                                </span>
-                            </button>
-                            <div class="ma-tile" id="ma-sum-tier-tile" hidden>
-                                <span class="ma-tile__label">{{ __($ma.'.summary_tier') }}</span>
-                                <strong class="ma-tile__value" id="ma-sum-tier">1</strong>
-                            </div>
-                        </div>
-
-                        <div class="ma-review" id="ma-review" hidden>
-                            <div class="ma-review__title">{{ __($ma.'.review_title') }}</div>
-                            <div class="ma-review__list" id="ma-review-list"></div>
-                        </div>
-                    </div>
-
-                    <p class="new-record-text" id="new-record-text"></p>
-                    <div class="ma-alert ma-alert--summary">
-                        <span class="ma-alert__icon" aria-hidden="true">
-                            <x-menu.icon name="warning" aria-hidden="true" />
-                        </span>
-                        <p class="ma-alert__text" id="ma-submit-error" role="alert" hidden></p>
-                    </div>
+            <x-slot:notice>
+                <div class="game-result__notice">
+                    <x-menu.icon name="warning" aria-hidden="true" />
+                    <p id="ma-submit-error" role="alert" hidden></p>
                 </div>
-
-                <div class="modal-buttons ma-summary-buttons">
-                    <button class="restart-btn" id="ma-next-stage-btn" type="button" hidden>
-                        <span>{{ __($ma.'.next_stage') }}</span>
-                        <x-menu.icon name="arrow-right" aria-hidden="true" />
-                    </button>
-                    <button class="home-btn" id="ma-again-btn" type="button">
-                        <x-menu.icon name="refresh" aria-hidden="true" />
-                        {{ __($ma.'.play_again') }}
-                    </button>
-                    <button class="home-btn" id="ma-to-settings-btn" type="button">
-                        <x-menu.icon name="list" aria-hidden="true" />
-                        {{ __($ma.'.to_stages') }}
-                    </button>
-                </div>
-            </div>
-        </div>
+            </x-slot:notice>
+        </x-game.result-window>
 
         {{-- ============ LEADERBOARD MODAL ============ --}}
         <div id="leaderboard-modal" class="modal-overlay modal-overlay--secondary" role="dialog" aria-modal="true" aria-labelledby="leaderboard-modal-title" aria-hidden="true" tabindex="-1" inert>

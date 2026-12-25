@@ -239,10 +239,10 @@ export function createResultWindow(root, {
         pieces = null;
     };
 
-    const dropConfetti = () => {
+    const dropConfetti = (wanted) => {
         clearConfetti();
 
-        if (! confetti || root.dataset.tone !== 'won' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        if (! wanted || root.dataset.tone !== 'won' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
             return;
         }
 
@@ -432,7 +432,7 @@ export function createResultWindow(root, {
             }
 
             seal();
-            dropConfetti();
+            dropConfetti(data.confetti ?? confetti);
         },
 
         close,

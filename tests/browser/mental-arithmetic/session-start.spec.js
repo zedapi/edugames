@@ -119,7 +119,7 @@ function expectOpenedAtSnappedCeiling({ atStart, atCeiling }, where) {
 /** A class session waits for the presenter: ask, reveal, next, as the real buttons do. */
 async function presentUntilResult(page) {
     const deadline = Date.now() + 60_000;
-    const modal = page.locator('#modal');
+    const modal = page.locator('#resultWindow');
     const buttons = [page.locator('#ma-ask-btn'), page.locator('#ma-reveal-next')];
 
     while (Date.now() < deadline && !(await modal.isVisible())) {
@@ -298,13 +298,11 @@ test.describe('mental arithmetic session start', () => {
         await expect(page.locator('#name-modal')).toBeHidden();
 
         await presentUntilResult(page);
-        await expect(page.locator('#modal')).toBeVisible({ timeout: 60_000 });
+        await expect(page.locator('#resultWindow')).toBeVisible({ timeout: 60_000 });
         await expect(page.locator('#name-modal')).toBeHidden();
 
-        // 'neutral' is the fourth value of the result enumeration and the only
-        // one a class session can produce; it used to open under the pass tick.
-        await expect(page.locator('#result-icon [data-result-icon="neutral"]'), 'the class result opened without its own glyph').toBeVisible();
-        await expect(page.locator('#result-icon [data-result-icon="pass"]'), 'a class session opened under the pass tick').toBeHidden();
+        await expect(page.locator('#resultWindow')).toHaveAttribute('data-tone', 'finished');
+        await expect(page.locator('#resultWindow [data-result-total]'), 'a class session was graded').toBeHidden();
 
         // The gate above is the boundary a class session can actually cross.
         // submitScore()'s own nameless refusal cannot run here at all:
