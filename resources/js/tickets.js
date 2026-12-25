@@ -13,6 +13,7 @@ import { pruneNamespacedKeys, stampedPayload } from './lib/game-storage.js';
 import { goHomeOrBack } from './lib/home-nav.js';
 import { trapDialogFocus } from './lib/modal-focus.js';
 import { bindPressFeedback } from './lib/press-feedback.js';
+import { createResultWindow } from './lib/result-window.js';
 import { createSettingsCard } from './lib/settings-card.js';
 import './lib/play-record.js';
 import { mergeServerErrors, notifyBuilderError, preventImplicitSubmit, revealBuilderError, serverErrorEntries, sortBuilderErrors } from './lib/builder-error-reveal.js';
@@ -812,6 +813,8 @@ window.ticketsGame = (boot = {}) => ({
     zoom: 100,
     isFullscreen: false,
     releaseModalFocus: null,
+    allOpened: false,
+    resultWindow: null,
     board: null,
 
     init() {
@@ -826,6 +829,10 @@ window.ticketsGame = (boot = {}) => ({
             cluster: this.board.querySelector('#tkViewControls'),
             toggle: this.board.querySelector('#tkViewSettingsBtn'),
             panel: this.board.querySelector('#tkViewPanel'),
+        });
+        this.resultWindow = createResultWindow(this.board.querySelector('#tkResultWindow'), {
+            confetti: true,
+            onClose: () => this.$refs.resetButton.focus({ preventScroll: true }),
         });
         bindPressFeedback(this.board, '.tk-card');
     },
@@ -910,6 +917,7 @@ window.ticketsGame = (boot = {}) => ({
 
         if (!this.opened[ticket.id]) {
             this.opened[ticket.id] = true;
+            this.allOpened = this.tickets.every(({ id }) => this.isOpened(id));
             this.saveOpened();
         }
     },
@@ -924,6 +932,26 @@ window.ticketsGame = (boot = {}) => ({
             this.releaseModalFocus();
             this.releaseModalFocus = null;
         }
+
+        if (this.allOpened) {
+            this.allOpened = false;
+            this.showResult();
+        }
+    },
+
+    showResult() {
+        this.resultWindow?.open({
+            tone: 'won',
+            title: boot.finishedTitle,
+            message: boot.finishedText,
+            facts: { opened: this.totalCount },
+        });
+    },
+
+    playAgain() {
+        this.resultWindow?.close();
+        this.resetOpened();
+        this.$nextTick(() => this.board.querySelector('.tk-card')?.focus({ preventScroll: true }));
     },
 
     toggleAnswer(index) {

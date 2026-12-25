@@ -66,6 +66,8 @@ return [
         'close' => 'Cerrar',
         'open_ticket' => 'Abrir boleto',
         'questions_count' => ':count preguntas',
+        'finished_title' => 'Todos los boletos abiertos',
+        'finished_text' => 'Al jugar otra vez, todos los boletos vuelven al tablero.',
     ],
 
     'validation' => [

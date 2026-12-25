@@ -66,6 +66,8 @@ return [
         'close' => 'Schließen',
         'open_ticket' => 'Ticket öffnen',
         'questions_count' => ':count Fragen',
+        'finished_title' => 'Alle Tickets geöffnet',
+        'finished_text' => 'In der nächsten Runde sind alle Tickets wieder da.',
     ],
 
     'validation' => [

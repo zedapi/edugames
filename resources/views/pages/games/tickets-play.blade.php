@@ -8,6 +8,8 @@
         'tickets' => $tickets,
         'storageKey' => 'edugames:tickets:opened:'.$contentSet->uuid,
         'homeUrl' => Localization::path('/', app()->getLocale()),
+        'finishedTitle' => __('tickets.play.finished_title'),
+        'finishedText' => __('tickets.play.finished_text'),
     ];
 @endphp
 
@@ -22,7 +24,7 @@
 @section('content')
     @include('partials.game-projection-note')
     <div class="tk-play" x-data="ticketsGame(@js($playBoot))" data-guest-gate-seal>
-        <x-games.play-topbar :brand-href="route('games.tickets.hub', ['locale' => app()->getLocale()])" :heading="$contentSet->title">
+        <x-games.play-topbar :brand-href="route('games.tickets.hub', ['locale' => app()->getLocale()])" :heading="$contentSet->title" data-guest-gate-seal>
             <x-slot:start>
                 <a
                     href="{{ Localization::path('/games/'.$contentSet->uuid) }}"
@@ -44,6 +46,7 @@
                     type="button"
                     x-show="openedCount > 0"
                     x-cloak
+                    x-ref="resetButton"
                     @click="openResetConfirm()"
                     class="game-play-topbar__action"
                     aria-label="{{ __('tickets.play.reset') }}"
@@ -55,7 +58,7 @@
             </x-slot:end>
         </x-games.play-topbar>
 
-        <div class="tk-board">
+        <div class="tk-board" data-guest-gate-seal>
             @if (count($tickets) < 1)
                 <div class="flex h-full flex-col items-center justify-center gap-3 py-16 text-center">
                     <span class="flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-300">
@@ -238,6 +241,19 @@
                 <x-game.settings-ground />
             </x-game.settings-card>
         </div>
+
+        <x-game.result-window id="tkResultWindow" :eyebrow="__('game_shell.result_over')" :facts="['opened' => ['label' => __('tickets.play.opened'), 'icon' => 'check']]" :close-label="__('tickets.play.close')" copy>
+            <x-slot:actions>
+                <button class="game-result__action game-result__action--main" id="tkPlayAgainBtn" type="button" x-on:click="playAgain()" data-result-main>
+                    <x-menu.icon name="refresh" aria-hidden="true" />
+                    <span>{{ __('game_shell.play_again') }}</span>
+                </button>
+                <a class="game-result__action" id="tkToSetLink" href="{{ Localization::path('/games/'.$contentSet->uuid) }}">
+                    <x-menu.icon name="article" aria-hidden="true" />
+                    <span>{{ __('game_shell.to_set') }}</span>
+                </a>
+            </x-slot:actions>
+        </x-game.result-window>
     </div>
     <x-game.guest-gate :state="$playRecord['guest_gate'] ?? null" />
 @endsection
