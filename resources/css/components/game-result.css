@@ -937,7 +937,7 @@ body:has(.game-result:not([hidden])) .view-controls.view-controls--card {
 @media (orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
   body:has(.view-controls--card) .game-result {
     --result-pad-bottom: 8px;
-    --result-pad-inline: 60px;
+    --result-pad-inline: 56px;
   }
 
   body:has(.game-result:not([hidden])) .view-controls.view-controls--card {
