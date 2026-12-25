@@ -143,7 +143,7 @@ it('leaves a taken card charge for the reconcile when recording it fails', funct
         }
     });
 
-    expect(fn () => app(CheckoutService::class)->chargeWithToken($user, 'plus', $card, null, false))->toThrow(RuntimeException::class);
+    expect(app(CheckoutService::class)->chargeWithToken($user, 'plus', $card, null, false)['status'])->toBe('pending');
     $intent = App\Models\PaymentIntent::query()->where('user_id', $user->getKey())->sole();
     expect(data_get($intent->metadata, 'charge_pending'))->toBeTrue();
 

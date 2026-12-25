@@ -219,10 +219,11 @@ it('leaves the provider reference and an error event when a charged card cannot 
         });
     };
 
-    $expected = $exit === 'promo_limit' ? ValidationException::class : RuntimeException::class;
+    $charge = fn (): array => cardPromoOrderCheckout($gateway)->chargeWithToken($user, 'premium', $card, 'LASTSEAT', false);
 
-    expect(fn () => cardPromoOrderCheckout($gateway)->chargeWithToken($user, 'premium', $card, 'LASTSEAT', false))
-        ->toThrow($expected);
+    $exit === 'promo_limit'
+        ? expect($charge)->toThrow(ValidationException::class)
+        : expect($charge()['status'])->toBe('pending');
 
     $intent = PaymentIntent::query()->where('user_id', $user->getKey())->sole();
     $payment = Payment::query()->where('payment_intent_id', $intent->getKey())->sole();

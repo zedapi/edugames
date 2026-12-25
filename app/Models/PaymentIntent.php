@@ -39,6 +39,8 @@ class PaymentIntent extends Model
 {
     public const UNSENT_RENEWAL_AFTER_MINUTES = 30;
 
+    public const UNANSWERED_PURCHASE_AFTER_MINUTES = 30;
+
     protected $fillable = [
         'public_id',
         'user_id',
@@ -110,6 +112,19 @@ class PaymentIntent extends Model
      * @param  Builder<PaymentIntent>  $query
      * @return Builder<PaymentIntent>
      */
+    public function scopeChargeUnsettled(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $unsettled) => $unsettled->where('metadata->charge_pending', true)
+            ->orWhere(fn (Builder $sent) => $sent->unansweredCardPurchase()))
+            ->where(fn (Builder $open) => $open->where('status', 'pending')
+                ->orWhere(fn (Builder $expired) => $expired->where('status', 'expired')
+                    ->where('expires_at', '>', now())));
+    }
+
+    /**
+     * @param  Builder<PaymentIntent>  $query
+     * @return Builder<PaymentIntent>
+     */
     public function scopeUnresolvedRenewal(Builder $query): Builder
     {
         return $query->whereIn('status', ['pending', 'expired'])
@@ -127,5 +142,29 @@ class PaymentIntent extends Model
             ->where(fn (Builder $unsent) => $unsent->whereNull('metadata->charge_pending')
                 ->orWhere('metadata->charge_pending', false))
             ->where('created_at', '<', CarbonImmutable::instance($now)->subMinutes(self::UNSENT_RENEWAL_AFTER_MINUTES));
+    }
+
+    /**
+     * @param  Builder<PaymentIntent>  $query
+     * @return Builder<PaymentIntent>
+     */
+    public function scopeUnansweredCardPurchase(Builder $query): Builder
+    {
+        return $query->whereIn('status', ['pending', 'expired'])
+            ->whereIn('provider_id', PaymentProvider::query()->where('code', 'click_card')->select('id'))
+            ->whereNotNull('metadata->charge_attempted_at')
+            ->whereNull('metadata->renewal_origin')
+            ->where(fn (Builder $unanswered) => $unanswered->whereNull('metadata->charge_pending')
+                ->orWhere('metadata->charge_pending', false));
+    }
+
+    /**
+     * @param  Builder<PaymentIntent>  $query
+     * @return Builder<PaymentIntent>
+     */
+    public function scopeOverdueCardPurchase(Builder $query, CarbonInterface $now): Builder
+    {
+        return $query->unansweredCardPurchase()
+            ->where('created_at', '<', CarbonImmutable::instance($now)->subMinutes(self::UNANSWERED_PURCHASE_AFTER_MINUTES));
     }
 }

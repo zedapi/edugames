@@ -293,8 +293,7 @@ class ClickWebhookService
 
                 // Cancelling this attempt must not cancel an order another transaction paid.
                 if (! $orderAlreadyPaid) {
-                    $payment?->forceFill(['status' => PaymentStatus::Cancelled])->save();
-                    $intent->forceFill(['status' => 'cancelled'])->save();
+                    $this->cancelOrder($intent, $payment, $providerCode);
                 }
 
                 $this->audit->record('click', $auditId, $payload, 'processed');
@@ -307,6 +306,16 @@ class ClickWebhookService
             }
 
             if ($orderAlreadyPaid) {
+                if ($providerCode === 'click_card' && $this->completesSettledPayment($intent, $payment, $payload)) {
+                    $transaction->forceFill([
+                        'status' => 'paid',
+                        'payload' => $this->checkout->safeProviderPayload($payload),
+                    ])->save();
+                    $this->audit->record('click', $auditId, $payload, 'processed');
+
+                    return $this->successResponse($payload, $payment->id);
+                }
+
                 return $this->ignored($auditId, $payload, -4, 'Already paid', $ids);
             }
 
@@ -330,8 +339,7 @@ class ClickWebhookService
                     'status' => 'cancelled',
                     'payload' => $this->checkout->safeProviderPayload($payload),
                 ])->save();
-                $payment->forceFill(['status' => PaymentStatus::Cancelled])->save();
-                $intent->forceFill(['status' => 'cancelled'])->save();
+                $this->cancelOrder($intent, $payment, $providerCode);
                 $this->audit->record('click', $auditId, $payload, 'processed');
 
                 return $this->error(-9, 'Transaction cancelled', $ids);
@@ -349,6 +357,28 @@ class ClickWebhookService
 
             return $this->successResponse($payload, $confirmedIntent->payment?->id);
         }, 3);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function completesSettledPayment(PaymentIntent $intent, Payment $payment, array $payload): bool
+    {
+        $paydocId = trim((string) ($payload['click_paydoc_id'] ?? ''));
+
+        return $paydocId !== '' && $paydocId === $this->checkout->storedClickPaymentId($payment->setRelation('intent', $intent));
+    }
+
+    private function cancelOrder(PaymentIntent $intent, ?Payment $payment, string $providerCode): void
+    {
+        if ($providerCode === 'click_card') {
+            $this->checkout->closeUnpaidCardOrder($intent, PaymentStatus::Cancelled);
+
+            return;
+        }
+
+        $payment?->forceFill(['status' => PaymentStatus::Cancelled])->save();
+        $intent->forceFill(['status' => 'cancelled'])->save();
     }
 
     private function findTransaction(string $externalId, bool $lock = false): ?PaymentTransaction

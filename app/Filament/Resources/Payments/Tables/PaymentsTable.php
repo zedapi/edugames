@@ -242,7 +242,7 @@ class PaymentsTable
                     ->icon('heroicon-o-clipboard-document-check')
                     ->color('warning')
                     ->authorize(fn (): bool => self::actor()?->hasAdminPermission((string) config('admin.permissions.payments_manage')) === true)
-                    ->visible(fn (Payment $record): bool => app(CheckoutService::class)->heldRenewalIntent($record) !== null)
+                    ->visible(fn (Payment $record): bool => app(CheckoutService::class)->heldCardOrder($record) !== null)
                     ->modalHeading(__('admin.payments.resolve_held_renewal_heading'))
                     ->modalDescription(__('admin.payments.resolve_held_renewal_description'))
                     ->modalSubmitActionLabel(__('admin.actions.resolve_held_renewal'))
@@ -261,7 +261,7 @@ class PaymentsTable
                             ->label(__('admin.payments.resolve_held_renewal_payment_id'))
                             ->helperText(__('admin.payments.resolve_held_renewal_payment_id_help'))
                             ->required(fn (Get $get, Payment $record): bool => $get('outcome') === 'paid'
-                                && app(CheckoutService::class)->heldRenewalStoredClickId($record) === '')
+                                && app(CheckoutService::class)->storedClickPaymentId($record) === '')
                             ->validationMessages(['required' => __('admin.payments.resolve_held_renewal_missing_id')])
                             ->maxLength(64),
                         Textarea::make('reason')

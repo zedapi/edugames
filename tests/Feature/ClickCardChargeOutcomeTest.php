@@ -570,7 +570,7 @@ it('keeps a taken charge it cannot confirm for reconciliation and reports it onl
         }
     });
 
-    buyWithCard($user, outcomeCard($user))->assertStatus(500);
+    buyWithCard($user, outcomeCard($user))->assertOk()->assertJsonPath('status', 'pending');
 
     $intent = PaymentIntent::query()->where('user_id', $user->getKey())->sole();
     $reported = fn (): int => App\Models\PaymentEvent::query()->where('event', App\Models\PaymentEvent::CARD_CHARGE_UNCONFIRMED)->count();

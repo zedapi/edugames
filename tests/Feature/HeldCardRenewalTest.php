@@ -671,7 +671,7 @@ it('drops the past charge date in the sidebar and names a held renewal', functio
         ->assertSee(e(__($held ? 'billing.subscription.payment_unconfirmed' : 'billing.subscription.past_due', [], 'en')), false);
 })->with(['held renewal' => [true], 'failed charge' => [false]]);
 
-it('does not offer a stale charge that is no longer pending or no longer a renewal', function (array $change): void {
+it('does not offer a stale charge that is no longer pending or a purchase with no noted attempt', function (array $change): void {
     $this->fakeClick(clickAnswer(987654, 1), chargeStatus: 1);
     $user = User::factory()->create(['email_verified_at' => $this->now]);
     [, $intent] = $this->processingRenewal($user);
@@ -682,7 +682,7 @@ it('does not offer a stale charge that is no longer pending or no longer a renew
     Livewire::test(ListPayments::class)->assertActionHidden($this->resolveHeldAction($intent));
 })->with([
     'failed with charge_pending left set' => [['status' => 'failed']],
-    'not a renewal' => [['metadata' => ['renewal_origin' => false]]],
+    'purchase without a noted attempt' => [['metadata' => ['renewal_origin' => false, 'charge_attempted_at' => null]]],
 ]);
 
 it('does not count the payment\'s own transaction as a duplicate Click id', function (): void {
