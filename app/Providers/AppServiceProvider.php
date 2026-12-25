@@ -1309,12 +1309,33 @@ class AppServiceProvider extends ServiceProvider
 
     private function enforceProductionSecurityConfig(): void
     {
-        if (! app()->isProduction()) {
+        if (app()->environment(['local', 'testing'])) {
             return;
         }
 
         if ((bool) config('app.debug', false)) {
             throw new \RuntimeException('APP_DEBUG must be disabled in production.');
+        }
+
+        if (! (bool) config('session.encrypt', false)) {
+            throw new \RuntimeException('SESSION_ENCRYPT must be enabled in production.');
+        }
+
+        if (! (bool) config('session.secure', false)) {
+            throw new \RuntimeException('SESSION_SECURE_COOKIE must be enabled in production.');
+        }
+
+        if (config('session.driver') !== 'database') {
+            throw new \RuntimeException('SESSION_DRIVER must be database in production so realtime revocation is enforceable.');
+        }
+
+        $sessionConnection = trim((string) config('session.connection', ''));
+        if ($sessionConnection !== '' && $sessionConnection !== config('database.default')) {
+            throw new \RuntimeException('SESSION_CONNECTION must use the default realtime MySQL database in production.');
+        }
+
+        if (! app()->isProduction()) {
+            return;
         }
 
         foreach (['APP_URL' => config('app.url'), 'PUBLIC_APP_URL' => config('app.public_url')] as $key => $url) {
@@ -1375,23 +1396,6 @@ class AppServiceProvider extends ServiceProvider
                     ]);
                 }
             }
-        }
-
-        if (! (bool) config('session.encrypt', false)) {
-            throw new \RuntimeException('SESSION_ENCRYPT must be enabled in production.');
-        }
-
-        if (! (bool) config('session.secure', false)) {
-            throw new \RuntimeException('SESSION_SECURE_COOKIE must be enabled in production.');
-        }
-
-        if (config('session.driver') !== 'database') {
-            throw new \RuntimeException('SESSION_DRIVER must be database in production so realtime revocation is enforceable.');
-        }
-
-        $sessionConnection = trim((string) config('session.connection', ''));
-        if ($sessionConnection !== '' && $sessionConnection !== config('database.default')) {
-            throw new \RuntimeException('SESSION_CONNECTION must use the default realtime MySQL database in production.');
         }
 
         if (! (bool) config('edugames.mail.http_verify', true)) {

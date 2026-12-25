@@ -6,9 +6,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
-function invokeProductionSecurityGuard(array $overrides = []): void
+function invokeProductionSecurityGuard(array $overrides = [], string $environment = 'production'): void
 {
-    app()->detectEnvironment(fn (): string => 'production');
+    app()->detectEnvironment(fn (): string => $environment);
     config()->set(array_merge([
         'app.debug' => false,
         'app.url' => 'https://edugames.example.test',
@@ -126,6 +126,33 @@ it('rejects documented realtime placeholder secrets in production', function ():
 it('requires database sessions in production for realtime revocation', function (): void {
     expect(fn () => invokeProductionSecurityGuard(['session.driver' => 'redis']))
         ->toThrow(RuntimeException::class, 'SESSION_DRIVER must be database in production');
+});
+
+it('refuses debug mode and weak session settings in every environment a visitor can reach', function (string $environment, array $overrides, string $message): void {
+    expect(fn () => invokeProductionSecurityGuard($overrides, $environment))
+        ->toThrow(RuntimeException::class, $message);
+})->with(['production', 'staging'])->with([
+    'debug mode' => [['app.debug' => true], 'APP_DEBUG must be disabled'],
+    'readable sessions' => [['session.encrypt' => false], 'SESSION_ENCRYPT must be enabled'],
+    'session cookie over http' => [['session.secure' => false], 'SESSION_SECURE_COOKIE must be enabled'],
+    'sessions outside the database' => [['session.driver' => 'redis'], 'SESSION_DRIVER must be database'],
+    'sessions on another connection' => [['session.connection' => 'elsewhere'], 'SESSION_CONNECTION must use the default'],
+]);
+
+it('boots a local or testing environment with debug mode and plain sessions', function (string $environment): void {
+    invokeProductionSecurityGuard([
+        'app.debug' => true,
+        'session.encrypt' => false,
+        'session.secure' => false,
+        'session.driver' => 'array',
+    ], $environment);
+})->with(['local', 'testing'])->throwsNoExceptions();
+
+it('asks for production-only settings in production alone', function (): void {
+    expect(fn () => invokeProductionSecurityGuard(['app.url' => 'http://edugames.example.test']))
+        ->toThrow(RuntimeException::class, 'APP_URL must be an absolute HTTPS URL');
+
+    invokeProductionSecurityGuard(['app.url' => 'http://edugames.example.test'], 'staging');
 });
 
 /**
