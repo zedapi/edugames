@@ -212,7 +212,7 @@ class SearchDocumentIndexer
 
         // Match the public browse/view rule (SavedMaterialService::publicFeed /
         // findForViewer): a material is publicly discoverable when its visibility
-        // is public (and not trashed, already checked above) — status is not part
+        // is public and its author is not banned (trashed is checked above) — status is not part
         // of the public rule. Private items stay owner-scoped.
         $isPublic = $item->isPubliclyVisible();
         $visibility = $isPublic
