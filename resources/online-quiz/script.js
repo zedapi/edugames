@@ -47,6 +47,8 @@
     refusedReconnectCount: 0,
     seatRetryTimer: null,
     seatRetryCount: 0,
+    seatRetryTurn: 0,
+    seatNoticeTarget: null,
     joining: false,
     pinChecking: false,
     autoPinCheckAttempted: false,
@@ -312,7 +314,7 @@
     if (on) {
       showAlert(el.lobbyAlert, tr("status_connecting"), "info", true);
     } else if (state.lobbyLaunchingAlert) {
-      hideAlert(el.lobbyAlert);
+      showAlert(el.lobbyAlert, "", "");
     }
     state.lobbyLaunchingAlert = on;
   }
@@ -1379,6 +1381,7 @@
     var text = localizeMessage(message);
     if (!text) {
       hideAlert(target);
+      if (target === state.seatNoticeTarget) showSeatReturning();
       return;
     }
     if (alertTimers.has(target)) {
@@ -1421,7 +1424,7 @@
     );
     if (sticky) return;
     var tid = setTimeout(function () {
-      hideAlert(target);
+      showAlert(target, "", "");
     }, 5200);
     alertTimers.set(target, tid);
   }
@@ -1821,6 +1824,10 @@
 
   function clearSession() {
     clearStoredSession();
+    resetSeatState();
+  }
+
+  function resetSeatState() {
     clearSeatRetry();
     state.pin = "";
     state.participantId = "";
@@ -1936,9 +1943,33 @@
     clearTimeout(state.seatRetryTimer);
     state.seatRetryTimer = null;
     state.seatRetryCount = 0;
+    state.seatRetryTurn += 1;
+    var target = state.seatNoticeTarget;
+    state.seatNoticeTarget = null;
+    if (target) hideAlert(target);
   }
 
-  function scheduleSeatRetry() {
+  function isRoomShown() {
+    return !!el.room && !el.room.classList.contains("hidden");
+  }
+
+  function showSeatReturning() {
+    state.seatNoticeTarget = isRoomShown() ? el.roomAlert : el.lobbyAlert;
+    showAlert(state.seatNoticeTarget, tr("seat_returning"), "info", true);
+  }
+
+  function holdForSeatReturn(pin) {
+    if (!state.seatNoticeTarget) return false;
+    if (state.seatRetryTimer && pin) {
+      var saved = loadSession();
+      if (!saved || saved.pin !== pin) return false;
+    }
+    showSeatReturning();
+    return true;
+  }
+
+  function scheduleSeatRetry(turn) {
+    if (turn !== state.seatRetryTurn) return true;
     if (state.seatRetryTimer) return true;
     if (state.seatRetryCount >= SEAT_RETRY_MAX) return false;
     var delay = Math.min(
@@ -1947,14 +1978,40 @@
     );
     state.seatRetryCount += 1;
     state.seatRetryTimer = setTimeout(retrySeatReturn, delay * (1 + Math.random()));
+    if (!state.seatNoticeTarget) showSeatReturning();
     return true;
   }
 
   async function retrySeatReturn() {
     state.seatRetryTimer = null;
-    if (state.joining) return;
+    if (!state.socket || !state.socket.connected) {
+      clearSeatRetry();
+      return;
+    }
+    if (state.joining || state.pinChecking) {
+      state.seatRetryTimer = setTimeout(retrySeatReturn, SEAT_RETRY_BASE_MS);
+      return;
+    }
+    var turn = state.seatRetryTurn;
     if (await tryRestoreHostFromQuery()) return;
-    await tryReconnectStored();
+    if (turn !== state.seatRetryTurn) return;
+    if (await tryReconnectStored()) return;
+    if (state.seatRetryTimer) return;
+    await endSeatReturn();
+  }
+
+  async function endSeatReturn() {
+    clearSeatRetry();
+    if (isRoomShown()) {
+      resetSeatState();
+      switchToLobby();
+      state.autoPinCheckAttempted = false;
+    }
+    var turn = state.seatRetryTurn;
+    showAlert(el.lobbyAlert, tr("seat_return_failed"), "error", true);
+    await tryAutoCheckJoinPin();
+    if (turn !== state.seatRetryTurn) return;
+    showAlert(el.lobbyAlert, tr("seat_return_failed"), "error", true);
   }
 
   function redirectToHomeAfterRoomLoss() {
@@ -6178,6 +6235,7 @@
   }
 
   function openCreateConfirm(request, alertNode) {
+    if (holdForSeatReturn("")) return;
     state.pendingCreate = { request: request, alertNode: alertNode };
     if (!el.createConfirmModal) {
       confirmPendingCreate();
@@ -6191,6 +6249,7 @@
     state.pendingCreate = null;
     closeModal(el.createConfirmModal);
     if (!pending || !pending.request) return;
+    if (holdForSeatReturn("")) return;
     var attemptId = newCreateAttemptId();
     writeCreateAttempt({
       id: attemptId,
@@ -6212,6 +6271,7 @@
       showAlert(el.lobbyAlert, tr("pin_length_error"), "error");
       return;
     }
+    if (holdForSeatReturn(pin)) return;
     if (state.pinVerified !== pin) {
       showAlert(el.lobbyAlert, tr("pin_verify_first"), "error");
       showJoinStep(1);
@@ -6225,6 +6285,7 @@
       return;
     }
     var name = validatedName.value;
+    clearSeatRetry();
     state.joining = true;
     if (el.joinRoomBtn) el.joinRoomBtn.disabled = true;
     try {
@@ -6269,6 +6330,7 @@
     var saved = loadSession();
     if (!saved || !state.socket || !state.socket.connected) return false;
     if (!canRestoreRoleOnCurrentPage(saved.role)) return false;
+    var turn = state.seatRetryTurn;
     if (String(saved.role || "") === "player") {
       var requestedPin = sanitizePin(String(cfg.joinPin || ""));
       var savedPin = sanitizePin(String(saved.pin || ""));
@@ -6279,12 +6341,12 @@
       try {
         res = await emitAck("quiz:reconnect", saved, 9000);
       } catch (_) {
-        return scheduleSeatRetry();
+        return scheduleSeatRetry(turn);
       }
       if (!res || !res.ok) {
         var refusal = String((res && res.error) || "");
         if (isSeatGone(refusal)) clearSession();
-        return isTemporaryRefusal(refusal) && scheduleSeatRetry();
+        return isTemporaryRefusal(refusal) && scheduleSeatRetry(turn);
       }
       if (!res.state || !String(res.state.status || "").trim()) {
         clearSession();
@@ -6307,10 +6369,11 @@
     if (pageRoleMode() !== "host" || !cfg.isAuthenticated) return false;
     var pin = sanitizePin(String(cfg.joinPin || ""));
     if (pin.length !== 6) return false;
+    var turn = state.seatRetryTurn;
     try {
       var res = await emitAck("quiz:host:restore", { pin: pin }, 9000);
       if (!res || !res.ok) {
-        if (isTemporaryRefusal(String((res && res.error) || ""))) scheduleSeatRetry();
+        if (isTemporaryRefusal(String((res && res.error) || ""))) scheduleSeatRetry(turn);
         return false;
       }
       if (!res.state || !String(res.state.status || "").trim()) return false;
@@ -7314,9 +7377,11 @@
       if (el.joinPin) el.joinPin.focus();
       return;
     }
+    if (holdForSeatReturn(pin)) return;
     setPinNextBusy(true);
     try {
       var checked = await checkJoinPin(pin);
+      if (!holdForSeatReturn(pin) && state.seatNoticeTarget) clearSeatRetry();
       setVerifiedPin(pin, checked.state || {});
       showAlert(el.lobbyAlert, "", "");
       showJoinStep(2);

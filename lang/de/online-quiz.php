@@ -492,6 +492,8 @@ return [
         'pin_verify_first' => 'Bestätigen Sie zuerst den PIN-Code.',
         'room_join_failed' => 'Der Raum konnte nicht betreten werden.',
         'room_joined' => 'Sie haben den Raum betreten.',
+        'seat_returning' => 'Sie werden in den Raum zurückgebracht. Bitte warten Sie einen Moment.',
+        'seat_return_failed' => 'Sie konnten nicht in den Raum zurückgebracht werden. Laden Sie die Seite neu, um es noch einmal zu versuchen.',
         'join_name_length_error' => 'Der Name muss 1 bis 24 Zeichen lang sein.',
         'settings_saved' => 'Einstellungen gespeichert.',
         'settings_device_visibility_failed' => 'Die Einstellung zur Fragenanzeige auf Geräten konnte nicht gespeichert werden.',

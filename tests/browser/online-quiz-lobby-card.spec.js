@@ -263,3 +263,124 @@ for (const locale of ['uz', 'ru']) {
         });
     }
 }
+
+const RETURN_FLOW = [
+    'escapeHtml', 'hideAlert', 'alertMeta', 'showAlert', 'clearSeatRetry', 'isTemporaryRefusal', 'isSeatGone',
+    'isMissingRoomError', 'isRoomShown', 'showSeatReturning', 'holdForSeatReturn', 'scheduleSeatRetry', 'tryReconnectStored',
+    'handleJoinRoom', 'handlePinNext',
+].map((name) => functionSource(SOURCE, name)).join('\n');
+
+function noticeText(locale, key) {
+    const lang = readFileSync(path.resolve(HERE, `../../lang/${locale}/online-quiz.php`), 'utf8');
+    return lang.match(new RegExp(`'${key}' => (['"])(.+)\\1,`))[2];
+}
+
+test('a delayed return is readable on every screen and the join form takes no second seat meanwhile', async ({ page: tab }) => {
+    for (const locale of ['en', 'uz', 'ru', 'de', 'es']) {
+        for (const dark of [false, true]) {
+            for (const width of [320, 390, 768, 1280, 1920]) {
+                const label = `${locale}/${dark ? 'dark' : 'light'}/${width}`;
+                const texts = {
+                    seat_returning: noticeText(locale, 'seat_returning'),
+                    seat_return_failed: noticeText(locale, 'seat_return_failed'),
+                };
+                await tab.setViewportSize({ width, height: 720 });
+                await tab.setContent(page('room', locale), { waitUntil: 'domcontentloaded' });
+                await tab.evaluate(async ([bundle, texts, dark]) => {
+                    document.documentElement.classList.toggle('dark', dark);
+                    const byId = (id) => document.getElementById(id);
+                    const el = {
+                        lobbyAlert: byId('oqLobbyAlert'),
+                        roomAlert: byId('oqRoomAlert'),
+                        room: byId('oqRoom'),
+                        joinPin: byId('oqJoinPin'),
+                        joinRoomBtn: byId('oqJoinRoomBtn'),
+                    };
+                    const state = { socket: { connected: true }, seatRetryTurn: 0, seatRetryCount: 0, pinVerified: '482913' };
+                    const sent = [];
+                    const scope = {
+                        el,
+                        state,
+                        cfg: { joinPin: '482913' },
+                        SEAT_RETRY_MAX: 6,
+                        SEAT_RETRY_BASE_MS: 5000,
+                        SEAT_RETRY_CAP_MS: 60000,
+                        alertTimers: new WeakMap(),
+                        tr: (key) => texts[key] || key,
+                        localizeMessage: String,
+                        icon: () => '<svg viewBox="0 0 24 24" width="20" height="20"></svg>',
+                        loadSession: () => ({ pin: '482913', role: 'player' }),
+                        sanitizePin: String,
+                        canRestoreRoleOnCurrentPage: () => true,
+                        retrySeatReturn: () => {},
+                        syncJoinNameValidation: () => ({ ok: true, value: 'Pupil' }),
+                        checkJoinPin: async () => sent.push('quiz:pin:check'),
+                        setPinNextBusy: () => {},
+                        setVerifiedPin: () => {},
+                        clearVerifiedPin: () => {},
+                        showJoinStep: () => {},
+                        emitAck: async (event) => {
+                            sent.push(event);
+                            return { ok: false, error: "Juda ko'p urinish." };
+                        },
+                    };
+                    const flow = new Function(
+                        ...Object.keys(scope),
+                        `${bundle}\nreturn { tryReconnectStored, handleJoinRoom, handlePinNext, showAlert };`,
+                    )(...Object.values(scope));
+                    el.joinPin.value = '482913';
+                    byId('oqPinNextBtn').addEventListener('click', flow.handlePinNext);
+                    el.joinRoomBtn.addEventListener('click', flow.handleJoinRoom);
+                    window.returnPage = { sent, flow, el };
+                    await flow.tryReconnectStored();
+                }, [RETURN_FLOW, texts, dark]);
+
+                const notice = tab.locator('#oqLobbyAlert');
+                const assertReadable = async (text) => {
+                    await expect(notice, label).toBeVisible();
+                    await expect(notice.locator('.oq-toast-text'), label).toHaveText(text);
+                    const seen = await notice.evaluate((node) => {
+                        const box = node.getBoundingClientRect();
+                        const words = node.querySelector('.oq-toast-text');
+                        const rgb = (value) => value.match(/[\d.]+/g).map(Number);
+                        const over = ([r, g, b, a = 1], under) => [r, g, b].map((part, at) => part * a + under[at] * (1 - a));
+                        const light = (color) => color
+                            .map((part) => part / 255)
+                            .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
+                            .reduce((sum, part, at) => sum + part * [0.2126, 0.7152, 0.0722][at], 0);
+                        const card = over(rgb(getComputedStyle(node.querySelector('.oq-toast-card')).backgroundColor), [255, 255, 255]);
+                        const pair = [light(card), light(over(rgb(getComputedStyle(words).color), card))].sort((a, b) => b - a);
+                        return {
+                            left: box.left,
+                            right: innerWidth - box.right,
+                            top: box.top,
+                            bottom: innerHeight - box.bottom,
+                            overflow: words.scrollWidth - words.clientWidth,
+                            contrast: (pair[0] + 0.05) / (pair[1] + 0.05),
+                        };
+                    });
+                    for (const side of ['left', 'right', 'top', 'bottom']) {
+                        expect(seen[side], `${label} ${side}`).toBeGreaterThanOrEqual(8);
+                    }
+                    expect(seen.overflow, `${label} text overflow`).toBeLessThanOrEqual(0);
+                    expect(seen.contrast, `${label} contrast`).toBeGreaterThanOrEqual(4.5);
+                };
+
+                await assertReadable(texts.seat_returning);
+                await tab.locator('#oqPinNextBtn').click();
+                await tab.evaluate(() => {
+                    document.getElementById('oqJoinStep1').classList.add('hidden');
+                    document.getElementById('oqJoinStep2').classList.remove('hidden');
+                });
+                await notice.locator('[data-close-toast]').click();
+                await expect(notice, label).toBeHidden();
+                await tab.locator('#oqJoinRoomBtn').click();
+                await assertReadable(texts.seat_returning);
+                expect(await tab.evaluate(() => window.returnPage.sent), label).toEqual(['quiz:reconnect']);
+
+                await tab.evaluate((text) => window.returnPage.flow.showAlert(window.returnPage.el.lobbyAlert, text, 'error', true), texts.seat_return_failed);
+                await assertReadable(texts.seat_return_failed);
+            }
+        }
+    }
+});
