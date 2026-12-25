@@ -11,6 +11,7 @@ use App\Support\Money;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class PaymentReceiptService
 {
@@ -45,35 +46,60 @@ class PaymentReceiptService
             return $existing;
         }
 
-        $uuid = $existing?->uuid ?: (string) Str::uuid();
-        $path = "payment-receipts/{$uuid}.pdf";
         $data = $this->data($payment, $locale);
+        $snapshot = [
+            'user_id' => $payment->user_id,
+            'data' => $data['receipt'],
+            'generated_at' => now(),
+        ];
 
         // The row is written first: a file without a row is unreachable, while a row
         // without a file is healed on the next download.
-        $receipt = PaymentReceipt::query()->updateOrCreate(
-            [
-                'payment_id' => $payment->getKey(),
-                'locale' => $locale,
-            ],
-            [
-                'uuid' => $uuid,
-                'user_id' => $payment->user_id,
-                'disk' => 'local',
-                'path' => $path,
-                'data' => $data['receipt'],
-                'generated_at' => now(),
-            ],
-        );
+        $receipt = $existing ?? $this->claim($payment, $locale, $snapshot);
+
+        if (! $receipt->wasRecentlyCreated) {
+            if (Storage::disk($receipt->disk)->exists($receipt->path)) {
+                return $receipt;
+            }
+
+            $receipt->update($snapshot);
+        }
 
         $pdf = Pdf::loadView('pdf.payment-receipt', $data)
             ->setPaper('a4')
             ->setOption('isRemoteEnabled', false)
             ->setOption('defaultFont', 'DejaVu Sans');
 
-        Storage::disk('local')->put($path, $pdf->output());
+        $disk = Storage::disk($receipt->disk);
+
+        if (! $disk->put($receipt->path, $pdf->output())) {
+            $disk->delete($receipt->path);
+
+            throw new RuntimeException('payment_receipt_write_failed');
+        }
 
         return $receipt;
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     */
+    private function claim(Payment $payment, string $locale, array $snapshot): PaymentReceipt
+    {
+        $uuid = (string) Str::uuid();
+
+        return PaymentReceipt::query()->createOrFirst(
+            [
+                'payment_id' => $payment->getKey(),
+                'locale' => $locale,
+            ],
+            [
+                'uuid' => $uuid,
+                'disk' => 'local',
+                'path' => "payment-receipts/{$uuid}.pdf",
+                ...$snapshot,
+            ],
+        );
     }
 
     /**

@@ -4,7 +4,11 @@ use App\Models\PaymentReceipt;
 use App\Models\User;
 use App\Services\Billing\PaymentReceiptService;
 use Database\Seeders\PlansSeeder;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 use Tests\Feature\Billing\RefundRequestTestSupport;
 
 uses(RefreshDatabase::class);
@@ -79,4 +83,83 @@ it('writes no receipt into the real local disk', function (): void {
     $after = is_dir($directory) ? count((array) glob($directory.'/*.pdf')) : 0;
 
     expect($after)->toBe($before);
+});
+
+it('renders one file when two first downloads overlap', function (): void {
+    Storage::fake('local');
+    ['payment' => $payment] = RefundRequestTestSupport::scenario();
+    $service = app(PaymentReceiptService::class);
+    $parallel = null;
+    $renders = 0;
+    View::composer('pdf.payment-receipt', function () use (&$renders): void {
+        $renders++;
+    });
+    DB::listen(function ($query) use (&$parallel, $service, $payment): void {
+        if ($parallel === null && str_starts_with($query->sql, 'select * from "payment_receipts"')) {
+            $parallel = false;
+            $parallel = $service->generate($payment->fresh(), 'uz');
+        }
+    });
+
+    $receipt = $service->generate($payment, 'uz');
+
+    expect($parallel)->toBeInstanceOf(PaymentReceipt::class)
+        ->and($receipt->getKey())->toBe($parallel->getKey())
+        ->and($receipt->path)->toBe($parallel->path)
+        ->and(PaymentReceipt::query()->where('payment_id', $payment->getKey())->sole()->path)->toBe($parallel->path)
+        ->and(Storage::disk('local')->files('payment-receipts'))->toBe([$parallel->path])
+        ->and($renders)->toBe(1);
+});
+
+it('finishes a receipt whose first render failed under the same row', function (): void {
+    Storage::fake('local');
+    ['payment' => $payment, 'user' => $user] = RefundRequestTestSupport::scenario();
+    $broken = true;
+    View::composer('pdf.payment-receipt', function () use (&$broken): void {
+        if ($broken) {
+            throw new RuntimeException('render failed');
+        }
+    });
+
+    expect(fn () => app(PaymentReceiptService::class)->generate($payment, 'uz'))->toThrow(RuntimeException::class, 'render failed');
+
+    $claimed = PaymentReceipt::query()->where('payment_id', $payment->getKey())->sole();
+    expect(Storage::disk('local')->files('payment-receipts'))->toBe([]);
+    $broken = false;
+
+    $this->actingAs($user)->get(route('payments.receipts.download', [
+        'locale' => 'uz',
+        'payment' => $payment->public_id,
+    ]))->assertOk()->assertHeader('content-type', 'application/pdf');
+
+    $finished = PaymentReceipt::query()->where('payment_id', $payment->getKey())->sole();
+    expect($finished->getKey())->toBe($claimed->getKey())
+        ->and($finished->path)->toBe($claimed->path)
+        ->and(Storage::disk('local')->files('payment-receipts'))->toBe([$claimed->path]);
+});
+
+it('reports a receipt that could not be written and keeps no partial file', function (): void {
+    $disk = Storage::fake('local');
+    ['payment' => $payment] = RefundRequestTestSupport::scenario();
+    $refusing = Mockery::mock(Filesystem::class);
+    $refusing->shouldReceive('put')->once()->andReturnUsing(function (string $path) use ($disk): bool {
+        $disk->put($path, '%PDF-partial');
+
+        return false;
+    });
+    $refusing->shouldReceive('exists')->andReturnUsing(fn (string $path): bool => $disk->exists($path));
+    $refusing->shouldReceive('delete')->andReturnUsing(fn (string $path): bool => $disk->delete($path));
+    Storage::set('local', $refusing);
+
+    expect(fn () => app(PaymentReceiptService::class)->generate($payment, 'uz'))
+        ->toThrow(RuntimeException::class, 'payment_receipt_write_failed');
+
+    Storage::set('local', $disk);
+    $row = PaymentReceipt::query()->where('payment_id', $payment->getKey())->sole();
+    expect($disk->files('payment-receipts'))->toBe([]);
+
+    app(PaymentReceiptService::class)->generate($payment, 'uz');
+
+    expect($disk->files('payment-receipts'))->toBe([$row->path])
+        ->and($disk->get($row->path))->not->toBe('%PDF-partial');
 });
