@@ -3406,24 +3406,34 @@ class CheckoutService
     public function expireOrdersFor(int $userId): void
     {
         PaymentIntent::query()
-            ->with('payment')
             ->where('user_id', $userId)
             ->where('status', 'pending')
             ->get()
             ->reject(fn (PaymentIntent $intent): bool => (bool) data_get($intent->metadata, 'charge_pending'))
-            ->each(function (PaymentIntent $intent): void {
-                $transitioned = PaymentIntent::query()
-                    ->whereKey($intent->getKey())
-                    ->where('status', 'pending')
-                    ->update(['status' => 'expired']);
+            ->each(fn (PaymentIntent $intent): bool => $this->expireOpenOrder($intent));
+    }
 
-                if ($transitioned !== 0 && $intent->payment !== null) {
-                    Payment::query()
-                        ->whereKey($intent->payment->getKey())
-                        ->where('status', PaymentStatus::Pending->value)
-                        ->update(['status' => PaymentStatus::Expired->value]);
-                }
-            });
+    private function expireOpenOrder(PaymentIntent $intent): bool
+    {
+        return DB::transaction(function () use ($intent): bool {
+            $payment = Payment::query()->where('payment_intent_id', $intent->getKey())->lockForUpdate()->first();
+
+            if (PaymentIntent::query()
+                ->whereKey($intent->getKey())
+                ->where('status', 'pending')
+                ->update(['status' => 'expired']) === 0) {
+                return false;
+            }
+
+            if ($payment instanceof Payment) {
+                Payment::query()
+                    ->whereKey($payment->getKey())
+                    ->where('status', PaymentStatus::Pending->value)
+                    ->update(['status' => PaymentStatus::Expired->value]);
+            }
+
+            return true;
+        }, 3);
     }
 
     public function campaignServes(Plan $plan, ?string $providerCode): bool
@@ -3442,7 +3452,6 @@ class CheckoutService
     private function expireOtherPendingCampaignIntents(User $user, PaymentIntent $keep): void
     {
         PaymentIntent::query()
-            ->with('payment')
             ->where('user_id', $user->getKey())
             ->whereKeyNot($keep->getKey())
             ->where('status', 'pending')
@@ -3451,20 +3460,8 @@ class CheckoutService
             ->get()
             ->reject(fn (PaymentIntent $intent): bool => (bool) data_get($intent->metadata, 'charge_pending'))
             ->each(function (PaymentIntent $intent): void {
-                $transitioned = PaymentIntent::query()
-                    ->whereKey($intent->getKey())
-                    ->where('status', 'pending')
-                    ->update(['status' => 'expired']);
-
-                if ($transitioned === 0) {
+                if (! $this->expireOpenOrder($intent)) {
                     return;
-                }
-
-                if ($intent->payment !== null) {
-                    Payment::query()
-                        ->whereKey($intent->payment->getKey())
-                        ->where('status', PaymentStatus::Pending->value)
-                        ->update(['status' => PaymentStatus::Expired->value]);
                 }
 
                 Log::info('billing.campaign.pending_intent_superseded', [
@@ -3479,29 +3476,12 @@ class CheckoutService
         $expired = 0;
 
         PaymentIntent::query()
-            ->with('payment')
             ->where('status', 'pending')
             ->whereNotNull('expires_at')
             ->where('expires_at', '<', now())
             ->chunkById(100, function (Collection $intents) use (&$expired): void {
                 foreach ($intents as $intent) {
-                    $transitioned = PaymentIntent::query()
-                        ->whereKey($intent->getKey())
-                        ->where('status', 'pending')
-                        ->update(['status' => 'expired']);
-
-                    if ($transitioned === 0) {
-                        continue;
-                    }
-
-                    if ($intent->payment !== null) {
-                        Payment::query()
-                            ->whereKey($intent->payment->getKey())
-                            ->where('status', PaymentStatus::Pending->value)
-                            ->update(['status' => PaymentStatus::Expired->value]);
-                    }
-
-                    $expired++;
+                    $expired += $this->expireOpenOrder($intent) ? 1 : 0;
                 }
             });
 

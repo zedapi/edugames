@@ -298,24 +298,35 @@ class SupportRefundRequestService
         $this->assertCanAnswerInTicket($reviewer);
         $this->assertEligibleForApproval($payment, $request);
 
-        $refund = $request->refundTransaction;
-
-        if (! $refund instanceof PaymentTransaction) {
-            $bound = $this->bindRefund($request, $payment);
+        if (! $request->refundTransaction instanceof PaymentTransaction) {
+            $request = $this->bindRefund($request, $payment);
 
             // Announced once the refund exists, on whichever path binds it first: telling the
             // payer before bindRefund() can still refuse promises a settlement no action reaches.
-            $this->announceDecision($bound, RefundRequest::STATUS_APPROVED, $reviewer);
-
-            return $bound;
+            $this->announceDecision($request, RefundRequest::STATUS_APPROVED, $reviewer);
         }
 
-        if ($refund->status === RefundGatewayResult::PENDING_MANUAL_REVIEW) {
+        $refund = $request->refundTransaction;
+
+        if ($refund instanceof PaymentTransaction && $refund->status === RefundGatewayResult::PENDING_MANUAL_REVIEW) {
             $this->assertFullAmount($payment, $refund);
-            $this->refunds->retryPending($refund);
+            $this->sendHeldRefund($refund);
         }
 
         return $request->fresh(['payment.provider', 'refundTransaction']) ?? $request;
+    }
+
+    private function sendHeldRefund(PaymentTransaction $refund): void
+    {
+        $refund->refresh();
+        $answered = data_get($refund->payload, 'gateway') !== null
+            && data_get($refund->payload, 'stale_processing') === null;
+
+        if ($answered && ! RefundService::isAbandonable($refund)) {
+            return;
+        }
+
+        $this->refunds->retryPending($refund);
     }
 
     public function abandonHeldRefund(User $actor, PaymentTransaction $refund, string $reason): PaymentTransaction
@@ -367,23 +378,60 @@ class SupportRefundRequestService
 
             $refund = $this->adoptOrphanedRefund($locked, $payment);
 
-            if ($refund instanceof PaymentTransaction) {
-                $this->assertFullAmount($payment, $refund);
-                $refund = $this->refunds->retryPending($refund);
-            } else {
-                $reference = $this->refundReference($locked);
-
-                // Owner rule: a support refund always returns the whole payment, so the
-                // amount is never supplied and RefundService resolves the full remainder.
-                // The reason travels into the transaction payload and the audit log, so it
-                // carries this reference and never the encrypted review reason itself.
-                $refund = $this->refunds->refund($payment, $reference, null, $reference, $locked);
+            if (! $refund instanceof PaymentTransaction) {
+                $refund = $this->reserveRefund($locked, $payment);
+            } elseif (data_get($refund->payload, 'stale_processing') !== null) {
+                throw ValidationException::withMessages([
+                    'refund' => __('admin.payments.errors.refund_not_pending_review'),
+                ]);
             }
 
             $locked->forceFill(['refund_transaction_id' => $refund->getKey()])->save();
 
             return $locked->fresh(['payment.provider', 'refundTransaction']) ?? $locked;
         });
+    }
+
+    private function reserveRefund(RefundRequest $request, Payment $payment): PaymentTransaction
+    {
+        $lockedPayment = Payment::query()
+            ->with(['provider', 'intent'])
+            ->whereKey($payment->getKey())
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        $this->assertEligibleForApproval($lockedPayment, $request, locked: true);
+
+        $reservedMinor = (int) PaymentTransaction::query()
+            ->where('payment_id', $lockedPayment->getKey())
+            ->where('type', 'refund')
+            ->whereIn('status', [RefundGatewayResult::PROCESSING, RefundGatewayResult::PENDING_MANUAL_REVIEW, RefundGatewayResult::REFUNDED])
+            ->lockForUpdate()
+            ->get(['id', 'amount_minor'])
+            ->sum('amount_minor');
+        $remainingMinor = (int) $lockedPayment->amount_minor - $reservedMinor;
+
+        if ($remainingMinor <= 0) {
+            throw ValidationException::withMessages([
+                'refund' => __('admin.payments.errors.already_refunded'),
+            ]);
+        }
+
+        $reference = $this->refundReference($request);
+
+        // Owner rule: a support refund always returns the whole payment, so the reserved
+        // amount is the full remainder. The reason travels into the audit log, so it carries
+        // this reference and never the encrypted review reason itself.
+        return PaymentTransaction::query()->create([
+            'payment_id' => $lockedPayment->getKey(),
+            'provider_id' => $lockedPayment->provider_id,
+            'external_id' => null,
+            'type' => 'refund',
+            'idempotency_key' => $reference,
+            'status' => RefundGatewayResult::PENDING_MANUAL_REVIEW,
+            'amount_minor' => $remainingMinor,
+            'payload' => ['reason' => $reference],
+        ]);
     }
 
     /**
@@ -486,7 +534,7 @@ class SupportRefundRequestService
         return null;
     }
 
-    private function assertEligibleForApproval(Payment $payment, ?RefundRequest $claim = null): void
+    private function assertEligibleForApproval(Payment $payment, ?RefundRequest $claim = null, bool $locked = false): void
     {
         $code = $this->paymentRefusalCode($payment);
 
@@ -494,7 +542,7 @@ class SupportRefundRequestService
             $this->refuse($code);
         }
 
-        if (RefundRules::carriedIntoUpgrade($payment)) {
+        if (RefundRules::carriedIntoUpgrade($payment, $locked)) {
             $this->refuse(RefundEligibility::CODE_CARRIED_INTO_UPGRADE);
         }
 
