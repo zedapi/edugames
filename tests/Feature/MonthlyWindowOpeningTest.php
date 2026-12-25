@@ -123,6 +123,7 @@ it('opens a month only while half a month of the paid period is ahead of it', fu
     ]],
     'a provider period ending five seconds short' => ['2027-01-15 10:00:05', '2027-04-15 10:00:00', ['2027-01-15 10:00:05', '2027-02-15 10:00:05', '2027-03-15 10:00:05']],
     'exactly fifteen days ahead' => ['2027-01-10 10:00:00', '2027-02-25 10:00:00', ['2027-01-10 10:00:00', '2027-02-10 10:00:00']],
+    'fifteen days counted from the last day of february' => ['2027-01-31 10:00:00', '2027-03-15 10:00:00', ['2027-01-31 10:00:00', '2027-02-28 10:00:00']],
     'one second less than fifteen days ahead' => ['2027-01-10 10:00:00', '2027-02-25 09:59:59', ['2027-01-10 10:00:00']],
 ]);
 
