@@ -172,6 +172,9 @@ class WithdrawalManagementService
         });
     }
 
+    /**
+     * @param  array<string, mixed>  $before
+     */
     private function recordAudit(string $event, Withdrawal $withdrawal, User $actor, array $before = []): void
     {
         $this->audit->record(
@@ -188,6 +191,9 @@ class WithdrawalManagementService
         );
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function auditValues(Withdrawal $withdrawal): array
     {
         return [
