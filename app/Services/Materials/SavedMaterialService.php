@@ -136,7 +136,7 @@ class SavedMaterialService
     public function publicFeedPaginated(?string $type = null, ?int $perPage = null): LengthAwarePaginator
     {
         return SavedItem::query()
-            ->where('visibility', SavedItem::VISIBILITY_PUBLIC)
+            ->publiclyVisible()
             ->when(
                 $type !== null && in_array($type, self::TYPES, true),
                 fn ($query) => $query->where('item_type', $type),
@@ -169,10 +169,7 @@ class SavedMaterialService
         }
 
         abort_if($savedItem->trashed(), 404);
-        abort_unless(
-            $this->normalizeVisibility($savedItem->visibility) === SavedItem::VISIBILITY_PUBLIC,
-            404,
-        );
+        abort_unless($savedItem->isPubliclyVisible(), 404);
 
         return $savedItem;
     }
@@ -381,7 +378,7 @@ class SavedMaterialService
         abort_if($shareLink->expires_at?->isPast(), 404);
         abort_unless($shareLink->savedItem instanceof SavedItem, 404);
         abort_if($shareLink->savedItem->trashed(), 404);
-        abort_unless($this->normalizeVisibility($shareLink->savedItem->visibility) === SavedItem::VISIBILITY_PUBLIC, 404);
+        abort_unless($shareLink->savedItem->isPubliclyVisible(), 404);
 
         return $shareLink;
     }

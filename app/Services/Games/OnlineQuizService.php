@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Media\CdnMediaRefused;
 use App\Services\Media\ImageUploadService;
 use App\Services\Media\MediaUploadService;
+use App\Support\BannedAccounts;
 use App\Support\Localization;
 use App\Support\MediaAssetReferences;
 use App\Support\MediaAssetUrl;
@@ -256,7 +257,7 @@ class OnlineQuizService
     public function subjectAvailabilityForHub(User $user, string $visibility): array
     {
         if ($visibility === GameContentService::VISIBILITY_PUBLIC) {
-            return Cache::remember('online-quiz:hub-subject-availability:public', 120, fn (): array => $this->buildSubjectAvailability($user, $visibility));
+            return Cache::remember('online-quiz:hub-subject-availability:public'.app(BannedAccounts::class)->cacheSuffix(), 120, fn (): array => $this->buildSubjectAvailability($user, $visibility));
         }
 
         return $this->buildSubjectAvailability($user, $visibility);
@@ -394,7 +395,7 @@ class OnlineQuizService
         $publicLimit = max(0, self::CATALOG_LIMIT - $own->count());
         $publicSubjects = $publicLimit > 0
             ? $base()
-                ->where('visibility', GameContentService::VISIBILITY_PUBLIC)
+                ->publiclyVisible()
                 ->where('user_id', '!=', $user->getKey())
                 ->limit($publicLimit + 1)
                 ->get()
@@ -1261,7 +1262,7 @@ class OnlineQuizService
 
     private function subjectCacheKey(int $userId): string
     {
-        return sprintf('online-quiz:subjects:user:%d:%s', $userId, self::SUBJECT_CACHE_VERSION);
+        return sprintf('online-quiz:subjects:user:%d:%s', $userId, self::SUBJECT_CACHE_VERSION).app(BannedAccounts::class)->cacheSuffix();
     }
 
     private function subjectQueryForHub(User $user, string $visibility): Builder
@@ -1302,7 +1303,7 @@ class OnlineQuizService
     public function subjectScopeForHub(Builder $query, User $user, string $visibility): Builder
     {
         if ($visibility === GameContentService::VISIBILITY_PUBLIC) {
-            return $query->where('visibility', GameContentService::VISIBILITY_PUBLIC);
+            return $query->publiclyVisible();
         }
 
         return $query->where('user_id', $user->getKey());

@@ -131,10 +131,11 @@ class MediaImageController extends Controller
             : ContentSet::withTrashed()
                 ->whereIn('id', $holders['sets'])
                 ->get()
-                ->filter(fn (ContentSet $set): bool => $this->games->canView($user, $set));
+                ->filter(fn (ContentSet $set): bool => $this->games->canView($user, $set)
+                    || $this->games->lessonContinues($request, $set));
 
         if ($sets->isNotEmpty()) {
-            $isPublic = $sets->contains(fn (ContentSet $set): bool => $set->visibility === GameContentService::VISIBILITY_PUBLIC);
+            $isPublic = $sets->contains(fn (ContentSet $set): bool => $set->isPubliclyVisible());
 
             return $this->serveAsset(
                 $request,
@@ -149,13 +150,13 @@ class MediaImageController extends Controller
                 ->whereIn('id', $holders['quizzes'])
                 ->get()
                 ->filter(fn (OnlineQuizSubject $subject): bool => ($user && (int) $subject->user_id === (int) $user->getKey())
-                    || (string) $subject->visibility === GameContentService::VISIBILITY_PUBLIC);
+                    || $subject->isPubliclyVisible());
 
         $admittedByRoomGrant = $subjects->isEmpty();
 
         abort_if($admittedByRoomGrant && ! $this->roomGrantAdmits($request, $holders['quizzes']), 404);
 
-        $isPublic = $subjects->contains(fn (OnlineQuizSubject $subject): bool => (string) $subject->visibility === GameContentService::VISIBILITY_PUBLIC);
+        $isPublic = $subjects->contains(fn (OnlineQuizSubject $subject): bool => $subject->isPubliclyVisible());
 
         return $this->serveAsset(
             $request,
@@ -175,7 +176,7 @@ class MediaImageController extends Controller
             ->filter(fn (ContentSet $set): bool => $this->games->canView($user, $set));
 
         if ($sets->isNotEmpty()) {
-            $isPublic = $sets->contains(fn (ContentSet $set): bool => $set->visibility === GameContentService::VISIBILITY_PUBLIC);
+            $isPublic = $sets->contains(fn (ContentSet $set): bool => $set->isPubliclyVisible());
 
             return $this->serveAsset(
                 $request,
@@ -190,13 +191,13 @@ class MediaImageController extends Controller
 
         $subjects = $holders
             ->filter(fn (OnlineQuizSubject $subject): bool => ($user && (int) $subject->user_id === (int) $user->getKey())
-                || (string) $subject->visibility === GameContentService::VISIBILITY_PUBLIC);
+                || $subject->isPubliclyVisible());
 
         $admittedByRoomGrant = $subjects->isEmpty();
 
         abort_if($admittedByRoomGrant && ! $this->roomGrantAdmits($request, $holders->modelKeys()), 404);
 
-        $isPublic = $subjects->contains(fn (OnlineQuizSubject $subject): bool => (string) $subject->visibility === GameContentService::VISIBILITY_PUBLIC);
+        $isPublic = $subjects->contains(fn (OnlineQuizSubject $subject): bool => $subject->isPubliclyVisible());
 
         return $this->serveAsset(
             $request,

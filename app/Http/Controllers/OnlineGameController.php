@@ -228,6 +228,8 @@ class OnlineGameController extends Controller
             return null;
         }
 
-        return User::query()->find($userId);
+        $user = User::query()->find($userId);
+
+        return $user?->isBanned() ? null : $user;
     }
 }

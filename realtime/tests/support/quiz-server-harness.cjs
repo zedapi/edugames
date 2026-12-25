@@ -61,6 +61,7 @@ function loadQuizServer(options = {}) {
   const exits = [];
   const processHandlers = new Map();
   const broken = { emit: false, log: false };
+  const bannedOwners = new Set();
   let connectionHandler = null;
   let handshakeHandler = null;
   let socketSeq = 0;
@@ -73,7 +74,12 @@ function loadQuizServer(options = {}) {
         const stalled = stalls.get(Number(params[0]));
         if (stalled) await stalled;
         const subject = subjects.get(Number(params[0]));
-        const visible = subject && (subject.ownerId === Number(params[1]) || subject.visibility === "public");
+        const hidden =
+          subject &&
+          bannedOwners.has(subject.ownerId) &&
+          sql.includes("NOT EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND u.is_ban = 1)");
+        const visible =
+          subject && (subject.ownerId === Number(params[1]) || (subject.visibility === "public" && !hidden));
         if (!visible) return [[]];
         // Only the columns the statement actually names come back, so dropping one from the query
         // reddens the case that needs it instead of being covered by the fixture
@@ -330,6 +336,10 @@ function loadQuizServer(options = {}) {
         coverDisk: cover ? cover.disk : null,
         coverMetadata: cover && cover.metadata ? JSON.stringify(cover.metadata) : null,
       });
+    },
+    banOwner(ownerId, banned = true) {
+      if (banned) bannedOwners.add(ownerId);
+      else bannedOwners.delete(ownerId);
     },
     // Holds one subject's load open, so a case can prove one stalled query owns one lane only.
     stallSubject(id) {

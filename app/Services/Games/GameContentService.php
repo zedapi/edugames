@@ -18,8 +18,10 @@ use App\Support\Localization;
 use App\Support\MediaAssetReferences;
 use App\Support\MediaAssetUrl;
 use App\Support\MediaIdentifier;
+use App\Support\OpenLessons;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -548,7 +550,7 @@ class GameContentService
             return false;
         }
 
-        if ($set->visibility === self::VISIBILITY_PUBLIC) {
+        if ($set->isPubliclyVisible()) {
             return true;
         }
 
@@ -569,7 +571,15 @@ class GameContentService
         return $set->type === self::SET_TYPE
             && $set->status === 'published'
             && ! $set->trashed()
-            && $set->visibility !== self::VISIBILITY_PUBLIC;
+            && ! $set->isPubliclyVisible();
+    }
+
+    public function lessonContinues(Request $request, ContentSet $set): bool
+    {
+        return $set->type === self::SET_TYPE
+            && $set->status === 'published'
+            && ! $set->trashed()
+            && OpenLessons::continues($request, $set);
     }
 
     public function supportsGame(ContentSet $set, string $gameKey): bool

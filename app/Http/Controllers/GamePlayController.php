@@ -23,6 +23,7 @@ use App\Support\GameBackground;
 use App\Support\GuestGateCopy;
 use App\Support\Localization;
 use App\Support\MediaAsset;
+use App\Support\OpenLessons;
 use App\Support\SafeExternalFailure;
 use App\Support\StructuredData;
 use Illuminate\Http\JsonResponse;
@@ -70,8 +71,12 @@ class GamePlayController extends Controller
      */
     private function authorizePlay(Request $request, ContentSet $contentSet, string $gameKey): void
     {
-        $this->authorizeSetAccess($request, $contentSet);
+        if (! $request->expectsJson() || ! $this->games->lessonContinues($request, $contentSet)) {
+            $this->authorizeSetAccess($request, $contentSet);
+        }
+
         abort_unless($this->projection->canPlayAs($contentSet, $gameKey, $request->user()), 404);
+        OpenLessons::remember($request, $contentSet);
     }
 
     /**
