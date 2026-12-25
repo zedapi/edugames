@@ -54,7 +54,6 @@ test.describe('true or false: the end of a round', () => {
         await expect(page.locator(`${WINDOW} .game-result__action:visible`)).toHaveCount(3);
         await expect(page.locator('#replayBtn')).toBeFocused();
         await expect(page.locator('#homeBtn')).toBeVisible();
-        await expect(page.locator('#checkStatus')).toBeHidden();
         expect(await free(page.locator('#homeBtn'))).toBe(true);
         expect(await free(page.locator('#viewSettingsBtn'))).toBe(true);
         expect(errors).toEqual([]);
@@ -84,6 +83,19 @@ test.describe('true or false: the end of a round', () => {
         await expect(page.locator('.game-result__confetti')).toHaveCount(0);
         expect(requests.filter(({ path }) => path.endsWith('/restart'))).toHaveLength(1);
         await finish(page);
+    });
+
+    test('takes no answer in the half second between the last statement and the window', async ({ page }) => {
+        const { requests } = await open(page);
+
+        while (await page.locator(WINDOW).isHidden()) {
+            await page.keyboard.press('ArrowRight');
+            await page.waitForTimeout(60);
+        }
+
+        expect(await page.locator('#checkStatus').isHidden()).toBe(true);
+        expect(requests.filter(({ path }) => path.endsWith('/check'))).toHaveLength(STATEMENTS);
+        await expect(page.locator(`${WINDOW} [data-result-fact="correct"]`)).toHaveText(`${STATEMENTS}/${STATEMENTS}`);
     });
 
     test('takes no answer from a key while the restart is on its way, nor from a key that is held', async ({ page }) => {
