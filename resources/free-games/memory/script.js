@@ -1,5 +1,6 @@
-import { initFreeGamePage } from '../shared/page-ui';
+import { initFreeGamePage, initFreeGameResult } from '../shared/page-ui';
 import { initViewControls } from '../shared/view-controls';
+import { bindPressFeedback } from '../../js/lib/press-feedback.js';
 import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, persistSharedPlayerName as persistPlayerName } from '../shared/player-name';
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
@@ -82,8 +83,7 @@ const playTokens = createPlayTokenStore({
 });
 let memoryRoundToken = '';
 let devtoolsDetected = false;
-let submitLocked = false;
-let submitInFlight = false;
+let submittedRound = '';
 const serverRefusedNames = new Map();
 let resultRoundOnScreen = '';
 let roundStartInFlight = false;
@@ -112,9 +112,6 @@ const prepSkipBtn = document.getElementById('prep-skip-btn');
 const statusText = document.getElementById('status-text');
 const startNotice = document.getElementById('start-notice');
 const gamePlay = document.getElementById('game-play');
-const modal = document.getElementById('modal');
-const modalCard = modal?.querySelector('.modal-card');
-const resultIcon = document.getElementById('result-icon');
 const gameContainer = document.querySelector('.game-container');
 const appRoot = document.querySelector('.free-game-app');
 const highScoreDisplay = document.getElementById('high-score-val');
@@ -128,7 +125,7 @@ const nameSaveBtn = document.getElementById('name-modal-save-btn');
 const restartInlineBtn = document.getElementById('restart-inline-btn');
 const resultRestartBtn = document.getElementById('result-restart-btn');
 const nameModalCloseButtons = Array.from(document.querySelectorAll('[data-name-modal-close]'));
-let pageUi = null;
+let resultUi = null;
 let nameModalUi = null;
 
 function tr(key, fallback = '') {
@@ -187,28 +184,6 @@ function setRestartBusy(busy) {
 function setRestartButtonVisible(visible) {
     if (!restartInlineBtn) return;
     restartInlineBtn.classList.toggle('hidden', !visible);
-}
-
-function resultIconName(finalReason, percent) {
-    if (finalReason === 'tamper') {
-        return 'result-retry';
-    }
-    if (!Number.isFinite(percent)) {
-        return 'result-neutral';
-    }
-    if (finalReason === 'wrong' || finalReason === 'timeout') {
-        return percent >= 50 ? 'result-map' : 'result-retry';
-    }
-    if (percent >= 90) {
-        return 'result-trophy';
-    }
-    if (percent >= 70) {
-        return 'result-medal';
-    }
-    if (percent >= 50) {
-        return 'result-map';
-    }
-    return 'result-retry';
 }
 
 function maxCorrectForLevel(levelValue) {
@@ -455,6 +430,10 @@ function getServerHighScore() {
     return Number(serverBest?.score || 0);
 }
 
+function recordFact() {
+    return getServerHighScore() || null;
+}
+
 function saveLocalHighScore(newScore) {
     const currentHigh = getLocalHighScore();
     if (newScore > currentHigh) {
@@ -474,10 +453,7 @@ function applyPersonalBest(entry) {
         }
         : null;
     updateHighScoreDisplay();
-    const finalHighScore = document.getElementById('final-high-score');
-    if (finalHighScore) {
-        finalHighScore.innerText = getServerHighScore();
-    }
+    resultUi?.update({ facts: { record: recordFact() } });
 }
 
 function updateHighScoreDisplay() {
@@ -565,14 +541,7 @@ function buildLeaderboardUrl() {
 }
 
 function setNewRecordText(visible) {
-    const newRecordText = document.getElementById('new-record-text');
-    if (!newRecordText) return;
-    if (visible) {
-        newRecordText.innerText = tr('newRecord', 'You set a new record!');
-        newRecordText.style.display = 'block';
-        return;
-    }
-    newRecordText.style.display = 'none';
+    resultUi?.update({ badge: visible ? tr('newRecord', 'You set a new record!') : null });
 }
 
 function showNameRequired() {
@@ -883,7 +852,6 @@ function showScoreSaveNotice(roundToken, message = '') {
 
     notice.textContent = message || tr('scoreNotSaved', 'This result was not saved to the leaderboard. Check your connection and play again.');
     notice.hidden = false;
-    notice.parentElement?.scrollIntoView?.({ block: 'nearest' });
 }
 
 function showResultFor(roundToken) {
@@ -892,7 +860,7 @@ function showResultFor(roundToken) {
 }
 
 async function submitScore(durationSeconds, previousBestScore) {
-    if (submitLocked || submitInFlight || !memoryRoundToken) {
+    if (!memoryRoundToken || submittedRound === memoryRoundToken) {
         return;
     }
 
@@ -921,7 +889,7 @@ async function submitScore(durationSeconds, previousBestScore) {
         username: name
     };
 
-    submitInFlight = true;
+    submittedRound = roundToken;
     try {
         await roundProgress.flush(roundToken);
 
@@ -938,7 +906,6 @@ async function submitScore(durationSeconds, previousBestScore) {
             if (roundToken === resultRoundOnScreen) {
                 setNewRecordText(Boolean(data.updated) && finalScore > previousBestScore);
             }
-            submitLocked = true;
         } else {
             const refusal = usernameRefusal(response?.status, data);
             if (refusal) {
@@ -953,7 +920,6 @@ async function submitScore(durationSeconds, previousBestScore) {
         if (memoryRoundToken === roundToken) {
             memoryRoundToken = '';
         }
-        submitInFlight = false;
     }
 }
 
@@ -996,9 +962,6 @@ function showStartState() {
     setBoardInteraction(false);
     setBoardPhase('idle');
     setRestartButtonVisible(false);
-    if (modalCard) {
-        modalCard.dataset.result = 'neutral';
-    }
     if (readyBtn) {
         readyBtn.disabled = !canStartGame();
         readyBtn.style.display = 'flex';
@@ -1220,10 +1183,7 @@ function launchMultiplayer(selection) {
         countdownPill: document.getElementById('mp-countdown'),
         resultUi: mpResultUi,
         stopUi: mpStopUi,
-        result: {
-            title: document.getElementById('mp-result-title'),
-            list: document.getElementById('mp-ranking'),
-        },
+        resultList: document.getElementById('mp-ranking'),
         selection,
         i18n: TEXT,
         title: tr('gameTitle', ''),
@@ -1240,7 +1200,7 @@ function exitMultiplayer() {
     mpSession?.destroy();
     mpSession = null;
     mpStopUi?.closeModal({ restoreFocus: false });
-    mpResultUi?.closeModal({ restoreFocus: false });
+    mpResultUi?.close();
     if (mpStage) mpStage.hidden = true;
     showStartState();
     readyBtn?.focus();
@@ -1388,7 +1348,6 @@ function showResult(reason, options = {}) {
     const percent = Math.round((finalLevel / MAX_LEVEL) * 100);
     let title = '';
     let message = '';
-    let iconType = finalReason;
 
     if (finalReason === 'timeout') {
         title = tr('timeoutTitle', 'Time is up!');
@@ -1397,7 +1356,6 @@ function showResult(reason, options = {}) {
     } else if (finalReason === 'tamper') {
         title = tr('tamperTitle', 'Game interference!');
         message = tr('tamperMessage', 'The result was recorded too quickly. The game was stopped.');
-        iconType = 'wrong';
     } else if (finalReason === 'victory') {
         title = tr('victoryTitle', 'Congratulations!');
     }
@@ -1423,23 +1381,13 @@ function showResult(reason, options = {}) {
         saveLocalHighScore(score);
     }
 
-    if (resultIcon) {
-        resultIcon.className = 'modal-icon ' + iconType;
-        resultIcon.replaceChildren();
-        const resultIconNode = iconNode(resultIconName(finalReason, percent));
-        if (resultIconNode) {
-            resultIcon.appendChild(resultIconNode);
-        }
-    }
-    if (modalCard) {
-        modalCard.dataset.result = finalReason;
-    }
-    document.getElementById('result-title').innerText = title;
-    document.getElementById('result-percent').innerText = `${percent}%`;
-    document.getElementById('result-motivation').innerText = message;
-    document.getElementById('final-level').innerText = finalLevel;
-    document.getElementById('final-score').innerText = score;
-    document.getElementById('final-high-score').innerText = getServerHighScore();
+    const resultData = () => ({
+        tone: finalReason === 'victory' ? 'won' : 'lost',
+        title,
+        message,
+        score,
+        facts: { level: finalLevel, record: recordFact() },
+    });
     setNewRecordText(false);
 
     updateHighScoreDisplay();
@@ -1450,21 +1398,13 @@ function showResult(reason, options = {}) {
         resultModalTimeout = setTimeout(() => {
             resultModalTimeout = 0;
             if (activeRunId !== gameRunId || !gameOver) return;
-            if (pageUi) {
-                pageUi.openModal();
-            } else if (modal) {
-                modal.classList.add('is-open');
-            }
+            resultUi?.open(resultData());
         }, delayMs);
     } else {
         if (activeRunId !== gameRunId || !gameOver) {
             return;
         }
-        if (pageUi) {
-            pageUi.openModal();
-        } else if (modal) {
-            modal.classList.add('is-open');
-        }
+        resultUi?.open(resultData());
     }
 }
 
@@ -1473,11 +1413,7 @@ function showVictory() {
 }
 
 function closeResultModal() {
-    if (pageUi) {
-        pageUi.closeModal();
-        return;
-    }
-    modal?.classList.remove('is-open');
+    resultUi?.close();
 }
 
 function resetGame() {
@@ -1493,8 +1429,6 @@ function resetGame() {
     canClick = false;
     gameStartAt = performance.now();
     lastDuration = 0;
-    submitLocked = false;
-    submitInFlight = false;
     document.getElementById('score-val').innerText = 0;
     document.getElementById('level-val').innerText = 1;
     setBoardInteraction(false);
@@ -1532,12 +1466,6 @@ nameInput?.addEventListener('keydown', (event) => {
     }
 });
 
-pageUi = initFreeGamePage({
-    rootSelector: '[data-free-game-page]',
-    modalSelector: '#modal',
-    lockBody: true,
-    onCloseRequest: () => closeResultModal(),
-});
 nameModalUi = initFreeGamePage({
     rootSelector: null,
     modalSelector: '#name-modal',
@@ -1554,19 +1482,13 @@ mpStopUi = initFreeGamePage({
         mpSession?.resume();
     },
 });
-mpResultUi = initFreeGamePage({
-    rootSelector: null,
-    modalSelector: '#mp-result-modal',
-    lockBody: true,
-    onCloseRequest: () => exitMultiplayer(),
-});
 document.getElementById('mp-stop')?.addEventListener('click', () => {
     mpSession?.pause();
     mpStopUi.openModal();
 });
 document.getElementById('mp-stop-confirm')?.addEventListener('click', () => exitMultiplayer());
 document.getElementById('mp-result-again')?.addEventListener('click', () => {
-    mpResultUi.closeModal({ restoreFocus: false });
+    mpResultUi.close();
     launchMultiplayer(mpLastSelection);
 });
 document.getElementById('mp-result-setup')?.addEventListener('click', () => exitMultiplayer());
@@ -1592,26 +1514,26 @@ const leaderboardModalUi = initFreeGamePage({
 });
 leaderboardOpenBtn?.addEventListener('click', () => {
     if (!leaderboardModal) return;
+    viewCard.setOpen(false);
     leaderboardModalUi.openModal();
     loadLeaderboard();
 });
 document.getElementById('result-leaderboard-btn')?.addEventListener('click', () => {
     if (!leaderboardModal) return;
-    closeResultModal();
     leaderboardModalUi.openModal();
     loadLeaderboard();
 });
-initViewControls({
+const viewCard = initViewControls({
     controls: document.getElementById('memory-view-controls'),
     toggle: document.getElementById('memory-view-settings'),
     panel: document.getElementById('memory-view-panel'),
     fullscreenButton: document.getElementById('memory-fullscreen'),
     fullscreenTarget: appRoot,
-    labels: {
-        enter: tr('fullscreenEnter', 'Full screen'),
-        exit: tr('fullscreenExit', 'Exit full screen'),
-    },
 });
+resultUi = initFreeGameResult(document.getElementById('resultWindow'), viewCard);
+mpResultUi = initFreeGameResult(document.getElementById('mpResultWindow'), viewCard);
+bindPressFeedback(grid, '.game-board:not(.is-locked) .card:not(.correct)');
+bindPressFeedback(mpStage, '.mp-panel:not([data-locked], [data-over], :has(.mp-panel__skip:not([hidden]))) .card');
 
 window.closeResultModal = closeResultModal;
 window.resetGame = resetGame;

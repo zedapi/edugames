@@ -345,8 +345,6 @@ return array_replace_recursive(require __DIR__.'/../en/online-quiz.php', [
         'toast_info' => "Ma'lumot",
         'toast_error' => 'Xatolik',
         'toast_close' => 'Yopish',
-        'sound_on' => 'Ovoz yoqilgan',
-        'sound_off' => "Ovoz o'chirilgan",
         'points_with_value' => ':points ball',
         'player_default_name' => 'Ishtirokchi',
         'status_connecting' => 'Ulanmoqda...',

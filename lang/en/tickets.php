@@ -63,13 +63,11 @@ return [
         'back' => 'Back',
         'home' => 'Home',
         'settings' => 'View settings',
-        'zoom_in' => 'Zoom in',
-        'zoom_out' => 'Zoom out',
-        'fullscreen' => 'Fullscreen',
-        'fullscreen_exit' => 'Exit fullscreen',
         'close' => 'Close',
         'open_ticket' => 'Open ticket',
         'questions_count' => ':count questions',
+        'finished_title' => 'All tickets opened',
+        'finished_text' => 'Play again and every ticket comes back to the board.',
     ],
 
     'validation' => [

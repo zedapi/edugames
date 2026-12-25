@@ -594,7 +594,7 @@
         </div>
 
             <section class="room-shell hidden" id="roomShell">
-                <div class="room-stage" id="roomStage">
+                <div class="room-stage" id="roomStage" data-guest-gate-seal>
                 <div class="room-topbar" id="roomTopbar">
                     <div class="room-topbar-main">
                         <span class="room-brand" aria-hidden="true">
@@ -712,36 +712,6 @@
                         <div class="spectator-feedback-row hidden" id="spectatorFeedbackRow">
                             <span class="spectator-feedback-tag" id="spectatorFeedbackTag"></span>
                         </div>
-                        <div class="winner-hud hidden" id="winnerModal">
-                            <div class="winner-hud-card">
-                                <div class="winner-hud-header" id="winnerModalHeader">
-                                    <div class="winner-icon-badge"><x-menu.icon name="trophy" aria-hidden="true" /></div>
-                                    <p class="winner-modal-caption" id="winnerCaptionText">{{ __('online-game.room.winner_caption') }}</p>
-                                    <h2 id="winnerNameText">{{ __('online-game.room.winner_name') }}</h2>
-                                </div>
-                                <div class="winner-hud-body">
-                                    <div class="winner-score-row">
-                                        <div class="winner-score-col winner-score-col-host" id="winnerHostCol">
-                                            <span class="winner-score-name" id="winnerHostName">{{ __('online-game.room.owner_role') }}</span>
-                                            <strong class="winner-score-value" id="winnerHostScore">0</strong>
-                                        </div>
-                                        <div class="winner-score-divider">VS</div>
-                                        <div class="winner-score-col winner-score-col-guest" id="winnerGuestCol">
-                                            <span class="winner-score-name" id="winnerGuestName">{{ __('online-game.room.guest_role') }}</span>
-                                            <strong class="winner-score-value" id="winnerGuestScore">0</strong>
-                                        </div>
-                                    </div>
-                                    <div class="winner-actions">
-                                        <button type="button" class="winner-btn winner-btn-primary" id="winnerRematchBtn">
-                                            <x-menu.icon name="refresh" aria-hidden="true" /> {{ __('online-game.winner.rematch') }}
-                                        </button>
-                                        <button type="button" class="winner-btn winner-btn-secondary" id="winnerCloseBtn">
-                                            <x-menu.icon name="x" aria-hidden="true" /> {{ __('online-game.winner.close') }}
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
                         <div class="question-body" id="questionBody">
                             <div class="waiting-state" id="waitingState">
                                 <div class="waiting-icon"><x-menu.icon name="hourglass" aria-hidden="true" /></div>
@@ -762,9 +732,31 @@
                 </div>
             </div>
 
-            <div class="view-controls is-collapsed hidden" id="viewControls" role="group" aria-label="{{ __('online-game.view.controls') }}">
+            <x-game.result-window id="winnerModal" :eyebrow="__('game_shell.result_over')" teams film>
+                <x-slot:actions>
+                    <button class="game-result__action game-result__action--main" id="winnerRematchBtn" type="button" data-result-main>
+                        <x-menu.icon name="refresh" aria-hidden="true" />
+                        <span>{{ __('online-game.winner.rematch') }}</span>
+                    </button>
+                    <button class="game-result__action" id="winnerCloseBtn" type="button">
+                        <x-menu.icon name="x" aria-hidden="true" />
+                        <span>{{ __('online-game.winner.close') }}</span>
+                    </button>
+                </x-slot:actions>
+
+                @if ($publicRoomsEnabled)
+                    <x-slot:links>
+                        <button class="game-result__link" id="winnerReportBtn" type="button" hidden>
+                            <x-menu.icon name="warning" aria-hidden="true" />
+                            <span>{{ __('online-game.public_rooms.report') }}</span>
+                        </button>
+                    </x-slot:links>
+                @endif
+            </x-game.result-window>
+
+            <div class="view-controls view-controls--card is-collapsed hidden" id="viewControls" role="group" aria-label="{{ __('online-game.view.controls') }}">
                 <div class="view-group view-group--primary">
-                    <button class="view-collapse-btn view-settings-btn" id="viewCollapseBtn" type="button" aria-expanded="false" aria-controls="viewControlsPanel" aria-label="{{ __('online-game.view.toggle_panel') }}" title="{{ __('online-game.view.toggle_panel') }}">
+                    <button class="view-settings-btn" id="viewCollapseBtn" type="button" aria-expanded="false" aria-controls="viewControlsPanel" aria-label="{{ __('online-game.view.toggle_panel') }}" title="{{ __('online-game.view.toggle_panel') }}">
                         <x-menu.icon name="settings" aria-hidden="true" />
                     </button>
                 </div>
@@ -815,57 +807,43 @@
                     </div>
                 </div>
 
-                <div class="view-controls-panel" id="viewControlsPanel" aria-hidden="true" hidden>
-                    <button class="view-btn view-drag-handle" id="viewDragHandle" type="button" aria-label="{{ __('online-game.view.drag') }}" title="{{ __('online-game.view.drag') }}">
-                        <x-menu.icon name="dots-horizontal" aria-hidden="true" />
-                    </button>
-                    <div class="view-group view-group--audio" role="group" aria-label="{{ __('online-game.view.audio_controls') }}">
-                        <button class="view-btn" id="audioToggleBtn" type="button" aria-label="{{ __('online-game.view.mute') }}" data-audio-state="on">
-                            <x-menu.icon name="volume-high" class="audio-icon audio-icon--on" aria-hidden="true" />
-                            <x-menu.icon name="volume-off" class="audio-icon audio-icon--off" aria-hidden="true" />
-                        </button>
-                        <button class="view-btn" id="volumeDownBtn" type="button" aria-label="{{ __('online-game.view.volume_down') }}">
-                            <x-menu.icon name="minus" aria-hidden="true" />
-                        </button>
-                        <span class="view-label" id="volumeLabel">50%</span>
-                        <button class="view-btn" id="volumeUpBtn" type="button" aria-label="{{ __('online-game.view.volume_up') }}">
-                            <x-menu.icon name="plus" aria-hidden="true" />
-                        </button>
-                    </div>
-                    <span class="view-divider" aria-hidden="true"></span>
-                    <div class="view-group view-group--music" role="group" aria-label="{{ __('online-game.music.controls') }}">
-                        <button class="view-btn" id="musicMenuBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="musicMenu" aria-label="{{ __('online-game.music.controls') }}" title="{{ __('online-game.music.controls') }}">
-                            <x-menu.icon name="music" aria-hidden="true" />
-                        </button>
-                        <div class="view-inline-menu hidden" id="musicMenu" role="menu" aria-hidden="true" aria-labelledby="musicMenuBtn">
+                <button class="view-btn view-drag-handle" id="viewDragHandle" type="button" aria-label="{{ __('online-game.view.drag') }}" title="{{ __('online-game.view.drag') }}">
+                    <x-menu.icon name="dots-horizontal" aria-hidden="true" />
+                </button>
+
+                <x-game.settings-card id="viewControlsPanel">
+                    <x-game.settings-stepper tone="sound" icon="volume-high" :label="__('game_shell.sound')" label-id="soundRowLabel" value="50%" value-id="volumeLabel">
+                        <x-slot:lead>
+                            <button class="view-btn game-settings__sound" id="audioToggleBtn" type="button" aria-label="{{ __('online-game.view.mute') }}" data-audio-state="on">
+                                <x-menu.icon name="volume-high" class="audio-icon audio-icon--on" aria-hidden="true" />
+                                <x-menu.icon name="volume-off" class="audio-icon audio-icon--off" aria-hidden="true" />
+                            </button>
+                        </x-slot:lead>
+                        <x-slot:down id="volumeDownBtn" aria-label="{{ __('game_shell.volume_down') }}" title="{{ __('game_shell.volume_down') }}"></x-slot:down>
+                        <x-slot:up id="volumeUpBtn" aria-label="{{ __('game_shell.volume_up') }}" title="{{ __('game_shell.volume_up') }}"></x-slot:up>
+                    </x-game.settings-stepper>
+
+                    <x-game.settings-stepper tone="size" icon="magnifying-glass-plus" :label="__('game_shell.size')" label-id="sizeRowLabel" value="90%" value-id="zoomLabel">
+                        <x-slot:down id="zoomOutBtn" aria-label="{{ __('game_shell.zoom_out') }}" title="{{ __('game_shell.zoom_out') }}"></x-slot:down>
+                        <x-slot:up id="zoomInBtn" aria-label="{{ __('game_shell.zoom_in') }}" title="{{ __('game_shell.zoom_in') }}"></x-slot:up>
+                    </x-game.settings-stepper>
+
+                    <x-game.settings-switch id="fullscreenBtn" tone="screen" icon="fullscreen-enter" :label="__('game_shell.fullscreen')" label-id="fullscreenRowLabel" />
+
+                    <div class="online-music">
+                        <x-game.settings-action id="musicMenuBtn" tone="music" icon="music" :label="$onlineJsTranslations['Musiqa']" label-id="musicRowLabel" aria-haspopup="true" aria-expanded="false" aria-controls="musicMenu" />
+                        <div class="online-music__menu hidden" id="musicMenu" role="menu" aria-hidden="true" aria-labelledby="musicRowLabel">
                             @foreach ($musicTracks as $track)
-                                <button type="button" class="view-inline-option" role="menuitem" data-music-track="{{ $track['id'] }}">
-                                    {{ $track['label'] }}
+                                <button type="button" class="online-music__option" role="menuitemradio" aria-checked="false" data-music-track="{{ $track['id'] }}">
+                                    <span>{{ $track['label'] }}</span>
+                                    <x-menu.icon name="check" aria-hidden="true" />
                                 </button>
                             @endforeach
                         </div>
                     </div>
-                    <span class="view-divider" aria-hidden="true"></span>
-                    <div class="view-group view-group--zoom" role="group" aria-label="{{ __('online-game.view.card_controls') }}">
-                        <button class="view-btn" id="zoomOutBtn" type="button" aria-label="{{ __('online-game.view.zoom_out') }}">
-                            <x-menu.icon name="minus" aria-hidden="true" />
-                        </button>
-                        <span class="view-label" id="zoomLabel">90%</span>
-                        <button class="view-btn" id="zoomInBtn" type="button" aria-label="{{ __('online-game.view.zoom_in') }}">
-                            <x-menu.icon name="plus" aria-hidden="true" />
-                        </button>
-                        <button class="view-btn" id="fullscreenBtn" type="button" aria-label="{{ __('online-game.view.fullscreen') }}" data-fullscreen-state="enter">
-                            <x-menu.icon name="fullscreen-enter" class="fullscreen-icon fullscreen-icon--enter" aria-hidden="true" />
-                            <x-menu.icon name="fullscreen-exit" class="fullscreen-icon fullscreen-icon--exit" aria-hidden="true" />
-                        </button>
-                    </div>
-                    <span class="view-divider" aria-hidden="true"></span>
-                    <div class="view-group view-group--position" role="group" aria-label="{{ __('online-game.view.position_controls') }}">
-                        <button class="view-btn view-btn-reset" id="viewResetPositionBtn" type="button" aria-label="{{ __('online-game.view.reset_position') }}" title="{{ __('online-game.view.reset_position') }}">
-                            <x-menu.icon name="refresh" aria-hidden="true" />
-                        </button>
-                    </div>
-                </div>
+
+                    <x-game.settings-action id="viewResetPositionBtn" tone="ground" icon="refresh" :label="__('online-game.view.reset_position')" label-id="resetRowLabel" />
+                </x-game.settings-card>
             </div>
 
                 <div class="modal-overlay hidden" id="inviteQrModal" aria-hidden="true" inert>

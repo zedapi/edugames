@@ -1,3 +1,7 @@
+import { bindPressFeedback } from "../js/lib/press-feedback.js";
+import { createResultWindow } from "../js/lib/result-window.js";
+import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-card.js";
+
 (function () {
   "use strict";
 
@@ -12,7 +16,13 @@
   var MATH_DIFFICULTIES = ["1", "2", "3"];
   var badWordsList = null;
   var badWordsLoading = null;
-  var viewControlsHideTimer = null;
+  var RESULT_GUARD_MS = 600;
+  var CARD_GAP = 8;
+  var CARD_EDGE = 12;
+  var settingsCard = null;
+  var settingsOpenedByPage = false;
+  var winnerWindow = null;
+  var rematchPending = false;
   var translations =
     cfg.translations && typeof cfg.translations === "object"
       ? cfg.translations
@@ -95,7 +105,7 @@
     inviteRefreshTimer: null,
     viewControlsPosition: null,
     viewControlsDrag: null,
-    viewControlsCollapsed: false,
+    viewControlsCollapsed: true,
     roomWaitCountdownTimer: null,
     qrScannerStream: null,
     qrScannerTimer: null,
@@ -118,7 +128,7 @@
     volumeStepPercent: 10,
     isMuted: false,
     selectedMusicTrackId: "",
-    winnerModalOpen: false,
+    winnerSide: "",
     lastFinishedSignature: "",
     lastGuestJoinCueKey: "",
     voiceEnabled: false,
@@ -219,6 +229,7 @@
     resumeBtn: document.getElementById("resumeBtn"),
     leaveBtn: document.getElementById("leaveBtn"),
     reportBtn: document.getElementById("reportBtn"),
+    winnerReportBtn: document.getElementById("winnerReportBtn"),
     reportModal: document.getElementById("reportModal"),
     closeReportModal: document.getElementById("closeReportModal"),
     cancelReportBtn: document.getElementById("cancelReportBtn"),
@@ -280,15 +291,6 @@
     inviteLinkInput: document.getElementById("inviteLinkInput"),
     copyInviteLinkBtn: document.getElementById("copyInviteLinkBtn"),
     winnerModal: document.getElementById("winnerModal"),
-    winnerModalHeader: document.getElementById("winnerModalHeader"),
-    winnerCaptionText: document.getElementById("winnerCaptionText"),
-    winnerNameText: document.getElementById("winnerNameText"),
-    winnerHostCol: document.getElementById("winnerHostCol"),
-    winnerGuestCol: document.getElementById("winnerGuestCol"),
-    winnerHostName: document.getElementById("winnerHostName"),
-    winnerGuestName: document.getElementById("winnerGuestName"),
-    winnerHostScore: document.getElementById("winnerHostScore"),
-    winnerGuestScore: document.getElementById("winnerGuestScore"),
     winnerRematchBtn: document.getElementById("winnerRematchBtn"),
     winnerCloseBtn: document.getElementById("winnerCloseBtn"),
     voiceControls: document.getElementById("voiceControls"),
@@ -553,7 +555,7 @@
   }
 
   function syncInlineMenuPlacement(entry) {
-    if (!entry || !entry.btn || !entry.menu) return;
+    if (!entry || !entry.btn || !entry.menu || entry.id === "music") return;
     if (entry.menu.classList.contains("hidden")) return;
 
     var viewportWidth = Number(window.innerWidth || 0);
@@ -613,18 +615,26 @@
   function setInlineMenuState(entry, open) {
     if (!entry || !entry.menu || !entry.btn) return;
     var isOpen = !!open;
+    if (!isOpen && entry.menu.contains(document.activeElement)) {
+      entry.btn.focus({ preventScroll: true });
+    }
     entry.menu.classList.toggle("hidden", !isOpen);
     entry.btn.classList.toggle("is-active", isOpen);
     entry.btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
     entry.menu.setAttribute("aria-hidden", isOpen ? "false" : "true");
     if (!isOpen) return;
+    if (entry.id === "language") {
+      settingsCard?.setOpen(false);
+    } else {
+      entry.menu.scrollIntoView({ block: "nearest" });
+    }
     syncInlineMenuPlacement(entry);
     if (typeof window.requestAnimationFrame === "function") {
       window.requestAnimationFrame(function () {
         syncInlineMenuPlacement(entry);
       });
     }
-    var firstItem = entry.menu.querySelector("[role='menuitem']");
+    var firstItem = entry.menu.querySelector("[role^='menuitem']");
     if (firstItem && typeof firstItem.focus === "function") {
       try {
         firstItem.focus({ preventScroll: true });
@@ -650,6 +660,7 @@
 
   function isInlineMenuInteractionTarget(target) {
     if (!(target instanceof Element)) return false;
+    if (els.viewControlsPanel && els.viewControlsPanel.contains(target)) return true;
     return getInlineMenuEntries().some(function (entry) {
       if (!entry) return false;
       var insideButton =
@@ -710,6 +721,61 @@
     }
   }
 
+  function translateViewControls(messages) {
+    [
+      ["#viewControlsPanelTitle", "shell.settings_title"],
+      ["#soundRowLabel", "shell.sound"],
+      ["#sizeRowLabel", "shell.size"],
+      ["#fullscreenRowLabel", "shell.fullscreen"],
+      ["#resetRowLabel", "view.reset_position"],
+      ['[data-music-track="classic"] span', "music.track_classic"],
+      ['[data-music-track="dynamic"] span', "music.track_dynamic"],
+      ["#winnerRematchBtn span", "winner.rematch"],
+      ["#winnerCloseBtn span", "winner.close"],
+      ["#winnerReportBtn span", "public_rooms.report"],
+      ["#reportBtn span", "public_rooms.report"],
+      ["#report-modal-title", "public_rooms.report_title"],
+      ["#reportReasonList legend", "public_rooms.report_title"],
+      ["#reportModal .leave-confirm-text", "public_rooms.report_body"],
+      ["#cancelReportBtn", "public_rooms.report_cancel"],
+    ].forEach(function (pair) {
+      setTranslatedText(
+        document.querySelector(pair[0]),
+        pickTranslationMessage(messages, pair[1]),
+      );
+    });
+    [
+      [els.viewCollapseBtn, "view.toggle_panel"],
+      [els.viewDragHandle, "view.drag"],
+      [els.reportBtn, "public_rooms.report"],
+      [document.getElementById("viewControlsPanelClose"), "shell.settings_close"],
+      [els.volumeDownBtn, "shell.volume_down"],
+      [els.volumeUpBtn, "shell.volume_up"],
+      [els.zoomOutBtn, "shell.zoom_out"],
+      [els.zoomInBtn, "shell.zoom_in"],
+    ].forEach(function (pair) {
+      var value = pickTranslationMessage(messages, pair[1]);
+      if (!pair[0] || value === null) return;
+      pair[0].setAttribute("aria-label", value);
+      pair[0].title = value;
+    });
+    setTranslatedButtonText(
+      els.confirmReportBtn,
+      pickTranslationMessage(messages, "public_rooms.report_submit"),
+    );
+    document.querySelectorAll('input[name="reportReason"]').forEach(function (input) {
+      setTranslatedText(
+        input.nextElementSibling,
+        pickTranslationMessage(
+          messages,
+          "public_rooms.report_reasons." + input.value,
+        ),
+      );
+    });
+    state.gameOverText =
+      pickTranslationMessage(messages, "shell.result_over") || state.gameOverText;
+  }
+
   function applyStaticTranslations(messages) {
     if (!messages || typeof messages !== "object") return;
 
@@ -737,15 +803,6 @@
       els.resumeBtn,
       pickTranslationMessage(messages, "room.resume"),
     );
-    setTranslatedButtonText(
-      els.winnerRematchBtn,
-      pickTranslationMessage(messages, "winner.rematch"),
-    );
-    setTranslatedButtonText(
-      els.winnerCloseBtn,
-      pickTranslationMessage(messages, "winner.close"),
-    );
-
     if (els.lobbyShell && !els.lobbyShell.classList.contains("hidden")) {
       var spectator = !!cfg.spectatorMode;
       var createCard = els.lobbyShell.querySelector('[data-online-lobby-card="create"]');
@@ -793,9 +850,9 @@
       }
     }
 
-    updateFullscreenIcon();
+    translateViewControls(messages);
     updateMusicControls();
-    applyViewControlsCollapsedState();
+    updateVolumeControls();
   }
 
   function reapplyArenaStatusText() {
@@ -825,6 +882,9 @@
     if (!state.roomState) return;
     updateScoreboard(state.roomState);
     updateWinnerActions(state.roomState);
+    if (winnerWindow?.isOpen) {
+      winnerWindow.update(winnerSummary(state.winnerSide, state.roomState));
+    }
     updateRoomActions();
     syncArenaIdleState();
     reapplyArenaStatusText();
@@ -938,11 +998,7 @@
       state.volumeMaxPercent,
     );
     state.isMuted = !!settings.isMuted;
-    if (typeof settings.viewControlsCollapsed === "boolean") {
-      state.viewControlsCollapsed = settings.viewControlsCollapsed;
-    } else {
-      state.viewControlsCollapsed = isMobileViewport();
-    }
+    state.viewControlsCollapsed = settings.viewControlsCollapsed !== false;
     state.selectedMusicTrackId = String(
       settings.selectedMusicTrackId || "",
     ).trim();
@@ -1070,25 +1126,12 @@
     } catch (_) {}
   }
 
-  async function toggleFullscreen() {
-    closeInlineMenus("");
-    try {
-      if (!document.fullscreenElement) {
-        await requestFullscreenForTarget(getFullscreenTarget());
-      } else {
-        await document.exitFullscreen();
-      }
-    } catch (_) {}
-    updateFullscreenIcon();
-  }
-
   async function requestAutoFullscreen() {
     if (document.fullscreenElement) return;
     closeInlineMenus("");
     try {
       await requestFullscreenForTarget(getFullscreenTarget());
     } catch (_) {}
-    updateFullscreenIcon();
     scheduleRoomFitZoom();
   }
 
@@ -1114,19 +1157,6 @@
     state.fullscreenGestureHandler = null;
     document.removeEventListener("pointerdown", handler, true);
     document.removeEventListener("keydown", handler, true);
-  }
-
-  function updateFullscreenIcon() {
-    if (!els.fullscreenBtn) return;
-    var isFs = !!document.fullscreenElement;
-    els.fullscreenBtn.dataset.fullscreenState = isFs ? "exit" : "enter";
-    els.fullscreenBtn.title = translateText(
-      isFs ? "Fullscreendan chiqish" : "Fullscreen",
-    );
-    els.fullscreenBtn.setAttribute(
-      "aria-label",
-      translateText(isFs ? "Fullscreendan chiqish" : "Fullscreen"),
-    );
   }
 
   function readPixelValue(value) {
@@ -1219,8 +1249,6 @@
       maxLeft: maxLeft,
       minTop: minTop,
       maxTop: maxTop,
-      viewportLeft: metrics.left,
-      viewportWidth: metrics.width,
     };
   }
 
@@ -1241,6 +1269,51 @@
     els.viewControls.style.top = String(Math.round(y)) + "px";
     els.viewControls.style.right = "auto";
     els.viewControls.style.bottom = "auto";
+    placeSettingsCard();
+  }
+
+  function placeSettingsCard() {
+    var panel = els.viewControlsPanel;
+    if (!panel || !settingsCard?.isOpen) return;
+
+    ["left", "top", "bottom", "max-height"].forEach(function (name) {
+      panel.style.removeProperty(name);
+    });
+    if (isMobileViewport() || winnerWindow?.isOpen) return;
+
+    var bar = els.viewControls.getBoundingClientRect();
+    var width = panel.offsetWidth;
+    var needed = panel.scrollHeight + panel.offsetHeight - panel.clientHeight;
+    var viewWidth = document.documentElement.clientWidth;
+    var viewHeight = window.innerHeight;
+    var above = bar.top - CARD_GAP - CARD_EDGE;
+    var below = viewHeight - bar.bottom - CARD_GAP - CARD_EDGE;
+    var room = Math.max(above, below);
+    var left = clamp(bar.left, CARD_EDGE, Math.max(CARD_EDGE, viewWidth - CARD_EDGE - width));
+    var bottom = viewHeight - bar.top + CARD_GAP;
+
+    if (needed > room) {
+      var after = bar.right + CARD_GAP;
+      var before = bar.left - CARD_GAP - width;
+      var fitsAfter = after + width <= viewWidth - CARD_EDGE;
+
+      if (fitsAfter || before >= CARD_EDGE) {
+        left = fitsAfter ? after : before;
+        bottom = clamp(
+          viewHeight - bar.bottom,
+          CARD_EDGE,
+          Math.max(CARD_EDGE, viewHeight - CARD_EDGE - needed),
+        );
+        above = viewHeight - CARD_EDGE - bottom;
+        room = above;
+      }
+    }
+
+    var opensUp = needed <= above || room === above;
+    panel.style.left = String(Math.round(left)) + "px";
+    panel.style.top = opensUp ? "auto" : String(Math.round(bar.bottom + CARD_GAP)) + "px";
+    panel.style.bottom = opensUp ? String(Math.round(bottom)) + "px" : "auto";
+    panel.style.maxHeight = String(Math.max(0, Math.floor(opensUp ? above : below))) + "px";
   }
 
   function clearViewControlsInlinePosition() {
@@ -1249,6 +1322,7 @@
     els.viewControls.style.removeProperty("top");
     els.viewControls.style.removeProperty("right");
     els.viewControls.style.removeProperty("bottom");
+    placeSettingsCard();
   }
 
   function isViewControlsWithinViewport(x, y, width, height) {
@@ -1268,38 +1342,6 @@
       return window.matchMedia("(max-width: 767.98px)").matches;
     }
     return window.innerWidth <= 768;
-  }
-
-  function getDefaultViewControlsPosition(bounds, controlsWidth) {
-    var baseLeft = bounds.minLeft;
-    var hostRect = null;
-
-    if (els.roomShell && !els.roomShell.classList.contains("hidden")) {
-      hostRect = els.roomShell.getBoundingClientRect();
-    } else {
-      var onlinePage = document.querySelector(".online-page");
-      if (onlinePage) {
-        hostRect = onlinePage.getBoundingClientRect();
-      }
-    }
-
-    if (hostRect) {
-      if (isMobileViewport() && controlsWidth > 0) {
-        var contentLeft = Math.max(
-          bounds.minLeft,
-          Math.round(bounds.viewportLeft + hostRect.left + 8),
-        );
-        var contentRight = Math.min(
-          bounds.viewportLeft + bounds.viewportWidth - 8,
-          Math.round(bounds.viewportLeft + hostRect.right - 8),
-        );
-        baseLeft = Math.round((contentLeft + contentRight - controlsWidth) / 2);
-      } else {
-        baseLeft = Math.round(bounds.viewportLeft + hostRect.left + 8);
-      }
-    }
-
-    return clampViewControlsPosition(baseLeft, bounds.maxTop, bounds);
   }
 
   function saveViewControlsPosition(position) {
@@ -1322,7 +1364,7 @@
     if (!els.viewControls) return;
     if (els.viewControls.classList.contains("hidden")) return;
 
-    if (isMobileViewport()) {
+    if (isMobileViewport() || winnerWindow?.isOpen) {
       clearViewControlsInlinePosition();
       return;
     }
@@ -1362,8 +1404,7 @@
       }
     }
 
-    var defaultPosition = getDefaultViewControlsPosition(bounds, controlsWidth);
-    applyViewControlsPosition(defaultPosition.x, defaultPosition.y);
+    clearViewControlsInlinePosition();
   }
 
   function syncTopbarDensity() {
@@ -1582,81 +1623,35 @@
     return found || null;
   }
 
-  function applyViewControlsCollapsedState() {
-    if (!els.viewControls || !els.viewCollapseBtn) return;
-    var collapsed = !!state.viewControlsCollapsed;
-    els.viewCollapseBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
-    els.viewCollapseBtn.title = translateText(
-      collapsed ? "Panelni ochish" : "Panelni yopish",
-    );
-    els.viewCollapseBtn.setAttribute(
-      "aria-label",
-      translateText(collapsed ? "Panelni ochish" : "Panelni yopish"),
-    );
-
-    var panel = els.viewControlsPanel;
-    if (!panel) {
-      els.viewControls.classList.toggle("is-collapsed", collapsed);
-      els.viewControls.classList.toggle("is-open", !collapsed);
-      return;
-    }
-
-    window.clearTimeout(viewControlsHideTimer);
-    viewControlsHideTimer = null;
-    panel.setAttribute("aria-hidden", collapsed ? "true" : "false");
-
-    if (!collapsed) {
-      panel.hidden = false;
-      // Two frames so the panel latches its collapsed styles before the reveal.
-      window.requestAnimationFrame(function () {
-        window.requestAnimationFrame(function () {
-          if (state.viewControlsCollapsed) return;
-          els.viewControls.classList.add("is-open");
-          els.viewControls.classList.remove("is-collapsed");
-        });
-      });
-      return;
-    }
-
-    els.viewControls.classList.remove("is-open");
-    els.viewControls.classList.add("is-collapsed");
-    viewControlsHideTimer = window.setTimeout(function () {
-      viewControlsHideTimer = null;
-      if (state.viewControlsCollapsed) {
-        panel.hidden = true;
-      }
-    }, 320);
+  function setSettingsOpen(open) {
+    if (!settingsCard || settingsCard.isOpen === open) return;
+    settingsOpenedByPage = true;
+    settingsCard.setOpen(open);
+    settingsOpenedByPage = false;
   }
 
-  function toggleViewControlsCollapsed() {
-    state.viewControlsCollapsed = !state.viewControlsCollapsed;
+  function rememberSettingsOpen(open) {
+    if (settingsOpenedByPage) return;
+    state.viewControlsCollapsed = !open;
     writeViewSettingsPatch({
       viewControlsCollapsed: state.viewControlsCollapsed,
     });
-    closeInlineMenus("");
-    applyViewControlsCollapsedState();
-    updateViewControlsAnchor();
   }
 
   function updateMusicControls() {
     var selected = getSelectedMusicTrack();
     var selectedId = String(selected && selected.id ? selected.id : "").trim();
-    if (els.musicMenuBtn) {
-      els.musicMenuBtn.title = selected && selected.label
-        ? String(selected.label)
-        : translateText("Musiqa");
-      els.musicMenuBtn.setAttribute(
-        "aria-label",
-        els.musicMenuBtn.title,
-      );
-    }
+    setTranslatedText(
+      document.getElementById("musicRowLabel"),
+      translateText("Musiqa"),
+    );
     if (els.musicMenu) {
       Array.from(
         els.musicMenu.querySelectorAll("[data-music-track]"),
       ).forEach(function (node) {
-        node.classList.toggle(
-          "is-active",
-          String(node.dataset.musicTrack || "") === selectedId,
+        node.setAttribute(
+          "aria-checked",
+          String(String(node.dataset.musicTrack || "") === selectedId),
         );
       });
     }
@@ -1916,17 +1911,39 @@
     updateZoomControls();
     updateVolumeControls();
     updateMusicControls();
-    updateFullscreenIcon();
-    applyViewControlsCollapsedState();
+    settingsCard = createSettingsCard({
+      cluster: els.viewControls,
+      toggle: els.viewCollapseBtn,
+      panel: els.viewControlsPanel,
+      keepsOpen: ".answer-btn",
+      holdsOpen: function (event) {
+        return event.type === "keydown" &&
+          (Boolean(topOpenModal()) || !els.musicMenu.classList.contains("hidden"));
+      },
+      onOpenChange: function (open) {
+        rememberSettingsOpen(open);
+        if (open) {
+          closeInlineMenus("");
+        } else {
+          setInlineMenuState(getInlineMenuEntryById("music"), false);
+        }
+        placeSettingsCard();
+      },
+    });
+    winnerWindow = createResultWindow(els.winnerModal, {
+      confetti: true,
+      pressGuardMs: RESULT_GUARD_MS,
+      layerAbove: function () {
+        return Boolean(topOpenModal()) ||
+          Boolean(els.viewControls.querySelector('[aria-expanded="true"]'));
+      },
+    });
+    bindFullscreenSwitch(els.fullscreenBtn, { target: getFullscreenTarget() });
+    bindPressFeedback(els.answersGrid, ".answer-btn");
     setupViewControlsDrag();
     updateViewControlsAnchor();
     scheduleRoomLayoutSync();
 
-    if (els.viewCollapseBtn) {
-      els.viewCollapseBtn.addEventListener("click", function () {
-        toggleViewControlsCollapsed();
-      });
-    }
     if (els.audioToggleBtn) {
       els.audioToggleBtn.addEventListener("click", function () {
         markAudioUserActivated();
@@ -1958,11 +1975,6 @@
     if (els.zoomLabel) {
       els.zoomLabel.addEventListener("dblclick", function () {
         setZoom(90);
-      });
-    }
-    if (els.fullscreenBtn) {
-      els.fullscreenBtn.addEventListener("click", function () {
-        toggleFullscreen();
       });
     }
     if (els.musicMenuBtn) {
@@ -2058,7 +2070,6 @@
       }
     });
     document.addEventListener("fullscreenchange", function () {
-      updateFullscreenIcon();
       applyRoomZoom();
       updateZoomControls();
       updateViewControlsAnchor();
@@ -3871,6 +3882,22 @@
     });
   }
 
+  function firstWinnerAction() {
+    return els.winnerModal.querySelector(
+      ".game-result__action:not([hidden]):not([disabled])",
+    );
+  }
+
+  function modalReturnTarget(opener) {
+    var fromWindow = opener && els.winnerModal.contains(opener);
+    if (winnerWindow?.isOpen) {
+      return fromWindow && !opener.hidden && !opener.disabled
+        ? opener
+        : firstWinnerAction();
+    }
+    return fromWindow ? els.reportBtn : opener;
+  }
+
   function closeModal(modal) {
     var wasOpen = modal instanceof HTMLElement && !modal.classList.contains("hidden");
     if (modal instanceof HTMLElement) {
@@ -3894,8 +3921,12 @@
     syncModalBodyLock();
 
     if (wasOpen) {
-      var returnFocus = modalReturnFocus.get(modal);
+      var returnFocus = modalReturnTarget(modalReturnFocus.get(modal));
       modalReturnFocus.delete(modal);
+      if (winnerWindow?.isOpen) {
+        returnFocus?.focus({ preventScroll: true });
+        return;
+      }
       if (returnFocus instanceof HTMLElement && document.contains(returnFocus)) {
         window.requestAnimationFrame(function () {
           returnFocus.focus({ preventScroll: true });
@@ -3913,6 +3944,7 @@
     setRoomFocusMode(false);
     if (els.lobbyShell) els.lobbyShell.classList.remove("hidden");
     if (els.roomShell) els.roomShell.classList.add("hidden");
+    setSettingsOpen(false);
     if (els.viewControls) els.viewControls.classList.add("hidden");
     closeInlineMenus("");
     clearRoomWaitCountdownTimer();
@@ -3937,8 +3969,10 @@
     unsubscribeLobby();
     if (els.lobbyShell) els.lobbyShell.classList.add("hidden");
     if (els.roomShell) els.roomShell.classList.remove("hidden");
-    if (els.viewControls) els.viewControls.classList.remove("hidden");
-    applyViewControlsCollapsedState();
+    if (els.viewControls && els.viewControls.classList.contains("hidden")) {
+      els.viewControls.classList.remove("hidden");
+      setSettingsOpen(!state.viewControlsCollapsed);
+    }
     updateViewControlsAnchor();
     setTimeout(updateViewControlsAnchor, 0);
     closeModal(els.createModal);
@@ -3967,7 +4001,6 @@
     state.answerRevealUntil = 0;
     state.questionExhausted = false;
     state.closingFinishedRoom = false;
-    state.winnerModalOpen = false;
     state.lastFinishedSignature = "";
     state.lastGuestJoinCueKey = "";
     state.resumePending = false;
@@ -5035,24 +5068,17 @@
   }
 
   function removeWinnerOverlay() {
-    state.winnerModalOpen = false;
-    if (els.winnerModal) {
-      els.winnerModal.classList.add("hidden");
+    if (winnerWindow?.isOpen) {
+      winnerWindow.close();
+      updateViewControlsAnchor();
     }
-    if (els.questionCard) {
-      els.questionCard.classList.remove("is-winner-open");
-    }
+    state.winnerSide = "";
     hideWinVideos();
     showArenaMainVideo();
     if (els.hostCard) els.hostCard.classList.remove("winner");
     if (els.guestCard) els.guestCard.classList.remove("winner");
     if (els.hostScore) els.hostScore.classList.remove("is-winner");
     if (els.guestScore) els.guestScore.classList.remove("is-winner");
-    if (els.winnerHostCol) els.winnerHostCol.classList.remove("is-winner");
-    if (els.winnerGuestCol) els.winnerGuestCol.classList.remove("is-winner");
-    if (els.winnerModalHeader) {
-      els.winnerModalHeader.classList.remove("is-guest", "is-draw");
-    }
   }
 
   function updateWinnerActions(room) {
@@ -5064,7 +5090,7 @@
       room.players.guest &&
       room.players.guest.connected
     );
-    els.winnerRematchBtn.classList.toggle("hidden", !canShowPlayAgain);
+    els.winnerRematchBtn.hidden = !canShowPlayAgain;
     els.winnerRematchBtn.disabled = !canShowPlayAgain || !guestConnected;
   }
 
@@ -5164,56 +5190,40 @@
     });
   }
 
-  function showWinnerCelebration(winnerSide, room) {
-    removeWinnerOverlay();
-
-    var isDraw = winnerSide === "draw";
+  function winnerSummary(winnerSide, room) {
     var isDecided = winnerSide === "host" || winnerSide === "guest";
     var players = room && room.players ? room.players : {};
-    var hostS = players.host ? players.host.score || 0 : 0;
-    var guestS = players.guest ? players.guest.score || 0 : 0;
-    var hName =
-      players.host && players.host.name
-        ? players.host.name
-        : translateText("Owner");
-    var gName =
-      players.guest && players.guest.name
-        ? players.guest.name
-        : translateText("2-o'yinchi");
+    var teams = [
+      [players.host, "Owner"],
+      [players.guest, "2-o'yinchi"],
+    ].map(function (entry) {
+      return {
+        name: entry[0] && entry[0].name ? entry[0].name : translateText(entry[1]),
+        score: entry[0] ? entry[0].score || 0 : 0,
+      };
+    });
 
-    var winnerName = isDraw
-      ? translateText("Durang")
-      : !isDecided
-        ? translateText("O'yin yarim qoldi, g'olib yo'q")
-        : winnerSide === "host"
-          ? hName
-          : gName;
+    var side = state.spectatorMode ? "" : getYouSide();
+    var isLoser = isDecided && (side === "host" || side === "guest") && side !== winnerSide;
 
-    if (els.winnerCaptionText) {
-      if (!isDecided) {
-        els.winnerCaptionText.textContent = translateText("O'yin natijasi");
-      } else {
-        els.winnerCaptionText.textContent = translateText("G'olib");
-      }
-    }
-    if (els.winnerNameText) {
-      els.winnerNameText.textContent = winnerName;
-    }
-    if (els.winnerHostName) els.winnerHostName.textContent = hName;
-    if (els.winnerGuestName) els.winnerGuestName.textContent = gName;
-    if (els.winnerHostScore) els.winnerHostScore.textContent = String(hostS);
-    if (els.winnerGuestScore) els.winnerGuestScore.textContent = String(guestS);
+    return {
+      tone: isLoser ? "lost" : isDecided ? "won" : "finished",
+      eyebrow: state.gameOverText,
+      title: isDecided
+        ? teams[winnerSide === "host" ? 0 : 1].name
+        : translateText(
+            winnerSide === "draw" ? "Durang" : "O'yin yarim qoldi, g'olib yo'q",
+          ),
+      message: isDecided ? translateText("G'olib") : "",
+      teams: teams,
+    };
+  }
 
-    if (els.winnerModalHeader) {
-      els.winnerModalHeader.classList.toggle("is-guest", winnerSide === "guest");
-      els.winnerModalHeader.classList.toggle("is-draw", !isDecided);
-    }
-    if (els.winnerHostCol) {
-      els.winnerHostCol.classList.toggle("is-winner", winnerSide === "host");
-    }
-    if (els.winnerGuestCol) {
-      els.winnerGuestCol.classList.toggle("is-winner", winnerSide === "guest");
-    }
+  function showWinnerCelebration(winnerSide, room) {
+    if (state.closingFinishedRoom) return;
+
+    var isDecided = winnerSide === "host" || winnerSide === "guest";
+    var isNew = !winnerWindow?.isOpen;
 
     if (els.hostCard) {
       els.hostCard.classList.toggle("winner", winnerSide === "host");
@@ -5228,22 +5238,23 @@
       els.guestScore.classList.toggle("is-winner", winnerSide === "guest");
     }
 
-    if (!isDecided) {
-      hideWinVideos();
-      showArenaMainVideo();
-    } else {
-      showWinVideo(winnerSide);
+    if (isNew || state.winnerSide !== winnerSide) {
+      if (isDecided) {
+        showWinVideo(winnerSide);
+      } else {
+        hideWinVideos();
+        showArenaMainVideo();
+      }
     }
+    state.winnerSide = winnerSide;
 
     updateWinnerActions(room);
-
-    if (els.winnerModal) {
-      els.winnerModal.classList.remove("hidden");
-      state.winnerModalOpen = true;
+    if (isNew) {
+      closeInlineMenus("");
+      setSettingsOpen(false);
     }
-    if (els.questionCard) {
-      els.questionCard.classList.add("is-winner-open");
-    }
+    winnerWindow?.open(winnerSummary(winnerSide, room));
+    if (isNew) updateViewControlsAnchor();
   }
 
   function isPayloadForYou(payload) {
@@ -5814,7 +5825,7 @@
         state.lastFinishedSignature = finishedSignature;
         room.winner = winner;
         showWinnerCelebration(winner, room);
-      } else if (!state.winnerModalOpen && els.winnerModal) {
+      } else if (!winnerWindow?.isOpen) {
         showWinnerCelebration(winner, room);
       }
     } else {
@@ -6369,7 +6380,9 @@
       setArenaStatus("Yakunlandi");
 
       setTimeout(function () {
-        showWinnerCelebration(winner, state.roomState);
+        if (state.roomState && state.roomState.status === "finished") {
+          showWinnerCelebration(winner, state.roomState);
+        }
       }, 220);
     });
 
@@ -7648,6 +7661,7 @@
       (side === "host" || side === "guest") &&
       hasGuest();
     els.reportBtn.classList.toggle("hidden", !show);
+    if (els.winnerReportBtn) els.winnerReportBtn.hidden = !show;
   }
 
   function selectedReportReason() {
@@ -7876,6 +7890,11 @@
       els.reportBtn.addEventListener("click", function () {
         openModal(els.reportModal);
       });
+    if (els.winnerReportBtn)
+      els.winnerReportBtn.addEventListener("click", function () {
+        els.winnerReportBtn.focus({ preventScroll: true });
+        openModal(els.reportModal);
+      });
     if (els.confirmReportBtn)
       els.confirmReportBtn.addEventListener("click", submitRoomReport);
     if (els.cancelReportBtn)
@@ -7890,12 +7909,12 @@
       els.winnerCloseBtn.addEventListener("click", closeFinishedGame);
     if (els.winnerRematchBtn)
       els.winnerRematchBtn.addEventListener("click", function () {
-        if (els.winnerRematchBtn.disabled) return;
-        els.winnerRematchBtn.disabled = true;
-        requestRematch(function (ok) {
-          if (!ok && els.winnerRematchBtn) {
-            els.winnerRematchBtn.disabled = false;
-          }
+        if (rematchPending) return;
+        rematchPending = true;
+        els.winnerRematchBtn.setAttribute("aria-busy", "true");
+        requestRematch(function () {
+          rematchPending = false;
+          els.winnerRematchBtn.removeAttribute("aria-busy");
         });
       });
     if (els.copyCodeBtn)

@@ -1,3 +1,29 @@
+import { createResultWindow } from '../../js/lib/result-window.js';
+
+const OPEN_RESULT = '.game-result:not([hidden])';
+
+export const modalLayerIsOpen = () => Boolean(document.querySelector('.modal-overlay.is-open'));
+
+export function initFreeGameResult(root, card) {
+    const result = createResultWindow(root, { layerAbove: () => modalLayerIsOpen() || card.isOpen });
+
+    if (!result) {
+        return null;
+    }
+
+    return {
+        get isOpen() {
+            return result.isOpen;
+        },
+        update: result.update,
+        close: result.close,
+        open(data) {
+            card.setOpen(false);
+            result.open(data);
+        },
+    };
+}
+
 export function initFreeGamePage({
     rootSelector = '[data-free-game-page]',
     modalSelector = '#modal',
@@ -70,7 +96,12 @@ export function initFreeGamePage({
         }
 
         if (restoreFocus && lastFocused instanceof HTMLElement) {
-            lastFocused.focus();
+            const result = document.querySelector(OPEN_RESULT);
+            const target = result && !result.contains(lastFocused)
+                ? result.querySelector('[data-result-main]:not([hidden])') ?? result
+                : lastFocused;
+
+            target.focus();
         }
     }
 

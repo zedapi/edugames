@@ -1,6 +1,8 @@
 import { renderRich } from "./lib/render-rich.js";
 import { goHomeOrBack } from "./lib/home-nav.js";
 import { isCsrfMismatch, sendWithCsrfRetry, watchCsrfTokenIdleRefresh } from "./lib/csrf-session.js";
+import { bindPressFeedback } from "./lib/press-feedback.js";
+import { bindFullscreenSwitch, createSettingsCard } from "./lib/settings-card.js";
 import "../css/guest-gate.css";
 import "./lib/play-record.js";
 
@@ -53,6 +55,8 @@ const groupPalettes = [
 const AUTO_LAUNCH_STORAGE_KEY = "edugames:baraban:autostart";
 const ZOOM_STORAGE_KEY = "edugames:baraban:zoom";
 const WHEEL_SOURCE_STORAGE_KEY = "edugames:baraban:wheel-source";
+
+const PRESS_CONTROLS = "#spinButton, .baraban-option, #submitQuestionAnswerBtn";
 
 const WHEEL_SOURCES = ["questions", "students"];
 const DEFAULT_WHEEL_SOURCE = "questions";
@@ -585,7 +589,7 @@ class Wheel {
             ctx.textAlign = "right";
             ctx.textBaseline = "middle";
             ctx.fillStyle = "#ffffff";
-            ctx.font = `800 ${Math.max(14, width * 0.032)}px Onest, sans-serif`;
+            ctx.font = `800 ${Math.max(14, width * 0.032)}px sans-serif`;
             ctx.shadowColor = "transparent";
             ctx.shadowBlur = 0;
 
@@ -732,7 +736,6 @@ class BarabanApp {
             zoomPercent: readSavedZoomPercent(),
             zoomMinPercent: zoomConfig.minPercent,
             zoomMaxPercent: zoomConfig.maxPercent,
-            viewControlsOpen: false,
             languageMenuOpen: false,
             busy: {
                 questions: false,
@@ -851,6 +854,7 @@ class BarabanApp {
         this.rosterViewport = null;
         this.pendingConfirmResolver = null;
         this.boardFitFrame = null;
+        this.optionsQuestion = null;
         this.wheel = new Wheel(this.elements.wheelCanvas);
         this.soundFx = {
             userActivated: false,
@@ -900,23 +904,10 @@ class BarabanApp {
 
             if (this.state.languageMenuOpen) {
                 this.setLanguageMenuOpen(false);
-                return;
-            }
-
-            if (this.state.viewControlsOpen) {
-                this.setViewControlsOpen(false);
             }
         });
 
         document.addEventListener("click", (event) => {
-            if (
-                this.state.viewControlsOpen
-                && this.elements.viewControls
-                && !this.elements.viewControls.contains(event.target)
-            ) {
-                this.setViewControlsOpen(false);
-            }
-
             if (
                 this.state.languageMenuOpen
                 && this.elements.languageMenu
@@ -929,7 +920,6 @@ class BarabanApp {
         });
 
         const onFullscreenChange = () => {
-            this.renderViewControls();
             this.scheduleBoardFit();
             this.scheduleAutoStartZoom();
         };
@@ -1057,11 +1047,18 @@ class BarabanApp {
             goHomeOrBack(this.config.homeUrl || this.config.hubUrl);
         });
 
-        this.elements.viewSettingsBtn?.addEventListener("click", (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            this.setViewControlsOpen(!this.state.viewControlsOpen);
+        this.settingsCard = createSettingsCard({
+            cluster: this.elements.viewControls,
+            toggle: this.elements.viewSettingsBtn,
+            panel: this.elements.viewControlsPanel,
+            onOpenChange: (open) => {
+                if (open) {
+                    this.setLanguageMenuOpen(false);
+                }
+            },
         });
+        bindFullscreenSwitch(this.elements.fullscreenBtn);
+        bindPressFeedback(this.elements.app, PRESS_CONTROLS);
 
         this.elements.zoomOutBtn?.addEventListener("click", () => {
             this.changeZoom(-zoomConfig.stepPercent);
@@ -1073,10 +1070,6 @@ class BarabanApp {
 
         this.elements.zoomLabel?.addEventListener("dblclick", () => {
             this.setZoom(zoomConfig.defaultPercent);
-        });
-
-        this.elements.fullscreenBtn?.addEventListener("click", async () => {
-            await this.toggleFullscreen();
         });
 
         this.elements.languageMenuBtn?.addEventListener("click", (event) => {
@@ -1153,6 +1146,8 @@ class BarabanApp {
         if (!(element instanceof HTMLElement)) {
             return;
         }
+
+        this.closeSettingsCard();
 
         const { focusTarget = null, restoreTarget = null } = options;
         const currentTop = this.modalStack.at(-1);
@@ -1362,14 +1357,20 @@ class BarabanApp {
         watcher.destroy();
     }
 
-    setViewControlsOpen(isOpen) {
-        this.state.viewControlsOpen = Boolean(isOpen);
+    setLanguageMenuOpen(isOpen) {
+        this.state.languageMenuOpen = Boolean(isOpen);
+
+        if (this.state.languageMenuOpen) {
+            this.closeSettingsCard();
+        }
+
         this.renderViewControls();
     }
 
-    setLanguageMenuOpen(isOpen) {
-        this.state.languageMenuOpen = Boolean(isOpen);
-        this.renderViewControls();
+    closeSettingsCard() {
+        if (this.settingsCard?.isOpen) {
+            this.settingsCard.setOpen(false);
+        }
     }
 
     changeZoom(deltaPercent) {
@@ -1515,7 +1516,7 @@ class BarabanApp {
         return document.fullscreenElement || document.webkitFullscreenElement || null;
     }
 
-    async enterFullscreen({ suppressErrors = false } = {}) {
+    async enterFullscreen() {
         try {
             const root = document.documentElement;
 
@@ -1531,27 +1532,7 @@ class BarabanApp {
 
             return true;
         } catch (error) {
-            if (!suppressErrors) {
-                this.toast(this.i18n.fullscreen_failed || this.i18n.view_fullscreen, "danger");
-            }
-
             return false;
-        }
-    }
-
-    async toggleFullscreen() {
-        try {
-            if (!this.fullscreenElement()) {
-                await this.enterFullscreen();
-            } else if (typeof document.exitFullscreen === "function") {
-                await document.exitFullscreen();
-            } else if (typeof document.webkitExitFullscreen === "function") {
-                await document.webkitExitFullscreen();
-            }
-        } catch (error) {
-            this.toast(this.i18n.fullscreen_failed || this.i18n.view_fullscreen, "danger");
-        } finally {
-            this.renderViewControls();
         }
     }
 
@@ -1680,7 +1661,7 @@ class BarabanApp {
 
         this.state.pendingAutoStartZoom = true;
 
-        const fullscreenStarted = await this.enterFullscreen({ suppressErrors: true });
+        const fullscreenStarted = await this.enterFullscreen();
 
         // Fullscreen is granted only during a user gesture, and the hub click does
         // not survive the navigation, so a refused request is handed to the first
@@ -1702,24 +1683,12 @@ class BarabanApp {
             return;
         }
 
-        this.enterFullscreen({ suppressErrors: true });
+        this.enterFullscreen();
         this.state.pendingAutoStartZoom = true;
         this.scheduleAutoStartZoom();
     }
 
     renderViewControls() {
-        if (this.elements.viewControls) {
-            this.elements.viewControls.classList.toggle("is-open", this.state.viewControlsOpen);
-        }
-
-        if (this.elements.viewSettingsBtn) {
-            this.elements.viewSettingsBtn.setAttribute("aria-expanded", this.state.viewControlsOpen ? "true" : "false");
-        }
-
-        if (this.elements.viewControlsPanel) {
-            this.elements.viewControlsPanel.hidden = !this.state.viewControlsOpen;
-        }
-
         this.updateZoomControls();
 
         if (this.elements.languageMenuBtn) {
@@ -1730,17 +1699,6 @@ class BarabanApp {
             this.elements.languageMenu.classList.toggle("is-hidden", !this.state.languageMenuOpen);
             this.elements.languageMenu.classList.toggle("is-open", this.state.languageMenuOpen);
             this.elements.languageMenu.setAttribute("aria-hidden", this.state.languageMenuOpen ? "false" : "true");
-        }
-
-        if (this.elements.fullscreenBtn) {
-            const isFullscreen = Boolean(this.fullscreenElement());
-            const label = isFullscreen
-                ? (this.i18n.view_exit_fullscreen || this.i18n.exit_fullscreen)
-                : (this.i18n.view_fullscreen || this.i18n.fullscreen);
-
-            this.elements.fullscreenBtn.setAttribute("aria-label", label);
-            this.elements.fullscreenBtn.setAttribute("title", label);
-            this.elements.fullscreenBtn.dataset.fullscreenState = isFullscreen ? "exit" : "enter";
         }
     }
 
@@ -2804,6 +2762,38 @@ class BarabanApp {
         }
     }
 
+    createOptionButton(question, option) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.addEventListener("click", async () => {
+            await this.answerQuestion(option.id);
+        });
+
+        const key = document.createElement("span");
+        key.className = "baraban-option__key";
+        key.textContent = option.key ?? "";
+
+        const body = document.createElement("span");
+        body.className = "baraban-option__body";
+
+        if (option.imageUrl) {
+            const image = document.createElement("img");
+            image.className = "baraban-option__image";
+            image.src = option.imageUrl;
+            image.alt = option.text || question.prompt || "";
+            body.appendChild(image);
+        }
+
+        const text = document.createElement("span");
+        text.className = "baraban-option__text";
+        renderRich(text, option.text ?? "", { displayAuto: true });
+
+        body.appendChild(text);
+        button.append(key, body);
+
+        return button;
+    }
+
     renderQuestion() {
         const question = this.state.currentQuestion;
         const isOpen = this.isOpenQuestion(question);
@@ -2916,16 +2906,25 @@ class BarabanApp {
         }
 
         if (this.elements.questionOptions) {
-            this.elements.questionOptions.innerHTML = "";
+            const options = !isOpen && Array.isArray(question.options) ? question.options : [];
+            const drawn = this.optionsQuestion === question
+                && this.elements.questionOptions.childElementCount === options.length;
+
             this.elements.questionOptions.hidden = isOpen;
 
-            if (!isOpen) {
-                const options = Array.isArray(question.options) ? question.options : [];
+            if (!drawn) {
+                this.optionsQuestion = question;
+                this.elements.questionOptions.replaceChildren(
+                    ...options.map((option) => this.createOptionButton(question, option)),
+                );
+            }
 
+            if (!isOpen) {
                 options.forEach((option, optionIndex) => {
-                    const button = document.createElement("button");
-                    button.type = "button";
+                    const button = this.elements.questionOptions.children[optionIndex];
                     button.className = "baraban-option";
+                    button.querySelector(".baraban-option__mark")?.remove();
+
                     if (options.length > 2 && options.length % 2 === 1 && optionIndex === options.length - 1) {
                         button.classList.add("baraban-option--full");
                     }
@@ -2948,31 +2947,6 @@ class BarabanApp {
                     }
 
                     button.disabled = isPending || answerResolved;
-                    button.addEventListener("click", async () => {
-                        await this.answerQuestion(option.id);
-                    });
-
-                    const key = document.createElement("span");
-                    key.className = "baraban-option__key";
-                    key.textContent = option.key ?? "";
-
-                    const body = document.createElement("span");
-                    body.className = "baraban-option__body";
-
-                    if (option.imageUrl) {
-                        const image = document.createElement("img");
-                        image.className = "baraban-option__image";
-                        image.src = option.imageUrl;
-                        image.alt = option.text || question.prompt || "";
-                        body.appendChild(image);
-                    }
-
-                    const text = document.createElement("span");
-                    text.className = "baraban-option__text";
-                    renderRich(text, option.text ?? "", { displayAuto: true });
-
-                    body.appendChild(text);
-                    button.append(key, body);
 
                     const markState = button.classList.contains("is-correct") || button.classList.contains("is-revealed-correct")
                         ? "correct"
@@ -2986,8 +2960,6 @@ class BarabanApp {
                             : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12" /><path d="M18 6 6 18" /></svg>`;
                         button.appendChild(mark);
                     }
-
-                    this.elements.questionOptions.appendChild(button);
                 });
             }
         }

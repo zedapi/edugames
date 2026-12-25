@@ -250,7 +250,7 @@ return [
         'draw' => 'Tablas',
         'aborted' => 'Partida anulada',
         'rating_counting' => 'Calculando tu puntuación...',
-        'rating_was' => 'era :rating',
+        'rating_change' => 'Cambio',
         'rating_none' => 'Esta partida no cambia tu puntuación.',
         'rating_casual' => 'Partida amistosa, así que tu puntuación no cambia.',
         'rating_none_aborted' => 'Sin cambios en la puntuación.',

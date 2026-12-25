@@ -1,5 +1,7 @@
 @import '../css/components/game-view-controls.css';
 @import '../css/components/game-play-topbar.css';
+@import '../css/components/game-settings-panel.css';
+@import '../css/components/game-result.css';
 
 .tk-play {
     --tk-card-scale: 1;
@@ -58,9 +60,6 @@
     --gvc-size: 44px;
     --gvc-size-sm: 44px;
     --gvc-offset-bottom: calc(var(--tk-consent-clearance) + max(12px, env(safe-area-inset-bottom)));
-    /* Below 640px the picker opens as a fixed sheet, so it has to clear the whole
-       cluster the offset above already lifted. */
-    --game-bg-sheet-offset: calc(var(--gvc-offset-bottom) + (var(--gvc-size) * 2) + var(--gvc-gap) + 8px);
 }
 
 .tk-board {
@@ -139,7 +138,7 @@
     padding: 0.2rem 0.75rem;
     border: 1px dashed rgb(var(--tone) / 0.6);
     border-radius: 999px;
-    font-size: 0.62rem;
+    font-size: 0.8125rem;
     font-weight: 800;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -167,7 +166,7 @@
 .tk-card:hover { transform: translateY(-4px); }
 .tk-card:focus-visible { outline: 2px solid rgb(var(--tone)); outline-offset: 3px; }
 
-.tk-card[data-opened="true"] { visibility: hidden; pointer-events: none; }
+.tk-card[data-opened="true"] { visibility: hidden; pointer-events: none; transition: visibility 0s linear 180ms; }
 
 .dark .tk-card {
     background:
@@ -386,6 +385,10 @@
     .tk-card,
     .tk-card__badge {
         transition-duration: 0.01ms;
+    }
+
+    .tk-card[data-opened="true"] {
+        transition-delay: 0s;
     }
 }
 

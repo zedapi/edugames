@@ -505,23 +505,26 @@
                                     <x-menu.icon name="trophy" class="oq-icon" aria-hidden="true" />
                                 </div>
                                 <div class="oq-final-copy">
-                                    <h3>{{ __('online-quiz.live.room_final_title') }}</h3>
+                                    <h3 class="game-result__title">{{ __('online-quiz.live.room_final_title') }}</h3>
                                     <p class="oq-final-reason hidden" id="oqFinalReason"></p>
-                                    <p class="oq-final-suspense hidden" id="oqFinalSuspense"></p>
+                                    <p class="oq-final-suspense game-result__eyebrow hidden" id="oqFinalSuspense"></p>
                                     <p class="oq-final-winnerline hidden" id="oqWinnerText">-</p>
                                 </div>
                             </div>
 
                             <div class="oq-final-feedback hidden" id="oqFinalFeedback"></div>
                             <div id="oqPodium"></div>
-                            <div class="oq-final-actions">
-                                <button class="oq-btn oq-btn-secondary hidden" type="button" data-replay-room>
-                                    <x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />
+                        </div>
+
+                        <div class="oq-final-actions game-result__choices">
+                            <div class="game-result__actions">
+                                <button class="game-result__action game-result__action--main hidden" type="button" data-replay-room>
+                                    <x-menu.icon name="refresh" aria-hidden="true" />
                                     <span>{{ __('online-quiz.live.room_replay') }}</span>
                                 </button>
 
-                                <button id="oqFinalCloseBtn" class="oq-btn oq-btn-primary" type="button">
-                                    <x-menu.icon name="home-solid" class="h-4 w-4" aria-hidden="true" />
+                                <button id="oqFinalCloseBtn" class="game-result__action" type="button">
+                                    <x-menu.icon name="home-solid" aria-hidden="true" />
                                     <span>{{ __('online-quiz.live.room_final_close') }}</span>
                                 </button>
                             </div>
@@ -790,7 +793,7 @@
                 </section>
             </div>
 
-            <div class="view-controls is-collapsed" data-oq-view-controls>
+            <div class="view-controls view-controls--card is-collapsed" data-oq-view-controls>
                 <div class="view-group view-group--primary">
                     <a
                         href="{{ \App\Support\Localization::path('/', app()->getLocale()) }}"
@@ -813,36 +816,13 @@
                     </button>
                 </div>
 
-                <div class="view-controls-panel" id="oqViewControlsPanel" data-oq-view-panel aria-hidden="true" hidden>
-                    <div class="view-group">
-                        <button
-                            type="button"
-                            class="view-btn"
-                            id="oqSoundBtn"
-                            data-sound-state="on"
-                            aria-pressed="true"
-                            aria-label="{{ __('online-quiz.js.sound_on') }}"
-                            title="{{ __('online-quiz.js.sound_on') }}"
-                        >
-                            <x-menu.icon name="volume-high" class="sound-icon sound-icon--on" aria-hidden="true" />
-                            <x-menu.icon name="volume-off" class="sound-icon sound-icon--off" aria-hidden="true" />
-                        </button>
-                        <button
-                            type="button"
-                            class="view-btn"
-                            data-oq-settings
-                            aria-haspopup="dialog"
-                            aria-label="{{ __('online-quiz.live.settings_title') }}"
-                            title="{{ __('online-quiz.live.settings_title') }}"
-                        >
-                            <x-menu.icon name="gauge-high" aria-hidden="true" />
-                        </button>
-                    </div>
+                <x-game.settings-card id="oqViewControlsPanel" data-oq-view-panel>
+                    <x-game.settings-switch id="oqSoundBtn" tone="sound" icon="volume-high" icon-off="volume-off" :label="__('game_shell.sound')" checked />
 
-                    <div class="view-group view-group--background" role="group" aria-label="{{ __('game_background.title') }}">
-                        @include('partials.game-background-picker', ['tailwind' => true, 'direction' => 'up'])
-                    </div>
-                </div>
+                    <x-game.settings-action data-oq-settings aria-haspopup="dialog" tone="ground" icon="game" :label="__('game_shell.game_settings')" />
+
+                    <x-game.settings-ground />
+                </x-game.settings-card>
             </div>
         </div>
     </main>

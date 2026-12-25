@@ -1841,10 +1841,6 @@ body.is-tug-result-open .center-line {
   outline: none;
 }
 
-#winnerDisplay {
-  --result-pad-bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--gvc-size) + 12px);
-}
-
 @media (orientation: portrait) and (min-height: 700px) {
   #winnerDisplay {
     align-items: safe end;
@@ -1854,10 +1850,6 @@ body.is-tug-result-open .center-line {
 body.is-tug-result-open .calculator-panel {
   border-color: transparent;
   box-shadow: none;
-}
-
-body.is-tug-result-open .view-controls {
-  --gvc-offset-bottom: max(12px, env(safe-area-inset-bottom));
 }
 
 .primary-btn svg,
@@ -3016,7 +3008,7 @@ html.dark .lang-menu .lang-btn.active {
     margin-inline: auto;
   }
 
-  body:is(.tug-modal-open, .is-tug-result-open) .view-controls {
+  body.tug-modal-open .view-controls {
     --gvc-size: 40px;
     --gvc-size-sm: 40px;
     --gvc-offset-inline: max(8px, env(safe-area-inset-left));
@@ -3027,30 +3019,20 @@ html.dark .lang-menu .lang-btn.active {
     flex-flow: column nowrap;
   }
 
-  body.is-tug-result-open .view-controls {
-    top: auto;
-    bottom: 8px;
-  }
-
-  body:is(.tug-modal-open, .is-tug-result-open) .view-group--primary {
+  body.tug-modal-open .view-group--primary {
     flex-direction: column;
   }
 
-  body:is(.tug-modal-open, .is-tug-result-open) .view-controls--card .view-controls-panel {
+  body.tug-modal-open .view-controls--card .view-controls-panel {
     bottom: 8px;
     left: calc(var(--gvc-offset-inline) + var(--gvc-size) + 8px);
     max-height: calc(100dvh - 16px);
   }
 
-  body:is(.tug-modal-open, .is-tug-result-open) .lang-menu {
+  body.tug-modal-open .lang-menu {
     bottom: 0;
     inset-inline: calc(100% + var(--gvc-gap)) auto;
     transform-origin: bottom left;
-  }
-
-  #winnerDisplay {
-    --result-pad-bottom: 8px;
-    --result-pad-inline: 56px;
   }
 
   .modal-overlay {

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { expandPlayTopbar } from './support/play-topbar.mjs';
+import { expandSettingsCard } from './support/settings-card.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -11,7 +12,7 @@ const QUESTION_COUNT = 10;
 
 const read = (relative) => readFileSync(path.join(ROOT, relative), 'utf8');
 
-const renderBlade = (source) => expandPlayTopbar(source)
+const renderBlade = (source) => expandSettingsCard(expandPlayTopbar(source))
     .replace(/\{!![\s\S]*?!!\}/g, '')
     .replace(/@json\(\\App\\Support\\LegalDocuments[^;]*;/g, "'2026-01-01';")
     .replace(/\{\{\s*__\('([^']+)'[^}]*\}\}/g, '$1')
