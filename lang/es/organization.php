@@ -99,7 +99,7 @@ return [
         'licence_mismatch' => 'Este pago pertenece a otra licencia.',
         'invite_email_mismatch' => 'Esta invitación pertenece a otra dirección de correo. Inicie sesión con la cuenta invitada para aceptarla.',
         'seat_not_held' => 'Este miembro no ocupa una plaza.',
-        'seat_suspended' => 'Esta plaza está suspendida. El propietario o un administrador de la organización puede reanudarla en la lista de miembros.',
+        'seat_suspended' => 'Esta plaza está suspendida. Se puede reanudar en la lista de miembros de la organización.',
         'personal_purchase_blocked' => 'Su organización ya cubre esta cuenta, por lo que no se puede comprar un plan personal.',
         'seat_managed_by_licence' => 'Esta suscripción pertenece a una licencia de organización y se gestiona allí.',
         'join_code_invalid' => 'Ese código no es válido.',
