@@ -48,7 +48,15 @@ class PlanResource extends Resource
     {
         return parent::getEloquentQuery()
             ->with('features')
-            ->withCount(['features', 'subscriptions', 'payments', 'paymentIntents']);
+            ->withCount([
+                'features',
+                'subscriptions',
+                'payments',
+                'paymentIntents',
+                'priceCampaigns',
+                'premiumOfferCampaigns',
+                'premiumOffers',
+            ]);
     }
 
     public static function normalizeFormData(array $data): array

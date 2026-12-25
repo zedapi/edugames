@@ -913,6 +913,7 @@ return [
         'errors' => [
             'delete_has_subscriptions' => 'Bu tarifga obunalar bog\'langani uchun uni o\'chirib bo\'lmaydi. Buning o\'rniga tarifni faolsizlantiring.',
             'delete_has_financial_history' => 'Bu tarifga to\'lovlar yoki promo-kod ishlatishlari bog\'langani uchun uni o\'chirib bo\'lmaydi. Buning o\'rniga tarifni faolsizlantiring.',
+            'delete_has_campaigns' => 'Bu tarifga narx kampaniyasi yoki maxsus taklif bog\'langani uchun uni o\'chirib bo\'lmaydi. Buning o\'rniga tarifni faolsizlantiring.',
         ],
     ],
     'organizations' => [

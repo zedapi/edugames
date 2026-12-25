@@ -913,6 +913,7 @@ return [
         'errors' => [
             'delete_has_subscriptions' => 'This plan cannot be deleted because subscriptions are attached to it. Deactivate the plan instead.',
             'delete_has_financial_history' => 'This plan cannot be deleted because payments or promo code redemptions refer to it. Deactivate the plan instead.',
+            'delete_has_campaigns' => 'This plan cannot be deleted because a price campaign or a special offer refers to it. Deactivate the plan instead.',
         ],
     ],
     'organizations' => [
