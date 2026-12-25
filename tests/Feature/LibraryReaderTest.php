@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\EducationGrade;
+use App\Models\EducationSubject;
 use App\Models\LibraryBook;
+use App\Models\LibraryBookGrade;
 use App\Models\LibraryBookEvent;
 use App\Models\LibraryBookSave;
 use App\Models\LibraryReadingProgress;
@@ -524,4 +527,76 @@ it('keeps the flag-off refusal ahead of binding, the browser guard and the rate 
         ->withHeaders(trustedBrowserApiHeaders())
         ->postJson('/api/v1/library/'.$book->public_id.'/open')
         ->assertOk();
+});
+
+it('shows the subject and class under the reader title', function (): void {
+    $subject = EducationSubject::query()->create(['name' => 'Adabiyot', 'slug' => 'adabiyot-kontekst', 'is_active' => true]);
+    $grade = EducationGrade::query()->create(['number' => 5, 'code' => 'kontekst-5', 'name' => '5-sinf', 'is_active' => true]);
+    $book = readerBook(['subject_id' => $subject->getKey()]);
+    LibraryBookGrade::query()->create(['book_id' => $book->getKey(), 'grade_id' => $grade->getKey(), 'grade_number' => 5]);
+
+    $this->actingAs(User::factory()->create())
+        ->get('/uz/library/'.$book->active_slug.'/read')
+        ->assertOk()
+        ->assertSee('<p class="lr-context" title="Adabiyot · 5-sinf">Adabiyot · 5-sinf</p>', false);
+});
+
+it('renders no context line for a book without a subject and a class', function (): void {
+    $book = readerBook();
+
+    $this->actingAs(User::factory()->create())
+        ->get('/uz/library/'.$book->active_slug.'/read')
+        ->assertOk()
+        ->assertDontSee('lr-context', false);
+});
+
+it('bounds the page slider to the guest preview and to the book for an account', function (): void {
+    config()->set('edugames.library.guest_preview.enabled', true);
+    config()->set('edugames.library.guest_preview.pages', 5);
+    $book = readerBook();
+
+    $slider = fn (string $html): string => preg_match('/<input type="range"[^>]*?max="(\d+)"/', $html, $found) === 1 ? $found[1] : '';
+
+    expect($slider($this->get('/uz/library/'.$book->active_slug.'/read')->assertOk()->getContent()))->toBe('5')
+        ->and($slider($this->actingAs(User::factory()->create())->get('/uz/library/'.$book->active_slug.'/read')->assertOk()->getContent()))->toBe('40');
+});
+
+it('hides the page slider for a one-page book', function (): void {
+    $single = readerBook(['pages_count' => 1]);
+    $many = readerBook();
+    $account = User::factory()->create();
+
+    $hidden = fn (string $html): int => preg_match('/<input type="range"[^>]*\shidden\s*>/', $html);
+
+    expect($hidden($this->actingAs($account)->get('/uz/library/'.$single->active_slug.'/read')->assertOk()->getContent()))->toBe(1)
+        ->and($hidden($this->actingAs($account)->get('/uz/library/'.$many->active_slug.'/read')->assertOk()->getContent()))->toBe(0);
+});
+
+it('gathers several unsorted classes into one range and keeps the name of an unnumbered one', function (): void {
+    $subject = EducationSubject::query()->create(['name' => 'Adabiyot', 'slug' => 'adabiyot-sinflar', 'is_active' => true]);
+    $book = readerBook(['subject_id' => $subject->getKey()]);
+
+    foreach ([[11, '11-sinf'], [7, '7-sinf'], [null, 'Tayyorlov'], [5, '5-sinf'], [6, '6-sinf']] as $index => [$number, $name]) {
+        $grade = EducationGrade::query()->create(['number' => $number, 'code' => 'sinflar-'.$index, 'name' => $name, 'is_active' => true]);
+        LibraryBookGrade::query()->create(['book_id' => $book->getKey(), 'grade_id' => $grade->getKey(), 'grade_number' => $number]);
+    }
+
+    $this->actingAs(User::factory()->create())
+        ->get('/uz/library/'.$book->active_slug.'/read')
+        ->assertOk()
+        ->assertSee('<p class="lr-context" title="Adabiyot · 5–7, 11-sinf, Tayyorlov">', false);
+});
+
+it('renders the hooks the reader script drives', function (): void {
+    $book = readerBook();
+
+    $html = $this->actingAs(User::factory()->create())
+        ->get('/uz/library/'.$book->active_slug.'/read')
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain('data-reader-range')
+        ->toContain('data-reader-more-toggle')
+        ->toMatch('/\sdata-reader-more>/')
+        ->toMatch('/<a [^>]*data-reader-close\s+aria-label="Yopish">/');
 });

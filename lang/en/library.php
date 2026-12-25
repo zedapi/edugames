@@ -112,6 +112,7 @@ return [
         'fullscreen' => 'Full screen',
         'spread' => 'Two pages at a time',
         'single' => 'One page at a time',
+        'more' => 'More tools',
         'sound_on' => 'Page-turn sound on',
         'sound_off' => 'Page-turn sound off',
         'loading' => 'Loading page',
