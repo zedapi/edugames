@@ -250,7 +250,7 @@ return [
         'draw' => 'Durang',
         'aborted' => 'O\'yin bekor qilindi',
         'rating_counting' => 'Reytingingiz hisoblanmoqda...',
-        'rating_was' => ':rating edi',
+        'rating_change' => 'O\'zgarish',
         'rating_none' => 'Bu o\'yin reytingingizni o\'zgartirmaydi.',
         'rating_casual' => 'Do\'stona o\'yin, shuning uchun reytingingiz o\'zgarmaydi.',
         'rating_none_aborted' => 'Reyting o\'zgarmadi.',

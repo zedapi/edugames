@@ -1,5 +1,6 @@
 import './base.css';
 import './learning.css';
+import '../css/components/game-result.css';
 import {Chess} from 'chess.js';
 import {createBoard, START_FEN} from './board.js';
 import {createEngine} from './engine.js';
@@ -7,8 +8,9 @@ import {ANALYSIS, chooseMove, levelConfig, lineScore} from './bot-policy.js';
 import {explainMove, explainRefusal} from './coach.js';
 import {isSoundEnabled, playSound, setSoundEnabled, soundForMove} from './sound.js';
 import {createMoveList, createPlayShell, strip, coachCard} from './play-shell.js';
-import {bootData, closeDialog, h, icon, learningStrings, openDialog, translator} from './dom.js';
+import {bootData, dialogIsOpen, h, icon, learningStrings, translator} from './dom.js';
 import {createEvalBar} from './evalbar.js';
+import {createResultWindow} from '../js/lib/result-window.js';
 
 const DANGER_LOSS = 200;
 const SLOW_MOVE_MS = 5000;
@@ -71,6 +73,19 @@ function mountGame(mount) {
     const takeButton = h('button', {type: 'button', class: 'chess-btn', disabled: true}, icon('undo'), t('bot.take_back'));
     const newButton = h('button', {type: 'button', class: 'chess-btn chess-btn--primary'}, icon('play-circle'), t('bot.new_game'));
     const reviewButton = h('button', {type: 'button', class: 'chess-btn'}, icon('ranking-star'), t('bot.review'));
+
+    const resultRoot = document.getElementById('chessResult');
+    const resultWindow = createResultWindow(resultRoot, {
+        confetti: true,
+        layerAbove: dialogIsOpen,
+        onClose: () => reviewButton.focus({preventScroll: true}),
+    });
+    resultRoot?.querySelector('[data-chess-new]').addEventListener('click', () => window.location.reload());
+    resultRoot?.querySelector('[data-chess-review]').addEventListener('click', () => {
+        resultWindow.close();
+        reviewButton.focus({preventScroll: true});
+        openReview();
+    });
 
     function renderActions() {
         shell.actions.replaceChildren();
@@ -224,26 +239,11 @@ function mountGame(mount) {
         const heading = result === 'draw' ? t('bot.result.draw') : playerWon ? t('bot.result.win') : t('bot.result.loss');
         showCard(coachCard({icon: playerWon ? 'trophy' : 'info', title: heading, text, variant: playerWon ? 'good' : ''}));
 
-        const dialog = h(
-            'dialog',
-            {class: 'chess-dialog', 'aria-labelledby': 'chess-result-title'},
-            h('h2', {class: 'chess-dialog__title', id: 'chess-result-title'}, heading),
-            h('p', {class: 'chess-dialog__text'}, text),
-            h(
-                'div',
-                {class: 'chess-dialog__buttons'},
-                h('button', {type: 'button', class: 'chess-btn chess-btn--primary', onClick: () => window.location.reload()}, icon('play-circle'), t('bot.new_game')),
-                h('button', {type: 'button', class: 'chess-btn', onClick: () => {
-                    closeDialog(dialog);
-                    openReview();
-                }}, icon('ranking-star'), t('bot.review')),
-                h('button', {type: 'button', class: 'chess-btn', onClick: () => window.location.assign(setupUrl)}, icon('arrow-left'), t('bot.change_level')),
-                h('button', {type: 'button', class: 'chess-btn', onClick: () => closeDialog(dialog)}, icon('x'), t('bot.close')),
-            ),
-        );
-        dialog.addEventListener('close', () => dialog.remove());
-        document.body.append(dialog);
-        openDialog(dialog);
+        resultWindow?.open({
+            tone: result === 'draw' ? 'finished' : playerWon ? 'won' : 'lost',
+            title: heading,
+            message: text,
+        });
     }
 
     function applyMove(move, by) {

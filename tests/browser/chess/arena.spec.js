@@ -49,10 +49,10 @@ test('four accounts play an arena and the standings equal the stored rows', asyn
         await white.locator('dialog[open] [data-confirm]').click();
     }
     for (const page of pages) {
-        await expect(page.locator('dialog.chess-result[open]')).toBeVisible({ timeout: 30_000 });
-        await expect(page.locator('dialog.chess-result .chess-result__rating-new, dialog.chess-result .chess-result__rating-note').first()).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('#chessResult:not([hidden])')).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('#chessResult [data-result-fact-item="rating"], #chessResult .chess-end__note').first()).toBeVisible({ timeout: 30_000 });
     }
-    await expect(pages.find((page) => byColor.get(page) === 'black').locator('dialog.chess-result h2')).toHaveText('Siz yutdingiz');
+    await expect(pages.find((page) => byColor.get(page) === 'black').locator('#chessResult h2')).toHaveText('Siz yutdingiz');
 
     const viewer = pages[0];
     await viewer.goto(`${BASE}/uz/games/chess/arena/${arenaId}`);

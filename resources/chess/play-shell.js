@@ -1,5 +1,6 @@
 import {h, icon} from './dom.js';
 import {createWideView} from './wide-view.js';
+import {bindPressFeedback} from '../js/lib/press-feedback.js';
 
 export function createMoveList(container, t) {
     function render(sans, lastIndex) {
@@ -65,6 +66,7 @@ export function createPlayShell(options) {
     );
 
     mount.replaceChildren(root);
+    bindPressFeedback(actions, '.chess-btn');
     root.insertBefore(wideNote, actions);
     wideNote.style.gridArea = 'actions';
     wideNote.style.margin = '0 0.75rem';
