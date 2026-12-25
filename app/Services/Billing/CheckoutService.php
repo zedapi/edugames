@@ -1503,7 +1503,10 @@ class CheckoutService
         }
 
         $cardToken = $method->card_token;
-        $intent->forceFill(['metadata' => array_merge((array) $intent->metadata, ['charge_attempted_at' => now()->toIso8601String()])])->save();
+        $intent->forceFill([
+            'metadata' => array_merge((array) $intent->metadata, ['charge_attempted_at' => now()->toIso8601String()]),
+            'expires_at' => now()->addHours(self::CARD_CHARGE_STALE_AFTER_HOURS + 24),
+        ])->save();
         $charge = $this->cardTokenGateway->payByToken($cardToken, (int) $quote['amount_after_minor'], $intent->public_id);
 
         if ($charge['outcome'] === ClickCardTokenGateway::OUTCOME_FAILED) {
@@ -1513,16 +1516,16 @@ class CheckoutService
             return $this->paidCardOrderOrRefuse($intent, $charge);
         }
 
-        if ($charge['outcome'] === ClickCardTokenGateway::OUTCOME_PENDING) {
-            return $this->holdPendingCharge($intent, $charge)
-                ? $this->cardOrderResult($intent, 'pending')
-                : $this->paidCardOrderOrRefuse($intent, $charge);
-        }
-
         try {
+            if ($charge['outcome'] === ClickCardTokenGateway::OUTCOME_PENDING) {
+                return $this->holdPendingCharge($intent, $charge)
+                    ? $this->cardOrderResult($intent, 'pending')
+                    : $this->paidCardOrderOrRefuse($intent, $charge);
+            }
+
             $this->settleTokenCharge($intent, (string) $charge['payment_id'], $this->safeCardChargePayload($charge));
         } catch (\Throwable $exception) {
-            if (! PaymentIntent::query()->whereKey($intent->getKey())->chargeHeld()->exists()) {
+            if (! PaymentIntent::query()->whereKey($intent->getKey())->chargeUnsettled()->exists()) {
                 throw $exception;
             }
 
@@ -1566,8 +1569,7 @@ class CheckoutService
             ->where('provider_id', $this->resolveProviderRow('click_card')->getKey())
             ->whereNull('metadata->renewal_origin')
             ->where(fn (Builder $known) => $known
-                ->where(fn (Builder $held) => $held->chargeHeld())
-                ->orWhere(fn (Builder $sent) => $sent->unansweredCardPurchase()->where('status', 'pending'))
+                ->where(fn (Builder $unsettled) => $unsettled->chargeUnsettled())
                 ->orWhere(fn (Builder $paid) => $paid->where('status', 'paid')
                     ->where('confirmed_at', '>=', now()->subMinutes(self::CARD_REPEAT_PURCHASE_WINDOW_MINUTES))
                     ->whereHas('payment', fn (Builder $payment) => $payment->where('status', PaymentStatus::Paid->value))))
@@ -4245,7 +4247,7 @@ class CheckoutService
         if (PaymentIntent::query()
             ->where('user_id', $intent->user_id)
             ->whereNull('organization_subscription_id')
-            ->chargeHeld()
+            ->chargeUnsettled()
             ->exists()) {
             return true;
         }

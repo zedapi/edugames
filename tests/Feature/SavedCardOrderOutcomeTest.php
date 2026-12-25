@@ -573,6 +573,21 @@ it('locks a cancelled order in the settlement order and sends the notice after t
         ->and($noticeLevels)->toBe([$baseline]);
 });
 
+it('locks the payment before the order when the direct answer ends or holds a purchase', function (int $paymentStatus, string $status): void {
+    savedCardGateway(savedCardAnswer($paymentStatus));
+
+    $statements = RowLockQueryLog::capture(fn () => payWithSavedCard($this->buyer));
+    $tables = collect(RowLockQueryLog::locked($statements))
+        ->map(fn (string $sql): string => preg_match('/from "(payments|payment_intents)"/', $sql, $match) === 1 ? $match[1] : '')
+        ->filter()
+        ->unique()
+        ->values()
+        ->all();
+
+    expect($tables)->toBe(['payments', 'payment_intents'])
+        ->and(savedCardOrders($this->buyer)->sole()->status)->toBe($status);
+})->with(['refused' => [-1, 'failed'], 'held' => [1, 'pending']]);
+
 it('never asks the provider about a cancelled order, even one still marked as held', function (): void {
     savedCardGateway(savedCardAnswer(1));
     payWithSavedCard($this->buyer)->assertOk()->assertJsonPath('status', 'pending');
@@ -709,7 +724,7 @@ function payAndLoseTheOutcome(User $user, array $extra = []): PaymentIntent
         }
     });
 
-    payWithSavedCard($user, extra: $extra)->assertStatus(500);
+    payWithSavedCard($user, extra: $extra)->assertOk()->assertJsonPath('status', 'pending');
     $armed = false;
 
     return savedCardOrders($user)->sole();
@@ -773,14 +788,45 @@ it('settles a purchase whose outcome was never recorded and does not charge it a
         ->and(savedCardPaymentRequests())->toBe(1);
 });
 
-it('charges again once an unanswered purchase has expired', function (): void {
+it('answers a charge whose outcome could not be stored as pending and reports the failure', function (int $paymentStatus): void {
+    Exceptions::fake();
+    savedCardGateway(savedCardAnswer($paymentStatus));
+    Subscription::creating(fn () => throw new RuntimeException('activation store unavailable'));
+
+    $order = payAndLoseTheOutcome($this->buyer);
+
+    Exceptions::assertReported(RuntimeException::class);
+    expect($order->status)->toBe('pending')
+        ->and(data_get($order->metadata, 'charge_pending'))->toBeNull();
+})->with(['still processing' => 1, 'taken' => 2]);
+
+it('does not charge an unanswered purchase again before its three days are over', function (): void {
     savedCardGateway(savedCardAnswer(1));
     $order = payAndLoseTheOutcome($this->buyer);
+
+    foreach ([2, 69] as $hours) {
+        $this->travel($hours)->hours();
+        $this->artisan('billing:expire-pending')->assertExitCode(0);
+        payWithSavedCard($this->buyer)->assertOk()->assertJsonPath('status', 'pending')
+            ->assertJsonPath('redirect_url', fn (string $url): bool => str_contains($url, $order->public_id));
+    }
+    $order->fresh()->forceFill(['status' => 'expired'])->save();
+    payWithSavedCard($this->buyer)->assertOk()->assertJsonPath('status', 'pending');
+    expect(savedCardPaymentRequests())->toBe(1);
+
+    $this->travel(2)->hours();
+    payWithSavedCard($this->buyer)->assertOk();
+    expect(savedCardPaymentRequests())->toBe(2);
+});
+
+it('shows an unanswered purchase as being processed, not as expired', function (): void {
+    savedCardGateway(savedCardAnswer(1));
+    $order = payAndLoseTheOutcome($this->buyer);
+    $hosted = app(CheckoutService::class)->createIntent($this->buyer, 'premium', 'click', null)['intent']->fresh();
     $order->forceFill(['status' => 'expired'])->save();
 
-    payWithSavedCard($this->buyer)->assertOk();
-
-    expect(savedCardPaymentRequests())->toBe(2);
+    expect(app(CheckoutService::class)->returnState($order->fresh()))->toBe('pending')
+        ->and(app(CheckoutService::class)->isResumable($hosted))->toBeFalse();
 });
 
 it('fails an unanswered purchase the provider never saw and stops counting it', function (): void {
