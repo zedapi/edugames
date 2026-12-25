@@ -8,6 +8,7 @@ use App\Models\Profile;
 use App\Models\User;
 use App\Services\Media\MediaUploadService;
 use App\Support\ImageMemoryBudget;
+use App\Support\MediaAssetReferences;
 use App\Support\UploadPolicy;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
@@ -563,8 +564,11 @@ class ProfileAvatarService
                 return $profile->fresh(['avatar', 'country']) ?? throw new ModelNotFoundException;
             });
         } catch (\Throwable $e) {
-            $this->mediaUploads->deleteAssetFile($asset);
-            $asset->forceDelete();
+            MediaAssetReferences::purge(
+                $asset,
+                fn (MediaAsset $row) => $this->mediaUploads->deleteAssetFile($row),
+                withOtherColumns: true,
+            );
 
             throw $e;
         }
