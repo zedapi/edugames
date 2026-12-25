@@ -9,6 +9,7 @@ const Redis = require("ioredis");
 const { Server } = require("socket.io");
 const { parseSignedSocketToken, sameSocketIdentity } = require("./lib/socket-token.cjs");
 const { clientIpFromHandshake } = require("./lib/client-ip.cjs");
+const { TOO_MANY_CONNECTIONS, admitSocket, resolveSocketsPerIdentity } = require("./lib/socket-cap.cjs");
 const protocol = require("./lib/chess/protocol.cjs");
 const G = require("./lib/chess/game.cjs");
 const matchmaker = require("./lib/chess/matchmaker.cjs");
@@ -95,6 +96,7 @@ function buildConfig(env) {
     redisDb: toInt(env.REDIS_DB, 0, 0, 15),
     redisTimeoutMs: toInt(env.REDIS_TIMEOUT_MS, 1500, 200, 10000),
     trustedProxyHops: toInt(env.CHESS_TRUSTED_PROXY_HOPS, 1, 0, 10),
+    maxSocketsPerIdentity: resolveSocketsPerIdentity(env.CHESS_MAX_SOCKETS_PER_IDENTITY),
     laravelTimeoutMs: toInt(env.CHESS_LARAVEL_TIMEOUT_MS, 5000, 200, 30000),
     timing: {
       ...TIMING,
@@ -250,6 +252,11 @@ function createChessServer(cfg, deps) {
     const claims = payload ? readClaims(payload) : null;
     if (!claims) {
       next(new Error("unauthorized"));
+      return;
+    }
+    if (!admitSocket(io, socket, claims, cfg.maxSocketsPerIdentity)) {
+      log("auth", "too many connections uid=" + claims.uid);
+      next(new Error(TOO_MANY_CONNECTIONS));
       return;
     }
     socket.data.claims = claims;
@@ -1368,10 +1375,6 @@ function createChessServer(cfg, deps) {
     const claims = socket.data.claims;
     let user = getUser(claims.uid);
     if (!user) user = newUser(claims);
-    if (user.sockets.size >= 10) {
-      socket.disconnect(true);
-      return;
-    }
     socket.data.uid = claims.uid;
     socket.data.exp = claims.exp;
     socket.data.lobby = null;

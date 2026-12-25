@@ -19,6 +19,11 @@ const {
   authorizeSupportTicket,
 } = require("./lib/socket-token.cjs");
 const { clientIpFromHandshake } = require("./lib/client-ip.cjs");
+const {
+  TOO_MANY_CONNECTIONS,
+  admitSocket,
+  resolveSocketsPerIdentity,
+} = require("./lib/socket-cap.cjs");
 const { textOf } = require("./lib/client-text.cjs");
 const { createSocketHandler } = require("./lib/socket-handler.cjs");
 const {
@@ -367,6 +372,9 @@ const cfg = {
   redisDb: toInt(process.env.REDIS_DB, 0, 0, 15),
   redisTimeout: toFloat(process.env.REDIS_TIMEOUT, 1.5, 0.2, 10),
   trustedProxyHops: toInt(process.env.GAME_ONLINE_TRUSTED_PROXY_HOPS, 1, 0, 10),
+  maxSocketsPerIdentity: resolveSocketsPerIdentity(
+    process.env.GAME_ONLINE_MAX_SOCKETS_PER_IDENTITY,
+  ),
 };
 
 if (cfg.corsOrigins.length === 0) {
@@ -3722,6 +3730,12 @@ io.use(function (socket, next) {
       if (!active) {
         console.error("[online-game:auth] session inactive uid=" + (Number(verified.session.uid) || 0));
         next(new Error("unauthorized"));
+        return;
+      }
+
+      if (!admitSocket(io, socket, verified.session, cfg.maxSocketsPerIdentity)) {
+        console.error("[online-game:auth] too many connections uid=" + (Number(verified.session.uid) || 0));
+        next(new Error(TOO_MANY_CONNECTIONS));
         return;
       }
 

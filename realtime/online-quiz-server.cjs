@@ -15,6 +15,11 @@ const {
   sessionIsActive,
 } = require("./lib/socket-token.cjs");
 const { clientIpFromHandshake } = require("./lib/client-ip.cjs");
+const {
+  TOO_MANY_CONNECTIONS,
+  admitSocket,
+  resolveSocketsPerIdentity,
+} = require("./lib/socket-cap.cjs");
 const { textOf } = require("./lib/client-text.cjs");
 const { createSocketHandler } = require("./lib/socket-handler.cjs");
 const {
@@ -479,6 +484,7 @@ const cfg = {
   redisDb: toInt(process.env.REDIS_DB, 0, 0, 15),
   redisTimeoutMs: toInt(process.env.REDIS_TIMEOUT_MS, 1500, 200, 10000),
   trustedProxyHops: toInt(process.env.ONLINE_QUIZ_TRUSTED_PROXY_HOPS, 1, 0, 10),
+  maxSocketsPerIdentity: resolveSocketsPerIdentity(process.env.ONLINE_QUIZ_MAX_SOCKETS_PER_IDENTITY),
   maxRoomsPerIdentity: toInt(process.env.ONLINE_QUIZ_MAX_ROOMS_PER_IDENTITY, 1, 1, 20),
   maxRooms: toInt(process.env.ONLINE_QUIZ_MAX_ROOMS, 500, 1, 20000),
   maxPlayersPerRoom: toInt(process.env.ONLINE_QUIZ_MAX_PLAYERS_PER_ROOM, 100, 2, 1000),
@@ -1987,6 +1993,12 @@ io.use((socket, next) => {
       if (!active) {
         console.error("[online-quiz:auth] session inactive uid=" + (Number(session.uid) || 0));
         next(new Error("unauthorized"));
+        return;
+      }
+
+      if (!admitSocket(io, socket, session, cfg.maxSocketsPerIdentity)) {
+        console.error("[online-quiz:auth] too many connections uid=" + (Number(session.uid) || 0));
+        next(new Error(TOO_MANY_CONNECTIONS));
         return;
       }
 

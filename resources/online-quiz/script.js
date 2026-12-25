@@ -43,6 +43,8 @@
     connected: false,
     tokenRotationTimer: null,
     tokenRotationFailures: 0,
+    refusedReconnectTimer: null,
+    refusedReconnectCount: 0,
     seatRetryTimer: null,
     seatRetryCount: 0,
     joining: false,
@@ -1745,6 +1747,23 @@
       applySocketToken(token);
       state.socket.connect();
     } catch (_) {}
+  }
+
+  function clearRefusedReconnect() {
+    clearTimeout(state.refusedReconnectTimer);
+    state.refusedReconnectTimer = null;
+    state.refusedReconnectCount = 0;
+  }
+
+  function scheduleRefusedReconnect() {
+    var socket = state.socket;
+    if (!socket || socket.active) return;
+    clearTimeout(state.refusedReconnectTimer);
+    var delay = Math.min(60000, 5000 * Math.pow(2, state.refusedReconnectCount));
+    state.refusedReconnectCount += 1;
+    state.refusedReconnectTimer = setTimeout(function () {
+      if (state.socket === socket && !socket.connected) socket.connect();
+    }, delay * (1 + Math.random()));
   }
 
   function emitAck(eventName, payload, timeoutMs) {
@@ -7760,6 +7779,7 @@
 
     state.socket.on("connect", function () {
       state.connected = true;
+      clearRefusedReconnect();
       setConnState("online", tr("status_connected"));
       var marker = pendingCreateAttempt();
       Promise.resolve()
@@ -7799,7 +7819,10 @@
     state.socket.on("connect_error", async function (err) {
       var msg = String(err && err.message ? err.message : "").trim();
       setConnState("error", msg ? tr("status_connection_issue") : tr("status_connection_issue"));
-      if (!isUnauthorizedSocketError(err)) return;
+      if (!isUnauthorizedSocketError(err)) {
+        scheduleRefusedReconnect();
+        return;
+      }
       try {
         var token = await refreshToken();
         if (!token || !state.socket) return;

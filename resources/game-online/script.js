@@ -85,6 +85,8 @@
     sessionExpiredNotified: false,
     tokenRotationTimer: null,
     tokenRotationFailures: 0,
+    refusedReconnectTimer: null,
+    refusedReconnectCount: 0,
     pendingInviteToken: String(cfg.inviteToken || "").trim(),
     pendingInviteMeta: null,
     inviteData: null,
@@ -6035,6 +6037,23 @@
     }, 350);
   }
 
+  function clearRefusedReconnect() {
+    clearTimeout(state.refusedReconnectTimer);
+    state.refusedReconnectTimer = null;
+    state.refusedReconnectCount = 0;
+  }
+
+  function scheduleRefusedReconnect() {
+    var socket = state.socket;
+    if (!socket || socket.active) return;
+    clearTimeout(state.refusedReconnectTimer);
+    var delay = Math.min(60000, 5000 * Math.pow(2, state.refusedReconnectCount));
+    state.refusedReconnectCount += 1;
+    state.refusedReconnectTimer = setTimeout(function () {
+      if (state.socket === socket && !socket.connected) socket.connect();
+    }, delay * (1 + Math.random()));
+  }
+
   function requestHostSubjects() {
     if (!els.subjectSelect) return;
     if (!state.socket || !state.socket.connected || !state.authenticated)
@@ -6124,6 +6143,7 @@
       showAlert("", "");
       state.sessionExpiredNotified = false;
       state.originFallbackTried = false;
+      clearRefusedReconnect();
       if (state.spectatorMode) {
         resolvePendingWatchToken();
       } else {
@@ -6176,6 +6196,7 @@
         }
       } else {
         setConnectionState("connecting", "Realtime serverga ulanmoqda");
+        scheduleRefusedReconnect();
       }
     });
 

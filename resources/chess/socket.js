@@ -7,6 +7,8 @@ const REFRESH_RETRY_MS = 10000;
 const UNAVAILABLE_AFTER_MS = 20000;
 const ACK_TIMEOUT_MS = 8000;
 const UNAUTHORIZED_LIMIT = 3;
+const REFUSED_BASE_MS = 2500;
+const REFUSED_MAX_MS = 60000;
 
 let shared = null;
 
@@ -27,6 +29,7 @@ function createConnection(boot) {
     let unavailableTimer = null;
     let reconnectTimer = null;
     let unauthorizedCount = 0;
+    let refusedCount = 0;
     let closed = false;
     let expiresIn = 300;
 
@@ -117,7 +120,7 @@ function createConnection(boot) {
         }, UNAVAILABLE_AFTER_MS);
     }
 
-    function retryLater() {
+    function retryLater(delay = backoff(unauthorizedCount)) {
         clearTimeout(reconnectTimer);
         if (closed) {
             return;
@@ -126,7 +129,7 @@ function createConnection(boot) {
             if (!closed && socket && !socket.connected) {
                 socket.connect();
             }
-        }, backoff(unauthorizedCount));
+        }, delay);
     }
 
     function dispatch(event, args) {
@@ -156,6 +159,7 @@ function createConnection(boot) {
         socket.on('connect', () => {
             lostAt = 0;
             unauthorizedCount = 0;
+            refusedCount = 0;
             clearTimeout(unavailableTimer);
             setStatus('connected');
             scheduleRefresh(Math.max(5000, expiresIn * 1000 * REFRESH_SHARE));
@@ -184,7 +188,8 @@ function createConnection(boot) {
                 }
                 retryLater();
             } else if (!socket.active) {
-                retryLater();
+                refusedCount += 1;
+                retryLater(backoff(refusedCount, REFUSED_BASE_MS, REFUSED_MAX_MS));
             }
         });
 
