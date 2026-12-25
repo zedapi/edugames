@@ -59,7 +59,7 @@ export function trapDialogFocus(dialog, { onEscape = null, initialFocus = null, 
     acquireBodyScrollLock();
 
     const handleKeydown = (event) => {
-        if (paused?.()) {
+        if (paused?.(event)) {
             return;
         }
 

@@ -21,6 +21,7 @@
 }
 
 html.dark .view-controls.view-controls--card,
+.view-controls.view-controls--card[data-card-theme="dark"],
 html.dark .tug-audio-drawer--card {
   --gvc-surface: var(--color-gray-800, #1d2939);
   --gvc-surface-strong: var(--color-gray-800, #1d2939);
@@ -123,6 +124,10 @@ html.dark .tug-audio-drawer--card {
 .view-controls--card .game-settings__tile svg {
   width: 20px;
   height: 20px;
+}
+
+.view-controls--card .game-settings__tile--sound {
+  --settings-tone: var(--settings-tone-sound);
 }
 
 .view-controls--card .game-settings__tile--size {
@@ -422,6 +427,28 @@ html.dark .tug-audio-drawer--card {
 
 .view-controls--card .view-controls-panel .game-settings__stepper .view-btn:focus-visible {
   outline-offset: -3px;
+}
+
+.view-controls.view-controls--card .view-controls-panel[hidden],
+.view-controls--card .view-group[hidden],
+.view-controls--card .game-settings__row[hidden] {
+  display: none;
+}
+
+.view-controls--card .game-settings__row[aria-checked="true"] .game-settings__off,
+.view-controls--card .game-settings__row[aria-checked="false"] .game-settings__on:has(+ .game-settings__off) {
+  display: none;
+}
+
+.view-controls--card .game-settings__chevron {
+  display: grid;
+  flex: none;
+  color: var(--settings-second);
+}
+
+.view-controls--card .game-settings__chevron svg {
+  width: 18px;
+  height: 18px;
 }
 
 @media (min-width: 390px) and (max-width: 401.98px) {

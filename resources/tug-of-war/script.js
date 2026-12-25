@@ -7,15 +7,16 @@ import {
   createPromptHistory,
   digitRange,
 } from "../js/lib/math-prompts.js";
+import { copyText } from "../js/lib/copy-link.js";
+import { bindPressFeedback } from "../js/lib/press-feedback.js";
 import { createResultWindow, ignoreEarlyPresses } from "../js/lib/result-window.js";
+import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-card.js";
 import {
   RESULT_OUTBOX_STORAGE_KEY,
   SETTINGS_STORAGE_KEY,
 } from "./storage-keys.js";
 
 const MIN_TARGET_CSS_PX = 24;
-const OPEN_CONTROLS =
-  '.view-controls [aria-expanded="true"], .tug-audio-trigger[aria-expanded="true"]';
 const ANSWER_CONTROLS = ".quiz-btn, .key-btn, .compare-btn";
 const RESULT_GUARD_MS = 600;
 const SIDEWAYS_PHONE_QUERY =
@@ -123,7 +124,6 @@ class TugOfWarGame {
       volumeMaxPercent: this.config.audio.maxPercent,
       isMuted: this.getSavedMuteState(),
       musicActive: false,
-      viewControlsOpen: false,
       pendingAutoStartZoom: false,
 
       questionsLoaded: false,
@@ -304,28 +304,11 @@ class TugOfWarGame {
       zoomInBtn: document.getElementById("zoomInBtn"),
       zoomLabel: document.getElementById("zoomLabel"),
       fullscreenBtn: document.getElementById("fullscreenBtn"),
-      settingsCloseBtn: document.getElementById("settingsCloseBtn"),
     };
     this.resultWindow = createResultWindow(
       document.getElementById("winnerDisplay"),
-      {
-        layerAbove: () => document.querySelector(OPEN_CONTROLS) !== null,
-        beside: () => [
-          ...document.querySelectorAll("#homeBtn, #viewSettingsBtn, #langToggle"),
-        ],
-        pressGuardMs: RESULT_GUARD_MS,
-      },
+      { pressGuardMs: RESULT_GUARD_MS },
     );
-    if (this.elements.viewControls) {
-      ignoreEarlyPresses(
-        this.elements.viewControls,
-        () =>
-          this.resultWindow?.isOpen
-            ? performance.now() - this.resultOpenedAt
-            : Infinity,
-        RESULT_GUARD_MS,
-      );
-    }
     const gate = document.querySelector("[data-guest-gate]");
     if (gate) {
       ignoreEarlyPresses(
@@ -466,19 +449,7 @@ class TugOfWarGame {
       this.bindTouchActivation(btn);
     });
 
-    this.elements.gameBoard?.addEventListener("click", (event) => {
-      const button = event.target.closest?.(ANSWER_CONTROLS);
-      if (!button || button.disabled || this.prefersReducedMotion()) return;
-
-      button.animate(
-        [
-          { scale: 1, filter: "brightness(1)" },
-          { scale: 0.93, filter: "brightness(0.94)", offset: 0.4 },
-          { scale: 1, filter: "brightness(1)" },
-        ],
-        { duration: 180, easing: "ease-out" },
-      );
-    }, true);
+    bindPressFeedback(this.elements.gameBoard, ANSWER_CONTROLS);
 
     const onViewportChange = () => this.scheduleViewportRefresh();
     window.addEventListener("resize", onViewportChange);
@@ -490,11 +461,6 @@ class TugOfWarGame {
       this.shellResizeObserver = new ResizeObserver(onViewportChange);
       this.shellResizeObserver.observe(this.elements.gameShell);
     }
-
-    document.addEventListener("fullscreenchange", () => {
-      this.updateFullscreenIcon();
-      this.applyPendingAutoStartZoom();
-    });
 
     document.addEventListener("languageChanged", () => {
       this.refreshI18nUi();
@@ -569,7 +535,6 @@ class TugOfWarGame {
     this.setupModeUi();
     this.updateVolumeControls();
     this.updateZoomControls();
-    this.updateFullscreenIcon();
 
     if (!this.state.customTeamNames.left) {
       const leftDefault = this.getTeamDefaultName("left");
@@ -1210,10 +1175,21 @@ class TugOfWarGame {
   }
 
   setupViewControls() {
-    this.elements.viewSettingsBtn?.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      this.toggleViewControls();
+    const fromMusicDrawer = (event) =>
+      event.composedPath().some((node) => node.classList?.contains("tug-audio-drawer"));
+
+    this.settingsCard = createSettingsCard({
+      cluster: this.elements.viewControls,
+      toggle: this.elements.viewSettingsBtn,
+      panel: this.elements.viewControlsPanel,
+      keepsOpen: ANSWER_CONTROLS,
+      holdsOpen: (event) =>
+        event.type === "keydown"
+          ? document.body.classList.contains("tug-audio-drawer-open")
+          : fromMusicDrawer(event),
+      onOpenChange: (open) => {
+        if (open) i18n.closeLangMenu?.();
+      },
     });
     this.elements.audioToggleBtn?.addEventListener("click", () =>
       this.toggleMute(),
@@ -1236,29 +1212,12 @@ class TugOfWarGame {
       this.setZoom(this.config.zoom.defaultPercent),
     );
 
-    this.elements.fullscreenBtn?.addEventListener("click", () =>
-      this.toggleFullscreen(),
-    );
-    this.elements.settingsCloseBtn?.addEventListener("click", () =>
-      this.setViewControlsOpen(false),
-    );
-
-    document.getElementById("langToggle")?.addEventListener("click", () => {
-      if (this.state.viewControlsOpen) this.setViewControlsOpen(false);
+    bindFullscreenSwitch(this.elements.fullscreenBtn, {
+      onChange: () => this.applyPendingAutoStartZoom(),
     });
 
-    const fromMusicDrawer = (event) =>
-      event.composedPath().some((node) => node.classList?.contains("tug-audio-drawer"));
-
-    document.addEventListener("click", (event) => {
-      if (
-        this.state.viewControlsOpen &&
-        !this.elements.viewControls?.contains(event.target) &&
-        !event.target.closest?.(ANSWER_CONTROLS) &&
-        !fromMusicDrawer(event)
-      ) {
-        this.setViewControlsOpen(false);
-      }
+    document.getElementById("langToggle")?.addEventListener("click", () => {
+      if (this.settingsCard.isOpen) this.setViewControlsOpen(false);
     });
 
     document.addEventListener("keydown", (event) => {
@@ -1267,20 +1226,9 @@ class TugOfWarGame {
       }
     });
 
-    document.addEventListener("keydown", (event) => {
-      if (
-        event.key === "Escape" &&
-        this.state.viewControlsOpen &&
-        !document.body.classList.contains("tug-audio-drawer-open")
-      ) {
-        this.setViewControlsOpen(false);
-      }
-    }, true);
-
     this.syncBackgroundMusicSettings();
     this.updateVolumeControls();
     this.updateZoomControls();
-    this.updateFullscreenIcon();
     this.syncViewControlsMode();
   }
 
@@ -1410,71 +1358,10 @@ class TugOfWarGame {
       "is-compact-layout",
       this.isCompactViewControlsMode(),
     );
-    this.applyViewControlsState();
-  }
-
-  applyViewControlsState() {
-    const viewControls = this.elements.viewControls;
-    const panel = this.elements.viewControlsPanel;
-    const settingsBtn = this.elements.viewSettingsBtn;
-    if (!viewControls || !panel || !settingsBtn) return;
-
-    const isOpen = !!this.state.viewControlsOpen;
-    window.clearTimeout(this.viewControlsHideTimer);
-    this.viewControlsHideTimer = null;
-
-    panel.hidden = false;
-    panel.style.removeProperty("display");
-    panel.setAttribute("aria-hidden", isOpen ? "false" : "true");
-    settingsBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
-
-    if (isOpen) {
-      /* Two frames: the first lets the browser latch the collapsed styles the panel
-         was just unhidden with, so the reveal animates instead of snapping. */
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => {
-          if (!this.state.viewControlsOpen) return;
-          viewControls.classList.add("is-open");
-          viewControls.classList.remove("is-collapsed");
-        });
-      });
-      return;
-    }
-
-    viewControls.classList.remove("is-open");
-    viewControls.classList.add("is-collapsed");
-    if (panel.contains(document.activeElement)) settingsBtn.focus({ preventScroll: true });
-    this.hideViewControlsPanelAfterCollapse(panel);
-  }
-
-  hideViewControlsPanelAfterCollapse(panel) {
-    const finish = () => {
-      window.clearTimeout(this.viewControlsHideTimer);
-      this.viewControlsHideTimer = null;
-      panel.removeEventListener("transitionend", onTransitionEnd);
-      if (!this.state.viewControlsOpen) {
-        panel.hidden = true;
-      }
-    };
-
-    const onTransitionEnd = (event) => {
-      if (event.target === panel && event.propertyName === "opacity") {
-        finish();
-      }
-    };
-
-    panel.addEventListener("transitionend", onTransitionEnd);
-    this.viewControlsHideTimer = window.setTimeout(finish, 400);
   }
 
   setViewControlsOpen(open) {
-    this.state.viewControlsOpen = !!open;
-    if (this.state.viewControlsOpen) i18n.closeLangMenu?.();
-    this.applyViewControlsState();
-  }
-
-  toggleViewControls() {
-    this.setViewControlsOpen(!this.state.viewControlsOpen);
+    this.settingsCard?.setOpen(open);
   }
 
   async enterFullscreenIfAvailable() {
@@ -1742,28 +1629,6 @@ class TugOfWarGame {
       100,
       this.config.zoom.maxPercent,
     );
-  }
-
-  async toggleFullscreen() {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
-      }
-    } catch (_) {}
-
-    this.updateFullscreenIcon();
-  }
-
-  updateFullscreenIcon() {
-    const btn = this.elements.fullscreenBtn;
-    if (!btn) return;
-
-    const isFs = !!document.fullscreenElement;
-
-    btn.setAttribute("aria-checked", isFs ? "true" : "false");
-    btn.hidden = !document.fullscreenEnabled;
   }
 
   disableCopyPaste() {
@@ -2239,35 +2104,7 @@ class TugOfWarGame {
   }
 
   async copyGameLink() {
-    const value = String(window.location.href || "").trim();
-    if (!value) return;
-
-    let copied = false;
-
-    try {
-      await navigator.clipboard.writeText(value);
-      copied = true;
-    } catch (_) {
-      const input = document.createElement("input");
-      input.type = "text";
-      input.value = value;
-      input.setAttribute("readonly", "readonly");
-      input.style.position = "fixed";
-      input.style.opacity = "0";
-      document.body.appendChild(input);
-      input.select();
-      input.setSelectionRange(0, value.length);
-
-      try {
-        copied = document.execCommand("copy");
-      } catch (_) {
-        copied = false;
-      }
-
-      document.body.removeChild(input);
-    }
-
-    if (!copied) {
+    if (!(await copyText(window.location.href))) {
       return;
     }
 
@@ -3187,7 +3024,6 @@ class TugOfWarGame {
     this.setViewControlsOpen(false);
     i18n.closeLangMenu?.();
     document.body.classList.add("is-tug-result-open");
-    this.resultOpenedAt = performance.now();
     this.resultWindow?.open(this.resultSummary(result));
     if (!result.winnerSide || this.prefersReducedMotion()) this.pauseFilms();
     this.guestGateTimer = window.setTimeout(() => {

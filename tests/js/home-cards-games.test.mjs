@@ -496,7 +496,7 @@ describe('home cards in true/false', () => {
         };
     }
 
-    for (const [label, correct, button] of [['with points', true, 'replayBtn'], ['without one right answer', false, 'gameOverReplayBtn']]) {
+    for (const [label, correct, button] of [['with points', true, 'replayBtn'], ['without one right answer', false, 'replayBtn']]) {
         it(`tells a round once ${label}, and a replay as another`, async () => {
             const { browser, clock, answer, replay } = await openTrueFalse({ correct });
 

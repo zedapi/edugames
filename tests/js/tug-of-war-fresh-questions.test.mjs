@@ -27,6 +27,9 @@ function loadGame({ fresh = true } = {}) {
         document: { addEventListener: () => {} },
         homeCardRound: { start: () => {}, stop: () => {} },
         createResultWindow: () => null,
+        createSettingsCard: () => ({ isOpen: false, setOpen() {}, toggle() {} }),
+        bindFullscreenSwitch: () => {},
+        bindPressFeedback: () => {},
         AbortController,
         fetch: (url, options) => new Promise((resolve, reject) => {
             calls.push({ url, signal: options.signal, resolve, reject });
@@ -328,6 +331,9 @@ function openBoard({ config = SUBJECT_DEMO, abortable = true, fullscreen = async
         window,
         homeCardRound: { start: () => {}, pause: () => {}, resume: () => {}, stop: () => {}, finish: () => {} },
         createResultWindow: () => null,
+        createSettingsCard: () => ({ isOpen: false, setOpen() {}, toggle() {} }),
+        bindFullscreenSwitch: () => {},
+        bindPressFeedback: () => {},
         document: {
             body: fakeNode(),
             documentElement: { requestFullscreen: fullscreen },

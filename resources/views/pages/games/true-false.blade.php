@@ -5,6 +5,10 @@
     $questionCount = count($questions);
     $seoTitle = __('true_false.play_title', ['title' => $contentSet->title]).' - EduGames.uz';
     $seoDescription = $seo['description'];
+    $resultFacts = [
+        'time' => ['label' => __('game_shell.time'), 'icon' => 'clock'],
+        'correct' => ['label' => __('game_shell.correct'), 'icon' => 'check'],
+    ];
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', $locale) }}" dir="{{ in_array($locale, config('localization.rtl', []), true) ? 'rtl' : 'ltr' }}">
@@ -54,6 +58,8 @@
                 imageUnavailable: @json(__('uploads.image_unavailable'), \App\Support\Json::SCRIPT),
                 checkFailed: @json(__('true_false.play.check_failed'), \App\Support\Json::SCRIPT),
                 checkStale: @json(__('true_false.play.check_stale'), \App\Support\Json::SCRIPT),
+                finished: @json(__('true_false.play.finished'), \App\Support\Json::SCRIPT),
+                noCorrect: @json(__('true_false.play.no_correct'), \App\Support\Json::SCRIPT),
             },
             soundBase: @json(asset('assets/true-false/sound'), \App\Support\Json::SCRIPT),
             homeUrl: @json(Localization::path('/', $locale), \App\Support\Json::SCRIPT),
@@ -100,7 +106,7 @@
         </main>
     </div>
 
-    <div class="view-controls is-collapsed" id="viewCluster">
+    <div class="view-controls view-controls--card is-collapsed" id="viewCluster">
         <div class="view-group view-group--primary">
             <button class="view-home-btn" id="homeBtn" type="button" aria-label="{{ __('true_false.play.home') }}" title="{{ __('true_false.play.home') }}">
                 <x-menu.icon name="home-solid" aria-hidden="true" />
@@ -110,76 +116,30 @@
             </button>
         </div>
 
-        <div class="view-controls-panel" id="viewControls" aria-hidden="true" hidden>
-            <div class="view-group view-group--zoom">
-                <button class="view-btn" id="zoomOutBtn" type="button" aria-label="{{ __('true_false.play.zoom_out') }}">
-                    <x-menu.icon name="minus" aria-hidden="true" />
-                </button>
-                <span class="view-label" id="zoomLabel">100%</span>
-                <button class="view-btn" id="zoomInBtn" type="button" aria-label="{{ __('true_false.play.zoom_in') }}">
-                    <x-menu.icon name="plus" aria-hidden="true" />
-                </button>
-                <button class="view-btn" id="fullscreenBtn" type="button" aria-label="{{ __('true_false.play.fullscreen') }}" data-fullscreen-state="enter">
-                    <x-menu.icon name="fullscreen-enter" class="fullscreen-icon fullscreen-icon--enter" aria-hidden="true" />
-                    <x-menu.icon name="fullscreen-exit" class="fullscreen-icon fullscreen-icon--exit" aria-hidden="true" />
-                </button>
-            </div>
+        <x-game.settings-card id="viewControls">
+            <x-game.settings-stepper tone="size" icon="magnifying-glass-plus" :label="__('game_shell.size')" value="100%" value-id="zoomLabel">
+                <x-slot:down id="zoomOutBtn" aria-label="{{ __('game_shell.zoom_out') }}" title="{{ __('game_shell.zoom_out') }}"></x-slot:down>
+                <x-slot:up id="zoomInBtn" aria-label="{{ __('game_shell.zoom_in') }}" title="{{ __('game_shell.zoom_in') }}"></x-slot:up>
+            </x-game.settings-stepper>
 
-            <div class="view-group view-group--background">
-                @include('partials.game-background-picker', ['direction' => 'up'])
-            </div>
-        </div>
+            <x-game.settings-switch id="fullscreenBtn" tone="screen" icon="fullscreen-enter" :label="__('game_shell.fullscreen')" />
+
+            <x-game.settings-ground />
+        </x-game.settings-card>
     </div>
 
-    <div class="overlay" id="overlay">
-        <div class="win-modal" id="winModal">
-            <div class="confetti" id="confetti"></div>
-            <div class="trophy-icon">
-                <x-menu.icon name="trophy" aria-hidden="true" />
-            </div>
-            <h2>{{ __('true_false.play.win_title') }}</h2>
-            <div class="stats-grid">
-                <div class="stat-item">
-                    <x-menu.icon name="sparkles" aria-hidden="true" />
-                    <div class="stat-info">
-                        <span class="stat-label">{{ __('true_false.play.score') }}</span>
-                        <span class="stat-value" id="finalScore">0</span>
-                    </div>
-                </div>
-                <div class="stat-item">
-                    <x-menu.icon name="clock" aria-hidden="true" />
-                    <div class="stat-info">
-                        <span class="stat-label">{{ __('true_false.play.time') }}</span>
-                        <span class="stat-value" id="finalTime">00:00</span>
-                    </div>
-                </div>
-            </div>
-            <button class="replay-btn" id="replayBtn">
+    <x-game.result-window id="resultWindow" :eyebrow="__('game_shell.result_over')" :score="__('game_shell.score')" :facts="$resultFacts" copy>
+        <x-slot:actions>
+            <button class="game-result__action game-result__action--main" id="replayBtn" type="button" data-result-main>
                 <x-menu.icon name="refresh" aria-hidden="true" />
-                {{ __('true_false.play.replay') }}
+                <span>{{ __('game_shell.play_again') }}</span>
             </button>
-        </div>
-        <div class="game-over-modal" id="gameOverModal">
-            <div class="game-over-icon">
-                <x-menu.icon name="x" aria-hidden="true" />
-            </div>
-            <h2>{{ __('true_false.play.finished') }}</h2>
-            <p class="game-over-text">{{ __('true_false.play.no_correct') }}</p>
-            <div class="stats-grid">
-                <div class="stat-item">
-                    <x-menu.icon name="clock" aria-hidden="true" />
-                    <div class="stat-info">
-                        <span class="stat-label">{{ __('true_false.play.time') }}</span>
-                        <span class="stat-value" id="gameOverTime">00:00</span>
-                    </div>
-                </div>
-            </div>
-            <button class="replay-btn" id="gameOverReplayBtn">
-                <x-menu.icon name="refresh" aria-hidden="true" />
-                {{ __('true_false.play.replay') }}
+            <button class="game-result__action" id="toGamesBtn" type="button">
+                <x-menu.icon name="home-solid" aria-hidden="true" />
+                <span>{{ __('game_shell.to_games') }}</span>
             </button>
-        </div>
-    </div>
+        </x-slot:actions>
+    </x-game.result-window>
     <x-game.guest-gate :state="$playRecord['guest_gate'] ?? null" />
 </body>
 </html>

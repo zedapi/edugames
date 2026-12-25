@@ -374,7 +374,8 @@
         color: #cbd5e1;
     }
 
-    html.dark .game-bg-swatch[data-game-bg-value="plain"] .game-bg-swatch__preview {
+    html.dark .game-bg-swatch[data-game-bg-value="plain"] .game-bg-swatch__preview,
+    .view-controls--card[data-card-theme="dark"] .game-bg-swatch[data-game-bg-value="plain"] .game-bg-swatch__preview {
         background:
             linear-gradient(135deg, transparent 46%, rgba(248, 113, 113, 0.6) 46%, rgba(248, 113, 113, 0.6) 54%, transparent 54%),
             #0b1220;
