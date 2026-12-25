@@ -333,6 +333,23 @@ it('lets staff open the set of a banned author without a shared cache keeping it
     authorTokenImage($set)->assertOk()->assertHeader('Cache-Control', 'max-age=3600, private');
 });
 
+it('lets only content staff open the material of a banned author', function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $author = User::factory()->create();
+    $public = authorMaterial($author, 'Ochiq material');
+    $private = authorMaterial($author, 'Yopiq material', 'private');
+    $ordinary = authorMaterial(User::factory()->create(), 'Boshqa material', 'private');
+    authorBan($author, true);
+
+    authorBrowser(User::factory()->admin()->create());
+    $this->get('/uz/materials/public/'.$public->uuid)->assertOk();
+    $this->get('/uz/materials/public/'.$private->uuid)->assertNotFound();
+    $this->get('/uz/materials/public/'.$ordinary->uuid)->assertNotFound();
+
+    authorBrowser(User::factory()->create());
+    $this->get('/uz/materials/public/'.$public->uuid)->assertNotFound();
+});
+
 it('lets a game already open in the browser finish after its author is banned', function (): void {
     $author = User::factory()->create();
     $set = authorSetWithImages($author, 'Ochiq toplam');

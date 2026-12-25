@@ -159,7 +159,7 @@ class SavedMaterialService
     /**
      * Resolve a material for read access. The owner may always view their own
      * item (even private/draft); everyone else may view it only when it is
-     * public and not trashed. 404 (not 403) on mismatch to avoid disclosing
+     * public, not trashed and its author is not banned (content staff may). 404 (not 403) on mismatch to avoid disclosing
      * that a private item exists.
      */
     public function findForViewer(?User $user, SavedItem $savedItem): SavedItem
@@ -169,7 +169,11 @@ class SavedMaterialService
         }
 
         abort_if($savedItem->trashed(), 404);
-        abort_unless($savedItem->isPubliclyVisible(), 404);
+        abort_unless(
+            $savedItem->isPubliclyVisible()
+                || ($savedItem->isHiddenByBan() && $user?->hasAdminPermission(config('admin.permissions.content_manage'))),
+            404,
+        );
 
         return $savedItem;
     }
