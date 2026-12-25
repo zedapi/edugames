@@ -55,6 +55,8 @@ case "${!#}" in
     maxmemory-policy) printf 'maxmemory-policy\nnoeviction\n' ;;
     appendonly) printf 'appendonly\nyes\n' ;;
     maxmemory) printf 'maxmemory\n1073741824\n' ;;
+    bind) printf 'bind\n%s\n' "$(cat "$STATE/bind")" ;;
+    protected-mode) printf 'protected-mode\n%s\n' "$(cat "$STATE/protected-mode")" ;;
 esac
 STUB
 chmod +x "$STUBS"/*
@@ -66,6 +68,9 @@ run() {
         sh "$ROOT/scripts/verify-runtime-config.sh" > "$WORK/out" 2>&1
 }
 says() { grep -qF -- "$1" "$WORK/out"; }
+
+echo 127.0.0.1 > "$STATE/bind"
+echo yes > "$STATE/protected-mode"
 
 echo 6379 > "$STATE/good-port"
 connection 127.0.0.1 6379 "" ""
@@ -90,6 +95,26 @@ connection 127.0.0.1 6380 "" ""
 run
 check "another instance's answers fail the check" test $? -eq 1
 check "another instance's policy is reported" says "maxmemory-policy = wrong-instance"
+
+connection 127.0.0.1 6381 "" ""
+check "loopback bind: exit 0" run
+check "loopback bind: it is reported" says "bind = 127.0.0.1"
+echo "127.0.0.1 -::1" > "$STATE/bind"
+check "both loopback families: exit 0" run
+for bind in "" "*" "0.0.0.0" "127.0.0.1 10.0.0.5" "127.0.0.1 -::*"; do
+    printf '%s\n' "$bind" > "$STATE/bind"
+    run
+    check "bind '$bind': exit 1" test $? -eq 1
+    check "bind '$bind': it is reported" says "FAIL  bind = "
+done
+echo 127.0.0.1 > "$STATE/bind"
+echo no > "$STATE/protected-mode"
+run
+check "protected mode off: exit 1" test $? -eq 1
+check "protected mode off: it is reported" says "FAIL  protected-mode = no"
+echo yes > "$STATE/protected-mode"
+check "the committed Redis file binds loopback only" test "$(sed -n 's/^bind //p' "$REPO/deploy/redis/edugames.conf")" = 127.0.0.1
+check "the committed Redis file keeps protected mode on" test "$(sed -n 's/^protected-mode //p' "$REPO/deploy/redis/edugames.conf")" = yes
 
 touch "$STATE/boot-fail"
 run

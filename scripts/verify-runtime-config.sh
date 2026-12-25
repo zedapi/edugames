@@ -4,8 +4,8 @@
 #   scripts/verify-runtime-config.sh
 #
 # THIS SCRIPT ONLY WORKS ON THE ORIGIN HOST: it reads the local PHP ini set, the
-# PHP-FPM pool files, the local Redis and the database session. Four things this
-# repository cannot ship as a value are checked as facts about the host instead:
+# PHP-FPM pool files, the local Redis and the database session. What this
+# repository cannot ship as a value is checked as a fact about the host instead:
 #
 #   * the OPcache directives in deploy/php/opcache.ini, which are host-independent
 #     and are compared directive by directive rather than listed again here;
@@ -15,7 +15,8 @@
 #     is checked, while pm.max_requests is pinned at 500 by the runbook;
 #   * the Redis eviction policy and persistence, because the queue shares the
 #     instance with the cache and an evicting policy discards queued jobs silently;
-#     the instance asked is the one the booted application is configured for.
+#     the instance asked is the one the booted application is configured for;
+#   * the Redis bind address and protected mode, because every client is local;
 #   * explicit_defaults_for_timestamp on the application's own DB session, because
 #     a migration run without it gives a NOT NULL TIMESTAMP an implicit default.
 #
@@ -210,6 +211,22 @@ elif command -v "$REDIS_CLI" >/dev/null 2>&1; then
         pass "maxmemory = $MAXMEMORY"
     else
         fail "maxmemory is unset — noeviction cannot bound what Redis takes from the host"
+    fi
+
+    count
+    BIND="$(redis_get bind)"
+    if printf '%s\n' "$BIND" | grep -qE '^-?(127\.[0-9.]+|::1)( -?(127\.[0-9.]+|::1))*$'; then
+        pass "bind = $BIND"
+    else
+        fail "bind = ${BIND:-every address} — only loopback clients use this instance"
+    fi
+
+    count
+    PROTECTED="$(redis_get protected-mode)"
+    if [ "$PROTECTED" = "yes" ]; then
+        pass "protected-mode = yes"
+    else
+        fail "protected-mode = ${PROTECTED:-unknown}, expected yes"
     fi
 else
     count
