@@ -54,13 +54,13 @@ window.__TUG_AUDIO_PANEL__ = { tracks: [] };
 window.__TUG_I18N__ = ${JSON.stringify({ [locale]: dictionary(locale), en: dictionary('en') })};
 `;
 
-export async function openPage(page, { locale = 'uz', mode = 'quiz', notice = false, question = QUIZ[locale], image = '' } = {}) {
+export async function openPage(page, { locale = 'uz', mode = 'quiz', notice = false, question = QUIZ[locale], image = '', formulaDelay = 0 } = {}) {
     const html = playPage('tug-of-war', boot(locale, mode), { drop: "@include('partials.cookie-consent')" })
         .replace('<html lang="en">', `<html lang="${locale}">`)
         .replace('</body>', `${CONSENTS[locale]}</body>`);
     const questions = [{ question: question[0], options: question[1], h: hash(question[1][0]), ...(image ? { imageUrl: image } : {}) }];
 
-    await page.context().route('**/*', (route) => {
+    await page.context().route('**/*', async (route) => {
         const url = new URL(route.request().url());
 
         if (url.pathname === '/') {
@@ -69,6 +69,10 @@ export async function openPage(page, { locale = 'uz', mode = 'quiz', notice = fa
 
         if (url.pathname === '/questions') {
             return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(questions) });
+        }
+
+        if (url.pathname.endsWith('/MathJax.js') && formulaDelay) {
+            await new Promise((resolve) => setTimeout(resolve, formulaDelay));
         }
 
         const file = url.pathname.startsWith('/build/')

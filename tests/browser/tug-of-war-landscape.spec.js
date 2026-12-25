@@ -121,34 +121,90 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390]]) {
     });
 }
 
-for (const [width, height] of [[568, 320], [844, 390]]) {
-    test.describe(`the end of a round at ${width}x${height}`, () => {
-        test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+test.describe('what the smallest sideways phones still show', () => {
+    test.use({ viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });
 
-        for (const notice of [false, true]) {
-            test(`shows the winner and every action, notice ${notice ? 'open' : 'closed'}`, async ({ page }) => {
-                await openRound(page, { notice });
-                const right = page.locator('#leftQuizKeypad .quiz-btn', { hasText: QUIZ.uz[1][0] });
-                const winner = page.locator('#winnerDisplay');
+    test('a formula drawn late is measured again and stays whole', async ({ page }) => {
+        await openRound(page, { question: ['Qaysi ifoda to\'liq kvadrat?', ['`x^2+2x+1`', '`x^2+2x+2`', '`x^2+3x+1`', '`x^2+4x+1`']], formulaDelay: 6_500 });
+        await expect(page.locator('#leftQuizKeypad .MathJax_CHTML, #leftQuizKeypad .mjx-chtml').first()).toBeVisible({ timeout: 10_000 });
+        await page.waitForTimeout(500);
 
-                await expect(async () => {
-                    if (! await winner.isVisible()) {
-                        await right.tap({ timeout: 500 });
-                    }
+        const over = await page.evaluate(() => [...document.querySelectorAll('.quiz-btn')].flatMap((button) => {
+            const box = button.getBoundingClientRect();
+            const drawn = button.querySelector('.quiz-formula-inline, .quiz-formula-block').getBoundingClientRect();
 
-                    await expect(winner).toBeVisible({ timeout: 300 });
-                }).toPass({ timeout: 20_000 });
-                await page.waitForTimeout(500);
-
-                const parts = await insideTheScreen(page, '#winnerDisplay .winner-action-btn, #homeBtn, #viewSettingsBtn, #langToggle');
-                expect(parts.length).toBeGreaterThanOrEqual(7);
-                expect(parts.filter((part) => ! part.whole || ! part.reached)).toEqual([]);
-                const texts = await insideTheScreen(page, '#winnerName, #winnerScoreLeft, #winnerScoreRight');
-                expect(texts.filter((text) => ! text.whole)).toEqual([]);
-            });
-        }
+            return drawn.width > 0 && drawn.left >= box.left && drawn.right <= box.right && button.scrollWidth <= button.clientWidth + 1 ? [] : [button.textContent];
+        }));
+        expect(over).toEqual([]);
     });
-}
+
+    test('one overlong word does not break the shorter ones', async ({ page }) => {
+        await openRound(page, { locale: 'ru', question: [QUIZ.ru[0], ['Дистиллированная', 'Электроотрицательность', 'Кислород', 'Водород']] });
+        expect((await measure(page, '.quiz-btn')).flatMap((answer) => answer.broken)).toEqual([]);
+    });
+
+    test('the question can be read at its small size', async ({ page }) => {
+        await openRound(page);
+        const ratios = await page.evaluate(() => {
+            const light = (rgb) => rgb.map((part) => part / 255).map((part) => (part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
+                .reduce((sum, part, index) => sum + part * [0.2126, 0.7152, 0.0722][index], 0);
+            const parse = (color) => color.match(/[\d.]+/g).slice(0, 3).map(Number);
+
+            return [...document.querySelectorAll('.problem-display')].map((node) => {
+                const [front, back] = [getComputedStyle(node).color, getComputedStyle(node).backgroundColor].map((color) => light(parse(color)) + 0.05);
+
+                return Math.max(front, back) / Math.min(front, back);
+            });
+        });
+        expect(ratios).toHaveLength(2);
+        expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    test('a sum stays on one line', async ({ page }) => {
+        await page.setViewportSize({ width: 568, height: 320 });
+        await openRound(page, { mode: 'math', operation: '+', notice: true });
+        const lines = await page.evaluate(() => {
+            const node = document.querySelector('#leftProblemText');
+            node.textContent = '663 × 9 = ?';
+            const range = document.createRange();
+            range.selectNodeContents(node);
+
+            return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+        });
+        expect(lines).toBe(1);
+    });
+
+    test('an upright phone with its keyboard open is not taken for a sideways one', async ({ page }) => {
+        await page.setViewportSize({ width: 360, height: 250 });
+        await openPage(page);
+        await expect(page.locator('#startScreen .setup-header').first()).toHaveCSS('display', /flex|block|grid/);
+    });
+
+    for (const [width, height, above] of [[640, 360, 160], [844, 390, 170], [932, 430, 190]]) {
+        test(`the team name being typed is seen above the keyboard at ${width}x${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await openPage(page, { mode: 'math' });
+            const field = page.locator('#startScreen .team-box input:visible').first();
+
+            for (let step = 0; step < 6 && ! await field.isVisible(); step += 1) {
+                await page.locator('#setupNextBtn').tap();
+                await page.waitForTimeout(120);
+            }
+
+            await field.tap();
+            await page.setViewportSize({ width, height: above });
+            await page.keyboard.type('a');
+            await page.waitForTimeout(200);
+
+            const { input, bar } = await page.evaluate(() => ({
+                input: document.activeElement.getBoundingClientRect().toJSON(),
+                bar: document.querySelector('#startScreen .setup-nav').getBoundingClientRect().toJSON(),
+            }));
+            expect(input.top).toBeGreaterThanOrEqual(0);
+            expect(input.bottom).toBeLessThanOrEqual(bar.top + 1);
+        });
+    }
+});
 
 test.describe('turning the phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

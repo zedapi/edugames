@@ -40,7 +40,7 @@ const brokenWords = (page) => page.evaluate((css) => [...document.querySelectorA
     return bad;
 }), ACTIONS);
 
-for (const [width, height] of [[320, 568], [390, 844], [568, 320], [740, 360], [820, 1180], [1366, 768], [1920, 1080]]) {
+for (const [width, height] of [[320, 568], [390, 844], [568, 320], [740, 360], [844, 390], [820, 1180], [1366, 768], [1920, 1080]]) {
     test.describe(`${width}x${height}`, () => {
         test.use({ viewport: { width, height }, hasTouch: true, isMobile: width < 1000 });
 
@@ -157,6 +157,23 @@ test.describe('the end of a round', () => {
         await page.waitForTimeout(400);
         await expect(winner(page)).toBeVisible();
     });
+
+    for (const locale of ['ru', 'de', 'es']) {
+        test(`the word for a draw is whole on the lowest phone in ${locale}`, async ({ page }) => {
+            await page.setViewportSize({ width: 568, height: 320 });
+            await page.clock.install();
+            await openRound(page, { locale, question: QUIZ.uz });
+            await page.clock.fastForward(61_000);
+            await expect(winner(page)).toBeVisible({ timeout: 2_000 });
+            const title = winner(page).locator('[data-result-title]');
+            expect(await title.evaluate((node) => {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+
+                return { lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size, words: node.textContent.trim().split(/\s+/).length, cut: node.scrollWidth > node.clientWidth + 1 };
+            })).toEqual({ lines: 1, words: 1, cut: false });
+        });
+    }
 
     test('has no trophy, no film and no wait when nobody won', async ({ page }) => {
         await page.clock.install();
