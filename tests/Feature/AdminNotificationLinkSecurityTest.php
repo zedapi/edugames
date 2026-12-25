@@ -70,6 +70,20 @@ it('refuses the off-origin authority forms the notification body refuses', funct
     'tab before the backslash authority' => "/\t\\evil.example/p",
 ]);
 
+it('accepts any http or https host and refuses every other scheme', function (string $link, bool $accepted): void {
+    expect(NotificationLink::toSafeHref($link))->toBe($accepted ? $link : null)
+        ->and(NotificationLink::isValid($link))->toBe($accepted);
+})->with([
+    'own host' => ['https://edugames.uz/pricing', true],
+    'another host' => ['https://partner.example/offer?x=1#top', true],
+    'another host over http' => ['http://partner.example:8080/offer', true],
+    'app path' => ['/pricing', true],
+    'ftp' => ['ftp://partner.example/file', false],
+    'mail address' => ['mailto:info@partner.example', false],
+    'no scheme' => ['partner.example/offer', false],
+    'script' => ['javascript:void(0)', false],
+]);
+
 it('renders only sanitized links in the admin notification infolist', function (): void {
     $source = file_get_contents(app_path('Filament/Resources/Notifications/Schemas/NotificationInfolist.php'));
 
