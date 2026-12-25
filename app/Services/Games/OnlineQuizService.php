@@ -309,8 +309,8 @@ class OnlineQuizService
             ->when($search !== '', function (Builder $builder) use ($search): void {
                 $builder->where(function (Builder $nested) use ($search): void {
                     $nested
-                        ->where('name', 'like', '%'.$search.'%')
-                        ->orWhere('description', 'like', '%'.$search.'%');
+                        ->whereRaw("name LIKE ? ESCAPE '!'", [$this->containsPattern($search)])
+                        ->orWhereRaw("description LIKE ? ESCAPE '!'", [$this->containsPattern($search)]);
                 });
             })
             ->when($gradeId > 0, fn (Builder $builder) => $builder->where(function (Builder $nested) use ($gradeId): void {
@@ -346,6 +346,11 @@ class OnlineQuizService
             ->latest('updated_at');
     }
 
+    private function containsPattern(string $search): string
+    {
+        return '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
+    }
+
     /**
      * Subjects a host can run live: their own (never truncated) followed by the
      * most recently updated public ones from other authors, bounded by
@@ -378,7 +383,7 @@ class OnlineQuizService
     {
         $base = fn (): Builder => OnlineQuizSubject::query()
             ->withCount(self::playableQuestionCount())
-            ->when($search !== '', fn (Builder $query) => $query->where('name', 'like', '%'.$search.'%'))
+            ->when($search !== '', fn (Builder $query) => $query->whereRaw("name LIKE ? ESCAPE '!'", [$this->containsPattern($search)]))
             ->latest('updated_at');
 
         // The host's own subjects are bounded by one account and must never be
