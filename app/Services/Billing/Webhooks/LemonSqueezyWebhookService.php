@@ -1357,13 +1357,11 @@ class LemonSqueezyWebhookService
             return false;
         }
 
-        $this->writeProviderPeriodUnderLock($subscription, [
+        return $this->writeProviderPeriodUnderLock($subscription, static fn (): array => [
             'renews_at' => $renewsAt,
             'current_period_ends_at' => $renewsAt,
             'ends_at' => $renewsAt,
         ]);
-
-        return true;
     }
 
     /**
@@ -2259,13 +2257,31 @@ class LemonSqueezyWebhookService
     }
 
     /**
-     * @param  array<string, mixed>  $update
+     * @param  callable(Subscription): (array<string, mixed>|null)  $periodFor
      */
-    private function writeProviderPeriodUnderLock(Subscription $subscription, array $update): void
+    private function writeProviderPeriodUnderLock(Subscription $subscription, callable $periodFor): bool
     {
-        DB::transaction(function () use ($subscription, $update): void {
+        return DB::transaction(function () use ($subscription, $periodFor): bool {
             User::query()->whereKey($subscription->user_id)->lockForUpdate()->first();
-            $this->writeProviderPeriod($subscription, $update);
+            $locked = Subscription::query()->whereKey($subscription->getKey())->lockForUpdate()->first();
+
+            if (! $locked instanceof Subscription) {
+                return false;
+            }
+
+            if ($locked->hasStatus(SubscriptionStatus::Refunded)) {
+                return true;
+            }
+
+            $update = $periodFor($locked);
+
+            if ($update === null) {
+                return false;
+            }
+
+            $this->writeProviderPeriod($locked, $update);
+
+            return true;
         });
     }
 
@@ -2314,7 +2330,7 @@ class LemonSqueezyWebhookService
      * `subscriptionCreated()` and `subscriptionStateChanged()`, so it is a subscription clock and
      * never an invoice's own.
      *
-     * @return bool true when the renewed period was settled from the stored date
+     * @return bool true when the stored date settled the renewed period or a refund ended it
      */
     private function applyStoredRenewalPeriod(?Subscription $subscription, ?Carbon $issuedAt): bool
     {
@@ -2322,25 +2338,20 @@ class LemonSqueezyWebhookService
             return false;
         }
 
-        $renewsAt = $subscription->renews_at;
-        $stateAt = $subscription->provider_state_updated_at;
+        return $this->writeProviderPeriodUnderLock($subscription, static function (Subscription $locked) use ($issuedAt): ?array {
+            $renewsAt = $locked->renews_at;
+            $stateAt = $locked->provider_state_updated_at;
 
-        if ($renewsAt === null || ! $renewsAt->isFuture()) {
-            return false;
-        }
+            if ($renewsAt === null || ! $renewsAt->isFuture()) {
+                return null;
+            }
 
-        $stateAfterInvoice = $issuedAt !== null && $stateAt !== null && ! $stateAt->lessThan($issuedAt);
+            $stateAfterInvoice = $issuedAt !== null && $stateAt !== null && ! $stateAt->lessThan($issuedAt);
 
-        if (! $stateAfterInvoice) {
-            return false;
-        }
-
-        $this->writeProviderPeriodUnderLock($subscription, [
-            'current_period_ends_at' => $renewsAt,
-            'ends_at' => $renewsAt,
-        ]);
-
-        return true;
+            return $stateAfterInvoice
+                ? ['current_period_ends_at' => $renewsAt, 'ends_at' => $renewsAt]
+                : null;
+        });
     }
 
     /**
