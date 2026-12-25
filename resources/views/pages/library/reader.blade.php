@@ -176,7 +176,8 @@
                 </div>
             </div>
 
-            <a href="{{ $detailUrl }}" class="lr-close" data-reader-close>
+            <a href="{{ $detailUrl }}" class="lr-close" data-reader-close
+                aria-label="{{ __('library.reader.close') }}">
                 <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
                 <span class="lr-close__text">{{ __('library.reader.close') }}</span>
             </a>

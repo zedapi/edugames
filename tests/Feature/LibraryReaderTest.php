@@ -597,5 +597,6 @@ it('renders the hooks the reader script drives', function (): void {
 
     expect($html)->toContain('data-reader-range')
         ->toContain('data-reader-more-toggle')
-        ->toMatch('/\sdata-reader-more>/');
+        ->toMatch('/\sdata-reader-more>/')
+        ->toMatch('/<a [^>]*data-reader-close\s+aria-label="Yopish">/');
 });

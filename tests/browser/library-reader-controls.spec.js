@@ -16,7 +16,7 @@ const PAGES = 20;
 
 const ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" fill="none"/></svg>';
 const LABELS = { pageOf: 'Page {page} of {total}', pageLabel: 'Page {page}' };
-const BASE_CSS = `*{box-sizing:border-box;margin:0;padding:0;border:0 solid}body{font:16px/1.5 sans-serif}button{font:inherit;cursor:pointer}a{text-decoration:none}[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}ol{list-style:none}`;
+const BASE_CSS = `*{box-sizing:border-box;margin:0;padding:0;border:0 solid}body{font:16px/1.5 sans-serif}button{font:inherit;cursor:pointer}a{text-decoration:none}[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}ol{list-style:none}html{--app-bottom-nav-height:4rem}`;
 
 const control = (attributes, label, content = ICON) => `<button type="button" class="lr-control" ${attributes} aria-label="${label}">${content}</button>`;
 
@@ -79,7 +79,7 @@ const harness = ({ bound, store, closeText }) => `<!doctype html>
                 ${control('data-reader-fullscreen', 'Full screen')}
             </div>
         </div>
-        <a href="${ORIGIN}/book" class="lr-close" data-reader-close aria-label="Close">${ICON}<span class="lr-close__text">${closeText}</span></a>
+        <a href="${ORIGIN}/book" class="lr-close" data-reader-close>${ICON}<span class="lr-close__text">${closeText}</span></a>
     </div>
     <div class="lr-goto" data-reader-goto hidden><form data-reader-goto-form><input data-reader-goto-input type="number"><button type="submit">Go</button><button type="button" data-reader-goto-cancel>Cancel</button></form></div>
     <p class="sr-only" aria-live="polite" data-reader-live></p>
@@ -572,62 +572,96 @@ test.describe('compact toolbar', () => {
         expect((await page.locator('.lr-toolbar').boundingBox()).height).toBeLessThan(70);
     });
 
-    for (const [width, height] of [[320, 568], [360, 740], [768, 1024], [1280, 720]]) {
-        test(`nothing overflows or overlaps at ${width}x${height}`, async ({ page }) => {
-            await open(page, { width, height });
-
-            const measure = () => page.evaluate(() => {
-                const inPanel = (node) => Boolean(node.closest('.lr-more.is-open'));
-                const nodes = [...document.querySelectorAll('.library-reader button, .library-reader a, .library-reader input')]
-                    .filter((node) => node.checkVisibility() && node.getBoundingClientRect().width > 0);
-                const overlaps = [];
-                nodes.forEach((first, index) => nodes.slice(index + 1).forEach((second) => {
-                    const a = first.getBoundingClientRect();
-                    const b = second.getBoundingClientRect();
-                    const covered = inPanel(first) !== inPanel(second) && !first.closest('.lr-toolbar, .lr-topbar') !== !second.closest('.lr-toolbar, .lr-topbar');
-                    const knownDrawToolClash = window.innerWidth <= 360
-                        && [first, second].some((node) => node.closest('.lr-draw-tools'))
-                        && [first, second].some((node) => node.classList.contains('lr-edge--prev'));
-                    if (!covered && !knownDrawToolClash && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5
-                        && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5) {
-                        overlaps.push(`${first.getAttribute('aria-label')} x ${second.getAttribute('aria-label')}`);
-                    }
-                }));
-                const outside = nodes.filter((node) => !(window.innerWidth <= 360 && node.closest('.lr-draw-tools'))).filter((node) => {
-                    const box = node.getBoundingClientRect();
-
-                    return box.left < -0.5 || box.right > window.innerWidth + 0.5;
-                }).map((node) => node.getAttribute('aria-label'));
-                const toolbar = document.querySelector('.lr-toolbar');
-                const rows = new Set([...toolbar.querySelectorAll('button, a, input')]
-                    .filter((node) => node.checkVisibility() && !node.closest('.lr-more.is-open'))
-                    .map((node) => Math.round((node.getBoundingClientRect().top + node.getBoundingClientRect().bottom) / 20)));
-
-                const lone = [...toolbar.querySelectorAll('.lr-close')].filter((close) => {
-                    const own = close.getBoundingClientRect();
-
-                    return ![...toolbar.querySelectorAll('button')].some((button) => button.checkVisibility()
-                        && Math.abs(button.getBoundingClientRect().top + button.getBoundingClientRect().height / 2 - own.top - own.height / 2) < 10);
-                }).length;
-
-                return { lone, overlaps, outside, overflow: document.documentElement.scrollWidth - window.innerWidth, rows: rows.size };
-            });
-
-            const closed = await measure();
-            expect(closed.overlaps).toEqual([]);
-            expect(closed.outside).toEqual([]);
-            expect(closed.overflow).toBeLessThanOrEqual(0);
-            expect(closed.rows).toBeLessThanOrEqual(2);
-            expect(closed.lone).toBe(0);
-
-            if (width <= 640) {
-                await toggle(page).click();
-                const opened = await measure();
-                expect(opened.overlaps).toEqual([]);
-                expect(opened.outside).toEqual([]);
+    const faults = () => {
+        const reader = [...document.querySelectorAll('.library-reader button, .library-reader a, .library-reader input')];
+        const open = (node) => Boolean(node.closest('.lr-more.is-open'));
+        const nodes = reader.filter((node) => node.checkVisibility() && node.getBoundingClientRect().width > 1);
+        const boxes = nodes.map((node) => [
+            node.getAttribute('aria-label') || node.textContent.trim(),
+            node,
+            (node.matches('.lr-edge') ? node.querySelector('svg') : node).getBoundingClientRect(),
+        ]);
+        const stage = document.querySelector('.lr-stage').getBoundingClientRect();
+        const found = [];
+        boxes.forEach(([name, node, box], index) => {
+            const frame = node.closest('.lr-draw-tools') ? stage : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+            if (box.left < frame.left - 0.5 || box.right > frame.right + 0.5 || box.top < frame.top - 0.5 || box.bottom > frame.bottom + 0.5) {
+                found.push(`cut ${name}`);
             }
+            boxes.slice(index + 1).forEach(([other, second, rect]) => {
+                if (open(node) !== open(second) && !node.closest('.lr-toolbar') !== !second.closest('.lr-toolbar')) return;
+                if (Math.min(box.right, rect.right) - Math.max(box.left, rect.left) > 0.5
+                    && Math.min(box.bottom, rect.bottom) - Math.max(box.top, rect.top) > 0.5) {
+                    found.push(`${name} over ${other}`);
+                }
+            });
         });
-    }
+        if (document.documentElement.scrollWidth > innerWidth) found.push('page overflows');
+
+        return found;
+    };
+
+    test('nothing is cut or covered, from 320 to 932 wide and on sideways phones', async ({ page }) => {
+        await open(page, { closeText: 'Schließen' });
+        const sizes = [];
+        for (let width = 320; width <= 900; width += 20) sizes.push([width, 800]);
+        sizes.push([320, 568], [360, 740], [412, 915], [641, 800], [768, 1024], [1280, 720], [568, 320], [667, 340], [740, 340], [667, 375], [740, 360], [812, 375], [844, 390], [932, 430]);
+        const broken = [];
+        for (const [width, height] of sizes) {
+            await page.setViewportSize({ width, height });
+            await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+            const found = await page.evaluate(faults);
+            if (found.length) broken.push(`${width}x${height}: ${found.slice(0, 4).join(', ')}`);
+        }
+        expect(broken).toEqual([]);
+    });
+
+    test('on a phone the drawing tools are centred and the colours stay together', async ({ page }) => {
+        await open(page, { width: 360, height: 740 });
+        const tools = await page.locator('.lr-draw-tools').boundingBox();
+        const tops = await page.locator('.lr-colour').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
+
+        expect(Math.abs(tools.x - (360 - tools.x - tools.width))).toBeLessThanOrEqual(1);
+        expect(new Set(tops).size).toBe(1);
+    });
+
+    test('the open panel stays clear of the toolbar on the narrowest phone', async ({ page }) => {
+        await open(page, { width: 320, height: 568 });
+        await toggle(page).click();
+
+        expect(await page.evaluate(faults)).toEqual([]);
+        expect(await page.locator('.lr-toolbar').evaluate((bar) => new Set([...bar.querySelectorAll('button, a, input')]
+            .filter((node) => node.checkVisibility() && !node.closest('.lr-more'))
+            .map((node) => Math.round((node.getBoundingClientRect().top + node.getBoundingClientRect().bottom) / 20))).size)).toBeLessThanOrEqual(2);
+    });
+});
+
+test('the pressed states, the current page and the confirm button are dark on blue', async ({ page }) => {
+    await open(page);
+    await page.locator('[data-reader-filmstrip-toggle]').click();
+    await page.evaluate(() => document.querySelector('[data-reader-goto] button[type="submit"]').classList.add('lr-button', 'lr-button--primary'));
+    const ratios = await page.evaluate(() => {
+        const luminance = (colour) => colour.match(/\d+/g).slice(0, 3).map(Number)
+            .map((value) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4))
+            .reduce((total, value, index) => total + value * [0.2126, 0.7152, 0.0722][index], 0);
+        const more = document.querySelector('[data-reader-more-toggle]');
+        more.setAttribute('aria-expanded', 'true');
+
+        return ['[data-reader-sound-toggle]', '[data-reader-more-toggle]', '.lr-thumb.is-current', '.lr-button--primary'].map((selector) => {
+            const style = getComputedStyle(document.querySelector(selector));
+            const [light, dark] = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => b - a);
+
+            return (light + 0.05) / (dark + 0.05);
+        });
+    });
+
+    for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+});
+
+test('the page reserves no room for a bottom menu', async ({ page }) => {
+    await open(page);
+
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--app-bottom-nav-height').trim())).toBe('0px');
 });
 
 test('the draw tools and the edge buttons still work', async ({ page }) => {
