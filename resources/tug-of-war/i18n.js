@@ -335,16 +335,13 @@ class I18n {
       nextBtnText: t.nextBtnText,
       playAgainText: t.playAgainText,
       settingsBtnText: t.settingsBtnText,
-      winnerGameOverLabel: t.gameOverLabel,
       copyGameLinkText: t.copyGameLinkText,
+      resultHomeText: t.resultHomeText,
       telegramActionText: t.telegramAria,
 
-      winnerMessage: t.winnerMessage,
       winnerSaveNoticeText: t.resultSaveFailed,
       winnerSavePendingText: t.resultSaving,
       winnerSaveEarlierText: t.resultEarlierFailed,
-      correctAnswersLabel: t.correctAnswersLabel,
-      timeLabel: t.timeLabel,
 
       langMenuTitle: t.interfaceLanguage,
 

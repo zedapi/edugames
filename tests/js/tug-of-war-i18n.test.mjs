@@ -8,7 +8,7 @@ const source = readFileSync(new URL('../../resources/tug-of-war/i18n.js', import
     .replace('window.i18n = new I18n();', 'globalThis.I18n = I18n;');
 
 describe('tug-of-war language switch', () => {
-    it('re-translates the result-save notice with the rest of the winner panel', () => {
+    it('re-translates the result-save notice', () => {
         const nodes = {};
         const element = (id) => {
             nodes[id] ??= { textContent: '', setAttribute() {} };
@@ -19,8 +19,8 @@ describe('tug-of-war language switch', () => {
             SETTINGS_STORAGE_KEY: 'tug',
             window: {
                 __TUG_I18N__: {
-                    uz: { resultSaveFailed: 'Natija saqlanmadi.', resultSaving: 'Saqlanmoqda…', resultEarlierFailed: 'Avvalgisi saqlanmadi.', winnerMessage: 'Tabriklaymiz' },
-                    en: { resultSaveFailed: 'The result was not saved.', resultSaving: 'Saving…', resultEarlierFailed: 'An earlier one was not saved.', winnerMessage: 'Congratulations' },
+                    uz: { resultSaveFailed: 'Natija saqlanmadi.', resultSaving: 'Saqlanmoqda…', resultEarlierFailed: 'Avvalgisi saqlanmadi.' },
+                    en: { resultSaveFailed: 'The result was not saved.', resultSaving: 'Saving…', resultEarlierFailed: 'An earlier one was not saved.' },
                 },
                 __GAME_CONFIG__: { mode: 'quiz' },
             },
@@ -38,7 +38,6 @@ describe('tug-of-war language switch', () => {
         assert.equal(nodes.winnerSaveNoticeText.textContent, 'The result was not saved.');
         assert.equal(nodes.winnerSavePendingText.textContent, 'Saving…');
         assert.equal(nodes.winnerSaveEarlierText.textContent, 'An earlier one was not saved.');
-        assert.equal(nodes.winnerMessage.textContent, 'Congratulations');
     });
 });
 

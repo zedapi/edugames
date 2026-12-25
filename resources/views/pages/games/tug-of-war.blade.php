@@ -373,7 +373,7 @@
 
     <main class="game-shell">
         <div class="game-stage" id="gameStage">
-            <div class="game-board" id="gameBoard" data-guest-gate-seal>
+            <div class="game-board" id="gameBoard" tabindex="-1" data-guest-gate-seal>
                 <div class="calculator-panel panel-left">
                     <div class="problem-display" id="leftProblem">
                         <span id="leftProblemText">Savol...</span>
@@ -482,89 +482,56 @@
         {{-- Kept outside .game-stage: that element is scaled with transform,
              which would make a fixed overlay resolve against the stage box
              instead of the viewport. --}}
-        <div id="winnerDisplay" class="winner-overlay" aria-live="polite">
-                <div class="winner-card">
-                    <div class="winner-card__shell">
-                        <div class="winner-team-grid">
-                            <div class="winner-card__main">
-                                <div class="winner-card__hero">
-                                    <div class="trophy-animation"><x-menu.icon name="trophy" aria-hidden="true" /></div>
-                                    <div class="winner-card__copy">
-                                        <span class="winner-eyebrow" id="winnerGameOverLabel">O'yin tugadi</span>
-                                        <h2 id="winnerName" class="winner-title"></h2>
-                                        <p id="winnerMessage" class="winner-message">{{ __('tug_of_war.winnerMessage') }}</p>
-                                    </div>
-                                </div>
+        <x-game.result-window id="winnerDisplay" :eyebrow="__('tug_of_war.gameOverLabel')" teams>
+            <x-slot:actions>
+                <button class="game-result__action game-result__action--main" id="playAgainBtn" type="button" data-result-main>
+                    <x-menu.icon name="refresh" aria-hidden="true" />
+                    <span id="playAgainText">{{ __('tug_of_war.playAgainText') }}</span>
+                </button>
+                <button class="game-result__action" id="openSettingsBtn" type="button">
+                    <x-menu.icon name="settings" aria-hidden="true" />
+                    <span id="settingsBtnText">{{ __('tug_of_war.settingsBtnText') }}</span>
+                </button>
+                <button class="game-result__action" id="copyGameLinkBtn" type="button">
+                    <x-menu.icon name="copy" aria-hidden="true" />
+                    <span id="copyGameLinkText">{{ __('tug_of_war.copyGameLinkText') }}</span>
+                </button>
+                <button class="game-result__action" id="resultHomeBtn" type="button">
+                    <x-menu.icon name="home-solid" aria-hidden="true" />
+                    <span id="resultHomeText">{{ __('tug_of_war.resultHomeText') }}</span>
+                </button>
+            </x-slot:actions>
 
-                                <div class="winner-scoreline" aria-live="polite">
-                                    <div class="winner-scoreline__team winner-scoreline__team--left">
-                                        <span class="winner-scoreline__value" id="winnerScoreLeft">0</span>
-                                        <small class="winner-scoreline__label" id="winnerScoreLeftName">Ko'k jamoa</small>
-                                    </div>
-                                    <span class="winner-scoreline__divider" aria-hidden="true">:</span>
-                                    <div class="winner-scoreline__team winner-scoreline__team--right">
-                                        <span class="winner-scoreline__value" id="winnerScoreRight">0</span>
-                                        <small class="winner-scoreline__label" id="winnerScoreRightName">Qizil jamoa</small>
-                                    </div>
-                                </div>
+            <x-slot:links>
+                <a class="game-result__link" id="telegramActionBtn" href="{{ $telegramUrl }}" target="_blank" rel="noopener noreferrer">
+                    <x-menu.icon name="telegram" aria-hidden="true" />
+                    <span id="telegramActionText">Telegram</span>
+                </a>
+                @if ($instagramUrl !== '')
+                    <a class="game-result__link" id="instagramActionBtn" href="{{ $instagramUrl }}" target="_blank" rel="noopener noreferrer">
+                        <x-menu.icon name="instagram" aria-hidden="true" />
+                        <span id="instagramActionText">Instagram</span>
+                    </a>
+                @endif
+            </x-slot:links>
 
-                                <div class="winner-actions">
-                                    <button class="primary-btn winner-action-btn" id="playAgainBtn" type="button">
-                                        <x-menu.icon name="refresh" aria-hidden="true" />
-                                        <span id="playAgainText">{{ __('tug_of_war.playAgainText') }}</span>
-                                    </button>
-                                    <button class="secondary-btn winner-action-btn" id="openSettingsBtn" type="button">
-                                        <x-menu.icon name="settings" aria-hidden="true" />
-                                        <span id="settingsBtnText">{{ __('tug_of_war.settingsBtnText') }}</span>
-                                    </button>
-                                    <button class="secondary-btn secondary-btn--ghost winner-action-btn" id="copyGameLinkBtn" type="button">
-                                        <x-menu.icon name="copy" aria-hidden="true" />
-                                        <span id="copyGameLinkText">{{ __('tug_of_war.copyGameLinkText') }}</span>
-                                    </button>
-                                    <a
-                                        class="secondary-btn winner-action-btn winner-action-btn--link"
-                                        id="telegramActionBtn"
-                                        href="{{ $telegramUrl }}"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        aria-label="Telegram"
-                                    >
-                                        <x-menu.icon name="telegram" aria-hidden="true" />
-                                        <span id="telegramActionText">Telegram</span>
-                                    </a>
-                                    @if ($instagramUrl !== '')
-                                        <a
-                                            class="secondary-btn winner-action-btn winner-action-btn--link winner-action-btn--full"
-                                            id="instagramActionBtn"
-                                            href="{{ $instagramUrl }}"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            aria-label="Instagram"
-                                        >
-                                            <x-menu.icon name="instagram" aria-hidden="true" />
-                                            <span id="instagramActionText">Instagram</span>
-                                        </a>
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <p id="winnerSaveNotice" class="winner-save-notice" role="status" data-state="failed" hidden>
-                        <span class="winner-save-notice__state winner-save-notice__state--pending">
-                            <x-menu.icon name="clock" aria-hidden="true" />
-                            <span id="winnerSavePendingText" data-save-pending-text>{{ __('tug_of_war.resultSaving') }}</span>
-                        </span>
-                        <span class="winner-save-notice__state winner-save-notice__state--failed">
-                            <x-menu.icon name="warning" aria-hidden="true" />
-                            <span id="winnerSaveNoticeText" data-save-notice-text>{{ __('tug_of_war.resultSaveFailed') }}</span>
-                        </span>
-                        <span class="winner-save-notice__state winner-save-notice__state--earlier">
-                            <x-menu.icon name="warning" aria-hidden="true" />
-                            <span id="winnerSaveEarlierText" data-save-earlier-text>{{ __('tug_of_war.resultEarlierFailed') }}</span>
-                        </span>
-                    </p>
-                </div>
-            </div>
+            <x-slot:notice>
+                <p id="winnerSaveNotice" class="game-result__notice" role="status" data-state="failed" hidden>
+                    <span class="game-result__notice-state game-result__notice-state--pending">
+                        <x-menu.icon name="clock" aria-hidden="true" />
+                        <span id="winnerSavePendingText" data-save-pending-text>{{ __('tug_of_war.resultSaving') }}</span>
+                    </span>
+                    <span class="game-result__notice-state game-result__notice-state--failed">
+                        <x-menu.icon name="warning" aria-hidden="true" />
+                        <span id="winnerSaveNoticeText" data-save-notice-text>{{ __('tug_of_war.resultSaveFailed') }}</span>
+                    </span>
+                    <span class="game-result__notice-state game-result__notice-state--earlier">
+                        <x-menu.icon name="warning" aria-hidden="true" />
+                        <span id="winnerSaveEarlierText" data-save-earlier-text>{{ __('tug_of_war.resultEarlierFailed') }}</span>
+                    </span>
+                </p>
+            </x-slot:notice>
+        </x-game.result-window>
     </main>
 
     <div class="view-controls is-collapsed" id="viewControls" role="group" aria-label="View controls">

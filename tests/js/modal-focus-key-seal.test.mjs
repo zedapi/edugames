@@ -185,6 +185,23 @@ describe('shared dialog key seal', () => {
         releaseEmpty();
     });
 
+    it('owns no key while another layer has paused it', () => {
+        release();
+
+        let gate = true;
+        const releasePaused = trap(dialog, { onEscape: () => {}, paused: () => gate });
+
+        for (const key of ['Tab', 'Escape']) {
+            const event = press(key);
+            assert.equal(event.prevented, false);
+            assert.equal(event.stopped, false);
+        }
+
+        gate = false;
+        assert.equal(press('Escape').stopped, true);
+        releasePaused();
+    });
+
     it('leaves a key the trap does not own alone', () => {
         const event = press('a');
 
