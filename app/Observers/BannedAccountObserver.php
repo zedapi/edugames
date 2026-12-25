@@ -9,13 +9,6 @@ use Illuminate\Support\Facades\DB;
 
 class BannedAccountObserver
 {
-    public function created(User $user): void
-    {
-        if ($user->isBanned()) {
-            DB::afterCommit(static fn () => app(BannedAccounts::class)->forget());
-        }
-    }
-
     public function updated(User $user): void
     {
         if (! $user->wasChanged('is_ban')) {

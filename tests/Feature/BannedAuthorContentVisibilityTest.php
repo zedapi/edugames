@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\RefreshAuthorSearchDocumentsJob;
+use App\Jobs\RefreshSearchDocumentJob;
 use App\Models\ContentItem;
 use App\Models\ContentSet;
 use App\Models\MediaAsset;
@@ -347,7 +348,9 @@ it('lets a game already open in the browser finish after its author is banned', 
     authorTokenImage($set)->assertOk();
     $this->get('/uz/games/true-false/'.$set->uuid)->assertForbidden();
 
-    $this->travel(121)->minutes();
+    $this->travel(90)->minutes();
+    $check(1)->assertOk();
+    $this->travel(31)->minutes();
     $check(1)->assertForbidden();
 
     $this->travelBack();
@@ -372,6 +375,39 @@ it('does not reopen an unpublished or deleted set for a browser that had it open
     $set->restore();
     $set->forceFill(['status' => 'draft'])->save();
     $this->postJson('/uz/games/true-false/'.$set->uuid.'/check', ['question_id' => $item, 'answer' => true])->assertForbidden();
+});
+
+it('does not reopen a set its author made private for a browser that had it open', function (): void {
+    $author = User::factory()->create();
+    $set = authorTrueFalseSet($author, 'Ochiq toplam');
+    $item = (int) ContentItem::query()->where('set_id', $set->getKey())->value('id');
+    $check = fn () => $this->postJson('/uz/games/true-false/'.$set->uuid.'/check', ['question_id' => $item, 'answer' => true]);
+
+    $this->get('/uz/games/true-false/'.$set->uuid)->assertOk();
+    $set->forceFill(['visibility' => 'private'])->save();
+    $check()->assertForbidden();
+
+    authorBan($author, true);
+    $check()->assertForbidden();
+});
+
+it('dates the public lists in the sitemap by the content visitors can open', function (): void {
+    $author = User::factory()->create();
+    authorTrueFalseSet($author, 'Ochiq toplam')->forceFill(['updated_at' => '2031-05-06 10:00:00'])->save();
+    authorMaterial($author, 'Ochiq material')->forceFill(['updated_at' => '2032-07-08 10:00:00'])->save();
+    $lists = fn (): array => array_map(
+        fn (string $path): ?string => preg_match(
+            '#<loc>[^<]*/uz'.preg_quote($path).'</loc>\s*<lastmod>([^<]{10})#',
+            (string) $this->get('/sitemap.xml')->assertOk()->getContent(),
+            $match,
+        ) === 1 ? $match[1] : null,
+        ['/games/true-false', '/materials/public'],
+    );
+
+    expect($lists())->toBe(['2031-05-06', '2032-07-08']);
+
+    authorBan($author, true);
+    expect($lists())->toBe([null, null]);
 });
 
 it('lets a class already reading a passage go on after its author is banned', function (): void {
@@ -516,6 +552,36 @@ it('reads the banned accounts from the database when the cache is unavailable', 
     Cache::shouldReceive('remember')->andThrow(new RuntimeException('cache is down'));
 
     expect(app(BannedAccounts::class)->ids())->toBe([$banned->getKey()]);
+});
+
+it('bans an account while the cache is unavailable', function (): void {
+    $author = User::factory()->create();
+    Queue::fake();
+    Cache::shouldReceive('forget')->with('accounts:banned-ids')->once()->andThrow(new RuntimeException('cache is down'));
+
+    authorBan($author, true);
+
+    expect($author->fresh()->isBanned())->toBeTrue();
+    Queue::assertPushed(RefreshAuthorSearchDocumentsJob::class, 1);
+});
+
+it('leaves the cache keys of public pages unchanged while nobody is banned', function (): void {
+    expect(app(BannedAccounts::class)->cacheSuffix())->toBe('');
+});
+
+it('queues only the public content of the author for the search refresh', function (): void {
+    $author = User::factory()->create();
+    $set = authorTrueFalseSet($author, 'Ochiq toplam');
+    $material = authorMaterial($author, 'Ochiq material');
+    authorTrueFalseSet($author, 'Yopiq toplam', 'private');
+    authorMaterial($author, 'Yopiq material', 'private');
+    authorTrueFalseSet(User::factory()->create(), 'Boshqa toplam');
+    Queue::fake();
+
+    app()->call([new RefreshAuthorSearchDocumentsJob($author->getKey()), 'handle']);
+
+    expect(Queue::pushed(RefreshSearchDocumentJob::class)->map(fn (RefreshSearchDocumentJob $job): array => [$job->modelClass, $job->modelId])->all())
+        ->toBe([[ContentSet::class, $set->getKey()], [SavedItem::class, $material->getKey()]]);
 });
 
 it('reads a quiz for a live room by the same rule', function (): void {

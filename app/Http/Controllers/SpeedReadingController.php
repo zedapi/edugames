@@ -517,7 +517,7 @@ class SpeedReadingController extends Controller
 
         abort_unless($media !== null, 404);
 
-        $cacheControl = $passage->isPubliclyVisible()
+        $cacheControl = $passage->isPublic()
             ? 'public, max-age=86400, immutable'
             : 'private, max-age=3600';
 
