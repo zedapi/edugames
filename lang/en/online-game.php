@@ -350,6 +350,7 @@ return [
         'Ochiq roomga qo\'shilish uchun tizimga kiring.' => 'Sign in to join a public room.',
         'Ochiq roomda raqib sifatida bot tanlanmaydi.' => 'A public room waits for a human opponent. Choose Human, or keep the room private.',
         'Ochiq roomda ovozli aloqa o\'chirilgan.' => 'Voice chat is off in a public room.',
+        'Ovozli aloqa uchun ikkala o\'yinchi ham hisobiga kirgan bo\'lishi kerak.' => 'Voice chat works only when both players are signed in.',
         'Ochiq roomda shikoyat uchun tizimga kiring.' => 'Sign in to report in a public room.',
         'Shikoyat faqat o\'yin xonasida beriladi.' => 'You can only report from inside a game room.',
         'Shikoyat faqat ochiq roomda beriladi.' => 'Reports are only available in a public room.',

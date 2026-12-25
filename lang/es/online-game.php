@@ -313,6 +313,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
         'Ochiq roomga qo\'shilish uchun tizimga kiring.' => 'Inicia sesión para unirte a una sala pública.',
         'Ochiq roomda raqib sifatida bot tanlanmaydi.' => 'En una sala pública el rival solo puede ser una persona. Elige un rival humano o deja la sala privada.',
         'Ochiq roomda ovozli aloqa o\'chirilgan.' => 'En una sala pública la voz está desactivada.',
+        'Ovozli aloqa uchun ikkala o\'yinchi ham hisobiga kirgan bo\'lishi kerak.' => 'La voz solo funciona cuando ambos jugadores han iniciado sesión.',
         'Ochiq roomda shikoyat uchun tizimga kiring.' => 'Inicia sesión para denunciar en una sala pública.',
         'Shikoyat faqat o\'yin xonasida beriladi.' => 'Solo puedes denunciar desde dentro de una sala de juego.',
         'Shikoyat faqat ochiq roomda beriladi.' => 'Las denuncias solo están disponibles en una sala pública.',

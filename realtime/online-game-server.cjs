@@ -1116,11 +1116,21 @@ const PUBLIC_ROOM_SIGN_IN_ERROR =
   "Ochiq roomga qo'shilish uchun tizimga kiring.";
 const SAME_ACCOUNT_ERROR =
   "Bu room sizning hisobingizda ochilgan. Raqib boshqa hisobdan kirsin.";
+const VOICE_SIGN_IN_ERROR =
+  "Ovozli aloqa uchun ikkala o'yinchi ham hisobiga kirgan bo'lishi kerak.";
 const PAUSE_BUDGET_GRACES = 3;
 const REMATCH_PENDING_ERROR = "Qayta o'ynash boshlanmoqda.";
 
 function isRoomPublic(room) {
   return !!room && String(room.visibility || "") === lobby.VISIBILITY_PUBLIC;
+}
+
+function isVoiceAllowed(room) {
+  return (
+    !isRoomPublic(room) &&
+    toInt(room.players.host.userId, 0, 0) > 0 &&
+    toInt(room.players.guest.userId, 0, 0) > 0
+  );
 }
 
 function roomWaitTimeoutSecondsFor(room) {
@@ -2177,6 +2187,7 @@ function makeState(room, revealSpectatorAnswers) {
     timeLimitSec: room.timeLimitSec,
     remainingSec: room.remainingSec,
     visibility: isRoomPublic(room) ? "public" : "private",
+    voiceAllowed: isVoiceAllowed(room),
     waitTimeoutSec: roomWaitTimeoutSecondsFor(room),
     waitDeadlineAt: Number(room.waitDeadlineAt || 0),
     waitRemainingSec: getRoomWaitRemainingSec(room),
@@ -3057,6 +3068,7 @@ function attachSocketToRoomSide(socket, room, side, identityId) {
   player.connected = true;
   player.disconnectedAt = 0;
   player.voiceEnabled = false;
+  if (!isVoiceAllowed(room)) setPlayerVoiceEnabled(room, "host", false);
 
   socket.join(room.code);
   if (cfg.publicRoomsEnabled) {
@@ -3163,6 +3175,7 @@ function clearGuestSeat(room) {
     seq: 0,
     lastActionId: "",
   };
+  setPlayerVoiceEnabled(room, "host", false);
   clearSpectatorQuestionEntry(room, "guest");
 }
 
@@ -5075,6 +5088,11 @@ io.on("connection", function (socket) {
       return;
     }
 
+    if (!isVoiceAllowed(room)) {
+      reply({ ok: false, error: VOICE_SIGN_IN_ERROR });
+      return;
+    }
+
     var enabled = !!(payload && payload.enabled);
     var player = room.players[side];
     if (!player) {
@@ -5114,6 +5132,11 @@ io.on("connection", function (socket) {
 
     if (isRoomPublic(room)) {
       reply({ ok: false, error: "Ochiq roomda ovozli aloqa o'chirilgan." });
+      return;
+    }
+
+    if (!isVoiceAllowed(room)) {
+      reply({ ok: false, error: VOICE_SIGN_IN_ERROR });
       return;
     }
 
