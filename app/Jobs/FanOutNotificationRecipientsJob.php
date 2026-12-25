@@ -15,6 +15,8 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class FanOutNotificationRecipientsJob implements ShouldQueue
 {
@@ -46,13 +48,7 @@ class FanOutNotificationRecipientsJob implements ShouldQueue
             return;
         }
 
-        $userIds = $this->audienceQuery($actor)
-            ->where('users.id', '>', $this->afterUserId)
-            ->orderBy('users.id')
-            ->limit(self::CHUNK_SIZE)
-            ->pluck('users.id')
-            ->map(fn (mixed $id): int => (int) $id)
-            ->all();
+        $userIds = $this->pageUserIds($actor);
 
         if ($userIds === []) {
             return;
@@ -60,13 +56,58 @@ class FanOutNotificationRecipientsJob implements ShouldQueue
 
         DB::transaction(fn () => $this->deliverChunk($userIds, $notification, $notification->created_at ?? now()));
 
+        $this->dispatchPageAfter((int) end($userIds));
+    }
+
+    public function failed(?Throwable $exception): void
+    {
+        $resumedAfterUserId = null;
+
+        try {
+            $actor = User::query()->find($this->actorId);
+            $userIds = $actor instanceof User && Notification::query()->whereKey($this->notificationId)->exists()
+                ? $this->pageUserIds($actor)
+                : [];
+
+            if ($userIds !== []) {
+                $this->dispatchPageAfter((int) end($userIds));
+                $resumedAfterUserId = (int) end($userIds);
+            }
+        } catch (Throwable $resumeFailure) {
+            report($resumeFailure);
+        }
+
+        Log::error('notifications.fanout.page_failed', [
+            'notification_id' => $this->notificationId,
+            'after_user_id' => $this->afterUserId,
+            'resumed_after_user_id' => $resumedAfterUserId,
+            'exception' => $exception === null ? null : $exception::class,
+        ]);
+    }
+
+    private function dispatchPageAfter(int $userId): void
+    {
         self::dispatch(
             $this->notificationId,
             $this->recipientMode,
             $this->recipientUserId,
             $this->actorId,
-            (int) end($userIds),
+            $userId,
         );
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function pageUserIds(User $actor): array
+    {
+        return $this->audienceQuery($actor)
+            ->where('users.id', '>', $this->afterUserId)
+            ->orderBy('users.id')
+            ->limit(self::CHUNK_SIZE)
+            ->pluck('users.id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
     }
 
     private function audienceQuery(User $actor): Builder
