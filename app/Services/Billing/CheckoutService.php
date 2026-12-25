@@ -3403,7 +3403,8 @@ class CheckoutService
             });
 
             if (! $creditWithheld && ! $licenceDeferred) {
-                SendPaymentReceiptEmailJob::dispatch((int) $payment->getKey())->afterCommit();
+                $paymentId = (int) $payment->getKey();
+                DB::afterCommit(fn () => SendPaymentReceiptEmailJob::dispatch($paymentId));
             }
 
             $settled = true;

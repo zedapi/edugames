@@ -882,6 +882,6 @@ class PremiumOfferService
             return;
         }
 
-        $this->analytics->recordUserEvent('offer_'.$event, $offer->user, 'stage:'.$offer->stage);
+        DB::afterCommit(fn () => $this->analytics->recordUserEvent('offer_'.$event, $offer->user, 'stage:'.$offer->stage));
     }
 }

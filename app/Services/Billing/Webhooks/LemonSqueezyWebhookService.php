@@ -404,18 +404,9 @@ class LemonSqueezyWebhookService
         // One transaction and one lock scope: the charge row and the entitlement it
         // pays for are written together or not at all.
         DB::transaction(function () use ($intent, $externalId, $payload): void {
-            $locked = PaymentIntent::query()
-                ->with(['payment', 'plan', 'provider', 'user'])
-                ->whereKey($intent->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ($locked->payment !== null) {
-                Payment::query()->whereKey($locked->payment->getKey())->lockForUpdate()->first();
-            }
-
-            $this->markOrderRefused($locked, $payload, false);
-            $confirmed = $this->checkout->confirmPaid($locked, $externalId, $this->checkout->safeProviderPayload($payload));
+            Payment::query()->where('payment_intent_id', $intent->getKey())->lockForUpdate()->first();
+            $this->markOrderRefused($intent, $payload, false);
+            $confirmed = $this->checkout->confirmPaid($intent, $externalId, $this->checkout->safeProviderPayload($payload));
             $this->stampDeliveryStore($confirmed->payment);
             $this->checkout->syncProviderTransaction(
                 $confirmed->load(['payment', 'provider']),
@@ -424,7 +415,7 @@ class LemonSqueezyWebhookService
                 'paid',
                 $payload,
             );
-        });
+        }, 3);
 
         $this->audit->record(self::PROVIDER_CODE, $auditId, $payload, 'processed');
 

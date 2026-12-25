@@ -57,13 +57,8 @@ class ProviderCancellationService
             return true;
         }
 
-        if (! $row->cancel_at_period_end) {
-            $client = $this->client->forStore($row->store_key);
-            $result = $client->cancelSubscription((string) $row->provider_subscription_id);
-
-            if (! $result['ok'] && ! $this->endedAtProvider($client, (string) $row->provider_subscription_id)) {
-                return false;
-            }
+        if (! $row->cancel_at_period_end && ! $this->stopAtProvider($row)) {
+            return false;
         }
 
         $row->refresh();
@@ -75,6 +70,19 @@ class ProviderCancellationService
         ])->save();
 
         return true;
+    }
+
+    public function stopAtProvider(Subscription $row): bool
+    {
+        $client = $this->client->forStore($row->store_key);
+        $key = (string) $row->provider_subscription_id;
+
+        return $client->cancelSubscription($key)['ok'] || $this->endedAtProvider($client, $key);
+    }
+
+    public function isRequestOpen(Subscription $row): bool
+    {
+        return $row->provider_cancel_requested_at !== null && $row->provider_cancel_confirmed_at === null;
     }
 
     public function cancelNow(Subscription $row): bool
@@ -101,8 +109,7 @@ class ProviderCancellationService
     private function refundAwaitsCancellation(Subscription $row): bool
     {
         return $row->hasStatus(SubscriptionStatus::Refunded)
-            && $row->provider_cancel_requested_at !== null
-            && $row->provider_cancel_confirmed_at === null;
+            && $this->isRequestOpen($row);
     }
 
     private function endedAtProvider(LemonSqueezyClient $client, string $providerSubscriptionId): bool
