@@ -340,6 +340,7 @@ return [
         'Ochiq roomga qo\'shilish uchun tizimga kiring.' => 'Ommaviy roomga qo\'shilish uchun tizimga kiring.',
         'Ochiq roomda raqib sifatida bot tanlanmaydi.' => 'Ommaviy roomda raqib faqat jonli o\'yinchi bo\'ladi. Inson raqibni tanlang yoki roomni shaxsiy qoldiring.',
         'Ochiq roomda ovozli aloqa o\'chirilgan.' => 'Ommaviy roomda ovozli aloqa o\'chirilgan.',
+        'Ovozli aloqa uchun ikkala o\'yinchi ham hisobiga kirgan bo\'lishi kerak.' => 'Ovozli aloqa uchun ikkala o\'yinchi ham hisobiga kirgan bo\'lishi kerak.',
         'Ochiq roomda shikoyat uchun tizimga kiring.' => 'Ochiq roomda shikoyat uchun tizimga kiring.',
         'Shikoyat faqat o\'yin xonasida beriladi.' => 'Shikoyat faqat o\'yin xonasida beriladi.',
         'Shikoyat faqat ochiq roomda beriladi.' => 'Shikoyat faqat ochiq roomda beriladi.',

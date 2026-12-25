@@ -14,6 +14,9 @@
 
   var TOKEN_ROTATION_LEAD_MS = 60000;
   var TOKEN_ROTATION_MAX_RETRIES = 5;
+  var SEAT_RETRY_MAX = 6;
+  var SEAT_RETRY_BASE_MS = 5000;
+  var SEAT_RETRY_CAP_MS = 60000;
 
   var iconTemplates = new Map(
     Array.prototype.map.call(
@@ -40,6 +43,8 @@
     connected: false,
     tokenRotationTimer: null,
     tokenRotationFailures: 0,
+    seatRetryTimer: null,
+    seatRetryCount: 0,
     joining: false,
     pinChecking: false,
     autoPinCheckAttempted: false,
@@ -1797,6 +1802,7 @@
 
   function clearSession() {
     clearStoredSession();
+    clearSeatRetry();
     state.pin = "";
     state.participantId = "";
     state.reconnectToken = "";
@@ -1894,6 +1900,42 @@
   function isMissingRoomError(message) {
     var text = String(message || "").toLowerCase();
     return text.indexOf("room topilmadi") !== -1 || text.indexOf("room ma'lumoti topilmadi") !== -1;
+  }
+
+  function isSeatGone(message) {
+    return isMissingRoomError(message) || message === "Reconnect ma'lumotlari noto'g'ri.";
+  }
+
+  function isTemporaryRefusal(message) {
+    return (
+      message === "Juda ko'p urinish." ||
+      message === "Server band. Birozdan so'ng qayta urinib ko'ring."
+    );
+  }
+
+  function clearSeatRetry() {
+    clearTimeout(state.seatRetryTimer);
+    state.seatRetryTimer = null;
+    state.seatRetryCount = 0;
+  }
+
+  function scheduleSeatRetry() {
+    if (state.seatRetryTimer) return true;
+    if (state.seatRetryCount >= SEAT_RETRY_MAX) return false;
+    var delay = Math.min(
+      SEAT_RETRY_CAP_MS,
+      SEAT_RETRY_BASE_MS * Math.pow(2, state.seatRetryCount),
+    );
+    state.seatRetryCount += 1;
+    state.seatRetryTimer = setTimeout(retrySeatReturn, delay * (1 + Math.random()));
+    return true;
+  }
+
+  async function retrySeatReturn() {
+    state.seatRetryTimer = null;
+    if (state.joining) return;
+    if (await tryRestoreHostFromQuery()) return;
+    await tryReconnectStored();
   }
 
   function redirectToHomeAfterRoomLoss() {
@@ -5444,6 +5486,7 @@
 
   function applyRoomState(packet) {
     if (!packet || typeof packet !== "object") return;
+    clearSeatRetry();
     var nextStatus = String(packet.status || "");
     var prevStatus = String(state.lastStatus || "");
     syncServerClock(packet);
@@ -6213,10 +6256,16 @@
       if (requestedPin && requestedPin !== savedPin) return false;
     }
     try {
-      var res = await emitAck("quiz:reconnect", saved, 9000);
+      var res;
+      try {
+        res = await emitAck("quiz:reconnect", saved, 9000);
+      } catch (_) {
+        return scheduleSeatRetry();
+      }
       if (!res || !res.ok) {
-        clearSession();
-        return false;
+        var refusal = String((res && res.error) || "");
+        if (isSeatGone(refusal)) clearSession();
+        return isTemporaryRefusal(refusal) && scheduleSeatRetry();
       }
       if (!res.state || !String(res.state.status || "").trim()) {
         clearSession();
@@ -6241,7 +6290,10 @@
     if (pin.length !== 6) return false;
     try {
       var res = await emitAck("quiz:host:restore", { pin: pin }, 9000);
-      if (!res || !res.ok) return false;
+      if (!res || !res.ok) {
+        if (isTemporaryRefusal(String((res && res.error) || ""))) scheduleSeatRetry();
+        return false;
+      }
       if (!res.state || !String(res.state.status || "").trim()) return false;
       state.role = "host";
       state.pin = String(res.pin || pin);
@@ -7736,6 +7788,7 @@
       state.connected = false;
       setConnState("error", tr("status_disconnected"));
       clearTokenRotation();
+      clearSeatRetry();
       // Socket.IO never auto-reconnects after a server-side disconnect, so an
       // expired realtime token would otherwise strand the client permanently.
       if (String(reason || "") === "io server disconnect") {

@@ -187,8 +187,8 @@ test("the quiz server sweeps rooms, warns the host and records host actions thro
     "quiz:host:media-toggle",
     "quiz:host:keep-alive",
   ]) {
-    const start = source.indexOf('socket.on("' + event + '"');
-    const end = source.indexOf("socket.on(", start + 1);
+    const start = source.indexOf('  on(socket, "' + event + '"');
+    const end = source.indexOf("  on(socket, ", start + 1);
     assert.ok(start > 0, event);
     assert.match(source.slice(start, end), /markHostAction\(room\);/, event);
   }
@@ -350,8 +350,8 @@ test("a superseded room is stored under a reason that fits the status column", (
 
 test("quiz:host:create retires the previous room only after the new one exists, and saves its result", () => {
   const source = fs.readFileSync(path.resolve(__dirname, "../online-quiz-server.cjs"), "utf8");
-  const start = source.indexOf('socket.on("quiz:host:create"');
-  const handler = source.slice(start, source.indexOf("socket.on(", start + 1));
+  const start = source.indexOf('  on(socket, "quiz:host:create"');
+  const handler = source.slice(start, source.indexOf("  on(socket, ", start + 1));
   const at = (needle) => {
     const index = handler.indexOf(needle);
     assert.ok(index > 0, needle);

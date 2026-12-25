@@ -4486,23 +4486,21 @@
     }
   }
 
+  function isVoiceAllowed() {
+    return !!(state.roomState && state.roomState.voiceAllowed === true);
+  }
+
   function updateVoiceControls() {
     var side = getYouSide();
     var playerMode = isPlayerSide(side);
-    // Voice chat is peer-to-peer between two humans; a bot opponent has no
-    // socket, so hide the control entirely in bot rooms.
-    var botOpponent = !!(state.roomState && state.roomState.opponentType === "bot");
-    // D-3(a): voice is off in a public room, so the control is never rendered
-    // alongside a server refusal it cannot satisfy.
-    var publicRoom = isPublicRoom(state.roomState);
+    var voiceAllowed = isVoiceAllowed();
     if (els.voiceControls) {
       els.voiceControls.classList.toggle(
         "hidden",
         !playerMode ||
           !state.roomCode ||
           state.spectatorMode ||
-          botOpponent ||
-          publicRoom,
+          !voiceAllowed,
       );
     }
 
@@ -4510,8 +4508,7 @@
       !playerMode ||
       state.spectatorMode ||
       !state.roomCode ||
-      botOpponent ||
-      publicRoom
+      !voiceAllowed
     ) {
       if (els.voiceToggleBtn) {
         els.voiceToggleBtn.classList.remove("is-on");
@@ -4608,6 +4605,16 @@
     }
     state.socket.emit("voice:toggle", { enabled: !!enabled }, function (res) {
       done(res || null);
+    });
+  }
+
+  function requestVoicePermission() {
+    return new Promise(function (resolve) {
+      state.socket
+        .timeout(LOBBY_ACK_TIMEOUT_MS)
+        .emit("voice:toggle", { enabled: false }, function (err, res) {
+          resolve(err ? null : res);
+        });
     });
   }
 
@@ -4812,7 +4819,7 @@
     var oppSide = side === "host" ? "guest" : "host";
     var opp = players && players[oppSide] ? players[oppSide] : null;
 
-    if (!self || !self.connected) {
+    if (!self || !self.connected || !room.voiceAllowed) {
       state.voiceEnabled = false;
       state.peerVoiceEnabled = false;
       stopVoicePeerConnection();
@@ -4861,11 +4868,21 @@
       showAlert("error", "Socket ulanmagan.");
       return;
     }
+    if (!isVoiceAllowed()) return;
 
     state.voiceBusy = true;
     updateVoiceControls();
     try {
+      var permission = await requestVoicePermission();
+      if (!permission || !permission.ok) {
+        showAlert("error", (permission && permission.error) || "Voice yoqilmadi.");
+        return;
+      }
       await ensureVoiceLocalStream();
+      if (!isVoiceAllowed()) {
+        stopVoiceLocalStream();
+        return;
+      }
       ensureVoicePeerConnection();
       state.voiceEnabled = true;
       emitVoiceToggle(true, function (res) {

@@ -241,7 +241,7 @@ function createChessServer(cfg, deps) {
 
   io.use((socket, next) => {
     const auth = objectOf(socket.handshake && socket.handshake.auth);
-    const payload = parseSignedSocketToken(String(auth.token || "").trim(), {
+    const payload = parseSignedSocketToken(typeof auth.token === "string" ? auth.token.trim() : "", {
       secret: cfg.tokenSecret,
       audience: "chess",
       purpose: "socket-auth",

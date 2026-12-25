@@ -33,7 +33,11 @@ function loadGameServer(options = {}) {
   const logs = [];
   const writes = [];
   const sockets = new Map();
+  const exits = [];
+  const processHandlers = new Map();
+  const broken = { emit: false, log: false };
   let connectionHandler = null;
+  let handshakeHandler = null;
   let socketSeq = 0;
 
   const connection = {
@@ -55,10 +59,11 @@ function loadGameServer(options = {}) {
       writes.push({ sql, params: [] });
       return [[]];
     },
-    async execute() {
-      return [[]];
+    async execute(sql) {
+      return [options.rowsFor ? options.rowsFor(sql) : []];
     },
     async getConnection() {
+      if (options.connectionFails) throw new Error("connection refused");
       return connection;
     },
     async end() {},
@@ -70,14 +75,21 @@ function loadGameServer(options = {}) {
       this.sockets = { sockets };
     }
 
-    use() {}
+    use(handler) {
+      handshakeHandler = handler;
+    }
 
     on(event, handler) {
       if (event === "connection") connectionHandler = handler;
     }
 
     to(target) {
-      return { emit: (event, payload) => emitted.push({ to: target, event, payload }) };
+      return {
+        emit: (event, payload) => {
+          if (broken.emit) throw new Error("emit failed");
+          emitted.push({ to: target, event, payload });
+        },
+      };
     }
 
     adapter() {}
@@ -99,6 +111,7 @@ function loadGameServer(options = {}) {
 
   const stubs = {
     dotenv: { config() {} },
+    os: { ...os, tmpdir: () => appRoot },
     "mysql2/promise": { createPool: () => pool },
     ioredis: FakeRedis,
     "socket.io": { Server: FakeServer },
@@ -121,8 +134,10 @@ function loadGameServer(options = {}) {
       ...(options.env || {}),
     },
     cwd: () => detachedDir,
-    on() {},
+    on: (event, handler) => processHandlers.set(event, handler),
+    stderr: { write: (message) => logs.push(String(message)) },
     exit(code) {
+      exits.push(code);
       throw new Error("process.exit(" + code + ")");
     },
     pid: 1,
@@ -130,7 +145,10 @@ function loadGameServer(options = {}) {
   const fakeConsole = {
     log() {},
     warn: (message) => logs.push(String(message)),
-    error: (message) => logs.push(String(message)),
+    error: (message) => {
+      if (broken.log) throw new Error("log failed");
+      logs.push(String(message));
+    },
   };
   const timer = () => ({ unref() {} });
 
@@ -197,7 +215,7 @@ function loadGameServer(options = {}) {
           supportAdmin: false,
           exp: 4_000_000_000,
         },
-        roomCodeHint: "",
+        roomCodeHint: identity.roomCodeHint || "",
       },
       handshake: { headers: {}, address: identity.ip || "203.0.113.10", auth: {} },
       emit: (event, payload) => emitted.push({ to: id, event, payload }),
@@ -215,6 +233,16 @@ function loadGameServer(options = {}) {
 
     return {
       id,
+      events: () => Array.from(handlers.keys()),
+      send(event, args) {
+        const sent = { failure: null };
+        try {
+          Promise.resolve(handlers.get(event)(...args)).catch((error) => { sent.failure = error; });
+        } catch (error) {
+          sent.failure = error;
+        }
+        return sent;
+      },
       drop() {
         socket.connected = false;
         sockets.delete(id);
@@ -234,7 +262,34 @@ function loadGameServer(options = {}) {
   return {
     clock,
     logs,
+    emitted,
+    exits,
+    broken,
     connect,
+    raise(event, value) {
+      try {
+        processHandlers.get(event)(value);
+      } catch (error) {
+        if (!/^process\.exit\(/.test(error.message)) throw error;
+      }
+    },
+    handshake(auth) {
+      return new Promise((resolve, reject) => {
+        try {
+          handshakeHandler({ data: {}, handshake: { headers: {}, auth } }, resolve);
+        } catch (error) {
+          reject(error);
+        }
+      });
+    },
+    unsavedResults() {
+      const dir = path.join(appRoot, "storage", "logs");
+      const file = fs.existsSync(dir) ? fs.readdirSync(dir).find((name) => name.endsWith("-unsaved.jsonl")) : "";
+      return file ? fs.readFileSync(path.join(dir, file), "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [];
+    },
+    makeLogDirectory() {
+      fs.mkdirSync(path.join(appRoot, "storage", "logs"), { recursive: true });
+    },
     writes,
     roomUpserts() {
       return writes

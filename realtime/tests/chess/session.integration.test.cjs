@@ -10,6 +10,7 @@ test("a token for another audience, another secret or without an account is refu
   const stack = await startStack();
   t.after(() => stack.cleanup());
   const person = stack.person(1);
+  const nested = Object.fromEntries(Object.getOwnPropertyNames(Object.prototype).map((name) => [name, {}]));
 
   for (const token of [
     mintToken(person, { aud: "online-game" }),
@@ -17,6 +18,10 @@ test("a token for another audience, another secret or without an account is refu
     mintToken({ ...person, uid: 0 }),
     mintToken({ ...person, pid: "" }),
     "",
+    {},
+    nested,
+    [nested],
+    5,
   ]) {
     const client = stack.raw(1, { token });
     await until(() => client.connectError, 4000, "refusal");

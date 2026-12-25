@@ -313,6 +313,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
         'Ochiq roomga qo\'shilish uchun tizimga kiring.' => 'Войдите в аккаунт, чтобы присоединиться к публичной комнате.',
         'Ochiq roomda raqib sifatida bot tanlanmaydi.' => 'В публичной комнате соперником может быть только человек. Выберите соперника-человека или оставьте комнату приватной.',
         'Ochiq roomda ovozli aloqa o\'chirilgan.' => 'В публичной комнате голосовая связь отключена.',
+        'Ovozli aloqa uchun ikkala o\'yinchi ham hisobiga kirgan bo\'lishi kerak.' => 'Голосовая связь работает, только если оба игрока вошли в аккаунт.',
         'Ochiq roomda shikoyat uchun tizimga kiring.' => 'Войдите, чтобы пожаловаться в публичной комнате.',
         'Shikoyat faqat o\'yin xonasida beriladi.' => 'Жалобу можно отправить только из игровой комнаты.',
         'Shikoyat faqat ochiq roomda beriladi.' => 'Жалобы доступны только в публичной комнате.',
