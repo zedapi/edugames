@@ -11,8 +11,10 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing\SubscriptionReminderService;
 use Database\Seeders\PlansSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 
@@ -48,6 +50,136 @@ it('sends exactly one reminder per subscription, offset and billing period acros
         ->and($service->sendDueReminders())->toBe(0)
         ->and(NotificationRecipient::query()->where('user_id', $subscription->user_id)->count())->toBe(1)
         ->and(NotificationDeliveryAttempt::query()->where('channel', NotificationDeliveryAttempt::CHANNEL_EMAIL)->count())->toBe(1);
+
+    Queue::assertPushed(SendSubscriptionReminderEmailJob::class, 1);
+});
+
+it('makes up a missed morning run later the same day and repeats nothing after it', function (): void {
+    Queue::fake();
+    $this->travelTo(now()->addDay()->setTime(11, 0));
+    $user = expiringSubscription(3)->user;
+
+    $this->artisan('billing:send-subscription-reminders')->assertSuccessful();
+    expect(NotificationRecipient::query()->where('user_id', $user->getKey())->count())->toBe(1);
+
+    foreach ([12, 20] as $hour) {
+        $this->travelTo(now()->setTime($hour, 0));
+        $this->artisan('billing:send-subscription-reminders')->assertSuccessful();
+    }
+
+    expect(NotificationRecipient::query()->where('user_id', $user->getKey())->count())->toBe(1);
+    Queue::assertPushed(SendSubscriptionReminderEmailJob::class, 1);
+});
+
+it('reports a failing subscription and still reminds the ones around it', function (): void {
+    Queue::fake();
+    Exceptions::fake();
+    [$first, $second, $third] = [expiringSubscription(3), expiringSubscription(3), expiringSubscription(3)];
+
+    Notification::creating(function (Notification $notification) use ($second): void {
+        if ((int) data_get($notification->params, 'subscription_id') === (int) $second->getKey()) {
+            throw new RuntimeException('second subscription failed');
+        }
+    });
+
+    expect(app(SubscriptionReminderService::class)->sendDueReminders())->toBe(2)
+        ->and(NotificationRecipient::query()->orderBy('user_id')->pluck('user_id')->map(intval(...))->all())
+        ->toBe([(int) $first->user_id, (int) $third->user_id])
+        ->and(DB::table('subscription_reminder_sends')->where('subscription_id', $second->getKey())->exists())->toBeFalse();
+
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'second subscription failed');
+});
+
+it('isolates a failure in the checks that run before the reminder is written', function (): void {
+    Queue::fake();
+    Exceptions::fake();
+    $broken = expiringSubscription(3);
+    $healthy = expiringSubscription(3);
+
+    DB::listen(function (QueryExecuted $query) use ($broken): void {
+        if (str_contains($query->sql, 'from "subscriptions"') && in_array((int) $broken->user_id, $query->bindings, true)) {
+            throw new RuntimeException('coverage lookup failed');
+        }
+    });
+
+    expect(app(SubscriptionReminderService::class)->sendDueReminders())->toBe(1)
+        ->and((int) NotificationRecipient::query()->sole()->user_id)->toBe((int) $healthy->user_id);
+
+    Exceptions::assertReportedCount(1);
+});
+
+it('still runs the later offsets when an earlier one cannot be read', function (): void {
+    Queue::fake();
+    Exceptions::fake();
+    expiringSubscription(3);
+    $tomorrow = expiringSubscription(1);
+    $firstOffsetDay = now()->addDays(3)->toDateString();
+
+    DB::listen(function (QueryExecuted $query) use ($firstOffsetDay): void {
+        if (str_contains($query->sql, '"current_period_ends_at" between') && str_contains((string) json_encode($query->bindings), $firstOffsetDay)) {
+            throw new RuntimeException('offset could not be read');
+        }
+    });
+
+    expect(app(SubscriptionReminderService::class)->sendDueReminders())->toBe(1)
+        ->and((int) NotificationRecipient::query()->sole()->user_id)->toBe((int) $tomorrow->user_id);
+
+    Exceptions::assertReportedCount(1);
+});
+
+it('still sends the reminders when the held renewals cannot be read', function (): void {
+    Queue::fake();
+    Exceptions::fake();
+    expiringSubscription(3);
+
+    DB::listen(function (QueryExecuted $query): void {
+        if (str_contains($query->sql, 'from "payment_intents"')) {
+            throw new RuntimeException('held renewals could not be read');
+        }
+    });
+
+    expect(app(SubscriptionReminderService::class)->sendDueReminders())->toBe(1);
+
+    Exceptions::assertReportedCount(1);
+});
+
+it('gives the reminder three attempts and counts one notice when the first is rolled back', function (): void {
+    Queue::fake();
+    $subscription = expiringSubscription(3);
+
+    $database = new class(DB::getFacadeRoot())
+    {
+        /** @var array<int, int> */
+        public array $attempts = [];
+
+        public function __construct(private readonly object $manager) {}
+
+        public function transaction(Closure $callback, int $attempts = 1): mixed
+        {
+            $this->attempts[] = $attempts;
+
+            try {
+                $this->manager->transaction(function () use ($callback): never {
+                    $callback();
+
+                    throw new LogicException('rolled back');
+                });
+            } catch (LogicException) {
+            }
+
+            return $this->manager->transaction($callback);
+        }
+
+        public function __call(string $method, array $arguments): mixed
+        {
+            return $this->manager->{$method}(...$arguments);
+        }
+    };
+    DB::swap($database);
+
+    expect(app(SubscriptionReminderService::class)->sendDueReminders())->toBe(1)
+        ->and($database->attempts)->toBe([3])
+        ->and(NotificationRecipient::query()->where('user_id', $subscription->user_id)->count())->toBe(1);
 
     Queue::assertPushed(SendSubscriptionReminderEmailJob::class, 1);
 });

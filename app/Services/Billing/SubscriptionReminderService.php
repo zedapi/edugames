@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class SubscriptionReminderService
 {
@@ -62,20 +63,29 @@ class SubscriptionReminderService
 
     public function sendDueReminders(): int
     {
-        $count = $this->sendHeldRenewalNotices();
+        $count = 0;
+
+        try {
+            $this->sendHeldRenewalNotices($count);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
 
         foreach ([...self::REMIND_BEFORE, ...self::WIN_BACK_AFTER] as $days) {
-            $count += $this->sendForDays($days);
+            try {
+                $this->sendForDays($days, $count);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }
 
         return $count;
     }
 
-    private function sendForDays(int $days): int
+    private function sendForDays(int $days, int &$sent): void
     {
         $start = now()->copy()->addDays($days)->startOfDay();
         $end = now()->copy()->addDays($days)->endOfDay();
-        $sent = 0;
 
         Subscription::query()
             ->with(['user', 'plan'])
@@ -104,125 +114,134 @@ class SubscriptionReminderService
             })
             ->chunkById(100, function ($subscriptions) use ($days, &$sent): void {
                 foreach ($subscriptions as $subscription) {
-                    if (! $subscription->user) {
-                        continue;
-                    }
-
-                    // A win-back chases an account that did not return. Buying again
-                    // moves a different row into an access-granting status, and that
-                    // account must never be told its plan ended.
-                    if ($days < 0 && $this->holdsPaidAccess($subscription->user)) {
-                        continue;
-                    }
-
-                    if ($days >= 0 && $this->renewsLocally($subscription)) {
-                        continue;
-                    }
-
-                    $planChange = $days >= 0 ? $this->planChangeAhead($subscription) : null;
-
-                    if ($days >= 0 && ! $planChange instanceof Subscription && $this->coverageContinues($subscription)) {
-                        continue;
-                    }
-
-                    if ($planChange instanceof Subscription && ! in_array($days, self::PLAN_CHANGE_NOTICE_DAYS, true)) {
-                        continue;
-                    }
-
                     try {
-                        DB::transaction(function () use ($subscription, $days, $planChange, &$sent): void {
-                            // Unique-constraint claim: parallel runs both reach here, but the
-                            // database accepts exactly one row per (subscription, days, period).
-                            $periodKey = (string) $subscription->effectivePeriodEndsAt()?->format('Y-m-d');
-                            $claimed = DB::table('subscription_reminder_sends')->insertOrIgnore([
-                                'subscription_id' => $subscription->getKey(),
-                                'days' => $days,
-                                'period_key' => $periodKey,
-                                'created_at' => now(),
-                            ]);
-
-                            if ($claimed === 0) {
-                                return;
-                            }
-
-                            // MySQL's `IGNORE` clamps an out-of-range value and still reports the
-                            // insert as a success, so a negative offset written before the column was
-                            // widened lands as 0: the account is told its plan ends today and that
-                            // period's day-0 claim is spent. Read the claim back instead of trusting
-                            // the count, and roll the whole act back rather than send the wrong notice.
-                            if ($days < 0 && ! DB::table('subscription_reminder_sends')
-                                ->where('subscription_id', $subscription->getKey())
-                                ->where('days', $days)
-                                ->where('period_key', $periodKey)
-                                ->exists()) {
-                                throw new ReminderClaimClampedException;
-                            }
-
-                            $locale = $subscription->user->locale ?: app()->getLocale();
-                            $sets = $planChange instanceof Subscription ? 0 : $this->freeze->wouldFreezeCount([(int) $subscription->user->getKey()]);
-                            [$titleKey, $messageKey, $messageParams] = $this->notificationKeys($subscription, $days, $sets, $planChange);
-                            $notification = Notification::query()->create([
-                                'sender_type' => Notification::SENDER_TYPE_SYSTEM,
-                                'type' => $days < 0 || $planChange instanceof Subscription ? 'info' : 'warning',
-                                'title' => __($titleKey, $messageParams, $locale),
-                                'message' => __($messageKey, $messageParams, $locale),
-                                'message_key' => $messageKey,
-                                'link' => $planChange instanceof Subscription
-                                    ? route('dashboard', ['locale' => $locale])
-                                    : route('pricing.index', ['locale' => $locale]),
-                                'params' => [
-                                    'subscription_id' => $subscription->getKey(),
-                                    'days' => $days,
-                                    'period_key' => $periodKey,
-                                    ...$messageParams,
-                                ],
-                                'created_at' => now(),
-                            ]);
-
-                            $recipient = NotificationRecipient::query()->create([
-                                'notification_id' => $notification->getKey(),
-                                'user_id' => $subscription->user->getKey(),
-                                'created_at' => now(),
-                            ]);
-
-                            // O-149: a win-back reaches the account in-app only. It is bulk
-                            // re-engagement, and the transactional rail has no audience gate.
-                            if ($days >= 0) {
-                                $delivery = NotificationDeliveryAttempt::query()->firstOrCreate(
-                                    [
-                                        'notification_recipient_id' => $recipient->getKey(),
-                                        'channel' => NotificationDeliveryAttempt::CHANNEL_EMAIL,
-                                    ],
-                                    [
-                                        'state' => NotificationDeliveryAttempt::STATE_PENDING,
-                                        'context' => [
-                                            'kind' => 'subscription_reminder',
-                                            'subscription_id' => (int) $subscription->getKey(),
-                                            'days' => $days,
-                                            'period_key' => $periodKey,
-                                            // The figure the notification froze, so the mail cannot
-                                            // name a different one for the same sweep.
-                                            'sets' => $sets,
-                                            'next_subscription_id' => $planChange?->getKey(),
-                                        ],
-                                    ],
-                                );
-
-                                DB::afterCommit(fn () => SendSubscriptionReminderEmailJob::dispatch((int) $delivery->getKey()));
-                            }
-
-                            $sent++;
-                        });
-                    } catch (ReminderClaimClampedException) {
-                        Log::error('billing.reminder.claim_clamped', [
-                            'subscription_id' => (int) $subscription->getKey(),
-                            'days' => $days,
-                        ]);
+                        $sent += (int) $this->remindOne($subscription, $days);
+                    } catch (Throwable $exception) {
+                        report($exception);
                     }
                 }
             });
+    }
 
-        return $sent;
+    private function remindOne(Subscription $subscription, int $days): bool
+    {
+        if (! $subscription->user) {
+            return false;
+        }
+
+        // A win-back chases an account that did not return. Buying again
+        // moves a different row into an access-granting status, and that
+        // account must never be told its plan ended.
+        if ($days < 0 && $this->holdsPaidAccess($subscription->user)) {
+            return false;
+        }
+
+        if ($days >= 0 && $this->renewsLocally($subscription)) {
+            return false;
+        }
+
+        $planChange = $days >= 0 ? $this->planChangeAhead($subscription) : null;
+
+        if ($days >= 0 && ! $planChange instanceof Subscription && $this->coverageContinues($subscription)) {
+            return false;
+        }
+
+        if ($planChange instanceof Subscription && ! in_array($days, self::PLAN_CHANGE_NOTICE_DAYS, true)) {
+            return false;
+        }
+
+        try {
+            return DB::transaction(function () use ($subscription, $days, $planChange): bool {
+                // Unique-constraint claim: parallel runs both reach here, but the
+                // database accepts exactly one row per (subscription, days, period).
+                $periodKey = (string) $subscription->effectivePeriodEndsAt()?->format('Y-m-d');
+                $claimed = DB::table('subscription_reminder_sends')->insertOrIgnore([
+                    'subscription_id' => $subscription->getKey(),
+                    'days' => $days,
+                    'period_key' => $periodKey,
+                    'created_at' => now(),
+                ]);
+
+                if ($claimed === 0) {
+                    return false;
+                }
+
+                // MySQL's `IGNORE` clamps an out-of-range value and still reports the
+                // insert as a success, so a negative offset written before the column was
+                // widened lands as 0: the account is told its plan ends today and that
+                // period's day-0 claim is spent. Read the claim back instead of trusting
+                // the count, and roll the whole act back rather than send the wrong notice.
+                if ($days < 0 && ! DB::table('subscription_reminder_sends')
+                    ->where('subscription_id', $subscription->getKey())
+                    ->where('days', $days)
+                    ->where('period_key', $periodKey)
+                    ->exists()) {
+                    throw new ReminderClaimClampedException;
+                }
+
+                $locale = $subscription->user->locale ?: app()->getLocale();
+                $sets = $planChange instanceof Subscription ? 0 : $this->freeze->wouldFreezeCount([(int) $subscription->user->getKey()]);
+                [$titleKey, $messageKey, $messageParams] = $this->notificationKeys($subscription, $days, $sets, $planChange);
+                $notification = Notification::query()->create([
+                    'sender_type' => Notification::SENDER_TYPE_SYSTEM,
+                    'type' => $days < 0 || $planChange instanceof Subscription ? 'info' : 'warning',
+                    'title' => __($titleKey, $messageParams, $locale),
+                    'message' => __($messageKey, $messageParams, $locale),
+                    'message_key' => $messageKey,
+                    'link' => $planChange instanceof Subscription
+                        ? route('dashboard', ['locale' => $locale])
+                        : route('pricing.index', ['locale' => $locale]),
+                    'params' => [
+                        'subscription_id' => $subscription->getKey(),
+                        'days' => $days,
+                        'period_key' => $periodKey,
+                        ...$messageParams,
+                    ],
+                    'created_at' => now(),
+                ]);
+
+                $recipient = NotificationRecipient::query()->create([
+                    'notification_id' => $notification->getKey(),
+                    'user_id' => $subscription->user->getKey(),
+                    'created_at' => now(),
+                ]);
+
+                // O-149: a win-back reaches the account in-app only. It is bulk
+                // re-engagement, and the transactional rail has no audience gate.
+                if ($days >= 0) {
+                    $delivery = NotificationDeliveryAttempt::query()->firstOrCreate(
+                        [
+                            'notification_recipient_id' => $recipient->getKey(),
+                            'channel' => NotificationDeliveryAttempt::CHANNEL_EMAIL,
+                        ],
+                        [
+                            'state' => NotificationDeliveryAttempt::STATE_PENDING,
+                            'context' => [
+                                'kind' => 'subscription_reminder',
+                                'subscription_id' => (int) $subscription->getKey(),
+                                'days' => $days,
+                                'period_key' => $periodKey,
+                                // The figure the notification froze, so the mail cannot
+                                // name a different one for the same sweep.
+                                'sets' => $sets,
+                                'next_subscription_id' => $planChange?->getKey(),
+                            ],
+                        ],
+                    );
+
+                    DB::afterCommit(fn () => SendSubscriptionReminderEmailJob::dispatch((int) $delivery->getKey()));
+                }
+
+                return true;
+            }, 3);
+        } catch (ReminderClaimClampedException) {
+            Log::error('billing.reminder.claim_clamped', [
+                'subscription_id' => (int) $subscription->getKey(),
+                'days' => $days,
+            ]);
+
+            return false;
+        }
     }
 
     public function heldRenewalIntent(Subscription $subscription): ?PaymentIntent
@@ -257,10 +276,8 @@ class SubscriptionReminderService
             ->first();
     }
 
-    private function sendHeldRenewalNotices(): int
+    private function sendHeldRenewalNotices(int &$sent): void
     {
-        $sent = 0;
-
         PaymentIntent::query()
             ->unresolvedRenewal()
             ->where('created_at', '>=', now()->subDays(self::HELD_NOTICE_MAX_AGE_DAYS))
@@ -268,13 +285,11 @@ class SubscriptionReminderService
                 foreach ($intents as $intent) {
                     try {
                         $sent += (int) $this->sendHeldRenewalNotice($intent);
-                    } catch (\Throwable $exception) {
+                    } catch (Throwable $exception) {
                         report($exception);
                     }
                 }
             });
-
-        return $sent;
     }
 
     private function sendHeldRenewalNotice(PaymentIntent $intent): bool

@@ -38,7 +38,7 @@ it('schedules every recurring maintenance task with the expected cron expression
 })->with([
     'daily analytics flush' => ['analytics:flush-daily', '10 0 * * *'],
     'billing expire pending' => ['billing:expire-pending', '*/5 * * * *'],
-    'billing subscription reminders' => ['billing:send-subscription-reminders', '0 9 * * *'],
+    'billing subscription reminders' => ['billing:send-subscription-reminders', '0 9-20 * * *'],
     'billing charge renewals' => ['billing:charge-renewals', '0 8 * * *'],
     'billing deferred webhooks' => ['billing:settle-deferred-webhooks', '*/10 * * * *'],
     'billing provider cancellation retry' => ['billing:retry-provider-cancellations', '0 * * * *'],
@@ -82,6 +82,17 @@ it('schedules every recurring maintenance task with the expected cron expression
     'closed account erasure' => ['profile:erase-closed-accounts --apply', '45 4 * * *'],
     'contact message retention' => ['contact:prune-messages --apply', '30 4 * * *'],
 ]);
+
+it('offers the subscription reminders every hour of the day window and never at night', function (): void {
+    $event = findScheduledEvent('billing:send-subscription-reminders');
+    $due = array_values(array_filter(range(0, 23), function (int $hour) use ($event): bool {
+        $this->travelTo(now()->setTime($hour, 0));
+
+        return $event->isDue(app());
+    }));
+
+    expect($due)->toBe([9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+});
 
 it('registers every scheduled task the application declares', function (): void {
     $registered = count(scheduledEvents());

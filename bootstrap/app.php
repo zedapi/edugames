@@ -52,8 +52,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $schedule
             ->command('billing:send-subscription-reminders')
-            ->dailyAt('09:00')
-            ->withoutOverlapping(120);
+            ->cron('0 9-20 * * *')
+            ->withoutOverlapping(60);
 
         $schedule
             ->command('notifications:dispatch-pending-deliveries')
