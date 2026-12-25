@@ -1,0 +1,309 @@
+import { expect, test } from '@playwright/test';
+import { STATE } from './support/guest-gate-markup.mjs';
+import { QUIZ, insideTheScreen, openRound } from './support/tug-round.mjs';
+
+const WINDOW = '#winnerDisplay';
+const PLAY_AGAIN = { uz: 'Qayta o\'ynash', ru: 'Играть снова', de: 'Nochmal spielen', es: 'Jugar de nuevo', en: 'Play again' };
+const ACTIONS = `${WINDOW} .game-result__action, ${WINDOW} .game-result__link`;
+
+const winner = (page) => page.locator(WINDOW);
+const isOver = (page) => page.evaluate(() => document.body.classList.contains('is-tug-game-over'));
+
+async function winRound(page, locale = 'uz') {
+    const right = page.locator('#leftQuizKeypad .quiz-btn', { hasText: QUIZ[locale][1][0] });
+
+    await expect(async () => {
+        if (! await isOver(page)) {
+            await right.tap({ timeout: 500 });
+        }
+
+        expect(await isOver(page)).toBe(true);
+    }).toPass({ timeout: 20_000 });
+}
+
+const boxes = (page, selector) => page.locator(selector).evaluateAll((nodes) => nodes
+    .filter((node) => node.getClientRects().length > 0)
+    .map((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const { left, right, top, bottom } = range.getBoundingClientRect();
+
+        return { left, right, top, bottom };
+    }));
+
+const farIcons = (page) => page.locator(`${WINDOW} .game-result__action`).evaluateAll((nodes) => nodes.map((node) => {
+    const icon = node.querySelector('svg').getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(node.querySelector('span'));
+    const text = range.getBoundingClientRect();
+    const gap = Math.max(text.left - icon.right, text.top - icon.bottom);
+
+    return { id: node.id, width: icon.width, gap };
+}).filter(({ width, gap }) => width < 16 || gap > 12));
+
+const brokenWords = (page) => page.evaluate((css) => [...document.querySelectorAll(css)].flatMap((node) => {
+    const box = node.getBoundingClientRect();
+    const range = document.createRange();
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const bad = [];
+
+    while (walker.nextNode()) {
+        for (const word of walker.currentNode.data.matchAll(/\S+/g)) {
+            range.setStart(walker.currentNode, word.index);
+            range.setEnd(walker.currentNode, word.index + word[0].length);
+            const rects = [...range.getClientRects()];
+
+            if (new Set(rects.map((rect) => Math.round(rect.top))).size > 1 || rects.some((rect) => rect.left < box.left || rect.right > box.right)) {
+                bad.push(word[0]);
+            }
+        }
+    }
+
+    return bad;
+}), ACTIONS);
+
+async function setLanguage(page, locale) {
+    await page.evaluate((name) => window.i18n.selectLanguage(name), locale);
+    await expect(page.locator('#playAgainText')).toHaveText(PLAY_AGAIN[locale]);
+}
+
+for (const [width, height] of [[320, 568], [390, 844], [568, 320], [740, 360], [844, 390], [820, 1180], [1366, 768], [1920, 1080]]) {
+    test.describe(`${width}x${height}`, () => {
+        test.use({ viewport: { width, height }, hasTouch: true, isMobile: width < 1000 });
+
+        test('every action stands on the screen in five languages', async ({ page }) => {
+            await openRound(page, { notice: true });
+            await winRound(page);
+            await expect(winner(page)).toBeVisible();
+            await expect(page.locator('#homeBtn')).toBeHidden();
+            await expect(page.locator('#cookieConsentBanner')).toBeHidden();
+            await page.waitForTimeout(400);
+
+            for (const locale of Object.keys(PLAY_AGAIN)) {
+                await setLanguage(page, locale);
+
+                const actions = await insideTheScreen(page, `${ACTIONS}, #viewSettingsBtn, #langToggle`);
+                expect(actions.length, locale).toBeGreaterThanOrEqual(8);
+                expect(actions.filter((action) => ! action.whole || ! action.reached), locale).toEqual([]);
+                expect(await brokenWords(page), locale).toEqual([]);
+                expect(await farIcons(page), locale).toEqual([]);
+
+                const texts = await insideTheScreen(page, `${WINDOW} [data-result-title], ${WINDOW} [data-result-message], ${WINDOW} .game-result__score`);
+                expect(texts, locale).toHaveLength(4);
+                expect(texts.filter((text) => ! text.whole || ! text.reached), locale).toEqual([]);
+            }
+
+            if (width > height && height < 500) {
+                await page.locator('#viewSettingsBtn').click();
+                await expect(page.locator('#viewControlsPanel')).toBeVisible();
+
+                const row = await page.locator('#viewControlsPanel').evaluate((node) => node.getBoundingClientRect().toJSON());
+                const texts = await boxes(page, `${WINDOW} .game-result__score, ${WINDOW} .game-result__team-name, ${WINDOW} [data-result-title]`);
+                expect(texts).toHaveLength(5);
+                expect(texts.filter((text) => text.bottom > row.top && text.top < row.bottom && text.right > row.left)).toEqual([]);
+                expect(row.bottom).toBeLessThanOrEqual(height);
+            }
+        });
+    });
+}
+
+test.describe('the end of a round', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test('shows the film first, then the numbers of the round with the clock standing', async ({ page }) => {
+        await openRound(page);
+        await winRound(page);
+        await expect(winner(page)).toBeHidden();
+        await expect(page.locator('#leftPanel, .panel-left').first()).toContainText('Ko\'k jamoa');
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+
+        await expect(page.getByRole('dialog', { name: 'Ko\'k jamoa' })).toBeVisible();
+        await expect(winner(page)).toHaveAttribute('data-tone', 'won');
+        const shown = await winner(page).locator('.game-result__score').allTextContents();
+        expect(shown).toEqual([await page.locator('#leftScore').textContent(), await page.locator('#rightScore').textContent()].map((text) => text.trim()));
+        expect(Number(shown[0])).toBeGreaterThan(0);
+
+        expect(await page.locator('#ropeVideo, #blueWinVideo, #redWinVideo').evaluateAll((films) => films.every((film) => film.paused))).toBe(true);
+
+        const clock = () => page.locator('.timer-display').textContent();
+        const before = await clock();
+        await page.waitForTimeout(1_300);
+        expect(await clock()).toBe(before);
+    });
+
+    test('starts a clean round from its main action', async ({ page }) => {
+        await openRound(page);
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+        await page.waitForTimeout(300);
+        await page.locator('#playAgainBtn').tap();
+
+        await expect(winner(page)).toBeHidden();
+        await expect(page.locator('#countdown')).toBeHidden({ timeout: 8_000 });
+        await expect(page.locator('#leftScore')).toHaveText('0');
+        expect(await page.evaluate(() => document.activeElement.id)).toBe('gameBoard');
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+    });
+
+    test('leaves no window behind when the page goes back to the settings', async ({ page }) => {
+        await openRound(page);
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+        await page.waitForTimeout(300);
+        await page.locator('#openSettingsBtn').tap();
+
+        await expect(winner(page)).toBeHidden();
+        await expect(page.locator('#startScreen')).toBeVisible();
+        expect(await page.evaluate(() => document.body.className)).not.toContain('is-tug-result-open');
+        expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+    });
+
+    test('keeps the keyboard inside and answers Escape with nothing', async ({ page }) => {
+        await openRound(page);
+        await winRound(page);
+        await expect(page.locator('#playAgainBtn')).toBeFocused({ timeout: 3_000 });
+
+        const count = await page.locator(ACTIONS).count();
+        const visited = new Set();
+
+        for (let step = 0; step < count + 2; step += 1) {
+            visited.add(await page.evaluate(() => document.activeElement.id));
+            await page.keyboard.press('Tab');
+        }
+
+        expect(visited.size).toBe(count + 2);
+        expect([...visited]).toEqual(expect.arrayContaining(['viewSettingsBtn', 'langToggle']));
+        await page.keyboard.press('Escape');
+        await expect(winner(page)).toBeVisible();
+    });
+
+    test('lets the sign-up gate of a guest stand over it and takes the keyboard back after', async ({ page }) => {
+        await openRound(page, { server: {
+            start: () => ({ body: { round_token: 'r'.repeat(40), guest_gate: { ...STATE, variant: 'soft', blocked: false } } }),
+            results: () => ({ body: { ok: true, counted: true } }),
+        } });
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+
+        const gate = page.locator('[data-guest-gate-dialog]');
+        await expect(gate).toBeVisible();
+        await expect.poll(() => gate.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+
+        for (let step = 0; step < 6; step += 1) {
+            await page.keyboard.press('Tab');
+            expect(await gate.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+        }
+
+        await page.locator('[data-guest-gate-dismiss]').click();
+        await expect(gate).toBeHidden();
+        await expect(winner(page)).toBeVisible();
+        await expect(page.locator('#playAgainBtn')).toBeFocused();
+    });
+
+    test('says that a result is being saved, and that it was not', async ({ page }) => {
+        let answerStart;
+        const start = new Promise((resolve) => { answerStart = resolve; });
+        await openRound(page, { server: { start: () => start, results: () => ({ status: 422, body: { message: 'no' } }) } });
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+
+        const notice = page.getByRole('dialog', { name: 'Ko\'k jamoa' }).locator('#winnerSaveNotice');
+        await expect(notice).toBeVisible();
+        await expect(notice).toHaveAttribute('data-state', 'pending');
+        answerStart({ body: { round_token: 'r'.repeat(40) } });
+        await expect(notice).toHaveAttribute('data-state', 'failed', { timeout: 8_000 });
+        expect((await insideTheScreen(page, '#winnerSaveNotice')).filter((part) => ! part.whole)).toEqual([]);
+    });
+
+    test('does not open over the settings when the round was refused during the film', async ({ page }) => {
+        let answerStart;
+        const start = new Promise((resolve) => { answerStart = resolve; });
+        await openRound(page, { server: { start: () => start, results: () => ({ body: {} }) } });
+        await winRound(page);
+        answerStart({ status: 403, body: { code: 'guest_round_quota', guest_gate: STATE } });
+        await expect(page.locator('#startScreen')).toBeVisible();
+        await expect(page.locator('[data-guest-gate-dialog]')).toBeVisible();
+        await page.waitForTimeout(2_200);
+        await expect(winner(page)).toBeHidden();
+    });
+
+    test('leaves Escape and Tab to a panel opened beside it', async ({ page }) => {
+        await openRound(page);
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+
+        for (const toggle of ['#langToggle', '#viewSettingsBtn']) {
+            await page.locator(toggle).click();
+            await expect(page.locator(toggle)).toHaveAttribute('aria-expanded', 'true');
+
+            await page.keyboard.press('Tab');
+            expect(await page.locator('#viewControls').evaluate((node) => node.contains(document.activeElement))).toBe(true);
+            await page.keyboard.press('Escape');
+            await expect(page.locator(toggle)).toHaveAttribute('aria-expanded', 'false');
+            await expect(winner(page)).toBeVisible();
+
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Tab');
+            expect(await winner(page).evaluate((node) => node.contains(document.activeElement))).toBe(true);
+        }
+    });
+
+    test('ignores the press that was meant for the board', async ({ page }) => {
+        await openRound(page);
+        await page.evaluate(() => {
+            new MutationObserver((list, observer) => {
+                const root = document.querySelector('#winnerDisplay');
+
+                if (! root.hidden) {
+                    observer.disconnect();
+                    document.querySelector('#playAgainBtn').click();
+                    window.pressed = true;
+                }
+            }).observe(document.querySelector('#winnerDisplay'), { attributes: true });
+        });
+        await winRound(page);
+        await page.waitForFunction(() => window.pressed, null, { timeout: 5_000 });
+        await page.waitForTimeout(400);
+        await expect(winner(page)).toBeVisible();
+    });
+
+    test('the word for a draw is whole on the lowest phone in five languages', async ({ page }) => {
+        await page.setViewportSize({ width: 568, height: 320 });
+        await page.clock.install();
+        await openRound(page);
+        await page.clock.fastForward(61_000);
+        await expect(winner(page)).toBeVisible({ timeout: 2_000 });
+
+        for (const locale of Object.keys(PLAY_AGAIN)) {
+            await setLanguage(page, locale);
+            expect(await winner(page).locator('[data-result-title]').evaluate((node) => {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+
+                return { lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size, words: node.textContent.trim().split(/\s+/).length, cut: node.scrollWidth > node.clientWidth + 1 };
+            }), locale).toEqual({ lines: 1, words: 1, cut: false });
+        }
+    });
+
+    test('has no trophy, no film and no wait when nobody won', async ({ page }) => {
+        await page.clock.install();
+        await openRound(page);
+        await page.clock.fastForward(61_000);
+
+        await expect.poll(() => isOver(page)).toBe(true);
+        await expect(winner(page)).toBeVisible({ timeout: 500 });
+        await expect(winner(page)).toHaveAttribute('data-tone', 'finished');
+        await expect(winner(page).locator('.game-result__trophy')).toBeHidden();
+        await expect(winner(page).locator('[data-result-title]')).toHaveText('DURRANG');
+    });
+
+    test('opens at once and without confetti for a visitor who wants less motion', async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await openRound(page);
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 400 });
+        await page.waitForTimeout(300);
+        expect(await page.locator('.confetti').count()).toBe(0);
+    });
+});

@@ -38,6 +38,7 @@ async function playFirstRound(page) {
     await startRound(page);
     await expect(page.locator('#leftProblemText')).toContainText('first');
     await expect(page.locator('#playAgainBtn')).toBeVisible({ timeout: 100_000 });
+    await page.waitForTimeout(300);
 }
 
 async function replay(page) {
