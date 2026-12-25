@@ -195,6 +195,7 @@ describe('the full screen switch', () => {
         const asked = [];
         const target = { webkitRequestFullscreen: async () => { document.webkitFullscreenElement = target; } };
         document.fullscreenEnabled = undefined;
+        document.fullscreenElement = undefined;
         document.webkitFullscreenEnabled = true;
         document.webkitExitFullscreen = async () => { document.webkitFullscreenElement = null; };
 

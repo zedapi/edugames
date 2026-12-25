@@ -4,7 +4,7 @@ export function setSwitch(button, on) {
     button?.setAttribute('aria-checked', on ? 'true' : 'false');
 }
 
-const fullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+const fullscreenElement = () => (document.fullscreenElement === undefined ? document.webkitFullscreenElement : document.fullscreenElement);
 
 export function bindFullscreenSwitch(button, { target = document.documentElement, onChange = null } = {}) {
     if (! button) {
