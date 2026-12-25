@@ -68,7 +68,7 @@ it('ships no analytics on any auth route that takes a credential from the visito
     'register.verify',
 ]);
 
-it('ships no third-party script on the screen that takes the account restore code', function (): void {
+it('ships no analytics on the screen that takes the account restore code', function (): void {
     config(['edugames.account_deletion.enabled' => true]);
     $user = User::factory()->create();
     app(AccountDeletionService::class)->delete($user);

@@ -34,6 +34,15 @@ function demoPageHead(string $html): string
     return substr($html, 0, (int) strpos($html, '</head>'));
 }
 
+it('names the canonical address in the node, not the request host or its query', function (): void {
+    config(['app.public_url' => 'https://edugames.example']);
+
+    $html = (string) $this->get('http://stray-host.example/uz/games/tug-of-war/en?utm_source=x')->assertOk()->getContent();
+
+    expect($html)->toContain('<link rel="canonical" href="https://edugames.example/uz/games/tug-of-war/en">')
+        ->and(array_column(demoPageJsonLd($html), 'url'))->toBe(['https://edugames.example/uz/games/tug-of-war/en']);
+});
+
 it('describes every demo in every language with one game node', function (string $locale): void {
     $demos = app(TugOfWarDemoCatalog::class)->catalog($locale);
 
