@@ -166,38 +166,43 @@ class MediaImageController extends Controller
 
     private function serveCoverImage(Request $request, MediaAsset $mediaAsset): Response
     {
-        $set = ContentSet::query()
-            ->withTrashed()
+        $user = $request->user();
+
+        $sets = ContentSet::query()
             ->where('cover_media_id', $mediaAsset->getKey())
-            ->first();
+            ->get()
+            ->filter(fn (ContentSet $set): bool => $this->games->canView($user, $set));
 
-        if ($set) {
-            abort_unless($this->games->canView($request->user(), $set), 404);
+        if ($sets->isNotEmpty()) {
+            $isPublic = $sets->contains(fn (ContentSet $set): bool => $set->visibility === GameContentService::VISIBILITY_PUBLIC);
 
-            $cacheControl = $set->visibility === GameContentService::VISIBILITY_PUBLIC
-                ? 'public, max-age=86400, immutable'
-                : 'private, max-age=3600';
-
-            return $this->serveAsset($request, $mediaAsset, $cacheControl);
+            return $this->serveAsset(
+                $request,
+                $mediaAsset,
+                $isPublic ? 'public, max-age=86400, immutable' : 'private, max-age=3600',
+            );
         }
 
-        $subject = OnlineQuizSubject::query()
+        $holders = OnlineQuizSubject::query()
             ->where('cover_media_id', $mediaAsset->getKey())
-            ->firstOrFail();
+            ->get();
 
-        $user = $request->user();
-        $canManage = $user && (int) $subject->user_id === (int) $user->getKey();
-        $isPublic = (string) $subject->visibility === GameContentService::VISIBILITY_PUBLIC;
+        $subjects = $holders
+            ->filter(fn (OnlineQuizSubject $subject): bool => ($user && (int) $subject->user_id === (int) $user->getKey())
+                || (string) $subject->visibility === GameContentService::VISIBILITY_PUBLIC);
 
-        $admittedByRoomGrant = ! $canManage && ! $isPublic;
+        $admittedByRoomGrant = $subjects->isEmpty();
 
-        abort_unless($canManage || $isPublic || $this->roomGrantAdmits($request, [$subject->getKey()]), 404);
+        abort_if($admittedByRoomGrant && ! $this->roomGrantAdmits($request, $holders->modelKeys()), 404);
 
-        $cacheControl = $isPublic
-            ? 'public, max-age=86400, immutable'
-            : 'private, max-age=3600';
+        $isPublic = $subjects->contains(fn (OnlineQuizSubject $subject): bool => (string) $subject->visibility === GameContentService::VISIBILITY_PUBLIC);
 
-        return $this->serveAsset($request, $mediaAsset, $cacheControl, $admittedByRoomGrant);
+        return $this->serveAsset(
+            $request,
+            $mediaAsset,
+            $isPublic ? 'public, max-age=86400, immutable' : 'private, max-age=3600',
+            $admittedByRoomGrant,
+        );
     }
 
     private function serveBlogCategoryImage(Request $request, MediaAsset $mediaAsset): Response
