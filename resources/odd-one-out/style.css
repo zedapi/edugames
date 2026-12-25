@@ -558,12 +558,6 @@ html.dark .game-play-topbar {
     }
 }
 
-@media (orientation: landscape) and (max-height: 500px) and (min-width: 480px) {
-    #resultLayer .game-result__detail {
-        align-self: stretch;
-    }
-}
-
 .oo-section + * {
     margin-top: 20px;
 }

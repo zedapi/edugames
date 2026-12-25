@@ -11,7 +11,7 @@ const SIZES = [[320, 568], [390, 844], [740, 360], [1366, 768]];
 const RANKINGS = Array.from({ length: 10 }, (_, index) => ({ rank: index + 1, username: index === 3 ? 'Aziza' : `Player ${index + 1}`, score: 10 - index, time: 30 + index }));
 const SAVED = { data: { ranked: true, updated: true, duration: 80, rankings: RANKINGS, personal_best: { username: 'Aziza', score: 7, time: 33 } } };
 
-async function open(page, { ranked = true, wrong = () => false, result = SAVED, ...options } = {}) {
+async function open(page, { ranked = true, wrong = () => false, refused = false, result = SAVED, ...options } = {}) {
     const round = { questions: [], asked: 0 };
 
     await page.addInitScript(({ advance, count }) => {
@@ -43,6 +43,10 @@ async function open(page, { ranked = true, wrong = () => false, result = SAVED, 
                 const { options: choices } = round.questions.find(({ id }) => id === questionId);
 
                 round.asked += 1;
+
+                if (refused) {
+                    return { status: 409, body: {} };
+                }
 
                 return { data: { correct: !missed, correct_option_id: missed ? choices.find(({ id }) => id !== optionId).id : optionId, duration: 75 } };
             },
@@ -122,6 +126,15 @@ test.describe('odd one out: the end of a round', () => {
         await expect(page.locator('#scoreValueMini')).toHaveText('0');
         await expect(page.locator('#timerValue')).toHaveText(/^00:0\d$/);
         await expect(page.locator('.oo-item').first()).toBeEnabled();
+    });
+
+    test('does not call a round faultless whose answers the server did not count', async ({ page }) => {
+        const { round } = await open(page, { refused: true });
+        await finish(page, round);
+
+        await expect(page.locator(`${WINDOW} [data-result-message]`)).toHaveText("Afsuski, hech qanday to'g'ri javob berilmadi");
+        expect(await page.locator(`${DETAIL} [data-review-empty]`).isHidden()).toBe(true);
+        expect(await page.locator(`${DETAIL} [data-review-title]`).isHidden()).toBe(true);
     });
 
     test('keeps every action whole and free after a lost round on every screen', async ({ page }) => {

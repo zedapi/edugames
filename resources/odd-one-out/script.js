@@ -566,7 +566,7 @@ class OddOneOutGame {
         list.replaceChildren(...rows);
         list.hidden = rows.length === 0;
         if (title) title.hidden = rows.length === 0;
-        empty.hidden = rows.length !== 0;
+        empty.hidden = this.score !== this.questions.length;
     }
 
     labelled(label, value, imageUrl = "") {

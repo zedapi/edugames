@@ -863,6 +863,7 @@ body:has(.game-result:not([hidden])) .view-controls.view-controls--card {
 
   .game-result__window:has(> .game-result__detail) > .game-result__detail {
     grid-area: detail;
+    align-self: stretch;
     contain: size;
   }
 
