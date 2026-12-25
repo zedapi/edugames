@@ -1,0 +1,254 @@
+<?php
+
+use App\Enums\MailSendResult;
+use App\Models\ContentSet;
+use App\Models\User;
+use App\Services\Auth\AuthCodeMailService;
+use App\Services\Games\GameContentService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use Tests\Support\GameSetFactory;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    publishLegalArchive();
+    keepBrowserSession($this);
+    config()->set('edugames.google.client_id', 'google-client-id.apps.googleusercontent.com');
+    config()->set('edugames.google.redirect_uri', 'https://edugames.test/auth/google/callback');
+    config()->set('edugames.google.one_tap_registration', true);
+    $this->codes = new ArrayObject;
+    $this->subject = 'return-subject';
+    $this->mock(AuthCodeMailService::class)
+        ->shouldReceive('sendTo')
+        ->andReturnUsing(function (string $email, string $name, string $purpose, string $code): MailSendResult {
+            $this->codes[$email] = $code;
+
+            return MailSendResult::Sent;
+        });
+    Http::fake([
+        'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'google-access-token', 'token_type' => 'Bearer', 'expires_in' => 3600]),
+        'https://www.googleapis.com/oauth2/v3/userinfo' => fn () => Http::response([
+            'sub' => $this->subject, 'email' => $this->subject.'@example.com', 'email_verified' => true, 'name' => 'Return Visitor',
+        ]),
+        'https://www.googleapis.com/oauth2/v1/certs' => Http::response([]),
+        'https://oauth2.googleapis.com/tokeninfo*' => fn () => Http::response([
+            'iss' => 'https://accounts.google.com',
+            'aud' => 'google-client-id.apps.googleusercontent.com',
+            'sub' => $this->subject, 'email' => $this->subject.'@example.com', 'email_verified' => 'true', 'name' => 'Return Visitor',
+            'nonce' => 'return-nonce',
+            'exp' => time() + 300,
+            'iat' => time() - 60,
+        ]),
+    ]);
+});
+
+const RETURN_GAME = 'http://localhost/uz/games/flags';
+
+const RETURN_DASHBOARD = '/uz/dashboard';
+
+function openFrom(Tests\TestCase $test, string $page, ?string $referer): TestResponse
+{
+    return $test->get($page, $referer === null ? [] : ['Referer' => $referer]);
+}
+
+function signUpByEmail(Tests\TestCase $test, string $subject = 'return-subject', string $locale = 'uz'): TestResponse
+{
+    $test->post('/'.$locale.'/register', [
+        'name' => 'Return Visitor',
+        'username' => str_replace('-', '_', $subject),
+        'email' => $subject.'@example.com',
+        'password' => 'secret123',
+        'password2' => 'secret123',
+    ], ['Referer' => 'http://localhost/'.$locale.'/register'])->assertRedirect();
+
+    return $test->post('/'.$locale.'/register/verify', ['code' => $test->codes[$subject.'@example.com']], [
+        'Referer' => 'http://localhost/'.$locale.'/register/verify',
+    ]);
+}
+
+function signUpByGoogle(Tests\TestCase $test, ?string $referer): TestResponse
+{
+    openFrom($test, '/auth/google/redirect', $referer)->assertRedirect();
+
+    return $test->get('/auth/google/callback?state='.session('auth.google_state').'&code=google-code', [
+        'Referer' => 'https://accounts.google.com/',
+    ]);
+}
+
+function signUpByOneTap(Tests\TestCase $test, string $referer): TestResponse
+{
+    $test->withSession(['auth.google_one_tap_nonces' => ['return-nonce' => time() + 600]]);
+    session()->save();
+
+    return $test->postJson('/auth/google/one-tap', ['credential' => 'google-one-tap-id-token', 'locale' => 'uz'], ['Referer' => $referer])
+        ->assertOk();
+}
+
+function returnSet(array $attributes = []): ContentSet
+{
+    $set = GameSetFactory::create(User::factory()->create(), GameContentService::GAME_TUG_OF_WAR, [
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        ...$attributes,
+    ]);
+    auth()->logout();
+
+    return $set;
+}
+
+it('returns a new e-mail account to the game it came from', function (): void {
+    openFrom($this, '/uz/register', RETURN_GAME)->assertOk();
+
+    signUpByEmail($this)->assertRedirect(RETURN_GAME)->assertSessionHas('status');
+});
+
+it('keeps the game while the guest moves between the sign-in pages', function (string $between): void {
+    openFrom($this, '/uz/login', RETURN_GAME)->assertOk();
+    openFrom($this, '/uz/register', $between)->assertOk();
+
+    signUpByEmail($this)->assertRedirect(RETURN_GAME);
+})->with([
+    'login page' => ['http://localhost/uz/login'],
+    'register page' => ['http://localhost/uz/register'],
+    'verification page' => ['http://localhost/uz/register/verify'],
+    'password page' => ['http://localhost/uz/forgot-password/verify'],
+    'google' => ['http://localhost/auth/google/redirect'],
+    'another site' => ['https://accounts.google.com/'],
+]);
+
+it('keeps the game when a sign-in page is opened without a referer', function (): void {
+    openFrom($this, '/uz/login', RETURN_GAME)->assertOk();
+    openFrom($this, '/uz/register', null)->assertOk();
+
+    signUpByEmail($this)->assertRedirect(RETURN_GAME);
+});
+
+it('returns a new Google account to the game it came from', function (): void {
+    signUpByGoogle($this, RETURN_GAME)->assertRedirect(RETURN_GAME);
+});
+
+it('keeps the dashboard for an existing Google account', function (): void {
+    User::factory()->create(['email' => $this->subject.'@example.com', 'email_verified_at' => now(), 'locale' => 'uz']);
+
+    signUpByGoogle($this, RETURN_GAME)->assertRedirectContains('/dashboard');
+});
+
+it('keeps the dashboard for an existing account on One Tap', function (): void {
+    User::factory()->create(['email' => $this->subject.'@example.com', 'email_verified_at' => now()]);
+
+    expect(signUpByOneTap($this, RETURN_GAME)->json('redirect'))->toBe(RETURN_DASHBOARD);
+});
+
+it('returns a new One Tap account to the game page it was used on', function (): void {
+    openFrom($this, '/uz/login', 'http://localhost/uz/games/colors')->assertOk();
+
+    expect(signUpByOneTap($this, RETURN_GAME)->json('redirect'))->toBe(RETURN_GAME);
+});
+
+it('returns a new One Tap account from the register page to the game', function (): void {
+    openFrom($this, '/uz/register', RETURN_GAME)->assertOk();
+
+    expect(signUpByOneTap($this, 'http://localhost/uz/register')->json('redirect'))->toBe(RETURN_GAME);
+});
+
+it('lets a chosen paid plan win over the game', function (string $way): void {
+    $this->get('/uz/checkout?plan=premium')->assertRedirect('/uz/login');
+    openFrom($this, '/uz/register', RETURN_GAME)->assertOk();
+    $plan = 'http://localhost/uz/checkout?plan=premium';
+
+    match ($way) {
+        'email' => signUpByEmail($this)->assertRedirect($plan),
+        'google' => signUpByGoogle($this, RETURN_GAME)->assertRedirect($plan),
+        'one tap' => expect(signUpByOneTap($this, RETURN_GAME)->json('redirect'))->toBe($plan),
+    };
+
+    expect(session()->has('post_register.game_path'))->toBeFalse();
+})->with(['email', 'google', 'one tap']);
+
+it('ignores a game path on another host', function (): void {
+    openFrom($this, '/uz/register', 'https://evil.example/uz/games/flags')->assertOk();
+
+    signUpByEmail($this)->assertRedirect(RETURN_DASHBOARD);
+});
+
+it('forgets the game once another page of this site comes in between', function (string $page): void {
+    openFrom($this, '/uz/login', RETURN_GAME)->assertOk();
+    openFrom($this, '/uz/register', $page)->assertOk();
+
+    signUpByEmail($this)->assertRedirect(RETURN_DASHBOARD);
+})->with([
+    'pricing' => ['http://localhost/uz/pricing'],
+    'home without a path' => ['http://localhost'],
+]);
+
+it('returns to a public set', function (): void {
+    $page = 'http://localhost/uz/games/tug-of-war/'.returnSet()->uuid;
+    openFrom($this, '/uz/register', $page)->assertOk();
+
+    signUpByEmail($this)->assertRedirect($page);
+});
+
+it('falls back to the dashboard when the set is not openable by anyone', function (string $case): void {
+    $set = returnSet();
+    $game = $case === 'a game the set cannot be played as' ? 'odd-one-out' : 'tug-of-war';
+    openFrom($this, '/uz/register', 'http://localhost/uz/games/'.$game.'/'.$set->uuid)->assertOk();
+
+    match ($case) {
+        'private' => $set->forceFill(['visibility' => GameContentService::VISIBILITY_PRIVATE])->save(),
+        'deleted' => $set->delete(),
+        default => null,
+    };
+
+    signUpByEmail($this)->assertRedirect(RETURN_DASHBOARD);
+})->with(['private', 'deleted', 'a game the set cannot be played as']);
+
+it('follows no open redirect from the referer', function (string $referer): void {
+    openFrom($this, '/uz/register', $referer)->assertOk();
+
+    signUpByEmail($this)->assertRedirect(RETURN_DASHBOARD);
+})->with([
+    'protocol relative' => ['//evil.example/uz/games/flags'],
+    'double slash path' => ['http://localhost//evil.example/uz/games/flags'],
+    'backslash path' => ['http://localhost/\\evil.example/uz/games/flags'],
+    'bare backslashes' => ['/\\evil.example/uz/games/flags'],
+    'foreign scheme url' => ['https://evil/uz/games/flags'],
+    'userinfo trick' => ['http://localhost@evil.example/uz/games/flags'],
+]);
+
+it('checks the stored path again before following it', function (string $stored): void {
+    $this->withSession(['post_register' => ['game_path' => $stored]]);
+
+    signUpByEmail($this)->assertRedirect(RETURN_DASHBOARD);
+})->with([
+    'protocol relative' => ['//evil.example/uz/games/flags'],
+    'absolute' => ['https://evil.example/uz/games/flags'],
+    'out of scope' => ['/uz/pricing'],
+]);
+
+it('does not hand the first game to a second registration on the same browser', function (): void {
+    openFrom($this, '/uz/register', RETURN_GAME)->assertOk();
+    signUpByEmail($this)->assertRedirect(RETURN_GAME);
+
+    auth()->logout();
+    app('auth')->forgetGuards();
+    session()->save();
+    keepBrowserSession($this, session()->getId());
+
+    signUpByEmail($this, 'second-subject')->assertRedirect(RETURN_DASHBOARD);
+});
+
+it('stores nothing for a signed-in visitor starting Google', function (): void {
+    $this->actingAs(User::factory()->create());
+
+    openFrom($this, '/auth/google/redirect', RETURN_GAME)->assertRedirect();
+
+    expect(session()->has('post_register.game_path'))->toBeFalse();
+});
+
+it('keeps the locale prefix of the game', function (string $locale): void {
+    $page = 'http://localhost/'.$locale.'/games/flags';
+    openFrom($this, '/'.$locale.'/register', $page)->assertOk();
+
+    signUpByEmail($this, 'return-subject', $locale)->assertRedirect($page);
+})->with(['en', 'uz', 'ru', 'de', 'es']);

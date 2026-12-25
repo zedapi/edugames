@@ -17,6 +17,7 @@ use App\Services\Auth\AuthEventLogger;
 use App\Services\Auth\AuthRateLimiterService;
 use App\Services\Auth\GoogleProfileAvatarService;
 use App\Services\Auth\RegistrationAvailability;
+use App\Services\Auth\RegistrationReturn;
 use App\Services\Auth\UserAuthService;
 use App\Services\Auth\WelcomeMailService;
 use App\Services\Games\GuestRoundQuota;
@@ -62,10 +63,13 @@ class GoogleAuthController extends Controller
         private readonly RegistrationAvailability $registration,
         private readonly GuestRoundQuota $guestQuota,
         private readonly HomeCardEvents $homeCards,
+        private readonly RegistrationReturn $registrationReturn,
     ) {}
 
     public function redirect(Request $request): RedirectResponse
     {
+        $this->registrationReturn->remember($request);
+
         $clientId = trim((string) config('edugames.google.client_id'));
         $redirectUri = trim((string) config('edugames.google.redirect_uri'));
         $action = $this->googleAction(QueryParam::string($request, 'action', 'login'));
@@ -358,6 +362,8 @@ class GoogleAuthController extends Controller
             $this->guestQuota->recordRegistration($request);
             $this->homeCards->recordRegistration($request);
             AnalyticsGoals::queue(AnalyticsGoals::REGISTER_COMPLETE);
+
+            return redirect()->intended($this->registrationReturn->destination($request, $this->users->afterLoginPath()));
         }
 
         return redirect()->intended($this->users->afterLoginPath());
@@ -711,7 +717,10 @@ class GoogleAuthController extends Controller
             Log::warning('google.oauth.post_login_side_effect_failed', ['user_id' => $user->getKey(), 'exception' => $e::class]);
         }
 
+        $fallback = $this->users->afterLoginPath();
+
         if ($created) {
+            $fallback = $this->registrationReturn->destination($request, $fallback);
             RateLimiter::hit($registrationKey, 3600);
             $this->guestQuota->recordRegistration($request);
             $this->homeCards->recordRegistration($request);
@@ -719,7 +728,7 @@ class GoogleAuthController extends Controller
         }
 
         return response()->json([
-            'redirect' => session()->pull('url.intended', $this->users->afterLoginPath()),
+            'redirect' => session()->pull('url.intended', $fallback),
         ]);
     }
 
