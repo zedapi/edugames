@@ -38,6 +38,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Enums\Width;
+use Filament\Support\Exceptions\Halt;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -159,7 +160,7 @@ class ViewUser extends ViewRecord
                                 ->title((string) collect($exception->errors())->flatten()->first())
                                 ->send();
 
-                            return;
+                            throw new Halt;
                         }
 
                         Notification::make()

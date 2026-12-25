@@ -28,6 +28,7 @@ use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\Width;
+use Filament\Support\Exceptions\Halt;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\RecordActionsPosition;
@@ -404,6 +405,8 @@ class UsersTable
                                     ->danger()
                                     ->title((string) collect($exception->errors())->flatten()->first())
                                     ->send();
+
+                                throw new Halt;
                             }
                         }),
                     Action::make('request_password_reset')
