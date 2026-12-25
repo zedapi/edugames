@@ -210,6 +210,7 @@
                     }))
                     : null;
                 this.navbarObserver = null;
+                this.stageObserver = null;
                 this.iconTemplates = new Map(
                     [...document.querySelectorAll("[data-icon-template]")]
                         .map((template) => [template.dataset.iconTemplate, template]),
@@ -271,6 +272,7 @@
 
             init() {
                 this.observeNavbarHeight();
+                this.observeStageHeight();
                 this.initializeZoom();
                 this.initializeControls();
                 this.disableCopyPaste();
@@ -436,6 +438,14 @@
                     this.navbarObserver = new ResizeObserver(publish);
                     this.navbarObserver.observe(navbar);
                 }
+            }
+
+            observeStageHeight() {
+                const stage = document.getElementById("cardStack");
+                if (!stage || typeof ResizeObserver !== "function") return;
+
+                this.stageObserver = new ResizeObserver(() => this.scheduleContentFit());
+                this.stageObserver.observe(stage);
             }
 
             initializeControls() {
@@ -657,18 +667,20 @@
 
                 content.style.fontSize = "";
 
+                const { paddingTop, paddingBottom } = window.getComputedStyle(wrapper);
+                const room = wrapper.clientHeight - Math.abs(parseFloat(paddingTop) - parseFloat(paddingBottom));
                 const minFontSize = window.innerWidth <= 480 ? 18 : window.innerWidth <= 768 ? 20 : 22;
                 let fontSize = parseFloat(window.getComputedStyle(content).fontSize);
 
                 while (
-                    (content.scrollHeight > wrapper.clientHeight || content.scrollWidth > wrapper.clientWidth) &&
+                    (content.scrollHeight > room || content.scrollWidth > wrapper.clientWidth) &&
                     fontSize > minFontSize
                 ) {
                     fontSize -= 1;
                     content.style.fontSize = `${fontSize}px`;
                 }
 
-                if (content.scrollHeight > wrapper.clientHeight || content.scrollWidth > wrapper.clientWidth) {
+                if (content.scrollHeight > room || content.scrollWidth > wrapper.clientWidth) {
                     content.classList.add("is-scrollable");
                 }
             }
