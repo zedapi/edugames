@@ -40,8 +40,7 @@ class FreeGameController extends Controller
             'gameKey' => $game,
             'gameConfig' => $config,
             'currentUsername' => $username,
-            // No free game submits a form that reCAPTCHA guards, and the
-            // standalone shell would otherwise newly load the third-party script.
+            // No free game submits a form that reCAPTCHA guards.
             'loadRecaptcha' => false,
             'playToken' => $this->freeGames->playToken($game, $request->session()),
             'guestGate' => $this->quota->pageState($user, $request),
