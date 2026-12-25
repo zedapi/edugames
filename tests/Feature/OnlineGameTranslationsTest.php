@@ -14,6 +14,8 @@ it('returns online-game translations for an enabled locale', function (): void {
     $pin = $response->json('messages.room.pin');
     expect($pin)->toBeString();
     expect(trim((string) $pin))->not->toBe('');
+
+    expect($response->json('messages.shell'))->toBe(__('game_shell', [], 'en'));
 });
 
 it('rejects an unknown locale with 404', function (): void {

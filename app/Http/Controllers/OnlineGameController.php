@@ -60,7 +60,10 @@ class OnlineGameController extends Controller
             return response()->json([
                 'ok' => true,
                 'locale' => $locale,
-                'messages' => Lang::get('online-game', [], $locale),
+                'messages' => [
+                    ...Lang::get('online-game', [], $locale),
+                    'shell' => Lang::get('game_shell', [], $locale),
+                ],
             ]);
         } catch (Throwable $e) {
             report($e);
