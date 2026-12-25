@@ -188,7 +188,7 @@ it('gives every queued mailable the retry schedule that outlasts a mail outage',
 });
 
 it('keeps models Eloquent models', function (): void {
-    $other = array_filter(architectureClasses('app/Models', 'App\Models'), fn (string $class): bool => ! is_subclass_of($class, Model::class));
+    $other = array_filter(architectureClasses('app/Models', 'App\Models', ['App\Models\Concerns']), fn (string $class): bool => ! is_subclass_of($class, Model::class));
 
     expect(array_values($other))->toBe([]);
 });
