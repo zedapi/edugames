@@ -140,6 +140,16 @@ it('keeps an order open when its payment cannot be expired with it', function (s
         ->and($intent->payment->fresh()->status)->toBe(PaymentStatus::Expired);
 })->with(['closed account', 'campaign', 'overdue']);
 
+it('leaves a payment that is already paid as paid when its order expires', function (string $path): void {
+    [$intent, $expire] = expiringOrder($path);
+    $intent->payment->forceFill(['status' => PaymentStatus::Paid->value])->save();
+
+    $expire();
+
+    expect($intent->fresh()->status)->toBe('expired')
+        ->and($intent->payment->fresh()->status)->toBe(PaymentStatus::Paid);
+})->with(['closed account', 'campaign', 'overdue']);
+
 it('locks the payment before it expires the order', function (string $path): void {
     [$intent, $expire] = expiringOrder($path);
 
