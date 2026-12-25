@@ -143,6 +143,7 @@ class MatchPairsGame {
             soundBtn: this.root.querySelector('#mpSoundBtn'),
             zoomOutBtn: this.root.querySelector('#mpZoomOutBtn'),
             zoomInBtn: this.root.querySelector('#mpZoomInBtn'),
+            zoomRow: this.root.querySelector('#mpZoomInBtn')?.closest('.view-group') ?? null,
             zoomLabel: this.root.querySelector('#mpZoomLabel'),
             fullscreenBtn: this.root.querySelector('#mpFullscreenBtn'),
             viewControls: this.root.querySelector('#mpViewControls'),
@@ -865,6 +866,10 @@ class MatchPairsGame {
 
         if (this.elements.zoomLabel) {
             this.elements.zoomLabel.textContent = `${this.zoom}%`;
+        }
+
+        if (this.elements.zoomRow) {
+            this.elements.zoomRow.hidden = !scalable;
         }
 
         this.markZoomControl(this.elements.zoomInBtn, state.canZoomIn);

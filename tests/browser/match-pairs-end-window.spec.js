@@ -177,6 +177,16 @@ test('match pairs puts the open card away when the round ends, and copies the pa
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://edugames.test/uz/games/match-pairs');
 });
 
+test('match pairs offers no size where the board flows down a phone', async ({ page }) => {
+    await open(page, { pairs: 3 });
+    await settings(page);
+
+    await expect(page.locator(`${PANEL} .game-settings__label:visible`)).toHaveText(['Ovoz', 'To\'liq ekran', 'Qayta boshlash', 'Fon']);
+
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await expect(page.locator(`${PANEL} .game-settings__label:visible`)).toHaveCount(5);
+});
+
 test('match pairs changes the sound, the size, the full screen and the background from the card', async ({ page }) => {
     await open(page, { pairs: 3, size: [1366, 768] });
     await settings(page);
